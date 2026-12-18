@@ -6,7 +6,7 @@ use finance_query::backtesting::{
     DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover, Strategy, StrategySpec,
     SupertrendFollow,
 };
-use finance_query::{Candle, Dividend, FinanceError, Interval, Ticker, TimeRange};
+use finance_query::{Candle, ChartMeta, Dividend, FinanceError, Interval, Ticker, TimeRange};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
@@ -112,7 +112,8 @@ pub fn build_prebuilt(strategy: GqlStrategy, p: &GqlStrategyParams) -> Box<dyn S
 
 /// Every knob falls back to the library default, except `bars_per_year`, which
 /// follows the interval so annualized metrics and financing costs match the bar
-/// size rather than assuming daily bars.
+/// size rather than assuming daily bars. [`simulate`] moves it onto the
+/// symbol's trading calendar once the chart is fetched.
 pub fn build_config(
     p: &GqlBacktestConfig,
     interval: Interval,
@@ -163,6 +164,9 @@ pub fn build_config(
 /// series longer than [`MAX_BACKTEST_BARS`] is rejected as a bad request. A
 /// symbol whose provider serves no dividends runs without them; any other
 /// dividend fetch failure runs without them and says so in `diagnostics`.
+/// `config.bars_per_year` is replaced by `interval` bars in a year of the
+/// calendar the charted instrument trades on, so crypto annualises over 365
+/// days and currency pairs over 260.
 pub async fn simulate<S: Strategy + 'static>(
     symbol: &str,
     strategy: S,
@@ -174,15 +178,27 @@ pub async fn simulate<S: Strategy + 'static>(
     let permit = acquire_slot(backtest_permits(), PERMIT_WAIT).await?;
     let ticker = Ticker::new(symbol).await?;
     let (chart, dividends) = tokio::join!(ticker.chart(interval, range), ticker.dividends(range));
+    let (candles, config) = match chart {
+        Ok(chart) => {
+            let config = on_calendar(config, &chart.meta, interval);
+            (Ok(chart.candles), config)
+        }
+        Err(error) => (Err(error), config),
+    };
     simulate_fetched(
         permit,
         ticker.symbol(),
-        chart.map(|c| c.candles),
+        candles,
         dividends,
         strategy,
         config,
     )
     .await
+}
+
+fn on_calendar(mut config: BacktestConfig, meta: &ChartMeta, interval: Interval) -> BacktestConfig {
+    config.bars_per_year = meta.bars_per_year(interval);
+    config
 }
 
 async fn simulate_fetched<S: Strategy + 'static>(
@@ -196,7 +212,7 @@ async fn simulate_fetched<S: Strategy + 'static>(
     let candles = candles?;
     let (dividends, failure) = match dividends {
         Ok(dividends) => (dividends, None),
-        Err(FinanceError::NotSupported { .. }) => (Vec::new(), None),
+        Err(error) if error.is_not_served() => (Vec::new(), None),
         Err(error) => (Vec::new(), Some(error)),
     };
     let mut result = simulate_bars(permit, symbol, candles, dividends, strategy, config).await?;
@@ -372,6 +388,7 @@ pub async fn run_backtest(
 mod tests {
     use super::*;
     use crate::graphql::error::to_gql_error;
+    use finance_query::QuoteType;
 
     fn candles(n: usize) -> Vec<Candle> {
         (0..n)
@@ -585,6 +602,23 @@ mod tests {
     fn key_of(spec: Value, config: GqlBacktestConfig) -> String {
         let (chosen, config) = choose_with(spec, config).ok().unwrap();
         backtest_key("AAPL", &chosen, "1d", "1y", &config)
+    }
+
+    #[test]
+    fn crypto_and_currency_annualise_on_their_own_calendars() {
+        let config = build_config(&GqlBacktestConfig::default(), Interval::OneHour).unwrap();
+        for (instrument_type, bars_per_year) in [
+            (QuoteType::Equity, 1_638.0),
+            (QuoteType::Cryptocurrency, 8_760.0),
+            (QuoteType::Currency, 6_240.0),
+        ] {
+            let meta = finance_query::init!(ChartMeta {
+                instrument_type: Some(instrument_type),
+                ..Default::default()
+            });
+            let config = on_calendar(config.clone(), &meta, Interval::OneHour);
+            assert_eq!(config.bars_per_year, bars_per_year);
+        }
     }
 
     #[test]

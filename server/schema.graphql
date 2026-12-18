@@ -114,6 +114,7 @@ Performance summary over the whole run.
 type GqlBacktestMetrics {
 	totalReturn: Float!
 	annualizedReturn: Float
+	annualizedVolatility: Float
 	sharpeRatio: Float
 	sortinoRatio: Float
 	maxDrawdown: Float!
@@ -123,6 +124,7 @@ type GqlBacktestMetrics {
 	avgTradeReturn: Float
 	avgWinReturn: Float
 	avgLossReturn: Float
+	payoffRatio: Float
 	avgTradeDurationSecs: Float
 	totalTrades: Int!
 	winningTrades: Int!
@@ -149,8 +151,8 @@ type GqlBacktestMetrics {
 	omegaRatio: Float
 	tailRatio: Float
 	recoveryFactor: Float
-	ulcerIndex: Float!
-	serenityRatio: Float
+	ulcerIndexPercent: Float!
+	martinRatio: Float
 }
 
 """
@@ -3019,7 +3021,7 @@ type GqlRiskSummary {
 	beta: Float
 	maxDrawdown: Float!
 	maxDrawdownRecoveryPeriods: Float
-	ulcerIndex: Float!
+	ulcerIndexPercent: Float!
 	informationRatio: Float
 	trackingError: Float
 }

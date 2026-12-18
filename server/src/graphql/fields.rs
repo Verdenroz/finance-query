@@ -1124,15 +1124,15 @@ pub const GQL_BACKTEST_VALID_FIELDS: &[&str] = &[
 /// Full field set for `GqlBacktestMetrics`, expanded whole when `metrics`
 /// is selected, matching every other composite boundary here.
 pub const GQL_BACKTEST_METRICS_FIELDS: &str = "{ \
-    totalReturn annualizedReturn sharpeRatio sortinoRatio \
+    totalReturn annualizedReturn annualizedVolatility sharpeRatio sortinoRatio \
     maxDrawdown maxDrawdownBars winRate profitFactor \
-    avgTradeReturn avgWinReturn avgLossReturn avgTradeDurationSecs totalTrades \
+    avgTradeReturn avgWinReturn avgLossReturn payoffRatio avgTradeDurationSecs totalTrades \
     winningTrades losingTrades largestWin largestLoss maxConsecutiveWins \
     maxConsecutiveLosses calmarRatio totalCommission totalFinancingCost \
     longTrades shortTrades totalSignals executedSignals avgWinDurationSecs \
     avgLossDurationSecs timeInMarket maxIdleSecs totalDividendIncome \
     kellyCriterion sqn expectancy omegaRatio tailRatio recoveryFactor \
-    ulcerIndex serenityRatio \
+    ulcerIndexPercent martinRatio \
 }";
 
 /// Full field set for one `GqlTrade` node, inside its connection wrapper.

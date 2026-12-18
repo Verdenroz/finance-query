@@ -33,6 +33,12 @@ pub struct SymbolData {
     ///
     /// An empty vec disables dividend processing for this symbol.
     pub dividends: Vec<Dividend>,
+
+    /// Bars in a trading year of this symbol's calendar, or `None` for the
+    /// portfolio's [`BacktestConfig::bars_per_year`](crate::BacktestConfig::bars_per_year).
+    /// Annualises the symbol's own metrics and prorates its short borrow fee;
+    /// portfolio metrics and margin interest stay on the portfolio's value.
+    pub bars_per_year: Option<f64>,
 }
 
 impl SymbolData {
@@ -42,12 +48,19 @@ impl SymbolData {
             symbol: symbol.into(),
             candles,
             dividends: vec![],
+            bars_per_year: None,
         }
     }
 
     /// Attach dividends (sorted ascending by timestamp).
     pub fn with_dividends(mut self, dividends: Vec<Dividend>) -> Self {
         self.dividends = dividends;
+        self
+    }
+
+    /// Annualise this symbol on its own calendar; see [`Self::bars_per_year`].
+    pub fn with_bars_per_year(mut self, bars_per_year: f64) -> Self {
+        self.bars_per_year = Some(bars_per_year);
         self
     }
 }
@@ -165,6 +178,7 @@ impl PortfolioEngine {
                     sym_peak: sym_initial_capital,
                     sym_max_leverage: 0.0,
                     sym_initial_capital,
+                    bars_per_year: data.bars_per_year.unwrap_or(self.config.base.bars_per_year),
                     strategy_name,
                 },
             );
@@ -239,7 +253,10 @@ impl PortfolioEngine {
                     && let Some(pos) = state.position.as_mut()
                     && pos.is_short()
                 {
-                    let fee = pos.quantity * close * self.config.base.short_borrow_rate * per_bar;
+                    let fee = pos.quantity
+                        * close
+                        * self.config.base.short_borrow_rate
+                        * state.bars_per_year.recip();
                     if fee > 0.0 {
                         cash -= fee;
                         pos.accrue_financing_cost(fee);
@@ -551,6 +568,14 @@ fn validate_symbol_data(config: &PortfolioConfig, symbol_data: &[SymbolData]) ->
             ));
         }
         validate_series_order(&data.candles, &data.dividends)?;
+        if let Some(bars_per_year) = data.bars_per_year
+            && !(bars_per_year.is_finite() && bars_per_year > 0.0)
+        {
+            return Err(BacktestError::invalid_param(
+                "bars_per_year",
+                format!("must be finite and positive for '{}'", data.symbol),
+            ));
+        }
     }
     if let AllocationMode::CustomWeights(weights) = &config.allocation
         && !seen

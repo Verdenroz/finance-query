@@ -98,10 +98,14 @@ pub struct BacktestConfig {
     /// Close any open position at end of backtest
     pub close_at_end: bool,
 
-    /// Annual risk-free rate for Sharpe/Sortino/Calmar ratio calculations (0.0 - 1.0).
+    /// Annual risk-free rate (0.0 - 1.0) subtracted in the Sharpe, Sortino and
+    /// Martin ratios and in Jensen's alpha. Calmar uses the raw annualised
+    /// return.
     ///
     /// Defaults to `0.0`. Use the current T-bill rate for accurate ratios
     /// (e.g. `0.05` for 5% annual). Converted to a per-period rate internally.
+    /// Idle cash and short-sale proceeds earn nothing, so a positive rate
+    /// lowers these ratios for a strategy that spends time out of the market.
     pub risk_free_rate: f64,
 
     /// Trailing stop distance as a fraction (0.01 = 1%), greater than 0 and at most 1.
@@ -135,9 +139,20 @@ pub struct BacktestConfig {
     /// bars, `12.0` for monthly, or `252.0 * 6.5` (≈ 1638) for hourly bars.
     /// For an asset that trades around the clock, such as crypto, use `365.0`
     /// for daily bars and `8760.0` for hourly. `Ticker::backtest` and
-    /// `Tickers::backtest` called without a config set it from the interval's
-    /// US equity session.
+    /// `Tickers::backtest` called without a config set it from the interval
+    /// and the calendar the symbol trades.
     pub bars_per_year: f64,
+
+    /// Bars per calendar year of the returns paired with a benchmark, which
+    /// annualises tracking error, information ratio and Jensen's alpha.
+    ///
+    /// The pairs exist only on bars both series trade, so set it to the
+    /// smaller of the two calendars' `bars_per_year`: 252 for daily crypto
+    /// against an equity index. `None` (the default) uses [`bars_per_year`].
+    /// `Ticker::backtest_with_benchmark` called without a config sets it.
+    ///
+    /// [`bars_per_year`]: Self::bars_per_year
+    pub benchmark_bars_per_year: Option<f64>,
 
     // ── Broker simulation ────────────────────────────────────────────────────
     /// Symmetric bid-ask spread as a fraction of price (0.0 to 1.0).
@@ -258,6 +273,7 @@ impl Default for BacktestConfig {
             trailing_stop_rate: None,
             reinvest_dividends: false,
             bars_per_year: 252.0,
+            benchmark_bars_per_year: None,
             spread_rate: 0.0,
             transaction_tax_rate: 0.0,
             commission_fn: None,
@@ -359,6 +375,15 @@ impl BacktestConfig {
             return Err(BacktestError::invalid_param(
                 "bars_per_year",
                 "must be finite and positive (e.g. 252 for daily, 52 for weekly)",
+            ));
+        }
+
+        if let Some(bars_per_year) = self.benchmark_bars_per_year
+            && !(bars_per_year.is_finite() && bars_per_year > 0.0)
+        {
+            return Err(BacktestError::invalid_param(
+                "benchmark_bars_per_year",
+                "must be finite and positive",
             ));
         }
 
@@ -696,6 +721,21 @@ mod tests {
                 .build()
                 .is_err()
         );
+    }
+
+    #[test]
+    fn benchmark_bars_per_year_must_be_positive() {
+        for bad in [0.0, -1.0, f64::NAN] {
+            let built = BacktestConfig::builder()
+                .benchmark_bars_per_year(bad)
+                .build();
+            assert!(built.is_err(), "{bad}");
+        }
+        let config = BacktestConfig::builder()
+            .benchmark_bars_per_year(252.0)
+            .build()
+            .unwrap();
+        assert_eq!(config.benchmark_bars_per_year, Some(252.0));
     }
 
     #[test]

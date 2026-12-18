@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::EquityPoint;
 use super::stats::{
-    analyze_trades, calculate_consecutive, calculate_kelly, calculate_max_drawdown_bars,
-    calculate_max_idle_secs, calculate_omega_ratio, calculate_periodic_returns,
+    Drawdowns, RiskRatios, analyze_trades, calculate_consecutive, calculate_drawdowns,
+    calculate_kelly, calculate_max_idle_secs, calculate_omega_ratio, calculate_periodic_returns,
     calculate_risk_ratios, calculate_sqn, calculate_tail_ratio, calculate_time_in_market,
     calculate_ulcer_index, calculate_win_loss_durations, years_spanned,
 };
@@ -25,12 +25,24 @@ pub struct PerformanceMetrics {
     /// Annualized return as a fraction (`0.1652` means +16.52%).
     ///
     /// Compounds `total_return` over the calendar time between the first and
-    /// last equity points, in 365.25-day years, so it does not depend on
-    /// `bars_per_year`. `None` when the curve spans no time or the
-    /// compounded rate overflows `f64`, which a large gain over a very short
-    /// span does (20% over two hours compounds past `f64::MAX`). A loss never
-    /// overflows: it tends to `-1.0`.
+    /// last equity points, `(1 + total_return)^(1 / years) - 1` with `years`
+    /// in 365.25-day years, so it does not depend on `bars_per_year`. A span
+    /// shorter than a year is extrapolated by the same formula: +5% over one
+    /// month reports about `0.796`. Period breakdowns such as
+    /// [`BacktestResult::by_year`](super::BacktestResult::by_year) report
+    /// `None` for a slice shorter than half a year.
+    ///
+    /// `None` when the curve spans no time or the compounded rate overflows
+    /// `f64`, which a large gain over a very short span does (20% over two
+    /// hours compounds past `f64::MAX`). A loss never overflows: it tends to
+    /// `-1.0`.
     pub annualized_return: Option<f64>,
+
+    /// Annualised volatility as a fraction: the sample standard deviation of
+    /// bar returns times `sqrt(bars_per_year)`.
+    ///
+    /// `None` with fewer than two bar returns.
+    pub annualized_volatility: Option<f64>,
 
     /// Sharpe ratio (uses the configured `risk_free_rate`).
     ///
@@ -38,7 +50,9 @@ pub struct PerformanceMetrics {
     /// zero volatility.
     pub sharpe_ratio: Option<f64>,
 
-    /// Sortino ratio (downside deviation).
+    /// Sortino ratio: mean excess return over the downside deviation
+    /// `sqrt(sum(min(r - rf, 0)^2) / n)` across all `n` bar returns, annualised
+    /// by `sqrt(bars_per_year)`.
     ///
     /// `None` when it has no finite value: fewer than two periodic returns, or
     /// no return below the risk-free rate.
@@ -46,7 +60,12 @@ pub struct PerformanceMetrics {
 
     /// Maximum drawdown as a fraction (0.0 to 1.0).
     ///
-    /// A value of `0.2` means the equity fell 20% from its peak at most.
+    /// A value of `0.2` means the equity fell 20% from its peak at most. A
+    /// single-symbol run stops when equity reaches zero at a finite, positive
+    /// close, closing any open position at that bar's close and flooring
+    /// equity at zero, so a ruined account reports `1.0` and `diagnostics`
+    /// says when it happened. The equity curve continues at zero through the
+    /// last bar.
     pub max_drawdown: f64,
 
     /// Longest drawdown in bars (not calendar time): consecutive bars from a
@@ -78,6 +97,11 @@ pub struct PerformanceMetrics {
     /// Average losing trade return as a fraction (negative), `None` without a
     /// losing trade.
     pub avg_loss_return: Option<f64>,
+
+    /// Payoff ratio: `avg_win_return / abs(avg_loss_return)`.
+    ///
+    /// `None` without a winning and a losing trade.
+    pub payoff_ratio: Option<f64>,
 
     /// Average trade duration in seconds, `None` without trades.
     pub avg_trade_duration_secs: Option<f64>,
@@ -151,7 +175,8 @@ pub struct PerformanceMetrics {
     /// Fraction of backtest time spent with an open position (0.0-1.0)
     pub time_in_market: f64,
 
-    /// Longest idle period between trades in seconds (0 if fewer than 2 trades)
+    /// Longest period with no trade open, in seconds (0 if fewer than 2
+    /// trades). Overlapping trades, across symbols in a portfolio, count as held.
     pub max_idle_secs: i64,
 
     /// Total dividend income received across all trades
@@ -207,8 +232,8 @@ pub struct PerformanceMetrics {
 
     /// Tail Ratio: ratio of right tail to left tail of trade returns.
     ///
-    /// `abs(p95) / abs(p5)` of the trade return distribution using the
-    /// floor nearest-rank method (`floor(p × n)` as the 0-based index).
+    /// `abs(p95) / abs(p5)` of the trade return distribution, each percentile
+    /// interpolated linearly at the 0-based rank `p × (n - 1)`.
     /// A value `>1` means large wins are more extreme than large losses
     /// (favourable asymmetry). `None` when fewer than 2 trades exist or the
     /// 5th-percentile return is zero.
@@ -218,11 +243,12 @@ pub struct PerformanceMetrics {
     /// individual outliers.
     pub tail_ratio: Option<f64>,
 
-    /// Recovery Factor: net profit relative to maximum drawdown.
+    /// Recovery Factor: net profit over the largest peak-to-trough drawdown,
+    /// both in currency.
     ///
-    /// `total_return / max_drawdown`. Measures how
-    /// efficiently the strategy recovers from its worst drawdown. `None` when
-    /// there is no drawdown.
+    /// `(final_equity - initial_capital) / max(peak - equity)` over the equity
+    /// curve. Start 10,000, peak 20,000, trough 15,000 and end 18,000 gives
+    /// `8,000 / 5,000 = 1.6`. `None` when there is no drawdown.
     pub recovery_factor: Option<f64>,
 
     /// Ulcer Index: root-mean-square of drawdown depth across all bars,
@@ -234,17 +260,17 @@ pub struct PerformanceMetrics {
     /// Unlike max drawdown, it penalises both depth and duration: a long
     /// shallow drawdown scores higher than a brief deep one. A lower value
     /// indicates a smoother equity curve.
-    pub ulcer_index: f64,
+    pub ulcer_index_percent: f64,
 
-    /// Serenity Ratio (Martin Ratio / Ulcer Performance Index): excess
+    /// Martin Ratio (Ulcer Performance Index, Martin and McCann 1989): excess
     /// annualised return per unit of Ulcer Index risk.
     ///
-    /// `(annualized_return - risk_free_rate) * 100 / ulcer_index`, so numerator
+    /// `(annualized_return - risk_free_rate) * 100 / ulcer_index_percent`, so numerator
     /// and denominator are both in percentage units. Analogous to
     /// the Sharpe Ratio but uses the Ulcer Index as the risk measure,
     /// penalising prolonged drawdowns more heavily than short-term volatility.
     /// `None` when the Ulcer Index is zero or `annualized_return` is `None`.
-    pub serenity_ratio: Option<f64>,
+    pub martin_ratio: Option<f64>,
 }
 
 impl PerformanceMetrics {
@@ -264,6 +290,7 @@ impl PerformanceMetrics {
         Self {
             total_return,
             annualized_return: (years_spanned(equity_curve) > 0.0).then_some(0.0),
+            annualized_volatility: (equity_curve.len() > 2).then_some(0.0),
             sharpe_ratio: None,
             sortino_ratio: None,
             max_drawdown: 0.0,
@@ -273,6 +300,7 @@ impl PerformanceMetrics {
             avg_trade_return: None,
             avg_win_return: None,
             avg_loss_return: None,
+            payoff_ratio: None,
             avg_trade_duration_secs: None,
             total_trades: 0,
             winning_trades: 0,
@@ -299,8 +327,8 @@ impl PerformanceMetrics {
             omega_ratio: None,
             tail_ratio: None,
             recovery_factor: None,
-            ulcer_index: 0.0,
-            serenity_ratio: None,
+            ulcer_index_percent: 0.0,
+            martin_ratio: None,
         }
     }
 
@@ -322,9 +350,6 @@ impl PerformanceMetrics {
         risk_free_rate: f64,
         bars_per_year: f64,
     ) -> Self {
-        // Drawdown metrics
-        let max_drawdown = equity_curve.iter().map(|e| e.drawdown).fold(0.0, f64::max);
-
         // Total return
         let final_equity = equity_curve
             .last()
@@ -336,11 +361,11 @@ impl PerformanceMetrics {
         // trades leaves every ratio undefined, so skip the risk block.
         if trades.is_empty()
             && risk_free_rate >= 0.0
-            && max_drawdown == 0.0
             && final_equity == initial_capital
             && equity_curve
                 .first()
                 .is_none_or(|f| f.equity == initial_capital)
+            && equity_curve.iter().all(|e| e.drawdown == 0.0)
         {
             return Self::empty(
                 initial_capital,
@@ -352,8 +377,11 @@ impl PerformanceMetrics {
 
         let total_trades = trades.len();
         let stats = analyze_trades(trades);
-
-        let max_drawdown_bars = calculate_max_drawdown_bars(equity_curve);
+        let Drawdowns {
+            fraction: max_drawdown,
+            amount: max_drawdown_amount,
+            bars: max_drawdown_bars,
+        } = calculate_drawdowns(equity_curve, initial_capital);
 
         let total_return = (final_equity / initial_capital) - 1.0;
 
@@ -371,8 +399,11 @@ impl PerformanceMetrics {
 
         // Sharpe and Sortino ratios (computed in one pass over shared excess returns)
         let returns: Vec<f64> = calculate_periodic_returns(equity_curve);
-        let (sharpe_ratio, sortino_ratio) =
-            calculate_risk_ratios(&returns, risk_free_rate, bars_per_year);
+        let RiskRatios {
+            volatility: annualized_volatility,
+            sharpe: sharpe_ratio,
+            sortino: sortino_ratio,
+        } = calculate_risk_ratios(&returns, risk_free_rate, bars_per_year);
 
         let calmar_ratio = annualized_return
             .filter(|_| max_drawdown > 0.0)
@@ -381,10 +412,11 @@ impl PerformanceMetrics {
         // Omega uses the same bar-by-bar returns as Sharpe/Sortino; per-trade
         // returns vary by holding period and are incomparable across strategies.
         let omega_ratio = calculate_omega_ratio(&returns);
-        let recovery_factor = (max_drawdown > 0.0).then(|| total_return / max_drawdown);
+        let recovery_factor = (max_drawdown_amount > 0.0)
+            .then(|| (final_equity - initial_capital) / max_drawdown_amount);
         // ulcer_index is already in percentage units (see calculate_ulcer_index).
         let ulcer_index = calculate_ulcer_index(equity_curve);
-        let serenity_ratio = annualized_return
+        let martin_ratio = annualized_return
             .filter(|_| ulcer_index > 0.0)
             .map(|r| (r - risk_free_rate) * 100.0 / ulcer_index);
 
@@ -392,6 +424,7 @@ impl PerformanceMetrics {
             return Self {
                 total_return,
                 annualized_return,
+                annualized_volatility,
                 sharpe_ratio,
                 sortino_ratio,
                 max_drawdown,
@@ -401,6 +434,7 @@ impl PerformanceMetrics {
                 avg_trade_return: None,
                 avg_win_return: None,
                 avg_loss_return: None,
+                payoff_ratio: None,
                 avg_trade_duration_secs: None,
                 total_trades: 0,
                 winning_trades: 0,
@@ -427,8 +461,8 @@ impl PerformanceMetrics {
                 omega_ratio,
                 tail_ratio: None,
                 recovery_factor,
-                ulcer_index,
-                serenity_ratio,
+                ulcer_index_percent: ulcer_index,
+                martin_ratio,
             };
         }
 
@@ -444,6 +478,10 @@ impl PerformanceMetrics {
 
         let avg_loss_return = (!stats.losing_returns.is_empty())
             .then(|| stats.losing_returns.iter().sum::<f64>() / stats.losing_returns.len() as f64);
+
+        let payoff_ratio = avg_win_return
+            .zip(avg_loss_return)
+            .map(|(win, loss)| win / loss.abs());
 
         let avg_trade_duration_secs = stats.total_duration as f64 / total_trades as f64;
 
@@ -487,6 +525,7 @@ impl PerformanceMetrics {
         Self {
             total_return,
             annualized_return,
+            annualized_volatility,
             sharpe_ratio,
             sortino_ratio,
             max_drawdown,
@@ -496,6 +535,7 @@ impl PerformanceMetrics {
             avg_trade_return: Some(avg_trade_return),
             avg_win_return,
             avg_loss_return,
+            payoff_ratio,
             avg_trade_duration_secs: Some(avg_trade_duration_secs),
             total_trades,
             winning_trades: stats.winning_trades,
@@ -522,8 +562,8 @@ impl PerformanceMetrics {
             omega_ratio,
             tail_ratio,
             recovery_factor,
-            ulcer_index,
-            serenity_ratio,
+            ulcer_index_percent: ulcer_index,
+            martin_ratio,
         }
     }
 }
@@ -558,6 +598,31 @@ mod tests {
     }
 
     #[test]
+    fn volatility_and_payoff_ratio_from_bar_returns_and_trades() {
+        let trades = vec![
+            make_trade(300.0, 0.06, true),
+            make_trade(-100.0, -0.02, true),
+            make_trade(-200.0, -0.04, true),
+        ];
+        let equity: Vec<EquityPoint> = [10_000.0, 10_200.0, 10_098.0, 10_400.94]
+            .into_iter()
+            .enumerate()
+            .map(|(i, equity)| EquityPoint {
+                timestamp: i as i64 * 86_400,
+                equity,
+                drawdown: 0.0,
+            })
+            .collect();
+
+        let m = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 3, 3, 0.0, 252.0);
+
+        // Bar returns 0.02, -0.01, 0.03: sample variance 0.00043333.
+        let vol = (0.013 / 30.0_f64 * 252.0).sqrt();
+        assert!((m.annualized_volatility.unwrap() - vol).abs() < 1e-9);
+        assert!((m.payoff_ratio.unwrap() - 2.0).abs() < 1e-12);
+    }
+
+    #[test]
     fn averages_without_a_losing_trade_leave_the_loss_side_none() {
         let trades = vec![make_trade(100.0, 0.10, true), make_trade(50.0, 0.04, true)];
         let equity = vec![
@@ -578,6 +643,7 @@ mod tests {
         assert!((metrics.avg_trade_return.unwrap() - 0.07).abs() < 1e-12);
         assert!((metrics.avg_win_return.unwrap() - 0.07).abs() < 1e-12);
         assert_eq!(metrics.avg_loss_return, None);
+        assert_eq!(metrics.payoff_ratio, None);
         assert_eq!(metrics.avg_trade_duration_secs, Some(100.0));
         assert_eq!(metrics.avg_win_duration_secs, Some(100.0));
         assert_eq!(metrics.avg_loss_duration_secs, None);
@@ -631,7 +697,7 @@ mod tests {
             m.kelly_criterion,
             m.omega_ratio,
             m.recovery_factor,
-            m.serenity_ratio,
+            m.martin_ratio,
         ] {
             assert_eq!(ratio, None);
         }
@@ -733,8 +799,15 @@ mod tests {
         assert!((m.calmar_ratio.unwrap() - 2.0).abs() < 1e-9);
         assert!((m.recovery_factor.unwrap() - 2.0).abs() < 1e-9);
         let ulcer = (25.0f64 / 3.0).sqrt();
-        assert!((m.ulcer_index - ulcer).abs() < 1e-9);
-        assert!((m.serenity_ratio.unwrap() - 8.0 / ulcer).abs() < 1e-9);
+        assert!((m.ulcer_index_percent - ulcer).abs() < 1e-9);
+        assert!((m.martin_ratio.unwrap() - 8.0 / ulcer).abs() < 1e-9);
+        let json = serde_json::to_value(&m).unwrap();
+        assert_eq!(
+            json["ulcerIndexPercent"].as_f64(),
+            Some(m.ulcer_index_percent)
+        );
+        assert_eq!(json["martinRatio"].as_f64(), m.martin_ratio);
+        assert!(json.get("serenityRatio").is_none());
     }
 
     #[test]
@@ -755,6 +828,45 @@ mod tests {
         ];
         let m = PerformanceMetrics::calculate(&[], &equity, 10_000.0, 0, 0, 0.0, 252.0);
         assert!((m.annualized_return.unwrap() - 0.1).abs() < 1e-12);
+    }
+
+    #[test]
+    fn recovery_factor_divides_net_profit_by_the_currency_drawdown() {
+        let equity: Vec<EquityPoint> = [
+            (10_000.0, 0.0),
+            (20_000.0, 0.0),
+            (15_000.0, 0.25),
+            (18_000.0, 0.1),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (equity, drawdown))| EquityPoint {
+            timestamp: i as i64,
+            equity,
+            drawdown,
+        })
+        .collect();
+        let trades = [make_trade(8_000.0, 0.8, true)];
+        let m = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 1, 1, 0.0, 252.0);
+        assert!((m.recovery_factor.unwrap() - 1.6).abs() < 1e-12);
+    }
+
+    #[test]
+    fn annualized_return_extrapolates_a_span_under_a_year() {
+        let equity = vec![
+            EquityPoint {
+                timestamp: 0,
+                equity: 10_000.0,
+                drawdown: 0.0,
+            },
+            EquityPoint {
+                timestamp: 31_557_600 / 12,
+                equity: 10_500.0,
+                drawdown: 0.0,
+            },
+        ];
+        let m = PerformanceMetrics::calculate(&[], &equity, 10_000.0, 0, 0, 0.0, 252.0);
+        assert!((m.annualized_return.unwrap() - (1.05_f64.powi(12) - 1.0)).abs() < 1e-12);
     }
 
     #[test]
@@ -811,7 +923,7 @@ mod tests {
         assert!(m.omega_ratio.is_none_or(|o| o > 0.0 && o.is_finite()));
 
         // Ulcer index from equity curve (max_drawdown=0.5%)
-        assert!(m.ulcer_index >= 0.0);
+        assert!(m.ulcer_index_percent >= 0.0);
 
         // Recovery factor: profitable with non-zero drawdown -> positive
         assert!(m.recovery_factor.unwrap() > 0.0);
@@ -855,7 +967,7 @@ mod tests {
         assert_eq!(metrics.sortino_ratio, None);
         assert_eq!(metrics.kelly_criterion, None);
         assert_eq!(metrics.recovery_factor, None);
-        assert_eq!(metrics.serenity_ratio, None);
+        assert_eq!(metrics.martin_ratio, None);
     }
 
     #[test]
@@ -923,6 +1035,6 @@ mod tests {
             "expected 0.3, got {}",
             metrics.max_drawdown
         );
-        assert!(metrics.ulcer_index > 0.0);
+        assert!(metrics.ulcer_index_percent > 0.0);
     }
 }

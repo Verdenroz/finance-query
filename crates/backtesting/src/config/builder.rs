@@ -110,6 +110,13 @@ impl BacktestConfigBuilder {
         self
     }
 
+    /// Set bars per year for the returns paired with a benchmark; see
+    /// [`BacktestConfig::benchmark_bars_per_year`].
+    pub fn benchmark_bars_per_year(mut self, n: f64) -> Self {
+        self.config.benchmark_bars_per_year = Some(n);
+        self
+    }
+
     /// Set symmetric bid-ask spread as a fraction of price (0.0 to 1.0).
     ///
     /// Half the spread is applied adversely on entry and half on exit,

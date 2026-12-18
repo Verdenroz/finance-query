@@ -817,3 +817,110 @@ fn an_entry_whose_order_type_trades_the_other_side_stops_the_run() {
     exit_with_limit.order_type = OrderType::buy_limit(95.0);
     assert_eq!(order_side_error(exit_with_limit), None);
 }
+
+#[test]
+fn a_run_stops_when_equity_reaches_zero() {
+    let candles = make_candles(&[100.0, 100.0, 250.0, 50.0, 50.0]);
+    let config = BacktestConfig {
+        allow_short: true,
+        ..BacktestConfig::zero_cost()
+    };
+
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EnterShortHold)
+        .unwrap();
+
+    // Short 100 shares at 100 from 10,000: the close of 250 leaves -5,000.
+    assert_eq!(result.trades.len(), 1);
+    assert_eq!(result.trades[0].exit_price, 250.0);
+    assert_eq!(result.final_equity, 0.0);
+    assert_eq!(result.metrics.max_drawdown, 1.0);
+    assert_eq!(result.metrics.total_return, -1.0);
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.contains("Equity reached zero"))
+    );
+}
+
+#[test]
+fn a_bar_without_a_valid_close_does_not_ruin_the_run() {
+    let candles = make_candles(&[100.0, 100.0, 0.0, 100.0, 110.0]);
+
+    let result = BacktestEngine::new(BacktestConfig::zero_cost())
+        .run("TEST", &candles, EnterLongHold)
+        .unwrap();
+
+    // 100 shares bought at 100 with all 10,000, marked at the last close.
+    assert_eq!(result.final_equity, 11_000.0);
+    assert_eq!(result.equity_curve.len(), 5);
+    assert!(
+        !result
+            .diagnostics
+            .iter()
+            .any(|d| d.contains("Equity reached zero"))
+    );
+}
+
+#[test]
+fn a_ruined_run_keeps_one_equity_point_per_bar() {
+    let prices: Vec<f64> = (0..1000)
+        .map(|i| match i {
+            0..100 => 100.0,
+            100 => 250.0,
+            _ => 50.0,
+        })
+        .collect();
+    let candles = make_candles(&prices);
+    let config = BacktestConfig {
+        allow_short: true,
+        ..BacktestConfig::zero_cost()
+    };
+
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EnterShortHold)
+        .unwrap();
+
+    // Ruined at bar 100: bars 100..1000 sit at zero, a full drawdown.
+    assert_eq!(result.equity_curve.len(), 1000);
+    assert_eq!(result.equity_curve[999].timestamp, 999);
+    assert!(
+        result.equity_curve[100..]
+            .iter()
+            .all(|p| p.equity == 0.0 && p.drawdown == 1.0)
+    );
+    assert_eq!(result.metrics.max_drawdown_bars, 900);
+    let ulcer = (900.0 * 100.0_f64.powi(2) / 1000.0).sqrt();
+    assert!((result.metrics.ulcer_index_percent - ulcer).abs() < 1e-9);
+}
+
+#[test]
+fn a_gapped_stop_fills_before_the_ruin_check() {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(2, 100.0, 260.0, 100.0, 250.0),
+        make_candle_ohlc(3, 250.0, 250.0, 250.0, 250.0),
+    ];
+    let config = BacktestConfig {
+        allow_short: true,
+        stop_loss_rate: Some(0.10),
+        ..BacktestConfig::zero_cost()
+    };
+
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EnterShortHold)
+        .unwrap();
+
+    // Short 100 shares at 100; the stop at 110 fills before the 250 close.
+    assert!((result.trades[0].exit_price - 110.0).abs() < 1e-9);
+    assert_eq!(result.trades[0].exit_timestamp, 2);
+    assert!((result.final_equity - 9_000.0).abs() < 1e-9);
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .all(|d| !d.contains("Equity reached zero"))
+    );
+}

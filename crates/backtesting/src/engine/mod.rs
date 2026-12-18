@@ -64,7 +64,11 @@ pub(crate) fn validate_series_order(candles: &[Candle], dividends: &[Dividend]) 
 /// through fills at the open. Otherwise a touched level fills at the level
 /// itself. When the open lies between a stop and a target and the bar's range
 /// reaches both, OHLC data cannot say which came first, so the stop fills: the
-/// order is stop-loss, then take-profit, then trailing stop.
+/// order is stop-loss, then take-profit, then trailing stop. A take-profit is a
+/// limit order: slippage and the spread never fill it below its level for a
+/// long or above it for a short. A stop is not tested on the bar a pending
+/// entry fills, since OHLC data cannot say whether the stop level traded
+/// before or after the fill.
 pub struct BacktestEngine {
     config: BacktestConfig,
 }
@@ -101,6 +105,10 @@ impl BacktestEngine {
     /// ex-date open gets nothing and an exit filled there keeps it.
     /// When [`BacktestConfig::reinvest_dividends`] is `true`, the income is also
     /// used to notionally purchase additional shares at the ex-date bar's open.
+    ///
+    /// `candles` must not be dividend-adjusted, and `dividends` must be in the
+    /// same split basis as the candles: an adjusted close already contains the
+    /// dividends, so crediting them again counts them twice.
     pub fn run_with_dividends<S: Strategy>(
         &self,
         symbol: &str,
@@ -126,8 +134,13 @@ impl BacktestEngine {
     /// same two bars. Returns
     /// [`BacktestError::InvalidParameter`] when the two series share no span.
     ///
-    /// `dividends` and `benchmark_candles` must be sorted ascending by
-    /// timestamp. Pass `&[]` to omit dividend processing.
+    /// Buy-and-hold and benchmark returns are total returns, so they compare
+    /// like for like with a strategy credited `dividends`: buy-and-hold
+    /// reinvests `dividends` and the benchmark reinvests `benchmark_dividends`,
+    /// each at the close of its ex-date bar. Pass `&[]` for price returns.
+    ///
+    /// Every series must be sorted ascending by timestamp.
+    #[allow(clippy::too_many_arguments)]
     pub fn run_with_benchmark<S: Strategy>(
         &self,
         symbol: &str,
@@ -136,18 +149,21 @@ impl BacktestEngine {
         dividends: &[Dividend],
         benchmark_symbol: &str,
         benchmark_candles: &[Candle],
+        benchmark_dividends: &[Dividend],
     ) -> Result<BacktestResult> {
         self.config.validate()?;
         validate_series_order(candles, dividends)?;
-        validate_series_order(benchmark_candles, &[])?;
+        validate_series_order(benchmark_candles, benchmark_dividends)?;
         let mut result = self.simulate(symbol, candles, strategy, dividends)?;
         result.benchmark = Some(compute_benchmark_metrics(
             benchmark_symbol,
-            candles,
-            benchmark_candles,
+            (candles, dividends),
+            (benchmark_candles, benchmark_dividends),
             &result.equity_curve,
             self.config.risk_free_rate,
-            self.config.bars_per_year,
+            self.config
+                .benchmark_bars_per_year
+                .unwrap_or(self.config.bars_per_year),
         )?);
         Ok(result)
     }
@@ -294,7 +310,8 @@ mod tests {
             SmaCrossover::new(3, 6),
             &[],
             "SPY",
-            &candles
+            &candles,
+            &[]
         )));
     }
 }
