@@ -41,6 +41,7 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
     let mut result = vec![None; data.len()];
     let mut pv_sum = 0.0;
     let mut volume_sum = 0.0;
+    let mut saw_non_finite = false;
 
     // A rolling sum whose window spans wildly different magnitudes can lose the
     // small terms entirely, leaving a denominator that is zero or near-zero once
@@ -70,6 +71,7 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
             // sum that has shrunk below the bar's own contribution.
             let term = data[i] * volumes[i];
             if volume_sum <= 0.0 || volume_sum < volumes[i] || pv_sum < 0.0 || pv_sum < term {
+                saw_non_finite |= !(pv_sum.is_finite() && volume_sum.is_finite());
                 (pv_sum, volume_sum) = rebuild(i);
             }
         }
@@ -78,8 +80,8 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
         }
     }
 
-    // A NaN or infinity that enters the running sums never leaves them.
-    if !(pv_sum.is_finite() && volume_sum.is_finite()) {
+    // A NaN or infinity stays in the running sums until a rebuild replaces them.
+    if saw_non_finite || !(pv_sum.is_finite() && volume_sum.is_finite()) {
         return Ok(vwma_of_finite_windows(data, volumes, period));
     }
     Ok(result)
@@ -132,6 +134,17 @@ mod tests {
         assert_eq!(result, vec![None, None, None, Some(13.0), None, None]);
         let recovered = vwma(&prices, &[1.0; 6], 2).unwrap();
         assert_eq!(recovered[3..], [Some(13.0), Some(15.0), Some(17.0)]);
+    }
+
+    #[test]
+    fn non_finite_input_is_caught_when_a_rebuild_clears_the_sums() {
+        let prices = [10.0, f64::NAN, 12.0, 14.0, 16.0, 18.0];
+        let volumes = [1.0, 1.0, 1.0, 0.0, 0.0, 1.0];
+
+        let result = vwma(&prices, &volumes, 2).unwrap();
+
+        // Bar 3 holds [12, 14] with volumes [1, 0]; bar 4 has no volume.
+        assert_eq!(result, vec![None, None, None, Some(12.0), None, Some(18.0)]);
     }
 
     /// Reference implementation: the pre-optimization full-window rescan.
