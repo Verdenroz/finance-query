@@ -135,8 +135,10 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Get a specific chart by symbol
+    /// Get a specific chart by symbol; `symbol` matches the handle's symbols
+    /// case-insensitively.
     pub async fn chart(&self, symbol: &str, interval: Interval, range: TimeRange) -> Result<Chart> {
+        let symbol = self.resolve_symbol(symbol);
         {
             let cache = self.chart_cache.read().await;
             let key: Arc<str> = symbol.into();

@@ -494,6 +494,14 @@ impl Tickers {
         session_of(&self.providers).map(ClientHandle)
     }
 
+    /// The handle's own spelling of `symbol`, matched case-insensitively, or `symbol` itself.
+    fn resolve_symbol<'a>(&'a self, symbol: &'a str) -> &'a str {
+        self.symbols
+            .iter()
+            .find(|own| own.eq_ignore_ascii_case(symbol))
+            .map_or(symbol, |own| own)
+    }
+
     /// Returns `true` if a cache entry exists and is still usable.
     #[inline]
     fn is_cache_fresh<T>(&self, entry: Option<&CacheEntry<T>>) -> bool {
@@ -715,6 +723,32 @@ mod tests {
             matches!(err, crate::FinanceError::InvalidParameter { .. }),
             "{err}"
         );
+    }
+
+    #[tokio::test]
+    async fn single_symbol_accessors_ignore_case() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let tickers = Tickers::builder(["aapl"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        tickers.quote::<crate::format::Raw>("AAPL").await.unwrap();
+        tickers.quote::<crate::format::Raw>("Aapl").await.unwrap();
+        tickers
+            .chart("AAPL", Interval::OneDay, TimeRange::OneMonth)
+            .await
+            .unwrap();
+        tickers
+            .chart("aApL", Interval::OneDay, TimeRange::OneMonth)
+            .await
+            .unwrap();
+
+        assert_eq!(provider.quotes(), 1, "the second quote came from the cache");
+        assert_eq!(provider.charts(), 1, "the second chart came from the cache");
     }
 
     #[tokio::test]

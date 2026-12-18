@@ -352,12 +352,14 @@ impl Tickers {
         successes
     }
 
-    /// Get a specific quote by symbol (from cache or fetch all)
+    /// Get a specific quote by symbol (from cache or fetch all); `symbol` matches
+    /// the handle's symbols case-insensitively.
     pub async fn quote<F>(&self, symbol: &str) -> Result<Quote<F>>
     where
         F: Format,
         Quote<Both>: Into<Quote<F>>,
     {
+        let symbol = self.resolve_symbol(symbol);
         {
             let cache = self.quote_cache.read().await;
             if let Some(entry) = cache.get(symbol)
