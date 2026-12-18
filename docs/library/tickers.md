@@ -64,8 +64,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `.proxy(str)` | Set proxy URL |
 | `.max_concurrency(n)` | Max concurrent requests for per-symbol batch ops (default: 10); `build()` rejects 0 with `InvalidParameter` |
 | `.logo()` | Include company logo URLs in quote responses |
-| `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds); `.cache_forever()` keeps it for the handle's lifetime |
+| `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds) |
+| `.cache_forever()` | Keep cached responses for the handle's lifetime |
 | `.no_cache()` | Disable caching, so every call fetches fresh data |
+| `.client(ClientHandle)` | Share an existing authenticated session instead of creating a new one |
 | `.translate_to(Lang)` | Translate quote and news text fields into `Lang` (`translation` feature) |
 
 <!-- /soothfast:bind -->
