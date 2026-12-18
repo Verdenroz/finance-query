@@ -44,11 +44,12 @@ impl BacktestEngine {
 ///
 /// Timestamps are compared by bar period: the coarser of the two series'
 /// shortest bar spacing, counted from the Unix epoch, so a daily bar stamped
-/// 00:00 UTC and one stamped 14:30 UTC on the same day are the same bar. Only
-/// the periods both series cover are compared: buy-and-hold returns run over
-/// the candles inside them, and the strategy's `equity_curve` returns are
-/// paired with benchmark returns of the same period. Errors when the two
-/// series share no period.
+/// 00:00 UTC and one stamped 14:30 UTC on the same day are the same bar. Each
+/// series is reduced to its last value per bar, so a finer series compounds
+/// into the coarser one's bars. Only the bars both series cover are compared:
+/// buy-and-hold returns run from the first to the last of those bars, and the
+/// strategy's `equity_curve` returns are paired with benchmark returns over
+/// the same two bars. Errors when the two series share no bar.
 pub(super) fn compute_benchmark_metrics(
     benchmark_symbol: &str,
     symbol_candles: &[Candle],
@@ -76,14 +77,23 @@ pub(super) fn compute_benchmark_metrics(
             "share no time span with the backtested candles",
         ));
     };
-    let symbol_candles = within(symbol_candles, start, end, |c| bar(c.timestamp));
-    let benchmark_candles = within(benchmark_candles, start, end, |c| bar(c.timestamp));
-    let equity_curve = within(equity_curve, start, end, |p| bar(p.timestamp));
+    let symbol_closes = last_per_bar(
+        within(symbol_candles, start, end, |c| bar(c.timestamp)),
+        |c| (bar(c.timestamp), c.close),
+    );
+    let benchmark_closes = last_per_bar(
+        within(benchmark_candles, start, end, |c| bar(c.timestamp)),
+        |c| (bar(c.timestamp), c.close),
+    );
+    let equity_closes = last_per_bar(
+        within(equity_curve, start, end, |p| bar(p.timestamp)),
+        |p| (bar(p.timestamp), p.equity),
+    );
 
-    let benchmark_return = buy_and_hold_return(benchmark_candles);
-    let buy_and_hold_return = buy_and_hold_return(symbol_candles);
+    let benchmark_return = span_return(&benchmark_closes);
+    let buy_and_hold_return = span_return(&symbol_closes);
 
-    if equity_curve.len() < 2 || benchmark_candles.len() < 2 {
+    if equity_closes.len() < 2 || benchmark_closes.len() < 2 {
         return Ok(BenchmarkMetrics {
             symbol: benchmark_symbol.to_string(),
             benchmark_return,
@@ -95,40 +105,10 @@ pub(super) fn compute_benchmark_metrics(
         });
     }
 
-    let strategy_returns_by_ts: Vec<(i64, f64)> = equity_curve
-        .windows(2)
-        .map(|w| {
-            let prev = w[0].equity;
-            let ret = if prev > 0.0 {
-                (w[1].equity - prev) / prev
-            } else {
-                0.0
-            };
-            (bar(w[1].timestamp), ret)
-        })
-        .collect();
-
-    let bench_returns_by_ts: HashMap<i64, f64> = benchmark_candles
-        .windows(2)
-        .map(|w| {
-            let prev = w[0].close;
-            let ret = if prev > 0.0 {
-                (w[1].close - prev) / prev
-            } else {
-                0.0
-            };
-            (bar(w[1].timestamp), ret)
-        })
-        .collect();
-
-    let mut aligned_strategy = Vec::new();
-    let mut aligned_benchmark = Vec::new();
-    for (ts, s_ret) in strategy_returns_by_ts {
-        if let Some(b_ret) = bench_returns_by_ts.get(&ts) {
-            aligned_strategy.push(s_ret);
-            aligned_benchmark.push(*b_ret);
-        }
-    }
+    let bench_returns: HashMap<(i64, i64), f64> = bar_returns(&benchmark_closes).collect();
+    let (aligned_strategy, aligned_benchmark): (Vec<f64>, Vec<f64>) = bar_returns(&equity_closes)
+        .filter_map(|(bars, s_ret)| bench_returns.get(&bars).map(|&b_ret| (s_ret, b_ret)))
+        .unzip();
 
     if aligned_strategy.len() < 2 {
         return Ok(BenchmarkMetrics {
@@ -195,10 +175,35 @@ fn bar_period(candles: &[Candle]) -> i64 {
         .unwrap_or(1)
 }
 
-/// Buy-and-hold return from first to last candle close, as a fraction.
-fn buy_and_hold_return(candles: &[Candle]) -> f64 {
-    match (candles.first(), candles.last()) {
-        (Some(first), Some(last)) if first.close > 0.0 => (last.close / first.close) - 1.0,
+/// `(bar, value)` for the last item of each bar in an ascending `series`.
+fn last_per_bar<T>(series: &[T], bar_value: impl Fn(&T) -> (i64, f64)) -> Vec<(i64, f64)> {
+    let mut closes: Vec<(i64, f64)> = Vec::new();
+    for (bar, value) in series.iter().map(bar_value) {
+        match closes.last_mut() {
+            Some(last) if last.0 == bar => last.1 = value,
+            _ => closes.push((bar, value)),
+        }
+    }
+    closes
+}
+
+/// Return between consecutive bar closes, keyed by the two bars it spans.
+fn bar_returns(closes: &[(i64, f64)]) -> impl Iterator<Item = ((i64, i64), f64)> + '_ {
+    closes.windows(2).map(|w| {
+        let (prev, (bar, value)) = (w[0], w[1]);
+        let ret = if prev.1 > 0.0 {
+            value / prev.1 - 1.0
+        } else {
+            0.0
+        };
+        ((prev.0, bar), ret)
+    })
+}
+
+/// Buy-and-hold return from the first to the last bar close, as a fraction.
+fn span_return(closes: &[(i64, f64)]) -> f64 {
+    match (closes.first(), closes.last()) {
+        (Some(first), Some(last)) if first.1 > 0.0 => (last.1 / first.1) - 1.0,
         _ => 0.0,
     }
 }
@@ -421,6 +426,45 @@ mod tests {
     }
 
     #[test]
+    fn an_hourly_benchmark_compounds_into_daily_returns() {
+        const DAY: i64 = 86_400;
+        let closes = [100.0, 110.0, 99.0, 118.8];
+        let times: Vec<i64> = (0..4).map(|d| d * DAY + 57_600).collect();
+        let symbol_candles = make_candles_with_timestamps(&closes, &times);
+        let equity_curve: Vec<EquityPoint> = closes
+            .iter()
+            .zip(&times)
+            .map(|(&equity, &timestamp)| EquityPoint {
+                timestamp,
+                equity,
+                drawdown: 0.0,
+            })
+            .collect();
+        // Two bars a day; the 20:00 closes give daily returns 0.05, -0.05, 0.10.
+        let hourly: Vec<i64> = (0..4)
+            .flat_map(|d| [d * DAY + 36_000, d * DAY + 72_000])
+            .collect();
+        let benchmark_candles = make_candles_with_timestamps(
+            &[100.0, 100.0, 102.0, 105.0, 100.0, 99.75, 104.0, 109.725],
+            &hourly,
+        );
+
+        let metrics = compute_benchmark_metrics(
+            "BENCH",
+            &symbol_candles,
+            &benchmark_candles,
+            &equity_curve,
+            0.0,
+            252.0,
+        )
+        .unwrap();
+
+        // Strategy daily returns 0.10, -0.10, 0.20 are twice the benchmark's.
+        assert!((metrics.beta.unwrap() - 2.0).abs() < 1e-9);
+        assert!((metrics.benchmark_return - (109.725 / 100.0 - 1.0)).abs() < 1e-12);
+    }
+
+    #[test]
     fn a_benchmark_with_no_shared_span_is_an_error() {
         let symbol_candles = make_candles_with_timestamps(&[100.0, 110.0, 120.0], &[100, 200, 300]);
         let benchmark_candles =
@@ -454,8 +498,7 @@ mod tests {
 
     #[test]
     fn test_buy_and_hold_and_annualized_returns_are_fractions() {
-        let candles = make_candles_with_timestamps(&[100.0, 110.0], &[100, 200]);
-        assert!((buy_and_hold_return(&candles) - 0.1).abs() < 1e-12);
+        assert!((span_return(&[(1, 100.0), (2, 110.0)]) - 0.1).abs() < 1e-12);
         assert!((annualized_return_from_periodic(&[0.1], 1.0) - 0.1).abs() < 1e-12);
         assert_eq!(annualized_return_from_periodic(&[-1.0], 1.0), -1.0);
     }
