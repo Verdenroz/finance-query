@@ -150,8 +150,12 @@ pub struct StreamAggregate {
     pub l: Option<f64>,
     /// Close.
     pub c: Option<f64>,
-    /// Volume.
+    /// Volume within this window. A tick count on the forex cluster.
     pub v: Option<f64>,
+    /// Today's accumulated volume (stocks and options clusters).
+    pub av: Option<f64>,
+    /// Today's official opening price (stocks, options and indices clusters).
+    pub op: Option<f64>,
     /// VWAP.
     pub vw: Option<f64>,
     /// Start timestamp.

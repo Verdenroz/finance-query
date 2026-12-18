@@ -155,10 +155,10 @@ impl PriceMerger {
             MassiveMessage::Aggregate(agg) => {
                 let snapshot = self.entry(agg.symbol()?)?;
                 snapshot.price = agg.c.filter(|c| *c > 0.0).or(snapshot.price);
-                snapshot.open_price = agg.o.or(snapshot.open_price);
+                snapshot.open_price = agg.op.or(snapshot.open_price);
                 snapshot.day_high = extreme(snapshot.day_high, agg.h, f64::max);
                 snapshot.day_low = extreme(snapshot.day_low, agg.l, f64::min);
-                snapshot.day_volume = agg.v.or(snapshot.day_volume);
+                snapshot.day_volume = agg.av.or(snapshot.day_volume);
                 if let Some(e) = agg.e {
                     snapshot.timestamp_ms = Some(e);
                 }
@@ -178,7 +178,7 @@ impl PriceMerger {
     }
 }
 
-/// Intraday change against the session open. Massive's real-time feed carries
+/// Intraday change against the official open. Massive's real-time feed carries
 /// no previous close, so that field stays absent.
 fn recompute_change(snapshot: &mut PriceUpdate) {
     if let Some(open) = snapshot.open_price
@@ -268,15 +268,41 @@ mod tests {
     #[test]
     fn aggregate_fills_ohlcv_and_intraday_change() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
-        let frame = r#"[{"ev":"AM","sym":"AAPL","o":100.0,"h":110.0,"l":95.0,"c":105.0,"v":1500,"s":1,"e":2}]"#;
+        let frame = r#"[{"ev":"AM","sym":"AAPL","op":100.0,"o":104.0,"h":110.0,"l":95.0,"c":105.0,"v":1500,"av":90000,"s":1,"e":2}]"#;
         let snapshot = merger
             .apply(events(frame).remove(0))
             .expect("aggregate dropped");
-        assert_eq!(snapshot.day_volume, Some(1500.0));
+        assert_eq!(snapshot.day_volume, Some(90000.0));
+        assert_eq!(snapshot.open_price, Some(100.0));
         assert_eq!(snapshot.day_high, Some(110.0));
         assert_eq!(snapshot.day_low, Some(95.0));
         assert_eq!(snapshot.change, Some(5.0));
         assert_eq!(snapshot.change_percent, Some(5.0));
+    }
+
+    #[test]
+    fn day_fields_come_from_the_documented_day_totals() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"AM","sym":"GTE","v":4110,"av":9470157,"op":0.4372,"vw":0.4488,"o":0.4488,
+            "c":0.4486,"h":0.4489,"l":0.4486,"a":0.4352,"z":685,"s":1610144640000,"e":1610144700000}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("aggregate dropped");
+        assert_eq!(snapshot.day_volume, Some(9470157.0));
+        assert_eq!(snapshot.open_price, Some(0.4372));
+    }
+
+    #[test]
+    fn forex_bars_carry_no_day_volume_or_open() {
+        let mut merger = PriceMerger::new(AssetClass::Forex);
+        let frame = r#"[{"ev":"CA","pair":"USD/EUR","o":0.8687,"c":0.86889,"h":0.86889,"l":0.8686,"v":20,"s":1539145740000}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("aggregate dropped");
+        assert_eq!(snapshot.price, Some(0.86889));
+        assert_eq!(snapshot.day_volume, None);
+        assert_eq!(snapshot.open_price, None);
+        assert_eq!(snapshot.change, None);
     }
 
     #[test]
@@ -335,7 +361,7 @@ mod tests {
     fn aggregate_without_close_keeps_the_trade_price() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
         let frame = r#"[{"ev":"T","sym":"AAPL","p":186.19,"t":1},
-                        {"ev":"AM","sym":"AAPL","o":180.0,"h":190.0,"e":2}]"#;
+                        {"ev":"AM","sym":"AAPL","op":180.0,"h":190.0,"e":2}]"#;
         let snapshot = events(frame)
             .into_iter()
             .filter_map(|msg| merger.apply(msg))
@@ -348,7 +374,7 @@ mod tests {
     #[test]
     fn zero_trade_price_keeps_the_previous_price() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
-        let frame = r#"[{"ev":"AM","sym":"AAPL","o":180.0,"c":186.0,"e":1},
+        let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":186.0,"e":1},
                         {"ev":"T","sym":"AAPL","p":0,"s":100,"t":2}]"#;
         let snapshot = events(frame)
             .into_iter()
@@ -373,7 +399,7 @@ mod tests {
     #[test]
     fn zero_aggregate_close_leaves_change_absent() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
-        let frame = r#"[{"ev":"AM","sym":"AAPL","o":180.0,"c":0,"e":1}]"#;
+        let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":0,"e":1}]"#;
         let snapshot = merger
             .apply(events(frame).remove(0))
             .expect("aggregate dropped");

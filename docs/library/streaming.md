@@ -149,7 +149,7 @@ Each update yielded by the stream contains:
 
 <!-- /soothfast:bind -->
 
-A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero and on a Massive tick that arrives before any nonzero trade, aggregate or two-sided quote for the symbol. A zero Massive price keeps the previous price. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`, and computes `change` and `change_percent` against the session open. `volume_24h`, set on Yahoo crypto ticks, is 24-hour volume in the quote currency named by `currency`, not in the base asset.
+A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero and on a Massive tick that arrives before any nonzero trade, aggregate or two-sided quote for the symbol. A zero Massive price keeps the previous price. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`. It sets `day_volume` and `open_price` only from an aggregate that carries the day's accumulated volume and official open, which forex and crypto aggregates do not, and computes `change` and `change_percent` against that open. `volume_24h`, set on Yahoo crypto ticks, is 24-hour volume in the quote currency named by `currency`, not in the base asset.
 
 ## Filtering updates
 
