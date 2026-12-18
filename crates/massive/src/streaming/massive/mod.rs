@@ -196,6 +196,12 @@ pub(crate) fn prune_symbols<V>(
     state.retain(|key, _| !patterns.iter().any(|p| covers(p, key)));
 }
 
+/// A wire price of exactly 0, or a non-finite one, carries no value. Negative
+/// prices are real: futures and spreads trade below zero.
+pub(crate) fn wire_price(price: Option<f64>) -> Option<f64> {
+    price.filter(|p| *p != 0.0 && p.is_finite())
+}
+
 /// Massive symbols are case-insensitive, so `aapl` and `AAPL` share one entry
 /// in the subscription set.
 fn subscription_key(symbol: &str) -> String {

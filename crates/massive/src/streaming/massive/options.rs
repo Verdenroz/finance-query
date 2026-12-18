@@ -22,7 +22,7 @@ use finance_query_base::support::streaming::update::OptionType;
 
 use super::{
     AssetClass, AssetClassExt, BuilderKey, SessionHandler, covers, prune_symbols,
-    run_massive_session,
+    run_massive_session, wire_price,
 };
 
 /// Concurrent chain snapshots per refresh tick. Massive's own rate limiter
@@ -229,7 +229,7 @@ impl ContractMerger {
                     ..
                 } = self.entry(trade.symbol()?)?;
                 *origin = Origin::Live(trade.t);
-                contract.last_price = trade.p.filter(|p| *p > 0.0).or(contract.last_price);
+                contract.last_price = wire_price(trade.p).or(contract.last_price);
                 contract.last_size = trade.s.or(contract.last_size);
                 if let Some(t) = trade.t {
                     contract.timestamp_ms = Some(t);
@@ -243,8 +243,8 @@ impl ContractMerger {
                     ..
                 } = self.entry(quote.symbol()?)?;
                 *origin = Origin::Live(quote.t);
-                contract.bid = quote.bp.filter(|p| *p > 0.0).or(contract.bid);
-                contract.ask = quote.ap.filter(|p| *p > 0.0).or(contract.ask);
+                contract.bid = wire_price(quote.bp).or(contract.bid);
+                contract.ask = wire_price(quote.ap).or(contract.ask);
                 contract.bid_size = quote.bs.or(contract.bid_size);
                 contract.ask_size = quote.ask_size.or(contract.ask_size);
                 if let Some(t) = quote.t {

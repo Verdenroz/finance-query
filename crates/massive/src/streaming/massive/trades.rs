@@ -11,7 +11,7 @@ use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::trades::TradeTick;
 
-use super::{AssetClass, AssetClassExt, BuilderKey, Decode, run_massive_session};
+use super::{AssetClass, AssetClassExt, BuilderKey, Decode, run_massive_session, wire_price};
 
 /// Trade-print source for one Massive cluster.
 pub(crate) struct MassiveTradeSource {
@@ -73,7 +73,7 @@ pub(crate) fn to_tick(msg: MassiveMessage) -> Option<TradeTick> {
     let symbol = trade.symbol()?.to_string();
     Some(init!(TradeTick {
         symbol,
-        price: trade.p.filter(|p| *p > 0.0)?,
+        price: wire_price(trade.p)?,
         size: trade.s,
         exchange: trade.x,
         conditions: trade.c.unwrap_or_default(),
@@ -143,6 +143,16 @@ mod tests {
                 .find_map(to_tick)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn a_negative_futures_print_is_kept() {
+        let frame = r#"[{"ev":"T","sym":"CLK0","p":-37.63,"s":1,"t":1}]"#;
+        let tick = parse_messages(frame)
+            .into_iter()
+            .find_map(to_tick)
+            .expect("negative print dropped");
+        assert_eq!(tick.price, -37.63);
     }
 
     #[test]

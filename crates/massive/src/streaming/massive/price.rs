@@ -17,6 +17,7 @@ use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
 use super::{
     AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, run_massive_session,
+    wire_price,
 };
 
 /// Real-time price source backed by one Massive cluster.
@@ -117,7 +118,7 @@ impl PriceMerger {
         match msg {
             MassiveMessage::Trade(trade) => {
                 let snapshot = self.entry(trade.symbol()?)?;
-                snapshot.price = trade.p.filter(|p| *p > 0.0).or(snapshot.price);
+                snapshot.price = wire_price(trade.p).or(snapshot.price);
                 snapshot.last_size = trade.s.or(snapshot.last_size);
                 if let Some(x) = trade.x {
                     snapshot.exchange = Some(x.to_string());
@@ -129,8 +130,8 @@ impl PriceMerger {
             }
             MassiveMessage::Quote(quote) => {
                 let snapshot = self.entry(quote.symbol()?)?;
-                snapshot.bid = quote.bp.filter(|p| *p > 0.0).or(snapshot.bid);
-                snapshot.ask = quote.ap.filter(|p| *p > 0.0).or(snapshot.ask);
+                snapshot.bid = wire_price(quote.bp).or(snapshot.bid);
+                snapshot.ask = wire_price(quote.ap).or(snapshot.ask);
                 snapshot.bid_size = quote.bs.or(snapshot.bid_size);
                 snapshot.ask_size = quote.ask_size.or(snapshot.ask_size);
                 if let Some(t) = quote.t {
@@ -144,8 +145,8 @@ impl PriceMerger {
             }
             MassiveMessage::ForexQuote(quote) => {
                 let snapshot = self.entry(quote.p.as_deref()?)?;
-                snapshot.bid = quote.b.filter(|p| *p > 0.0).or(snapshot.bid);
-                snapshot.ask = quote.a.filter(|p| *p > 0.0).or(snapshot.ask);
+                snapshot.bid = wire_price(quote.b).or(snapshot.bid);
+                snapshot.ask = wire_price(quote.a).or(snapshot.ask);
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -154,7 +155,7 @@ impl PriceMerger {
             }
             MassiveMessage::Aggregate(agg) => {
                 let snapshot = self.entry(agg.symbol()?)?;
-                snapshot.price = agg.c.filter(|c| *c > 0.0).or(snapshot.price);
+                snapshot.price = wire_price(agg.c).or(snapshot.price);
                 snapshot.open_price = agg.op.or(snapshot.open_price);
                 snapshot.day_high = extreme(snapshot.day_high, agg.h, f64::max);
                 snapshot.day_low = extreme(snapshot.day_low, agg.l, f64::min);
@@ -167,7 +168,7 @@ impl PriceMerger {
             }
             MassiveMessage::IndexValue(index) => {
                 let snapshot = self.entry(index.ticker.as_deref()?)?;
-                snapshot.price = index.val.filter(|v| *v > 0.0).or(snapshot.price);
+                snapshot.price = wire_price(index.val).or(snapshot.price);
                 if let Some(t) = index.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -192,8 +193,7 @@ fn recompute_change(snapshot: &mut PriceUpdate) {
 }
 
 fn midpoint(snapshot: &PriceUpdate) -> Option<f64> {
-    let (bid, ask) = (snapshot.bid?, snapshot.ask?);
-    (bid > 0.0 && ask > 0.0).then(|| (bid + ask) / 2.0)
+    Some((snapshot.bid? + snapshot.ask?) / 2.0)
 }
 
 fn extreme(current: Option<f64>, next: Option<f64>, pick: fn(f64, f64) -> f64) -> Option<f64> {
@@ -392,6 +392,21 @@ mod tests {
             .expect("forex quote dropped");
         assert_eq!(snapshot.ask, None);
         assert_eq!(snapshot.bid, Some(1.0898));
+    }
+
+    #[test]
+    fn negative_futures_prices_are_kept() {
+        let mut merger = PriceMerger::new(AssetClass::Futures);
+        let frame = r#"[{"ev":"Q","sym":"CLK0","bp":-38.0,"bs":2,"ap":-37.5,"as":3,"t":1},
+                        {"ev":"T","sym":"CLK0","p":-37.63,"s":1,"t":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("futures events dropped");
+        assert_eq!(snapshot.bid, Some(-38.0));
+        assert_eq!(snapshot.ask, Some(-37.5));
+        assert_eq!(snapshot.price, Some(-37.63));
     }
 
     #[test]
