@@ -16,6 +16,10 @@
 //! Aggregate metrics from all OOS windows provide an unbiased estimate of
 //! real-world strategy performance.
 //!
+//! Each OOS run sees the bars before its window as indicator lookback, up to
+//! the strategy's warmup, so it can trade from the window's first bar. Only
+//! the window's own bars are traded and scored.
+//!
 //! # Example
 //!
 //! ```ignore
@@ -242,7 +246,6 @@ impl WalkForwardConfig {
         let oos_end = is_end + self.out_of_sample_bars;
 
         let is_candles = &candles[start..is_end];
-        let oos_candles = &candles[is_end..oos_end];
 
         // Optimise on the in-sample slice
         let opt_report = self
@@ -258,10 +261,20 @@ impl WalkForwardConfig {
         let best_params = opt_report.best.params.clone();
         let is_result = opt_report.best.result.clone();
 
-        // Test on the out-of-sample slice using the best parameters
+        // Preceding bars serve as indicator lookback so the window trades from its first bar.
         let oos_strategy = factory(&best_params);
+        let lookback = oos_strategy
+            .warmup_period()
+            .max(self.config.sizing_warmup())
+            .min(is_end);
         let oos_result = crate::BacktestEngine::new(self.config.clone())
-            .simulate(symbol, oos_candles, oos_strategy, &[])
+            .simulate_from(
+                symbol,
+                &candles[is_end - lookback..oos_end],
+                oos_strategy,
+                &[],
+                lookback,
+            )
             .map_err(|e| {
                 BacktestError::invalid_param(
                     "walk_forward",

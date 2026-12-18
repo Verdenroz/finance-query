@@ -17,6 +17,56 @@ fn trending_prices(n: usize) -> Vec<f64> {
     (0..n).map(|i| 100.0 + i as f64 * 0.3).collect()
 }
 
+#[derive(Clone)]
+struct LongAfterWarmup {
+    warmup: usize,
+}
+
+impl Strategy for LongAfterWarmup {
+    fn name(&self) -> &str {
+        "Long After Warmup"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &crate::StrategyContext) -> Result<crate::Signal> {
+        Ok(if ctx.has_position() {
+            crate::Signal::hold()
+        } else {
+            crate::Signal::long(ctx.timestamp(), ctx.close())
+        })
+    }
+
+    fn warmup_period(&self) -> usize {
+        self.warmup
+    }
+}
+
+#[test]
+fn out_of_sample_window_trades_from_its_first_bar() {
+    let candles = make_candles(&trending_prices(30));
+    let grid = GridSearch::new()
+        .param("warmup", ParamRange::Values(vec![ParamValue::Int(5)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+
+    let report = WalkForwardConfig::new(grid, BacktestConfig::default())
+        .in_sample_bars(20)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |params| LongAfterWarmup {
+            warmup: params["warmup"].as_int() as usize,
+        })
+        .unwrap();
+
+    let oos = &report.windows[0].out_of_sample;
+    assert_eq!(oos.start_timestamp, 20);
+    assert_eq!(oos.equity_curve.len(), 10);
+    assert_eq!(oos.equity_curve[0].timestamp, 20);
+    // Signal on bar 20 with indicators warmed up by bars 15..20, filled at bar 21's open.
+    assert_eq!(oos.trades[0].entry_timestamp, 21);
+}
+
 #[test]
 fn test_walk_forward_basic() {
     // 300 bars: 200 IS + 100 OOS → 1 window
