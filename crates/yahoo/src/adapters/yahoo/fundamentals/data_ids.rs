@@ -41,13 +41,18 @@ const DATA_IDS: &[(&str, &str)] = &[
     (CAPITAL_EXPENDITURE_REPORTED, "EQ77V"),
 ];
 
-/// The `dataIdV2` request type for `field`, such as `EQT07_12M`, if it has a verified code.
-pub(crate) fn code_type(field: &str, frequency: Frequency) -> Option<String> {
-    let suffix = match frequency {
-        Frequency::Annual => "12M",
-        Frequency::Quarterly => "3M",
-        _ => return None,
-    };
+/// The `dataIdV2` suffix for a statement frequency: `12M` or `3M`.
+pub(crate) fn code_suffix(frequency: Frequency) -> Option<&'static str> {
+    match frequency {
+        Frequency::Annual => Some("12M"),
+        Frequency::Quarterly => Some("3M"),
+        _ => None,
+    }
+}
+
+/// The `dataIdV2` request type for `field` over the period `suffix` names, such
+/// as `EQT07_12M` or `EQT07_TTM`, if it has a verified code.
+pub(crate) fn code_type(field: &str, suffix: &str) -> Option<String> {
     DATA_IDS
         .iter()
         .find(|(name, _)| *name == field)
@@ -69,27 +74,29 @@ mod tests {
 
     #[test]
     fn code_type_appends_the_period_suffix() {
+        assert_eq!(code_suffix(Frequency::Annual), Some("12M"));
+        assert_eq!(code_suffix(Frequency::Quarterly), Some("3M"));
         assert_eq!(
-            code_type(TOTAL_REVENUE, Frequency::Annual).as_deref(),
+            code_type(TOTAL_REVENUE, "12M").as_deref(),
             Some("EQT07_12M")
         );
         assert_eq!(
-            code_type(TOTAL_REVENUE, Frequency::Quarterly).as_deref(),
-            Some("EQT07_3M")
+            code_type(TOTAL_REVENUE, "TTM").as_deref(),
+            Some("EQT07_TTM")
         );
     }
 
     #[test]
     fn unverified_fields_have_no_code() {
-        assert_eq!(code_type(EBITDA, Frequency::Annual), None);
-        assert_eq!(code_type(COST_OF_REVENUE, Frequency::Annual), None);
+        assert_eq!(code_type(EBITDA, "12M"), None);
+        assert_eq!(code_type(COST_OF_REVENUE, "12M"), None);
     }
 
     #[test]
     fn code_types_round_trip_to_their_field() {
         for &(field, _) in DATA_IDS {
-            for frequency in [Frequency::Annual, Frequency::Quarterly] {
-                let wire = code_type(field, frequency).unwrap();
+            for suffix in ["12M", "3M", "TTM"] {
+                let wire = code_type(field, suffix).unwrap();
                 assert_eq!(field_for_code_type(&wire), Some(field));
             }
         }

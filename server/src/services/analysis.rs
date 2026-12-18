@@ -94,7 +94,7 @@ pub async fn get_recommendations(cache: &Cache, symbol: &str, limit: u32) -> Ser
             cache::is_market_open(),
             || async move {
                 let ticker = Ticker::new(&symbol).await?;
-                let recommendation = ticker.recommendations(limit).await?;
+                let recommendation = ticker.similar_symbols(limit).await?;
                 serde_json::to_value(&recommendation).map_err(|e| Box::new(e) as ServiceError)
             },
         )
