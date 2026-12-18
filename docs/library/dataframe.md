@@ -689,7 +689,7 @@ percent points:
 - `QuarterlyEarnings::surprise_percent`
 
 Risk and backtest metrics (`max_drawdown`, `total_return`, `var_95`) are
-fractions, and `ulcer_index` is an index on a 0-100 scale. Other returns and
+fractions, and `ulcer_index_percent` is an index on a 0-100 scale. Other returns and
 yields without `percent` in the name (`ytd_return`, `dividend_yield`,
 `one_year_total_return`) are fractions. An ETF holding's `weight` is a
 fraction of net assets.

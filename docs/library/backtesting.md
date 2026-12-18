@@ -526,7 +526,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
     println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
     println!("Recovery Factor: {:.2?}", result.metrics.recovery_factor);
-    println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index);
+    println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index_percent);
     println!("Martin Ratio:    {:.2?}", result.metrics.martin_ratio);
     Ok(())
 }
@@ -1539,7 +1539,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Every return and rate a backtest reports is a fraction, so `0.1652` means 16.52%. Inputs are
 fractions too, named `*_rate` or `*_fraction` (`stop_loss_rate(0.05)` is 5%). The one
-exception is `ulcer_index`, which is 0-100 by definition.
+exception is `ulcer_index_percent`, which is 0-100 by definition.
 
 | Field | Unit |
 |-------|------|
@@ -1552,7 +1552,7 @@ exception is `ulcer_index`, which is 0-100 by definition.
 | `MonteCarloResult::total_return_dist`, `max_drawdown` | fraction |
 | `win_rate`, `time_in_market` | fraction |
 | `Position::bracket_*_rate`, `BacktestConfig` `*_rate` and `*_fraction` | fraction |
-| `ulcer_index` | percent (0-100) |
+| `ulcer_index_percent` | percent (0-100) |
 
 `ComparisonRow` carries the same units as the `PerformanceMetrics` field of the
 same name. `largest_win` and `largest_loss` are currency amounts. Sharpe,

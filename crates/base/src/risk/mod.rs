@@ -112,7 +112,7 @@ pub struct RiskSummary {
     /// Ulcer Index: root-mean-square of drawdown depth across all periods,
     /// expressed as a percentage (0 to 100). Penalises both depth and duration of
     /// drawdowns, unlike `max_drawdown` which only reports the worst single one.
-    pub ulcer_index: f64,
+    pub ulcer_index_percent: f64,
     /// Information Ratio vs benchmark: annualised mean excess return divided by
     /// tracking error. `None` when no benchmark is provided or data is insufficient.
     pub information_ratio: Option<f64>,
@@ -218,7 +218,7 @@ pub(crate) fn compute_risk_summary_with_periods(
         beta: aligned.and_then(|(a, b)| beta(a, b)),
         max_drawdown: dd.max_drawdown,
         max_drawdown_recovery_periods: dd.recovery_periods,
-        ulcer_index: ulcer_index(&returns),
+        ulcer_index_percent: ulcer_index(&returns),
         information_ratio: aligned.and_then(|(a, b)| information_ratio(a, b, periods_per_year)),
         tracking_error: aligned.and_then(|(a, b)| tracking_error(a, b, periods_per_year)),
     }
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(summary.parametric_cvar_95, Some(0.0));
         assert_eq!(summary.omega_ratio, Some(0.0));
         assert_eq!(summary.kelly_criterion, Some(0.0));
-        assert_eq!(summary.ulcer_index, 0.0);
+        assert_eq!(summary.ulcer_index_percent, 0.0);
         assert!(summary.information_ratio.is_none());
         assert!(summary.tracking_error.is_none());
     }
@@ -275,7 +275,7 @@ mod tests {
         let closes = [100.0, 110.0, 80.0, 85.0, 105.0, 115.0];
         let candles: Vec<Candle> = closes.into_iter().map(make_candle).collect();
         let summary = compute_risk_summary(&candles, None);
-        assert!(summary.ulcer_index > 0.0);
+        assert!(summary.ulcer_index_percent > 0.0);
         assert!(summary.max_drawdown > 0.0);
     }
 

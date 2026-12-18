@@ -1133,7 +1133,7 @@ pub const GQL_BACKTEST_METRICS_FIELDS: &str = "{ \
     longTrades shortTrades totalSignals executedSignals avgWinDurationSecs \
     avgLossDurationSecs timeInMarket maxIdleSecs totalDividendIncome \
     kellyCriterion sqn expectancy omegaRatio tailRatio recoveryFactor \
-    ulcerIndex martinRatio \
+    ulcerIndexPercent martinRatio \
 }";
 
 /// Full field set for one `GqlTrade` node, inside its connection wrapper.

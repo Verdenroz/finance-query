@@ -301,7 +301,7 @@ mod tests {
             omega_ratio: Some(1.0),
             tail_ratio: Some(1.0),
             recovery_factor: Some(1.0),
-            ulcer_index: 0.0,
+            ulcer_index_percent: 0.0,
             martin_ratio: Some(0.0),
         }
     }

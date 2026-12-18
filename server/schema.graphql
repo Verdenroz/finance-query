@@ -149,7 +149,7 @@ type GqlBacktestMetrics {
 	omegaRatio: Float
 	tailRatio: Float
 	recoveryFactor: Float
-	ulcerIndex: Float!
+	ulcerIndexPercent: Float!
 	martinRatio: Float
 }
 
@@ -3016,7 +3016,7 @@ type GqlRiskSummary {
 	beta: Float
 	maxDrawdown: Float!
 	maxDrawdownRecoveryPeriods: Float
-	ulcerIndex: Float!
+	ulcerIndexPercent: Float!
 	informationRatio: Float
 	trackingError: Float
 }

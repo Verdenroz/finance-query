@@ -246,12 +246,12 @@ pub struct PerformanceMetrics {
     /// Unlike max drawdown, it penalises both depth and duration: a long
     /// shallow drawdown scores higher than a brief deep one. A lower value
     /// indicates a smoother equity curve.
-    pub ulcer_index: f64,
+    pub ulcer_index_percent: f64,
 
     /// Martin Ratio (Ulcer Performance Index, Martin and McCann 1989): excess
     /// annualised return per unit of Ulcer Index risk.
     ///
-    /// `(annualized_return - risk_free_rate) * 100 / ulcer_index`, so numerator
+    /// `(annualized_return - risk_free_rate) * 100 / ulcer_index_percent`, so numerator
     /// and denominator are both in percentage units. Analogous to
     /// the Sharpe Ratio but uses the Ulcer Index as the risk measure,
     /// penalising prolonged drawdowns more heavily than short-term volatility.
@@ -311,7 +311,7 @@ impl PerformanceMetrics {
             omega_ratio: None,
             tail_ratio: None,
             recovery_factor: None,
-            ulcer_index: 0.0,
+            ulcer_index_percent: 0.0,
             martin_ratio: None,
         }
     }
@@ -441,7 +441,7 @@ impl PerformanceMetrics {
                 omega_ratio,
                 tail_ratio: None,
                 recovery_factor,
-                ulcer_index,
+                ulcer_index_percent: ulcer_index,
                 martin_ratio,
             };
         }
@@ -536,7 +536,7 @@ impl PerformanceMetrics {
             omega_ratio,
             tail_ratio,
             recovery_factor,
-            ulcer_index,
+            ulcer_index_percent: ulcer_index,
             martin_ratio,
         }
     }
@@ -747,9 +747,13 @@ mod tests {
         assert!((m.calmar_ratio.unwrap() - 2.0).abs() < 1e-9);
         assert!((m.recovery_factor.unwrap() - 2.0).abs() < 1e-9);
         let ulcer = (25.0f64 / 3.0).sqrt();
-        assert!((m.ulcer_index - ulcer).abs() < 1e-9);
+        assert!((m.ulcer_index_percent - ulcer).abs() < 1e-9);
         assert!((m.martin_ratio.unwrap() - 8.0 / ulcer).abs() < 1e-9);
         let json = serde_json::to_value(&m).unwrap();
+        assert_eq!(
+            json["ulcerIndexPercent"].as_f64(),
+            Some(m.ulcer_index_percent)
+        );
         assert_eq!(json["martinRatio"].as_f64(), m.martin_ratio);
         assert!(json.get("serenityRatio").is_none());
     }
@@ -867,7 +871,7 @@ mod tests {
         assert!(m.omega_ratio.is_none_or(|o| o > 0.0 && o.is_finite()));
 
         // Ulcer index from equity curve (max_drawdown=0.5%)
-        assert!(m.ulcer_index >= 0.0);
+        assert!(m.ulcer_index_percent >= 0.0);
 
         // Recovery factor: profitable with non-zero drawdown -> positive
         assert!(m.recovery_factor.unwrap() > 0.0);
@@ -979,6 +983,6 @@ mod tests {
             "expected 0.3, got {}",
             metrics.max_drawdown
         );
-        assert!(metrics.ulcer_index > 0.0);
+        assert!(metrics.ulcer_index_percent > 0.0);
     }
 }
