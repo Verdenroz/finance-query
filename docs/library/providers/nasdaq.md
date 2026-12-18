@@ -53,11 +53,11 @@ Nasdaq's calendar endpoints take no date-range parameter: each of `earnings`, `d
 ## Field mapping notes
 
 <!-- soothfast:bind finance_query::MarketCalendarEntry -->
-Each result is a `MarketCalendarEntry`: an optional `symbol` and `date`, plus a `detail` variant (`Earnings`, `Ipo`, `Dividend` or `Split`) that holds the kind-specific fields.
+Each result is a `MarketCalendarEntry`: an optional `symbol`, `date` (`NaiveDate`) and `time` (epoch seconds, `None` for every Nasdaq entry), plus a `detail` variant (`Earnings`, `Ipo`, `Dividend` or `Split`) that holds the kind-specific fields.
 <!-- /soothfast:bind -->
 
 - Earnings: `time` maps Nasdaq's `time-pre-market`/`time-after-hours` classes to `"bmo"`/`"amc"`; anything else comes back `None`. `revenue`/`revenue_estimated` are always `None`, because Nasdaq's earnings calendar carries no revenue figures. `company`, `estimate_count` and `market_cap` come from the row's `name`, `noOfEsts` and `marketCap`. Which other fields are filled depends on the day: past days carry `eps` and `surprise_percent` (from `surprise`), while upcoming days carry `previous_eps` and `previous_report_date` (from `lastYearEPS` and `lastYearRptDt`, the same quarter a year earlier) instead. Amounts in parentheses, such as `($0.12)`, are negative.
-- Dividends/Splits: dates arrive as `M/D/YYYY` and are normalized to `YYYY-MM-DD`. Split ratios arrive as `"4 : 1"` and are parsed into separate `numerator`/`denominator` values.
+- Dividends/Splits: dates arrive as `M/D/YYYY` and are parsed into `NaiveDate`. Split ratios arrive as `"4 : 1"` and are parsed into separate `numerator`/`denominator` values.
 - IPOs: each row is tagged with the deal-status section it came from (`"priced"`, `"expected"`, `"filed"`, `"withdrawn"`) in `actions`. `date` prefers `priced_date`, falling back through `expected_price_date`, `withdraw_date`, and `filed_date` in that order, using whichever the row carries. `market_cap` is always `None`; Nasdaq's IPO calendar doesn't report it.
 
 ## Bot detection

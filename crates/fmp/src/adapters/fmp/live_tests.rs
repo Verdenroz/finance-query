@@ -611,8 +611,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             let a = &rows[0];
             text(Some(a.title.as_str()), "title")?;
             text(Some(a.link.as_str()), "link")?;
-            text(Some(a.time.as_str()), "time")?;
-            text(Some(a.image.as_str()), "image")
+            present(a.published_at, "published_at")?;
+            text(a.image.as_deref(), "image")
         },
     )
     .await;
@@ -634,7 +634,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         corporate::news::fetch_press_releases_response("AAPL", 5),
         |rows| {
             let p = first(rows, "press release")?;
-            text(p.date.as_deref(), "date")?;
+            present(p.published_at, "published_at")?;
             text(p.title.as_deref(), "title")
         },
     )
@@ -862,7 +862,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             ),
             |rows| {
                 non_empty(rows, "calendar entries")?;
-                text(rows[0].date.as_deref(), "date")
+                present(rows[0].date, "date")
             },
         )
         .await;

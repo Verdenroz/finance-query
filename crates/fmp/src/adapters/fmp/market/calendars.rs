@@ -106,7 +106,7 @@ pub struct DividendCalendarEntryDTO {
 pub struct EconomicCalendarEntryDTO {
     /// Event name.
     pub event: Option<String>,
-    /// Date (YYYY-MM-DD).
+    /// Release time (`YYYY-MM-DD HH:MM:SS`, UTC).
     pub date: Option<String>,
     /// Country.
     pub country: Option<String>,
@@ -185,7 +185,7 @@ pub async fn fetch_market_calendar_response(
     let (from, to) = (from.to_string(), to.to_string());
 
     let entry = |symbol: Option<String>, date: Option<String>, detail: CalendarDetail| {
-        MarketCalendarEntry::new(symbol, date, detail)
+        MarketCalendarEntry::new(symbol, date.as_deref().and_then(parse_date), detail)
     };
 
     Ok(match kind {
@@ -262,20 +262,24 @@ pub async fn fetch_market_calendar_response(
             .await?
             .into_iter()
             .map(|e| {
-                entry(
-                    None,
-                    e.date,
-                    init!(<CalendarDetail>::Economic {
-                        event: e.event,
-                        country: e.country,
-                        actual: e.actual,
-                        previous: e.previous,
-                        estimate: e.estimate,
-                        change: e.change,
-                        change_percent: e.change_percentage,
-                        impact: e.impact,
-                    }),
-                )
+                let time = e.date.as_deref().and_then(release_time);
+                init!(MarketCalendarEntry {
+                    time,
+                    ..entry(
+                        None,
+                        e.date,
+                        init!(<CalendarDetail>::Economic {
+                            event: e.event,
+                            country: e.country,
+                            actual: e.actual,
+                            previous: e.previous,
+                            estimate: e.estimate,
+                            change: e.change,
+                            change_percent: e.change_percentage,
+                            impact: e.impact,
+                        }),
+                    )
+                })
             })
             .collect(),
         // FMP serves neither; dispatch falls through to a provider that does
@@ -289,6 +293,13 @@ pub async fn fetch_market_calendar_response(
             ));
         }
     })
+}
+
+/// FMP's economic calendar stamps releases as `YYYY-MM-DD HH:MM:SS` with no zone, read as UTC.
+fn release_time(value: &str) -> Option<i64> {
+    chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S")
+        .ok()
+        .map(|t| t.and_utc().timestamp())
 }
 
 #[cfg(test)]

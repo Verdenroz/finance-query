@@ -200,13 +200,13 @@ pub async fn fetch_executive_compensation_response(
     let company_name = subs.name.clone();
     let filing = subs
         .filings
-        .and_then(|f| f.recent)
-        .map(|r| r.to_filings())
+        .map(|f| f.recent)
         .unwrap_or_default()
         .into_iter()
-        .find(|f| f.form == "DEF 14A" && !f.primary_document.is_empty());
+        .filter(|f| f.form == "DEF 14A")
+        .find_map(|f| f.primary_document.clone().map(|document| (f, document)));
 
-    let Some(filing) = filing else {
+    let Some((filing, document)) = filing else {
         return Err(FinanceError::response_structure(
             "filings",
             format!("no DEF 14A filing found for {symbol}"),
@@ -219,7 +219,7 @@ pub async fn fetch_executive_compensation_response(
     let url = format!(
         "https://www.sec.gov/Archives/edgar/data/{}/{accession_no_dashes}/{}",
         cik.trim_start_matches('0'),
-        filing.primary_document
+        document
     );
     let client = build_client()?;
     let bytes = client.get_document(&url).await?;

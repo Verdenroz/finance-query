@@ -21,6 +21,38 @@ pub fn parse_date(value: &str) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt(year, month as u32, day as u32)
 }
 
+/// Epoch seconds of an RFC 3339 timestamp such as `2024-11-01T16:30:00.000Z`.
+pub fn parse_instant(value: &str) -> Option<i64> {
+    utc_stamp(value).or_else(|| {
+        chrono::DateTime::parse_from_rfc3339(value)
+            .ok()
+            .map(|t| t.timestamp())
+    })
+}
+
+/// The common `YYYY-MM-DDTHH:MM:SS[.fff]Z` form, read without chrono's format parser.
+fn utc_stamp(value: &str) -> Option<i64> {
+    let b = value.as_bytes();
+    if b.len() < 20 || b[10] != b'T' || b[13] != b':' || b[16] != b':' || b[b.len() - 1] != b'Z' {
+        return None;
+    }
+    let fraction = &b[19..b.len() - 1];
+    if let Some((&dot, digits)) = fraction.split_first()
+        && (dot != b'.' || digits.is_empty() || !digits.iter().all(u8::is_ascii_digit))
+    {
+        return None;
+    }
+    let pair = |i: usize| {
+        let (tens, ones) = (b[i].wrapping_sub(b'0'), b[i + 1].wrapping_sub(b'0'));
+        (tens < 10 && ones < 10).then(|| i64::from(tens) * 10 + i64::from(ones))
+    };
+    let (hour, minute, second) = (pair(11)?, pair(14)?, pair(17)?);
+    if hour > 23 || minute > 59 || second > 59 {
+        return None;
+    }
+    Some(midnight_epoch(parse_date(value)?) + hour * 3600 + minute * 60 + second)
+}
+
 /// Epoch seconds of `date` at UTC midnight.
 pub fn midnight_epoch(date: NaiveDate) -> i64 {
     date.and_time(chrono::NaiveTime::MIN).and_utc().timestamp()
@@ -156,6 +188,36 @@ pub fn lenient_date_vec<'de, D: Deserializer<'de>>(
     deserializer.deserialize_any(LenientDates)
 }
 
+struct LenientInstant;
+
+impl<'de> Visitor<'de> for LenientInstant {
+    type Value = Option<i64>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("an RFC 3339 timestamp or null")
+    }
+
+    fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+        Ok(parse_instant(value))
+    }
+
+    fn visit_unit<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+
+    fn visit_none<E: de::Error>(self) -> Result<Self::Value, E> {
+        Ok(None)
+    }
+}
+
+/// Deserializes an optional RFC 3339 timestamp as epoch seconds; null, empty and malformed
+/// values become `None`.
+pub fn lenient_instant<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<i64>, D::Error> {
+    deserializer.deserialize_any(LenientInstant)
+}
+
 /// Serde `with` module for a date carried on the wire as UTC-midnight epoch seconds.
 pub mod epoch_day {
     use chrono::NaiveDate;
@@ -251,6 +313,40 @@ pub mod epoch_day_vec {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn instants_match_chrono_on_every_form() {
+        let chrono = |v: &str| {
+            chrono::DateTime::parse_from_rfc3339(v)
+                .ok()
+                .map(|t| t.timestamp())
+        };
+        for value in [
+            "2026-05-29T22:30:27.000Z",
+            "2026-05-29T22:30:27Z",
+            "2024-02-29T00:00:00.5Z",
+            "2026-05-29T22:30:27+02:00",
+            "2026-05-29T24:00:00Z",
+            "2026-05-29T22:30:27.Z",
+            "2026-13-01T00:00:00Z",
+            "2026-05-29 22:30:27Z",
+            "",
+        ] {
+            assert_eq!(parse_instant(value), chrono(value), "{value}");
+        }
+    }
+
+    #[test]
+    fn lenient_instants_become_none_when_blank() {
+        #[derive(serde::Deserialize)]
+        struct At(#[serde(deserialize_with = "lenient_instant")] Option<i64>);
+        let at: Vec<At> =
+            serde_json::from_str(r#"["1970-01-01T00:01:00.000Z", "", null]"#).unwrap();
+        assert_eq!(
+            at.iter().map(|a| a.0).collect::<Vec<_>>(),
+            [Some(60), None, None]
+        );
+    }
 
     #[derive(serde::Deserialize)]
     struct Row {

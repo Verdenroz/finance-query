@@ -18,24 +18,17 @@ pub struct News {
     pub link: String,
 
     /// News source/publisher (e.g., "Reuters", "Bloomberg")
-    pub source: String,
+    pub source: Option<String>,
 
     /// Thumbnail image URL
-    pub image: String,
+    pub image: Option<String>,
 
-    /// Relative time when the news was published (e.g., "1 hour ago", "2 days ago")
-    #[cfg_attr(
-        feature = "dataframe",
-        dataframe(time_exempt = "relative string such as '1 hour ago'")
-    )]
-    pub time: String,
-
-    /// Publication instant in epoch seconds (UTC) resolved from `time`, `None` when `time`
-    /// is not understood. A time without a zone is read as UTC as sent.
+    /// Publication instant in epoch seconds (UTC), `None` when the provider's time is not
+    /// understood. A time without a zone is read as UTC as sent.
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     pub published_at: Option<i64>,
 
-    /// Which provider supplied this article (None = Yahoo Finance default)
+    /// Which provider supplied this article
     pub provider_id: Option<finance_query_types::Provider>,
 
     /// Sentiment score for this article's title (VADER lexicon-based).
@@ -52,21 +45,6 @@ pub struct News {
 }
 
 impl News {
-    /// Create a new News article
-    #[doc(hidden)]
-    pub fn new(title: String, link: String, source: String, image: String, time: String) -> Self {
-        Self {
-            title,
-            link,
-            source,
-            image,
-            published_at: Self::parse_published_at(&time, Utc::now()),
-            time,
-            provider_id: None,
-            sentiment: None,
-        }
-    }
-
     /// Resolves a provider time string to epoch seconds, measuring relative forms such as
     /// `"3 hours ago"` against `now`. Returns `None` for anything unrecognised.
     #[doc(hidden)]

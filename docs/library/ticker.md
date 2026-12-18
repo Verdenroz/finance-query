@@ -1235,7 +1235,7 @@ The `EventKind` variants are `Earnings` (analyst EPS/revenue estimates), `ExDivi
 
 ## News
 
-Get recent news for the symbol:
+Get recent news for the symbol. Each `News` has a `title` and `link`, an optional `source` and `image`, and `published_at` in epoch seconds (UTC):
 
 ```rust capture-output
 #[tokio::main]
@@ -1247,8 +1247,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for article in &news {
         println!("{}", article.title);
-        println!("  Source: {}", article.source);
-        println!("  Published: {}", article.time);
+        println!("  Source: {}", article.source.as_deref().unwrap_or("-"));
+        println!("  Published: {:?}", article.published_at);
         println!("  URL: {}", article.link);
         println!();
     }

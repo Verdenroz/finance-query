@@ -1,6 +1,7 @@
 //! Market-wide economic-release calendar events built from FRED release dates.
 
 use super::{CalendarEvent, EventKind};
+use crate::kit::common::dates::midnight_epoch;
 use crate::models::economic::ReleaseDate;
 
 /// FRED release IDs for the major, market-moving US economic releases surfaced
@@ -10,7 +11,7 @@ use crate::models::economic::ReleaseDate;
 /// sub-national (state retail sales, research indices, etc.). Restricting to
 /// this curated set keeps the calendar focused on the releases that actually
 /// move markets, instead of burying per-ticker events under hundreds of rows.
-const MAJOR_ECONOMIC_RELEASE_IDS: &[u64] = &[
+const MAJOR_ECONOMIC_RELEASE_IDS: &[i64] = &[
     9,   // Advance Monthly Sales for Retail and Food Services (Retail Sales)
     10,  // Consumer Price Index (CPI)
     13,  // Industrial Production and Capacity Utilization
@@ -25,7 +26,7 @@ const MAJOR_ECONOMIC_RELEASE_IDS: &[u64] = &[
 
 /// Build market-wide economic-release events from FRED scheduled release dates.
 ///
-/// FRED returns dates as `YYYY-MM-DD`; each is interpreted as midnight UTC.
+/// Each release date is interpreted as midnight UTC.
 /// Only releases in [`MAJOR_ECONOMIC_RELEASE_IDS`] that fall within `window`
 /// are emitted.
 pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> Vec<CalendarEvent> {
@@ -39,7 +40,7 @@ pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> 
     releases
         .into_iter()
         .filter_map(|r| {
-            let ts = parse_iso_date(&r.date)?;
+            let ts = midnight_epoch(r.date);
             (ts >= start && ts <= end).then(|| {
                 CalendarEvent::new(
                     ts,
@@ -66,19 +67,20 @@ pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> 
 pub fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> {
     use std::collections::{HashMap, HashSet};
 
-    let day = |r: &ReleaseDate| parse_iso_date(&r.date).map(|ts| ts.div_euclid(86_400));
+    let day = |r: &ReleaseDate| i64::from(chrono::Datelike::num_days_from_ce(&r.date));
 
-    let mut days_by_release: HashMap<u64, HashSet<i64>> = HashMap::new();
+    let mut days_by_release: HashMap<i64, HashSet<i64>> = HashMap::new();
     for r in &releases {
-        if let Some(ord) = day(r) {
-            days_by_release.entry(r.release_id).or_default().insert(ord);
-        }
+        days_by_release
+            .entry(r.release_id)
+            .or_default()
+            .insert(day(r));
     }
 
     releases
         .into_iter()
         .filter(|r| {
-            let Some(ord) = day(r) else { return false };
+            let ord = day(r);
             let days = &days_by_release[&r.release_id];
             let has = |d: i64| days.contains(&d);
             // Part of a 3+-day run iff one of these consecutive triples holds.
@@ -90,20 +92,14 @@ pub fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> 
         .collect()
 }
 
-/// Parse an ISO `YYYY-MM-DD` date as the Unix timestamp of midnight UTC.
-fn parse_iso_date(date: &str) -> Option<i64> {
-    use chrono::NaiveDate;
-    NaiveDate::parse_from_str(date, "%Y-%m-%d")
-        .ok()?
-        .and_hms_opt(0, 0, 0)?
-        .and_utc()
-        .timestamp()
-        .into()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
+
+    fn day(date: &str) -> NaiveDate {
+        date.parse().unwrap()
+    }
 
     #[test]
     fn economic_events_filter_to_major_releases_in_window() {
@@ -111,24 +107,24 @@ mod tests {
             ReleaseDate {
                 release_id: 10,
                 release_name: "Consumer Price Index".to_string(),
-                date: "2026-07-15".to_string(),
+                date: day("2026-07-15"),
             },
             // Niche release → excluded by the curated whitelist.
             ReleaseDate {
                 release_id: 742,
                 release_name: "Bankrate Monitor".to_string(),
-                date: "2026-07-15".to_string(),
+                date: day("2026-07-15"),
             },
             // Major release but outside the window → excluded.
             ReleaseDate {
                 release_id: 50,
                 release_name: "Employment Situation".to_string(),
-                date: "2099-01-01".to_string(),
+                date: day("2099-01-01"),
             },
         ];
         let window = (
-            parse_iso_date("2026-07-01").unwrap(),
-            parse_iso_date("2026-07-31").unwrap(),
+            midnight_epoch(day("2026-07-01")),
+            midnight_epoch(day("2026-07-31")),
         );
         let events = build_economic_events(releases, window);
 
@@ -150,32 +146,32 @@ mod tests {
         // scheduled date survives. Jobless Claims (id 180): weekly (7-day gaps)
         // survive as isolated dates.
         let mut releases = Vec::new();
-        for day in 10..=20 {
+        for d in 10..=20 {
             releases.push(ReleaseDate {
                 release_id: 101,
                 release_name: "FOMC Press Release".to_string(),
-                date: format!("2026-07-{day:02}"),
+                date: NaiveDate::from_ymd_opt(2026, 7, d).unwrap(),
             });
         }
         releases.push(ReleaseDate {
             release_id: 10,
             release_name: "Consumer Price Index".to_string(),
-            date: "2026-07-14".to_string(),
+            date: day("2026-07-14"),
         });
         releases.push(ReleaseDate {
             release_id: 180,
             release_name: "Unemployment Insurance Weekly Claims Report".to_string(),
-            date: "2026-07-09".to_string(),
+            date: day("2026-07-09"),
         });
         releases.push(ReleaseDate {
             release_id: 180,
             release_name: "Unemployment Insurance Weekly Claims Report".to_string(),
-            date: "2026-07-16".to_string(),
+            date: day("2026-07-16"),
         });
 
         let window = (
-            parse_iso_date("2026-07-01").unwrap(),
-            parse_iso_date("2026-07-31").unwrap(),
+            midnight_epoch(day("2026-07-01")),
+            midnight_epoch(day("2026-07-31")),
         );
         let events = build_economic_events(releases, window);
 

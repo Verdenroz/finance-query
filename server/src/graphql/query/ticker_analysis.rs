@@ -191,23 +191,19 @@ impl TickerAnalysisQuery {
         let submissions: finance_query::EdgarSubmissions = from_gql_json(json)?;
         let filings: Vec<GqlEdgarFiling> = submissions
             .filings
-            .as_ref()
-            .and_then(|f| f.recent.as_ref())
-            .map(|r| {
-                r.to_filings()
-                    .into_iter()
-                    .map(|f| GqlEdgarFiling {
-                        accession_number: f.accession_number,
-                        filing_date: f.filing_date.map(|d| d.to_string()),
-                        report_date: f.report_date.map(|d| d.to_string()),
-                        form: f.form,
-                        size: f.size as i64,
-                        primary_document: f.primary_document,
-                        primary_doc_description: f.primary_doc_description,
-                    })
-                    .collect()
+            .map(|f| f.recent)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| GqlEdgarFiling {
+                accession_number: f.accession_number,
+                filing_date: f.filing_date.map(|d| d.to_string()),
+                report_date: f.report_date.map(|d| d.to_string()),
+                form: f.form,
+                size: f.size.map(|s| s as i64),
+                primary_document: f.primary_document,
+                primary_doc_description: f.primary_doc_description,
             })
-            .unwrap_or_default();
+            .collect();
         Ok(GqlEdgarSubmissions {
             cik: submissions.cik,
             name: submissions.name,
