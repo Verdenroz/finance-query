@@ -17,9 +17,13 @@
 //! Aggregate metrics from all OOS windows provide an unbiased estimate of
 //! real-world strategy performance.
 //!
-//! Each OOS run sees the bars before its window as indicator lookback, up to
-//! the strategy's warmup, so it can trade from the window's first bar. Only
-//! the window's own bars are traded and scored.
+//! Each OOS run sees the `warmup - 1` bars before its window as indicator
+//! lookback, so it can trade from the window's first bar. Only the window's
+//! own bars are traded and scored. [`StrategyContext::index`] counts from the
+//! first lookback bar, so the window's first bar has index `warmup - 1`, the
+//! same index an in-sample run gives its first tradable bar.
+//!
+//! [`StrategyContext::index`]: crate::StrategyContext::index
 //!
 //! # Example
 //!
@@ -273,6 +277,7 @@ impl WalkForwardConfig {
         let lookback = oos_strategy
             .warmup_period()
             .max(self.config.sizing_warmup())
+            .saturating_sub(1)
             .min(is_end);
         let oos_result = crate::BacktestEngine::new(self.config.clone())
             .simulate_from(

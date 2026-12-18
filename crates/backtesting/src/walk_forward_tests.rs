@@ -67,6 +67,45 @@ fn out_of_sample_window_trades_from_its_first_bar() {
     assert_eq!(oos.trades[0].entry_timestamp, 21);
 }
 
+#[derive(Clone)]
+struct LongOnFirstBar;
+
+impl Strategy for LongOnFirstBar {
+    fn name(&self) -> &str {
+        "Long On First Bar"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &crate::StrategyContext) -> Result<crate::Signal> {
+        Ok(if ctx.index == 0 {
+            crate::Signal::long(ctx.timestamp(), ctx.close())
+        } else {
+            crate::Signal::hold()
+        })
+    }
+}
+
+#[test]
+fn out_of_sample_indexes_its_first_tradable_bar_like_in_sample() {
+    let candles = make_candles(&trending_prices(30));
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+
+    let report = WalkForwardConfig::new(grid, BacktestConfig::default())
+        .in_sample_bars(20)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |_| LongOnFirstBar)
+        .unwrap();
+
+    let window = &report.windows[0];
+    assert_eq!(window.in_sample.trades[0].entry_timestamp, 1);
+    assert_eq!(window.out_of_sample.trades[0].entry_timestamp, 21);
+}
+
 #[test]
 fn test_walk_forward_basic() {
     // 300 bars: 200 IS + 100 OOS → 1 window

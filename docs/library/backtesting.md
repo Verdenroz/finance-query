@@ -1206,7 +1206,7 @@ counts that partition every evaluation: `front.len()`, `dominated_count`, and
 
 ## Walk-forward validation
 
-Validate out-of-sample performance by rolling an in-sample optimization window across the data (runs as a real test, with synthetic candles standing in for a fetched chart):
+Validate out-of-sample performance by rolling an in-sample optimization window across the data. Each out-of-sample run gets the `warmup - 1` bars before its window as indicator lookback and trades from the window's first bar, which has the same `StrategyContext::index` an in-sample run gives its first tradable bar. This example runs as a real test, with synthetic candles standing in for a fetched chart:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
