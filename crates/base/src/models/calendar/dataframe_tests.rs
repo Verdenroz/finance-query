@@ -103,7 +103,8 @@ fn market_entry_frame_expands_the_payload() {
 
     for expected in [
         "fiscal_date_ending:date",
-        "time_of_day:str",
+        "time_of_day:enum",
+        "actions:enum",
         "estimate_count:u32",
         "shares:f64",
         "numerator:f64",

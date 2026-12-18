@@ -6,7 +6,7 @@ use super::models::{NasdaqDividendRow, NasdaqEarningsRow, NasdaqIpoRow, NasdaqSp
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::calendar::market::{
-    CalendarDetail, CalendarKind, MarketCalendarEntry,
+    CalendarDetail, CalendarKind, EarningsTime, MarketCalendarEntry,
 };
 use finance_query_base::providers::Operation;
 
@@ -211,9 +211,10 @@ fn parse_ratio(s: &str) -> Option<(f64, f64)> {
 
 fn earnings_entry(date: NaiveDate, row: NasdaqEarningsRow) -> MarketCalendarEntry {
     let time = match row.time.as_deref() {
-        Some("time-pre-market") => Some("bmo".to_string()),
-        Some("time-after-hours") => Some("amc".to_string()),
-        _ => None,
+        Some("time-pre-market") => Some(EarningsTime::BeforeOpen),
+        Some("time-after-hours") => Some(EarningsTime::AfterClose),
+        Some("time-not-supplied") | None => None,
+        Some(_) => Some(EarningsTime::Unknown),
     };
     let amount = |value: &Option<String>| value.as_deref().and_then(parse_currency);
     MarketCalendarEntry::new(
@@ -295,7 +296,7 @@ fn ipo_entry(action: &str, row: NasdaqIpoRow) -> MarketCalendarEntry {
         init!(<CalendarDetail>::Ipo {
             company: row.company_name,
             exchange: row.proposed_exchange,
-            actions: Some(action.to_string()),
+            actions: action.parse().ok(),
             shares: row.shares_offered.as_deref().and_then(parse_currency),
             price_range: row.proposed_share_price,
             market_cap: None,
@@ -455,7 +456,7 @@ mod tests {
         };
         assert_eq!((eps, eps_estimated), (Some(1.62), Some(1.50)));
         assert_eq!(fiscal_date_ending, NaiveDate::from_ymd_opt(2026, 6, 30));
-        assert_eq!(time.as_deref(), Some("amc"));
+        assert_eq!(time, Some(EarningsTime::AfterClose));
         assert_eq!(company.as_deref(), Some("Apple Inc."));
         assert_eq!(estimate_count, Some(14));
         assert_eq!(surprise_percent, Some(8.0));
@@ -490,7 +491,7 @@ mod tests {
         else {
             panic!("expected Earnings detail");
         };
-        assert_eq!(time.as_deref(), Some("bmo"));
+        assert_eq!(time, Some(EarningsTime::BeforeOpen));
         assert_eq!((eps, surprise_percent), (None, None));
         assert_eq!(previous_eps, Some(6.41));
         assert_eq!(previous_report_date, NaiveDate::from_ymd_opt(2025, 10, 15));
@@ -623,7 +624,10 @@ mod tests {
                 ..
             } => {
                 assert_eq!(company.as_deref(), Some("Lyntris Inc."));
-                assert_eq!(actions.as_deref(), Some("priced"));
+                assert_eq!(
+                    actions,
+                    Some(finance_query_base::models::calendar::market::IpoDealStatus::Priced)
+                );
                 assert_eq!(shares, Some(17_000_000.0));
                 assert_eq!(price_range.as_deref(), Some("17.50"));
             }

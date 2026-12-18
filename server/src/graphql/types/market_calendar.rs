@@ -153,7 +153,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 revenue,
                 revenue_estimated,
                 fiscal_date_ending: fiscal_date_ending.map(|d| d.to_string()),
-                time,
+                time: time.map(|t| t.to_string()),
                 company,
                 estimate_count,
                 surprise_percent,
@@ -172,7 +172,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
             } => GqlMarketCalendarDetail::Ipo(GqlMarketIpoDetail {
                 company,
                 exchange,
-                actions,
+                actions: actions.map(|a| a.to_string()),
                 shares,
                 price_range,
                 market_cap,

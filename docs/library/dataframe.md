@@ -1057,6 +1057,8 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
 | `event_type` | `MarketCalendarEntry` | `earnings`, `ipo`, `dividend`, `split`, `market_holiday`, `economic` |
 | `status` | `MarketCalendarEntry` | `closed`, `early_close`, `unknown` |
+| `time_of_day` | `MarketCalendarEntry` | `before_open`, `after_close`, `during_market`, `unknown` |
+| `actions` | `MarketCalendarEntry` | `filed`, `expected`, `priced`, `withdrawn`, `unknown` |
 | `classification` | `FearAndGreed` | `extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed` |
 | `sentiment_label` | `News`, `SearchNews`, transcript paragraphs | `bullish`, `neutral`, `bearish` |
 | `side` | `BacktestResult::trades_dataframe()` | `long`, `short` |
