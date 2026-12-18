@@ -105,8 +105,8 @@ pub enum EventKind {
     EconomicRelease {
         /// Human-readable release name (e.g. "Consumer Price Index").
         name: String,
-        /// FRED release identifier as a string.
-        series_id: String,
+        /// FRED release identifier.
+        release_id: i64,
     },
 }
 
@@ -152,15 +152,14 @@ impl CalendarEvent {
     /// and `event_type` (an enum of the event kinds), then one nullable column per payload field
     /// (`eps_estimate_low`, `eps_estimate_avg`, `eps_estimate_high`,
     /// `revenue_estimate_avg`, `is_estimate`, `amount`, `contract_count`, `name`
-    /// and `series_id`), null for the event types without it. `name` and
-    /// `series_id` are null for every other event type.
+    /// and `release_id`), null for the event types without it.
     pub fn vec_to_dataframe(
         events: &[Self],
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use crate::__dataframe::{EpochUnit, enum_column, epoch_datetime, naive_date};
         use polars::prelude::*;
 
-        let (name, series_id) = release_fields(events);
+        let (name, release_id) = release_fields(events);
         DataFrame::new(
             events.len(),
             vec![
@@ -210,7 +209,7 @@ impl CalendarEvent {
                 )
                 .into(),
                 Series::new("name".into(), name).into(),
-                Series::new("series_id".into(), series_id).into(),
+                Series::new("release_id".into(), release_id).into(),
             ],
         )
     }
@@ -222,12 +221,12 @@ impl CalendarEvent {
 }
 
 #[cfg(feature = "dataframe")]
-fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&str>>) {
+fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<i64>>) {
     events
         .iter()
         .map(|e| match &e.event {
-            EventKind::EconomicRelease { name, series_id } => {
-                (Some(name.as_str()), Some(series_id.as_str()))
+            EventKind::EconomicRelease { name, release_id } => {
+                (Some(name.as_str()), Some(*release_id))
             }
             _ => (None, None),
         })

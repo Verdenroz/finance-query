@@ -29,7 +29,7 @@ fn calendar_event_frame() {
             "amount:f64",
             "contract_count:u64",
             "name:str",
-            "series_id:str",
+            "release_id:i64",
         ]
     );
     assert_eq!(
