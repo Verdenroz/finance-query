@@ -38,6 +38,8 @@ pub struct GqlPriceUpdate {
     pub ask: Option<f64>,
     pub ask_size: Option<f64>,
     pub price_hint: Option<i32>,
+    /// 24-hour traded volume in the quote currency (`currency`); null when the provider
+    /// reports only base-asset volume.
     #[graphql(name = "volume24h")]
     pub volume_24h: Option<f64>,
     pub volume_all_currencies: Option<f64>,

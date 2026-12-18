@@ -106,8 +106,7 @@ provider_build_client!(
     provider_key = "massive",
     env_var = "MASSIVE_API_KEY",
     env_var_fallback = "POLYGON_API_KEY",
-    env_missing_reason =
-        "MASSIVE_API_KEY not set. Call massive::init(key) or set MASSIVE_API_KEY env var.",
+    provider = finance_query_base::Provider::Massive,
     builder = client::MassiveClientBuilder,
     client_ty = client::MassiveClient,
 );
@@ -148,9 +147,9 @@ pub(crate) fn api_key() -> Result<String> {
         .get()
         .map(|s| s.api_key.clone())
         .ok_or_else(|| {
-            FinanceError::invalid_parameter(
-                "massive",
-                "Massive not initialized. Call massive::init(api_key) first.",
+            FinanceError::provider_not_configured(
+                finance_query_base::Provider::Massive,
+                "MASSIVE_API_KEY",
             )
         })
 }

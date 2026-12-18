@@ -181,18 +181,11 @@ impl TickerBuilder {
     /// combined with a provider set from `Providers::ticker` or a shared
     /// [`client`](Self::client), or when both of those are given.
     pub async fn build(self) -> Result<Ticker> {
-        let reused = match (&self.injected_providers, &self.shared_client) {
-            (Some(_), Some(_)) => Some(("client", "the provider set")),
-            (Some(_), None) => self.config_setter.map(|s| (s, "the provider set")),
-            (None, Some(_)) => self.config_setter.map(|s| (s, "the shared client")),
-            (None, None) => None,
-        };
-        if let Some((setter, source)) = reused {
-            return Err(FinanceError::invalid_parameter(
-                setter,
-                format!("has no effect: the handle uses {source}'s configuration"),
-            ));
-        }
+        check_connection_setters(
+            self.config_setter,
+            self.injected_providers.is_some(),
+            self.shared_client.is_some(),
+        )?;
         let providers = if let Some(set) = self.injected_providers {
             set
         } else if let Some(handle) = self.shared_client {
@@ -238,6 +231,28 @@ impl TickerBuilder {
             edgar_facts_cache: Default::default(),
             edgar_facts_fetch: Arc::new(tokio::sync::Mutex::new(())),
         })
+    }
+}
+
+/// `InvalidParameter` naming the last connection setter called on a builder
+/// that reuses a provider set or a shared client, which ignore it.
+pub(crate) fn check_connection_setters(
+    config_setter: Option<&'static str>,
+    injected_providers: bool,
+    shared_client: bool,
+) -> Result<()> {
+    let reused = match (injected_providers, shared_client) {
+        (true, true) => Some(("client", "the provider set")),
+        (true, false) => config_setter.map(|s| (s, "the provider set")),
+        (false, true) => config_setter.map(|s| (s, "the shared client")),
+        (false, false) => None,
+    };
+    match reused {
+        Some((setter, source)) => Err(FinanceError::invalid_parameter(
+            setter,
+            format!("has no effect: the handle uses {source}'s configuration"),
+        )),
+        None => Ok(()),
     }
 }
 
@@ -498,6 +513,16 @@ impl Ticker {
     }
 
     /// Get chart data for a custom start/end timestamp range.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] naming `end` when `end` is
+    /// not after `start`. Yahoo keeps intraday bars for a limited time (30
+    /// days for one minute, 60 for other sub-hour intervals, 730 for one
+    /// hour). When Yahoo serves the chart, an intraday `interval` with an
+    /// older `start` fails with `InvalidParameter` naming `start`, and a one
+    /// minute `interval` spanning more than 8 days fails with
+    /// `InvalidParameter` naming `range`, both before any request is sent.
     pub async fn chart_range(&self, interval: Interval, start: i64, end: i64) -> Result<Chart> {
         if start >= end {
             return Err(FinanceError::invalid_parameter(
@@ -905,8 +930,12 @@ impl Ticker {
     }
 
     /// Fetch the company's own press releases via the configured
-    /// [`Capability::CORPORATE`] provider (currently FMP only). Distinct from
-    /// [`news`](Self::news), which returns press coverage.
+    /// [`Capability::CORPORATE`] provider (FMP, or EDGAR's 8-K EX-99
+    /// exhibits). Distinct from [`news`](Self::news), which returns press
+    /// coverage.
+    ///
+    /// On EDGAR, `limit` caps how many 8-K filings are read. A missing or
+    /// unreadable filing is skipped; the call fails if every filing does.
     pub async fn press_releases(
         &self,
         limit: u32,

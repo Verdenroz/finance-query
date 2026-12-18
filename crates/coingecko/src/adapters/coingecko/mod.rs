@@ -77,7 +77,7 @@ fn client() -> Result<Cow<'static, CoinGeckoClient>> {
 /// when `limit` is 0 or above 250, and an error on network failure or if the
 /// CoinGecko API rate limit is exceeded.
 pub async fn coins(vs_currency: &str, limit: u32) -> Result<Vec<CoinQuote>> {
-    client()?.coins(vs_currency, limit).await
+    attributed(async { client()?.coins(vs_currency, limit).await }).await
 }
 
 /// Fetch a single coin by its CoinGecko ID (e.g., `"bitcoin"`, `"ethereum"`).
@@ -89,7 +89,7 @@ pub async fn coins(vs_currency: &str, limit: u32) -> Result<Vec<CoinQuote>> {
 /// * `id` - CoinGecko coin ID
 /// * `vs_currency` - Quote currency (e.g., `"usd"`)
 pub async fn coin(id: &str, vs_currency: &str) -> Result<CoinQuote> {
-    client()?.coin(id, vs_currency).await
+    attributed(async { client()?.coin(id, vs_currency).await }).await
 }
 
 // ============================================================================
@@ -134,8 +134,11 @@ fn to_trending_coin(
 /// Fetch coins trending in the last 24h as canonical [`TrendingCoin`](finance_query_base::models::crypto::TrendingCoin)s.
 pub async fn fetch_crypto_trending_response()
 -> Result<Vec<finance_query_base::models::crypto::TrendingCoin>> {
-    let resp = client()?.trending().await?;
-    Ok(resp.coins.into_iter().map(to_trending_coin).collect())
+    attributed(async {
+        let resp = client()?.trending().await?;
+        Ok(resp.coins.into_iter().map(to_trending_coin).collect())
+    })
+    .await
 }
 
 /// Convert the raw `/global` payload into canonical [`GlobalCryptoStats`](finance_query_base::models::crypto::GlobalCryptoStats).
@@ -156,13 +159,38 @@ fn to_global_crypto_stats(
 /// Fetch aggregate global cryptocurrency market statistics.
 pub async fn fetch_crypto_global_response()
 -> Result<finance_query_base::models::crypto::GlobalCryptoStats> {
-    let resp = client()?.global().await?;
-    Ok(to_global_crypto_stats(resp.data))
+    attributed(async {
+        let resp = client()?.global().await?;
+        Ok(to_global_crypto_stats(resp.data))
+    })
+    .await
+}
+
+async fn attributed<T>(call: impl std::future::Future<Output = Result<T>>) -> Result<T> {
+    call.await
+        .map_err(|error| error.with_provider(finance_query_base::Provider::CoinGecko))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_failed_request_names_coingecko() {
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            String::new(),
+            std::time::Duration::from_secs(5),
+        );
+        key.base_url = Some("http://127.0.0.1:1".into());
+        let keys = std::sync::Arc::new([("coingecko", key)].into_iter().collect());
+        let error = finance_query_base::support::keys::scope(keys, coins("usd", 10))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.provider(),
+            Some(finance_query_base::Provider::CoinGecko)
+        );
+    }
 
     #[test]
     fn maps_trending_wrapper_and_uppercases_symbol() {

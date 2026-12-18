@@ -68,6 +68,21 @@ impl FilingsProvider for EdgarProvider {
         form: finance_query_base::models::filings::FilingSectionForm,
     ) -> Result<Vec<finance_query_base::models::filings::FilingSection>> {
         crate::adapters::edgar::filings::sections::fetch_filing_sections_response(
+            None,
+            accession_number,
+            form,
+        )
+        .await
+    }
+
+    async fn fetch_filing_sections_for(
+        &self,
+        symbol: &str,
+        accession_number: &str,
+        form: finance_query_base::models::filings::FilingSectionForm,
+    ) -> Result<Vec<finance_query_base::models::filings::FilingSection>> {
+        crate::adapters::edgar::filings::sections::fetch_filing_sections_response(
+            Some(symbol),
             accession_number,
             form,
         )

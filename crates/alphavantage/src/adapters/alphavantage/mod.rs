@@ -76,7 +76,7 @@ provider_build_client!(
     rate_const = AV_RATE_PER_SEC,
     provider_key = "alphavantage",
     env_var = "ALPHAVANTAGE_API_KEY",
-    env_missing_reason = "ALPHAVANTAGE_API_KEY not set. Call alphavantage::init(key) or set ALPHAVANTAGE_API_KEY env var.",
+    provider = finance_query_base::Provider::AlphaVantage,
     builder = client::AlphaVantageClientBuilder,
     client_ty = client::AlphaVantageClient,
 );

@@ -122,7 +122,7 @@ pub async fn fetch_institutional_holdings_response(
         })?;
 
     let accession = filing.accession_number.clone();
-    let index = client.filing_index(&accession).await?;
+    let index = client.filing_index_under(cik, &accession).await?;
     let names: Vec<String> = index
         .directory
         .item

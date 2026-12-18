@@ -3,7 +3,7 @@
 use async_graphql::{Error, ErrorExtensions};
 use chrono::NaiveDate;
 use finance_query::backtesting::BacktestError;
-use finance_query::{FinanceError, Region, TreasurySecurityType};
+use finance_query::{ErrorCategory, FinanceError, Region, TreasurySecurityType};
 
 use crate::services::backtest::BacktestBusy;
 use serde::de::DeserializeOwned;
@@ -126,16 +126,11 @@ pub fn to_gql_error(err: Box<dyn std::error::Error + Send + Sync>) -> Error {
 fn finance_error_to_gql(err: &FinanceError) -> Error {
     let (code, status) = match err {
         FinanceError::SymbolNotFound { .. } => ("NOT_FOUND", 404),
-        FinanceError::InvalidParameter { .. } => ("BAD_REQUEST", 400),
+        FinanceError::InvalidParameter { .. } | FinanceError::Indicator(_) => ("BAD_REQUEST", 400),
         FinanceError::RateLimited { .. } => ("RATE_LIMITED", 429),
-        FinanceError::Timeout { .. } => ("TIMEOUT", 504),
-        // Keyless adapters keep the raw transport error, so their timeouts
-        // arrive here rather than as `Timeout`.
-        FinanceError::Http(_) if transport_error(err).is_some_and(reqwest::Error::is_timeout) => {
-            ("TIMEOUT", 504)
-        }
+        _ if err.category() == ErrorCategory::Timeout => ("TIMEOUT", 504),
         // Auth failures concern the server's own provider keys, not the caller.
-        FinanceError::Http(_)
+        FinanceError::Http { .. }
         | FinanceError::Network { .. }
         | FinanceError::AuthenticationFailed { .. }
         | FinanceError::NotEntitled { .. } => ("BAD_GATEWAY", 502),
@@ -171,7 +166,7 @@ fn backtest_error_to_gql(err: &BacktestError) -> Error {
 
 fn transport_error(err: &FinanceError) -> Option<&reqwest::Error> {
     match err {
-        FinanceError::Http(source) => source.downcast_ref(),
+        FinanceError::Http { source, .. } => source.downcast_ref(),
         _ => None,
     }
 }
@@ -192,7 +187,7 @@ pub fn client_message(err: &FinanceError) -> String {
             None => "An upstream provider refused the server's credentials".to_string(),
         };
     }
-    if matches!(err, FinanceError::Http(_)) {
+    if matches!(err, FinanceError::Http { .. }) {
         let e = transport_error(err);
         let host = e
             .and_then(|e| e.url())
@@ -398,6 +393,12 @@ mod tests {
     async fn a_transport_failure_that_is_not_a_timeout_is_a_bad_gateway() {
         let err = FinanceError::from(refused().await);
         assert_eq!(status_of(&err), Some(async_graphql::Value::from(502)));
+    }
+
+    #[test]
+    fn indicator_errors_are_bad_requests() {
+        let err = FinanceError::from(finance_query::indicators::IndicatorError::LengthMismatch);
+        assert_eq!(status_of(&err), Some(async_graphql::Value::from(400)));
     }
 
     #[test]

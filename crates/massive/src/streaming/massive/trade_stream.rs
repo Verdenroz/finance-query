@@ -31,7 +31,7 @@ stream_handle! {
     ///
     /// while let Some(trade) = trades.next().await {
     ///     let trade = trade?;
-    ///     println!("{} {} @ {}", trade.symbol, trade.size, trade.price);
+    ///     println!("{} {:?} @ {}", trade.symbol, trade.size, trade.price);
     /// }
     /// # Ok(())
     /// # }
@@ -96,12 +96,12 @@ impl TradeStreamBuilder {
     ///
     /// # Errors
     ///
-    /// Returns `FinanceError::Stream` of kind `Connect`
-    /// when the chosen asset class has no trade feed, or when the first
-    /// connection cannot be made: it makes up to 3 attempts within 30
-    /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
-    /// configured backoff between them. Failures a retry cannot
-    /// fix, such as an invalid certificate or rejected credentials
+    /// Returns `FinanceError::InvalidParameter` for `asset_class` when the
+    /// chosen asset class has no trade feed, and `FinanceError::Stream` of
+    /// kind `Connect` when the first connection cannot be made: it makes up
+    /// to 3 attempts within 30 seconds (`max_reconnect_attempts` + 1 when
+    /// that is fewer), waiting the configured backoff between them. Failures
+    /// a retry cannot fix, such as an invalid certificate or rejected credentials
     /// (`FinanceError::AuthenticationFailed`),
     /// return at once. Once started, a dropped or server-closed
     /// connection reconnects in the background under the configured policy,
@@ -121,17 +121,22 @@ stream_builder!(TradeStreamBuilder, symbols = "Add symbols to subscribe to.");
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::error::FinanceError;
 
     #[tokio::test]
     async fn classes_without_trade_prints_are_rejected() {
         for class in [AssetClass::Forex, AssetClass::Indices] {
+            let Err(error) = TradeStreamBuilder::new()
+                .symbols(["X"])
+                .asset_class(class)
+                .build()
+                .await
+            else {
+                panic!("{class:?} built a trade stream");
+            };
             assert!(
-                TradeStreamBuilder::new()
-                    .symbols(["X"])
-                    .asset_class(class)
-                    .build()
-                    .await
-                    .is_err()
+                matches!(&error, FinanceError::InvalidParameter { param, .. } if param == "asset_class"),
+                "{error:?}"
             );
         }
     }
