@@ -173,6 +173,37 @@ async fn intraday_dates_older_than_yahoo_keeps_fail_before_the_request() {
 }
 
 #[tokio::test]
+async fn a_start_on_the_lookback_boundary_day_fails_before_the_request() {
+    let mut server = Server::new_async().await;
+    let chart = server
+        .mock("GET", "/v8/finance/chart/AAPL")
+        .match_query(Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let boundary_midnight = (chrono::Utc::now().date_naive() - chrono::Days::new(30))
+        .and_time(chrono::NaiveTime::MIN)
+        .and_utc()
+        .timestamp();
+
+    let ticker = providers.ticker("AAPL").build().await.unwrap();
+    let err = ticker
+        .chart_range(
+            Interval::OneMinute,
+            boundary_midnight,
+            boundary_midnight + 86_400,
+        )
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "start"),
+        "{err}"
+    );
+    chart.assert_async().await;
+}
+
+#[tokio::test]
 async fn one_minute_spans_over_eight_days_fail_before_the_request() {
     let mut server = Server::new_async().await;
     let chart = server
