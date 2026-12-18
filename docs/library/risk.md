@@ -57,7 +57,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `max_drawdown_recovery_periods` | `Option<u64>` | Trading periods to recover from max drawdown; `None` if no recovery in window |
 | `ulcer_index_percent` | `f64` | Ulcer Index: RMS drawdown depth as a percentage (0 to 100), which penalises both depth and duration |
 | `information_ratio` | `Option<f64>` | Information ratio vs benchmark; `None` without a benchmark, with insufficient data, or when tracking error is zero |
-| `tracking_error` | `Option<f64>` | Annualised tracking error vs benchmark; `None` without a benchmark or with insufficient data |
+| `tracking_error` | `Option<f64>` | Annualised tracking error vs benchmark, on the sparser of the two calendars; `None` without a benchmark or with insufficient data |
 
 <!-- /soothfast:bind -->
 
