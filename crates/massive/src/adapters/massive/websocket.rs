@@ -162,7 +162,7 @@ pub struct StreamAggregate {
     pub s: Option<i64>,
     /// End timestamp.
     pub e: Option<i64>,
-    /// Number of trades.
+    /// Average trade size in this window.
     pub z: Option<u64>,
 }
 

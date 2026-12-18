@@ -95,10 +95,11 @@ pub struct PriceUpdate {
     /// Trading session the update belongs to, absent when the feed does not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_hours: Option<MarketHoursType>,
-    /// Percent change from the previous close, absent when not provided.
+    /// Percent change from the previous close, absent when not provided. Massive price streams
+    /// never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change_percent: Option<f64>,
-    /// Day's trading volume, absent when not provided.
+    /// Day's trading volume, absent when not provided. Massive price streams never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_volume: Option<f64>,
     /// Day's high price, absent when not provided.
@@ -107,7 +108,8 @@ pub struct PriceUpdate {
     /// Day's low price, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_low: Option<f64>,
-    /// Price change from the previous close, absent when not provided.
+    /// Price change from the previous close, absent when not provided. Massive price streams
+    /// never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change: Option<f64>,
     /// Short name or description, absent when not provided.
@@ -121,7 +123,7 @@ pub struct PriceUpdate {
         with = "crate::kit::common::dates::epoch_day_opt"
     )]
     pub expiration: Option<NaiveDate>,
-    /// Opening price, absent when not provided.
+    /// Opening price, absent when not provided. Massive price streams never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_price: Option<f64>,
     /// Previous close price, absent when not provided.

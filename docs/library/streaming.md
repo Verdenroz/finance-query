@@ -149,7 +149,17 @@ Each update yielded by the stream contains:
 
 <!-- /soothfast:bind -->
 
-A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero and on a Massive tick that arrives before any nonzero trade, aggregate or two-sided quote for the symbol. A zero Massive price, bid or ask keeps the previous value. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`. It sets `day_volume` and `open_price` only from an aggregate that carries the day's accumulated volume and official open, which forex and crypto aggregates do not, and computes `change` and `change_percent` against that open. `volume_24h`, set on Yahoo crypto ticks, is 24-hour volume in the quote currency named by `currency`, not in the base asset.
+A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero. `option_type` and `mini_option` are set only on option ticks. `volume_24h`, set on Yahoo crypto ticks, is 24-hour volume in the quote currency named by `currency`, not in the base asset.
+
+On Massive streams a price of exactly 0, or a non-finite one, carries no value, and a negative price is a real price. A trade without a price leaves `price` as it was, and a quote side priced at 0 sets that side's price and size to `None`. `price` is `None` until the first priced trade, aggregate close, index value or two-sided quote for the symbol. Each Massive asset class fills these `PriceUpdate` fields:
+
+| Asset class | Fields |
+|-------------|--------|
+| Stocks, options, futures, crypto | `price` (last trade, or the quote midpoint before the first trade), `last_size`, `exchange`, `bid`, `bid_size`, `ask`, `ask_size`, `currency`, `timestamp_ms` |
+| Forex | `price` (quote midpoint, or the per-minute aggregate close), `bid`, `ask`, `day_high` and `day_low` (the range of the aggregates received since subscribing), `currency`, `timestamp_ms` |
+| Indices | `price`, `currency`, `timestamp_ms` |
+
+No Massive price stream sets `day_volume`, `open_price`, `change`, `change_percent`, `previous_close`, `market_hours` or `price_hint`. A forex quote with one side missing keeps the previous `price`.
 
 ## Filtering updates
 
@@ -380,7 +390,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`TradeStreamBuilder::asset_class` switches the feed to another `AssetClass`, and `add_symbols` / `remove_symbols` change the subscription after the stream starts. A print with a missing or zero price is skipped.
+`TradeStreamBuilder::asset_class` switches the feed to another `AssetClass`, and `add_symbols` / `remove_symbols` change the subscription after the stream starts. A print with a missing, zero or non-finite price is skipped; a negative price is kept.
 
 <!-- soothfast:bind finance_query::streaming::TradeTick -->
 
@@ -398,7 +408,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Options chain streaming
 
-`OptionsChainStream` follows live options quotes. Subscribe by underlying (`"AAPL"`) to follow the whole chain, or by OCC symbol (`"O:AAPL250117C00150000"`) to follow single contracts. Bid, ask and last come from the WebSocket; greeks and open interest come from a REST snapshot refreshed every 60 seconds by default. A trade or quote with a zero price keeps the contract's previous `last_price`, `bid` or `ask`. It needs the `massive` feature and `MASSIVE_API_KEY`.
+`OptionsChainStream` follows live options quotes. Subscribe by underlying (`"AAPL"`) to follow the whole chain, or by OCC symbol (`"O:AAPL250117C00150000"`) to follow single contracts. Bid, ask and last come from the WebSocket; greeks and open interest come from a REST snapshot refreshed every 60 seconds by default. A trade without a price, zero included, is skipped, and a quote or snapshot side priced at 0 sets that price and its size to `None`. It needs the `massive` feature and `MASSIVE_API_KEY`.
 
 ```rust no_run feature=massive covers=finance_query::streaming::OptionContractUpdate
 use finance_query::streaming::OptionsChainStream;
