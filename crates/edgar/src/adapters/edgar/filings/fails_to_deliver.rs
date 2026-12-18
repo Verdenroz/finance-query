@@ -15,6 +15,7 @@ use chrono::{Datelike, NaiveDate, Utc};
 use crate::adapters::edgar::build_client;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::FailToDeliver;
+use finance_query_base::providers::Provider;
 
 const SEC_WWW_BASE: &str = "https://www.sec.gov";
 
@@ -72,14 +73,14 @@ fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
             let quantity = cols.next()?;
             let description = cols.next()?;
             let price = cols.next()?;
-            let name = description.trim();
+            let description = description.trim();
             Some(init!(FailToDeliver {
                 symbol: Some(sym.to_string()),
                 date: parse_settlement_date(date),
                 quantity: quantity.trim().parse().ok(),
                 price: price.trim().parse().ok(),
-                name: (!name.is_empty()).then(|| name.to_string()),
-                description: None,
+                name: None,
+                description: (!description.is_empty()).then(|| description.to_string()),
             }))
         })
         .collect()
@@ -132,6 +133,12 @@ async fn fetch_fails_to_deliver_with(
         records.extend(parse_period(&bytes, &symbol)?);
         periods_found += 1;
     }
+    if periods_found == 0 {
+        return Err(FinanceError::provider_error(
+            Provider::Edgar,
+            format!("no fails-to-deliver file published in the last {max_attempts} half-months"),
+        ));
+    }
 
     records.sort_by_key(|r| r.date);
     Ok(records)
@@ -175,7 +182,8 @@ mod tests {
         assert_eq!(rows[0].date, NaiveDate::from_ymd_opt(2025, 6, 2));
         assert_eq!(rows[0].quantity, Some(69.0));
         assert!((rows[0].price.unwrap() - 201.70).abs() < 1e-9);
-        assert_eq!(rows[0].name.as_deref(), Some("APPLE INC;COM NPV"));
+        assert_eq!(rows[0].name, None);
+        assert_eq!(rows[0].description.as_deref(), Some("APPLE INC;COM NPV"));
     }
 
     #[test]
@@ -258,6 +266,20 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(records.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn no_published_period_is_an_error() {
+        let _ = crate::adapters::edgar::init("test@example.com");
+        let mut server = mockito::Server::new_async().await;
+        let _missing = server
+            .mock("GET", mockito::Matcher::Any)
+            .with_status(404)
+            .create_async()
+            .await;
+
+        let result = fetch_fails_to_deliver_with(&server.url(), "AAPL", 1, 2).await;
+        assert!(matches!(result, Err(FinanceError::Provider { .. })));
     }
 
     #[tokio::test]

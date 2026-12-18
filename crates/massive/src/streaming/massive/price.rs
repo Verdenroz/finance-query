@@ -117,9 +117,7 @@ impl PriceMerger {
         match msg {
             MassiveMessage::Trade(trade) => {
                 let snapshot = self.entry(trade.symbol()?)?;
-                if let Some(p) = trade.p {
-                    snapshot.price = p;
-                }
+                snapshot.price = trade.p.filter(|p| *p > 0.0).or(snapshot.price);
                 snapshot.last_size = trade.s.or(snapshot.last_size);
                 if let Some(x) = trade.x {
                     snapshot.exchange = Some(x.to_string());
@@ -139,10 +137,8 @@ impl PriceMerger {
                     snapshot.timestamp_ms = Some(t);
                 }
                 // Quote-only symbols would otherwise never report a price.
-                if snapshot.price == 0.0
-                    && let Some(mid) = midpoint(snapshot)
-                {
-                    snapshot.price = mid;
+                if snapshot.price.is_none() {
+                    snapshot.price = midpoint(snapshot);
                 }
                 Some(snapshot.clone())
             }
@@ -153,16 +149,12 @@ impl PriceMerger {
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                if let Some(mid) = midpoint(snapshot) {
-                    snapshot.price = mid;
-                }
+                snapshot.price = midpoint(snapshot).or(snapshot.price);
                 Some(snapshot.clone())
             }
             MassiveMessage::Aggregate(agg) => {
                 let snapshot = self.entry(agg.symbol()?)?;
-                if let Some(c) = agg.c {
-                    snapshot.price = c;
-                }
+                snapshot.price = agg.c.filter(|c| *c > 0.0).or(snapshot.price);
                 snapshot.open_price = agg.o.or(snapshot.open_price);
                 snapshot.day_high = extreme(snapshot.day_high, agg.h, f64::max);
                 snapshot.day_low = extreme(snapshot.day_low, agg.l, f64::min);
@@ -175,9 +167,7 @@ impl PriceMerger {
             }
             MassiveMessage::IndexValue(index) => {
                 let snapshot = self.entry(index.ticker.as_deref()?)?;
-                if let Some(val) = index.val {
-                    snapshot.price = val;
-                }
+                snapshot.price = index.val.filter(|v| *v > 0.0).or(snapshot.price);
                 if let Some(t) = index.t {
                     snapshot.timestamp_ms = Some(t);
                 }
@@ -193,9 +183,9 @@ impl PriceMerger {
 fn recompute_change(snapshot: &mut PriceUpdate) {
     if let Some(open) = snapshot.open_price
         && open > 0.0
-        && snapshot.price > 0.0
+        && let Some(price) = snapshot.price
     {
-        let change = snapshot.price - open;
+        let change = price - open;
         snapshot.change = Some(change);
         snapshot.change_percent = Some(change / open * 100.0);
     }
@@ -244,7 +234,7 @@ mod tests {
 
         let snapshot = last.expect("no snapshot emitted");
         assert_eq!(snapshot.symbol, "AAPL");
-        assert!((snapshot.price - 186.19).abs() < 0.01, "trade price kept");
+        assert_eq!(snapshot.price, Some(186.19), "trade price kept");
         assert_eq!(snapshot.bid, Some(186.18));
         assert_eq!(snapshot.ask, Some(186.25));
         assert_eq!(snapshot.quote_type, QuoteType::Equity);
@@ -271,7 +261,7 @@ mod tests {
             .apply(events(frame).remove(0))
             .expect("forex quote dropped");
         assert_eq!(snapshot.symbol, "EUR/USD");
-        assert!((snapshot.price - 1.09).abs() < 0.001);
+        assert!(snapshot.price.is_some_and(|p| (p - 1.09).abs() < 0.001));
         assert_eq!(snapshot.quote_type, QuoteType::Currency);
     }
 
@@ -330,6 +320,68 @@ mod tests {
     }
 
     #[test]
+    fn one_sided_quote_leaves_price_absent() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"Q","sym":"AAPL","bp":186.18,"bs":2,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("quote dropped");
+        assert_eq!(snapshot.price, None);
+        let json = serde_json::to_value(&snapshot).unwrap();
+        assert!(json.get("price").is_none());
+    }
+
+    #[test]
+    fn aggregate_without_close_keeps_the_trade_price() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"T","sym":"AAPL","p":186.19,"t":1},
+                        {"ev":"AM","sym":"AAPL","o":180.0,"h":190.0,"e":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("aggregate dropped");
+        assert_eq!(snapshot.price, Some(186.19));
+        assert!(snapshot.change.is_some_and(|c| (c - 6.19).abs() < 1e-9));
+    }
+
+    #[test]
+    fn zero_trade_price_keeps_the_previous_price() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"AM","sym":"AAPL","o":180.0,"c":186.0,"e":1},
+                        {"ev":"T","sym":"AAPL","p":0,"s":100,"t":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("trade dropped");
+        assert_eq!(snapshot.price, Some(186.0));
+        assert_eq!(snapshot.change, Some(6.0));
+    }
+
+    #[test]
+    fn zero_first_trade_leaves_price_absent() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"T","sym":"AAPL","p":0,"s":100,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("trade dropped");
+        assert_eq!(snapshot.price, None);
+        assert_eq!(snapshot.change, None);
+    }
+
+    #[test]
+    fn zero_aggregate_close_leaves_change_absent() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"AM","sym":"AAPL","o":180.0,"c":0,"e":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("aggregate dropped");
+        assert_eq!(snapshot.price, None);
+        assert_eq!(snapshot.change, None);
+    }
+
+    #[test]
     fn index_values_map_to_price() {
         let mut merger = PriceMerger::new(AssetClass::Indices);
         let frame = r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1678220098130}]"#;
@@ -337,7 +389,7 @@ mod tests {
             .apply(events(frame).remove(0))
             .expect("index value dropped");
         assert_eq!(snapshot.symbol, "I:SPX");
-        assert!((snapshot.price - 3988.5).abs() < 0.01);
+        assert_eq!(snapshot.price, Some(3988.5));
         assert_eq!(snapshot.quote_type, QuoteType::Index);
     }
 

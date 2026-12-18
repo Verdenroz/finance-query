@@ -218,8 +218,8 @@ pub use models::{
     discovery::search::SearchResults,
     discovery::trending::TrendingQuote,
     filings::{
-        AcquiredDisposed, Chamber, CompanyFacts, CongressionalTrade, EdgarSearchResults,
-        EdgarSubmissions, FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSection,
+        AcquiredDisposed, Chamber, CompanyFacts, CongressionalTrade, EdgarSubmissions,
+        FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSearchResults, FilingSection,
         FilingSectionForm, InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings,
         RiskFactor, ShareType, TradeType, TransactionCode,
     },
@@ -279,10 +279,7 @@ pub use models::{
         SearchQuotes, ThumbnailResolution,
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
-    filings::{
-        EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSearchHit, EdgarSearchHitsContainer,
-        EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit, FactsByTaxonomy,
-    },
+    filings::{EdgarFiling, EdgarFilingFile, EdgarFilings, FactConcept, FactUnit, FactsByTaxonomy},
     market::hours::MarketTime,
     market::market_summary::SparkData,
     options::{Contracts, OptionChain, OptionContract},

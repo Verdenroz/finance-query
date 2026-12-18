@@ -72,10 +72,20 @@ fn mfi(
 
     for i in (period + 1)..len {
         let old_idx = i - period;
+        let mut kept = (old_idx + 1)..i;
         if typical_prices[old_idx] > typical_prices[old_idx - 1] {
             positive_flow -= raw_money_flow[old_idx];
+            if !kept
+                .clone()
+                .any(|j| typical_prices[j] > typical_prices[j - 1])
+            {
+                positive_flow = 0.0;
+            }
         } else if typical_prices[old_idx] < typical_prices[old_idx - 1] {
             negative_flow -= raw_money_flow[old_idx];
+            if !kept.any(|j| typical_prices[j] < typical_prices[j - 1]) {
+                negative_flow = 0.0;
+            }
         }
 
         if typical_prices[i] > typical_prices[i - 1] {
