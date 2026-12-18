@@ -112,15 +112,16 @@ pub enum EventKind {
 }
 
 impl CalendarEvent {
-    /// Construct an event, deriving the date from the timestamp.
+    /// Construct an event, deriving the date from the timestamp. `None` when
+    /// the timestamp has no calendar day.
     #[doc(hidden)]
-    pub fn new(timestamp: i64, symbol: Option<String>, event: EventKind) -> Self {
-        Self {
+    pub fn new(timestamp: i64, symbol: Option<String>, event: EventKind) -> Option<Self> {
+        Some(Self {
             timestamp,
-            date: epoch_day_of(timestamp).unwrap_or_default(),
+            date: epoch_day_of(timestamp)?,
             symbol,
             event,
-        }
+        })
     }
 }
 
@@ -283,7 +284,7 @@ pub fn build_symbol_events(
                     .filter_map(|d| d.raw)
                     .filter(|&ts| in_window(ts))
                 {
-                    events.push(CalendarEvent::new(
+                    events.extend(CalendarEvent::new(
                         ts,
                         Some(symbol.to_string()),
                         EventKind::Earnings {
@@ -299,7 +300,7 @@ pub fn build_symbol_events(
         }
 
         if let Some(ts) = cal.ex_dividend_timestamp().filter(|&ts| in_window(ts)) {
-            events.push(CalendarEvent::new(
+            events.extend(CalendarEvent::new(
                 ts,
                 Some(symbol.to_string()),
                 EventKind::ExDividend {
@@ -309,7 +310,7 @@ pub fn build_symbol_events(
         }
 
         if let Some(ts) = cal.dividend_timestamp().filter(|&ts| in_window(ts)) {
-            events.push(CalendarEvent::new(
+            events.extend(CalendarEvent::new(
                 ts,
                 Some(symbol.to_string()),
                 EventKind::DividendPayment {
@@ -328,7 +329,7 @@ pub fn build_symbol_events(
                 continue;
             }
             let contract_count = counts.get(&date).copied();
-            events.push(CalendarEvent::new(
+            events.extend(CalendarEvent::new(
                 ts,
                 Some(symbol.to_string()),
                 EventKind::OptionsExpiration { contract_count },
@@ -378,8 +379,21 @@ mod tests {
 
     #[test]
     fn new_derives_the_utc_date_from_the_timestamp() {
-        let event = CalendarEvent::new(1_772_000_000, None, EventKind::ExDividend { amount: None });
+        let event = CalendarEvent::new(1_772_000_000, None, EventKind::ExDividend { amount: None })
+            .unwrap();
         assert_eq!(event.date, NaiveDate::from_ymd_opt(2026, 2, 25).unwrap());
+    }
+
+    #[test]
+    fn events_without_a_calendar_day_are_dropped() {
+        let cal: CalendarEvents = serde_json::from_value(json!({
+            "exDividendDate": {"raw": i64::MAX},
+            "dividendDate": {"raw": 1_771_560_000_i64}
+        }))
+        .unwrap();
+        let events = build_symbol_events("AAPL", Some(&cal), None, &[], None, (0, i64::MAX));
+        assert_eq!(events.len(), 1);
+        assert!(matches!(events[0].event, EventKind::DividendPayment { .. }));
     }
 
     #[test]
@@ -566,9 +580,9 @@ mod tests {
     #[test]
     fn sort_events_orders_ascending() {
         let mut events = vec![
-            CalendarEvent::new(300, None, EventKind::ExDividend { amount: None }),
-            CalendarEvent::new(100, None, EventKind::ExDividend { amount: None }),
-            CalendarEvent::new(200, None, EventKind::ExDividend { amount: None }),
+            CalendarEvent::new(300, None, EventKind::ExDividend { amount: None }).unwrap(),
+            CalendarEvent::new(100, None, EventKind::ExDividend { amount: None }).unwrap(),
+            CalendarEvent::new(200, None, EventKind::ExDividend { amount: None }).unwrap(),
         ];
         sort_events(&mut events);
         assert_eq!(
@@ -585,7 +599,8 @@ mod tests {
             EventKind::OptionsExpiration {
                 contract_count: Some(312),
             },
-        );
+        )
+        .unwrap();
         let v = serde_json::to_value(&event).unwrap();
         assert_eq!(v["event"]["type"], "options_expiration");
         assert_eq!(v["event"]["contractCount"], 312);
