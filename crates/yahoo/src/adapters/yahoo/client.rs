@@ -1,5 +1,5 @@
 use super::auth::YahooAuth;
-use super::fundamentals::data_ids::code_type;
+use super::fundamentals::data_ids::{code_suffix, code_type};
 use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
@@ -407,7 +407,7 @@ impl YahooClient {
             meta: chart_meta,
             candles,
             interval: Some(interval),
-            range: None,
+            range: Some(range),
             provider_id: Some(finance_query_base::Provider::Yahoo),
         }))
     }
@@ -565,8 +565,6 @@ impl YahooClient {
         statement_type: finance_query_types::constants::StatementType,
         frequency: finance_query_types::constants::Frequency,
     ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
-        use crate::adapters::yahoo::client::{API_PARAM_MERGE, API_PARAM_PAD_TIMESERIES};
-
         let symbol = super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching {} {} financials for: {}",
@@ -576,13 +574,53 @@ impl YahooClient {
         );
 
         let fields = statement_type.get_fields();
+        let suffix = code_suffix(frequency);
         let types: Vec<String> = fields
             .iter()
             .map(|&f| frequency.prefix(f))
-            .chain(fields.iter().filter_map(|&f| code_type(f, frequency)))
+            .chain(
+                fields
+                    .iter()
+                    .filter_map(|&f| suffix.and_then(|s| code_type(f, s))),
+            )
             .collect();
-        let types_str = types.join(",");
+        let json = self.timeseries(symbol, &types).await?;
 
+        crate::adapters::yahoo::fundamentals::parse::parse_statement(
+            json,
+            symbol,
+            statement_type,
+            frequency,
+        )
+    }
+
+    /// Dated series for `fields` over each `(prefix, code suffix)` period, such
+    /// as `("trailing", "TTM")`; empty when Yahoo has none.
+    pub(crate) async fn get_series(
+        &self,
+        symbol: &str,
+        periods: &[(&str, &str)],
+        fields: &[&str],
+    ) -> Result<crate::adapters::yahoo::fundamentals::parse::Series> {
+        let symbol = super::common::validate_symbol(symbol)?;
+        tracing::info!(target: log_target!(), "Fetching statement series for: {}", symbol);
+        let types: Vec<String> = periods
+            .iter()
+            .flat_map(|&(prefix, suffix)| {
+                fields
+                    .iter()
+                    .map(move |f| format!("{prefix}{f}"))
+                    .chain(fields.iter().filter_map(move |&f| code_type(f, suffix)))
+            })
+            .collect();
+        let json = self.timeseries(symbol, &types).await?;
+        crate::adapters::yahoo::fundamentals::parse::parse_series(json)
+    }
+
+    async fn timeseries(&self, symbol: &str, types: &[String]) -> Result<serde_json::Value> {
+        use crate::adapters::yahoo::client::{API_PARAM_MERGE, API_PARAM_PAD_TIMESERIES};
+
+        let types_str = types.join(",");
         let url = super::endpoints::api::financials(symbol);
         let config = self.config();
         let now = std::time::SystemTime::now()
@@ -604,14 +642,7 @@ impl YahooClient {
             .request_with_params(&url, &params)
             .await
             .map_err(|e| e.with_symbol(symbol))?;
-        let json: serde_json::Value = Self::json(response).await?;
-
-        crate::adapters::yahoo::fundamentals::parse::parse_statement(
-            json,
-            symbol,
-            statement_type,
-            frequency,
-        )
+        Self::json(response).await
     }
 
     /// Get options chain for a symbol

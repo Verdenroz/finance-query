@@ -11,6 +11,9 @@ use finance_query_base::models::fundamentals::FinancialStatement;
 use finance_query_base::support::common::dates::parse_date;
 use finance_query_types::constants::{Frequency, StatementType};
 
+/// Dated values per statement field.
+pub(crate) type Series = BTreeMap<String, BTreeMap<NaiveDate, f64>>;
+
 /// Raw response structure from Yahoo Finance fundamentals-timeseries API
 #[derive(Debug, Clone, Deserialize)]
 struct RawTimeseriesResponse {
@@ -45,14 +48,8 @@ pub(crate) fn parse_statement(
     statement_type: StatementType,
     frequency: Frequency,
 ) -> Result<FinancialStatement> {
-    let raw_response: RawTimeseriesResponse = serde_json::from_value(raw).map_err(|e| {
-        FinanceError::response_structure(
-            "timeseries",
-            format!("Failed to parse financials response: {}", e),
-        )
-    })?;
-
-    if raw_response.timeseries.result.is_empty() {
+    let statement = parse_series(raw)?;
+    if statement.is_empty() {
         return Err(FinanceError::symbol_not_found(
             symbol,
             format!(
@@ -62,8 +59,26 @@ pub(crate) fn parse_statement(
             ),
         ));
     }
+    Ok(init!(FinancialStatement {
+        symbol: symbol.to_uppercase(),
+        statement_type,
+        frequency,
+        statement,
+        provider_id: None,
+    }))
+}
 
-    let mut statement: BTreeMap<String, BTreeMap<NaiveDate, f64>> = BTreeMap::new();
+/// Parse a timeseries response into one dated series per field, named without
+/// its period prefix. Empty when Yahoo has no points for any requested type.
+pub(crate) fn parse_series(raw: serde_json::Value) -> Result<Series> {
+    let raw_response: RawTimeseriesResponse = serde_json::from_value(raw).map_err(|e| {
+        FinanceError::response_structure(
+            "timeseries",
+            format!("Failed to parse financials response: {}", e),
+        )
+    })?;
+
+    let mut statement: Series = BTreeMap::new();
 
     for result in raw_response.timeseries.result {
         // Get the metric name from meta.type (e.g., "annualTotalRevenue")
@@ -126,24 +141,7 @@ pub(crate) fn parse_statement(
         }
     }
 
-    if statement.is_empty() {
-        return Err(FinanceError::symbol_not_found(
-            symbol,
-            format!(
-                "No {} {} data found",
-                frequency.as_str(),
-                statement_type.as_str()
-            ),
-        ));
-    }
-
-    Ok(init!(FinancialStatement {
-        symbol: symbol.to_uppercase(),
-        statement_type,
-        frequency,
-        statement,
-        provider_id: None,
-    }))
+    Ok(statement)
 }
 
 /// Strip frequency prefix from metric name
