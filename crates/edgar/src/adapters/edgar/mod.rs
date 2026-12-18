@@ -199,6 +199,10 @@ pub fn init_with(options: EdgarOptions) -> Result<()> {
         .map_err(|_| FinanceError::invalid_parameter("edgar", "EDGAR client already initialized"))
 }
 
+fn not_configured() -> FinanceError {
+    FinanceError::provider_not_configured(finance_query_base::Provider::Edgar, "EDGAR_EMAIL")
+}
+
 /// Build a fresh [`EdgarClient`](client::EdgarClient) from the singleton's
 /// config, reusing the shared rate limiter and CIK cache.
 ///
@@ -218,12 +222,7 @@ fn build_client() -> Result<client::EdgarClient> {
             cik_cache: Arc::new(RwLock::new(None)),
         });
     }
-    let s = EDGAR_SINGLETON.get().ok_or_else(|| {
-        FinanceError::invalid_parameter(
-            "edgar",
-            "EDGAR_EMAIL not set. Call edgar::init(email) or set EDGAR_EMAIL env var.",
-        )
-    })?;
+    let s = EDGAR_SINGLETON.get().ok_or_else(not_configured)?;
     let origin = finance_query_base::support::keys::scoped_key("edgar")
         .and_then(|scoped| scoped.base_url)
         .map(Arc::from);
@@ -514,6 +513,13 @@ pub async fn fetch_filings_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_unconfigured_edgar_names_the_variable_that_configures_it() {
+        let error = not_configured();
+        assert_eq!(error.provider(), Some(finance_query_base::Provider::Edgar));
+        assert_eq!(error.to_string(), "edgar is not configured; set EDGAR_EMAIL");
+    }
 
     #[test]
     fn options_debug_omits_the_email() {
