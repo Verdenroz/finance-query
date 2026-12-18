@@ -845,6 +845,25 @@ fn a_run_stops_when_equity_reaches_zero() {
 }
 
 #[test]
+fn a_bar_without_a_valid_close_does_not_ruin_the_run() {
+    let candles = make_candles(&[100.0, 100.0, 0.0, 100.0, 110.0]);
+
+    let result = BacktestEngine::new(BacktestConfig::zero_cost())
+        .run("TEST", &candles, EnterLongHold)
+        .unwrap();
+
+    // 100 shares bought at 100 with all 10,000, marked at the last close.
+    assert_eq!(result.final_equity, 11_000.0);
+    assert_eq!(result.equity_curve.len(), 5);
+    assert!(
+        !result
+            .diagnostics
+            .iter()
+            .any(|d| d.contains("Equity reached zero"))
+    );
+}
+
+#[test]
 fn a_ruined_run_keeps_one_equity_point_per_bar() {
     let prices: Vec<f64> = (0..1000)
         .map(|i| match i {

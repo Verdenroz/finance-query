@@ -172,7 +172,9 @@ impl BacktestEngine {
                 continue; // Skip strategy signal this bar
             }
 
-            if equity <= 0.0 {
+            // A bad close marks equity at zero for one bar only; the next valid
+            // close restates it.
+            if equity <= 0.0 && candle.close.is_finite() && candle.close > 0.0 {
                 self.stop_ruined(
                     (&mut position, &mut cash, &mut trades, &mut signals),
                     (&mut equity_curve, &mut peak_equity, peak_before_bar),

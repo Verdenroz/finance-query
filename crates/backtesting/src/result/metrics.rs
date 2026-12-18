@@ -61,10 +61,11 @@ pub struct PerformanceMetrics {
     /// Maximum drawdown as a fraction (0.0 to 1.0).
     ///
     /// A value of `0.2` means the equity fell 20% from its peak at most. A
-    /// single-symbol run stops when equity reaches zero, closing any open
-    /// position at that bar's close and flooring equity at zero, so a ruined
-    /// account reports `1.0` and `diagnostics` says when it happened. The
-    /// equity curve continues at zero through the last bar.
+    /// single-symbol run stops when equity reaches zero at a finite, positive
+    /// close, closing any open position at that bar's close and flooring
+    /// equity at zero, so a ruined account reports `1.0` and `diagnostics`
+    /// says when it happened. The equity curve continues at zero through the
+    /// last bar.
     pub max_drawdown: f64,
 
     /// Longest drawdown in bars (not calendar time): consecutive bars from a
