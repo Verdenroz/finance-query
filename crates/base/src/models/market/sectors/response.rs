@@ -132,6 +132,10 @@ struct RawResearchReport {
 // ============================================================================
 
 /// Complete sector data with all available information
+///
+/// Numeric values keep Yahoo's raw and formatted pair as [`FormattedValue`],
+/// unlike [`IndustryData`](crate::models::market::industries::IndustryData),
+/// which holds plain values.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]

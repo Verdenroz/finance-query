@@ -119,6 +119,10 @@ struct RawResearchReport {
 // ============================================================================
 
 /// Industry data from Yahoo Finance
+///
+/// Numeric values are plain, unlike
+/// [`SectorData`](crate::models::market::sectors::SectorData), which keeps
+/// Yahoo's raw and formatted pair.
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
