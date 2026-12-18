@@ -21,7 +21,8 @@ export FMP_API_KEY="your-fmp-api-key"
 No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
 To supply the key in code, pass it to the builder with `.api_key(Provider::Fmp, key)`, or
 call `fmp::init(key)` once at startup. `fmp::init_with(key, options)` also sets the request
-timeout. The client is a process-wide singleton, so a second `init` or `init_with` call
+timeout. The client is a process-wide singleton: a second `init` or `init_with` call
+with the same key and timeout succeeds, and one with a different key or timeout
 returns `FinanceError::InvalidParameter`.
 
 ```rust no_run feature=fmp
