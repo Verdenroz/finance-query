@@ -451,6 +451,8 @@ mod tests {
             max_drawdown: stats(2.0),
             sharpe_ratio: stats(3.0).map(Some),
             profit_factor: stats(4.0).map(Some),
+            undefined_sharpe_paths: 0,
+            undefined_profit_factor_paths: 0,
         };
         let df = report.to_dataframe().unwrap();
 

@@ -189,6 +189,8 @@ impl MonteCarloConfig {
                 max_drawdown: PercentileStats::constant(obs_dd),
                 sharpe_ratio: PercentileStats::constant(obs_sharpe),
                 profit_factor: PercentileStats::constant(obs_pf),
+                undefined_sharpe_paths: 0,
+                undefined_profit_factor_paths: 0,
             };
         }
 
@@ -247,8 +249,8 @@ impl MonteCarloConfig {
 
             sim_returns.push(total_return);
             sim_drawdowns.push(max_dd);
-            sim_sharpes.push(sharpe);
-            sim_pfs.push(pf);
+            sim_sharpes.extend(sharpe);
+            sim_pfs.extend(pf);
         }
 
         MonteCarloResult {
@@ -256,10 +258,10 @@ impl MonteCarloConfig {
             method: self.method.clone(),
             total_return_dist: PercentileStats::from_sorted(&mut sim_returns),
             max_drawdown: PercentileStats::from_sorted(&mut sim_drawdowns),
-            sharpe_ratio: PercentileStats::from_sorted(&mut sim_sharpes)
-                .map(|sharpe| sharpe.is_finite().then_some(sharpe)),
-            profit_factor: PercentileStats::from_sorted(&mut sim_pfs)
-                .map(|pf| pf.is_finite().then_some(pf)),
+            undefined_sharpe_paths: self.num_simulations - sim_sharpes.len(),
+            undefined_profit_factor_paths: self.num_simulations - sim_pfs.len(),
+            sharpe_ratio: PercentileStats::from_defined(&mut sim_sharpes),
+            profit_factor: PercentileStats::from_defined(&mut sim_pfs),
         }
     }
 }
@@ -309,6 +311,17 @@ impl<T: Copy> PercentileStats<T> {
             p95: f(self.p95),
             mean: f(self.mean),
         }
+    }
+}
+
+impl PercentileStats<Option<f64>> {
+    /// Percentile stats over the defined paths, `None` where a value is
+    /// unbounded or no path is defined.
+    fn from_defined(values: &mut [f64]) -> Self {
+        if values.is_empty() {
+            return Self::constant(None);
+        }
+        PercentileStats::from_sorted(values).map(|v| v.is_finite().then_some(v))
     }
 }
 
@@ -367,15 +380,29 @@ pub struct MonteCarloResult {
     /// `PerformanceMetrics` value.
     ///
     /// A simulation whose trade returns have zero deviation and a positive
-    /// mean has an unbounded Sharpe, which sorts above every finite one.
+    /// mean has an unbounded Sharpe, which sorts above every finite one, and
+    /// a negative mean sorts below. A zero mean leaves it undefined: that path
+    /// is left out and counted in `undefined_sharpe_paths`.
     ///
     /// [`PerformanceMetrics::sharpe_ratio`]: super::result::PerformanceMetrics::sharpe_ratio
     pub sharpe_ratio: PercentileStats<Option<f64>>,
 
     /// Distribution of profit factor across simulations. A simulation with no
     /// losing trade has an unbounded profit factor, which sorts above every
-    /// finite one.
+    /// finite one. A simulation with neither a gain nor a loss leaves it
+    /// undefined: that path is left out and counted in
+    /// `undefined_profit_factor_paths`.
     pub profit_factor: PercentileStats<Option<f64>>,
+
+    /// Simulations left out of `sharpe_ratio` because their Sharpe is
+    /// undefined. Every value is `None` when this equals `num_simulations`.
+    #[serde(default)]
+    pub undefined_sharpe_paths: usize,
+
+    /// Simulations left out of `profit_factor` because their profit factor
+    /// is undefined. Every value is `None` when this equals `num_simulations`.
+    #[serde(default)]
+    pub undefined_profit_factor_paths: usize,
 }
 
 // ── PRNG: xorshift64 ──────────────────────────────────────────────────────────
@@ -553,7 +580,7 @@ fn run_simulation(
     initial_capital: f64,
     position_size_fraction: f64,
     periods_per_year: f64,
-) -> (f64, f64, f64, f64) {
+) -> (f64, f64, Option<f64>, Option<f64>) {
     let exposure = position_size_fraction.max(0.0);
     let mut equity = initial_capital;
     let mut peak = initial_capital;
@@ -603,26 +630,21 @@ fn run_simulation(
 
     let total_return = (equity / initial_capital) - 1.0;
 
-    let sharpe = if w_count >= 2 {
-        let variance = w_m2 / (w_count - 1) as f64;
-        let std_dev = variance.sqrt();
-        if std_dev > 0.0 {
-            (w_mean / std_dev) * periods_per_year.sqrt()
-        } else if w_mean > 0.0 {
-            f64::INFINITY
-        } else {
-            0.0
-        }
-    } else {
-        0.0
-    };
+    let sharpe = (w_count >= 2)
+        .then(|| w_m2 / (w_count - 1) as f64)
+        .and_then(|variance| {
+            let std_dev = variance.sqrt();
+            if std_dev > 0.0 {
+                Some((w_mean / std_dev) * periods_per_year.sqrt())
+            } else {
+                (w_mean != 0.0).then(|| f64::INFINITY.copysign(w_mean))
+            }
+        });
 
     let pf = if gross_loss > 0.0 {
-        gross_profit / gross_loss
-    } else if gross_profit > 0.0 {
-        f64::INFINITY
+        Some(gross_profit / gross_loss)
     } else {
-        0.0
+        (gross_profit > 0.0).then_some(f64::INFINITY)
     };
 
     (total_return, max_dd, sharpe, pf)
@@ -1000,16 +1022,32 @@ mod tests {
     #[test]
     fn test_profit_factor_all_wins_is_f64_max() {
         let (_, _, _, pf) = run_simulation(&[0.01, 0.02, 0.03], 10_000.0, 1.0, 252.0);
-        assert_eq!(pf, f64::INFINITY);
+        assert_eq!(pf, Some(f64::INFINITY));
     }
 
     #[test]
     fn constant_positive_returns_have_unbounded_sharpe() {
         let (_, _, sharpe, _) = run_simulation(&[1.0, 1.0, 1.0], 10_000.0, 1.0, 252.0);
-        assert_eq!(sharpe, f64::INFINITY);
-        let stats =
-            PercentileStats::from_sorted(&mut [sharpe, sharpe]).map(|s| s.is_finite().then_some(s));
-        assert_eq!(stats.p50, None);
+        assert_eq!(sharpe, Some(f64::INFINITY));
+        let sharpe = sharpe.unwrap();
+        assert_eq!(
+            PercentileStats::from_defined(&mut [sharpe, sharpe]).p50,
+            None
+        );
+    }
+
+    #[test]
+    fn flat_trades_leave_every_path_out_of_sharpe_and_profit_factor() {
+        let result = minimal_result(vec![make_trade(100.0, 100.0, 10.0); 3]);
+        let mc = MonteCarloConfig::default()
+            .num_simulations(20)
+            .method(MonteCarloMethod::Bootstrap)
+            .run(&result);
+
+        assert_eq!(mc.undefined_sharpe_paths, 20);
+        assert_eq!(mc.undefined_profit_factor_paths, 20);
+        assert_eq!(mc.sharpe_ratio.p50, None);
+        assert_eq!(mc.profit_factor.mean, None);
     }
 
     #[test]
