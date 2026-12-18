@@ -146,7 +146,7 @@ fn into_profile(row: Profile) -> Result<CompanyProfile> {
         name: row.company_name,
         description: row.description,
         exchange: row.exchange,
-        currency: row.currency,
+        currency: row.currency.map(|c| c.to_uppercase()),
         country: row.country,
         sector: row.sector,
         industry: row.industry,
@@ -162,4 +162,15 @@ fn into_profile(row: Profile) -> Result<CompanyProfile> {
         ipo_date,
         provider_id: Some(Provider::Fmp),
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn currency_codes_are_uppercased() {
+        let profiles = parse_bulk(br#"[{"symbol":"SAP.DE","currency":"eur"}]"#).unwrap();
+        assert_eq!(profiles[0].currency.as_deref(), Some("EUR"));
+    }
 }

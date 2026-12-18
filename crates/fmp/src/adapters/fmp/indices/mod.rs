@@ -12,17 +12,17 @@ use crate::adapters::fmp::models::FmpQuoteDTO;
 /// Convert FMP quote DTOs into a canonical IndexQuote.
 fn index_quote_to_canonical(
     symbol: &str,
-    quotes: &[FmpQuoteDTO],
-) -> finance_query_base::models::indices::IndexQuote {
-    let q = quotes.first();
-    init!(finance_query_base::models::indices::IndexQuote {
+    quotes: Vec<FmpQuoteDTO>,
+) -> Result<finance_query_base::models::indices::IndexQuote> {
+    let q = crate::adapters::fmp::first_quote(quotes, symbol)?;
+    Ok(init!(finance_query_base::models::indices::IndexQuote {
         symbol: symbol.to_string(),
-        name: q.and_then(|q| q.name.clone()),
-        price: q.and_then(|q| q.price),
-        change: q.and_then(|q| q.change),
-        change_percent: q.and_then(|q| q.changes_percentage),
+        name: q.name,
+        price: q.price,
+        change: q.change,
+        change_percent: q.changes_percentage,
         timestamp: None,
-    })
+    }))
 }
 
 /// Fetch a canonical index quote.
@@ -30,7 +30,7 @@ pub async fn fetch_canonical_index_quote(
     symbol: &str,
 ) -> Result<finance_query_base::models::indices::IndexQuote> {
     let quotes = crate::adapters::fmp::quote::quote(symbol).await?;
-    Ok(index_quote_to_canonical(symbol, &quotes))
+    index_quote_to_canonical(symbol, quotes)
 }
 
 /// A constituent of a major index (S&P 500, Nasdaq, Dow Jones).
@@ -105,20 +105,23 @@ pub async fn historical_sp500() -> Result<Vec<HistoricalConstituentDTO>> {
         .await
 }
 
-/// Convert a constituent DTO into the canonical model.
+/// Convert a constituent DTO into the canonical model; a row without a symbol
+/// identifies nothing and is dropped.
 fn constituent_to_canonical(
     c: IndexConstituentDTO,
-) -> finance_query_base::models::indices::IndexConstituent {
-    init!(finance_query_base::models::indices::IndexConstituent {
-        symbol: c.symbol.unwrap_or_default(),
-        name: c.name,
-        sector: c.sector,
-        sub_sector: c.sub_sector,
-        headquarters: c.head_quarter,
-        date_first_added: c.date_first_added.as_deref().and_then(parse_date),
-        cik: c.cik,
-        founded: c.founded,
-    })
+) -> Option<finance_query_base::models::indices::IndexConstituent> {
+    Some(init!(
+        finance_query_base::models::indices::IndexConstituent {
+            symbol: c.symbol.filter(|s| !s.trim().is_empty())?,
+            name: c.name,
+            sector: c.sector,
+            sub_sector: c.sub_sector,
+            headquarters: c.head_quarter,
+            date_first_added: c.date_first_added.as_deref().and_then(parse_date),
+            cik: c.cik,
+            founded: c.founded,
+        }
+    ))
 }
 
 /// Fetch canonical constituents for a major index.
@@ -135,7 +138,10 @@ pub async fn fetch_index_constituents_response(
                 .not_supported(finance_query_base::Provider::Fmp));
         }
     };
-    Ok(dtos.into_iter().map(constituent_to_canonical).collect())
+    Ok(dtos
+        .into_iter()
+        .filter_map(constituent_to_canonical)
+        .collect())
 }
 
 /// Fetch canonical historical constituent changes for a major index.
@@ -147,13 +153,11 @@ pub async fn fetch_index_constituent_changes_response(
     use finance_query_base::models::indices::MajorIndex;
     let dtos = match index {
         MajorIndex::Sp500 => historical_sp500().await?,
-        other => {
-            return Err(finance_query_base::error::FinanceError::invalid_parameter(
-                "index",
-                format!(
-                    "FMP provides historical constituent changes for the S&P 500 only, not {other}"
-                ),
-            ));
+        _ => {
+            return Err(
+                finance_query_base::providers::Operation::IndexConstituentChanges
+                    .not_supported(finance_query_base::Provider::Fmp),
+            );
         }
     };
     Ok(dtos.into_iter().map(change_to_canonical).collect())
@@ -224,13 +228,39 @@ mod tests {
             "founded": "1976"
         }))
         .unwrap();
-        let c = constituent_to_canonical(dto);
+        let c = constituent_to_canonical(dto).unwrap();
         assert_eq!(c.symbol, "AAPL");
         assert_eq!(c.sub_sector.as_deref(), Some("Technology Hardware"));
         assert_eq!(c.headquarters.as_deref(), Some("Cupertino, CA"));
         assert_eq!(c.date_first_added, NaiveDate::from_ymd_opt(1982, 11, 30));
         assert_eq!(c.cik.as_deref(), Some("0000320193"));
         assert_eq!(c.founded.as_deref(), Some("1976"));
+    }
+
+    #[test]
+    fn constituents_without_a_symbol_are_dropped() {
+        for symbol in [serde_json::Value::Null, serde_json::json!("")] {
+            let dto: IndexConstituentDTO =
+                serde_json::from_value(serde_json::json!({"symbol": symbol, "name": "Gone"}))
+                    .unwrap();
+            assert!(constituent_to_canonical(dto).is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn constituent_changes_outside_the_sp500_are_not_supported() {
+        let err = fetch_index_constituent_changes_response(
+            finance_query_base::models::indices::MajorIndex::Nasdaq100,
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            matches!(
+                err,
+                finance_query_base::error::FinanceError::NotSupported { .. }
+            ),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]
@@ -297,7 +327,7 @@ mod tests {
         let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
         let quotes: Vec<FmpQuoteDTO> = client.get("/stable/quote", &[]).await.unwrap();
 
-        let quote = index_quote_to_canonical("^GSPC", &quotes);
+        let quote = index_quote_to_canonical("^GSPC", quotes).unwrap();
         assert_eq!(quote.symbol, "^GSPC");
         assert_eq!(quote.name.as_deref(), Some("S&P 500"));
         assert_eq!(quote.price, Some(4790.61));
@@ -306,10 +336,10 @@ mod tests {
     }
 
     #[test]
-    fn index_quote_to_canonical_empty_yields_no_values() {
-        let quote = index_quote_to_canonical("^GSPC", &[]);
-        assert_eq!(quote.symbol, "^GSPC");
-        assert!(quote.name.is_none());
-        assert!(quote.price.is_none());
+    fn an_empty_index_quote_reply_is_symbol_not_found() {
+        assert!(matches!(
+            index_quote_to_canonical("^NOPE", Vec::new()),
+            Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
+        ));
     }
 }
