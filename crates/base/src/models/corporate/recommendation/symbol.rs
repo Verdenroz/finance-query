@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// A similar/recommended symbol with score
 ///
-/// Obtain via `Ticker::recommendations()`, or build one with `init!`.
+/// Obtain via `Ticker::similar_symbols()`, or build one with `init!`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
