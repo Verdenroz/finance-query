@@ -51,8 +51,12 @@ use super::{
 /// Exhaustive grid-search optimiser for backtesting strategy parameters.
 ///
 /// Evaluates every combination of the supplied parameter ranges in parallel.
-/// Use [`BayesianSearch`] instead when the cartesian product would exceed
-/// a few thousand combinations or when float ranges without a step are needed.
+/// The grid has no size cap: a run is one backtest per combination, the
+/// product of every range's length. Use [`BayesianSearch`] instead when that
+/// product would exceed a few thousand or when float ranges without a step
+/// are needed.
+///
+/// Candidates run without dividends, so a strategy is scored on price alone.
 ///
 /// # Overfitting Warning
 ///
