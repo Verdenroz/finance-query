@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["nasdaq"] }
     ```
 
-This adapter serves the earnings, IPO, dividend and split calendars of `Capability::CALENDAR` keylessly from `api.nasdaq.com`'s public calendar endpoints, the same undocumented API several third-party calendar wrappers rely on. FMP, Massive, and Alpha Vantage also serve those four, but each needs a key.
+This adapter serves the earnings, IPO, dividend and split calendars of `Capability::CALENDAR` keylessly from `api.nasdaq.com`'s public calendar endpoints, the same undocumented API several third-party calendar wrappers rely on. FMP also serves those four, but it needs a key.
 
 ## Setup
 
@@ -38,9 +38,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 !!! note "Nasdaq serves four calendar kinds only"
     `earnings`, `ipos`, `dividends`, and `splits` are covered. `economic`,
     `holidays`, and `market_status` are `NotSupported` here. Route
-    `CALENDAR` to [FRED](fred.md) for economic releases, or rely on the
-    always-on local holiday provider and Yahoo for the other two (see
-    [Calendar Providers](index.md)).
+    `CALENDAR` to [FRED](fred.md) or FMP for economic releases,
+    `Provider::LocalMarketCalendar` or Massive for holidays, and Yahoo or
+    Alpha Vantage for market status.
 
 ## Date-range fan-out
 

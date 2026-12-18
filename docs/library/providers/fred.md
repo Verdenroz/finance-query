@@ -16,7 +16,7 @@ The `fred` module provides two macro-economic data sources:
 
 ## FRED setup
 
-Get a free API key at [fred.stlouisfed.org](https://fred.stlouisfed.org/docs/api/api_key.html), then call `fred::init` once at application startup:
+Get a free API key at [fred.stlouisfed.org](https://fred.stlouisfed.org/docs/api/api_key.html), then export it as `FRED_API_KEY` or call `fred::init` once at application startup:
 
 ```rust no_run feature=fred
 use finance_query::fred::{self, InitOptions};
@@ -36,9 +36,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 !!! warning
-    Calling `init` more than once returns an error. Call it exactly once per process, typically at startup.
+    Calling `init` again with a different key or timeout returns an error. Call it once per process, typically at startup.
 
-The client is a process-wide singleton, so the second call always fails. This example runs as a test:
+The client is a process-wide singleton, so a second call with a different key fails. This example runs as a test:
 
 ```rust capture-output feature=fred
 use finance_query::fred;
@@ -146,6 +146,8 @@ for cat in catalog.categories(0).await? {
 // Every scheduled release FRED publishes.
 let releases = catalog.releases().await?;
 ```
+
+Routed through `Capability::CALENDAR`, FRED also serves `providers.calendar().economic(from, to)`, the release dates in that range. It serves no other calendar kind.
 
 ## Point-in-time data (ALFRED vintages)
 
