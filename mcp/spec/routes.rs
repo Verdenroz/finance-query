@@ -784,7 +784,7 @@ fn route_mcp_get_treasury_yields() {}
 )]
 fn route_mcp_get_treasury_auctions() {}
 
-/// Get top cryptocurrency coins by market cap from CoinGecko (no API key required).
+/// Get top cryptocurrency coins by market cap from CoinGecko (no API key required); `count` takes 1 to 250.
 ///
 /// Implements `tools::FinanceTools::get_crypto`.
 #[soothfast::route(

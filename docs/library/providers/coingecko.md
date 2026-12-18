@@ -38,7 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Each call spends most of its time on the network round trip and little on parsing.
 
 - `vs_currency`: quote currency, such as `"usd"`, `"eur"`, `"btc"` or `"eth"`.
-- `count`: number of coins to return (max 250).
+- `limit`: number of coins to return, 1 to 250. Any other value returns `FinanceError::InvalidParameter`.
 
 ## Single coin lookup
 
@@ -85,11 +85,22 @@ To discover IDs programmatically, call the CoinGecko `/coins/list` endpoint.
 | `market_cap` | `Option<f64>` | Market capitalisation |
 | `market_cap_rank` | `Option<u32>` | Market cap rank (1 = largest) |
 | `change_percent_24h` | `Option<f64>` | 24-hour price change (%) |
-| `volume_24h` | `Option<f64>` | 24-hour trading volume |
+| `volume_24h` | `Option<f64>` | 24-hour trading volume, in the requested quote currency |
 | `circulating_supply` | `Option<f64>` | Circulating supply |
 | `image` | `Option<String>` | URL to the coin's logo image |
 
 <!-- /soothfast:bind -->
+
+## Routed capabilities
+
+Besides the `coingecko` module functions above, `Provider::CoinGecko` can be
+routed for three capabilities:
+
+| Capability | What CoinGecko serves |
+|------------|----------------------|
+| `CRYPTO` | `providers.crypto(id).quote(vs)` by CoinGecko id, `market().crypto_trending()`, `market().crypto_global()` |
+| `CHART` | `CryptoCoin` charts by range or by start and end time, at the intervals below |
+| `DISCOVERY` | `discovery().search(query, limit)` over CoinGecko's coin catalog |
 
 ## Price history (keyless `CHART` route)
 
@@ -106,20 +117,36 @@ let providers = Providers::builder()
 
 let chart = providers
     .crypto("bitcoin")
-    .history("usd", TimeRange::ThreeMonths)
+    .chart("usd", Interval::OneDay, TimeRange::OneMonth)
     .await?;
 println!("{} candles", chart.candles.len());
 ```
 
-Two properties of CoinGecko's public `/ohlc` endpoint carry through:
+CoinGecko's public `/ohlc` endpoint picks the bar size from the day span
+alone: 30 minutes for 1 day, 4 hours for 7 to 30 days, 4 days beyond that.
+It serves no history older than 365 days without a key. So it serves two
+intervals:
 
-- `interval` is advisory. CoinGecko selects bar granularity from the day
-  span alone: 30 minutes for 1 to 2 days, 4 hours for 3 to 30 days, 4 days
-  beyond that. Ranges are mapped onto its accepted spans (`1`, `7`, `30`, `90`, `180`,
-  `365`, `max`); anything past a year becomes `max`.
-- Candles have no volume. `/ohlc` does not report it, so `volume` is `0`; the
-  adapter does not interpolate one from a differently bucketed series. Volume
-  ratio indicators (OBV, VWMA) are meaningless on these candles.
+| Interval | Ranges | Bars |
+|---|---|---|
+| `ThirtyMinutes` | `OneDay`, or a window starting within the last day | CoinGecko's 30-minute bars |
+| `OneDay` | `OneDay`, `FiveDays`, `OneMonth`, `YearToDate` while January 1 is within the last 30 days, or a window starting within the last 30 days | 4-hour bars merged into UTC days, one per day of the range; today's bar is partial |
+
+Daily candles cover complete UTC days plus today's partial bar once its
+first 4-hour bar has closed. CoinGecko's 30-day window starts mid-day, so
+`OneMonth` returns 29 or 30 candles.
+
+`history(vs, range)` uses the range's default interval, so on a `CHART` route
+with only CoinGecko it serves `OneMonth` and an early-January `YearToDate`
+and nothing else. Route Binance or Kraken for the other ranges.
+
+Any other interval or a longer range returns `NotSupported`, so sequential
+routing falls through to the next `CHART` provider. Put Binance or Kraken
+after CoinGecko for everything else.
+
+Candles are stamped with their open time. They have no volume: `/ohlc` does
+not report it, so `volume` is `0`, and volume ratio indicators (OBV, VWMA) are
+meaningless on these candles.
 
 The handle's id and quote currency are recombined as `"{id}-{vs}"` and split on
 the last hyphen, so hyphenated CoinGecko ids (`usd-coin`, `staked-ether`) work.

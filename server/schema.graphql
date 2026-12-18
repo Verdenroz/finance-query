@@ -4771,7 +4771,7 @@ type QueryRoot {
 	"""
 	cryptoCoins(		vsCurrency: String! = "usd",
 		"""
-		Overall cap on coins fetched
+		Coins to fetch by market cap, 1 to 250
 		"""
 		count: Int! = 50,
 		"""

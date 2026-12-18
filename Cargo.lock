@@ -1825,11 +1825,14 @@ name = "finance-query-coingecko"
 version = "3.4.0"
 dependencies = [
  "async-trait",
+ "chrono",
  "const_format",
  "finance-query-base",
+ "mockito",
  "reqwest 0.13.5",
  "serde",
  "serde_json",
+ "tokio",
  "tracing",
 ]
 

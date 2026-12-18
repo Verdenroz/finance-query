@@ -51,13 +51,15 @@ pub(crate) fn from_kraken_asset(code: &str) -> String {
         .unwrap_or_else(|| trimmed.to_string())
 }
 
-/// Build the pair string to send to Kraken from a coin id and quote currency.
-pub(crate) fn pair(base_id: &str, vs_currency: &str) -> String {
-    format!(
+/// Build the pair string to send to Kraken from a coin id and quote currency,
+/// or `None` when the id maps to no ticker.
+pub(crate) fn pair(base_id: &str, vs_currency: &str) -> Option<String> {
+    let ticker = resolve_ticker(base_id)?;
+    Some(format!(
         "{}{}",
-        kraken_asset(&resolve_ticker(base_id)),
+        kraken_asset(&ticker),
         kraken_asset(vs_currency)
-    )
+    ))
 }
 
 /// Split a concatenated market into `(base, quote)` on a known quote asset.
@@ -67,15 +69,17 @@ pub(crate) fn split_pair(symbol: &str) -> Option<(&str, &str)> {
 
 /// Normalise any of the library's symbol spellings into a Kraken pair.
 ///
-/// Accepts a separated pair (`BTC-USD`, `SOL/USD`) or a concatenated market
-/// (`XBTUSD`, `SOLUSD`). A bare asset with no quote returns `None`.
+/// Accepts a separated pair (`BTC-USD`, `SOL/USD`, `AVALANCHE-2-USD`) or a
+/// concatenated market (`XBTUSD`, `SOLUSD`). The quote follows the last
+/// separator, since coin ids contain hyphens. A bare asset with no quote
+/// returns `None`, as does an id with no known ticker.
 pub(crate) fn parse_market(symbol: &str) -> Option<String> {
     let symbol = symbol.trim();
     if let Some((base, quote)) = symbol
-        .split_once(['-', '/', '_'])
+        .rsplit_once(['-', '/', '_'])
         .filter(|(b, q)| !b.is_empty() && !q.is_empty())
     {
-        return Some(pair(base, quote));
+        return pair(base, quote);
     }
     let upper = symbol.to_uppercase();
     let (base, quote) = split_pair(&upper)?;
@@ -108,9 +112,11 @@ mod tests {
 
     #[test]
     fn pairs_use_kraken_codes_on_both_sides() {
-        assert_eq!(pair("bitcoin", "usd"), "XBTUSD");
-        assert_eq!(pair("dogecoin", "eur"), "XDGEUR");
-        assert_eq!(pair("SOL", "USD"), "SOLUSD");
+        assert_eq!(pair("bitcoin", "usd").as_deref(), Some("XBTUSD"));
+        assert_eq!(pair("dogecoin", "eur").as_deref(), Some("XDGEUR"));
+        assert_eq!(pair("SOL", "USD").as_deref(), Some("SOLUSD"));
+        assert_eq!(pair("avalanche-2", "usd").as_deref(), Some("AVAXUSD"));
+        assert_eq!(pair("usd-coin", "usd"), None);
     }
 
     #[test]
@@ -120,6 +126,9 @@ mod tests {
         assert_eq!(parse_market("SOLUSD").as_deref(), Some("SOLUSD"));
         // An already-Kraken-coded market survives the round trip.
         assert_eq!(parse_market("XBTUSD").as_deref(), Some("XBTUSD"));
+        assert_eq!(parse_market("AVALANCHE-2-USD").as_deref(), Some("AVAXUSD"));
+        assert_eq!(parse_market("SHIBA-INU-USD").as_deref(), Some("SHIBUSD"));
+        assert_eq!(parse_market("USD-COIN-USD"), None);
         assert_eq!(parse_market("BTC"), None);
     }
 
