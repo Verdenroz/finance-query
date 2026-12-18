@@ -582,11 +582,12 @@ fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
         in_exit_order.sort_by_key(|t| t.exit_timestamp);
         return returns_on_equity(&in_exit_order, initial_capital);
     }
+    let mut realised = 0.0;
     let mut out: Vec<f64> = trades
         .iter()
-        .scan(0.0, |realised, t| {
-            *realised += t.pnl;
-            Some(*realised)
+        .map(|t| {
+            realised += t.pnl;
+            realised
         })
         .collect();
     // Backwards, so the realised sums a trade reads sit below it and are
@@ -630,7 +631,8 @@ fn run_simulation(
 
     let mut prev_equity = initial_capital;
     for &ret in trade_returns {
-        let pnl = (equity * ret).max(-equity);
+        let ruined = ret <= -1.0;
+        let pnl = if ruined { -equity } else { equity * ret };
         equity += pnl;
 
         // Drawdown
@@ -661,7 +663,7 @@ fn run_simulation(
         } else if pnl < 0.0 {
             gross_loss -= pnl;
         }
-        if equity <= 0.0 {
+        if ruined {
             break;
         }
     }
