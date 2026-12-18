@@ -932,7 +932,7 @@ type GqlEdgarSearchResults {
 }
 
 type GqlEdgarSubmissions {
-	cik: String
+	cik: Int
 	name: String
 	tickers: [String!]!
 	exchanges: [String!]!
@@ -1092,7 +1092,7 @@ One executive's disclosed compensation for a year.
 """
 type GqlExecutiveCompensation {
 	symbol: String
-	cik: String
+	cik: Int
 	companyName: String
 	nameAndPosition: String
 	year: Int

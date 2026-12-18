@@ -1,9 +1,7 @@
 //! Provider-neutral full-text filing search models.
 //!
 //! Served through the [`Capability::FILINGS`](finance_query_types::Capability::FILINGS)
-//! route; EDGAR is currently the only provider. Distinct from
-//! [`EdgarSearchResults`](super::EdgarSearchResults), which mirrors EDGAR's raw
-//! Elasticsearch envelope: this is the flattened shape the routed API returns.
+//! route and by `edgar::search`; EDGAR is currently the only provider.
 
 use chrono::NaiveDate;
 use finance_query_derive::Init;
@@ -19,11 +17,11 @@ pub struct FilingSearchFilters {
     pub start_date: Option<NaiveDate>,
     /// Latest filing date.
     pub end_date: Option<NaiveDate>,
-    /// Restrict to a single filer's CIK (zero-padded or not).
-    pub cik: Option<String>,
-    /// Maximum hits to return. Providers cap this; EDGAR's ceiling is 100.
+    /// Restrict to a single filer's CIK.
+    pub cik: Option<u64>,
+    /// Maximum hits to return, from 1 to 10,000. EDGAR returns 100 when unset.
     pub limit: Option<u32>,
-    /// Hits to skip, for paging.
+    /// Hits to skip, for paging. EDGAR serves only the first 10,000 hits.
     pub offset: Option<u32>,
 }
 
@@ -47,8 +45,8 @@ impl FilingSearchFilters {
     }
 
     /// Restrict the search to one filer.
-    pub fn cik(mut self, cik: impl Into<String>) -> Self {
-        self.cik = Some(cik.into());
+    pub fn cik(mut self, cik: u64) -> Self {
+        self.cik = Some(cik);
         self
     }
 
@@ -94,4 +92,39 @@ pub struct FilingSearchHit {
     /// Filer CIKs.
     #[cfg_attr(feature = "dataframe", dataframe(list))]
     pub ciks: Vec<String>,
+}
+
+/// One page of full-text search results.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct FilingSearchResults {
+    /// Matching filings, most relevant first.
+    pub hits: Vec<FilingSearchHit>,
+    /// Matches across every page. EDGAR stops counting at 10,000, so a larger
+    /// result set reports 10,000.
+    pub total: Option<u64>,
+}
+
+#[cfg(feature = "dataframe")]
+impl FilingSearchResults {
+    /// Convert the hits to a polars DataFrame, one row per hit.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// # #[cfg(feature = "dataframe")]
+    /// # use finance_query::{FilingSearchFilters, edgar};
+    /// # #[cfg(feature = "dataframe")]
+    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// # edgar::init("user@example.com")?;
+    /// let results = edgar::search("revenue", &FilingSearchFilters::default().forms(["10-K"])).await?;
+    /// let df = results.to_dataframe()?;
+    /// println!("{df:?}");
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
+        FilingSearchHit::vec_to_dataframe(&self.hits)
+    }
 }
