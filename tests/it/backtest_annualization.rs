@@ -43,7 +43,7 @@ impl finance_query::ChartProvider for Bars {
             .collect();
         let mut chart = Chart::default();
         chart.meta.instrument_type = match symbol {
-            "BTC-USD" => Some(QuoteType::Cryptocurrency),
+            "BTC-USD" | "ETH-USD" => Some(QuoteType::Cryptocurrency),
             "EURUSD=X" => Some(QuoteType::Currency),
             _ => Some(QuoteType::Equity),
         };
@@ -166,25 +166,63 @@ async fn crypto_and_currency_backtests_annualize_on_their_own_calendars() {
     }
 }
 
-#[tokio::test]
-async fn a_portfolio_holding_crypto_annualizes_on_the_crypto_calendar() {
-    let tickers = providers()
+fn volatility_at(curve: &[finance_query::backtesting::EquityPoint], bars_per_year: f64) -> f64 {
+    let returns: Vec<f64> = curve
+        .windows(2)
+        .map(|w| w[1].equity / w[0].equity - 1.0)
+        .collect();
+    let n = returns.len() as f64;
+    let mean = returns.iter().sum::<f64>() / n;
+    let variance = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (n - 1.0);
+    (variance * bars_per_year).sqrt()
+}
+
+async fn portfolio_of(
+    symbols: [&str; 2],
+) -> finance_query::backtesting::portfolio::PortfolioResult {
+    providers()
         .await
-        .tickers(["ACME", "BTC-USD"])
+        .tickers(symbols)
         .build()
         .await
-        .expect("builds");
-
-    let result = tickers
+        .expect("builds")
         .backtest(Interval::OneHour, TimeRange::OneMonth, None, |_| {
             SmaCrossover::new(3, 8)
         })
         .await
-        .expect("runs");
+        .expect("runs")
+}
 
-    for symbol in result.symbols.values() {
-        assert_eq!(symbol.config.bars_per_year, 8_760.0);
-    }
+#[tokio::test]
+async fn a_mixed_portfolio_annualizes_each_symbol_on_its_calendar() {
+    let result = portfolio_of(["ACME", "BTC-USD"]).await;
+
+    assert_eq!(result.symbols["ACME"].config.bars_per_year, 1_638.0);
+    assert_eq!(result.symbols["BTC-USD"].config.bars_per_year, 8_760.0);
+    let volatility = result
+        .portfolio_metrics
+        .annualized_volatility
+        .expect("moves");
+    let expected = volatility_at(&result.portfolio_equity_curve, 1_638.0);
+    assert!(
+        (volatility - expected).abs() < 1e-12,
+        "{volatility} vs {expected}"
+    );
+}
+
+#[tokio::test]
+async fn a_portfolio_on_one_calendar_annualizes_on_it() {
+    let result = portfolio_of(["BTC-USD", "ETH-USD"]).await;
+
+    let volatility = result
+        .portfolio_metrics
+        .annualized_volatility
+        .expect("moves");
+    let expected = volatility_at(&result.portfolio_equity_curve, 8_760.0);
+    assert!(
+        (volatility - expected).abs() < 1e-12,
+        "{volatility} vs {expected}"
+    );
 }
 
 #[cfg(feature = "risk")]

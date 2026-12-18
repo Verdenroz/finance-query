@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use indexmap::IndexMap;
 
+use crate::config::BacktestConfig;
 use crate::position::Trade;
 use crate::result::{BacktestResult, EquityPoint, PerformanceMetrics};
 use crate::strategy::Strategy;
@@ -105,7 +106,7 @@ pub(super) fn build_portfolio_result<S: Strategy>(
                 state.signals.len(),
                 exec_count,
                 config.base.risk_free_rate,
-                config.base.bars_per_year,
+                state.bars_per_year,
             );
 
             let start_ts = state.candles.first().map(|c| c.timestamp).unwrap_or(0);
@@ -114,7 +115,10 @@ pub(super) fn build_portfolio_result<S: Strategy>(
             let result = BacktestResult {
                 symbol: sym.clone(),
                 strategy_name: state.strategy_name.clone(),
-                config: config.base.clone(),
+                config: BacktestConfig {
+                    bars_per_year: state.bars_per_year,
+                    ..config.base.clone()
+                },
                 start_timestamp: start_ts,
                 end_timestamp: end_ts,
                 initial_capital: state.sym_initial_capital,

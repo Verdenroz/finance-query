@@ -126,11 +126,12 @@ impl Tickers {
     /// the portfolio engine with the given strategy factory. Capital is shared
     /// across all symbols according to the [`PortfolioConfig`] allocation rules.
     ///
-    /// With `config` as `None`, the default base config's `bars_per_year`
-    /// follows `interval` on the calendar with the most trading days among
-    /// the symbols: 365 days if any is crypto, 260 if any is a currency pair,
-    /// else 252 days of 6.5 hours. An explicit config's `bars_per_year` is used
-    /// as given.
+    /// With `config` as `None`, each symbol's metrics and short borrow fee
+    /// annualise `interval` on its own calendar: 365 days of 24 hours for
+    /// crypto, 260 for currency pairs, else 252 days of 6.5 hours. Portfolio
+    /// metrics and margin interest use the calendar every symbol shares, or
+    /// the 252-day equity calendar when they differ. An explicit config's
+    /// `bars_per_year` is used as given for every symbol.
     ///
     /// `factory` is called once per symbol to produce an independent strategy
     /// instance:
@@ -183,17 +184,18 @@ impl Tickers {
         let (charts, dividends_map) =
             tokio::join!(self.charts(interval, range), self.dividends(range));
         let charts = charts.map_err(backtesting::BacktestError::chart)?;
+        let own_calendars = config.is_none();
         let config = match config {
             Some(config) => config,
             None => backtesting::portfolio::PortfolioConfig::new(
                 backtesting::BacktestConfig::builder()
-                    .bars_per_year(
+                    .bars_per_year(shared_bars_per_year(
                         charts
                             .charts
                             .values()
-                            .map(|chart| chart.meta.bars_per_year(interval))
-                            .fold(interval.bars_per_year(), f64::max),
-                    )
+                            .map(|chart| chart.meta.bars_per_year(interval)),
+                        interval,
+                    ))
                     .build()?,
             ),
         };
@@ -209,7 +211,13 @@ impl Tickers {
             .filter_map(|sym| {
                 charts.charts.get(sym.as_ref()).map(|chart| {
                     let divs = dividends_map.get(sym.as_ref()).cloned().unwrap_or_default();
-                    SymbolData::new(sym.as_ref(), chart.candles.clone()).with_dividends(divs)
+                    let data =
+                        SymbolData::new(sym.as_ref(), chart.candles.clone()).with_dividends(divs);
+                    if own_calendars {
+                        data.with_bars_per_year(chart.meta.bars_per_year(interval))
+                    } else {
+                        data
+                    }
                 })
             })
             .collect();
@@ -224,6 +232,15 @@ impl Tickers {
             }
         }
         Ok(result)
+    }
+}
+
+/// The calendar every symbol shares, else the equity calendar.
+#[cfg(feature = "backtesting")]
+fn shared_bars_per_year(mut calendars: impl Iterator<Item = f64>, interval: Interval) -> f64 {
+    match calendars.next() {
+        Some(first) if calendars.all(|bars| bars == first) => first,
+        _ => interval.bars_per_year(),
     }
 }
 

@@ -43,6 +43,7 @@ pub(super) struct SymbolState<'m, S: Strategy> {
     /// so that metrics reflect the actual allocation rather than the full portfolio
     /// initial_capital.
     pub(super) sym_initial_capital: f64,
+    pub(super) bars_per_year: f64,
     /// Name of the strategy used for this symbol (for reporting).
     pub(super) strategy_name: String,
 }
