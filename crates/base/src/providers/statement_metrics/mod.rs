@@ -18,9 +18,10 @@ mod yahoo;
 use std::collections::BTreeMap;
 
 use crate::constants::StatementType;
+use chrono::NaiveDate;
 use finance_query_types::Provider;
 
-type Metrics = BTreeMap<String, BTreeMap<String, f64>>;
+type Metrics = BTreeMap<String, BTreeMap<NaiveDate, f64>>;
 type Table = &'static [Entry];
 
 struct Entry {
@@ -167,12 +168,16 @@ mod tests {
         StatementType::CashFlow,
     ];
 
+    fn day(date: &str) -> NaiveDate {
+        date.parse().unwrap()
+    }
+
     fn metrics(rows: &[(&str, &[(&str, f64)])]) -> Metrics {
         rows.iter()
             .map(|(key, values)| {
                 (
                     key.to_string(),
-                    values.iter().map(|(d, v)| (d.to_string(), *v)).collect(),
+                    values.iter().map(|(d, v)| (day(d), *v)).collect(),
                 )
             })
             .collect()
@@ -261,7 +266,7 @@ mod tests {
             let raw = statement_type
                 .get_fields()
                 .iter()
-                .map(|f| (f.to_string(), BTreeMap::from([("d".to_string(), 1.0)])))
+                .map(|f| (f.to_string(), BTreeMap::from([(day("2024-09-30"), 1.0)])))
                 .collect();
             let out = canonicalize(Provider::Yahoo, statement_type, raw);
             let keys: BTreeSet<String> = out.into_keys().collect();
@@ -279,8 +284,8 @@ mod tests {
                 ("ChangesinCash", &[("2024-09-30", 2.0)]),
             ]),
         );
-        assert_eq!(out["changes_in_cash"]["2024-09-30"], 2.0);
-        assert_eq!(out["ChangesInCash"]["2024-09-30"], 9.0);
+        assert_eq!(out["changes_in_cash"][&day("2024-09-30")], 2.0);
+        assert_eq!(out["ChangesInCash"][&day("2024-09-30")], 9.0);
     }
 
     #[test]
@@ -293,8 +298,8 @@ mod tests {
                 ("FooBar", &[("2024-09-30", 2.0)]),
             ]),
         );
-        assert_eq!(out["foo_bar"]["2024-09-30"], 2.0);
-        assert_eq!(out["fooBar"]["2024-09-30"], 1.0);
+        assert_eq!(out["foo_bar"][&day("2024-09-30")], 2.0);
+        assert_eq!(out["fooBar"][&day("2024-09-30")], 1.0);
     }
 
     #[cfg(any(feature = "fmp", feature = "massive", feature = "alphavantage"))]
@@ -411,12 +416,15 @@ mod tests {
             assert_eq!(
                 out["net_income"],
                 BTreeMap::from([
-                    ("2024-09-30".to_string(), 100.0),
-                    ("2023-09-30".to_string(), 86.0),
-                    ("2022-09-30".to_string(), 80.0),
+                    (day("2024-09-30"), 100.0),
+                    (day("2023-09-30"), 86.0),
+                    (day("2022-09-30"), 80.0),
                 ])
             );
-            assert_eq!(out["net_income_common_stockholders"]["2024-09-30"], 98.0);
+            assert_eq!(
+                out["net_income_common_stockholders"][&day("2024-09-30")],
+                98.0
+            );
             assert!(out.contains_key("consolidated_net_income_loss"));
             assert!(out.contains_key("noncontrolling_interest"));
         }
@@ -428,7 +436,7 @@ mod tests {
                 StatementType::Income,
                 metrics(&[("consolidated_net_income_loss", &[("2024-09-30", 93.7)])]),
             );
-            assert_eq!(out["net_income"]["2024-09-30"], 93.7);
+            assert_eq!(out["net_income"][&day("2024-09-30")], 93.7);
         }
 
         #[test]
@@ -465,9 +473,9 @@ mod tests {
                     ("operatingCashflow", &[("2024-09-30", 118.0)]),
                 ]),
             );
-            assert_eq!(out["capital_expenditure"]["2024-09-30"], -9447.0);
-            assert_eq!(out["cash_dividends_paid"]["2024-09-30"], -15234.0);
-            assert_eq!(out["operating_cash_flow"]["2024-09-30"], 118.0);
+            assert_eq!(out["capital_expenditure"][&day("2024-09-30")], -9447.0);
+            assert_eq!(out["cash_dividends_paid"][&day("2024-09-30")], -15234.0);
+            assert_eq!(out["operating_cash_flow"][&day("2024-09-30")], 118.0);
         }
 
         #[test]

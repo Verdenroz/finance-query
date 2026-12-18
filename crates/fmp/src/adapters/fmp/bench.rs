@@ -45,8 +45,11 @@ pub fn parse_fmp_income(
 
 /// Canonicalize an FMP cash-flow statement's metric map.
 pub fn canonicalize_fmp_cashflow(
-    metrics: &std::collections::BTreeMap<String, std::collections::BTreeMap<String, f64>>,
-) -> std::collections::BTreeMap<String, std::collections::BTreeMap<String, f64>> {
+    metrics: &std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<chrono::NaiveDate, f64>,
+    >,
+) -> std::collections::BTreeMap<String, std::collections::BTreeMap<chrono::NaiveDate, f64>> {
     finance_query_base::providers::statement_metrics::canonicalize(
         finance_query_base::Provider::Fmp,
         finance_query_base::StatementType::CashFlow,

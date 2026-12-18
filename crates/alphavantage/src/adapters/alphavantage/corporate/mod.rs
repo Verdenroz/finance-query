@@ -252,37 +252,29 @@ fn events_to_canonical(
     divs: Vec<DividendEventDTO>,
     splits: Vec<SplitEventDTO>,
 ) -> finance_query_base::models::chart::events::ChartEvents {
-    let mut chart_events = finance_query_base::models::chart::events::ChartEvents::default();
-    chart_events.dividends = divs
+    use finance_query_base::models::chart::events::{ChartEvents, Dividend, Split};
+    let dividends = divs
         .into_iter()
         .filter_map(|d| {
             let ts = parse_av_date(d.ex_dividend_date.as_deref()?)?;
-            Some((
-                ts.to_string(),
-                init!(finance_query_base::models::chart::events::DividendEvent {
-                    date: ts,
-                    amount: d.amount?,
-                }),
-            ))
+            Some(Dividend::__new(ts, d.amount?, None))
         })
         .collect();
-    chart_events.splits = splits
+    let splits = splits
         .into_iter()
         .filter_map(|s| {
             let ts = parse_av_date(s.effective_date.as_deref()?)?;
             let factor = s.split_factor?;
-            Some((
-                ts.to_string(),
-                init!(finance_query_base::models::chart::events::SplitEvent {
-                    date: ts,
-                    numerator: factor,
-                    denominator: 1.0,
-                    split_ratio: format!("{factor}:1"),
-                }),
-            ))
+            Some(init!(Split {
+                timestamp: ts,
+                numerator: factor,
+                denominator: 1.0,
+                ratio: format!("{factor}:1"),
+                provider_id: None,
+            }))
         })
         .collect();
-    chart_events
+    ChartEvents::from_parts(dividends, splits, Vec::new())
 }
 
 fn parse_av_date(date_str: &str) -> Option<i64> {
@@ -381,12 +373,12 @@ mod tests {
                 split_factor: Some(2.0),
             },
         ];
-        let events = events_to_canonical(Vec::new(), splits);
-        let split = &events.splits["927763200"];
-        assert_eq!(split.numerator, 2.0);
-        assert_eq!(split.denominator, 1.0);
-        assert_eq!(split.split_ratio, "2:1");
-        assert_eq!(events.splits["1635984000"].split_ratio, "1.046:1");
+        let splits = events_to_canonical(Vec::new(), splits).to_splits();
+        assert_eq!(splits[0].timestamp, 927_763_200);
+        assert_eq!(splits[0].numerator, 2.0);
+        assert_eq!(splits[0].denominator, 1.0);
+        assert_eq!(splits[0].ratio, "2:1");
+        assert_eq!(splits[1].ratio, "1.046:1");
     }
 
     #[test]
@@ -398,6 +390,10 @@ mod tests {
             payment_date: None,
             amount: None,
         }];
-        assert!(events_to_canonical(divs, Vec::new()).dividends.is_empty());
+        assert!(
+            events_to_canonical(divs, Vec::new())
+                .to_dividends()
+                .is_empty()
+        );
     }
 }

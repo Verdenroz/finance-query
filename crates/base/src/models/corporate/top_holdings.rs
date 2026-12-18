@@ -14,27 +14,27 @@ pub struct TopHoldings {
     #[serde(default)]
     pub max_age: Option<i64>,
 
-    /// Cash position as a percentage of portfolio
+    /// Cash share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub cash_position: Option<FormattedValue<f64>>,
 
-    /// Stock position as a percentage of portfolio
+    /// Stock share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub stock_position: Option<FormattedValue<f64>>,
 
-    /// Bond position as a percentage of portfolio
+    /// Bond share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub bond_position: Option<FormattedValue<f64>>,
 
-    /// Other assets position as a percentage of portfolio
+    /// Other assets share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub other_position: Option<FormattedValue<f64>>,
 
-    /// Preferred stock position as a percentage of portfolio
+    /// Preferred stock share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub preferred_position: Option<FormattedValue<f64>>,
 
-    /// Convertible securities position as a percentage of portfolio
+    /// Convertible securities share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub convertible_position: Option<FormattedValue<f64>>,
 
@@ -208,53 +208,55 @@ pub struct BondRating {
 }
 
 /// Sector weighting distribution (single sector from Yahoo's array format)
+///
+/// Each weighting is a fraction of the portfolio (0.05 = 5%).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SectorWeighting {
-    /// Real estate sector percentage
+    /// Real estate sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub realestate: Option<FormattedValue<f64>>,
 
-    /// Consumer cyclical sector percentage
+    /// Consumer cyclical sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consumer_cyclical: Option<FormattedValue<f64>>,
 
-    /// Basic materials sector percentage
+    /// Basic materials sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basic_materials: Option<FormattedValue<f64>>,
 
-    /// Consumer defensive sector percentage
+    /// Consumer defensive sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consumer_defensive: Option<FormattedValue<f64>>,
 
-    /// Technology sector percentage
+    /// Technology sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub technology: Option<FormattedValue<f64>>,
 
-    /// Communication services sector percentage
+    /// Communication services sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub communication_services: Option<FormattedValue<f64>>,
 
-    /// Financial services sector percentage
+    /// Financial services sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub financial_services: Option<FormattedValue<f64>>,
 
-    /// Utilities sector percentage
+    /// Utilities sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub utilities: Option<FormattedValue<f64>>,
 
-    /// Industrials sector percentage
+    /// Industrials sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub industrials: Option<FormattedValue<f64>>,
 
-    /// Energy sector percentage
+    /// Energy sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy: Option<FormattedValue<f64>>,
 
-    /// Healthcare sector percentage
+    /// Healthcare sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub healthcare: Option<FormattedValue<f64>>,
 }
