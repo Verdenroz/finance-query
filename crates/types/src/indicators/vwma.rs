@@ -4,7 +4,8 @@ use super::{IndicatorError, Result, ensure_period};
 
 /// Calculate Volume Weighted Moving Average (VWMA).
 ///
-/// Prices weighted by volume over the given period.
+/// Prices weighted by volume over the given period. A window that holds a
+/// NaN or infinite price or volume, or whose volumes sum to zero, is `None`.
 ///
 /// # Arguments
 ///
@@ -77,7 +78,29 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
         }
     }
 
+    // A NaN or infinity that enters the running sums never leaves them.
+    if !(pv_sum.is_finite() && volume_sum.is_finite()) {
+        return Ok(vwma_of_finite_windows(data, volumes, period));
+    }
     Ok(result)
+}
+
+/// Rescans every window, with `None` for one holding a non-finite value.
+#[cold]
+fn vwma_of_finite_windows(data: &[f64], volumes: &[f64], period: usize) -> Vec<Option<f64>> {
+    let mut result = vec![None; data.len()];
+    for end in period - 1..data.len() {
+        let start = end + 1 - period;
+        let (pv, v) = data[start..=end]
+            .iter()
+            .zip(&volumes[start..=end])
+            .fold((0.0, 0.0), |(pv, v), (&p, &q)| (pv + p * q, v + q));
+        let value = pv / v;
+        if value.is_finite() {
+            result[end] = Some(value);
+        }
+    }
+    result
 }
 
 #[cfg(test)]
@@ -97,6 +120,18 @@ mod tests {
         assert!(result[1].is_some());
         let val = result[1].unwrap();
         assert!((val - 11.3333).abs() < 0.001);
+    }
+
+    #[test]
+    fn non_finite_input_blanks_only_the_windows_holding_it() {
+        let prices = [10.0, f64::NAN, 12.0, 14.0, 16.0, 18.0];
+        let volumes = [1.0, 1.0, 1.0, 1.0, f64::INFINITY, 1.0];
+
+        let result = vwma(&prices, &volumes, 2).unwrap();
+
+        assert_eq!(result, vec![None, None, None, Some(13.0), None, None]);
+        let recovered = vwma(&prices, &[1.0; 6], 2).unwrap();
+        assert_eq!(recovered[3..], [Some(13.0), Some(15.0), Some(17.0)]);
     }
 
     /// Reference implementation: the pre-optimization full-window rescan.
