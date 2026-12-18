@@ -1,3 +1,4 @@
+use crate::kit::common::dates::parse_instant;
 use crate::models::quote::MarketState;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -80,18 +81,26 @@ pub struct MarketTime {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
 
-    /// Market open time (ISO 8601 format)
+    /// Session open, Unix epoch seconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub open: Option<String>,
+    #[cfg_attr(
+        feature = "dataframe",
+        dataframe(datetime = "s", time_exempt = "session open instant")
+    )]
+    pub open: Option<i64>,
 
-    /// Market close time (ISO 8601 format)
+    /// Session close, Unix epoch seconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub close: Option<String>,
+    #[cfg_attr(
+        feature = "dataframe",
+        dataframe(datetime = "s", time_exempt = "session close instant")
+    )]
+    pub close: Option<i64>,
 
-    /// Current time (ISO 8601 format)
+    /// Time of the snapshot, Unix epoch seconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
-    pub time: Option<String>,
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub time: Option<i64>,
 
     /// Timezone name (e.g., "America/New_York")
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -211,9 +220,9 @@ impl MarketHours {
                         market_time.status.parse().unwrap_or_default()
                     },
                     message,
-                    open: market_time.open.clone(),
-                    close: market_time.close.clone(),
-                    time: market_time.time.clone(),
+                    open: market_time.open.as_deref().and_then(parse_instant),
+                    close: market_time.close.as_deref().and_then(parse_instant),
+                    time: market_time.time.as_deref().and_then(parse_instant),
                     timezone: tz.and_then(|t| t.text.clone()),
                     timezone_short: tz.and_then(|t| t.short.clone()),
                     gmt_offset,
@@ -277,8 +286,9 @@ mod tests {
             m.message.as_deref(),
             Some("Japanese markets open in 2 hours 46 minutes")
         );
-        // Times pass through untouched.
-        assert_eq!(m.open.as_deref(), Some("2026-08-03T00:00:00Z"));
+        assert_eq!(m.open, Some(1_785_715_200));
+        assert_eq!(m.close, Some(1_785_738_600));
+        assert_eq!(m.time, Some(1_785_705_250));
         assert_eq!(m.timezone.as_deref(), Some("Asia/Tokyo"));
     }
 

@@ -2,8 +2,11 @@
 //!
 //! Scrapes news from stockanalysis.com
 
+use chrono::{DateTime, FixedOffset, NaiveDateTime, Utc};
 use finance_query_base::InitOptions;
+use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
 use finance_query_base::models::corporate::news::News;
 use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::support::scrapers::html;
@@ -115,10 +118,7 @@ fn build_symbol_urls(symbol: &str) -> Vec<String> {
 }
 
 /// Parse news articles from HTML content
-fn parse_news(document: &str) -> Result<Vec<News>> {
-    // Find all divs that contain the news item structure:
-    // - h3 with a link (title)
-    // - div with title attribute (source/time)
+fn parse_news(document: &str, now: DateTime<Utc>) -> Vec<News> {
     let mut news_list = Vec::new();
     let mut seen_titles = std::collections::HashSet::new();
 
@@ -131,31 +131,47 @@ fn parse_news(document: &str) -> Result<Vec<News>> {
             let title = title_el.text().trim().to_string();
             let link = title_el.attr("href").unwrap_or_default();
 
-            // Skip if missing essential fields or already seen (dedup)
             if title.is_empty() || link.is_empty() || !seen_titles.insert(title.clone()) {
                 continue;
             }
 
+            // "14 hours ago - Seeking Alpha"
             let source_time_text = source_time_el.text();
-            let img = html::find_first(item.inner, "img")
-                .and_then(|e| e.attr("src"))
-                .unwrap_or_default();
-
-            // Parse "14 hours ago - Seeking Alpha" format
-            let (time, source) = if let Some(pos) = source_time_text.find(" - ") {
-                (
-                    source_time_text[..pos].trim().to_string(),
-                    source_time_text[pos + 3..].trim().to_string(),
-                )
-            } else {
-                (source_time_text.trim().to_string(), String::new())
+            let (relative, source) = match source_time_text.split_once(" - ") {
+                Some((relative, source)) => (relative.trim(), Some(source.trim().to_string())),
+                None => (source_time_text.trim(), None),
             };
+            let published_at = source_time_el
+                .attr("title")
+                .and_then(|stamp| eastern_time(&stamp))
+                .or_else(|| News::parse_published_at(relative, now));
 
-            news_list.push(News::new(title, link, source, img, time));
+            news_list.push(init!(News {
+                title,
+                link,
+                source: source.filter(|s| !s.is_empty()),
+                image: html::find_first(item.inner, "img").and_then(|e| e.attr("src")),
+                published_at,
+                provider_id: Some(Provider::Yahoo),
+            }));
         }
     }
 
-    Ok(news_list)
+    news_list
+}
+
+/// Parse a StockAnalysis tooltip stamp such as `"Dec 14, 2026, 8:40 AM EST"` to epoch seconds.
+fn eastern_time(stamp: &str) -> Option<i64> {
+    let (local, offset_hours) = if let Some(local) = stamp.strip_suffix(" EST") {
+        (local, -5)
+    } else {
+        (stamp.strip_suffix(" EDT")?, -4)
+    };
+    NaiveDateTime::parse_from_str(local.trim(), "%b %d, %Y, %I:%M %p")
+        .ok()?
+        .and_local_timezone(FixedOffset::east_opt(offset_hours * 3600)?)
+        .single()
+        .map(|instant| instant.timestamp())
 }
 
 /// Scrape news for a specific stock symbol.
@@ -171,7 +187,7 @@ pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
             Ok(response) if response.status().is_success() => {
                 let html = response.text().await?;
 
-                let news = parse_news(&html)?;
+                let news = parse_news(&html, Utc::now());
                 if !news.is_empty() {
                     return Ok(news);
                 }
@@ -206,7 +222,7 @@ pub async fn scrape_general_news() -> Result<Vec<News>> {
 
     let html = response.text().await?;
 
-    let news = parse_news(&html)?;
+    let news = parse_news(&html, Utc::now());
 
     if news.is_empty() {
         return Err(FinanceError::response_structure(
@@ -242,6 +258,12 @@ mod tests {
         assert!(urls[0].contains("quote/lon/VOD"));
     }
 
+    fn now() -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339("2026-12-14T15:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc)
+    }
+
     #[tokio::test]
     async fn client_gives_up_on_a_stalled_server() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -273,24 +295,40 @@ mod tests {
               <div class="item">
                 <img src="/logo1.png">
                 <h3><a href="/news/fed-holds-rates">Fed holds rates steady</a></h3>
-                <div title="2026-07-09">14 hours ago - Reuters</div>
+                <div title="Dec 14, 2026, 8:40 AM EST">25 minutes ago - Reuters</div>
               </div>
               <div class="item">
-                <img src="/logo2.png">
                 <h3><a href="/news/earnings-beat">Earnings beat expectations</a></h3>
-                <div title="2026-07-08">2 days ago - Bloomberg</div>
+                <div title="Jul 8, 2026, 4:05 PM EDT">2 days ago</div>
               </div>
               <div class="not-a-news-item">just some other div</div>
             </div>
         "#;
 
-        let news = parse_news(html).unwrap();
+        let news = parse_news(html, now());
         assert_eq!(news.len(), 2);
         assert_eq!(news[0].title, "Fed holds rates steady");
         assert_eq!(news[0].link, "/news/fed-holds-rates");
-        assert_eq!(news[0].source, "Reuters");
-        assert_eq!(news[0].time, "14 hours ago");
-        assert_eq!(news[0].image, "/logo1.png");
+        assert_eq!(news[0].source.as_deref(), Some("Reuters"));
+        assert_eq!(news[0].image.as_deref(), Some("/logo1.png"));
+        assert_eq!(news[0].published_at, Some(1_797_255_600));
+        assert_eq!(news[0].provider_id, Some(Provider::Yahoo));
+        assert_eq!(news[1].source, None);
+        assert_eq!(news[1].image, None);
+        assert_eq!(news[1].published_at, Some(1_783_541_100));
+    }
+
+    #[test]
+    fn an_unknown_stamp_falls_back_to_the_relative_text() {
+        let html = r#"
+            <div>
+              <h3><a href="/news/1">Headline</a></h3>
+              <div title="sometime">2 hours ago - Source</div>
+            </div>
+        "#;
+
+        let news = parse_news(html, now());
+        assert_eq!(news[0].published_at, Some(now().timestamp() - 7_200));
     }
 
     #[test]
@@ -306,7 +344,7 @@ mod tests {
             </div>
         "#;
 
-        let news = parse_news(html).unwrap();
+        let news = parse_news(html, now());
         assert_eq!(news.len(), 1);
     }
 

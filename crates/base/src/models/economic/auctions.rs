@@ -140,10 +140,10 @@ pub struct TreasuryAuctionQuery {
     pub security_types: Vec<TreasurySecurityType>,
     /// Restrict to one term, spelled as Treasury spells it (e.g. `"13-Week"`).
     pub security_term: Option<String>,
-    /// Earliest auction date to include (`YYYY-MM-DD`).
-    pub from: Option<String>,
-    /// Latest auction date to include (`YYYY-MM-DD`).
-    pub to: Option<String>,
+    /// Earliest auction date to include.
+    pub from: Option<NaiveDate>,
+    /// Latest auction date to include.
+    pub to: Option<NaiveDate>,
     /// Maximum auctions to return, newest first: 1 to 1,000, default 100.
     /// A value outside that range is rejected with
     /// [`FinanceError::InvalidParameter`](crate::error::FinanceError::InvalidParameter).
@@ -171,10 +171,15 @@ impl TreasuryAuctionQuery {
         self
     }
 
-    /// Restrict auction dates to `[from, to]` (`YYYY-MM-DD`).
-    pub fn dates(mut self, from: Option<&str>, to: Option<&str>) -> Self {
-        self.from = from.map(str::to_string);
-        self.to = to.map(str::to_string);
+    /// Restrict to auctions on or after `date`.
+    pub fn from(mut self, date: NaiveDate) -> Self {
+        self.from = Some(date);
+        self
+    }
+
+    /// Restrict to auctions on or before `date`.
+    pub fn to(mut self, date: NaiveDate) -> Self {
+        self.to = Some(date);
         self
     }
 

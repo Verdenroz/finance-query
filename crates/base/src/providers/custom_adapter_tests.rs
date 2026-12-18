@@ -88,7 +88,7 @@ impl EconomicProvider for Acme {
         Ok(vec![init!(ReleaseDate {
             release_id: 10,
             release_name: "Acme Index".to_string(),
-            date: "2099-01-01".to_string(),
+            date: NaiveDate::from_ymd_opt(2099, 1, 1).unwrap(),
         })])
     }
 

@@ -59,24 +59,32 @@ fn calendar_event_empty_keeps_schema() {
 fn market_entry_frame() {
     let entries: Vec<MarketCalendarEntry> = serde_json::from_value(json!([
         {"symbol": "AAPL", "date": "2026-07-30", "detail": {"type": "ipo"}},
-        {"symbol": null, "date": null, "detail": {"type": "split"}}
+        {"symbol": null, "date": null, "time": 1706189400, "detail": {"type": "economic"}}
     ]))
     .unwrap();
     let df = MarketCalendarEntry::vec_to_dataframe(&entries).unwrap();
 
     assert_eq!(
-        columns(&df)[..4],
-        ["symbol:str", "date:date", "event_type:enum", "eps:f64"]
+        columns(&df)[..5],
+        [
+            "symbol:str",
+            "date:date",
+            "time:datetime[μs, UTC]",
+            "event_type:enum",
+            "eps:f64"
+        ]
     );
-    assert_eq!(df.width(), 39);
+    assert_eq!(df.width(), 40);
     assert_eq!(df.height(), 2);
     let cols = columns(&df);
     assert!(cols.contains(&"status:enum".to_string()));
     assert!(cols.contains(&"market_state:enum".to_string()));
     assert_eq!(df.column("date").unwrap().null_count(), 1);
+    let time = df.column("time").unwrap().datetime().unwrap();
+    assert_eq!(time.phys.get(1), Some(1_706_189_400_000_000));
 
     let empty = MarketCalendarEntry::vec_to_dataframe(&[]).unwrap();
-    assert_eq!((empty.height(), empty.width()), (0, 39));
+    assert_eq!((empty.height(), empty.width()), (0, 40));
 }
 
 #[test]

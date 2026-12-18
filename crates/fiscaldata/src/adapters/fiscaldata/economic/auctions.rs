@@ -54,24 +54,6 @@ fn check_value(param: &str, value: &str) -> Result<()> {
     Ok(())
 }
 
-fn check_date(param: &str, value: &str) -> Result<()> {
-    let bytes = value.as_bytes();
-    let well_formed = bytes.len() == 10
-        && bytes[4] == b'-'
-        && bytes[7] == b'-'
-        && bytes
-            .iter()
-            .enumerate()
-            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit());
-    if !well_formed {
-        return Err(FinanceError::invalid_parameter(
-            param.to_string(),
-            format!("'{value}' is not a YYYY-MM-DD date"),
-        ));
-    }
-    Ok(())
-}
-
 /// The `auctions_query` clauses that select one security class.
 ///
 /// The dataset types TIPS, FRNs and cash management bills as plain notes,
@@ -122,12 +104,10 @@ fn shared_clauses(query: &TreasuryAuctionQuery) -> Result<Vec<String>> {
         check_value("security_term", security_term)?;
         clauses.push(format!("security_term:eq:{security_term}"));
     }
-    if let Some(from) = &query.from {
-        check_date("from", from)?;
+    if let Some(from) = query.from {
         clauses.push(format!("auction_date:gte:{from}"));
     }
-    if let Some(to) = &query.to {
-        check_date("to", to)?;
+    if let Some(to) = query.to {
         clauses.push(format!("auction_date:lte:{to}"));
     }
     Ok(clauses)
@@ -387,7 +367,8 @@ mod tests {
         let query = TreasuryAuctionQuery::new()
             .security_types([TreasurySecurityType::Bill])
             .security_term("13-Week")
-            .dates(Some("2026-01-01"), Some("2026-06-30"));
+            .from(NaiveDate::from_ymd_opt(2026, 1, 1).unwrap())
+            .to(NaiveDate::from_ymd_opt(2026, 6, 30).unwrap());
         assert_eq!(
             build_filters(&query).unwrap(),
             [Some(
@@ -406,7 +387,7 @@ mod tests {
                 TreasurySecurityType::Tips,
                 TreasurySecurityType::Frn,
             ])
-            .dates(Some("2026-01-01"), None);
+            .from(NaiveDate::from_ymd_opt(2026, 1, 1).unwrap());
         assert_eq!(
             build_filters(&query).unwrap(),
             [
@@ -481,15 +462,6 @@ mod tests {
                 Err(FinanceError::InvalidParameter { .. })
             ));
         }
-    }
-
-    #[test]
-    fn malformed_date_is_rejected() {
-        let query = TreasuryAuctionQuery::new().dates(Some("01/2025"), None);
-        assert!(matches!(
-            build_filters(&query),
-            Err(FinanceError::InvalidParameter { .. })
-        ));
     }
 
     #[test]
@@ -585,7 +557,7 @@ mod tests {
 
         let query = TreasuryAuctionQuery::new()
             .security_types([TreasurySecurityType::Bill])
-            .dates(Some("2026-01-01"), None)
+            .from(NaiveDate::from_ymd_opt(2026, 1, 1).unwrap())
             .limit(25);
         let (rows, _) = test_client(&server.url())
             .rows(

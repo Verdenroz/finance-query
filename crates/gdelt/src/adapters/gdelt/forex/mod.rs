@@ -12,10 +12,9 @@ pub async fn fetch_forex_news_response(limit: u32) -> Result<Vec<News>> {
     let response = super::client()?
         .article_search(QUERY, TIMESPAN, limit)
         .await?;
-    let now = chrono::Utc::now();
     Ok(response
         .articles
         .into_iter()
-        .map(|a| super::corporate::to_news_at(a, now))
+        .filter_map(super::corporate::to_news)
         .collect())
 }

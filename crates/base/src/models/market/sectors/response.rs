@@ -1,3 +1,4 @@
+use crate::kit::common::dates::parse_instant;
 use crate::models::quote::FormattedValue;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -406,10 +407,10 @@ pub struct SectorResearchReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
 
-    /// Report publication date (ISO 8601)
+    /// Report publication instant, Unix epoch seconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
-    pub report_date: Option<String>,
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub report_date: Option<i64>,
 
     /// Full report title
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -570,7 +571,7 @@ impl SectorData {
                 id: r.id,
                 headline: r.head_html,
                 provider: r.provider,
-                report_date: r.report_date,
+                report_date: r.report_date.as_deref().and_then(parse_instant),
                 report_title: r.report_title,
                 report_type: r.report_type,
                 target_price: r.target_price,
@@ -633,5 +634,16 @@ mod tests {
         assert!((company.raw.unwrap() - 1.0).abs() < 1e-9);
         let industry = data.industries[0].day_change_percent.as_ref().unwrap();
         assert!((industry.raw.unwrap() + 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn report_dates_become_epoch_seconds() {
+        let data = SectorData::from_response(json!({"data": {
+            "name": "Technology",
+            "key": "technology",
+            "researchReports": [{"id": "r1", "reportDate": "2026-06-12T23:04:33Z"}]
+        }}))
+        .unwrap();
+        assert_eq!(data.research_reports[0].report_date, Some(1_781_305_473));
     }
 }

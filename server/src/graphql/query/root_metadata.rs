@@ -410,8 +410,13 @@ impl RootMetadataQuery {
         after: Option<String>,
     ) -> Result<Page<GqlTreasuryAuction>> {
         let state = ctx.data::<AppState>()?;
-        let mut query =
-            finance_query::TreasuryAuctionQuery::new().dates(from.as_deref(), to.as_deref());
+        let mut query = finance_query::TreasuryAuctionQuery::new();
+        if let Some(from) = optional_date("from", from.as_deref())? {
+            query = query.from(from);
+        }
+        if let Some(to) = optional_date("to", to.as_deref())? {
+            query = query.to(to);
+        }
         if let Some(security_type) = security_type {
             query = query.security_types(security_types(&security_type)?);
         }

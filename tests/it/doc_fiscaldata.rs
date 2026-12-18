@@ -146,7 +146,9 @@ async fn auction_query_window_bounds_the_results() {
         .await
         .unwrap();
 
-    let query = TreasuryAuctionQuery::new().dates(Some("2025-01-01"), Some("2025-03-31"));
+    let query = TreasuryAuctionQuery::new()
+        .from(crate::day("2025-01-01"))
+        .to(crate::day("2025-03-31"));
     let auctions = providers
         .economic_catalog()
         .treasury_auctions(&query)

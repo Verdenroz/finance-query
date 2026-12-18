@@ -1,7 +1,6 @@
 //! GraphQL types for symbol/news search and type-filtered lookup.
 
 use crate::graphql::pagination::{self, Page};
-use crate::graphql::types::scalars::EpochMillis;
 use async_graphql::{ComplexObject, Json, Result, SimpleObject};
 use serde::Deserialize;
 
@@ -53,7 +52,7 @@ pub struct GqlSearchNews {
 pub struct GqlResearchReport {
     pub report_headline: Option<String>,
     pub author: Option<String>,
-    pub report_date: Option<EpochMillis>,
+    pub report_date: Option<i64>,
     pub id: Option<String>,
     pub provider: Option<String>,
 }

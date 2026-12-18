@@ -25,22 +25,26 @@ pub(crate) async fn fetch_market_calendar_response(
     match kind {
         CalendarKind::Earnings => {
             day_range(from, to, MAX_DAYS_PER_RANGE, |date| async move {
-                let rows = super::client()?.earnings_for_date(&date).await?;
-                Ok(rows.into_iter().map(|r| earnings_entry(&date, r)).collect())
+                let rows = super::client()?
+                    .earnings_for_date(&date.to_string())
+                    .await?;
+                Ok(rows.into_iter().map(|r| earnings_entry(date, r)).collect())
             })
             .await
         }
         CalendarKind::Dividend => {
             day_range(from, to, MAX_DAYS_PER_RANGE, |date| async move {
-                let rows = super::client()?.dividends_for_date(&date).await?;
+                let rows = super::client()?
+                    .dividends_for_date(&date.to_string())
+                    .await?;
                 Ok(rows.into_iter().map(dividend_entry).collect())
             })
             .await
         }
         CalendarKind::Split => {
             day_range(from, to, MAX_DAYS_PER_RANGE, |date| async move {
-                let rows = super::client()?.splits_for_date(&date).await?;
-                Ok(splits_on(&date, rows))
+                let rows = super::client()?.splits_for_date(&date.to_string()).await?;
+                Ok(splits_on(date, rows))
             })
             .await
         }
@@ -63,12 +67,7 @@ async fn ipo_calendar(start: NaiveDate, end: NaiveDate) -> Result<Vec<MarketCale
         keep_successes(futures::future::join_all(fetches).await)?
             .into_iter()
             .map(|(action, row)| ipo_entry(action, row))
-            .filter(|entry| {
-                entry
-                    .date
-                    .as_deref()
-                    .is_some_and(|d| date_in_range(d, start, end))
-            })
+            .filter(|entry| entry.date.is_some_and(|d| d >= start && d <= end))
             .collect();
     Ok(entries)
 }
@@ -80,7 +79,7 @@ async fn day_range<F, Fut>(
     fetch_day: F,
 ) -> Result<Vec<MarketCalendarEntry>>
 where
-    F: Fn(String) -> Fut,
+    F: Fn(NaiveDate) -> Fut,
     Fut: std::future::Future<Output = Result<Vec<MarketCalendarEntry>>>,
 {
     ensure_ordered(start, end)?;
@@ -93,13 +92,8 @@ where
         ));
     }
 
-    let days: Vec<String> = start
-        .iter_days()
-        .take_while(|d| *d <= end)
-        .map(|d| d.format("%Y-%m-%d").to_string())
-        .collect();
-
-    keep_successes(futures::future::join_all(days.into_iter().map(&fetch_day)).await)
+    let days = start.iter_days().take_while(|d| *d <= end);
+    keep_successes(futures::future::join_all(days.map(&fetch_day)).await)
 }
 
 /// Flatten per-day or per-month results, skipping failed requests. Fails with
@@ -163,10 +157,6 @@ fn months_between(start: NaiveDate, end: NaiveDate, max_months: i64) -> Result<V
     Ok(out)
 }
 
-fn date_in_range(date: &str, start: NaiveDate, end: NaiveDate) -> bool {
-    NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok_and(|d| d >= start && d <= end)
-}
-
 fn parse_mdy(s: &str) -> Option<NaiveDate> {
     let mut parts = s.trim().split('/');
     let month: u32 = parts.next()?.parse().ok()?;
@@ -219,7 +209,7 @@ fn parse_ratio(s: &str) -> Option<(f64, f64)> {
     Some((num.trim().parse().ok()?, den.trim().parse().ok()?))
 }
 
-fn earnings_entry(date: &str, row: NasdaqEarningsRow) -> MarketCalendarEntry {
+fn earnings_entry(date: NaiveDate, row: NasdaqEarningsRow) -> MarketCalendarEntry {
     let time = match row.time.as_deref() {
         Some("time-pre-market") => Some("bmo".to_string()),
         Some("time-after-hours") => Some("amc".to_string()),
@@ -228,7 +218,7 @@ fn earnings_entry(date: &str, row: NasdaqEarningsRow) -> MarketCalendarEntry {
     let amount = |value: &Option<String>| value.as_deref().and_then(parse_currency);
     MarketCalendarEntry::new(
         row.symbol,
-        Some(date.to_string()),
+        Some(date),
         init!(CalendarDetail::Earnings {
             eps: amount(&row.eps),
             eps_estimated: amount(&row.eps_forecast),
@@ -254,10 +244,7 @@ fn earnings_entry(date: &str, row: NasdaqEarningsRow) -> MarketCalendarEntry {
 fn dividend_entry(row: NasdaqDividendRow) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         row.symbol,
-        row.ex_date
-            .as_deref()
-            .and_then(parse_mdy)
-            .map(|d| d.to_string()),
+        row.ex_date.as_deref().and_then(parse_mdy),
         init!(<CalendarDetail>::Dividend {
             dividend: row.dividend_rate,
             adj_dividend: None,
@@ -270,10 +257,10 @@ fn dividend_entry(row: NasdaqDividendRow) -> MarketCalendarEntry {
 
 /// Nasdaq answers a split query with every split from `date` onwards, so a
 /// day-by-day walk would repeat each split once per earlier day in the range.
-fn splits_on(date: &str, rows: Vec<NasdaqSplitRow>) -> Vec<MarketCalendarEntry> {
+fn splits_on(date: NaiveDate, rows: Vec<NasdaqSplitRow>) -> Vec<MarketCalendarEntry> {
     rows.into_iter()
         .map(split_entry)
-        .filter(|entry| entry.date.as_deref() == Some(date))
+        .filter(|entry| entry.date == Some(date))
         .collect()
 }
 
@@ -286,10 +273,7 @@ fn split_entry(row: NasdaqSplitRow) -> MarketCalendarEntry {
         .unwrap_or((None, None));
     MarketCalendarEntry::new(
         row.symbol,
-        row.execution_date
-            .as_deref()
-            .and_then(parse_mdy)
-            .map(|d| d.to_string()),
+        row.execution_date.as_deref().and_then(parse_mdy),
         init!(<CalendarDetail>::Split {
             numerator,
             denominator,
@@ -304,8 +288,7 @@ fn ipo_entry(action: &str, row: NasdaqIpoRow) -> MarketCalendarEntry {
         .or(row.expected_price_date.as_deref())
         .or(row.withdraw_date.as_deref())
         .or(row.filed_date.as_deref())
-        .and_then(parse_mdy)
-        .map(|d| d.to_string());
+        .and_then(parse_mdy);
     MarketCalendarEntry::new(
         row.proposed_ticker_symbol,
         date,
@@ -343,7 +326,7 @@ mod tests {
     #[tokio::test]
     async fn range_keeps_the_days_that_succeeded() {
         let entries = day_range(day(1), day(3), MAX_DAYS_PER_RANGE, |date| async move {
-            if date == "2026-12-02" {
+            if date == day(2) {
                 Err(FinanceError::provider_error(
                     finance_query_base::Provider::Nasdaq,
                     "down",
@@ -434,7 +417,7 @@ mod tests {
 
     fn earnings_detail(date: &str, row: serde_json::Value) -> CalendarDetail {
         let row: NasdaqEarningsRow = serde_json::from_value(row).unwrap();
-        earnings_entry(date, row).detail
+        earnings_entry(date.parse().unwrap(), row).detail
     }
 
     #[test]
@@ -451,9 +434,9 @@ mod tests {
             "marketCap": "$3,512,034,000,000"
         }))
         .unwrap();
-        let entry = earnings_entry("2026-07-30", row);
+        let entry = earnings_entry(NaiveDate::from_ymd_opt(2026, 7, 30).unwrap(), row);
         assert_eq!(entry.symbol.as_deref(), Some("AAPL"));
-        assert_eq!(entry.date.as_deref(), Some("2026-07-30"));
+        assert_eq!(entry.date, NaiveDate::from_ymd_opt(2026, 7, 30));
         let CalendarDetail::Earnings {
             eps,
             eps_estimated,
@@ -566,7 +549,7 @@ mod tests {
         .unwrap();
         let entry = dividend_entry(row);
         assert_eq!(entry.symbol.as_deref(), Some("CDW"));
-        assert_eq!(entry.date.as_deref(), Some("2026-08-25"));
+        assert_eq!(entry.date, NaiveDate::from_ymd_opt(2026, 8, 25));
         match entry.detail {
             CalendarDetail::Dividend {
                 dividend,
@@ -589,7 +572,7 @@ mod tests {
             {"symbol": "CBSH", "ratio": "5.000%", "executionDate": "11/23/2026"}
         ]))
         .unwrap();
-        let entries = splits_on("2026-11-20", rows);
+        let entries = splits_on(NaiveDate::from_ymd_opt(2026, 11, 20).unwrap(), rows);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].symbol.as_deref(), Some("LARK"));
     }
@@ -603,7 +586,7 @@ mod tests {
         }))
         .unwrap();
         let entry = split_entry(row);
-        assert_eq!(entry.date.as_deref(), Some("2026-09-08"));
+        assert_eq!(entry.date, NaiveDate::from_ymd_opt(2026, 9, 8));
         match entry.detail {
             CalendarDetail::Split {
                 numerator,
@@ -630,7 +613,7 @@ mod tests {
         .unwrap();
         let entry = ipo_entry("priced", row);
         assert_eq!(entry.symbol.as_deref(), Some("LYNX"));
-        assert_eq!(entry.date.as_deref(), Some("2026-08-19"));
+        assert_eq!(entry.date, NaiveDate::from_ymd_opt(2026, 8, 19));
         match entry.detail {
             CalendarDetail::Ipo {
                 company,

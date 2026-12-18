@@ -17,9 +17,9 @@ use serde::{Deserialize, Serialize};
 pub struct PressRelease {
     /// Ticker symbol.
     pub symbol: Option<String>,
-    /// Publication date/time as reported by the provider.
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    /// Publication instant, Unix epoch seconds.
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub published_at: Option<i64>,
     /// Release title.
     pub title: Option<String>,
     /// Full release text.
