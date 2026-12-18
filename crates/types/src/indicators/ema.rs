@@ -1,6 +1,6 @@
 //! Exponential Moving Average (EMA) indicator.
 
-use super::{Result, ensure_period};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Internal EMA returning only the valid values as plain `f64` (no `Option` wrapping,
 /// no leading `None` padding). The returned `Vec<f64>` has length `data.len() - period + 1`,
@@ -57,7 +57,10 @@ pub fn ema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
 
     if data.len() < period {
-        return Ok(vec![None; data.len()]);
+        return Err(IndicatorError::InsufficientData {
+            need: period,
+            got: data.len(),
+        });
     }
 
     let multiplier = 2.0 / (period as f64 + 1.0);
@@ -112,13 +115,11 @@ mod tests {
     }
 
     #[test]
-    fn test_ema_insufficient_data() {
-        let data = vec![1.0, 2.0];
-        let result = ema(&data, 5).unwrap();
-
-        assert_eq!(result.len(), 2);
-        assert_eq!(result[0], None);
-        assert_eq!(result[1], None);
+    fn series_shorter_than_period_is_insufficient_data() {
+        assert!(matches!(
+            ema(&[1.0, 2.0], 5),
+            Err(IndicatorError::InsufficientData { need: 5, got: 2 })
+        ));
     }
 
     #[test]

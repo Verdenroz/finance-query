@@ -14,11 +14,14 @@ pub struct IchimokuResult {
     pub conversion_line: Vec<Option<f64>>,
     /// Base Line (Kijun-sen)
     pub base_line: Vec<Option<f64>>,
-    /// Leading Span A (Senkou Span A)
+    /// Leading Span A (Senkou Span A): the value computed at bar `i` is stored
+    /// at index `i + displacement`
     pub leading_span_a: Vec<Option<f64>>,
-    /// Leading Span B (Senkou Span B)
+    /// Leading Span B (Senkou Span B): the value computed at bar `i` is stored
+    /// at index `i + displacement`
     pub leading_span_b: Vec<Option<f64>>,
-    /// Lagging Span (Chikou Span)
+    /// Lagging Span (Chikou Span): index `j` holds `close[j + lagging]`, so the
+    /// last `lagging` slots are `None`
     pub lagging_span: Vec<Option<f64>>,
 }
 
@@ -26,6 +29,10 @@ pub struct IchimokuResult {
 ///
 /// Returns all five Ichimoku lines. The conventional parameters are
 /// (9, 26, 52, 26, 26).
+///
+/// A leading span value computed at bar `i` is stored at index
+/// `i + displacement`. TradingView plots it at `i + displacement - 1`, so its
+/// default of 26 matches `displacement = 25` here.
 ///
 /// # Arguments
 ///

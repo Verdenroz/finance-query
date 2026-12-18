@@ -2,7 +2,7 @@
   "binds": {
     "finance_query::BatchQuotesResponse": "85dfe98a7915a93c",
     "finance_query::Candle": "0e64622a4ea1aedc",
-    "finance_query::CandlePattern": "54f765d1062227c0",
+    "finance_query::CandlePattern": "c3b47e1f797c316d",
     "finance_query::Capability": "2f58b918177f54e7",
     "finance_query::Chart": "f53934d2fbf2b36b",
     "finance_query::CommodityQuote": "b4ef39c834e418f2",
