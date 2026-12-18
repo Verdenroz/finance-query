@@ -86,6 +86,51 @@ pub(crate) fn check_served(
     ))
 }
 
+/// Days back from now Yahoo keeps an intraday interval's bars, or `None`
+/// when it keeps the full history.
+fn intraday_lookback(interval: Interval) -> Option<i64> {
+    match interval {
+        Interval::OneMinute => Some(30),
+        Interval::TwoMinutes
+        | Interval::FiveMinutes
+        | Interval::FifteenMinutes
+        | Interval::ThirtyMinutes
+        | Interval::NinetyMinutes => Some(60),
+        Interval::OneHour => Some(730),
+        _ => None,
+    }
+}
+
+/// `InvalidParameter` naming `start` when it falls before the bars Yahoo
+/// keeps for `interval`, counted back from `now` in Unix seconds.
+pub(crate) fn check_start_served(interval: Interval, start: i64, now: i64) -> Result<()> {
+    let Some(days) = intraday_lookback(interval) else {
+        return Ok(());
+    };
+    if start >= now - days * 86_400 {
+        return Ok(());
+    }
+    Err(FinanceError::invalid_parameter(
+        "start",
+        format!("Yahoo keeps {interval} bars for the last {days} days only"),
+    ))
+}
+
+/// Longest `period1` to `period2` span Yahoo serves 1m bars over in one request.
+const ONE_MINUTE_MAX_SPAN_SECONDS: i64 = 8 * 86_400;
+
+/// `InvalidParameter` naming `range` when `start` to `end` spans more 1m bars
+/// than Yahoo serves per request.
+pub(crate) fn check_span_served(interval: Interval, start: i64, end: i64) -> Result<()> {
+    if interval != Interval::OneMinute || end - start <= ONE_MINUTE_MAX_SPAN_SECONDS {
+        return Ok(());
+    }
+    Err(FinanceError::invalid_parameter(
+        "range",
+        format!("Yahoo serves at most 8 days of {interval} bars per request"),
+    ))
+}
+
 /// Fetch chart data for a symbol
 ///
 /// # Arguments
@@ -692,6 +737,67 @@ mod tests {
             .is_err()
         );
         assert!(check_served(Interval::OneHour, TimeRange::FiveYears, day("2026-12-17")).is_err());
+    }
+
+    fn epoch(s: &str) -> i64 {
+        day(s)
+            .and_time(chrono::NaiveTime::MIN)
+            .and_utc()
+            .timestamp()
+    }
+
+    #[test]
+    fn start_dates_inside_the_intraday_lookback_pass_and_older_ones_fail() {
+        let now = epoch("2026-12-17");
+        let served = |interval, start| check_start_served(interval, epoch(start), now);
+        assert!(served(Interval::OneMinute, "2026-11-17").is_ok());
+        assert!(served(Interval::OneMinute, "2026-11-16").is_err());
+        assert!(served(Interval::FiveMinutes, "2026-10-18").is_ok());
+        assert!(served(Interval::NinetyMinutes, "2026-10-17").is_err());
+        assert!(served(Interval::OneHour, "2024-12-17").is_ok());
+        assert!(served(Interval::OneHour, "2024-12-16").is_err());
+        assert!(served(Interval::OneDay, "1990-01-01").is_ok());
+    }
+
+    #[test]
+    fn the_lookback_counts_back_from_the_current_instant() {
+        let now = epoch("2026-12-17") + 12 * 3_600;
+        let earliest = now - 30 * 86_400;
+        assert!(check_start_served(Interval::OneMinute, earliest, now).is_ok());
+        assert!(check_start_served(Interval::OneMinute, earliest - 3_600, now).is_err());
+    }
+
+    #[test]
+    fn an_unserved_start_names_the_start_parameter() {
+        let err = check_start_served(
+            Interval::OneMinute,
+            epoch("2026-10-01"),
+            epoch("2026-12-17"),
+        )
+        .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "start"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn one_minute_spans_up_to_eight_days_pass_and_longer_ones_fail() {
+        let start = epoch("2026-12-01");
+        let eight_days = 8 * 86_400;
+        assert!(check_span_served(Interval::OneMinute, start, start + eight_days).is_ok());
+        assert!(check_span_served(Interval::OneMinute, start, start + eight_days + 60).is_err());
+        assert!(check_span_served(Interval::FiveMinutes, start, start + 30 * 86_400).is_ok());
+    }
+
+    #[test]
+    fn an_unserved_span_names_the_range_parameter() {
+        let start = epoch("2026-12-01");
+        let err = check_span_served(Interval::OneMinute, start, start + 9 * 86_400).unwrap_err();
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "range"),
+            "{err}"
+        );
     }
 
     #[test]

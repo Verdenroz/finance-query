@@ -112,6 +112,12 @@ impl ChartProvider for YahooProvider {
         start: i64,
         end: i64,
     ) -> Result<finance_query_base::models::chart::Chart> {
+        crate::adapters::yahoo::chart::check_start_served(
+            interval,
+            start,
+            chrono::Utc::now().timestamp(),
+        )?;
+        crate::adapters::yahoo::chart::check_span_served(interval, start, end)?;
         crate::adapters::yahoo::chart::fetch_chart_with_dates(
             &*self.client().await?,
             symbol,
