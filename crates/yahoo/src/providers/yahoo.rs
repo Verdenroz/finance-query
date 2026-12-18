@@ -123,20 +123,24 @@ impl ChartProvider for YahooProvider {
         interval: Interval,
         range: TimeRange,
     ) -> Result<Vec<(String, finance_query_base::models::chart::spark::Spark)>> {
+        use crate::adapters::yahoo::quote::spark;
         use crate::adapters::yahoo::wire::SparkResponse;
 
-        let json = crate::adapters::yahoo::quote::spark::fetch(
-            &*self.client().await?,
-            symbols,
-            interval,
-            range,
+        let client = self.client().await?;
+        let pages = futures::future::try_join_all(
+            symbols
+                .chunks(spark::MAX_SYMBOLS)
+                .map(|chunk| spark::fetch(&client, chunk, interval, range)),
         )
         .await?;
-        let spark_response = SparkResponse::from_json(json)?;
 
         let mut out = Vec::new();
-        if let Some(results) = spark_response.spark.result {
-            for result in &results {
+        for json in pages {
+            for result in SparkResponse::from_json(json)?
+                .spark
+                .result
+                .unwrap_or_default()
+            {
                 if let Some(spark) = result.into_spark(Some(interval), Some(range)) {
                     out.push((result.symbol.clone(), spark));
                 }

@@ -404,3 +404,48 @@ async fn probe_custom_screener_percent_filter_units() {
         );
     }
 }
+
+fn spark_body(symbols: &[String]) -> String {
+    let result: Vec<_> = symbols
+        .iter()
+        .map(|symbol| {
+            json!({"symbol": symbol, "response": [{
+                "meta": {"symbol": symbol, "currency": "USD"},
+                "timestamp": [1797541201],
+                "indicators": {"quote": [{"close": [1.0]}]}
+            }]})
+        })
+        .collect();
+    json!({"spark": {"result": result, "error": null}}).to_string()
+}
+
+#[tokio::test]
+async fn sparks_for_more_than_twenty_symbols_are_split_into_requests() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let symbols: Vec<String> = (0..21).map(|i| format!("S{i}")).collect();
+    let mut mocks = Vec::new();
+    for chunk in symbols.chunks(20) {
+        mocks.push(
+            server
+                .mock("GET", "/v7/finance/spark")
+                .match_query(Matcher::UrlEncoded("symbols".into(), chunk.join(",")))
+                .with_body(spark_body(chunk))
+                .expect(1)
+                .create_async()
+                .await,
+        );
+    }
+    let providers = providers(&server).await;
+    let tickers = providers.tickers(symbols.clone()).build().await.unwrap();
+
+    let sparks = tickers
+        .sparks(Interval::OneDay, TimeRange::FiveDays)
+        .await
+        .unwrap();
+
+    assert_eq!(sparks.sparks.keys().cloned().collect::<Vec<_>>(), symbols);
+    for mock in mocks {
+        mock.assert_async().await;
+    }
+}

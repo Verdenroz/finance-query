@@ -241,7 +241,7 @@ AAPL: 20 candles
 
 ## Spark data
 
-Fetch lightweight sparkline data for all symbols in a single batch request. Spark provides only timestamps and close prices, optimized for rendering sparklines in dashboards and watchlists.
+Fetch lightweight sparkline data for all symbols in batch requests of up to 20 symbols each. Spark provides only timestamps and close prices, optimized for rendering sparklines in dashboards and watchlists.
 
 ```rust capture-output covers=finance_query::Spark
 use finance_query::{Interval, Tickers, TimeRange};

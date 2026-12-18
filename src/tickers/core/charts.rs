@@ -224,7 +224,7 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Batch fetch spark data for all symbols in a single request.
+    /// Batch fetch spark data for all symbols, one request per 20 symbols.
     ///
     /// Spark data is optimized for sparkline rendering, returning only close prices.
     /// Unlike `charts()`, this fetches all symbols in ONE API call, making it

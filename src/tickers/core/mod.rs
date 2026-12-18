@@ -68,7 +68,7 @@ define_batch_response! {
     /// Response containing spark data for multiple symbols.
     ///
     /// Spark data is optimized for sparkline rendering with only close prices.
-    /// Unlike charts, spark data is fetched in a single batch request.
+    /// Unlike charts, spark data is fetched in batch requests of up to 20 symbols.
     BatchSparksResponse => sparks: Spark
 }
 
