@@ -31,11 +31,23 @@ impl finance_query::ChartProvider for Bars {
             "SOL-USD" | "ALT" => 1.0,
             _ => 0.0,
         };
-        let candles: Vec<Candle> = (0..60)
-            .map(|i| {
+        // Two years of daily bars: weekday sessions opening at 14:30 UTC, and
+        // crypto every day at midnight (day 0 is a Thursday).
+        let timestamps: Vec<i64> = match symbol {
+            "OPEN" => (0..730)
+                .filter(|day| (day + 3) % 7 < 5)
+                .map(|day| day * 86_400 + 52_200)
+                .collect(),
+            "MIDNIGHT-USD" => (0..730).map(|day| day * 86_400).collect(),
+            _ => (0..60).map(|hour| hour * 3600).collect(),
+        };
+        let candles: Vec<Candle> = timestamps
+            .into_iter()
+            .enumerate()
+            .map(|(i, timestamp)| {
                 let p = 100.0 + (i as f64 * 0.7 + phase).sin() * 5.0;
                 serde_json::from_value(serde_json::json!({
-                    "timestamp": i * 3600,
+                    "timestamp": timestamp,
                     "open": p,
                     "high": p,
                     "low": p,
@@ -47,7 +59,7 @@ impl finance_query::ChartProvider for Bars {
             .collect();
         let mut chart = Chart::default();
         chart.meta.instrument_type = match symbol {
-            "BTC-USD" | "ETH-USD" | "SOL-USD" => Some(QuoteType::Cryptocurrency),
+            "BTC-USD" | "ETH-USD" | "SOL-USD" | "MIDNIGHT-USD" => Some(QuoteType::Cryptocurrency),
             "EURUSD=X" => Some(QuoteType::Currency),
             _ => Some(QuoteType::Equity),
         };
@@ -186,13 +198,20 @@ fn volatility_at(curve: &[finance_query::backtesting::EquityPoint], bars_per_yea
 async fn portfolio_of(
     symbols: [&str; 2],
 ) -> finance_query::backtesting::portfolio::PortfolioResult {
+    portfolio_at(symbols, Interval::OneHour).await
+}
+
+async fn portfolio_at(
+    symbols: [&str; 2],
+    interval: Interval,
+) -> finance_query::backtesting::portfolio::PortfolioResult {
     providers()
         .await
         .tickers(symbols)
         .build()
         .await
         .expect("builds")
-        .backtest(Interval::OneHour, TimeRange::OneMonth, None, |_| {
+        .backtest(interval, TimeRange::TwoYears, None, |_| {
             SmaCrossover::new(3, 8)
         })
         .await
@@ -211,6 +230,28 @@ async fn a_mixed_portfolio_annualizes_each_symbol_on_its_calendar() {
         .annualized_volatility
         .expect("moves");
     let expected = volatility_at(&result.portfolio_equity_curve, 8_760.0);
+    assert!(
+        (volatility - expected).abs() < 1e-12,
+        "{volatility} vs {expected}"
+    );
+}
+
+#[tokio::test]
+async fn a_portfolio_whose_bars_interleave_annualizes_on_its_own_timeline() {
+    let result = portfolio_at(["OPEN", "MIDNIGHT-USD"], Interval::OneDay).await;
+
+    let curve = &result.portfolio_equity_curve;
+    // 522 sessions and 730 crypto days on distinct timestamps, over 729.6 days.
+    assert_eq!(curve.len(), 1_252);
+    let years =
+        (curve[curve.len() - 1].timestamp - curve[0].timestamp) as f64 / (365.25 * 86_400.0);
+    let bars_per_year = 1_251.0 / years;
+    assert!((626.0..627.0).contains(&bars_per_year), "{bars_per_year}");
+    let volatility = result
+        .portfolio_metrics
+        .annualized_volatility
+        .expect("moves");
+    let expected = volatility_at(curve, bars_per_year);
     assert!(
         (volatility - expected).abs() < 1e-12,
         "{volatility} vs {expected}"
