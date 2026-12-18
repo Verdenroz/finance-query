@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0] - 2026-12-12
+## [4.0.0-rc.1] - 2026-12-18
 
 Tool parameters and results follow the library's 4.0 names and units. Two
 tools are new and no tool is renamed or removed.

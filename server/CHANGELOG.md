@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0] - 2026-12-12
+## [4.0.0-rc.1] - 2026-12-18
 
 Response units and names follow the library's 4.0 rules: `pct` and `percent`
 fields are percent points, backtest outputs are fractions, volumes are
