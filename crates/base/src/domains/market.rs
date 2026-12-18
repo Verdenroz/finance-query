@@ -118,7 +118,7 @@ impl MarketCalendar {
     }
 
     /// Live open/closed status per exchange. A snapshot rather than a dated
-    /// event, so no date range is taken. Currently Alpha Vantage only.
+    /// event, so no date range is taken. Yahoo and Alpha Vantage serve it.
     pub async fn market_status(&self) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch_range(CalendarKind::MarketStatus, None).await
     }
