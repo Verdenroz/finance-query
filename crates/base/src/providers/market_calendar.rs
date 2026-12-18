@@ -87,7 +87,6 @@ type Holidays = Vec<(NaiveDate, &'static str)>;
 
 fn year_calendar(year: i32) -> (Holidays, Holidays) {
     let mut full = vec![
-        (observed(ymd(year, 1, 1)), "New Year's Day"),
         (
             nth_weekday(year, 1, Weekday::Mon, 3),
             "Martin Luther King Jr. Day",
@@ -103,6 +102,11 @@ fn year_calendar(year: i32) -> (Holidays, Holidays) {
         (nth_weekday(year, 11, Weekday::Thu, 4), "Thanksgiving Day"),
         (observed(ymd(year, 12, 25)), "Christmas Day"),
     ];
+    let new_year = ymd(year, 1, 1);
+    // NYSE does not close the Friday before a Saturday January 1.
+    if new_year.weekday() != Weekday::Sat {
+        full.push((observed(new_year), "New Year's Day"));
+    }
     if year >= 2022 {
         full.push((
             observed(ymd(year, 6, 19)),
@@ -198,6 +202,19 @@ mod tests {
         assert_eq!(good_friday(2026) + Duration::days(2), ymd(2026, 4, 5));
         assert_eq!(good_friday(2024) + Duration::days(2), ymd(2024, 3, 31));
         assert_eq!(good_friday(2025) + Duration::days(2), ymd(2025, 4, 20));
+    }
+
+    #[test]
+    fn a_saturday_new_year_leaves_december_31_open() {
+        for date in [ymd(2021, 12, 31), ymd(2027, 12, 31)] {
+            let around = holidays_in_range(date - Duration::days(3), date + Duration::days(3));
+            assert!(
+                around.iter().all(|e| e.date != Some(date)),
+                "{date} marked closed"
+            );
+        }
+        let sunday_new_year = holidays_in_range(ymd(2023, 1, 1), ymd(2023, 1, 3));
+        assert_eq!(sunday_new_year[0].date, Some(ymd(2023, 1, 2)));
     }
 
     #[test]

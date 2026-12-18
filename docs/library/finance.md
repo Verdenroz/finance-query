@@ -785,7 +785,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for exchange in &exchanges {
         println!(
             "{} - {} (suffix: {})",
-            exchange.country, exchange.market, exchange.suffix
+            exchange.country,
+            exchange.market,
+            exchange.suffix.as_deref().unwrap_or("none")
         );
     }
     Ok(())

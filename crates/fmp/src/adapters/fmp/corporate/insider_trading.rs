@@ -5,7 +5,9 @@ use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
-use finance_query_base::models::filings::{CongressionalTrade, FailToDeliver, InsiderTrade};
+use finance_query_base::models::filings::{
+    Chamber, CongressionalTrade, FailToDeliver, InsiderTrade,
+};
 
 use crate::adapters::fmp::build_client;
 
@@ -141,7 +143,7 @@ fn to_insider_trade(dto: InsiderTradeDTO) -> InsiderTrade {
     init!(InsiderTrade {
         symbol: dto.symbol,
         insider_name: dto.reporting_name,
-        insider_cik: dto.reporting_cik,
+        insider_cik: dto.reporting_cik.and_then(|cik| cik.parse().ok()),
         officer_title: dto.type_of_owner,
         transaction_code: dto
             .transaction_type
@@ -178,6 +180,7 @@ fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
         first_name: dto.first_name,
         last_name: dto.last_name,
         office: dto.office,
+        chamber: Some(Chamber::Senate),
         district: dto.district,
         trade_type: dto.trade_type.and_then(|t| t.parse().ok()),
         amount_low,

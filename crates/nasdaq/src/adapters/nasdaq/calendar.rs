@@ -59,30 +59,16 @@ async fn ipo_calendar(start: NaiveDate, end: NaiveDate) -> Result<Vec<MarketCale
     ensure_ordered(start, end)?;
     let months = months_between(start, end, MAX_MONTHS_PER_RANGE)?;
 
-    let fetches = months.into_iter().map(|month| async move {
-        let client = match super::client() {
-            Ok(client) => client,
-            Err(err) => {
-                tracing::warn!(target: log_target!(), "failed to build Nasdaq client: {err}");
-                return Vec::new();
-            }
-        };
-        match client.ipos_for_month(&month).await {
-            Ok(rows) => rows,
-            Err(err) => {
-                tracing::warn!(target: log_target!(), "failed to fetch Nasdaq IPO calendar for {month}: {err}");
-                Vec::new()
-            }
-        }
-    });
-
-    let entries: Vec<MarketCalendarEntry> = futures::future::join_all(fetches)
-        .await
+    let fetches = months
         .into_iter()
-        .flatten()
-        .map(|(action, row)| ipo_entry(action, row))
-        .filter(|entry| entry.date.is_some_and(|d| d >= start && d <= end))
-        .collect();
+        .map(|month| async move { super::client()?.ipos_for_month(&month).await });
+
+    let entries: Vec<MarketCalendarEntry> =
+        keep_successes(futures::future::join_all(fetches).await)?
+            .into_iter()
+            .map(|(action, row)| ipo_entry(action, row))
+            .filter(|entry| entry.date.is_some_and(|d| d >= start && d <= end))
+            .collect();
     Ok(entries)
 }
 
@@ -106,24 +92,32 @@ where
         ));
     }
 
-    let fetches = start.iter_days().take_while(|d| *d <= end).map(|date| {
-        let fetch_day = &fetch_day;
-        async move {
-            match fetch_day(date).await {
-                Ok(entries) => entries,
-                Err(err) => {
-                    tracing::warn!(target: log_target!(), "failed to fetch Nasdaq calendar for {date}: {err}");
-                    Vec::new()
-                }
+    let days = start.iter_days().take_while(|d| *d <= end);
+    keep_successes(futures::future::join_all(days.map(&fetch_day)).await)
+}
+
+/// Flatten per-day or per-month results, skipping failed requests. Fails with
+/// the first error only when every request failed.
+fn keep_successes<T>(results: Vec<Result<Vec<T>>>) -> Result<Vec<T>> {
+    let mut first_error = None;
+    let mut any_succeeded = false;
+    let mut rows = Vec::new();
+    for result in results {
+        match result {
+            Ok(batch) => {
+                any_succeeded = true;
+                rows.extend(batch);
+            }
+            Err(err) => {
+                tracing::warn!(target: log_target!(), "Nasdaq calendar request failed: {err}");
+                first_error.get_or_insert(err);
             }
         }
-    });
-
-    Ok(futures::future::join_all(fetches)
-        .await
-        .into_iter()
-        .flatten()
-        .collect())
+    }
+    match first_error {
+        Some(err) if !any_succeeded => Err(err),
+        _ => Ok(rows),
+    }
 }
 
 fn ensure_ordered(start: NaiveDate, end: NaiveDate) -> Result<()> {
@@ -312,6 +306,43 @@ fn ipo_entry(action: &str, row: NasdaqIpoRow) -> MarketCalendarEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn day(d: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, d).unwrap()
+    }
+
+    #[tokio::test]
+    async fn range_where_every_day_fails_is_an_error() {
+        let result = day_range(day(1), day(3), MAX_DAYS_PER_RANGE, |_| async {
+            Err(FinanceError::provider_error(
+                finance_query_base::Provider::Nasdaq,
+                "down",
+            ))
+        })
+        .await;
+        assert!(matches!(result, Err(FinanceError::Provider { .. })));
+    }
+
+    #[tokio::test]
+    async fn range_keeps_the_days_that_succeeded() {
+        let entries = day_range(day(1), day(3), MAX_DAYS_PER_RANGE, |date| async move {
+            if date == day(2) {
+                Err(FinanceError::provider_error(
+                    finance_query_base::Provider::Nasdaq,
+                    "down",
+                ))
+            } else {
+                Ok(vec![MarketCalendarEntry::new(
+                    None,
+                    Some(date),
+                    CalendarDetail::earnings(),
+                )])
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(entries.len(), 2);
+    }
 
     #[test]
     fn mdy_dates_parse_regardless_of_padding() {

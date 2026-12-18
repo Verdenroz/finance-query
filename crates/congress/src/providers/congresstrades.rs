@@ -34,19 +34,21 @@ fn merge_sources(
     senate: Result<Vec<CongressionalTrade>>,
 ) -> Result<Vec<CongressionalTrade>> {
     let mut trades = Vec::new();
+    let mut succeeded = false;
     let mut last_err = None;
     for result in [house, senate] {
         match result {
-            Ok(mut rows) => trades.append(&mut rows),
+            Ok(mut rows) => {
+                succeeded = true;
+                trades.append(&mut rows);
+            }
             Err(e) => {
                 tracing::warn!(target: log_target!(), "congressional trades source unavailable: {e}");
                 last_err = Some(e);
             }
         }
     }
-    if trades.is_empty()
-        && let Some(e) = last_err
-    {
+    if !succeeded && let Some(e) = last_err {
         return Err(e);
     }
     trades.sort_by_key(|t| std::cmp::Reverse(t.transaction_date));
@@ -87,5 +89,33 @@ impl FilingsProvider for CongressTradesProvider {
 impl ProviderAdapter for CongressTradesProvider {
     fn as_filings(&self) -> Option<&dyn FilingsProvider> {
         Some(self)
+    }
+}
+
+#[cfg(all(test, feature = "house", feature = "senate"))]
+mod tests {
+    use super::*;
+    use finance_query_base::error::FinanceError;
+
+    fn down() -> Result<Vec<CongressionalTrade>> {
+        Err(FinanceError::provider_error(
+            Provider::CongressTrades,
+            "down",
+        ))
+    }
+
+    #[test]
+    fn an_empty_house_with_a_failed_senate_is_empty() {
+        assert!(merge_sources(Ok(Vec::new()), down()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_empty_senate_with_a_failed_house_is_empty() {
+        assert!(merge_sources(down(), Ok(Vec::new())).unwrap().is_empty());
+    }
+
+    #[test]
+    fn both_sources_failing_is_an_error() {
+        assert!(merge_sources(down(), down()).is_err());
     }
 }

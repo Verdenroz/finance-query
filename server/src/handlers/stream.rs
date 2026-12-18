@@ -565,12 +565,12 @@ mod tests {
 
         let below = finance_query::init!(finance_query::streaming::PriceUpdate {
             symbol: "AAPL".into(),
-            price: 149.0,
+            price: Some(149.0),
             ..Default::default()
         });
         let above = finance_query::init!(finance_query::streaming::PriceUpdate {
             symbol: "AAPL".into(),
-            price: 151.0,
+            price: Some(151.0),
             ..Default::default()
         });
 

@@ -14,7 +14,7 @@ use crate::strategy::{IndicatorSeries, SlotSink, Strategy};
 use finance_query_types::indicators::SeriesMap;
 use finance_query_types::{Candle, Dividend};
 
-use super::config::{PortfolioConfig, RebalanceMode};
+use super::config::{AllocationMode, PortfolioConfig};
 use super::result::{AllocationSnapshot, PortfolioResult};
 
 // ── Public types ──────────────────────────────────────────────────────────────
@@ -552,7 +552,7 @@ fn validate_symbol_data(config: &PortfolioConfig, symbol_data: &[SymbolData]) ->
         }
         validate_series_order(&data.candles, &data.dividends)?;
     }
-    if let RebalanceMode::CustomWeights(weights) = &config.rebalance
+    if let AllocationMode::CustomWeights(weights) = &config.allocation
         && !seen
             .iter()
             .any(|sym| weights.get(*sym).is_some_and(|&w| w > 0.0))

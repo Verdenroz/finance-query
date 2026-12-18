@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result, ensure_period};
+use super::{IndicatorError, Result, invalid_parameter};
 
 /// Calculate Choppiness Index.
 ///
@@ -16,7 +16,7 @@ use super::{IndicatorError, Result, ensure_period};
 /// * `highs` - High prices
 /// * `lows` - Low prices
 /// * `closes` - Close prices
-/// * `period` - Number of periods
+/// * `period` - Number of periods, at least 2
 ///
 /// # Example
 ///
@@ -34,7 +34,12 @@ pub fn choppiness_index(
     closes: &[f64],
     period: usize,
 ) -> Result<Vec<Option<f64>>> {
-    ensure_period("period", period)?;
+    if period < 2 {
+        return Err(invalid_parameter(
+            "period",
+            format_args!("must be at least 2, got {period}"),
+        ));
+    }
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
@@ -136,5 +141,16 @@ mod tests {
         assert_eq!(result.len(), 20);
         assert!(result[13].is_none());
         assert!(result[14].is_some());
+    }
+
+    #[test]
+    fn period_below_two_is_invalid() {
+        let (highs, lows, closes) = (vec![10.0; 5], vec![8.0; 5], vec![9.0; 5]);
+        for period in [0, 1] {
+            assert!(matches!(
+                choppiness_index(&highs, &lows, &closes, period),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "period"
+            ));
+        }
     }
 }

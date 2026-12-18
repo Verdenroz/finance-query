@@ -13,7 +13,8 @@ use reqwest::Client;
 
 use super::models::{
     NasdaqDividendRow, NasdaqDividendsEnvelope, NasdaqEarningsEnvelope, NasdaqEarningsRow,
-    NasdaqIpoEnvelope, NasdaqIpoRow, NasdaqSplitRow, NasdaqSplitsEnvelope,
+    NasdaqIpoEnvelope, NasdaqIpoRow, NasdaqSplitRow, NasdaqSplitsEnvelope, NasdaqStatus,
+    NasdaqStatusEnvelope,
 };
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::providers::Provider;
@@ -59,6 +60,12 @@ impl NasdaqClient {
         let resp = self.http.get(&url).query(query).send().await?;
         check_status(Provider::Nasdaq, resp.status())?;
         let bytes = resp.bytes().await?;
+        if let Ok(NasdaqStatusEnvelope {
+            status: Some(status),
+        }) = serde_json::from_slice(&bytes)
+        {
+            check_r_code(path, status)?;
+        }
         serde_json::from_slice(&bytes).map_err(|e| {
             FinanceError::response_structure(
                 "nasdaq.response",
@@ -136,6 +143,28 @@ impl NasdaqClient {
                 .map(|r| ("withdrawn", r)),
         );
         Ok(out)
+    }
+}
+
+/// Nasdaq answers a rejected request with HTTP 200 and the real status in
+/// the body's `rCode`.
+fn check_r_code(path: &str, status: NasdaqStatus) -> Result<()> {
+    match status.r_code {
+        None | Some(200) => Ok(()),
+        Some(code) => {
+            let message = status
+                .b_code_message
+                .into_iter()
+                .flatten()
+                .filter_map(|m| m.error_message)
+                .chain(status.developer_message)
+                .collect::<Vec<_>>()
+                .join("; ");
+            Err(FinanceError::provider_error(
+                Provider::Nasdaq,
+                format!("{path} rCode {code}: {message}"),
+            ))
+        }
     }
 }
 
@@ -272,6 +301,36 @@ mod tests {
         assert_eq!(rows[0].1.proposed_ticker_symbol.as_deref(), Some("LYNX"));
         assert_eq!(rows[1].0, "expected");
         assert_eq!(rows[1].1.proposed_ticker_symbol.as_deref(), Some("PTT"));
+    }
+
+    #[tokio::test]
+    async fn body_r_code_other_than_200_is_an_error_with_its_message() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/calendar/earnings")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../../../tests/fixtures/nasdaq/earnings_bad_date.json"
+            ))
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .earnings_for_date("bogus")
+            .await
+            .unwrap_err();
+        match err {
+            FinanceError::Provider { context, .. } => {
+                assert!(context.contains("rCode 400"), "got {context}");
+                assert!(
+                    context.contains("Bad or No parameter bogus"),
+                    "got {context}"
+                );
+            }
+            other => panic!("expected Provider error, got {other:?}"),
+        }
     }
 
     #[tokio::test]

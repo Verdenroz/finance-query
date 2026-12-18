@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use chrono::{Datelike, Weekday};
 
-use super::stats::{datetime_from_timestamp, infer_bars_per_year, partial_period_adjust};
+use super::stats::{
+    calculate_periodic_returns, datetime_from_timestamp, infer_bars_per_year, partial_period_adjust,
+};
 use super::{BacktestResult, EquityPoint, PerformanceMetrics};
 use crate::position::Trade;
 
@@ -10,9 +12,11 @@ impl BacktestResult {
     /// Performance metrics broken down by calendar year.
     ///
     /// Each trade is attributed to the year in which it closed
-    /// (`exit_timestamp`).  The equity curve is sliced to the bars that fall
-    /// within that calendar year, and the equity at the first bar of the year
-    /// serves as `initial_capital` for the period metrics.
+    /// (`exit_timestamp`, UTC).  The equity curve is sliced to the bars that
+    /// fall within that calendar year, preceded by the last bar of the year
+    /// before: its equity serves as `initial_capital`, so the return into the
+    /// year's first bar counts toward that year. Drawdowns are measured from
+    /// the year's own running peak, starting at that opening equity.
     ///
     /// Years with no closed trades are omitted from the result.
     ///
@@ -25,9 +29,8 @@ impl BacktestResult {
     ///   periods will show systematically low trade counts per year.
     /// - Partial years: the first and last year of a backtest typically
     ///   cover fewer than 12 months.  `annualized_return`, `calmar_ratio`,
-    ///   and `serenity_ratio` are set to `0.0` for slices shorter than half a
-    ///   year (`< bars_per_year / 2` bars) to prevent geometric-compounding
-    ///   distortion.
+    ///   and `serenity_ratio` are `None` for slices spanning less than half a
+    ///   year, where geometric compounding would distort them.
     /// - `total_signals` / `executed_signals`: these fields are `0` in
     ///   period breakdowns because signal records are not partitioned per
     ///   period.  Use [`BacktestResult::signals`] directly if needed.
@@ -48,19 +51,23 @@ impl BacktestResult {
     /// Performance metrics broken down by day of week.
     ///
     /// Each trade is attributed to the weekday on which it closed
-    /// (`exit_timestamp`).  Only weekdays present in the trade log appear in
-    /// the result.  Trades and equity-curve points with timestamps that cannot
-    /// be converted to a valid date are silently skipped.
+    /// (`exit_timestamp`, in UTC).  Only weekdays present in the trade log
+    /// appear in the result.  Trades and equity-curve points with timestamps
+    /// that cannot be converted to a valid date are silently skipped.
+    ///
+    /// The equity side of each weekday compounds only the returns of bars
+    /// that fall on that weekday (in UTC), each measured from the previous
+    /// bar's equity, starting at the first equity point. `total_return`,
+    /// drawdowns and the ratios therefore describe that weekday's bars
+    /// alone.
     ///
     /// # Sharpe / Sortino annualisation
     ///
-    /// The equity curve is filtered to bars that fall on each specific
-    /// weekday, so consecutive equity points in each slice are roughly one
-    /// *week* apart (for a daily-bar backtest).  `bars_per_year` is inferred
-    /// from the calendar span of each slice so that annualisation matches the
-    /// actual sampling frequency, so you do not need to adjust the config.
-    /// The inferred value is approximately `52` for daily bars, `12` for
-    /// weekly bars, and so on.
+    /// Consecutive bars of one weekday are roughly one *week* apart (for a
+    /// daily-bar backtest), so `bars_per_year` is inferred from the calendar
+    /// span of each weekday's curve so that annualisation matches the actual
+    /// sampling frequency. The inferred value is approximately `52` for daily
+    /// bars.
     ///
     /// # Other caveats
     ///
@@ -76,18 +83,33 @@ impl BacktestResult {
             }
         }
 
-        // Pre-group equity curve by weekday: O(N), which avoids O(N × K) rescanning
+        // Compound each weekday's own bar returns into its curve: O(N)
         let mut equity_groups: HashMap<Weekday, Vec<EquityPoint>> = HashMap::new();
-        for p in &self.equity_curve {
-            if let Some(day) = datetime_from_timestamp(p.timestamp).map(|dt| dt.weekday()) {
-                equity_groups.entry(day).or_default().push(p.clone());
+        if let Some(first) = self.equity_curve.first() {
+            let returns = calculate_periodic_returns(&self.equity_curve);
+            for (p, r) in self.equity_curve[1..].iter().zip(returns) {
+                let Some(day) = datetime_from_timestamp(p.timestamp).map(|dt| dt.weekday()) else {
+                    continue;
+                };
+                let curve = equity_groups
+                    .entry(day)
+                    .or_insert_with(|| vec![first.clone()]);
+                let equity = curve.last().map_or(first.equity, |last| last.equity) * (1.0 + r);
+                curve.push(EquityPoint {
+                    timestamp: p.timestamp,
+                    equity,
+                    drawdown: 0.0,
+                });
             }
         }
 
         trade_groups
             .into_iter()
             .map(|(day, group_trades)| {
-                let equity_slice = equity_groups.remove(&day).unwrap_or_default();
+                let equity_slice = equity_groups
+                    .remove(&day)
+                    .map(|curve| rebase_drawdowns(&curve))
+                    .unwrap_or_default();
                 let initial_capital = equity_slice
                     .first()
                     .map(|p| p.equity)
@@ -107,8 +129,7 @@ impl BacktestResult {
                     self.config.risk_free_rate,
                     bpy,
                 );
-                let slice_len = equity_slice.len();
-                (day, partial_period_adjust(metrics, slice_len, bpy))
+                (day, partial_period_adjust(metrics, &equity_slice))
             })
             .collect()
     }
@@ -137,18 +158,23 @@ impl BacktestResult {
             }
         }
 
-        // Pre-group equity curve by period key. O(N)
-        let mut equity_groups: BTreeMap<K, Vec<EquityPoint>> = BTreeMap::new();
-        for p in &self.equity_curve {
+        // Index range of each period in the time-ordered equity curve. O(N)
+        let mut ranges: BTreeMap<K, (usize, usize)> = BTreeMap::new();
+        for (i, p) in self.equity_curve.iter().enumerate() {
             if let Some(key) = key_fn(p.timestamp) {
-                equity_groups.entry(key).or_default().push(p.clone());
+                ranges.entry(key).or_insert((i, i)).1 = i;
             }
         }
 
         trade_groups
             .into_iter()
             .map(|(key, group_trades)| {
-                let equity_slice = equity_groups.remove(&key).unwrap_or_default();
+                let equity_slice = ranges
+                    .get(&key)
+                    .map(|&(first, last)| {
+                        rebase_drawdowns(&self.equity_curve[first.saturating_sub(1)..=last])
+                    })
+                    .unwrap_or_default();
                 let initial_capital = equity_slice
                     .first()
                     .map(|p| p.equity)
@@ -158,23 +184,36 @@ impl BacktestResult {
                     &trades_vec,
                     &equity_slice,
                     initial_capital,
-                    // H-3: both zero, since signal records are not partitioned
-                    // per period; callers should filter BacktestResult::signals
-                    // directly if per-period signal counts are needed.
+                    // Signal records are not partitioned per period.
                     0,
                     0,
                     self.config.risk_free_rate,
                     self.config.bars_per_year,
                 );
-                let slice_len = equity_slice.len();
-                // C-2: suppress annualised metrics for sub-half-year slices.
-                (
-                    key,
-                    partial_period_adjust(metrics, slice_len, self.config.bars_per_year),
-                )
+                (key, partial_period_adjust(metrics, &equity_slice))
             })
             .collect()
     }
+}
+
+/// A copy of `points` with each drawdown measured from the running peak
+/// within `points`.
+fn rebase_drawdowns(points: &[EquityPoint]) -> Vec<EquityPoint> {
+    let mut peak = f64::NEG_INFINITY;
+    points
+        .iter()
+        .map(|p| {
+            peak = peak.max(p.equity);
+            EquityPoint {
+                drawdown: if peak > 0.0 {
+                    (peak - p.equity) / peak
+                } else {
+                    0.0
+                },
+                ..p.clone()
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -207,6 +246,22 @@ mod tests {
         assert!(by_year.contains_key(&2023));
         assert_eq!(by_year[&2022].total_trades, 1);
         assert_eq!(by_year[&2023].total_trades, 1);
+    }
+
+    #[test]
+    fn by_year_opens_at_the_prior_close_and_uses_its_own_peak() {
+        // 2022 peaks at 15000 and closes at 10000; 2023 runs 11000 -> 9900.
+        let eq = vec![
+            equity_point(ts("2022-03-01"), 15000.0, 0.0),
+            equity_point(ts("2022-12-30"), 10000.0, 5000.0 / 15000.0),
+            equity_point(ts("2023-01-03"), 11000.0, 4000.0 / 15000.0),
+            equity_point(ts("2023-06-30"), 9900.0, 5100.0 / 15000.0),
+        ];
+        let t = make_trade_timed(-100.0, -0.01, ts("2023-01-03"), ts("2023-06-30"));
+        let year = &make_result(vec![t], eq).by_year()[&2023];
+
+        assert!((year.total_return - (9900.0 / 10000.0 - 1.0)).abs() < 1e-12);
+        assert!((year.max_drawdown - 0.1).abs() < 1e-12);
     }
 
     #[test]
@@ -295,6 +350,25 @@ mod tests {
         assert_eq!(by_dow[&Weekday::Tue].total_trades, 1);
         assert_eq!(by_dow[&Weekday::Mon].winning_trades, 1);
         assert_eq!(by_dow[&Weekday::Tue].losing_trades, 1);
+    }
+
+    #[test]
+    fn by_day_of_week_compounds_only_that_weekdays_bars() {
+        // Mondays gain 10%; every other bar is flat.
+        let eq = vec![
+            equity_point(ts("2023-01-06"), 10000.0, 0.0),
+            equity_point(ts("2023-01-09"), 11000.0, 0.0),
+            equity_point(ts("2023-01-10"), 11000.0, 0.0),
+            equity_point(ts("2023-01-13"), 11000.0, 0.0),
+            equity_point(ts("2023-01-16"), 12100.0, 0.0),
+            equity_point(ts("2023-01-17"), 12100.0, 0.0),
+        ];
+        let t_mon = make_trade_timed(100.0, 0.1, ts("2023-01-13"), ts("2023-01-16"));
+        let t_tue = make_trade_timed(0.0, 0.0, ts("2023-01-16"), ts("2023-01-17"));
+        let by_dow = make_result(vec![t_mon, t_tue], eq).by_day_of_week();
+
+        assert!((by_dow[&Weekday::Mon].total_return - 0.21).abs() < 1e-12);
+        assert_eq!(by_dow[&Weekday::Tue].total_return, 0.0);
     }
 
     #[test]

@@ -137,8 +137,8 @@ impl EconomicCatalog {
         )
     }
 
-    /// Fetch the US Treasury auctions scheduled but not yet held, soonest
-    /// first.
+    /// Fetch the US Treasury auctions scheduled for today or later (US
+    /// Eastern time), soonest first.
     ///
     /// US Treasury FiscalData is the only provider.
     pub async fn upcoming_auctions(&self) -> Result<Vec<UpcomingAuction>> {

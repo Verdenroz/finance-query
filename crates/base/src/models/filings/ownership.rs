@@ -16,7 +16,7 @@ use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
-use super::enums::{AcquiredDisposed, ShareType, TradeType, TransactionCode};
+use super::enums::{AcquiredDisposed, Chamber, ShareType, TradeType, TransactionCode};
 use crate::OptionType;
 
 /// One transaction line from a Form 3, 4, or 5.
@@ -33,7 +33,7 @@ pub struct InsiderTrade {
     /// Reporting insider's name.
     pub insider_name: Option<String>,
     /// Reporting insider's CIK.
-    pub insider_cik: Option<String>,
+    pub insider_cik: Option<u64>,
     /// Whether the insider is a director of the issuer.
     pub is_director: bool,
     /// Whether the insider is an officer of the issuer.
@@ -86,8 +86,9 @@ pub struct InstitutionalHolding {
     pub title_of_class: Option<String>,
     /// CUSIP of the security.
     pub cusip: Option<String>,
-    /// Market value as filed. Filings before 2023 report thousands of dollars;
-    /// later ones report whole dollars. The value is passed through unscaled.
+    /// Market value in dollars. Filings made before 2023-01-03 report
+    /// thousands of dollars and are scaled up; `None` when the filing date is
+    /// unknown, since the unit then is too.
     pub value: Option<f64>,
     /// Share or principal amount held.
     pub shares: Option<f64>,
@@ -124,8 +125,11 @@ pub struct CongressionalTrade {
     pub first_name: Option<String>,
     /// Legislator's last name.
     pub last_name: Option<String>,
-    /// Office held (e.g. a House seat's office name).
+    /// Office as the source reports it: `"House"` or `"Senate"` from the
+    /// chamber disclosure sites, the filer's office text from other providers.
     pub office: Option<String>,
+    /// Chamber the legislator sits in, when the source says.
+    pub chamber: Option<Chamber>,
     /// District, for House members.
     pub district: Option<String>,
     /// Transaction type.
@@ -191,9 +195,11 @@ pub struct FailToDeliver {
     pub quantity: Option<f64>,
     /// Closing price on the settlement date.
     pub price: Option<f64>,
-    /// Security name.
+    /// Security name, when the provider reports one apart from `description`.
+    /// SEC data has none.
     pub name: Option<String>,
-    /// Additional description, when reported.
+    /// Security description as reported. SEC data gives the issuer and class
+    /// here (e.g. `"APPLE INC;COM NPV"`).
     pub description: Option<String>,
 }
 

@@ -149,14 +149,14 @@ impl Tickers {
     /// ```no_run
     /// use finance_query::{Tickers, Interval, TimeRange};
     /// use finance_query::backtesting::{SmaCrossover, BacktestConfig};
-    /// use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
+    /// use finance_query::backtesting::portfolio::{PortfolioConfig, AllocationMode};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let tickers = Tickers::new(["AAPL", "MSFT", "NVDA"]).await?;
     ///
     /// let config = PortfolioConfig::new(BacktestConfig::default())
     ///     .max_total_positions(2)
-    ///     .rebalance(RebalanceMode::EqualWeight);
+    ///     .allocation(AllocationMode::EqualWeight);
     ///
     /// let response = tickers.backtest(
     ///     Interval::OneDay,

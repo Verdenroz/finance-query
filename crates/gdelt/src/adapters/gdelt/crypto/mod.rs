@@ -8,8 +8,9 @@ const QUERY: &str = "(bitcoin OR ethereum OR cryptocurrency)";
 const TIMESPAN: &str = "2w";
 
 pub async fn fetch_crypto_news_response(limit: u32) -> Result<Vec<News>> {
+    let limit = super::check_limit(limit)?;
     let response = super::client()?
-        .article_search(QUERY, TIMESPAN, limit.min(250))
+        .article_search(QUERY, TIMESPAN, limit)
         .await?;
     Ok(response
         .articles

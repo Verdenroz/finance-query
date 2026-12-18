@@ -5,7 +5,8 @@ use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
 use crate::graphql::error::{
-    exec_gql, from_gql_json, optional_date, optional_region, security_types, to_gql_error,
+    bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
+    to_gql_error,
 };
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
@@ -124,11 +125,27 @@ impl RootMetadataQuery {
         &self,
         ctx: &Context<'_>,
         symbol: String,
+        #[graphql(desc = "First report date to include (YYYY-MM-DD); requires `to`")] from: Option<
+            String,
+        >,
+        #[graphql(
+            desc = "Last report date to include (YYYY-MM-DD); requires `from`. Both omitted = the latest 104 weekly reports"
+        )]
+        to: Option<String>,
     ) -> Result<GqlCommitmentsOfTraders> {
         let state = ctx.data::<AppState>()?;
+        let range = match (
+            optional_date("from", from.as_deref())?,
+            optional_date("to", to.as_deref())?,
+        ) {
+            (Some(from), Some(to)) => Some((from, to)),
+            (None, None) => None,
+            _ => return Err(bad_request("`from` and `to` must be given together")),
+        };
         exec_gql(crate::services::keyless::get_commitments_of_traders(
             &state.cache,
             &symbol,
+            range,
         ))
         .await
     }
@@ -363,7 +380,7 @@ impl RootMetadataQuery {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Comma-separated security classes (Bill, Note, Bond, CMB)",
+            desc = "Comma-separated security classes (Bill, Note, Bond, CMB, TIPS, FRN)",
             validator(custom = "MaxLength")
         )]
         security_type: Option<String>,
@@ -383,7 +400,7 @@ impl RootMetadataQuery {
         )]
         to: Option<String>,
         #[graphql(
-            desc = "Total auctions fetched from Treasury (default 100); `first`/`after` page through them",
+            desc = "Total auctions fetched from Treasury (1 to 1,000, default 100); `first`/`after` page through them",
             validator(custom = "AtMost(MAX_TREASURY_AUCTIONS)")
         )]
         count: Option<u32>,
@@ -450,6 +467,10 @@ impl RootMetadataQuery {
         let state = ctx.data::<AppState>()?;
         let start_date = optional_date("startDate", start_date.as_deref())?;
         let end_date = optional_date("endDate", end_date.as_deref())?;
+        let size = size.unwrap_or(100);
+        if !(1..=100).contains(&size) {
+            return Err(bad_request("`size` must be between 1 and 100"));
+        }
         let json = crate::services::edgar::search_edgar(
             &state.cache,
             &query,
@@ -457,35 +478,23 @@ impl RootMetadataQuery {
             start_date,
             end_date,
             from.map(|v| v.max(0) as usize),
-            size.map(|v| v.max(0) as usize).or(Some(100)),
+            Some(size as usize),
         )
         .await
         .map_err(to_gql_error)?;
-        let results: finance_query::EdgarSearchResults = from_gql_json(json)?;
+        let results: finance_query::FilingSearchResults = from_gql_json(json)?;
         let hits: Vec<GqlEdgarSearchHit> = results
             .hits
-            .as_ref()
-            .map(|h| {
-                h.hits
-                    .iter()
-                    .filter_map(|hit| {
-                        hit._source.as_ref().map(|src| GqlEdgarSearchHit {
-                            file_date: src.file_date.map(|d| d.to_string()),
-                            form: src.form.clone(),
-                            adsh: src.adsh.clone(),
-                            display_names: src.display_names.clone(),
-                            ciks: src.ciks.clone(),
-                        })
-                    })
-                    .collect()
+            .into_iter()
+            .map(|hit| GqlEdgarSearchHit {
+                file_date: hit.filed_date.map(|d| d.to_string()),
+                form: hit.form,
+                adsh: hit.accession_number,
+                display_names: hit.company_names,
+                ciks: hit.ciks,
             })
-            .unwrap_or_default();
-        let total_hits = results
-            .hits
-            .as_ref()
-            .and_then(|h| h.total.as_ref())
-            .and_then(|t| t.value)
-            .map(|v| v as i64);
+            .collect();
+        let total_hits = results.total.map(|v| v as i64);
         let effective_from = from.map(|v| v.max(0) as usize).unwrap_or(0);
         let effective_size = hits.len();
         Ok(GqlEdgarSearchResults {

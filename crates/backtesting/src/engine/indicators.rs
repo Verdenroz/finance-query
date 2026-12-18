@@ -542,6 +542,94 @@ mod tests {
         }
     }
 
+    #[test]
+    fn warmup_bars_is_one_past_the_first_defined_output() {
+        let n = 400;
+        let closes: Vec<f64> = (0..n)
+            .map(|i| 100.0 + (i as f64 * 0.21).sin() * 8.0 + (i as f64 * 0.05).cos() * 3.0)
+            .collect();
+        let opens: Vec<f64> = std::iter::once(closes[0])
+            .chain(closes[..n - 1].iter().copied())
+            .collect();
+        let highs: Vec<f64> = (0..n)
+            .map(|i| opens[i].max(closes[i]) + 0.5 + (i % 3) as f64 * 0.2)
+            .collect();
+        let lows: Vec<f64> = (0..n)
+            .map(|i| opens[i].min(closes[i]) - 0.5 - (i % 4) as f64 * 0.15)
+            .collect();
+        let volumes: Vec<f64> = (0..n).map(|i| 1_000.0 + (i % 7) as f64 * 150.0).collect();
+
+        let table = [
+            Indicator::sma(20),
+            Indicator::ema(20),
+            Indicator::rsi(14),
+            Indicator::macd(12, 26, 9),
+            Indicator::bollinger_bands(20, 2.0),
+            Indicator::atr(14),
+            Indicator::obv(),
+            Indicator::vwap(),
+            Indicator::wma(20),
+            Indicator::dema(20),
+            Indicator::tema(20),
+            Indicator::hma(20),
+            Indicator::vwma(20),
+            Indicator::alma(9, 0.85, 6.0),
+            Indicator::mcginley_dynamic(20),
+            Indicator::stochastic(14, 3, 3),
+            Indicator::stochastic(5, 1, 1),
+            Indicator::stochastic_rsi(14, 14, 3, 3),
+            Indicator::stochastic_rsi(14, 14, 1, 1),
+            Indicator::cci(20),
+            Indicator::williams_r(14),
+            Indicator::roc(12),
+            Indicator::momentum(10),
+            Indicator::cmo(14),
+            Indicator::awesome_oscillator(5, 34),
+            Indicator::coppock_curve(14, 11, 10),
+            Indicator::adx(14),
+            Indicator::aroon(25),
+            Indicator::supertrend(10, 3.0),
+            Indicator::ichimoku(9, 26, 52, 26, 26),
+            Indicator::parabolic_sar(0.02, 0.2),
+            Indicator::elder_ray(13),
+            Indicator::keltner_channels(20, 10, 2.0),
+            Indicator::donchian_channels(20),
+            Indicator::true_range(),
+            Indicator::choppiness_index(14),
+            Indicator::mfi(14),
+            Indicator::cmf(20),
+            Indicator::chaikin_oscillator(),
+            Indicator::accumulation_distribution(),
+            Indicator::balance_of_power(None),
+            Indicator::balance_of_power(Some(14)),
+            Indicator::pivot_points(),
+            Indicator::fibonacci_pivot_points(),
+            Indicator::heikin_ashi(),
+            Indicator::fibonacci_retracement(50),
+        ];
+
+        let wrong: Vec<_> = table
+            .into_iter()
+            .filter_map(|indicator| {
+                let outputs =
+                    compute_one(&closes, &highs, &lows, &volumes, &opens, &indicator).unwrap();
+                let first_defined = outputs
+                    .iter()
+                    .map(|series| series.iter().position(Option::is_some).unwrap())
+                    .max()
+                    .unwrap();
+                (indicator.warmup_bars() != first_defined + 1).then(|| {
+                    format!(
+                        "{indicator:?}: warmup_bars {} but first output at bar {}",
+                        indicator.warmup_bars(),
+                        first_defined + 1
+                    )
+                })
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
     #[derive(Clone)]
     struct MyMa;
 

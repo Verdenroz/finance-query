@@ -139,10 +139,12 @@ pub enum CandlePattern {
     /// body.  A Doji inner bar is a "Harami Cross", an even stronger signal.
     BearishHarami,
     /// Bullish reversal: bearish bar followed by a bullish bar that opens
-    /// below the prior close and closes above the prior body's midpoint.
+    /// below the prior close and closes above the prior body's midpoint but
+    /// below the prior open. The classic definition opens below the prior low.
     PiercingLine,
     /// Bearish reversal: bullish bar followed by a bearish bar that opens
-    /// above the prior close and closes below the prior body's midpoint.
+    /// above the prior close and closes below the prior body's midpoint but
+    /// above the prior open. The classic definition opens above the prior high.
     DarkCloudCover,
     /// Bearish reversal at resistance: two candles sharing the same high.
     TweezerTop,
@@ -150,7 +152,8 @@ pub enum CandlePattern {
     TweezerBottom,
 
     // ── One-bar ───────────────────────────────────────────────────────────
-    /// Indecision: open ≈ close (body ≤ 5 % of total range), wicks on both sides.
+    /// Indecision: body ≤ 5 % of the range, or no range at all (open = high =
+    /// low = close). Wick placement is not checked.
     Doji,
     /// Indecision: small body (≤ 30 % of range) with meaningful wicks on both sides.
     SpinningTop,

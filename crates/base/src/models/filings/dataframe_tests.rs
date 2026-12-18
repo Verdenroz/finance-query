@@ -37,7 +37,7 @@ fn provider_filings_frame() {
         "filing_type:str",
         "filing_url:str",
         "company_name:str",
-        "cik:str",
+        "cik:u64",
     ];
     assert_eq!(columns(&df), expected);
     assert_eq!(df.height(), 1);
@@ -94,7 +94,7 @@ fn holding_trade_and_ftd_columns() {
     let trades: Vec<CongressionalTrade> =
         serde_json::from_value(json!([{"symbol": "AAPL", "office": "House"}])).unwrap();
     let cols = columns(&CongressionalTrade::vec_to_dataframe(&trades).unwrap());
-    assert_eq!(cols.len(), 13);
+    assert_eq!(cols.len(), 14);
     assert_eq!(cols[0], "symbol:str");
     assert!(cols.contains(&"transaction_date:date".to_string()));
     assert!(cols.contains(&"disclosure_date:date".to_string()));
@@ -153,44 +153,28 @@ fn search_hit_and_file_columns() {
 }
 
 #[test]
-fn edgar_search_total_columns() {
-    let row: EdgarSearchTotal = serde_json::from_value(json!({})).unwrap();
-    let expected = ["value:u64", "relation:str"];
-    let df = row.to_dataframe().unwrap();
-    assert_eq!(columns(&df), expected);
+fn search_results_frame_has_the_hit_schema() {
+    use crate::ToDataFrame;
+
+    let results: FilingSearchResults = serde_json::from_value(json!({
+        "hits": [{"form": "10-K", "companyNames": [], "ciks": []}],
+        "total": 1
+    }))
+    .unwrap();
+    let df = results.to_dataframe().unwrap();
+    let empty = FilingSearchHit::vec_to_dataframe(&[]).unwrap();
     assert_eq!(df.height(), 1);
-
-    let empty = <EdgarSearchTotal>::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(columns(&empty), expected);
-    assert_eq!(empty.height(), 0);
-}
-
-#[test]
-fn edgar_search_source_columns() {
-    let row: EdgarSearchSource = serde_json::from_value(json!({})).unwrap();
-    let expected = [
-        "file_date:date",
-        "form:str",
-        "adsh:str",
-        "period_ending:date",
-        "ciks:list[str]",
-        "display_names:list[str]",
-        "root_forms:list[str]",
-        "sics:list[str]",
-    ];
-    let df = row.to_dataframe().unwrap();
-    assert_eq!(columns(&df), expected);
-    assert_eq!(df.height(), 1);
-
-    let empty = <EdgarSearchSource>::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(columns(&empty), expected);
-    assert_eq!(empty.height(), 0);
+    assert_eq!(columns(&df), columns(&empty));
+    assert_eq!(
+        columns(&<FilingSearchResults as ToDataFrame>::vec_to_dataframe(&[]).unwrap()),
+        columns(&empty)
+    );
 }
 
 #[test]
 fn submissions_nest_the_filing_history() {
     let submissions: EdgarSubmissions = serde_json::from_value(json!({
-        "cik": "320193",
+        "cik": 320193,
         "name": "Apple",
         "tickers": ["AAPL"],
         "filings": {

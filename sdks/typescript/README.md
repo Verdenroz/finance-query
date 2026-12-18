@@ -83,7 +83,7 @@ Requires Node 18+.
 - `getCompanyProfile` — `GET /v2/company-profile/{symbol}`: Get company profile
 - `getCongressionalTrades` — `GET /v2/filings/{symbol}/congressional-trades`: Congressional trading disclosures for a symbol
 - `getCryptoCoin` — `GET /v2/crypto/coins/{id}`: Single coin by CoinGecko ID
-- `getCryptoCoins` — `GET /v2/crypto/coins`: Top coins by market cap
+- `getCryptoCoins` — `GET /v2/crypto/coins`: Top coins by market cap; `count` takes 1 to 250
 - `getCryptoGlobal` — `GET /v2/crypto/global`: Aggregate global cryptocurrency market statistics
 - `getCryptoNews` — `GET /v2/crypto/news`: Market-wide crypto news
 - `getCryptoSearch` — `GET /v2/crypto/search`: Search CoinGecko's coin universe by free-text query

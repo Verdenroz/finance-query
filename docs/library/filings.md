@@ -59,7 +59,7 @@ Each entry is a `ProviderFiling`:
 | `filing_type` | `Option<String>` | Filing type (e.g., `"10-K"`, `"10-Q"`, `"8-K"`) |
 | `filing_url` | `Option<String>` | URL to the filing document |
 | `company_name` | `Option<String>` | Company name at time of filing |
-| `cik` | `Option<String>` | SEC CIK number |
+| `cik` | `Option<u64>` | SEC Central Index Key |
 
 <!-- /soothfast:bind -->
 
@@ -92,7 +92,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`housetrades` feature) and the [Senate eFD system](providers/senatetrades.md) (`senatetrades` feature), merged by `Provider::CongressTrades` when both are compiled in. Each result row's `office` field says which chamber it came from, `"House"` or `"Senate"`. If the Senate source fails (a network error, or Akamai bot protection blocking the request; see the Senate PTR page for why that happens), the merge drops those rows and returns House-only results, and the call still succeeds. The call returns an error only when both sources fail (or when the single compiled source fails, if just one is enabled).
+Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`housetrades` feature) and the [Senate eFD system](providers/senatetrades.md) (`senatetrades` feature), merged by `Provider::CongressTrades` when both are compiled in. Each result row's `chamber` field says which chamber it came from, `Chamber::House` or `Chamber::Senate`. If either source fails (a network error, or Akamai bot protection blocking the Senate request; see the Senate PTR page for why that happens), the merge drops that source's rows and returns the other's, even when the other had none, and the call still succeeds. The call returns an error only when both sources fail (or when the single compiled source fails, if just one is enabled).
 
 <!-- soothfast:bind finance_query::CongressionalTrade -->
 
@@ -101,7 +101,8 @@ Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`hou
 | `symbol` | `Option<String>` | Ticker symbol traded |
 | `first_name` | `Option<String>` | Legislator's first name |
 | `last_name` | `Option<String>` | Legislator's last name |
-| `office` | `Option<String>` | `"House"` or `"Senate"`, depending on which source the row came from |
+| `office` | `Option<String>` | Office text as the source reports it: `"House"` or `"Senate"` from the disclosure sites, the filer's office from FMP |
+| `chamber` | `Option<Chamber>` | `House` or `Senate`, when the source says |
 | `district` | `Option<String>` | District, for House members; always `None` for Senate rows |
 | `trade_type` | `Option<TradeType>` | Transaction type (e.g. `Purchase`, `Sale`) |
 | `amount` | `Option<String>` | Reported transaction amount range (e.g. `"$1,001 - $15,000"`) |
@@ -153,7 +154,7 @@ Massive returns its parsed 10-K sections (such as `risk_factors`, `business` and
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `section` | `Option<String>` | Section key/name (e.g. `"risk_factors"`, `"mdna"`) |
+| `section` | `Option<String>` | Section key: `"risk_factors"` and `"mdna"` for 10-K Items 1A and 7, `item_<n>` for other 10-K items and `item_<n>_<nn>` for 8-K items from EDGAR, Massive's own names otherwise |
 | `content` | `Option<String>` | Section text content |
 
 <!-- /soothfast:bind -->
@@ -191,7 +192,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Massive classifies each factor with its own risk taxonomy: `category` is the broadest category, `title` the most specific one, and `text` the supporting quote from the filing.
 
 !!! note "Recall caveat"
-    EDGAR's section and risk-factor extraction is heuristic: it detects `Item N` headings in the filing's raw HTML, with no structured index to rely on, so malformed or unusually formatted filings can yield partial or empty results. Those filings return best-effort output and no error.
+    EDGAR's section and risk-factor extraction is heuristic: it detects `Item N` headings in the filing's raw HTML, with no structured index to rely on, so malformed or unusually formatted filings can yield partial or empty results. Those filings return best-effort output and no error. A symbol with no 10-K on EDGAR is a `SymbolNotFound` error.
 
 ## Fails to deliver
 
@@ -212,7 +213,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{}: {:?} shares of {:?}",
             row.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
             row.quantity,
-            row.name
+            row.description
         );
     }
     Ok(())
@@ -229,8 +230,8 @@ Keyless EDGAR (`secftd` feature) serves this, and the default `FILINGS` route al
 | `date` | `Option<NaiveDate>` | Settlement date |
 | `quantity` | `Option<f64>` | Number of shares that failed to deliver |
 | `price` | `Option<f64>` | Closing price on the settlement date |
-| `name` | `Option<String>` | Security name |
-| `description` | `Option<String>` | Additional description, when reported |
+| `name` | `Option<String>` | Security name, when the provider reports one apart from `description` (SEC data has none) |
+| `description` | `Option<String>` | Security description as reported (SEC data gives issuer and class, e.g. `APPLE INC;COM NPV`) |
 
 <!-- /soothfast:bind -->
 

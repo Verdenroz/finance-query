@@ -452,7 +452,8 @@ pub async fn currencies() -> Result<Vec<crate::models::market::currencies::Curre
 /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 /// let exchanges = finance::exchanges().await?;
 /// for exchange in &exchanges {
-///     println!("{} - {} ({})", exchange.country, exchange.market, exchange.suffix);
+///     let suffix = exchange.suffix.as_deref().unwrap_or("none");
+///     println!("{} - {} ({suffix})", exchange.country, exchange.market);
 /// }
 /// # Ok(())
 /// # }

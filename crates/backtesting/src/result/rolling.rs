@@ -22,8 +22,7 @@ impl BacktestResult {
     /// produce extreme and unreliable values: at least 30 bars is a
     /// practical lower bound; 60 to 252 is typical for daily backtests.
     ///
-    /// A window is `None` when its Sharpe is unbounded: positive mean excess
-    /// return with zero volatility.
+    /// A window is `None` when its returns have zero volatility.
     pub fn rolling_sharpe(&self, window: usize) -> Vec<Option<f64>> {
         if window == 0 {
             return vec![];

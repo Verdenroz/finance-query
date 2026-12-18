@@ -54,7 +54,7 @@ pub struct GqlFactDataPoint {
 #[graphql(rename_fields = "camelCase", complex)]
 #[serde(rename_all = "camelCase")]
 pub struct GqlEdgarSubmissions {
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
     pub name: Option<String>,
     pub tickers: Vec<String>,
     pub exchanges: Vec<String>,

@@ -111,7 +111,7 @@ async fn edgar_services_shape_scoped_sec_responses_and_map_errors() {
             let value = edgar::search_edgar(&cache, "supply chain", None, None, None, None, None)
                 .await
                 .unwrap();
-            assert_eq!(value["hits"]["total"]["value"], 1);
+            assert_eq!(value["total"], 1);
 
             let sections = filings::get_filing_sections(
                 &providers,
@@ -125,7 +125,7 @@ async fn edgar_services_shape_scoped_sec_responses_and_map_errors() {
                 .as_array()
                 .unwrap()
                 .iter()
-                .find(|s| s["section"] == "item_1a")
+                .find(|s| s["section"] == "risk_factors")
                 .unwrap();
             assert!(
                 risk["content"]
