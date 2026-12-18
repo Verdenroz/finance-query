@@ -89,6 +89,30 @@ async fn tickers_quotes_and_charts_hit_the_mock() {
 }
 
 #[tokio::test]
+async fn domain_charts_report_the_requested_range() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let _chart = server
+        .mock("GET", "/v8/finance/chart/%5EGSPC")
+        .match_query(Matcher::Any)
+        .with_body(chart_body())
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    for (interval, range) in [
+        (Interval::OneDay, TimeRange::OneMonth),
+        (Interval::OneDay, TimeRange::Max),
+    ] {
+        let chart = providers
+            .index("^GSPC")
+            .chart(interval, range)
+            .await
+            .unwrap();
+        assert_eq!(chart.range, Some(range));
+    }
+}
+
+#[tokio::test]
 async fn futures_quote_hits_the_mock() {
     let mut server = Server::new_async().await;
     let _crumb = crumb(&mut server, 1).await;

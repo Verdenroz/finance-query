@@ -562,6 +562,7 @@ pub async fn fetch_chart(
         let json = fetch(client, symbol, interval, range).await?;
         let mut chart = parse_chart_data(json, symbol)?;
         chart.interval = Some(interval);
+        chart.range = Some(range);
         return Ok(chart);
     }
     client.get_chart(symbol, interval, range).await

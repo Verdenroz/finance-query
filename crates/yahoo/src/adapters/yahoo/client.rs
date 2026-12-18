@@ -405,7 +405,7 @@ impl YahooClient {
             meta: chart_meta,
             candles,
             interval: Some(interval),
-            range: None,
+            range: Some(range),
             provider_id: Some(finance_query_base::Provider::Yahoo),
         }))
     }
