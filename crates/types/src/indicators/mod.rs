@@ -918,7 +918,7 @@ impl Indicator {
                 ..
             } => long_roc + wma_period,
             Self::Adx { period } => 2 * period,
-            Self::Aroon { period } => period,
+            Self::Aroon { period } => period + 1,
             Self::Supertrend { period, .. } => period,
             Self::Ichimoku {
                 conversion,
