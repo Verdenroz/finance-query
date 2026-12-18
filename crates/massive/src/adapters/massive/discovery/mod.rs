@@ -1,7 +1,7 @@
 //! Reference data endpoints: tickers, exchanges, conditions, market holidays, market status.
 
 use finance_query_base::init;
-use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::common::dates::{parse_date, parse_instant};
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -165,9 +165,9 @@ pub struct MarketHolidayDTO {
     pub exchange: Option<String>,
     /// Status (e.g., `"closed"`, `"early-close"`).
     pub status: Option<String>,
-    /// Open time (if early close).
+    /// Open time on an early-close day, an RFC 3339 UTC instant.
     pub open: Option<String>,
-    /// Close time (if early close).
+    /// Close time on an early-close day, an RFC 3339 UTC instant.
     pub close: Option<String>,
 }
 
@@ -364,9 +364,19 @@ fn holiday_to_canonical(
             exchange: h.exchange,
             status: h.status.and_then(|s| s.parse().ok()),
             market_state: None,
-            open: h.open,
-            close: h.close,
+            open: h.open.as_deref().and_then(new_york_wall_clock),
+            close: h.close.as_deref().and_then(new_york_wall_clock),
         }),
+    )
+}
+
+/// Massive lists US exchanges only and stamps early-close hours as UTC instants.
+fn new_york_wall_clock(instant: &str) -> Option<String> {
+    let utc = chrono::DateTime::from_timestamp(parse_instant(instant)?, 0)?;
+    Some(
+        utc.with_timezone(&chrono_tz::America::New_York)
+            .format("%H:%M")
+            .to_string(),
     )
 }
 
@@ -443,6 +453,27 @@ mod tests {
             }
             other => panic!("wrong detail: {other:?}"),
         }
+    }
+
+    #[test]
+    fn early_close_times_are_new_york_wall_clock() {
+        use finance_query_base::models::calendar::market::CalendarDetail;
+        let entry = holiday_to_canonical(
+            serde_json::from_value(serde_json::json!({
+                "close": "2020-11-27T18:00:00.000Z",
+                "date": "2020-11-27",
+                "exchange": "NYSE",
+                "name": "Thanksgiving",
+                "open": "2020-11-27T14:30:00.000Z",
+                "status": "early-close"
+            }))
+            .unwrap(),
+        );
+        let CalendarDetail::MarketHoliday { open, close, .. } = entry.detail else {
+            panic!("wrong detail: {:?}", entry.detail);
+        };
+        assert_eq!(open.as_deref(), Some("09:30"));
+        assert_eq!(close.as_deref(), Some("13:00"));
     }
 
     #[tokio::test]

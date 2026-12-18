@@ -196,9 +196,11 @@ pub enum CalendarDetail {
         status: Option<HolidayStatus>,
         /// The session the market is in now, for a status snapshot.
         market_state: Option<MarketState>,
-        /// Open time, when the exchange opens late or closes early.
+        /// Session open as `HH:MM` (24-hour) in the exchange's local time zone
+        /// (US Eastern for NYSE and Nasdaq), on an early-close day or in a status snapshot.
         open: Option<String>,
-        /// Close time, when the exchange closes early.
+        /// Session close as `HH:MM` (24-hour) in the exchange's local time zone,
+        /// on an early-close day or in a status snapshot.
         close: Option<String>,
     },
     /// A macro-economic release.
