@@ -143,8 +143,8 @@ impl Tickers {
     /// With `config` as `None`, each symbol's metrics and short borrow fee
     /// annualise `interval` on its own calendar: 365 days of 24 hours for
     /// crypto, 260 for currency pairs, else 252 days of 6.5 hours. Portfolio
-    /// metrics and margin interest use the calendar every symbol shares, or
-    /// the 252-day equity calendar when they differ. An explicit config's
+    /// metrics and margin interest step through the union of every symbol's
+    /// bars, so they use the densest of those calendars. An explicit config's
     /// `bars_per_year` is used as given for every symbol.
     ///
     /// `factory` is called once per symbol to produce an independent strategy
@@ -207,7 +207,7 @@ impl Tickers {
             Some(config) => config,
             None => backtesting::portfolio::PortfolioConfig::new(
                 backtesting::BacktestConfig::builder()
-                    .bars_per_year(shared_bars_per_year(
+                    .bars_per_year(portfolio_bars_per_year(
                         charts
                             .charts
                             .values()
@@ -256,13 +256,13 @@ impl Tickers {
     }
 }
 
-/// The calendar every symbol shares, else the equity calendar.
+/// The densest symbol calendar: the portfolio steps through the union of every
+/// symbol's bars, so its curve has the bar count of that calendar.
 #[cfg(feature = "backtesting")]
-fn shared_bars_per_year(mut calendars: impl Iterator<Item = f64>, interval: Interval) -> f64 {
-    match calendars.next() {
-        Some(first) if calendars.all(|bars| bars == first) => first,
-        _ => interval.bars_per_year(),
-    }
+fn portfolio_bars_per_year(calendars: impl Iterator<Item = f64>, interval: Interval) -> f64 {
+    calendars
+        .reduce(f64::max)
+        .unwrap_or_else(|| interval.bars_per_year())
 }
 
 #[cfg(test)]

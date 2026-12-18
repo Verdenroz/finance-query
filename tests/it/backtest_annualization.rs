@@ -210,7 +210,7 @@ async fn a_mixed_portfolio_annualizes_each_symbol_on_its_calendar() {
         .portfolio_metrics
         .annualized_volatility
         .expect("moves");
-    let expected = volatility_at(&result.portfolio_equity_curve, 1_638.0);
+    let expected = volatility_at(&result.portfolio_equity_curve, 8_760.0);
     assert!(
         (volatility - expected).abs() < 1e-12,
         "{volatility} vs {expected}"
