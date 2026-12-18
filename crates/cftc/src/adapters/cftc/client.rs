@@ -60,44 +60,48 @@ impl CftcClient {
         contract_code: &str,
         range: Option<(NaiveDate, NaiveDate)>,
     ) -> Result<Vec<CotRow>> {
-        self.limiter.acquire().await;
+        async {
+            self.limiter.acquire().await;
 
-        let code_clause = format!("cftc_contract_market_code='{}'", escape_soql(contract_code));
-        let (where_clause, limit) = match range {
-            Some((start, end)) => (
-                format!(
-                    "{code_clause} AND report_date_as_yyyy_mm_dd between \
-                     '{start}T00:00:00' and '{end}T00:00:00'"
+            let code_clause = format!("cftc_contract_market_code='{}'", escape_soql(contract_code));
+            let (where_clause, limit) = match range {
+                Some((start, end)) => (
+                    format!(
+                        "{code_clause} AND report_date_as_yyyy_mm_dd between \
+                         '{start}T00:00:00' and '{end}T00:00:00'"
+                    ),
+                    RANGE_ROW_LIMIT,
                 ),
-                RANGE_ROW_LIMIT,
-            ),
-            None => (code_clause, DEFAULT_ROW_LIMIT),
-        };
-        debug!(target: log_target!(), "CFTC request: {where_clause}");
+                None => (code_clause, DEFAULT_ROW_LIMIT),
+            };
+            debug!(target: log_target!(), "CFTC request: {where_clause}");
 
-        let resp = self
-            .http
-            .get(&self.base_url)
-            .query(&[
-                ("$where", where_clause.as_str()),
-                ("$order", "report_date_as_yyyy_mm_dd DESC"),
-                ("$limit", &limit.to_string()),
-            ])
-            .send()
-            .await?;
-        let status = resp.status();
-        let bytes = resp.bytes().await?;
+            let resp = self
+                .http
+                .get(&self.base_url)
+                .query(&[
+                    ("$where", where_clause.as_str()),
+                    ("$order", "report_date_as_yyyy_mm_dd DESC"),
+                    ("$limit", &limit.to_string()),
+                ])
+                .send()
+                .await?;
+            let status = resp.status();
+            let bytes = resp.bytes().await?;
 
-        if !status.is_success() {
-            return Err(Self::map_error(status, &bytes, contract_code));
+            if !status.is_success() {
+                return Err(Self::map_error(status, &bytes, contract_code));
+            }
+
+            serde_json::from_slice(&bytes).map_err(|e| {
+                FinanceError::response_structure(
+                    "cftc.commitments_of_traders",
+                    format!("unrecognised CFTC payload: {e}"),
+                )
+            })
         }
-
-        serde_json::from_slice(&bytes).map_err(|e| {
-            FinanceError::response_structure(
-                "cftc.commitments_of_traders",
-                format!("unrecognised CFTC payload: {e}"),
-            )
-        })
+        .await
+        .map_err(|error| error.with_provider(Provider::Cftc))
     }
 
     fn map_error(status: StatusCode, body: &[u8], contract_code: &str) -> FinanceError {

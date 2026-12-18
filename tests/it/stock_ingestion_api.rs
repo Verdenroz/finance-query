@@ -786,6 +786,7 @@ async fn stock_ingestion_builder_rejects_options_a_provider_would_ignore() {
         .await;
     let ignored = Providers::builder()
         .providers([Provider::Fmp])
+        .api_key(Provider::Fmp, "fixture")
         .with_adapter(std::sync::Arc::new(Plain))
         .api_key(Provider::custom("plain-endpoint"), "fixture")
         .endpoint(Provider::custom("plain-endpoint"), "https://example.test")
