@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+use chrono::{DateTime, Datelike};
+
 use crate::error::{BacktestError, Result};
 use crate::result::{BenchmarkMetrics, EquityPoint};
 use finance_query_types::Candle;
@@ -42,9 +44,13 @@ impl BacktestEngine {
 
 /// Compute benchmark comparison metrics for a completed backtest.
 ///
-/// Timestamps are compared by bar period: the coarser of the two series'
-/// shortest bar spacing, counted from the Unix epoch, so a daily bar stamped
-/// 00:00 UTC and one stamped 14:30 UTC on the same day are the same bar. Each
+/// Timestamps are compared by bar period, the coarser of the two series'
+/// periods, each classified from its median bar spacing. Daily, weekly,
+/// monthly and yearly bars are UTC calendar dates, ISO weeks, months and
+/// years, so a daily bar stamped 00:00 UTC and one stamped 14:30 UTC on the
+/// same day are the same bar; intraday bars are fixed-width buckets counted
+/// from the Unix epoch. Two daily bars stamped either side of 00:00 UTC fall
+/// on different dates and do not match. Each
 /// series is reduced to its last value per bar, so a finer series compounds
 /// into the coarser one's bars. Only the bars both series cover are compared:
 /// buy-and-hold returns run from the first to the last of those bars, and the
@@ -58,8 +64,8 @@ pub(super) fn compute_benchmark_metrics(
     risk_free_rate: f64,
     bars_per_year: f64,
 ) -> Result<BenchmarkMetrics> {
-    let period = bar_period(symbol_candles).max(bar_period(benchmark_candles));
-    let bar = |timestamp: i64| timestamp.div_euclid(period);
+    let period = BarPeriod::of(symbol_candles).max(BarPeriod::of(benchmark_candles));
+    let bar = |timestamp: i64| period.bar(timestamp);
     let span = symbol_candles
         .first()
         .zip(symbol_candles.last())
@@ -164,15 +170,51 @@ fn within<T>(series: &[T], start: i64, end: i64, bar: impl Fn(&T) -> i64) -> &[T
     &series[lo..hi]
 }
 
-/// Shortest spacing between consecutive candles in seconds, `1` with fewer
-/// than two.
-fn bar_period(candles: &[Candle]) -> i64 {
-    candles
-        .windows(2)
-        .map(|w| w[1].timestamp - w[0].timestamp)
-        .filter(|gap| *gap > 0)
-        .min()
-        .unwrap_or(1)
+const DAY: i64 = 86_400;
+
+/// The period one bar of a series covers, ordered from finest to coarsest.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum BarPeriod {
+    /// Fixed-width bars of this many seconds.
+    Intraday(i64),
+    Day,
+    Week,
+    Month,
+    Year,
+}
+
+impl BarPeriod {
+    /// Classifies a series by its median spacing between consecutive candles.
+    fn of(candles: &[Candle]) -> Self {
+        let mut gaps: Vec<i64> = candles
+            .windows(2)
+            .map(|w| w[1].timestamp - w[0].timestamp)
+            .filter(|gap| *gap > 0)
+            .collect();
+        gaps.sort_unstable();
+        match gaps.get(gaps.len() / 2).copied().unwrap_or(1) {
+            gap if gap < 20 * 3_600 => Self::Intraday(gap),
+            gap if gap < 4 * DAY => Self::Day,
+            gap if gap < 20 * DAY => Self::Week,
+            gap if gap < 180 * DAY => Self::Month,
+            _ => Self::Year,
+        }
+    }
+
+    /// An ascending key for the bar `timestamp` falls in.
+    fn bar(self, timestamp: i64) -> i64 {
+        let date = || DateTime::from_timestamp(timestamp, 0).unwrap_or_default();
+        match self {
+            Self::Intraday(width) => timestamp.div_euclid(width),
+            Self::Day => timestamp.div_euclid(DAY),
+            Self::Week => {
+                let week = date().iso_week();
+                i64::from(week.year()) * 100 + i64::from(week.week())
+            }
+            Self::Month => i64::from(date().year()) * 12 + i64::from(date().month0()),
+            Self::Year => i64::from(date().year()),
+        }
+    }
 }
 
 /// `(bar, value)` for the last item of each bar in an ascending `series`.
@@ -462,6 +504,101 @@ mod tests {
         // Strategy daily returns 0.10, -0.10, 0.20 are twice the benchmark's.
         assert!((metrics.beta.unwrap() - 2.0).abs() < 1e-9);
         assert!((metrics.benchmark_return - (109.725 / 100.0 - 1.0)).abs() < 1e-12);
+    }
+
+    fn compare(symbol: &[(i64, f64)], benchmark: &[(i64, f64)]) -> BenchmarkMetrics {
+        let candles = |bars: &[(i64, f64)]| {
+            let (times, closes): (Vec<i64>, Vec<f64>) = bars.iter().copied().unzip();
+            make_candles_with_timestamps(&closes, &times)
+        };
+        let equity_curve: Vec<EquityPoint> = symbol
+            .iter()
+            .map(|&(timestamp, equity)| EquityPoint {
+                timestamp,
+                equity,
+                drawdown: 0.0,
+            })
+            .collect();
+        compute_benchmark_metrics(
+            "BENCH",
+            &candles(symbol),
+            &candles(benchmark),
+            &equity_curve,
+            0.0,
+            252.0,
+        )
+        .unwrap()
+    }
+
+    /// Weekdays from Monday 2024-01-01 at 21:00 UTC.
+    fn weekdays(count: usize) -> Vec<i64> {
+        (0..)
+            .filter(|day| day % 7 < 5)
+            .take(count)
+            .map(|day| 1_704_067_200 + day * DAY + 75_600)
+            .collect()
+    }
+
+    #[test]
+    fn a_weekly_benchmark_stamped_monday_covers_its_iso_week() {
+        let closes = [
+            100.0, 103.0, 99.0, 104.0, 106.0, 101.0, 98.0, 105.0, 107.0, 102.0, 110.0, 108.0,
+            112.0, 109.0, 111.0, 104.0, 106.0, 103.0, 108.0, 113.0,
+        ];
+        let symbol: Vec<(i64, f64)> = weekdays(20).into_iter().zip(closes).collect();
+        // Each weekly bar closes at that week's Friday close.
+        let benchmark: Vec<(i64, f64)> = [106.0, 102.0, 111.0, 113.0]
+            .into_iter()
+            .enumerate()
+            .map(|(week, close)| (1_704_067_200 + week as i64 * 7 * DAY, close))
+            .collect();
+
+        let metrics = compare(&symbol, &benchmark);
+        assert!((metrics.benchmark_return - (113.0 / 106.0 - 1.0)).abs() < 1e-12);
+        assert!((metrics.buy_and_hold_return - (113.0 / 106.0 - 1.0)).abs() < 1e-12);
+        assert!((metrics.beta.unwrap() - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn weekly_bars_shifted_by_daylight_saving_share_their_week() {
+        // Mondays 2024-03-04 to 04-01; the benchmark is stamped 05:00 UTC, then 04:00.
+        let mondays: Vec<i64> = (0..5).map(|w| 1_709_510_400 + w * 7 * DAY).collect();
+        let closes = [100.0, 104.0, 101.0, 107.0, 110.0];
+        let symbol: Vec<(i64, f64)> = mondays.iter().copied().zip(closes).collect();
+        let benchmark: Vec<(i64, f64)> = mondays
+            .iter()
+            .enumerate()
+            .map(|(w, &monday)| monday + if w == 0 { 18_000 } else { 14_400 })
+            .zip(closes)
+            .collect();
+
+        let metrics = compare(&symbol, &benchmark);
+        assert!((metrics.benchmark_return - 0.1).abs() < 1e-12);
+        assert!((metrics.buy_and_hold_return - 0.1).abs() < 1e-12);
+        assert!((metrics.beta.unwrap() - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_monthly_benchmark_covers_its_calendar_month() {
+        let close = |i: usize| 100.0 + ((i * 7) % 11) as f64 + i as f64 * 0.3;
+        let symbol: Vec<(i64, f64)> = weekdays(87)
+            .into_iter()
+            .enumerate()
+            .map(|(i, t)| (t, close(i)))
+            .collect();
+        // January to April 2024, stamped on the 1st; the last weekdays are 22, 43, 64, 86.
+        let benchmark = [
+            (1_704_067_200, close(22)),
+            (1_706_745_600, close(43)),
+            (1_709_251_200, close(64)),
+            (1_711_929_600, close(86)),
+        ];
+
+        let metrics = compare(&symbol, &benchmark);
+        let expected = close(86) / close(22) - 1.0;
+        assert!((metrics.benchmark_return - expected).abs() < 1e-12);
+        assert!((metrics.buy_and_hold_return - expected).abs() < 1e-12);
+        assert!((metrics.beta.unwrap() - 1.0).abs() < 1e-9);
     }
 
     #[test]

@@ -118,10 +118,12 @@ impl BacktestEngine {
     /// The result's `benchmark` field is populated with buy-and-hold comparison
     /// metrics including alpha, beta, and information ratio, computed over the
     /// time span both `candles` and `benchmark_candles` cover, matched by bar
-    /// period: the coarser series' shortest bar spacing, counted from the Unix
-    /// epoch. Buy-and-hold returns run from the first to the last candle
-    /// inside that span; beta, alpha, tracking error and information ratio
-    /// pair the bars of the same period in both series. Returns
+    /// period: the coarser series' period from its median bar spacing, as UTC
+    /// calendar dates, ISO weeks, months or years, or fixed-width epoch
+    /// buckets for intraday bars. Each series is reduced to its last close per
+    /// bar. Buy-and-hold returns run from the first to the last shared bar;
+    /// beta, alpha, tracking error and information ratio pair returns over the
+    /// same two bars. Returns
     /// [`BacktestError::InvalidParameter`] when the two series share no span.
     ///
     /// `dividends` and `benchmark_candles` must be sorted ascending by

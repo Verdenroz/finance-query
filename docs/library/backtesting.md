@@ -973,7 +973,7 @@ query($spec: JSON) {
 
 ## Benchmark comparison
 
-Compare your strategy against a benchmark symbol. Only the time span both series cover is compared, matched by bar period rather than exact timestamp, so daily bars stamped at different times of the same UTC day count as the same bar. Buy-and-hold returns run over the candles inside that span, and beta, alpha, tracking error and information ratio pair the bars of the same period. A benchmark that shares no span with the symbol is an `InvalidParameter` error:
+Compare your strategy against a benchmark symbol. Only the time span both series cover is compared, matched by bar period rather than exact timestamp. The period is the coarser of the two series', classified from each one's median bar spacing: daily, weekly, monthly and yearly bars are UTC calendar dates, ISO weeks, months and years, and intraday bars are fixed-width buckets from the Unix epoch. Daily bars stamped at different times of the same UTC day are the same bar, and a finer series compounds into the coarser one's bars. Daily bars stamped either side of 00:00 UTC fall on different dates and do not match. Buy-and-hold returns run from the first to the last shared bar, and beta, alpha, tracking error and information ratio pair returns over the same two bars. A benchmark that shares no span with the symbol is an `InvalidParameter` error:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;
