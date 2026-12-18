@@ -313,6 +313,7 @@ impl<R: IndicatorRef> SeriesSource for WindowSource<R> {
                     position: None,
                     equity: 0.0,
                     indicators: computed,
+                    slots: Default::default(),
                     extremes: None,
                     indicator_index: None,
                 };
@@ -428,6 +429,7 @@ mod tests {
             position: None,
             equity: 0.0,
             indicators: map,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };

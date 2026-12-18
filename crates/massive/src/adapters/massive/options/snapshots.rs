@@ -142,22 +142,16 @@ pub async fn options_chain_snapshot(
     client.get(&path, params).await
 }
 
-/// Helper: convert a Unix timestamp to "YYYY-MM-DD" date string.
-fn timestamp_to_date(ts: i64) -> String {
-    chrono::DateTime::from_timestamp(ts, 0)
-        .map(|dt| dt.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| "1970-01-01".to_string())
-}
-
-/// Map a single options snapshot DTO to a canonical OptionContract.
-fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> OptionContract {
+/// Map a single options snapshot DTO to a canonical OptionContract, or `None`
+/// when it names no contract or strike.
+fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> Option<OptionContract> {
     let details = s.details.as_ref();
     let day = s.day.as_ref();
     let last_trade = s.last_trade.as_ref();
     let last_quote = s.last_quote.as_ref();
-    init!(OptionContract {
-        contract_symbol: details.and_then(|d| d.ticker.clone()).unwrap_or_default(),
-        strike: details.and_then(|d| d.strike_price).unwrap_or(0.0),
+    Some(init!(OptionContract {
+        contract_symbol: details.and_then(|d| d.ticker.clone())?,
+        strike: details.and_then(|d| d.strike_price)?,
         currency: None,
         last_price: last_trade
             .and_then(|t| t.price)
@@ -178,13 +172,19 @@ fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> OptionContract {
         last_trade_date: None,
         implied_volatility: s.implied_volatility,
         in_the_money: None,
-    })
+    }))
 }
 
 /// Fetch options chain (canonical) for a stock ticker.
-pub async fn fetch_options_response(symbol: &str, date: Option<i64>) -> Result<Options> {
-    let date_str_opt = date.map(timestamp_to_date);
-    let mut params: Vec<(&str, &str)> = vec![("limit", "1000")];
+///
+/// Reads one page of at most 250 contracts, the most Massive returns per
+/// request; a chain with more contracts is cut short.
+pub async fn fetch_options_response(
+    symbol: &str,
+    date: Option<chrono::NaiveDate>,
+) -> Result<Options> {
+    let date_str_opt = date.map(|date| date.to_string());
+    let mut params: Vec<(&str, &str)> = vec![("limit", "250")];
     if let Some(ref ds) = date_str_opt {
         params.push(("expiration_date", ds.as_str()));
     }
@@ -208,13 +208,13 @@ pub async fn fetch_options_response(symbol: &str, date: Option<i64>) -> Result<O
     let calls: Vec<OptionContract> = snapshots
         .iter()
         .filter(|s| s.details.as_ref().and_then(|d| d.contract_type.as_deref()) == Some("call"))
-        .map(map_snapshot_to_contract)
+        .filter_map(map_snapshot_to_contract)
         .collect();
 
     let puts: Vec<OptionContract> = snapshots
         .iter()
         .filter(|s| s.details.as_ref().and_then(|d| d.contract_type.as_deref()) == Some("put"))
-        .map(map_snapshot_to_contract)
+        .filter_map(map_snapshot_to_contract)
         .collect();
 
     Ok(build_options(
@@ -231,13 +231,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn snapshots_without_a_contract_or_strike_are_dropped() {
+        let snapshots: Vec<OptionsSnapshotDTO> = serde_json::from_value(serde_json::json!([
+            { "details": { "contract_type": "call", "expiration_date": "2025-01-17", "strike_price": 150.0, "ticker": "O:AAPL250117C00150000" } },
+            { "details": { "contract_type": "call", "expiration_date": "2025-01-17", "ticker": "O:AAPL250117C00155000" } },
+            { "details": { "contract_type": "call", "expiration_date": "2025-01-17", "strike_price": 160.0 } }
+        ]))
+        .unwrap();
+        let contracts: Vec<_> = snapshots
+            .iter()
+            .filter_map(map_snapshot_to_contract)
+            .collect();
+        assert_eq!(contracts.len(), 1);
+        assert_eq!(contracts[0].contract_symbol, "O:AAPL250117C00150000");
+        assert_eq!(contracts[0].strike, 150.0);
+    }
+
+    #[test]
     fn contract_expiration_is_the_detail_date() {
         let snapshot: OptionsSnapshotDTO = serde_json::from_value(serde_json::json!({
-            "details": {"expiration_date": "2026-01-15"}
+            "details": {
+                "expiration_date": "2026-01-15",
+                "strike_price": 150.0,
+                "ticker": "O:AAPL260115C00150000"
+            }
         }))
         .unwrap();
         assert_eq!(
-            map_snapshot_to_contract(&snapshot).expiration,
+            map_snapshot_to_contract(&snapshot).unwrap().expiration,
             chrono::NaiveDate::from_ymd_opt(2026, 1, 15)
         );
     }

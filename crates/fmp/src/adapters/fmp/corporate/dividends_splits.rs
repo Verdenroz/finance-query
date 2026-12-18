@@ -88,11 +88,7 @@ fn dividends_splits_to_events(
                 .and_hms_opt(0, 0, 0)?
                 .and_utc()
                 .timestamp();
-            Some(Dividend::__new(
-                ts,
-                d.adj_dividend.or(d.dividend).unwrap_or(0.0),
-                None,
-            ))
+            Some(Dividend::__new(ts, d.adj_dividend.or(d.dividend)?, None))
         })
         .collect();
     let splits = splits
@@ -104,8 +100,7 @@ fn dividends_splits_to_events(
                 .and_hms_opt(0, 0, 0)?
                 .and_utc()
                 .timestamp();
-            let numerator = s.numerator.unwrap_or(1.0);
-            let denominator = s.denominator.unwrap_or(1.0);
+            let (numerator, denominator) = (s.numerator?, s.denominator?);
             Some(init!(Split {
                 timestamp: ts,
                 numerator,
@@ -156,6 +151,30 @@ pub async fn historical_splits(symbol: &str) -> Result<SplitHistoryResponseDTO> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn events_without_amounts_or_ratios_are_dropped() {
+        let divs: DividendHistoryResponseDTO = serde_json::from_value(serde_json::json!({
+            "historical": [
+                {"date": "2024-02-09", "adjDividend": 0.24, "dividend": 0.24},
+                {"date": "2023-11-10"}
+            ]
+        }))
+        .unwrap();
+        let splits: SplitHistoryResponseDTO = serde_json::from_value(serde_json::json!({
+            "historical": [
+                {"date": "2020-08-31", "numerator": 4.0, "denominator": 1.0},
+                {"date": "2014-06-09", "numerator": 7.0}
+            ]
+        }))
+        .unwrap();
+
+        let events = dividends_splits_to_events(divs, splits);
+        assert_eq!(events.to_dividends().len(), 1);
+        let splits = events.to_splits();
+        assert_eq!(splits.len(), 1);
+        assert_eq!(splits[0].ratio, "4:1");
+    }
 
     #[tokio::test]
     async fn test_historical_dividends_mock() {

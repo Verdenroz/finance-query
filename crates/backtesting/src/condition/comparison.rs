@@ -390,6 +390,7 @@ mod tests {
             position: None,
             equity: 0.0,
             indicators: &indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };

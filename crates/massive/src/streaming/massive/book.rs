@@ -11,13 +11,23 @@ use finance_query_base::init;
 use finance_query_base::support::streaming::book::{BookLevel, OrderBookUpdate};
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 
-use super::{AssetClass, Decode, run_massive_session};
+use super::{AssetClass, BuilderKey, Decode, run_massive_session};
 
 /// Depth-of-book channel: only the crypto cluster publishes level 2.
 const BOOK_CHANNEL: &str = "XL2";
 
 /// Order-book source backed by Massive's crypto level-2 feed.
-pub(crate) struct MassiveBookSource;
+pub(crate) struct MassiveBookSource {
+    key: BuilderKey,
+}
+
+impl MassiveBookSource {
+    pub(crate) fn new() -> Self {
+        Self {
+            key: BuilderKey::capture(),
+        }
+    }
+}
 
 #[async_trait::async_trait]
 impl StreamSource<OrderBookUpdate> for MassiveBookSource {
@@ -32,16 +42,17 @@ impl StreamSource<OrderBookUpdate> for MassiveBookSource {
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
     ) -> Result<()> {
-        run_massive_session(
-            AssetClass::Crypto,
-            &[BOOK_CHANNEL],
-            subscriptions,
-            broadcast_tx,
-            command_rx,
-            ready,
-            Decode(|msg| to_book(msg).into_iter().collect()),
-        )
-        .await
+        self.key
+            .scope(run_massive_session(
+                AssetClass::Crypto,
+                &[BOOK_CHANNEL],
+                subscriptions,
+                broadcast_tx,
+                command_rx,
+                ready,
+                Decode(|msg| to_book(msg).into_iter().collect()),
+            ))
+            .await
     }
 }
 

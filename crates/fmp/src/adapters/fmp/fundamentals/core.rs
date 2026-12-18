@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::error::Result;
 
 use crate::adapters::fmp::models::Period;
 
@@ -536,10 +536,8 @@ pub async fn fetch_financials_data(
             pivot_financials(stmts)
         }
         _ => {
-            return Err(FinanceError::invalid_parameter(
-                "stmt_type",
-                format!("{stmt_type:?} is not supported by FMP"),
-            ));
+            return Err(finance_query_base::providers::Operation::Financials
+                .not_supported(finance_query_base::Provider::Fmp));
         }
     };
     Ok(data)

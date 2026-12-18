@@ -1,6 +1,4 @@
 use super::governance::{EmployeeCount, ExecutiveCompensation};
-#[cfg(feature = "fmp")]
-use super::insider_trade::FmpInsiderTransaction;
 use super::press_release::PressRelease;
 use super::*;
 use crate::ToDataFrame;
@@ -778,29 +776,4 @@ fn grade_filing_and_profile_epochs() {
             .get(0),
         Some(20_770)
     );
-}
-
-#[cfg(feature = "fmp")]
-#[test]
-fn insider_transaction_columns() {
-    let row: FmpInsiderTransaction = serde_json::from_value(json!({})).unwrap();
-    let expected = [
-        "symbol:str",
-        "filing_date:date",
-        "transaction_date:date",
-        "reporting_name:str",
-        "transaction_type:str",
-        "securities_transacted:f64",
-        "price:f64",
-        "securities_owned:f64",
-        "type_of_owner:str",
-        "link:str",
-    ];
-    let df = row.to_dataframe().unwrap();
-    assert_eq!(columns(&df), expected);
-    assert_eq!(df.height(), 1);
-
-    let empty = <FmpInsiderTransaction>::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(columns(&empty), expected);
-    assert_eq!(empty.height(), 0);
 }

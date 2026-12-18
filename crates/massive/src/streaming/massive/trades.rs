@@ -11,12 +11,13 @@ use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::trades::TradeTick;
 
-use super::{AssetClass, AssetClassExt, Decode, run_massive_session};
+use super::{AssetClass, AssetClassExt, BuilderKey, Decode, run_massive_session};
 
 /// Trade-print source for one Massive cluster.
 pub(crate) struct MassiveTradeSource {
     class: AssetClass,
     channel: &'static str,
+    key: BuilderKey,
 }
 
 impl MassiveTradeSource {
@@ -29,7 +30,11 @@ impl MassiveTradeSource {
                 format!("{} publishes no trade prints", class.label()),
             )
         })?;
-        Ok(Self { class, channel })
+        Ok(Self {
+            class,
+            channel,
+            key: BuilderKey::capture(),
+        })
     }
 }
 
@@ -46,16 +51,17 @@ impl StreamSource<TradeTick> for MassiveTradeSource {
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
     ) -> Result<()> {
-        run_massive_session(
-            self.class,
-            &[self.channel],
-            subscriptions,
-            broadcast_tx,
-            command_rx,
-            ready,
-            Decode(|msg| to_tick(msg).into_iter().collect()),
-        )
-        .await
+        self.key
+            .scope(run_massive_session(
+                self.class,
+                &[self.channel],
+                subscriptions,
+                broadcast_tx,
+                command_rx,
+                ready,
+                Decode(|msg| to_tick(msg).into_iter().collect()),
+            ))
+            .await
     }
 }
 

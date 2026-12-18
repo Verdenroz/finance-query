@@ -14,6 +14,7 @@ mod sizing;
 pub(crate) use exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
 pub(crate) use indicators::{compute_htf_map, precompute};
 pub(crate) use margin::within_buying_power;
+pub(crate) use simulate::credit_dividends;
 pub(crate) use sizing::SizingSeries;
 
 use finance_query_types::{Candle, Dividend};
@@ -55,6 +56,15 @@ pub(crate) fn validate_series_order(candles: &[Candle], dividends: &[Dividend]) 
 /// Backtest execution engine.
 ///
 /// Handles indicator pre-computation, position management, and trade execution.
+///
+/// # Bracket exits
+///
+/// Stop-loss, take-profit and trailing-stop levels are checked against each
+/// bar's open, high and low before the strategy runs. A level the bar opens
+/// through fills at the open. Otherwise a touched level fills at the level
+/// itself. When the open lies between a stop and a target and the bar's range
+/// reaches both, OHLC data cannot say which came first, so the stop fills: the
+/// order is stop-loss, then take-profit, then trailing stop.
 pub struct BacktestEngine {
     config: BacktestConfig,
 }
@@ -85,10 +95,12 @@ impl BacktestEngine {
     /// Run a backtest and credit dividend income for any dividends paid while a
     /// position is open.
     ///
-    /// `dividends` should be sorted by timestamp (ascending). The engine credits
-    /// each dividend whose ex-date falls on or before the current candle bar.
+    /// `dividends` should be sorted by timestamp (ascending), each timestamp an
+    /// ex-dividend date. A dividend is credited to the position held through
+    /// the close of the last bar before its ex-date, so an entry filled at the
+    /// ex-date open gets nothing and an exit filled there keeps it.
     /// When [`BacktestConfig::reinvest_dividends`] is `true`, the income is also
-    /// used to notionally purchase additional shares at the ex-date close price.
+    /// used to notionally purchase additional shares at the ex-date bar's open.
     pub fn run_with_dividends<S: Strategy>(
         &self,
         symbol: &str,

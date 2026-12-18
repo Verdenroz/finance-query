@@ -13,7 +13,9 @@ async fn forex_services_shape_fmp_responses_and_map_errors() {
         .mock("GET", "/stable/quote")
         .match_query(Matcher::UrlEncoded("symbol".into(), "EURUSD".into()))
         .with_body(
-            json!([{"symbol": "EURUSD", "price": 1.105, "timestamp": 1705363200}]).to_string(),
+            json!([{"symbol": "EURUSD", "price": 1.105, "change": 0.0025,
+                    "changePercentage": 0.2268, "timestamp": 1705363200}])
+            .to_string(),
         )
         .create_async()
         .await;
@@ -55,11 +57,10 @@ async fn forex_services_shape_fmp_responses_and_map_errors() {
         .unwrap();
     assert_eq!(value["symbol"], "EURUSD");
     assert_eq!(value["price"], 1.105);
-    assert_eq!(
-        value["bid"], 1.105,
-        "FMP has no bid/ask, so bid mirrors price"
-    );
+    assert!(value["bid"].is_null());
     assert!(value["ask"].is_null());
+    assert_eq!(value["change"], 0.0025);
+    assert_eq!(value["changePercent"], 0.2268);
     quote.assert_async().await;
 
     let value = forex::get_news(&cache, &providers, 2).await.unwrap();
