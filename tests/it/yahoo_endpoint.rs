@@ -449,3 +449,31 @@ async fn sparks_for_more_than_twenty_symbols_are_split_into_requests() {
         mock.assert_async().await;
     }
 }
+
+#[tokio::test]
+async fn batch_quotes_are_keyed_by_the_requested_symbol_case() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let _quotes = server
+        .mock("GET", "/v7/finance/quote")
+        .match_query(Matcher::Any)
+        .with_body(BATCH)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let tickers = providers
+        .tickers(["aapl", "Spy", "7203.t"])
+        .build()
+        .await
+        .unwrap();
+
+    let response = tickers.quotes().await.unwrap();
+
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+    assert_eq!(
+        response.quotes.keys().cloned().collect::<Vec<_>>(),
+        ["aapl", "Spy", "7203.t"]
+    );
+    assert_eq!(response.quotes["aapl"].symbol, "AAPL");
+    assert_eq!(tickers.quote::<Raw>("aapl").await.unwrap().symbol, "AAPL");
+}

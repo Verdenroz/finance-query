@@ -249,17 +249,20 @@ impl Tickers {
             })
             .unwrap_or_default();
 
-        let mut parsed_quotes: Vec<(String, Quote)> = Vec::new();
+        let requested: HashMap<String, &str> = self
+            .symbols
+            .iter()
+            .map(|symbol| (symbol.to_ascii_uppercase(), &**symbol))
+            .collect();
 
         for (symbol, summary) in quote_data {
             let logo_url = logo_map.get(&symbol).and_then(|(l, _)| l.clone());
             let company_logo_url = logo_map.get(&symbol).and_then(|(_, c)| c.clone());
             let quote = Quote::from_response(&summary, logo_url, company_logo_url);
-            parsed_quotes.push((symbol, quote));
-        }
-
-        for (symbol, quote) in parsed_quotes {
-            response.quotes.push(symbol, quote);
+            let key = requested
+                .get(&symbol.to_ascii_uppercase())
+                .map_or(symbol, |requested| requested.to_string());
+            response.quotes.push(key, quote);
         }
 
         // Translate before caching so cached quotes are already localized
