@@ -543,7 +543,7 @@ impl Ticker {
     }
 
     /// Get symbols similar to this one.
-    pub async fn recommendations(&self, limit: u32) -> Result<Recommendation> {
+    pub async fn similar_symbols(&self, limit: u32) -> Result<Recommendation> {
         if limit == 0 {
             return Err(FinanceError::invalid_parameter(
                 "limit",
@@ -923,7 +923,8 @@ impl Ticker {
     /// Fetch the aggregated analyst rating consensus (grade distribution plus a
     /// headline label) via the configured [`Capability::FUNDAMENTALS`] provider
     /// (currently FMP only). Distinct from
-    /// [`recommendations`](Self::recommendations), which returns similar symbols.
+    /// [`recommendation_trend`](Self::recommendation_trend), Yahoo's monthly
+    /// buy, hold and sell counts.
     pub async fn rating_consensus(&self) -> Result<crate::models::fundamentals::RatingConsensus> {
         ticker_fetch!(
             self,

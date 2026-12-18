@@ -888,7 +888,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use finance_query::Ticker;
 
     let ticker = Ticker::new("AAPL").await?;
-    let rec = ticker.recommendations(5).await?;
+    let rec = ticker.similar_symbols(5).await?;
 
     println!("Similar stocks to {}:", ticker.symbol());
 
@@ -1856,8 +1856,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let news = ticker.news().await?;
     let news_again = ticker.news().await?; // cached
 
-    let recs = ticker.recommendations(10).await?;
-    let recs_again = ticker.recommendations(10).await?; // cached
+    let recs = ticker.similar_symbols(10).await?;
+    let recs_again = ticker.similar_symbols(10).await?; // cached
 
     println!("news articles: {}", news.len());
     println!("news == news_again: {}", news.len() == news_again.len());
