@@ -4,7 +4,7 @@ use chrono::{DateTime, Datelike};
 
 use crate::error::{BacktestError, Result};
 use crate::result::{BenchmarkMetrics, EquityPoint};
-use finance_query_types::Candle;
+use finance_query_types::{Candle, Dividend};
 
 use super::BacktestEngine;
 
@@ -56,10 +56,13 @@ impl BacktestEngine {
 /// buy-and-hold returns run from the first to the last of those bars, and the
 /// strategy's `equity_curve` returns are paired with benchmark returns over
 /// the same two bars. Errors when the two series share no bar.
+///
+/// Buy-and-hold and benchmark returns are total returns: each series' closes
+/// are grown by the dividends going ex on each bar, reinvested at that close.
 pub(super) fn compute_benchmark_metrics(
     benchmark_symbol: &str,
-    symbol_candles: &[Candle],
-    benchmark_candles: &[Candle],
+    (symbol_candles, symbol_dividends): (&[Candle], &[Dividend]),
+    (benchmark_candles, benchmark_dividends): (&[Candle], &[Dividend]),
     equity_curve: &[EquityPoint],
     risk_free_rate: f64,
     bars_per_year: f64,
@@ -83,13 +86,15 @@ pub(super) fn compute_benchmark_metrics(
             "share no time span with the backtested candles",
         ));
     };
+    let symbol_index = total_return_index(symbol_candles, symbol_dividends);
+    let benchmark_index = total_return_index(benchmark_candles, benchmark_dividends);
     let symbol_closes = last_per_bar(
-        within(symbol_candles, start, end, |c| bar(c.timestamp)),
-        |c| (bar(c.timestamp), c.close),
+        within(&symbol_index, start, end, |p| bar(p.0)),
+        |&(timestamp, value)| (bar(timestamp), value),
     );
     let benchmark_closes = last_per_bar(
-        within(benchmark_candles, start, end, |c| bar(c.timestamp)),
-        |c| (bar(c.timestamp), c.close),
+        within(&benchmark_index, start, end, |p| bar(p.0)),
+        |&(timestamp, value)| (bar(timestamp), value),
     );
     let equity_closes = last_per_bar(
         within(equity_curve, start, end, |p| bar(p.timestamp)),
@@ -130,13 +135,15 @@ pub(super) fn compute_benchmark_metrics(
 
     let beta = compute_beta(&aligned_strategy, &aligned_benchmark);
 
-    // CAPM alpha on the same aligned sample used for beta/IR.
-    let strategy_ann = annualized_return_from_periodic(&aligned_strategy, bars_per_year);
-    let bench_ann = annualized_return_from_periodic(&aligned_benchmark, bars_per_year);
-    // Jensen's Alpha: excess strategy return over what CAPM predicts given beta.
-    // α = R_s - R_f - β(R_b - R_f), all as annual fractions.
-    let alpha =
-        beta.map(|beta| strategy_ann - risk_free_rate - beta * (bench_ann - risk_free_rate));
+    let alpha = beta.map(|beta| {
+        jensens_alpha(
+            &aligned_strategy,
+            &aligned_benchmark,
+            beta,
+            risk_free_rate,
+            bars_per_year,
+        )
+    });
 
     // Information ratio / tracking error: shared with the standalone `risk`
     // module via `finance_query_types::perf_metrics` (see that module's doc comment for why
@@ -161,6 +168,37 @@ pub(super) fn compute_benchmark_metrics(
         information_ratio: ir,
         tracking_error: te,
     })
+}
+
+/// `(timestamp, value)` per candle of an index that starts at the first valid
+/// close and grows each bar by `(close + dividends going ex since the last
+/// valid close) / last valid close`. A bar whose close is not finite and
+/// positive holds the index where it was.
+fn total_return_index(candles: &[Candle], dividends: &[Dividend]) -> Vec<(i64, f64)> {
+    let valid = |close: f64| close.is_finite() && close > 0.0;
+    let mut dividends = dividends.iter().peekable();
+    let mut index = Vec::with_capacity(candles.len());
+    let mut value = candles
+        .iter()
+        .map(|c| c.close)
+        .find(|&close| valid(close))
+        .unwrap_or(0.0);
+    let mut prev_close = None;
+    let mut income = 0.0;
+    for candle in candles {
+        income += std::iter::from_fn(|| dividends.next_if(|d| d.timestamp <= candle.timestamp))
+            .map(|d| d.amount)
+            .sum::<f64>();
+        if valid(candle.close) {
+            if let Some(prev_close) = prev_close {
+                value *= (candle.close + income) / prev_close;
+            }
+            prev_close = Some(candle.close);
+            income = 0.0;
+        }
+        index.push((candle.timestamp, value));
+    }
+    index
 }
 
 /// The run of an ascending `series` whose bars fall in `start..=end`.
@@ -250,29 +288,30 @@ fn span_return(closes: &[(i64, f64)]) -> f64 {
     }
 }
 
-/// Annualised return from periodic returns, as a fraction (0.01 for 1%).
-fn annualized_return_from_periodic(periodic_returns: &[f64], bars_per_year: f64) -> f64 {
-    let years = periodic_returns.len() as f64 / bars_per_year;
-    if years > 0.0 {
-        let growth = periodic_returns
-            .iter()
-            .fold(1.0_f64, |acc, r| acc * (1.0 + *r));
-        if growth <= 0.0 {
-            -1.0
-        } else {
-            growth.powf(1.0 / years) - 1.0
-        }
-    } else {
-        0.0
-    }
+/// Jensen's alpha: the intercept of the regression of per-bar strategy
+/// excess returns on benchmark excess returns, times `bars_per_year`.
+///
+/// `mean(s - rf) - beta * mean(b - rf)` with `rf` the per-bar rate
+/// `(1 + risk_free_rate)^(1 / bars_per_year) - 1`.
+fn jensens_alpha(
+    strategy_returns: &[f64],
+    benchmark_returns: &[f64],
+    beta: f64,
+    risk_free_rate: f64,
+    bars_per_year: f64,
+) -> f64 {
+    let rf = (1.0 + risk_free_rate).powf(1.0 / bars_per_year) - 1.0;
+    let mean_excess =
+        |returns: &[f64]| returns.iter().map(|r| r - rf).sum::<f64>() / returns.len() as f64;
+    (mean_excess(strategy_returns) - beta * mean_excess(benchmark_returns)) * bars_per_year
 }
 
 /// Compute beta of `strategy_returns` relative to `benchmark_returns`.
 ///
 /// Beta = Cov(strategy, benchmark) / Var(benchmark).
 /// Uses sample covariance and variance (divides by n-1) to match the `risk`
-/// module and standard financial convention. Returns 0.0 when benchmark
-/// variance is zero or there are fewer than 2 observations.
+/// module and standard financial convention. `None` when benchmark variance
+/// is zero or there are fewer than 2 observations.
 fn compute_beta(strategy_returns: &[f64], benchmark_returns: &[f64]) -> Option<f64> {
     let n = strategy_returns.len();
     if n < 2 {
@@ -339,6 +378,7 @@ mod tests {
                 &[],
                 "BENCH",
                 &candles,
+                &[],
             )
             .unwrap();
         let result_with_rf = engine_with_rf
@@ -349,6 +389,7 @@ mod tests {
                 &[],
                 "BENCH",
                 &candles,
+                &[],
             )
             .unwrap();
 
@@ -405,6 +446,7 @@ mod tests {
                 &dividends,
                 "BENCH",
                 &candles,
+                &[],
             )
             .unwrap();
 
@@ -415,6 +457,53 @@ mod tests {
         let total_div: f64 = result.trades.iter().map(|t| t.dividend_income).sum();
         // total_dividend_income is non-negative (either credited or not, never negative)
         assert!(total_div >= 0.0);
+    }
+
+    #[test]
+    fn holding_a_dividend_paying_benchmark_matches_it() {
+        use finance_query_types::Dividend;
+
+        let candles = make_candles(&[100.0, 100.0, 102.0, 101.0, 104.0, 103.0, 106.0, 105.0]);
+        let dividends = [
+            Dividend::__new(candles[3].timestamp, 1.0, None),
+            Dividend::__new(candles[6].timestamp, 1.5, None),
+        ];
+        let config = BacktestConfig {
+            reinvest_dividends: true,
+            ..BacktestConfig::zero_cost()
+        };
+
+        let result = BacktestEngine::new(config)
+            .run_with_benchmark(
+                "SPY",
+                &candles,
+                EnterLongHold,
+                &dividends,
+                "SPY",
+                &candles,
+                &dividends,
+            )
+            .unwrap();
+
+        let benchmark = result.benchmark.unwrap();
+        let total = [
+            100.0 / 100.0,
+            102.0 / 100.0,
+            (101.0 + 1.0) / 102.0,
+            104.0 / 101.0,
+            103.0 / 104.0,
+            (106.0 + 1.5) / 103.0,
+            105.0 / 106.0,
+        ]
+        .iter()
+        .product::<f64>()
+            - 1.0;
+        assert!((benchmark.benchmark_return - total).abs() < 1e-12);
+        assert!((benchmark.buy_and_hold_return - total).abs() < 1e-12);
+        assert!((result.metrics.total_return - total).abs() < 1e-12);
+        assert!(benchmark.jensens_alpha.unwrap().abs() < 1e-12);
+        assert!((benchmark.beta.unwrap() - 1.0).abs() < 1e-12);
+        assert!(benchmark.tracking_error.unwrap() < 1e-12);
     }
 
     #[test]
@@ -432,6 +521,7 @@ mod tests {
                 &[],
                 "BENCH",
                 &benchmark_candles,
+                &[],
             )
             .unwrap();
 
@@ -457,6 +547,7 @@ mod tests {
                     &[],
                     "BENCH",
                     &benchmark_candles,
+                    &[],
                 )
                 .unwrap()
                 .benchmark
@@ -493,8 +584,8 @@ mod tests {
 
         let metrics = compute_benchmark_metrics(
             "BENCH",
-            &symbol_candles,
-            &benchmark_candles,
+            (&symbol_candles, &[]),
+            (&benchmark_candles, &[]),
             &equity_curve,
             0.0,
             252.0,
@@ -521,13 +612,36 @@ mod tests {
             .collect();
         compute_benchmark_metrics(
             "BENCH",
-            &candles(symbol),
-            &candles(benchmark),
+            (&candles(symbol), &[]),
+            (&candles(benchmark), &[]),
             &equity_curve,
             0.0,
             252.0,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn a_bar_without_a_valid_close_leaves_the_benchmark_index_running() {
+        let days = weekdays(500);
+        let price = |i: usize| 100.0 + 10.0 * (i as f64 * 0.3).sin() + i as f64 * 0.05;
+        let bars = |close: &dyn Fn(usize) -> f64| -> Vec<(i64, f64)> {
+            days.iter()
+                .enumerate()
+                .map(|(i, &t)| (t, close(i)))
+                .collect()
+        };
+        let symbol = bars(&|i| 2.0 * price(i) - 100.0);
+        let clean = compare(&symbol, &bars(&price));
+        let gapped = compare(&symbol, &bars(&|i| if i == 10 { 0.0 } else { price(i) }));
+
+        assert!((gapped.benchmark_return - (price(499) / price(0) - 1.0)).abs() < 1e-12);
+        assert!((gapped.benchmark_return - clean.benchmark_return).abs() < 1e-12);
+        let (clean_beta, gapped_beta) = (clean.beta.unwrap(), gapped.beta.unwrap());
+        assert!(
+            (gapped_beta - clean_beta).abs() < 0.05,
+            "{gapped_beta} vs {clean_beta}"
+        );
     }
 
     /// Weekdays from Monday 2024-01-01 at 21:00 UTC.
@@ -624,6 +738,7 @@ mod tests {
                 &[],
                 "BENCH",
                 &benchmark_candles,
+                &[],
             )
             .unwrap_err();
 
@@ -636,8 +751,26 @@ mod tests {
     #[test]
     fn test_buy_and_hold_and_annualized_returns_are_fractions() {
         assert!((span_return(&[(1, 100.0), (2, 110.0)]) - 0.1).abs() < 1e-12);
-        assert!((annualized_return_from_periodic(&[0.1], 1.0) - 0.1).abs() < 1e-12);
-        assert_eq!(annualized_return_from_periodic(&[-1.0], 1.0), -1.0);
+    }
+
+    #[test]
+    fn a_levered_benchmark_has_no_alpha() {
+        let path = |leverage: f64| {
+            let returns = (0..250).map(|i| if i % 2 == 0 { 0.01 } else { -0.01 });
+            std::iter::once(100.0)
+                .chain(returns.scan(100.0, move |close, r| {
+                    *close *= 1.0 + leverage * r;
+                    Some(*close)
+                }))
+                .collect::<Vec<f64>>()
+        };
+        let days = weekdays(251);
+        let symbol: Vec<(i64, f64)> = days.iter().copied().zip(path(2.0)).collect();
+        let benchmark: Vec<(i64, f64)> = days.iter().copied().zip(path(1.0)).collect();
+
+        let metrics = compare(&symbol, &benchmark);
+        assert!((metrics.beta.unwrap() - 2.0).abs() < 1e-9);
+        assert!(metrics.jensens_alpha.unwrap().abs() < 1e-12);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Corporate action endpoints: dividends, splits, IPOs, ticker events.
 
+use chrono::{NaiveDate, NaiveTime};
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -7,6 +8,7 @@ use finance_query_base::init;
 use finance_query_base::models::chart::events::{self, ChartEvents};
 
 use super::super::build_client;
+use super::super::chart::exchange_today;
 use super::super::models::PaginatedResponseDTO;
 
 /// Dividend event.
@@ -76,19 +78,18 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
     Ok(chart_events(
         dividends.results.unwrap_or_default(),
         splits.results.unwrap_or_default(),
+        exchange_today(),
     ))
 }
 
 /// Dividends are keyed by ex-dividend date, the date the price adjusts on.
-fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>) -> ChartEvents {
-    let dividends = dividends
-        .into_iter()
-        .filter_map(|d| {
-            let date = parse_date(&d.ex_dividend_date)?;
-            Some(events::Dividend::__new(date, d.cash_amount?, None))
-        })
-        .collect();
-    let splits = splits
+/// `cash_amount` is the amount paid on that date, so it is divided by every
+/// later split executed by `today` to match aggregates, which are
+/// split-adjusted by default and do not reflect an announced split until it
+/// executes.
+fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>, today: NaiveDate) -> ChartEvents {
+    let today = today.and_time(NaiveTime::MIN).and_utc().timestamp();
+    let splits: Vec<events::Split> = splits
         .into_iter()
         .filter_map(|s| {
             let date = parse_date(&s.execution_date)?;
@@ -103,12 +104,33 @@ fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>) -> ChartEvents {
             }))
         })
         .collect();
+    let dividends = dividends
+        .into_iter()
+        .filter_map(|d| {
+            let date = parse_date(&d.ex_dividend_date)?;
+            let later_splits: f64 = splits
+                .iter()
+                .filter(|s| s.timestamp > date && s.timestamp <= today)
+                .map(|s| s.numerator / s.denominator)
+                .product();
+            Some(events::Dividend::__new(
+                date,
+                d.cash_amount? / later_splits,
+                None,
+            ))
+        })
+        .collect();
     ChartEvents::from_parts(dividends, splits, Vec::new())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const AFTER_THE_EVENTS: NaiveDate = match NaiveDate::from_ymd_opt(2025, 1, 1) {
+        Some(date) => date,
+        None => panic!("invalid date"),
+    };
 
     #[test]
     fn parse_date_rejects_missing_and_garbage() {
@@ -134,10 +156,45 @@ mod tests {
             { "ticker": "AAPL", "cash_amount": 0.24, "pay_date": "2024-08-15" }
         ]))
         .unwrap();
-        let dividends = chart_events(dividends, Vec::new()).to_dividends();
+        let dividends = chart_events(dividends, Vec::new(), AFTER_THE_EVENTS).to_dividends();
         let ex_date = parse_date(&Some("2024-11-08".to_string())).unwrap();
         assert_eq!(dividends.len(), 1);
         assert_eq!(dividends[0].timestamp, ex_date);
+    }
+
+    #[test]
+    fn dividends_are_restated_on_the_split_adjusted_basis_of_the_bars() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "cash_amount": 0.82, "ex_dividend_date": "2020-08-07" },
+            { "ticker": "AAPL", "cash_amount": 0.205, "ex_dividend_date": "2020-11-06" }
+        ]))
+        .unwrap();
+        let splits: Vec<Split> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "execution_date": "2020-08-31", "split_from": 1.0, "split_to": 4.0 }
+        ]))
+        .unwrap();
+
+        let dividends = chart_events(dividends, splits, AFTER_THE_EVENTS).to_dividends();
+
+        assert_eq!(dividends[0].amount, 0.205);
+        assert_eq!(dividends[1].amount, 0.205);
+    }
+
+    #[test]
+    fn a_split_still_to_come_leaves_dividends_on_the_basis_of_the_bars() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "cash_amount": 0.82, "ex_dividend_date": "2020-08-07" }
+        ]))
+        .unwrap();
+        let splits: Vec<Split> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "execution_date": "2020-08-31", "split_from": 1.0, "split_to": 4.0 }
+        ]))
+        .unwrap();
+        let announced = NaiveDate::from_ymd_opt(2020, 8, 20).unwrap();
+
+        let dividends = chart_events(dividends, splits, announced).to_dividends();
+
+        assert_eq!(dividends[0].amount, 0.82);
     }
 
     #[test]
@@ -151,7 +208,7 @@ mod tests {
             { "ticker": "AAPL", "execution_date": "2014-06-09", "split_from": 1.0 }
         ]))
         .unwrap();
-        let events = chart_events(dividends, splits);
+        let events = chart_events(dividends, splits, AFTER_THE_EVENTS);
         assert!(events.to_dividends().is_empty());
         let splits = events.to_splits();
         assert_eq!(splits.len(), 1);

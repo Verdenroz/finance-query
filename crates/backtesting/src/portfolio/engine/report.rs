@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use indexmap::IndexMap;
 
+use crate::config::BacktestConfig;
 use crate::position::Trade;
 use crate::result::{BacktestResult, EquityPoint, PerformanceMetrics};
 use crate::strategy::Strategy;
@@ -105,7 +106,7 @@ pub(super) fn build_portfolio_result<S: Strategy>(
                 state.signals.len(),
                 exec_count,
                 config.base.risk_free_rate,
-                config.base.bars_per_year,
+                state.bars_per_year,
             );
 
             let start_ts = state.candles.first().map(|c| c.timestamp).unwrap_or(0);
@@ -114,7 +115,10 @@ pub(super) fn build_portfolio_result<S: Strategy>(
             let result = BacktestResult {
                 symbol: sym.clone(),
                 strategy_name: state.strategy_name.clone(),
-                config: config.base.clone(),
+                config: BacktestConfig {
+                    bars_per_year: state.bars_per_year,
+                    ..config.base.clone()
+                },
                 start_timestamp: start_ts,
                 end_timestamp: end_ts,
                 initial_capital: state.sym_initial_capital,
@@ -136,10 +140,7 @@ pub(super) fn build_portfolio_result<S: Strategy>(
     // ── Aggregate portfolio metrics ────────────────────────────────────────
     let mut by_symbol: Vec<&BacktestResult> = symbol_results.values().collect();
     by_symbol.sort_by(|a, b| a.symbol.cmp(&b.symbol));
-    let all_trades: Vec<Trade> = by_symbol
-        .iter()
-        .flat_map(|r| r.trades.iter().cloned())
-        .collect();
+    let all_trades = chronological_trades(&by_symbol);
 
     let total_signals: usize = symbol_results.values().map(|r| r.signals.len()).sum();
     let executed_signals: usize = symbol_results
@@ -166,5 +167,72 @@ pub(super) fn build_portfolio_result<S: Strategy>(
         initial_capital,
         final_equity,
         allocation_history,
+    }
+}
+
+/// Every symbol's trades ordered by exit, then entry, then symbol, so streaks
+/// and idle gaps run across symbols in time order.
+fn chronological_trades(by_symbol: &[&BacktestResult]) -> Vec<Trade> {
+    let mut trades: Vec<Trade> = by_symbol
+        .iter()
+        .flat_map(|r| r.trades.iter().cloned())
+        .collect();
+    trades.sort_by_key(|t| (t.exit_timestamp, t.entry_timestamp));
+    trades
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::result::fixtures::{equity_point, make_result, make_trade_timed};
+
+    fn result_with(symbol: &str, trades: Vec<Trade>) -> BacktestResult {
+        BacktestResult {
+            symbol: symbol.to_string(),
+            ..make_result(trades, Vec::new())
+        }
+    }
+
+    #[test]
+    fn streaks_and_idle_time_follow_exit_order_across_symbols() {
+        let aapl = result_with(
+            "AAPL",
+            vec![
+                make_trade_timed(10.0, 0.01, 0, 10),
+                make_trade_timed(10.0, 0.01, 30, 40),
+            ],
+        );
+        let msft = result_with(
+            "MSFT",
+            vec![
+                make_trade_timed(10.0, 0.01, 5, 20),
+                make_trade_timed(-10.0, -0.01, 25, 30),
+                make_trade_timed(-10.0, -0.01, 45, 50),
+            ],
+        );
+        let trades = chronological_trades(&[&aapl, &msft]);
+        let equity = [
+            equity_point(0, 10_000.0, 0.0),
+            equity_point(50, 10_000.0, 0.0),
+        ];
+        let m = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 5, 5, 0.0, 252.0);
+
+        assert_eq!((m.max_consecutive_wins, m.max_consecutive_losses), (2, 1));
+        assert_eq!(m.max_idle_secs, 5);
+    }
+
+    #[test]
+    fn a_position_open_in_another_symbol_is_not_idle() {
+        let a = result_with("A", vec![make_trade_timed(10.0, 0.01, 0, 10)]);
+        let b = result_with("B", vec![make_trade_timed(10.0, 0.01, 50, 60)]);
+        let c = result_with("C", vec![make_trade_timed(10.0, 0.01, 5, 100)]);
+        let trades = chronological_trades(&[&a, &b, &c]);
+        let equity = [
+            equity_point(0, 10_000.0, 0.0),
+            equity_point(100, 10_030.0, 0.0),
+        ];
+        let m = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 3, 3, 0.0, 252.0);
+
+        assert_eq!(m.max_idle_secs, 0);
     }
 }

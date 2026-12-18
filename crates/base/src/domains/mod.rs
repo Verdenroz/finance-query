@@ -453,9 +453,10 @@ macro_rules! fetch_via_with {
 }
 
 /// Fetch chart candles via the `CHART` capability, keyed by `(interval, range)`.
-/// `$sym` is the chart-ready symbol expression for this asset class.
+/// `$sym` is the chart-ready symbol expression for this asset class, and
+/// `$instrument`, when given, the instrument type every chart of it carries.
 macro_rules! fetch_chart_via {
-    ($self:expr, $sym:expr, $interval:expr, $range:expr) => {{
+    ($self:expr, $sym:expr, $interval:expr, $range:expr $(, $instrument:expr)?) => {{
         let __sym: String = $sym;
         let __interval = $interval;
         let __range = $range;
@@ -475,6 +476,7 @@ macro_rules! fetch_chart_via {
                                 .await
                                 .map(|mut chart| {
                                     chart.interval = Some(__interval);
+                                    $(chart.meta.instrument_type = Some($instrument);)?
                                     chart
                                 })
                         }

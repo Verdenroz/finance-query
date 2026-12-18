@@ -18,8 +18,11 @@ pub(super) fn execute_forced_exit<S: Strategy>(
     let Some(pos) = state.position.take() else {
         return false;
     };
-    let exit_price_slipped = config.apply_exit_slippage(fill_price, pos.is_long());
-    let exit_price = config.apply_exit_spread(exit_price_slipped, pos.is_long());
+    let exit_price = config.exit_fill_price(
+        fill_price,
+        pos.is_long(),
+        exit_signal.order_type.limit_price(),
+    );
     let exit_comm = config.calculate_commission(pos.quantity, exit_price);
     let exit_tax = config.calculate_transaction_tax(exit_price * pos.quantity, !pos.is_long());
     let exit_reason = exit_signal.reason.clone();

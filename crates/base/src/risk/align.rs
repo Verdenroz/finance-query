@@ -4,28 +4,33 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Datelike};
 
-use super::{
-    RiskSummary, TradingCalendar, close_returns, compute_risk_summary_with_periods, is_valid_close,
-    periods_per_year,
-};
+use super::{RiskSummary, close_returns, compute_risk_summary_with_periods, is_valid_close};
 use crate::Interval;
 use crate::models::chart::Candle;
 
 /// [`RiskSummary::from_candles`] with the UTC offset in seconds of each
-/// series' exchange, so daily and coarser bars match on the exchange-local date.
+/// series' exchange, so daily and coarser bars match on the exchange-local date,
+/// and each series' periods per year. The asset's own ratios annualise by
+/// `periods_per_year`; the paired benchmark metrics by the smaller of the two,
+/// since the pairs exist only on bars both series trade.
 pub fn from_candles_with_offsets(
     candles: &[Candle],
     utc_offset: i64,
-    benchmark: Option<(&[Candle], i64)>,
+    benchmark: Option<(&[Candle], i64, f64)>,
     interval: Interval,
+    periods_per_year: f64,
 ) -> RiskSummary {
-    let aligned = benchmark.map(|(bench, bench_offset)| {
-        aligned_returns((candles, utc_offset), (bench, bench_offset), interval)
+    let aligned = benchmark.map(|(bench, bench_offset, bench_periods)| {
+        let (asset, bench) =
+            aligned_returns((candles, utc_offset), (bench, bench_offset), interval);
+        (asset, bench, periods_per_year.min(bench_periods))
     });
     compute_risk_summary_with_periods(
         candles,
-        aligned.as_ref().map(|(a, b)| (a.as_slice(), b.as_slice())),
-        periods_per_year(interval, TradingCalendar::Exchange),
+        aligned
+            .as_ref()
+            .map(|(a, b, paired)| (a.as_slice(), b.as_slice(), *paired)),
+        periods_per_year,
     )
 }
 

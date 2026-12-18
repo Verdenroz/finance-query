@@ -125,24 +125,30 @@ pub(super) fn calculate_omega_ratio(returns: &[f64]) -> Option<f64> {
     finance_query_types::perf_metrics::omega_ratio(returns)
 }
 
-/// Tail Ratio: `abs(p95) / abs(p5)` of trade returns.
+/// Tail Ratio: `abs(p95) / abs(p5)` of trade returns, each percentile
+/// linearly interpolated between the closest ranks.
 ///
 /// `None` for fewer than 2 trades, or when `p5 == 0`.
 pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
-    let n = returns.len();
-    if n < 2 {
+    if returns.len() < 2 {
         return None;
     }
     let mut sorted = returns.to_vec();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    sorted.sort_by(f64::total_cmp);
 
-    let p5_idx = ((0.05 * n as f64).floor() as usize).min(n - 1);
-    let p95_idx = ((0.95 * n as f64).floor() as usize).min(n - 1);
-
-    let p5 = sorted[p5_idx].abs();
-    let p95 = sorted[p95_idx].abs();
+    let p5 = interpolated_percentile(&sorted, 0.05).abs();
+    let p95 = interpolated_percentile(&sorted, 0.95).abs();
 
     (p5 > 0.0).then(|| p95 / p5)
+}
+
+/// The `p` quantile of a non-empty ascending slice, interpolated linearly at
+/// rank `p * (n - 1)`.
+fn interpolated_percentile(sorted: &[f64], p: f64) -> f64 {
+    let rank = p * (sorted.len() - 1) as f64;
+    let below = rank.floor() as usize;
+    let above = (below + 1).min(sorted.len() - 1);
+    sorted[below] + (rank - below as f64) * (sorted[above] - sorted[below])
 }
 
 /// Ulcer Index: `sqrt(mean(drawdown²))` across all equity curve points,
@@ -182,27 +188,50 @@ pub(super) fn calculate_consecutive(trades: &[Trade]) -> (usize, usize) {
     (max_wins, max_losses)
 }
 
-/// Calculate maximum drawdown duration in bars
-pub(super) fn calculate_max_drawdown_bars(equity_curve: &[EquityPoint]) -> usize {
-    if equity_curve.is_empty() {
-        return 0;
-    }
+/// Worst drawdowns of an equity curve.
+pub(super) struct Drawdowns {
+    /// Largest recorded drawdown fraction.
+    pub(super) fraction: f64,
+    /// Largest fall from a running peak to a later equity, in currency, with
+    /// `initial_capital` as the first peak.
+    pub(super) amount: f64,
+    /// Longest run of bars below the running peak, measured from the first
+    /// point's equity.
+    pub(super) bars: usize,
+}
 
-    let mut max_duration = 0;
-    let mut current_duration = 0;
-    let mut peak = equity_curve[0].equity;
-
+/// [`Drawdowns`] in one pass over `equity_curve`.
+pub(super) fn calculate_drawdowns(equity_curve: &[EquityPoint], initial_capital: f64) -> Drawdowns {
+    let mut drawdowns = Drawdowns {
+        fraction: 0.0,
+        amount: 0.0,
+        bars: 0,
+    };
+    let Some(first) = equity_curve.first() else {
+        return drawdowns;
+    };
+    let mut currency_peak = initial_capital;
+    let mut peak = first.equity;
+    let mut run = 0;
     for point in equity_curve {
+        if point.drawdown > drawdowns.fraction {
+            drawdowns.fraction = point.drawdown;
+        }
+        if point.equity > currency_peak {
+            currency_peak = point.equity;
+        } else if currency_peak - point.equity > drawdowns.amount {
+            drawdowns.amount = currency_peak - point.equity;
+        }
         if point.equity >= peak {
             peak = point.equity;
-            max_duration = max_duration.max(current_duration);
-            current_duration = 0;
+            drawdowns.bars = drawdowns.bars.max(run);
+            run = 0;
         } else {
-            current_duration += 1;
+            run += 1;
         }
     }
-
-    max_duration.max(current_duration)
+    drawdowns.bars = drawdowns.bars.max(run);
+    drawdowns
 }
 
 const SECONDS_PER_YEAR: f64 = 365.25 * 24.0 * 3600.0;
@@ -261,16 +290,19 @@ pub(super) fn mean_excess_return(
 /// Calculate Sharpe and Sortino ratios in a single pass over excess returns.
 ///
 /// Computes the shared `excess` vec and `mean` once, then derives both ratios.
-/// Uses sample standard deviation (n-1) and annualises by `sqrt(bars_per_year)`.
+/// Sharpe uses the sample standard deviation (n-1); Sortino's downside
+/// deviation is `sqrt(sum(min(excess, 0)^2) / n)`. Both annualise by
+/// `sqrt(bars_per_year)`.
 /// Each ratio is `None` when it has no finite value: fewer than two returns or
-/// a zero deviation.
+/// a zero deviation. Volatility is the same deviation annualised, `None` with
+/// fewer than two returns.
 pub(super) fn calculate_risk_ratios(
     returns: &[f64],
     annual_risk_free_rate: f64,
     bars_per_year: f64,
-) -> (Option<f64>, Option<f64>) {
+) -> RiskRatios {
     if returns.len() < 2 {
-        return (None, None);
+        return RiskRatios::default();
     }
 
     let periodic_rf = annual_to_periodic_rf(annual_risk_free_rate, bars_per_year);
@@ -290,12 +322,23 @@ pub(super) fn calculate_risk_ratios(
     let std_dev = (var_sum / (n - 1.0)).sqrt();
     let sharpe = (std_dev > 0.0).then(|| (mean / std_dev) * bars_per_year.sqrt());
 
-    // Sortino: downside deviation (only negative excess; denominator is n-1,
-    // per Sortino's original definition and the `risk` module convention)
-    let downside_dev = (downside_sq_sum / (n - 1.0)).sqrt();
+    // Sortino and Price divide the downside sum by every period, not n-1.
+    let downside_dev = (downside_sq_sum / n).sqrt();
     let sortino = (downside_dev > 0.0).then(|| (mean / downside_dev) * bars_per_year.sqrt());
 
-    (sharpe, sortino)
+    RiskRatios {
+        volatility: Some(std_dev * bars_per_year.sqrt()),
+        sharpe,
+        sortino,
+    }
+}
+
+/// Annualised volatility, Sharpe and Sortino over one set of bar returns.
+#[derive(Default)]
+pub(super) struct RiskRatios {
+    pub(super) volatility: Option<f64>,
+    pub(super) sharpe: Option<f64>,
+    pub(super) sortino: Option<f64>,
 }
 
 /// Calculate average duration (in seconds) for winning and losing trades separately.
@@ -357,21 +400,35 @@ pub(super) fn calculate_time_in_market(trades: &[Trade], equity_curve: &[EquityP
     (total_duration_secs as f64 / backtest_secs as f64).min(1.0)
 }
 
-/// Calculate the longest idle period (seconds) between consecutive trades.
+/// Longest stretch (seconds) with no trade open: each entry, in entry order,
+/// against the latest exit of every trade entered before it, so overlapping
+/// positions count as held.
 ///
 /// Returns 0 if there are fewer than 2 trades.
 pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
     if trades.len() < 2 {
         return 0;
     }
+    if !trades.is_sorted_by_key(|t| t.entry_timestamp) {
+        let mut spans: Vec<(i64, i64)> = trades
+            .iter()
+            .map(|t| (t.entry_timestamp, t.exit_timestamp))
+            .collect();
+        spans.sort_unstable();
+        return max_gap(spans.into_iter());
+    }
+    max_gap(trades.iter().map(|t| (t.entry_timestamp, t.exit_timestamp)))
+}
 
-    // Trades are appended in chronological order; compute gaps between
-    // exit of trade N and entry of trade N+1.
-    trades
-        .windows(2)
-        .map(|w| (w[1].entry_timestamp - w[0].exit_timestamp).max(0))
-        .max()
-        .unwrap_or(0)
+fn max_gap(mut spans: impl Iterator<Item = (i64, i64)>) -> i64 {
+    let Some((_, first_exit)) = spans.next() else {
+        return 0;
+    };
+    spans
+        .fold((0, first_exit), |(idle, held_to), (entry, exit)| {
+            (idle.max(entry - held_to), held_to.max(exit))
+        })
+        .0
 }
 
 /// Infer the effective bars-per-year from the calendar span of an equity slice.
@@ -394,21 +451,23 @@ pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f6
     ((equity_slice.len() - 1) as f64 / years).max(1.0)
 }
 
-/// Drop time-scaled ratios when a period slice spans less than half a year.
+/// Shortest period slice whose annualised fields are reported.
+const MIN_ANNUALISED_SLICE_YEARS: f64 = 0.5;
+
+/// Drop time-scaled ratios when a period slice spans less than
+/// [`MIN_ANNUALISED_SLICE_YEARS`].
 ///
-/// Geometric annualisation of a sub-half-year return magnifies the result
-/// by raising `growth` to a power > 2, making `annualized_return`,
-/// `calmar_ratio`, and `serenity_ratio` misleadingly large for short slices
-/// (e.g. partial first/last years, individual monthly buckets), so they are
-/// `None` for such a slice.
+/// Annualising a short slice raises `growth` to a power above 2, so
+/// `annualized_return`, `calmar_ratio`, and `martin_ratio` are `None` for
+/// partial first and last years and for monthly buckets.
 pub(super) fn partial_period_adjust(
     mut metrics: PerformanceMetrics,
     slice: &[EquityPoint],
 ) -> PerformanceMetrics {
-    if years_spanned(slice) < 0.5 {
+    if years_spanned(slice) < MIN_ANNUALISED_SLICE_YEARS {
         metrics.annualized_return = None;
         metrics.calmar_ratio = None;
-        metrics.serenity_ratio = None;
+        metrics.martin_ratio = None;
     }
     metrics
 }
@@ -480,7 +539,7 @@ mod tests {
             },
         ];
 
-        let duration = calculate_max_drawdown_bars(&equity);
+        let duration = calculate_drawdowns(&equity, 100.0).bars;
         assert_eq!(duration, 3); // 3 bars in drawdown (indices 1, 2, 3) before recovery at index 4
     }
 
@@ -493,13 +552,22 @@ mod tests {
         //   std_dev = sqrt(0.001/3) ≈ 0.018257
         //   Sharpe = (0.0 / 0.018257) * sqrt(252) = 0.0
         let returns = vec![0.01, -0.01, 0.02, -0.02];
-        let sharpe = calculate_risk_ratios(&returns, 0.0, 252.0).0.unwrap();
+        let sharpe = calculate_risk_ratios(&returns, 0.0, 252.0).sharpe.unwrap();
         // Mean is exactly 0 so Sharpe must be 0 regardless of std_dev
         assert!(
             (sharpe).abs() < 1e-10,
             "Sharpe of zero-mean returns should be 0, got {}",
             sharpe
         );
+    }
+
+    #[test]
+    fn sortino_downside_deviation_divides_by_every_period() {
+        let sortino = calculate_risk_ratios(&[0.02, -0.01, 0.03, -0.02], 0.0, 252.0)
+            .sortino
+            .unwrap();
+        let expected = 0.005 / (0.0005_f64 / 4.0).sqrt() * 252.0_f64.sqrt();
+        assert!((sortino - expected).abs() < 1e-9, "got {sortino}");
     }
 
     #[test]
@@ -571,19 +639,11 @@ mod tests {
         // Fewer than 2 -> undefined
         assert_eq!(calculate_tail_ratio(&[1.0]), None);
 
-        // 20 values: p5 at idx 1, p95 at idx 19
-        // sorted: -10, -5, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 10
-        let mut vals = vec![1.0f64; 16];
-        vals.extend([-10.0, -5.0, 5.0, 10.0]);
-        vals.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        // n=20, p5_idx=floor(0.05*20)=1 -> sorted[1]=-5 -> abs=5
-        //        p95_idx=floor(0.95*20)=19 -> sorted[19]=10 -> abs=10
-        // tail_ratio = 10/5 = 2.0
+        // Ranks 0.95 and 18.05: p5 = -0.10 + 0.95 * 0.05, p95 = 0.05 + 0.05 * 0.15.
+        let mut vals = vec![0.01f64; 16];
+        vals.extend([-0.10, -0.05, 0.05, 0.20]);
         let tr = calculate_tail_ratio(&vals).unwrap();
-        assert!(
-            (tr - 2.0).abs() < 1e-9,
-            "Tail ratio should be 2.0, got {tr}"
-        );
+        assert!((tr - 0.0575 / 0.0525).abs() < 1e-12, "got {tr}");
 
         // p5 = 0 -> unbounded when p95 > 0
         let zeros_with_win = vec![
@@ -653,7 +713,7 @@ mod tests {
         let adjusted = partial_period_adjust(metrics, &slice);
         assert_eq!(adjusted.annualized_return, None);
         assert_eq!(adjusted.calmar_ratio, None);
-        assert_eq!(adjusted.serenity_ratio, None);
+        assert_eq!(adjusted.martin_ratio, None);
     }
 
     #[test]

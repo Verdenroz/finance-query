@@ -5,7 +5,8 @@ use chrono_tz::America::New_York;
 use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
-use finance_query_base::models::chart::{Candle, Chart};
+use finance_query_base::models::chart::{Candle, Chart, ChartMeta};
+use finance_query_base::models::quote::QuoteType;
 use finance_query_base::providers::Operation;
 use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::{Interval, TimeRange};
@@ -94,7 +95,7 @@ const FIRST_AGGREGATE_DATE: NaiveDate = match NaiveDate::from_ymd_opt(2003, 9, 1
 };
 
 /// Today's date on the US exchanges.
-fn exchange_today() -> NaiveDate {
+pub(crate) fn exchange_today() -> NaiveDate {
     chrono::Utc::now().with_timezone(&New_York).date_naive()
 }
 
@@ -139,12 +140,26 @@ fn aggs_to_chart(
     let range = range.filter(|_| aggs.next_url.is_none());
     init!(Chart {
         symbol: symbol.to_string(),
-        meta: Default::default(),
+        meta: init!(ChartMeta {
+            instrument_type: instrument_type(symbol),
+            ..Default::default()
+        }),
         candles: aggs_to_candles(aggs),
         interval: Some(interval),
         range,
         provider_id: Some(Provider::Massive),
     })
+}
+
+/// The instrument type a ticker's market prefix names: `X:` crypto, `C:`
+/// currency pairs, `I:` indices. Unprefixed tickers are stocks or options.
+fn instrument_type(ticker: &str) -> Option<QuoteType> {
+    match ticker.split_once(':')?.0 {
+        "X" => Some(QuoteType::Cryptocurrency),
+        "C" => Some(QuoteType::Currency),
+        "I" => Some(QuoteType::Index),
+        _ => None,
+    }
 }
 
 /// Convert aggregate DTO results into canonical candles.
@@ -368,6 +383,27 @@ mod tests {
         assert_eq!(cut.range, None);
         assert_eq!(cut.interval, Some(Interval::OneMinute));
         assert_eq!(cut.candles.len(), 1);
+    }
+
+    #[test]
+    fn a_chart_annualises_on_the_calendar_of_its_market_prefix() {
+        let bars_per_year = |ticker: &str| {
+            let aggs = serde_json::from_value::<AggregateResponseDTO>(serde_json::json!({
+                "ticker": ticker,
+                "status": "OK",
+                "resultsCount": 0,
+                "results": [],
+            }))
+            .unwrap();
+            aggs_to_chart(ticker, Interval::OneDay, Some(TimeRange::OneMonth), aggs)
+                .meta
+                .bars_per_year(Interval::OneDay)
+        };
+
+        assert_eq!(bars_per_year("X:BTCUSD"), 365.0);
+        assert_eq!(bars_per_year("C:EURUSD"), 260.0);
+        assert_eq!(bars_per_year("I:SPX"), 252.0);
+        assert_eq!(bars_per_year("AAPL"), 252.0);
     }
 
     #[tokio::test]

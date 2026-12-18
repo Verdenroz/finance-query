@@ -33,6 +33,7 @@ use finance_query_types::perf_metrics;
 pub mod providers;
 pub(crate) mod rate_limiter;
 mod scrapers;
+mod trading_calendar;
 mod utils;
 
 pub mod feeds;

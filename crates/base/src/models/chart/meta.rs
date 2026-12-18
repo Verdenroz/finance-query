@@ -105,6 +105,24 @@ pub struct ChartMeta {
     pub provider_id: Option<Provider>,
 }
 
+impl ChartMeta {
+    /// Bars of `interval` in a trading year of this instrument's calendar:
+    /// 365 days of 24 hours for crypto, 260 for currency pairs, else 252 days
+    /// of 6.5 hours. Use it as `BacktestConfig::bars_per_year`.
+    ///
+    /// The calendar comes from [`instrument_type`](Self::instrument_type), and
+    /// an unknown instrument type uses the exchange calendar. Yahoo, Binance,
+    /// Kraken and CoinGecko charts set it, as do Massive charts of `X:`, `C:`
+    /// and `I:` tickers and every chart from a crypto or forex handle. Alpha
+    /// Vantage and FMP serve every symbol from one endpoint and leave it unset.
+    pub fn bars_per_year(&self, interval: Interval) -> f64 {
+        crate::trading_calendar::periods_per_year(
+            interval,
+            crate::trading_calendar::TradingCalendar::of(self.instrument_type),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::ChartMeta;

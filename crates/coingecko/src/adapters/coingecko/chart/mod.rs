@@ -13,7 +13,8 @@ use finance_query_base::init;
 use serde::Deserialize;
 
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::models::chart::{Candle, Chart};
+use finance_query_base::models::chart::{Candle, Chart, ChartMeta};
+use finance_query_base::models::quote::QuoteType;
 use finance_query_base::providers::{Operation, Provider};
 use finance_query_base::support::common::crypto_chart::range_start;
 use finance_query_base::{Interval, TimeRange};
@@ -150,7 +151,10 @@ fn chart(
 ) -> Chart {
     init!(Chart {
         symbol: symbol.to_string(),
-        meta: Default::default(),
+        meta: init!(ChartMeta {
+            instrument_type: Some(QuoteType::Cryptocurrency),
+            ..Default::default()
+        }),
         candles,
         interval: Some(interval),
         range,
@@ -344,6 +348,12 @@ mod tests {
             (2..7).map(|d| 1_796_688_000 + d * DAY).collect::<Vec<_>>()
         );
         assert_eq!(candles[4].close, rows[rows.len() - 1].4);
+    }
+
+    #[test]
+    fn a_chart_annualises_on_the_crypto_calendar() {
+        let chart = chart("bitcoin-usd", Vec::new(), Interval::OneDay, None);
+        assert_eq!(chart.meta.bars_per_year(Interval::OneDay), 365.0);
     }
 
     #[test]

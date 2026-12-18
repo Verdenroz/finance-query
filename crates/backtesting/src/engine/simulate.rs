@@ -88,6 +88,7 @@ impl BacktestEngine {
         // Pending limit / stop orders placed by the strategy.
         // Checked each bar before strategy signal evaluation.
         let mut pending_orders: Vec<PendingOrder> = Vec::new();
+        let mut ruined_at: Option<i64> = None;
 
         // Main simulation loop
         for i in start..candles.len() {
@@ -131,96 +132,56 @@ impl BacktestEngine {
             // Check stop-loss / take-profit / trailing-stop on existing position.
             // The signal carries the intrabar fill price (stop/TP level with gap guard),
             // so we execute on the current bar at that price with no next-bar deferral needed.
-            if let Some(ref pos) = position
-                && let Some(exit_signal) = check_sl_tp(pos, candle, hwm, &self.config)
-            {
-                let fill_price = exit_signal.price;
-                let executed = self.close_position_at(
+            if position.is_some()
+                && self.run_protective_exits(
                     &mut position,
                     &mut cash,
                     &mut trades,
+                    &mut signals,
                     candle,
-                    fill_price,
-                    &exit_signal,
+                    hwm,
+                    margin_enabled,
+                )
+            {
+                Self::resync_equity_point(
+                    &mut equity_curve,
+                    &mut peak_equity,
+                    peak_before_bar,
+                    cash,
                 );
-
-                signals.push(SignalRecord {
-                    timestamp: candle.timestamp,
-                    price: fill_price,
-                    direction: SignalDirection::Exit,
-                    strength: 1.0,
-                    reason: exit_signal.reason.clone(),
-                    executed,
-                    tags: exit_signal.tags.clone(),
-                });
-
-                if executed {
-                    Self::resync_equity_point(
-                        &mut equity_curve,
-                        &mut peak_equity,
-                        peak_before_bar,
-                        cash,
+                hwm = None;
+                extremes = None;
+                if cash <= 0.0 {
+                    self.stop_ruined(
+                        (&mut position, &mut cash, &mut trades, &mut signals),
+                        (&mut equity_curve, &mut peak_equity, peak_before_bar),
+                        &candles[i..],
                     );
-                    hwm = None; // Reset HWM when position is closed
-                    extremes = None;
-                    if let Some(ex_bar) = candles.get(i + 1) {
-                        credit_dividends(
-                            &mut position,
-                            ex_bar,
-                            dividends,
-                            &mut div_idx,
-                            self.config.reinvest_dividends,
-                        );
-                    }
-                    continue; // Skip strategy signal this bar
+                    ruined_at = Some(candle.timestamp);
+                    break;
                 }
+                if let Some(ex_bar) = candles.get(i + 1) {
+                    credit_dividends(
+                        &mut position,
+                        ex_bar,
+                        dividends,
+                        &mut div_idx,
+                        self.config.reinvest_dividends,
+                    );
+                }
+                continue; // Skip strategy signal this bar
             }
 
-            // After the stops: a stop fills intrabar and the maintenance check
-            // reads the close, so a bar that trips both filled the stop first.
-            if margin_enabled
-                && let Some(margin_signal) = self.check_margin_call(position.as_ref(), cash, candle)
-            {
-                let fill_price = margin_signal.price;
-                let executed = self.close_position_at(
-                    &mut position,
-                    &mut cash,
-                    &mut trades,
-                    candle,
-                    fill_price,
-                    &margin_signal,
+            // A bad close marks equity at zero for one bar only; the next valid
+            // close restates it.
+            if equity <= 0.0 && candle.close.is_finite() && candle.close > 0.0 {
+                self.stop_ruined(
+                    (&mut position, &mut cash, &mut trades, &mut signals),
+                    (&mut equity_curve, &mut peak_equity, peak_before_bar),
+                    &candles[i..],
                 );
-
-                signals.push(SignalRecord {
-                    timestamp: candle.timestamp,
-                    price: fill_price,
-                    direction: SignalDirection::Exit,
-                    strength: 1.0,
-                    reason: margin_signal.reason.clone(),
-                    executed,
-                    tags: margin_signal.tags.clone(),
-                });
-
-                if executed {
-                    Self::resync_equity_point(
-                        &mut equity_curve,
-                        &mut peak_equity,
-                        peak_before_bar,
-                        cash,
-                    );
-                    hwm = None;
-                    extremes = None;
-                    if let Some(ex_bar) = candles.get(i + 1) {
-                        credit_dividends(
-                            &mut position,
-                            ex_bar,
-                            dividends,
-                            &mut div_idx,
-                            self.config.reinvest_dividends,
-                        );
-                    }
-                    continue;
-                }
+                ruined_at = Some(candle.timestamp);
+                break;
             }
 
             // Runs after check_sl_tp so the trail level it just used excludes
@@ -565,6 +526,12 @@ impl BacktestEngine {
 
         // Build diagnostics for likely misconfigurations
         let mut diagnostics = Vec::new();
+        if let Some(timestamp) = ruined_at {
+            diagnostics.push(format!(
+                "Equity reached zero at {timestamp}: the open position was closed at that \
+                 bar's close, equity was floored at zero and the run stopped."
+            ));
+        }
         if trades.is_empty() {
             if signals.is_empty() {
                 diagnostics.push(
@@ -614,6 +581,113 @@ impl BacktestEngine {
     }
 
     // ── Simulation helpers ────────────────────────────────────────────────────
+
+    /// Run the bar's stop-loss, take-profit and trailing-stop exits, then its
+    /// margin call: a stop fills intrabar and the maintenance check reads the
+    /// close, so a bar that trips both filled the stop first. Returns whether a
+    /// position closed.
+    #[allow(clippy::too_many_arguments)]
+    #[inline(always)]
+    fn run_protective_exits(
+        &self,
+        position: &mut Option<Position>,
+        cash: &mut f64,
+        trades: &mut Vec<Trade>,
+        signals: &mut Vec<SignalRecord>,
+        candle: &Candle,
+        hwm: Option<f64>,
+        margin_enabled: bool,
+    ) -> bool {
+        let stop = position
+            .as_ref()
+            .and_then(|pos| check_sl_tp(pos, candle, hwm, &self.config));
+        if let Some(signal) = stop
+            && self.execute_exit(position, cash, trades, signals, candle, signal)
+        {
+            return true;
+        }
+        margin_enabled
+            && self
+                .check_margin_call(position.as_ref(), *cash, candle)
+                .is_some_and(|signal| {
+                    self.execute_exit(position, cash, trades, signals, candle, signal)
+                })
+    }
+
+    /// Out of line so the bar loop stays small: only a bar that exits pays the call.
+    #[inline(never)]
+    fn execute_exit(
+        &self,
+        position: &mut Option<Position>,
+        cash: &mut f64,
+        trades: &mut Vec<Trade>,
+        signals: &mut Vec<SignalRecord>,
+        candle: &Candle,
+        exit_signal: Signal,
+    ) -> bool {
+        let fill_price = exit_signal.price;
+        let executed = self.close_position_at(
+            position,
+            cash,
+            trades,
+            candle,
+            fill_price,
+            exit_signal.order_type.limit_price(),
+            &exit_signal,
+        );
+        signals.push(SignalRecord {
+            timestamp: candle.timestamp,
+            price: fill_price,
+            direction: SignalDirection::Exit,
+            strength: 1.0,
+            reason: exit_signal.reason,
+            executed,
+            tags: exit_signal.tags,
+        });
+        executed
+    }
+
+    /// Close any open position at the close of `candles[0]`, the bar equity ran
+    /// out on, floor `cash` at zero (an account cannot lose more than it holds),
+    /// restate the bar's equity point and hold every later bar at zero, so the
+    /// curve keeps one point per bar.
+    #[cold]
+    #[inline(never)]
+    fn stop_ruined(
+        &self,
+        (position, cash, trades, signals): (
+            &mut Option<Position>,
+            &mut f64,
+            &mut Vec<Trade>,
+            &mut Vec<SignalRecord>,
+        ),
+        (equity_curve, peak_equity, peak_before_bar): (&mut Vec<EquityPoint>, &mut f64, f64),
+        candles: &[Candle],
+    ) {
+        let candle = &candles[0];
+        if position.is_some() {
+            let signal =
+                Signal::exit(candle.timestamp, candle.close).with_reason("Equity exhausted");
+            self.close_position_at(position, cash, trades, candle, candle.close, None, &signal);
+            signals.push(SignalRecord {
+                timestamp: candle.timestamp,
+                price: candle.close,
+                direction: SignalDirection::Exit,
+                strength: 1.0,
+                reason: signal.reason,
+                executed: true,
+                tags: signal.tags,
+            });
+        }
+        *cash = cash.max(0.0);
+        Self::resync_equity_point(equity_curve, peak_equity, peak_before_bar, *cash);
+        let drawdown = if *peak_equity > 0.0 { 1.0 } else { 0.0 };
+        equity_curve.extend(candles[1..].iter().map(|c| EquityPoint {
+            timestamp: c.timestamp,
+            equity: 0.0,
+            drawdown,
+        }));
+    }
 
     /// Compute current equity, track peak/drawdown, and append an equity curve point.
     ///

@@ -273,6 +273,32 @@ fn test_short_borrow_accrues_financing_in_portfolio() {
 }
 
 #[test]
+fn a_symbol_borrows_and_annualises_on_its_own_calendar() {
+    let data = vec![SymbolData::new("A", make_candles(&[100.0; 5])).with_bars_per_year(504.0)];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .allow_short(true)
+            .short_borrow_rate(0.252)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .build()
+            .unwrap(),
+    );
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| FirstBarDirectionalEntry {
+            direction: SignalDirection::Short,
+        })
+        .unwrap();
+
+    // 0.252 / 504 = 0.05% per bar on 10,000 notional, accrued on bars 1..=4.
+    let symbol = &result.symbols["A"];
+    assert!((symbol.trades[0].financing_cost - 20.0).abs() < 1e-6);
+    assert_eq!(symbol.config.bars_per_year, 504.0);
+}
+
+#[test]
 fn test_volatility_sizing_shrinks_portfolio_entry() {
     let wild: Vec<f64> = (0..12)
         .map(|i| if i % 2 == 0 { 100.0 } else { 106.0 })

@@ -140,8 +140,15 @@ impl Tickers {
     /// A symbol whose chart fails to fetch is left out of the run and reported
     /// in [`BatchBacktestResponse::errors`].
     ///
-    /// With `config` as `None`, the default base config's `bars_per_year`
-    /// follows `interval`. An explicit config's `bars_per_year` is used as given.
+    /// With `config` as `None`, each symbol's metrics and short borrow fee
+    /// annualise `interval` on its own calendar: 365 days of 24 hours for
+    /// crypto, 260 for currency pairs, else 252 days of 6.5 hours. Portfolio
+    /// metrics and margin interest step through the union of every symbol's
+    /// bars: on one shared calendar they use it, and across calendars they use
+    /// the rate of that union over its calendar span (about 626 a year for
+    /// daily stocks with daily crypto), or the densest calendar over a span
+    /// under four weeks. An explicit config's
+    /// `bars_per_year` is used as given for every symbol.
     ///
     /// `factory` is called once per symbol to produce an independent strategy
     /// instance:
@@ -189,21 +196,27 @@ impl Tickers {
     {
         use crate::backtesting::portfolio::{PortfolioEngine, SymbolData};
 
-        let config = match config {
-            Some(config) => config,
-            None => backtesting::portfolio::PortfolioConfig::new(
-                backtesting::BacktestConfig::builder()
-                    .bars_per_year(interval.bars_per_year())
-                    .build()?,
-            ),
-        };
-        config.validate(self.symbols.len())?;
+        if let Some(config) = &config {
+            config.validate(self.symbols.len())?;
+        }
 
         // Charts and dividends hit disjoint caches and disjoint capabilities
         // (CHART vs CORPORATE), so neither warms the other.
         let (charts, dividends_map) =
             tokio::join!(self.charts(interval, range), self.dividends(range));
         let charts = charts.map_err(backtesting::BacktestError::chart)?;
+        let own_calendars = config.is_none();
+        let config = match config {
+            Some(config) => config,
+            None => backtesting::portfolio::PortfolioConfig::new(
+                backtesting::BacktestConfig::builder()
+                    .bars_per_year(portfolio_bars_per_year(
+                        &charts.charts.values().collect::<Vec<_>>(),
+                        interval,
+                    ))
+                    .build()?,
+            ),
+        };
         let (dividends_map, dividend_error) = match dividends_map {
             Ok(batch) => (batch.dividends, None),
             Err(error) => (Default::default(), Some(error)),
@@ -216,7 +229,13 @@ impl Tickers {
             .filter_map(|sym| {
                 charts.charts.get(sym.as_ref()).map(|chart| {
                     let divs = dividends_map.get(sym.as_ref()).cloned().unwrap_or_default();
-                    SymbolData::new(sym.as_ref(), chart.candles.clone()).with_dividends(divs)
+                    let data =
+                        SymbolData::new(sym.as_ref(), chart.candles.clone()).with_dividends(divs);
+                    if own_calendars {
+                        data.with_bars_per_year(chart.meta.bars_per_year(interval))
+                    } else {
+                        data
+                    }
                 })
             })
             .collect();
@@ -234,6 +253,42 @@ impl Tickers {
             result,
             errors: charts.errors,
         })
+    }
+}
+
+/// Bars a year on the portfolio's timeline, the union of every symbol's bars.
+///
+/// Symbols on one calendar, or whose bars all fall on one symbol's, keep the
+/// densest calendar. Otherwise their bars interleave (sessions opening at
+/// 14:30 UTC between crypto days at midnight), so the rate is measured from the
+/// timeline, falling back to the densest calendar over too short a span.
+#[cfg(feature = "backtesting")]
+fn portfolio_bars_per_year(charts: &[&crate::Chart], interval: Interval) -> f64 {
+    const MIN_SPAN_SECS: i64 = 28 * 86_400;
+    const SECS_PER_YEAR: f64 = 365.25 * 86_400.0;
+
+    let calendars: Vec<f64> = charts
+        .iter()
+        .map(|chart| chart.meta.bars_per_year(interval))
+        .collect();
+    let Some(calendar) = calendars.iter().copied().reduce(f64::max) else {
+        return interval.bars_per_year();
+    };
+    if calendars.iter().all(|&bars| bars == calendar) {
+        return calendar;
+    }
+    let longest = charts.iter().map(|chart| chart.candles.len()).max();
+    let timeline: std::collections::BTreeSet<i64> = charts
+        .iter()
+        .flat_map(|chart| chart.candles.iter().map(|candle| candle.timestamp))
+        .collect();
+    match (timeline.first(), timeline.last()) {
+        (Some(&first), Some(&last))
+            if Some(timeline.len()) > longest && last - first >= MIN_SPAN_SECS =>
+        {
+            (timeline.len() - 1) as f64 / ((last - first) as f64 / SECS_PER_YEAR)
+        }
+        _ => calendar,
     }
 }
 

@@ -180,7 +180,7 @@ pub const GQL_RISK_VALID_FIELDS: &[&str] = &[
     "beta",
     "maxDrawdown",
     "maxDrawdownRecoveryPeriods",
-    "ulcerIndex",
+    "ulcerIndexPercent",
     "informationRatio",
     "trackingError",
 ];

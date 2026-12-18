@@ -10,32 +10,29 @@ pub struct BenchmarkMetrics {
     /// Benchmark symbol (e.g. `"SPY"`)
     pub symbol: String,
 
-    /// Buy-and-hold return of the benchmark over the span both series cover,
-    /// as a fraction (`0.05` means +5%).
+    /// Buy-and-hold total return of the benchmark over the span both series
+    /// cover, as a fraction (`0.05` means +5%): the benchmark's dividends are
+    /// reinvested at the close of each ex-date bar.
     pub benchmark_return: f64,
 
-    /// Buy-and-hold return of the backtested symbol over the span both series
-    /// cover, as a fraction (`0.05` means +5%).
+    /// Buy-and-hold total return of the backtested symbol over the span both
+    /// series cover, as a fraction (`0.05` means +5%), with the dividends the
+    /// run was given reinvested the same way.
     pub buy_and_hold_return: f64,
 
-    /// Jensen's Alpha: annualised strategy excess return over the benchmark (CAPM),
-    /// as a fraction (`0.02` means +2% a year).
+    /// Jensen's Alpha: the strategy's annualised excess return beyond what its
+    /// beta to the benchmark explains (CAPM), as a fraction (`0.02` means +2%
+    /// a year).
     ///
-    /// Computed as `strategy_ann - rf - β × (benchmark_ann - rf)` on the
-    /// timestamp-aligned subset of strategy and benchmark returns.
-    ///
-    /// # Accuracy Caveat
-    ///
-    /// Annualisation uses `aligned_bars / bars_per_year` to estimate elapsed
-    /// years.  If the strategy and benchmark candles have different sampling
-    /// frequencies (e.g., daily strategy vs. weekly benchmark), the aligned
-    /// subset contains far fewer bars than the full backtest period and the
-    /// per-year estimate will be wrong: both `strategy_ann` and `benchmark_ann`
-    /// are inflated by the same factor, but the risk-free rate is always the
-    /// true annual rate, making alpha unreliable.
-    ///
-    /// For accurate alpha, supply benchmark candles with the same interval
-    /// as the strategy candles.
+    /// The intercept of the regression of per-bar strategy excess returns on
+    /// benchmark excess returns, over the same paired returns as `beta`:
+    /// `(mean(s - rf) - beta * mean(b - rf)) * bars_per_year`, with `rf` the
+    /// per-bar rate `(1 + risk_free_rate)^(1 / bars_per_year) - 1`. A strategy
+    /// that holds the benchmark at 2x leverage has an alpha of 0 when
+    /// `risk_free_rate` is 0. `bars_per_year` here is the config's
+    /// `benchmark_bars_per_year`, else its `bars_per_year`, and assumes the
+    /// paired returns are one bar of the run apart, so pair a benchmark of the
+    /// same interval.
     ///
     /// `None` when `beta` is `None`.
     pub jensens_alpha: Option<f64>,
@@ -48,12 +45,18 @@ pub struct BenchmarkMetrics {
 
     /// Information ratio: excess return per unit of tracking error (annualised).
     ///
+    /// Annualised like `tracking_error`.
+    ///
     /// `None` when fewer than 2 bars align with the benchmark or tracking error
     /// is zero.
     pub information_ratio: Option<f64>,
 
     /// Tracking error: annualised standard deviation of (strategy − benchmark)
     /// periodic returns, as a fraction. The denominator of `information_ratio`.
+    ///
+    /// Annualised by the config's `benchmark_bars_per_year`, else its
+    /// `bars_per_year`: the paired returns exist only on bars both series
+    /// trade, so their calendar is the sparser of the two.
     ///
     /// `None` when fewer than 2 bars align with the benchmark.
     pub tracking_error: Option<f64>,

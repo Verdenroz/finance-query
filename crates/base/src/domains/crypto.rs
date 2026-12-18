@@ -92,7 +92,13 @@ impl CryptoCoin {
         range: TimeRange,
     ) -> Result<Chart> {
         let symbol = chart_symbol(self.id(), vs_currency);
-        fetch_chart_via!(self, symbol, interval, range)
+        fetch_chart_via!(
+            self,
+            symbol,
+            interval,
+            range,
+            crate::models::quote::QuoteType::Cryptocurrency
+        )
     }
 
     /// Fetch historical candles over `range` at a sensible default interval
@@ -164,6 +170,19 @@ fn chart_symbol(id: &str, vs_currency: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_chart_annualises_on_the_crypto_calendar_whoever_serves_it() {
+        use crate::providers::mock::{CountingProvider, provider_set};
+
+        let coin = CryptoCoin::with_providers("btc".into(), provider_set(CountingProvider::new()));
+        let chart = coin
+            .chart("usd", Interval::OneDay, TimeRange::OneMonth)
+            .await
+            .unwrap();
+
+        assert_eq!(chart.meta.bars_per_year(Interval::OneDay), 365.0);
+    }
 
     #[test]
     fn chart_symbol_uppercases_ticker_and_vs() {
