@@ -413,7 +413,7 @@ fn test_empty_symbol_data_fails() {
 fn test_short_dividend_is_liability() {
     let prices = vec![100.0, 100.0, 100.0];
     let candles = make_candles(&prices);
-    let dividends = vec![Dividend::__new(candles[1].timestamp, 1.0, None)];
+    let dividends = vec![Dividend::__new(candles[2].timestamp, 1.0, None)];
     let symbol_data = vec![SymbolData::new("DIVS", candles).with_dividends(dividends)];
 
     let config = PortfolioConfig::new(
@@ -590,4 +590,213 @@ fn entry_costing_more_than_buying_power_is_rejected() {
 
     assert!(result.symbols["X"].signals.iter().all(|s| !s.executed));
     assert!(result.symbols["X"].trades.is_empty());
+}
+
+#[test]
+fn equity_point_for_a_signal_bar_excludes_the_next_open_fill() {
+    const CAPITAL: f64 = 10_000.0;
+    const FILL_OPEN: f64 = 110.0;
+    const CLOSES: [f64; 3] = [100.0, 120.0, 120.0];
+    let candles: Vec<Candle> = [
+        (100.0, CLOSES[0]),
+        (FILL_OPEN, CLOSES[1]),
+        (120.0, CLOSES[2]),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, &(open, close))| {
+        Candle::__new(
+            i as i64 * 86400,
+            open,
+            125.0,
+            95.0,
+            close,
+            1_000.0,
+            None,
+            None,
+        )
+    })
+    .collect();
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(CAPITAL)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .close_at_end(false)
+            .build()
+            .unwrap(),
+    );
+
+    let result = PortfolioEngine::new(config)
+        .run(&[SymbolData::new("X", candles)], |_| TimedLongStrategy {
+            entry_idx: 0,
+            exit_idx: usize::MAX,
+        })
+        .unwrap();
+
+    let quantity = CAPITAL / FILL_OPEN;
+    let curve: Vec<f64> = result
+        .portfolio_equity_curve
+        .iter()
+        .map(|p| p.equity)
+        .collect();
+    assert_eq!(curve[0], CAPITAL);
+    assert!((curve[1] - quantity * CLOSES[1]).abs() < 1e-9, "{curve:?}");
+    assert_eq!(result.symbols["X"].equity_curve[0].equity, CAPITAL);
+    assert!(result.allocation_history[0].positions.is_empty());
+}
+
+#[test]
+fn a_portfolio_position_opened_at_the_ex_date_open_gets_no_dividend() {
+    let candles = make_candles(&[100.0; 4]);
+    let dividends = vec![Dividend::__new(candles[1].timestamp, 1.0, None)];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .build()
+            .unwrap(),
+    );
+    let result = PortfolioEngine::new(config)
+        .run(
+            &[SymbolData::new("X", candles).with_dividends(dividends)],
+            |_| FirstBarLongElseHold { enabled: true },
+        )
+        .unwrap();
+
+    assert_eq!(result.symbols["X"].trades[0].dividend_income, 0.0);
+    assert_eq!(result.final_equity, 10_000.0);
+}
+
+#[derive(Clone)]
+struct FirstBarBuyLimit;
+
+impl Strategy for FirstBarBuyLimit {
+    fn name(&self) -> &str {
+        "First Bar Buy Limit"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 {
+            Signal::buy_limit(ctx.timestamp(), ctx.close(), 95.0)
+        } else {
+            Signal::hold()
+        })
+    }
+}
+
+#[test]
+fn a_limit_entry_in_a_portfolio_run_is_an_error() {
+    let err = PortfolioEngine::new(PortfolioConfig::default())
+        .run(&[SymbolData::new("X", make_candles(&[100.0; 4]))], |_| {
+            FirstBarBuyLimit
+        })
+        .unwrap_err();
+
+    assert!(
+        matches!(&err, BacktestError::InvalidParameter { param, .. } if param == "order_type"),
+        "{err}"
+    );
+}
+
+#[test]
+fn symbol_order_does_not_change_any_result_bit() {
+    let data: Vec<SymbolData> = (0..6)
+        .map(|k| {
+            let prices: Vec<f64> = (0..12)
+                .map(|i| 10.0 + k as f64 * 1.37 + (i as f64 * 0.7 + k as f64).sin() * 0.91)
+                .collect();
+            SymbolData::new(format!("S{k}"), make_candles(&prices))
+        })
+        .collect();
+    let mut reversed = data.clone();
+    reversed.reverse();
+    let config =
+        PortfolioConfig::new(BacktestConfig::default()).rebalance(RebalanceMode::EqualWeight);
+    let run = |data: &[SymbolData]| {
+        PortfolioEngine::new(config.clone())
+            .run(data, |_| TimedLongStrategy {
+                entry_idx: 1,
+                exit_idx: 8,
+            })
+            .unwrap()
+    };
+    let bits = |result: &PortfolioResult| {
+        let curve: Vec<u64> = result
+            .portfolio_equity_curve
+            .iter()
+            .map(|p| p.equity.to_bits())
+            .collect();
+        let metrics = serde_json::to_string(&result.portfolio_metrics).unwrap();
+        (result.final_equity.to_bits(), curve, metrics)
+    };
+
+    let forward = run(&data);
+    for _ in 0..8 {
+        assert_eq!(bits(&forward), bits(&run(&reversed)));
+    }
+}
+
+fn invalid_param(config: PortfolioConfig, data: &[SymbolData]) -> String {
+    match PortfolioEngine::new(config).run(data, |_| SmaCrossover::new(2, 3)) {
+        Err(BacktestError::InvalidParameter { param, .. }) => param,
+        other => panic!("expected an invalid parameter, got {other:?}"),
+    }
+}
+
+#[test]
+fn portfolio_input_errors_are_reported_before_the_run() {
+    let candles = make_candles(&[100.0; 6]);
+    let mut unsorted = candles.clone();
+    unsorted.swap(1, 2);
+    let config = PortfolioConfig::default;
+
+    assert_eq!(
+        invalid_param(
+            config(),
+            &[
+                SymbolData::new("A", candles.clone()),
+                SymbolData::new("A", candles.clone()),
+            ]
+        ),
+        "symbol_data"
+    );
+    assert_eq!(
+        invalid_param(config(), &[SymbolData::new("A", vec![])]),
+        "candles"
+    );
+    assert_eq!(
+        invalid_param(config(), &[SymbolData::new("A", unsorted)]),
+        "candles"
+    );
+    assert_eq!(
+        invalid_param(
+            config().rebalance(RebalanceMode::CustomWeights(HashMap::from([(
+                "B".to_string(),
+                0.5
+            )]))),
+            &[SymbolData::new("A", candles.clone())]
+        ),
+        "rebalance"
+    );
+    assert_eq!(
+        invalid_param(
+            config().max_total_positions(0),
+            &[SymbolData::new("A", candles.clone())]
+        ),
+        "max_total_positions"
+    );
+    let base = BacktestConfig {
+        initial_capital: f64::NAN,
+        ..BacktestConfig::default()
+    };
+    assert_eq!(
+        invalid_param(PortfolioConfig::new(base), &[SymbolData::new("A", candles)]),
+        "initial_capital"
+    );
 }

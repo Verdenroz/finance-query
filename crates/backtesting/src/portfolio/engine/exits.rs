@@ -9,7 +9,7 @@ use super::state::SymbolState;
 
 pub(super) fn execute_forced_exit<S: Strategy>(
     config: &BacktestConfig,
-    state: &mut SymbolState<S>,
+    state: &mut SymbolState<'_, S>,
     cash: &mut f64,
     timestamp: i64,
     fill_price: f64,

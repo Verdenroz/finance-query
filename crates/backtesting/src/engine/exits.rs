@@ -11,24 +11,16 @@ use finance_query_types::Candle;
 ///
 /// Uses `candle.low` / `candle.high` to detect breaches that occur during the
 /// bar, not just at the close.  Returns an exit [`Signal`] whose `price` field
-/// is the computed fill price (stop/TP level with a gap-guard: if the bar opens
-/// through the level the open price is used instead so the fill is never better
-/// than the market).
+/// is the computed fill price: the level itself, or the open when the bar
+/// opens through the level.
 ///
 /// `hwm` is the intrabar high-water mark for longs (`candle.high` is
 /// incorporated each bar) or the low-water mark for shorts.
 ///
-/// # Exit Priority
+/// When several levels trigger on one bar, priority follows the rule
+/// documented on [`BacktestEngine`].
 ///
-/// When multiple exit conditions are satisfied on the same bar, the first
-/// one checked wins: stop-loss → take-profit → trailing stop.
-///
-/// In reality, the intrabar order of events is unknowable from OHLCV data
-/// alone: a bar could open through the take-profit level before touching
-/// the stop-loss, or vice versa.  The fixed priority errs on the side of
-/// pessimism (stop-loss before take-profit) for conservative simulation.
-/// Strategies with both SL and TP set should be aware of this ordering
-/// when both levels are close together relative to typical bar ranges.
+/// [`BacktestEngine`]: super::BacktestEngine
 #[inline]
 pub(crate) fn check_sl_tp(
     position: &Position,
@@ -44,6 +36,24 @@ pub(crate) fn check_sl_tp(
     let trail_rate = position
         .bracket_trailing_stop_rate
         .or(config.trailing_stop_rate);
+
+    let tp_price = tp_rate.map(|tp_rate| {
+        if position.is_long() {
+            position.entry_price * (1.0 + tp_rate)
+        } else {
+            position.entry_price * (1.0 - tp_rate)
+        }
+    });
+    if let Some(tp_price) = tp_price {
+        let opened_through = if position.is_long() {
+            candle.open >= tp_price
+        } else {
+            candle.open <= tp_price
+        };
+        if opened_through {
+            return Some(take_profit_exit(position, candle, candle.open));
+        }
+    }
 
     // Stop-loss: intrabar breach via low (long) or high (short)
     if let Some(sl_rate) = sl_rate {
@@ -76,31 +86,14 @@ pub(crate) fn check_sl_tp(
     }
 
     // Take-profit: intrabar breach via high (long) or low (short)
-    if let Some(tp_rate) = tp_rate {
-        let tp_price = if position.is_long() {
-            position.entry_price * (1.0 + tp_rate)
-        } else {
-            position.entry_price * (1.0 - tp_rate)
-        };
+    if let Some(tp_price) = tp_price {
         let triggered = if position.is_long() {
             candle.high >= tp_price
         } else {
             candle.low <= tp_price
         };
         if triggered {
-            // Gap guard: a gap-up open past TP gives a better fill at the open.
-            let fill_price = if position.is_long() {
-                candle.open.max(tp_price)
-            } else {
-                candle.open.min(tp_price)
-            };
-            let unrealized_return = position.unrealized_return(fill_price);
-            return Some(
-                Signal::exit(candle.timestamp, fill_price).with_reason(format!(
-                    "Take-profit triggered ({:.1}%)",
-                    unrealized_return * 100.0
-                )),
-            );
+            return Some(take_profit_exit(position, candle, tp_price));
         }
     }
 
@@ -142,6 +135,13 @@ pub(crate) fn check_sl_tp(
     }
 
     None
+}
+
+fn take_profit_exit(position: &Position, candle: &Candle, fill_price: f64) -> Signal {
+    Signal::exit(candle.timestamp, fill_price).with_reason(format!(
+        "Take-profit triggered ({:.1}%)",
+        position.unrealized_return(fill_price) * 100.0
+    ))
 }
 
 // ── Shared helpers ─────────────────────────────────────────────────────────────
@@ -210,6 +210,42 @@ mod tests {
     use crate::engine::fixtures::*;
 
     // ── Intrabar stop / take-profit tests ────────────────────────────────────
+
+    fn bracket_exit_price(bar2: finance_query_types::Candle) -> f64 {
+        let candles = vec![
+            make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(1, 100.0, 100.0, 100.0, 100.0),
+            bar2,
+        ];
+        let config = BacktestConfig::builder()
+            .stop_loss_rate(0.05)
+            .take_profit_rate(0.10)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .build()
+            .unwrap();
+        let result = BacktestEngine::new(config)
+            .run("TEST", &candles, EnterLongBar0)
+            .unwrap();
+        result.trades[0].exit_price
+    }
+
+    #[test]
+    fn a_bar_opening_through_the_target_fills_the_target_at_the_open() {
+        const OPEN: f64 = 112.0;
+        let target = 100.0 * (1.0 + 0.10);
+        let stop = 100.0 * (1.0 - 0.05);
+        let bar = make_candle_ohlc(2, OPEN, 115.0, 90.0, 100.0);
+        assert!(OPEN > target && bar.low < stop);
+        assert_eq!(bracket_exit_price(bar), OPEN);
+    }
+
+    #[test]
+    fn a_bar_reaching_both_levels_from_between_them_fills_the_stop() {
+        let stop = 100.0 * (1.0 - 0.05);
+        let bar = make_candle_ohlc(2, 100.0, 115.0, 90.0, 100.0);
+        assert_eq!(bracket_exit_price(bar), stop);
+    }
 
     #[test]
     fn test_intrabar_stop_loss_fills_at_stop_price_not_next_open() {

@@ -109,6 +109,13 @@ impl PortfolioConfig {
             ));
         }
 
+        if self.max_total_positions == Some(0) {
+            return Err(BacktestError::invalid_param(
+                "max_total_positions",
+                "must be at least 1",
+            ));
+        }
+
         if let RebalanceMode::CustomWeights(ref weights) = self.rebalance {
             for (sym, &w) in weights {
                 if !(0.0..=1.0).contains(&w) {
