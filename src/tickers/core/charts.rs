@@ -2,8 +2,10 @@ use super::{BatchChartsResponse, BatchSparksResponse, Tickers};
 use crate::constants::{Interval, TimeRange};
 use crate::error::{FinanceError, Result};
 use crate::models::chart::Chart;
+use crate::models::chart::spark::Spark;
 use crate::providers::Capability;
 use crate::tickers::SymbolError;
+use finance_query_yahoo::adapters::yahoo::quote::spark::MAX_SYMBOLS as SPARK_CHUNK_SYMBOLS;
 use futures::stream::{self, StreamExt};
 use std::sync::Arc;
 
@@ -133,8 +135,10 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Get a specific chart by symbol
+    /// Get a specific chart by symbol; `symbol` matches the handle's symbols
+    /// case-insensitively.
     pub async fn chart(&self, symbol: &str, interval: Interval, range: TimeRange) -> Result<Chart> {
+        let symbol = self.resolve_symbol(symbol);
         {
             let cache = self.chart_cache.read().await;
             let key: Arc<str> = symbol.into();
@@ -224,11 +228,11 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Batch fetch spark data for all symbols in a single request.
+    /// Batch fetch spark data for all symbols, one request per 20 symbols.
     ///
     /// Spark data is optimized for sparkline rendering, returning only close prices.
-    /// Unlike `charts()`, this fetches all symbols in ONE API call, making it
-    /// much more efficient for displaying price trends on dashboards or watchlists.
+    /// Unlike `charts()`, this batches symbols instead of sending one request
+    /// each, so it suits price trends on dashboards or watchlists.
     ///
     /// # Arguments
     ///
@@ -299,11 +303,78 @@ impl Tickers {
             }
         }
 
-        // Dispatch through the provider set under the CHART capability so spark
-        // honors routing like every other chart path (Yahoo is the default).
-        let providers = Arc::clone(&self.providers);
-        let syms: Vec<String> = self.symbols.iter().map(|s| s.to_string()).collect();
-        let spark_result = providers
+        // Collected first: a lazy `map` closure here is not `Send` for the server's resolvers.
+        let mut chunks = Vec::new();
+        for chunk in self.symbols.chunks(SPARK_CHUNK_SYMBOLS) {
+            chunks.push(self.fetch_spark_chunk(chunk, interval, range));
+        }
+        let mut chunks = chunks.into_iter();
+        let mut fetched = Vec::new();
+        let mut unsent = None;
+        if let Some(first) = chunks.next() {
+            let first = first.await;
+            match first.1.as_ref().err().filter(|e| super::halts_batch(e)) {
+                Some(e) => unsent = Some((&self.symbols[first.0.len()..], SymbolError::from(e))),
+                None => fetched.extend(
+                    stream::iter(chunks)
+                        .buffer_unordered(self.max_concurrency)
+                        .collect::<Vec<_>>()
+                        .await,
+                ),
+            }
+            fetched.push(first);
+        }
+
+        let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
+        for (chunk, result) in fetched {
+            match result {
+                Ok(parsed_sparks) => {
+                    if self.cache_mode.enabled() {
+                        let mut cache = self.spark_cache.write().await;
+                        for (symbol, spark) in &parsed_sparks {
+                            let key: Arc<str> = symbol.as_str().into();
+                            self.cache_insert(&mut cache, (key, interval, range), spark.clone());
+                        }
+                    }
+                    for (symbol, spark) in parsed_sparks {
+                        response.sparks.insert(symbol, spark);
+                    }
+                    for symbol in chunk {
+                        if !response.sparks.contains_key(symbol) {
+                            response.errors.insert(
+                                symbol.to_string(),
+                                SymbolError::not_found("Symbol not found in response"),
+                            );
+                        }
+                    }
+                }
+                Err(e) => {
+                    let error = SymbolError::from(&e);
+                    for symbol in chunk {
+                        response.errors.insert(symbol.to_string(), error.clone());
+                    }
+                }
+            }
+        }
+        if let Some((symbols, error)) = unsent {
+            for symbol in symbols {
+                response.errors.insert(symbol.to_string(), error.clone());
+            }
+        }
+
+        Ok(response.in_symbol_order(&self.symbols))
+    }
+
+    /// One spark dispatch for `chunk`, routed under `CHART` like every other chart path.
+    async fn fetch_spark_chunk<'a>(
+        &self,
+        chunk: &'a [Arc<str>],
+        interval: Interval,
+        range: TimeRange,
+    ) -> (&'a [Arc<str>], Result<Vec<(String, Spark)>>) {
+        let syms: Vec<String> = chunk.iter().map(|s| s.to_string()).collect();
+        let result = self
+            .providers
             .fetch(Capability::CHART, |p| {
                 let syms = syms.clone();
                 let p = p.clone();
@@ -316,46 +387,7 @@ impl Tickers {
                 }
             })
             .await;
-
-        let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
-
-        match spark_result {
-            Ok(parsed_sparks) => {
-                // Cache all parsed sparks
-                if self.cache_mode.enabled() {
-                    let mut cache = self.spark_cache.write().await;
-                    for (symbol, spark) in &parsed_sparks {
-                        let key: Arc<str> = symbol.as_str().into();
-                        self.cache_insert(&mut cache, (key, interval, range), spark.clone());
-                    }
-                }
-
-                // Build response
-                for (symbol, spark) in parsed_sparks {
-                    response.sparks.insert(symbol, spark);
-                }
-
-                // Track missing symbols
-                for symbol in &self.symbols {
-                    let symbol_str = &**symbol;
-                    if !response.sparks.contains_key(symbol_str)
-                        && !response.errors.contains_key(symbol_str)
-                    {
-                        response.errors.insert(
-                            symbol.to_string(),
-                            SymbolError::not_found("Symbol not found in response"),
-                        );
-                    }
-                }
-            }
-            Err(e) => {
-                for symbol in &self.symbols {
-                    response.errors.insert(symbol.to_string(), (&e).into());
-                }
-            }
-        }
-
-        Ok(response.in_symbol_order(&self.symbols))
+        (chunk, result)
     }
 }
 

@@ -24,6 +24,9 @@ impl finance_query::ChartProvider for Bars {
         interval: Interval,
         range: TimeRange,
     ) -> finance_query::Result<Chart> {
+        if symbol == "MISSING" {
+            return Err(finance_query::FinanceError::server(502, "no bars"));
+        }
         let candles: Vec<Candle> = (0..60)
             .map(|i| {
                 let p = 100.0 + (i as f64 * 0.7).sin() * 5.0;
@@ -123,18 +126,65 @@ async fn an_hourly_portfolio_backtest_without_config_annualizes_on_hourly_bars()
         .await
         .expect("builds");
 
-    let result = tickers
+    let response = tickers
         .backtest(Interval::OneHour, TimeRange::OneMonth, None, |_| {
             SmaCrossover::new(3, 8)
         })
         .await
         .expect("runs");
 
-    assert!(!result.symbols.is_empty());
-    for symbol in result.symbols.values() {
+    assert!(response.errors.is_empty());
+    assert!(!response.result.symbols.is_empty());
+    for symbol in response.result.symbols.values() {
         assert_eq!(
             symbol.config.bars_per_year,
             Interval::OneHour.bars_per_year()
         );
     }
+}
+
+#[tokio::test]
+async fn a_benchmark_chart_comes_from_the_same_provider_set() {
+    let ticker = providers()
+        .await
+        .ticker("ACME")
+        .build()
+        .await
+        .expect("builds");
+
+    let result = ticker
+        .backtest_with_benchmark(
+            SmaCrossover::new(3, 8),
+            Interval::OneHour,
+            TimeRange::OneMonth,
+            None,
+            "WIDG",
+        )
+        .await
+        .expect("runs");
+
+    assert!(result.benchmark.is_some());
+}
+
+#[tokio::test]
+async fn a_failed_benchmark_fetch_names_the_benchmark() {
+    let ticker = providers()
+        .await
+        .ticker("ACME")
+        .build()
+        .await
+        .expect("builds");
+
+    let err = ticker
+        .backtest_with_benchmark(
+            SmaCrossover::new(3, 8),
+            Interval::OneHour,
+            TimeRange::OneMonth,
+            None,
+            "MISSING",
+        )
+        .await
+        .unwrap_err();
+
+    assert!(err.to_string().contains("MISSING"), "{err}");
 }

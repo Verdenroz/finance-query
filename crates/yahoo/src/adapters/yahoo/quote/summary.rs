@@ -291,29 +291,47 @@ mod tests {
         .unwrap();
         let r = parse_summary(json, "AAPL").unwrap();
 
-        assert!(r.price.is_some());
-        assert!(r.summary_detail.is_some());
-        assert!(r.financial_data.is_some());
-        assert!(r.default_key_statistics.is_some());
-        assert!(r.calendar_events.is_some());
-        assert!(r.earnings.is_some());
-        assert!(r.earnings_trend.is_some());
-        assert!(r.earnings_history.is_some());
-        assert!(r.recommendation_trend.is_some());
-        assert!(r.insider_holders.is_some());
-        assert!(r.insider_transactions.is_some());
-        assert!(r.institution_ownership.is_some());
-        assert!(r.fund_ownership.is_some());
-        assert!(r.major_holders_breakdown.is_some());
-        assert!(r.net_share_purchase_activity.is_some());
-        assert!(r.quote_type.is_some());
-        assert!(r.summary_profile.is_some());
-        assert!(r.sec_filings.is_some());
-        assert!(r.upgrade_downgrade_history.is_some());
-        assert!(r.index_trend.is_some());
-        assert!(r.industry_trend.is_some());
-        assert!(r.sector_trend.is_some());
-        assert!(r.equity_performance.is_some());
+        fn filled<T: Default + serde::Serialize>(name: &str, module: Option<&T>) {
+            let module = module.unwrap_or_else(|| panic!("{name} missing"));
+            assert_ne!(
+                serde_json::to_value(module).unwrap(),
+                serde_json::to_value(T::default()).unwrap(),
+                "{name} parsed to its default"
+            );
+        }
+        filled("price", r.price.as_deref());
+        filled("summaryDetail", r.summary_detail.as_deref());
+        filled("financialData", r.financial_data.as_deref());
+        filled("defaultKeyStatistics", r.default_key_statistics.as_deref());
+        filled("assetProfile", r.asset_profile.as_deref());
+        filled("calendarEvents", r.calendar_events.as_deref());
+        filled("earnings", r.earnings.as_deref());
+        filled("earningsTrend", r.earnings_trend.as_deref());
+        filled("earningsHistory", r.earnings_history.as_deref());
+        filled("recommendationTrend", r.recommendation_trend.as_deref());
+        filled("insiderHolders", r.insider_holders.as_deref());
+        filled("insiderTransactions", r.insider_transactions.as_deref());
+        filled("institutionOwnership", r.institution_ownership.as_deref());
+        filled("fundOwnership", r.fund_ownership.as_deref());
+        filled(
+            "majorHoldersBreakdown",
+            r.major_holders_breakdown.as_deref(),
+        );
+        filled(
+            "netSharePurchaseActivity",
+            r.net_share_purchase_activity.as_deref(),
+        );
+        filled("quoteType", r.quote_type.as_deref());
+        filled("summaryProfile", r.summary_profile.as_deref());
+        filled("secFilings", r.sec_filings.as_deref());
+        filled(
+            "upgradeDowngradeHistory",
+            r.upgrade_downgrade_history.as_deref(),
+        );
+        filled("indexTrend", r.index_trend.as_deref());
+        filled("industryTrend", r.industry_trend.as_deref());
+        filled("sectorTrend", r.sector_trend.as_deref());
+        filled("equityPerformance", r.equity_performance.as_deref());
         let profile = r.asset_profile.unwrap();
         assert!(profile.shareholder_rights_risk.is_some());
     }

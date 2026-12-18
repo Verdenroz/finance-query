@@ -20,11 +20,7 @@ pub struct GqlSearchQuote {
     pub industry_display: Option<String>,
     pub sector: Option<String>,
     pub sector_display: Option<String>,
-    #[serde(rename = "isYahooFinance")]
-    pub is_yahoo_finance: Option<bool>,
-    pub disp_sec_ind_flag: Option<bool>,
     pub logo_url: Option<String>,
-    pub score: Option<f64>,
 }
 
 /// A news article result from `search`.
@@ -137,6 +133,6 @@ pub struct GqlSymbolDetails {
     pub composite_figi: Option<String>,
     pub share_class_figi: Option<String>,
     pub active: Option<bool>,
-    pub delisted_utc: Option<String>,
+    pub delisted_at: Option<i64>,
     pub provider_id: Option<String>,
 }

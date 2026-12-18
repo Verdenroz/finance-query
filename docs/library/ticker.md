@@ -77,6 +77,9 @@ Builder methods:
 - `.cache_forever()`: Cache for the handle's lifetime
 - `.no_cache()`: Disable caching, so every call fetches fresh data
 - `.translate_to(Lang)`: Translate quote and news text fields into `Lang` (`translation` feature; see [Translations](translation.md))
+- `.client(ClientHandle)`: Reuse the Yahoo session of another handle (from `.client_handle()`) instead of opening a new one
+
+`.region()`, `.lang()`, `.region_code()`, `.timeout()` and `.proxy()` configure the session the builder opens. A builder from `providers.ticker()` or one given `.client()` opens none, so `.build()` returns `FinanceError::InvalidParameter` naming the setter. Set them on `ProvidersBuilder`, or on the handle the session came from.
 
 See [Configuration](configuration.md) for details on available regions and settings.
 See [Multi-Provider Architecture](providers/index.md) for provider configuration.
@@ -318,7 +321,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .as_ref()
             .and_then(|v| v.raw)
             .unwrap_or(0.0);
-        println!("  Debt to Equity: {:.2}", dte);
+        println!("  Debt to Equity: {:.2}%", dte);
     }
 
     // Get valuation
@@ -888,7 +891,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use finance_query::Ticker;
 
     let ticker = Ticker::new("AAPL").await?;
-    let rec = ticker.recommendations(5).await?;
+    let rec = ticker.similar_symbols(5).await?;
 
     println!("Similar stocks to {}:", ticker.symbol());
 
@@ -1644,6 +1647,8 @@ Caching is on by default with a 60-second TTL. Fetched data is stored in an `Arc
 
 Use `.cache(Duration)` to change how long a response is reused, `.cache_forever()` to keep it for the handle's lifetime, or `.no_cache()` to fetch fresh on every call.
 
+These accessors use the cache: `quote()` and the quote module accessors, `chart()` per `(interval, range)`, `dividends()`, `splits()` and `capital_gains()`, `news()`, `options()` per expiration, `financials()` per `(statement_type, frequency)`, `indicators()`, `edgar_submissions()` and `edgar_company_facts()`. Every other method fetches on each call, including `chart_range()`, `similar_symbols()`, `filings()` and the provider-routed fundamentals and corporate methods such as `key_metrics_ttm()`, `ratios_ttm()`, `company_profile()` and `earnings_transcript()`.
+
 <!-- soothfast:claim finance_query::ticker_quote_polls_cold.asyncexec.polls <= 1 -->
 - Building a `Ticker`, fetching a quote through the provider and repeating it
   from the cache completes in a single poll of the future, so neither path
@@ -1688,7 +1693,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let ticker = Ticker::new("AAPL").await?;
 
-    // First access to ANY quote module -> 1 API call fetching ALL ~30 modules
+    // First access to ANY quote module -> 1 API call fetching all 27 modules
     let price = ticker.price().await?;
 
     // All subsequent module accesses -> 0 API calls (same Ticker instance)
@@ -1843,9 +1848,9 @@ current == current_again: true
 future contracts: 0
 ```
 
-### News and recommendations
+### News and similar symbols
 
-These follow the same cache setting as the other accessors:
+News follows the cache setting; `similar_symbols()` fetches on every call:
 
 ```rust capture-output
 #[tokio::main]
@@ -1856,8 +1861,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let news = ticker.news().await?;
     let news_again = ticker.news().await?; // cached
 
-    let recs = ticker.recommendations(10).await?;
-    let recs_again = ticker.recommendations(10).await?; // cached
+    let recs = ticker.similar_symbols(10).await?;
+    let recs_again = ticker.similar_symbols(10).await?; // fetched again
 
     println!("news articles: {}", news.len());
     println!("news == news_again: {}", news.len() == news_again.len());

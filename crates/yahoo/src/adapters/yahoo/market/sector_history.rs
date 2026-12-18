@@ -8,7 +8,7 @@
 
 use crate::adapters::yahoo::client::YahooClient;
 use chrono::NaiveDate;
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::chart::Candle;
 use finance_query_base::models::market::performance::{
@@ -78,23 +78,17 @@ pub(crate) async fn fetch_sector_performance_history(
 ) -> Result<Vec<SectorPerformanceHistory>> {
     let range = range_for_limit(limit);
     let fetches = Sector::all().iter().map(|&sector| async move {
-        let ticker = sector.spdr_etf();
-        match crate::adapters::yahoo::chart::fetch_chart(client, ticker, Interval::OneDay, range)
-            .await
-        {
-            Ok(chart) => Some((sector, daily_changes(&chart.candles))),
-            Err(err) => {
-                tracing::warn!(target: log_target!(), "failed to fetch {ticker} sector-ETF chart: {err}");
-                None
-            }
-        }
+        let chart = crate::adapters::yahoo::chart::fetch_chart(
+            client,
+            sector.spdr_etf(),
+            Interval::OneDay,
+            range,
+        )
+        .await?;
+        Ok::<_, FinanceError>((sector, daily_changes(&chart.candles)))
     });
 
-    let per_sector: Vec<(Sector, Vec<(NaiveDate, f64)>)> = futures::future::join_all(fetches)
-        .await
-        .into_iter()
-        .flatten()
-        .collect();
+    let per_sector = futures::future::try_join_all(fetches).await?;
 
     Ok(pivot_to_history(per_sector, limit))
 }

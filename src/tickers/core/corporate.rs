@@ -6,7 +6,7 @@ use crate::models::chart::events::ChartEvents;
 use crate::providers::Capability;
 use crate::tickers::{SymbolError, SymbolMap};
 use chrono::NaiveDate;
-use finance_query_base::support::cache::{CacheEntry, filter_by_range};
+use finance_query_base::support::cache::filter_by_range;
 use finance_query_base::support::common::dates::epoch_day_of;
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
@@ -92,14 +92,11 @@ impl Tickers {
     pub async fn dividends(&self, range: TimeRange) -> Result<BatchDividendsResponse> {
         let mut response = BatchDividendsResponse::with_capacity(self.symbols.len());
 
-        // Fetch events efficiently (1-day chart request per symbol)
-        let failures = self.ensure_events_loaded().await?;
-
-        let events_cache = self.events_cache.read().await;
+        let (events, failures) = self.load_events().await;
 
         for symbol in &self.symbols {
-            if let Some(entry) = events_cache.get(symbol) {
-                let all_dividends = entry.value.to_dividends();
+            if let Some(symbol_events) = events.get(symbol) {
+                let all_dividends = symbol_events.to_dividends();
                 let filtered = filter_by_range(all_dividends, range);
                 response.dividends.push(symbol.to_string(), filtered);
             } else {
@@ -141,14 +138,11 @@ impl Tickers {
     pub async fn splits(&self, range: TimeRange) -> Result<BatchSplitsResponse> {
         let mut response = BatchSplitsResponse::with_capacity(self.symbols.len());
 
-        // Fetch events efficiently (1-day chart request per symbol)
-        let failures = self.ensure_events_loaded().await?;
-
-        let events_cache = self.events_cache.read().await;
+        let (events, failures) = self.load_events().await;
 
         for symbol in &self.symbols {
-            if let Some(entry) = events_cache.get(symbol) {
-                let all_splits = entry.value.to_splits();
+            if let Some(symbol_events) = events.get(symbol) {
+                let all_splits = symbol_events.to_splits();
                 let filtered = filter_by_range(all_splits, range);
                 response.splits.push(symbol.to_string(), filtered);
             } else {
@@ -189,14 +183,11 @@ impl Tickers {
     pub async fn capital_gains(&self, range: TimeRange) -> Result<BatchCapitalGainsResponse> {
         let mut response = BatchCapitalGainsResponse::with_capacity(self.symbols.len());
 
-        // Fetch events efficiently (1-day chart request per symbol)
-        let failures = self.ensure_events_loaded().await?;
-
-        let events_cache = self.events_cache.read().await;
+        let (events, failures) = self.load_events().await;
 
         for symbol in &self.symbols {
-            if let Some(entry) = events_cache.get(symbol) {
-                let all_gains = entry.value.to_capital_gains();
+            if let Some(symbol_events) = events.get(symbol) {
+                let all_gains = symbol_events.to_capital_gains();
                 let filtered = filter_by_range(all_gains, range);
                 response.capital_gains.push(symbol.to_string(), filtered);
             } else {
@@ -341,31 +332,31 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Ensures events are loaded for all symbols using chart requests.
+    /// Events for every symbol, from the cache when fresh and fetched otherwise.
     ///
-    /// Fetches events concurrently for symbols that don't have cached events.
     /// Uses `TimeRange::Max` to get full event history (Yahoo returns all
-    /// dividends/splits/capital gains regardless of chart range).
-    ///
-    /// Events are always stored regardless of the cache mode because they are
-    /// derived data (not a TTL-bounded cache), so they persist for the lifetime
-    /// of the `Tickers` instance even under [`CacheMode::Off`](finance_query_base::support::cache::CacheMode::Off).
-    /// Fetches events for every uncached symbol and returns why each failed one failed.
-    pub(super) async fn ensure_events_loaded(&self) -> Result<HashMap<Arc<str>, SymbolError>> {
-        if self.events_missing().await.is_empty() {
-            return Ok(HashMap::new());
+    /// dividends/splits/capital gains regardless of chart range). Returns why
+    /// each failed symbol failed alongside the events.
+    async fn load_events(
+        &self,
+    ) -> (
+        HashMap<Arc<str>, ChartEvents>,
+        HashMap<Arc<str>, SymbolError>,
+    ) {
+        let (events, missing) = self.fresh_events().await;
+        if missing.is_empty() {
+            return (events, HashMap::new());
         }
 
         let _fetch_guard = self.events_fetch.lock().await;
 
         // Double-check: another task may have fetched while we waited
-        let symbols_to_fetch = self.events_missing().await;
-        if symbols_to_fetch.is_empty() {
-            return Ok(HashMap::new());
+        let (mut events, missing) = self.fresh_events().await;
+        if missing.is_empty() {
+            return (events, HashMap::new());
         }
 
-        // Fetch events concurrently for all symbols that need it via provider dispatch
-        let futures: Vec<_> = symbols_to_fetch
+        let futures: Vec<_> = missing
             .iter()
             .map(|symbol| {
                 let providers = Arc::clone(&self.providers);
@@ -396,37 +387,37 @@ impl Tickers {
             .collect()
             .await;
 
-        let mut parsed_events: Vec<(Arc<str>, ChartEvents)> = Vec::new();
         let mut failures = HashMap::new();
-
+        let mut cache = self.events_cache.write().await;
         for (symbol, result) in results {
             match result {
-                Ok(events_data) => parsed_events.push((symbol, events_data)),
+                Ok(fetched) => {
+                    self.cache_insert(&mut cache, Arc::clone(&symbol), fetched.clone());
+                    events.insert(symbol, fetched);
+                }
                 Err(e) => {
                     failures.insert(symbol, (&e).into());
                 }
             }
         }
 
-        // Always store events: they are derived data, not TTL-bounded cache
-        if !parsed_events.is_empty() {
-            let mut events_cache = self.events_cache.write().await;
-            for (symbol, events) in parsed_events {
-                events_cache.insert(symbol, CacheEntry::new(events));
-            }
-        }
-
-        Ok(failures)
+        (events, failures)
     }
 
-    /// Symbols with no entry in the events cache (existence check, not TTL-based).
-    async fn events_missing(&self) -> Vec<Arc<str>> {
+    /// Splits the symbols into those with fresh cached events and those to fetch.
+    async fn fresh_events(&self) -> (HashMap<Arc<str>, ChartEvents>, Vec<Arc<str>>) {
         let cache = self.events_cache.read().await;
-        self.symbols
-            .iter()
-            .filter(|sym| !cache.contains_key(*sym))
-            .cloned()
-            .collect()
+        let mut fresh = HashMap::new();
+        let mut missing = Vec::new();
+        for symbol in &self.symbols {
+            match cache.get(symbol) {
+                Some(entry) if entry.is_fresh(self.cache_mode) => {
+                    fresh.insert(Arc::clone(symbol), entry.value.clone());
+                }
+                _ => missing.push(Arc::clone(symbol)),
+            }
+        }
+        (fresh, missing)
     }
 }
 
@@ -450,6 +441,44 @@ mod tests {
         assert!(result.dividends.contains_key("MSFT"));
         let error = &result.errors["AAPL"];
         assert!(error.message.contains("events upstream failed"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn no_cache_refetches_events() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .no_cache()
+            .build()
+            .await
+            .unwrap();
+
+        let first = tickers.dividends(TimeRange::Max).await.unwrap();
+        let _ = tickers.splits(TimeRange::Max).await.unwrap();
+
+        assert_eq!(first.success_count(), 2);
+        assert_eq!(provider.events(), 4);
+    }
+
+    #[tokio::test]
+    async fn an_expired_ttl_refetches_events() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .cache(std::time::Duration::from_millis(1))
+            .build()
+            .await
+            .unwrap();
+
+        let _ = tickers.dividends(TimeRange::Max).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        let _ = tickers.dividends(TimeRange::Max).await.unwrap();
+
+        assert_eq!(provider.events(), 2);
     }
 
     #[tokio::test]

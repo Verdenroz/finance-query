@@ -9,7 +9,13 @@ use finance_query_base::error::Result;
 use finance_query_types::constants::{Interval, TimeRange};
 use tracing::info;
 
-/// Fetch spark data for multiple symbols in a single request.
+/// Most symbols Yahoo accepts in one spark request; more get HTTP 400.
+pub const MAX_SYMBOLS: usize = 20;
+
+/// Spark requests in flight at once for one call; Yahoo answers bursts with 429s.
+pub const MAX_CONCURRENT_REQUESTS: usize = 4;
+
+/// Fetch spark data for up to [`MAX_SYMBOLS`] symbols in a single request.
 ///
 /// This endpoint is optimized for sparkline charts, returning only close prices
 /// by default. It's more efficient than multiple chart requests when you need

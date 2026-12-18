@@ -2,11 +2,11 @@
 // source: docs/library/tickers.md
 #![allow(unused)]
 
-// line 123: compile-only (no_run)
+// line 125: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_123() {
+fn doc_block_line_125() {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
     #[tokio::main]
@@ -21,10 +21,10 @@ fn doc_block_line_123() {
     }
 }
 
-// line 942: compile-only (no_run)
+// line 944: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_942() {
+fn doc_block_line_944() {
         use finance_query::{Interval, Tickers, TimeRange};
 
         #[tokio::main]

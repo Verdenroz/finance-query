@@ -487,7 +487,6 @@ pub const GQL_MARKET_SUMMARY_VALID_FIELDS: &[&str] = &[
     "regularMarketChangePercent",
     "regularMarketPreviousClose",
     "regularMarketTime",
-    "spark",
 ];
 
 /// Valid fields for `GqlFearAndGreed`.
@@ -659,7 +658,7 @@ pub const GQL_SEARCH_RESULTS_VALID_FIELDS: &[&str] =
 pub const SEARCH_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     (
         "quotes",
-        "{ symbol shortName longName quoteType exchange exchangeDisplay typeDisplay industry industryDisplay sector sectorDisplay isYahooFinance dispSecIndFlag logoUrl score }",
+        "{ symbol shortName longName quoteType exchange exchangeDisplay typeDisplay industry industryDisplay sector sectorDisplay logoUrl }",
     ),
     (
         "news",
@@ -1352,7 +1351,7 @@ pub const GQL_SYMBOL_DETAILS_VALID_FIELDS: &[&str] = &[
     "compositeFigi",
     "shareClassFigi",
     "active",
-    "delistedUtc",
+    "delistedAt",
     "providerId",
 ];
 
