@@ -94,7 +94,7 @@ const FIRST_AGGREGATE_DATE: NaiveDate = match NaiveDate::from_ymd_opt(2003, 9, 1
 };
 
 /// Today's date on the US exchanges.
-fn exchange_today() -> NaiveDate {
+pub(crate) fn exchange_today() -> NaiveDate {
     chrono::Utc::now().with_timezone(&New_York).date_naive()
 }
 
