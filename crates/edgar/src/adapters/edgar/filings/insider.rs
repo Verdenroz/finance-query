@@ -6,9 +6,8 @@
 
 use finance_query_base::init;
 use finance_query_base::support::common::dates::parse_date;
-use futures::stream::{self, StreamExt, TryStreamExt};
 
-use super::batch::{readable, skippable};
+use super::batch::read_each;
 use super::xml::{self, XmlNode};
 use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::EdgarClient;
@@ -17,9 +16,6 @@ use finance_query_base::models::filings::InsiderTrade;
 
 /// Forms that report insider ownership changes, amendments included.
 const OWNERSHIP_FORMS: [&str; 6] = ["3", "4", "5", "3/A", "4/A", "5/A"];
-
-/// EDGAR allows 10 req/sec; each filing costs two, so stay well under.
-const CONCURRENCY: usize = 4;
 
 /// A flag element is `1`/`true` when set; anything else (including absent) is false.
 fn flag(node: &XmlNode, path: &[&str]) -> bool {
@@ -137,16 +133,11 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
         .take(limit as usize)
         .collect();
 
-    let filings: Vec<Result<Vec<InsiderTrade>>> =
-        stream::iter(wanted)
-            .map(|filing| async move {
-                skippable(fetch_one(client, cik, &filing.accession_number).await)
-            })
-            .buffered(CONCURRENCY)
-            .try_collect()
-            .await?;
-
-    Ok(readable(filings)?.into_iter().flatten().collect())
+    let filings = read_each(wanted, |filing| async move {
+        fetch_one(client, cik, &filing.accession_number).await
+    })
+    .await?;
+    Ok(filings.into_iter().flatten().collect())
 }
 
 async fn fetch_one(client: &EdgarClient, cik: u64, accession: &str) -> Result<Vec<InsiderTrade>> {

@@ -1,6 +1,6 @@
 //! Company-issued press releases from 8-K exhibits (Exhibit 99.1/99.2).
 
-use super::batch::{readable, skippable};
+use super::batch::read_each;
 use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::EdgarClient;
 use crate::adapters::edgar::filings::sections::html_to_text;
@@ -24,14 +24,8 @@ pub async fn fetch_press_releases_response(symbol: &str, limit: u32) -> Result<V
         .take(limit as usize)
         .collect();
 
-    let fetches = eight_ks
-        .into_iter()
-        .map(|filing| async { skippable(fetch_one(&client, cik, symbol, filing).await) });
-    let filings = futures::future::join_all(fetches)
-        .await
-        .into_iter()
-        .collect::<Result<Vec<_>>>()?;
-    Ok(readable(filings)?.into_iter().flatten().collect())
+    let releases = read_each(eight_ks, |filing| fetch_one(&client, cik, symbol, filing)).await?;
+    Ok(releases.into_iter().flatten().collect())
 }
 
 async fn fetch_one(
