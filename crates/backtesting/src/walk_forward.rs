@@ -104,7 +104,8 @@ pub struct WalkForwardReport {
 ///
 /// Build with [`WalkForwardConfig::new`], configure window sizes with the
 /// builder methods, then call [`WalkForwardConfig::run`]. Each in-sample
-/// window is optimised with the [`GridSearch`] given to `new`.
+/// window is optimised with the [`GridSearch`] given to `new`. Both the
+/// in-sample and out-of-sample runs simulate without dividends.
 #[non_exhaustive]
 #[derive(Debug, Clone)]
 pub struct WalkForwardConfig {

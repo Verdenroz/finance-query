@@ -690,6 +690,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+Each scale-out records its own `Trade` with `is_partial` set, so one position can add several trades to `total_trades`, `win_rate`, `profit_factor` and the other per-trade statistics.
+
 ### Signal tags
 
 Label signals for post-backtest filtering with `trades_by_tag` / `metrics_by_tag`:
@@ -1062,7 +1064,7 @@ for row in report.table() {
 
 ### Grid search
 
-Exhaustive parallel search over all parameter combinations. Optimization works on any candle slice, so this example runs as a real test on synthetic data:
+Exhaustive parallel search over all parameter combinations. The grid has no size cap: it runs one backtest per combination, the product of every range's length, so count it before a run. Every optimizer and walk-forward run simulates without dividends, so candidates are scored on price alone. Optimization works on any candle slice, so this example runs as a real test on synthetic data:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{

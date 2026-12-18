@@ -77,7 +77,10 @@ pub struct PerformanceMetrics {
     /// Average trade duration in seconds
     pub avg_trade_duration_secs: f64,
 
-    /// Total number of trades
+    /// Total number of trades.
+    ///
+    /// Each scale-out partial exit is its own trade, so one position can
+    /// contribute several here and to every per-trade statistic.
     pub total_trades: usize,
 
     /// Number of winning trades (`pnl > 0.0`).

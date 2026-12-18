@@ -96,6 +96,8 @@ const MIN_OBSERVATIONS_FOR_PARALLEL: usize = 120;
 /// Returns the same [`OptimizationReport`] as [`GridSearch`](super::grid::GridSearch), so the two are
 /// drop-in interchangeable. [`WalkForwardConfig`] takes a `GridSearch` only.
 ///
+/// Evaluations run without dividends, so a strategy is scored on price alone.
+///
 /// # Overfitting Warning
 ///
 /// Results are in-sample only. Follow up with [`WalkForwardConfig`] or a
