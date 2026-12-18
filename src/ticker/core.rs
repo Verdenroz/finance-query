@@ -353,6 +353,17 @@ impl Ticker {
         Ok(())
     }
 
+    /// A handle for `symbol` on this handle's provider set and cache setting.
+    #[cfg(any(feature = "backtesting", feature = "risk"))]
+    async fn sibling(&self, symbol: &str) -> Result<Ticker> {
+        TickerBuilder {
+            cache_mode: self.cache_mode,
+            ..Ticker::builder(symbol).with_provider_set(Arc::clone(&self.providers))
+        }
+        .build()
+        .await
+    }
+
     fn is_cache_fresh<T>(&self, entry: Option<&CacheEntry<T>>) -> bool {
         CacheEntry::is_fresh_entry(entry, self.cache_mode)
     }
@@ -1153,10 +1164,7 @@ impl Ticker {
                 .build()?,
         };
         config.validate()?;
-        let bench_fut = async {
-            let bench_ticker = Ticker::new(benchmark).await?;
-            bench_ticker.chart(interval, range).await
-        };
+        let bench_fut = async { self.sibling(benchmark).await?.chart(interval, range).await };
         // `join!`, not `try_join!`: both charts are awaited to completion and the
         // errors resolved in a fixed order, so the surfaced error is always the
         // primary symbol's rather than whichever future happened to fail first.
@@ -1192,13 +1200,7 @@ impl Ticker {
             let Some(sym) = benchmark else {
                 return Result::Ok(None);
             };
-            let bt = TickerBuilder {
-                cache_mode: self.cache_mode,
-                ..Ticker::builder(sym).with_provider_set(Arc::clone(&self.providers))
-            }
-            .build()
-            .await?;
-            Result::Ok(Some(bt.chart(interval, range).await?))
+            Result::Ok(Some(self.sibling(sym).await?.chart(interval, range).await?))
         };
         // `join!`, not `try_join!`: resolving in a fixed order keeps the primary
         // symbol's error as the surfaced one, matching the previous sequential
