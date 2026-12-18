@@ -16,8 +16,8 @@ fn auctions_key(query: &TreasuryAuctionQuery) -> String {
         &[
             &security_types.join(","),
             query.security_term.as_deref().unwrap_or(""),
-            query.from.as_deref().unwrap_or(""),
-            query.to.as_deref().unwrap_or(""),
+            &query.from.map(|d| d.to_string()).unwrap_or_default(),
+            &query.to.map(|d| d.to_string()).unwrap_or_default(),
             &query.limit.map(|l| l.to_string()).unwrap_or_default(),
         ],
     )

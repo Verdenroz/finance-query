@@ -84,12 +84,12 @@ use finance_query::translation::{
 };
 use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
-    Currency, Dividend, EarningsTranscript, EdgarSubmissions, Exchange, FearAndGreed, Fetch,
-    FinanceError, FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults,
-    MarketHours, MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter,
-    ProviderSet, Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy,
-    Routes, ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote,
-    analyze_sentiment, init,
+    Currency, Dividend, EarningsTranscript, Exchange, FearAndGreed, Fetch, FinanceError,
+    FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
+    MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter, ProviderSet,
+    Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy, Routes,
+    ScreenerResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote, analyze_sentiment,
+    init,
 };
 use soothfast::{bench, fixture, keep};
 use std::collections::BTreeMap;
@@ -2951,7 +2951,7 @@ static HOURS_JSON: &str = include_str!("fixtures/hours.json");
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::SearchResults")]
 fn de_search() {
-    keep(serde_json::from_str::<SearchResults>(keep(SEARCH_JSON)).unwrap());
+    keep(__bench::parse_search(keep(SEARCH_JSON)).unwrap());
 }
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::News")]
@@ -3057,7 +3057,7 @@ fn de_screener() {
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::EdgarSubmissions")]
 fn de_edgar_submissions() {
-    keep(serde_json::from_str::<EdgarSubmissions>(keep(EDGAR_SUBMISSIONS_JSON)).unwrap());
+    keep(__bench::parse_edgar_submissions(keep(EDGAR_SUBMISSIONS_JSON)).unwrap());
 }
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::CompanyFacts")]

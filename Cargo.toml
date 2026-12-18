@@ -204,7 +204,7 @@ senatetrades = ["dep:finance-query-congress", "finance-query-congress/senate", "
 fuzzing = ["finance-query-yahoo/fuzzing", "finance-query-congress?/fuzzing"]
 # Internal: unstable and outside semver. Exposes thin wrappers over internal
 # parsers to `benches/`; enabled by `bench-gate` only.
-bench-internals = ["finance-query-yahoo/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-massive?/bench-internals", "finance-query-congress?/bench-internals"]
+bench-internals = ["finance-query-yahoo/bench-internals", "finance-query-edgar/bench-internals", "finance-query-fmp?/bench-internals", "finance-query-massive?/bench-internals", "finance-query-congress?/bench-internals"]
 # Enable offline VADER lexicon-based news/transcript sentiment scoring
 sentiment = ["finance-query-base/sentiment"]
 # Enable Alpha Vantage financial data API

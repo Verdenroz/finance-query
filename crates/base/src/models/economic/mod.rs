@@ -68,12 +68,12 @@ pub struct MacroSeries {
 #[derive(Debug, Clone, Init)]
 #[non_exhaustive]
 pub struct ReleaseDate {
-    /// FRED release identifier.
-    pub release_id: u64,
+    /// FRED release identifier, the same id as [`EconomicRelease::id`].
+    pub release_id: i64,
     /// Human-readable release name (e.g. "Consumer Price Index").
     pub release_name: String,
-    /// Release date as an ISO `YYYY-MM-DD` string.
-    pub date: String,
+    /// Release date.
+    pub date: NaiveDate,
 }
 
 /// One day of US Treasury yield curve rates.

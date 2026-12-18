@@ -14,8 +14,7 @@ pub async fn fetch_press_releases_response(symbol: &str, limit: u32) -> Result<V
     let subs = submissions_for_symbol(symbol).await?;
     let eight_ks: Vec<EdgarFiling> = subs
         .filings
-        .and_then(|f| f.recent)
-        .map(|r| r.to_filings())
+        .map(|f| f.recent)
         .unwrap_or_default()
         .into_iter()
         .filter(|f| f.form == "8-K")
@@ -59,10 +58,22 @@ async fn fetch_one(
 
     Ok(Some(init!(PressRelease {
         symbol: Some(symbol.to_string()),
-        date: filing.filing_date.map(|d| d.to_string()),
+        published_at: published_at(&filing),
         title: extract_title(&body),
         text: Some(body),
     })))
+}
+
+/// The acceptance instant, else the filing date at midnight New York time.
+fn published_at(filing: &EdgarFiling) -> Option<i64> {
+    filing.acceptance_date_time.or_else(|| {
+        filing
+            .filing_date?
+            .and_hms_opt(0, 0, 0)?
+            .and_local_timezone(chrono_tz::America::New_York)
+            .single()
+            .map(|midnight| midnight.timestamp())
+    })
 }
 
 /// index.json's `type` field is a file-icon class (e.g. "text.gif"), not the
@@ -126,6 +137,27 @@ fn strip_leading_chrome(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn published_at_falls_back_to_the_filing_date_in_new_york() {
+        let filing = |accepted, date| {
+            init!(EdgarFiling {
+                accession_number: "0000320193-25-000001".to_string(),
+                filing_date: chrono::NaiveDate::from_ymd_opt(2025, date, 15),
+                report_date: None,
+                acceptance_date_time: accepted,
+                form: "8-K".to_string(),
+                size: None,
+                is_xbrl: false,
+                is_inline_xbrl: false,
+                primary_document: None,
+                primary_doc_description: None,
+            })
+        };
+        assert_eq!(published_at(&filing(Some(42), 1)), Some(42));
+        assert_eq!(published_at(&filing(None, 1)), Some(1_736_917_200));
+        assert_eq!(published_at(&filing(None, 7)), Some(1_752_552_000));
+    }
 
     #[test]
     fn title_is_the_first_non_empty_line_of_the_exhibit_text() {

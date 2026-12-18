@@ -93,8 +93,7 @@ pub async fn fetch_institutional_holdings_response(
     let cik = subs.cik.clone().unwrap_or_default();
     let filing = subs
         .filings
-        .and_then(|f| f.recent)
-        .map(|r| r.to_filings())
+        .map(|f| f.recent)
         .unwrap_or_default()
         .into_iter()
         .find(|f| HOLDINGS_FORMS.contains(&f.form.as_str()))
