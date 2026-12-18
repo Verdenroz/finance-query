@@ -541,11 +541,11 @@ impl FinanceError {
             self,
             FinanceError::Timeout { .. }
                 | FinanceError::RateLimited { .. }
-                | FinanceError::Http { .. }
                 | FinanceError::Network { .. }
                 | FinanceError::AuthenticationFailed { .. }
                 | FinanceError::Server { .. }
         ) || matches!(self, FinanceError::ExternalApi { status, .. } if *status >= 500)
+            || matches!(self, FinanceError::Http { .. } if !self.is_body_decode())
     }
 
     /// Check if this error indicates an authentication issue
@@ -585,6 +585,7 @@ impl FinanceError {
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
             #[cfg(feature = "indicators")]
             Self::Indicator(_) => ErrorCategory::Validation,
+            Self::Http { .. } if self.is_body_decode() => ErrorCategory::Parsing,
             Self::Json { .. } | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
                 ErrorCategory::Parsing
             }
@@ -602,13 +603,20 @@ impl FinanceError {
         }
     }
 
-    fn is_transport_timeout(&self) -> bool {
+    fn reqwest_source(&self) -> Option<&reqwest::Error> {
         match self {
-            Self::Http { source, .. } => source
-                .downcast_ref::<reqwest::Error>()
-                .is_some_and(reqwest::Error::is_timeout),
-            _ => false,
+            Self::Http { source, .. } => source.downcast_ref(),
+            _ => None,
         }
+    }
+
+    fn is_transport_timeout(&self) -> bool {
+        self.reqwest_source()
+            .is_some_and(reqwest::Error::is_timeout)
+    }
+
+    fn is_body_decode(&self) -> bool {
+        self.reqwest_source().is_some_and(reqwest::Error::is_decode)
     }
 
     /// The provider that raised this error, when the variant records one
@@ -915,6 +923,29 @@ mod tests {
         assert_eq!(error.category(), ErrorCategory::Timeout);
         assert!(error.is_retriable());
         assert_eq!(error.retry_after(), Some(Duration::from_secs(2)));
+    }
+
+    #[tokio::test]
+    async fn a_body_that_is_not_json_is_a_parse_error() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let _ = socket.read(&mut [0; 1024]).await;
+            let response = "HTTP/1.1 200 OK\r\ncontent-length: 8\r\n\r\nnot json";
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let undecodable = reqwest::get(format!("http://{addr}/"))
+            .await
+            .unwrap()
+            .json::<u32>()
+            .await
+            .unwrap_err();
+        let error = FinanceError::from(undecodable);
+        assert_eq!(error.category(), ErrorCategory::Parsing);
+        assert!(!error.is_retriable());
+        assert_eq!(error.retry_after(), None);
     }
 
     #[test]

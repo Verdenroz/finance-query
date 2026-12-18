@@ -16,7 +16,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `ProviderNotConfigured` | A provider was called before it was given its API key or contact email, such as `FRED_API_KEY` or `EDGAR_EMAIL` unset. Names the provider and the environment variable. A key or email that is set but malformed is `InvalidParameter` | ✗ |
 | `SymbolNotFound` | Ticker symbol doesn't exist or returned no data | ✗ |
 | `RateLimited` | Provider rate limit exceeded | ✓ |
-| `Http` | Transport-level HTTP failure (DNS, TLS, connection refused, timeout). The HTTP client's error is the boxed `source` field | ✓ |
+| `Http` | Transport-level HTTP failure (DNS, TLS, connection refused, timeout), or a response body the HTTP client could not decode as JSON. The HTTP client's error is the boxed `source` field | ✓ (not a body decode failure) |
 | `Network` | Same, from a provider that authenticates by query string, so the source URL is withheld | ✓ |
 | `Json` | Provider returned malformed JSON. The parser's error is the boxed `source` field | ✗ |
 | `ResponseStructure` | Missing or malformed response fields | ✗ |
@@ -117,7 +117,7 @@ attempt 4 retriable: false
 retry delay: 10s
 ```
 
-The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, and `Server`, plus `ExternalApi` for 5xx statuses. `retry_after()` suggests 2 seconds for a `Timeout` and for an `Http` error whose transport error timed out, 5 seconds for a 5xx `Server` error, 1 second for `AuthenticationFailed`, and the provider's own delay for `RateLimited` when it sent one. Other errors return `None`.
+The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, and `Server`, plus `ExternalApi` for 5xx statuses. An `Http` error whose body failed to decode is a parse failure like `Json`, so it is not retriable. `retry_after()` suggests 2 seconds for a `Timeout` and for an `Http` error whose transport error timed out, 5 seconds for a 5xx `Server` error, 1 second for `AuthenticationFailed`, and the provider's own delay for `RateLimited` when it sent one. Other errors return `None`.
 
 ## Error categorization
 
@@ -133,7 +133,7 @@ Use `category()` for logging and metrics. Every variant maps to one of ten
 | `Server` | `Server`, `ExternalApi` |
 | `NotFound` | `SymbolNotFound` |
 | `Validation` | `InvalidParameter`, `Indicator`, `NotSupported`, `NoProviderSupports`, `NoProviderAvailable`, `ProviderNotConfigured`, `ProviderNotRegistered` |
-| `Parsing` | `Json`, `ResponseStructure`, `FeedParse` |
+| `Parsing` | `Json`, `ResponseStructure`, `FeedParse`, and `Http` when the response body failed to decode |
 | `Provider` | `Provider` |
 | `Network` | `Http` (other transport failures), `Network`, `Stream`, `Io` |
 | `Other` | `Internal`, `Translation` |
