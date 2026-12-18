@@ -620,7 +620,7 @@ Dow Jones Forecast: Weak Jobs Report Supports Dow Near 55,000
 
 ### Earnings transcripts
 
-Fetch earnings call transcripts:
+Fetch earnings call transcripts. The `yahoo_`-prefixed functions are Yahoo-only and are not routed through a provider set; `Ticker::earnings_transcript` is the routed fetch:
 
 ```rust capture-output
 use finance_query::{FiscalQuarter, finance};

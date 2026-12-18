@@ -62,10 +62,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `.region_code(str)` | Set region code directly (e.g., `"US"`, `"JP"`) |
 | `.timeout(Duration)` | Set HTTP request timeout |
 | `.proxy(str)` | Set proxy URL |
-| `.max_concurrency(n)` | Max concurrent requests for per-symbol batch ops (default: 10) |
+| `.max_concurrency(n)` | Max concurrent requests for per-symbol batch ops (default: 10); `build()` rejects 0 with `InvalidParameter` |
 | `.logo()` | Include company logo URLs in quote responses |
-| `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds); `.cache_forever()` keeps it for the handle's lifetime |
+| `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds) |
+| `.cache_forever()` | Keep cached responses for the handle's lifetime |
 | `.no_cache()` | Disable caching, so every call fetches fresh data |
+| `.client(ClientHandle)` | Share an existing authenticated session instead of creating a new one |
 | `.translate_to(Lang)` | Translate quote and news text fields into `Lang` (`translation` feature) |
 
 <!-- /soothfast:bind -->
@@ -241,7 +243,7 @@ AAPL: 20 candles
 
 ## Spark data
 
-Fetch lightweight sparkline data for all symbols in a single batch request. Spark provides only timestamps and close prices, optimized for rendering sparklines in dashboards and watchlists.
+Fetch lightweight sparkline data for all symbols in batch requests of up to 20 symbols each. Spark provides only timestamps and close prices, optimized for rendering sparklines in dashboards and watchlists.
 
 ```rust capture-output covers=finance_query::Spark
 use finance_query::{Interval, Tickers, TimeRange};

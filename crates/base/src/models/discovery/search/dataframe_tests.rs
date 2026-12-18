@@ -68,7 +68,7 @@ fn search_results_nest_quotes_news_and_reports() {
         ["count:i32", "total_time:i64"]
     );
     let quotes = columns(&results.quotes_dataframe().unwrap());
-    assert!(quotes.contains(&"name_change_date:date".to_string()));
+    assert!(quotes.contains(&"prev_name:str".to_string()));
     assert_eq!(results.news_dataframe().unwrap().height(), 2);
     let reports = results.research_reports_dataframe().unwrap();
     assert_eq!(reports.height(), 0);
