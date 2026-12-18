@@ -85,18 +85,15 @@ impl Providers {
 
     /// Create a [`TickerBuilder`](crate::TickerBuilder) pre-wired to this provider set.
     ///
-    /// The returned builder accepts the same optional configuration as
-    /// [`Ticker::builder`](crate::Ticker::builder) (`.cache()`, `.logo()`,
-    /// `.format()`) before calling `.build()`.
-    ///
-    /// The language configured via [`ProvidersBuilder::lang`] or
-    /// [`ProvidersBuilder::region`] is inherited (override with `.lang()` on
-    /// the returned builder). It is a provider request hint only; translation
-    /// is requested per handle with `.translate_to()`.
+    /// The returned builder accepts the handle options of
+    /// [`Ticker::builder`](crate::Ticker::builder) (`.cache()`, `.no_cache()`,
+    /// `.logo()`, `.translate_to()`) before calling `.build()`. The connection
+    /// setters (`.region()`, `.lang()`, `.region_code()`, `.timeout()`,
+    /// `.proxy()`, `.client()`) make `.build()` return `InvalidParameter`:
+    /// the handle uses this set's configuration, including the language set
+    /// with [`ProvidersBuilder::lang`] or [`ProvidersBuilder::region`].
     pub fn ticker(&self, symbol: impl Into<String>) -> crate::TickerBuilder {
-        crate::Ticker::builder(symbol)
-            .lang(self.lang.clone())
-            .with_provider_set(Arc::clone(&self.set))
+        crate::Ticker::builder(symbol).with_provider_set(Arc::clone(&self.set))
     }
 
     /// Run `f` with this instance's API keys and endpoints applied to code that

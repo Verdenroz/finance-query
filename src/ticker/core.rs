@@ -50,9 +50,19 @@ type MapCache<K, V> = Arc<RwLock<HashMap<K, CacheEntry<V>>>>;
 ///
 /// Construct via [`Ticker::builder`]. All builder methods are optional;
 /// call [`build`](TickerBuilder::build) to finalize.
+///
+/// The connection setters [`region`](Self::region), [`lang`](Self::lang),
+/// [`region_code`](Self::region_code), [`timeout`](Self::timeout) and
+/// [`proxy`](Self::proxy) configure the session this builder creates. A
+/// builder from `Providers::ticker` or one given a session through
+/// [`client`](Self::client) creates none, so `build` returns
+/// [`FinanceError::InvalidParameter`] naming the setter when one is combined
+/// with them. Configure such handles on `ProvidersBuilder` or on the
+/// handle the session came from.
 pub struct TickerBuilder {
     symbol: Arc<str>,
     config: ClientConfig,
+    config_setter: Option<&'static str>,
     shared_client: Option<ClientHandle>,
     injected_providers: Option<Arc<ProviderSet>>,
     cache_mode: CacheMode,
@@ -66,6 +76,7 @@ impl TickerBuilder {
         Self {
             symbol: symbol.into().into(),
             config: finance_query_yahoo::adapters::yahoo::client::ambient_config(),
+            config_setter: None,
             shared_client: None,
             injected_providers: None,
             cache_mode: CacheMode::default(),
@@ -78,6 +89,7 @@ impl TickerBuilder {
     pub fn region(mut self, region: Region) -> Self {
         self.config.lang = region.lang().to_string();
         self.config.region = region.region().to_string();
+        self.config_setter = Some("region");
         self
     }
     /// Set the language code sent to the provider (e.g., "en-US", "ja-JP").
@@ -86,21 +98,25 @@ impl TickerBuilder {
     /// `translate_to` (requires the `translation` feature) for translation.
     pub fn lang(mut self, lang: impl Into<String>) -> Self {
         self.config.lang = lang.into();
+        self.config_setter = Some("lang");
         self
     }
     /// Set the region code (e.g., "US", "JP").
     pub fn region_code(mut self, r: impl Into<String>) -> Self {
         self.config.region = r.into();
+        self.config_setter = Some("region_code");
         self
     }
     /// Set the HTTP request timeout.
     pub fn timeout(mut self, t: Duration) -> Self {
         self.config.timeout = t;
+        self.config_setter = Some("timeout");
         self
     }
     /// Set the proxy URL.
     pub fn proxy(mut self, p: impl Into<String>) -> Self {
         self.config.proxy = Some(p.into());
+        self.config_setter = Some("proxy");
         self
     }
     /// Pre-inject a shared provider set (used by `Providers::ticker`).
@@ -116,8 +132,8 @@ impl TickerBuilder {
     /// Avoids redundant auth handshakes when creating multiple `Ticker` instances.
     /// Obtain a handle from any existing `Ticker` via [`Ticker::client_handle`].
     ///
-    /// When set, the builder's `config`, `timeout`, `proxy`, `lang`, and `region`
-    /// settings are ignored. The shared session's configuration is used instead.
+    /// The shared session keeps its own configuration, so `build` rejects this
+    /// combined with `region`, `lang`, `region_code`, `timeout` or `proxy`.
     pub fn client(mut self, handle: ClientHandle) -> Self {
         self.shared_client = Some(handle);
         self
@@ -158,7 +174,25 @@ impl TickerBuilder {
     }
 
     /// Build the Ticker instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] when a connection setter is
+    /// combined with a provider set from `Providers::ticker` or a shared
+    /// [`client`](Self::client), or when both of those are given.
     pub async fn build(self) -> Result<Ticker> {
+        let reused = match (&self.injected_providers, &self.shared_client) {
+            (Some(_), Some(_)) => Some(("client", "the provider set")),
+            (Some(_), None) => self.config_setter.map(|s| (s, "the provider set")),
+            (None, Some(_)) => self.config_setter.map(|s| (s, "the shared client")),
+            (None, None) => None,
+        };
+        if let Some((setter, source)) = reused {
+            return Err(FinanceError::invalid_parameter(
+                setter,
+                format!("has no effect: the handle uses {source}'s configuration"),
+            ));
+        }
         let providers = if let Some(set) = self.injected_providers {
             set
         } else if let Some(handle) = self.shared_client {
@@ -1506,9 +1540,66 @@ mod tests {
 
     #[tokio::test]
     async fn lang_is_not_validated_at_build() {
+        let ticker = Ticker::builder("AAPL").lang("!").build().await;
+        assert!(ticker.is_ok());
+    }
+
+    async fn rejected_setter(builder: TickerBuilder) -> String {
+        match builder.build().await {
+            Err(FinanceError::InvalidParameter { param, .. }) => param,
+            Err(e) => panic!("expected InvalidParameter, got {e}"),
+            Ok(_) => panic!("expected InvalidParameter, got a ticker"),
+        }
+    }
+
+    #[tokio::test]
+    async fn connection_setters_with_a_provider_set_fail_to_build() {
+        let injected =
+            || Ticker::builder("AAPL").with_provider_set(provider_set(CountingProvider::new()));
+        assert_eq!(
+            rejected_setter(injected().region(Region::Japan)).await,
+            "region"
+        );
+        assert_eq!(rejected_setter(injected().lang("ja-JP")).await, "lang");
+        assert_eq!(
+            rejected_setter(injected().region_code("JP")).await,
+            "region_code"
+        );
+        assert_eq!(
+            rejected_setter(injected().timeout(Duration::from_secs(1))).await,
+            "timeout"
+        );
+        assert_eq!(
+            rejected_setter(injected().proxy("http://127.0.0.1:9")).await,
+            "proxy"
+        );
+    }
+
+    #[tokio::test]
+    async fn connection_setters_with_a_shared_client_fail_to_build() {
+        let source = Ticker::new("AAPL").await.unwrap();
+        let handle = source.client_handle().unwrap();
+        let builder = Ticker::builder("MSFT")
+            .timeout(Duration::from_secs(1))
+            .client(handle);
+        assert_eq!(rejected_setter(builder).await, "timeout");
+    }
+
+    #[tokio::test]
+    async fn a_shared_client_with_a_provider_set_fails_to_build() {
+        let handle = Ticker::new("AAPL").await.unwrap().client_handle().unwrap();
+        let builder = Ticker::builder("MSFT")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .client(handle);
+        assert_eq!(rejected_setter(builder).await, "client");
+    }
+
+    #[tokio::test]
+    async fn handle_options_with_a_provider_set_build() {
         let ticker = Ticker::builder("AAPL")
             .with_provider_set(provider_set(CountingProvider::new()))
-            .lang("!")
+            .no_cache()
+            .logo()
             .build()
             .await;
         assert!(ticker.is_ok());
@@ -1518,7 +1609,6 @@ mod tests {
     #[tokio::test]
     async fn lang_alone_does_not_translate() {
         let ticker = Ticker::builder("7203.T")
-            .with_provider_set(provider_set(CountingProvider::new()))
             .lang("ja-JP")
             .build()
             .await
