@@ -845,6 +845,38 @@ fn a_run_stops_when_equity_reaches_zero() {
 }
 
 #[test]
+fn a_ruined_run_keeps_one_equity_point_per_bar() {
+    let prices: Vec<f64> = (0..1000)
+        .map(|i| match i {
+            0..100 => 100.0,
+            100 => 250.0,
+            _ => 50.0,
+        })
+        .collect();
+    let candles = make_candles(&prices);
+    let config = BacktestConfig {
+        allow_short: true,
+        ..BacktestConfig::zero_cost()
+    };
+
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EnterShortHold)
+        .unwrap();
+
+    // Ruined at bar 100: bars 100..1000 sit at zero, a full drawdown.
+    assert_eq!(result.equity_curve.len(), 1000);
+    assert_eq!(result.equity_curve[999].timestamp, 999);
+    assert!(
+        result.equity_curve[100..]
+            .iter()
+            .all(|p| p.equity == 0.0 && p.drawdown == 1.0)
+    );
+    assert_eq!(result.metrics.max_drawdown_bars, 900);
+    let ulcer = (900.0 * 100.0_f64.powi(2) / 1000.0).sqrt();
+    assert!((result.metrics.ulcer_index_percent - ulcer).abs() < 1e-9);
+}
+
+#[test]
 fn a_gapped_stop_fills_before_the_ruin_check() {
     let candles = vec![
         make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),

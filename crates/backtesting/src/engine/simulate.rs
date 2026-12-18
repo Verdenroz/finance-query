@@ -155,7 +155,7 @@ impl BacktestEngine {
                     self.stop_ruined(
                         (&mut position, &mut cash, &mut trades, &mut signals),
                         (&mut equity_curve, &mut peak_equity, peak_before_bar),
-                        candle,
+                        &candles[i..],
                     );
                     ruined_at = Some(candle.timestamp);
                     break;
@@ -176,7 +176,7 @@ impl BacktestEngine {
                 self.stop_ruined(
                     (&mut position, &mut cash, &mut trades, &mut signals),
                     (&mut equity_curve, &mut peak_equity, peak_before_bar),
-                    candle,
+                    &candles[i..],
                 );
                 ruined_at = Some(candle.timestamp);
                 break;
@@ -645,9 +645,10 @@ impl BacktestEngine {
         executed
     }
 
-    /// Close any open position at `candle`'s close once equity is gone, floor
-    /// `cash` at zero (an account cannot lose more than it holds) and restate
-    /// the bar's equity point.
+    /// Close any open position at the close of `candles[0]`, the bar equity ran
+    /// out on, floor `cash` at zero (an account cannot lose more than it holds),
+    /// restate the bar's equity point and hold every later bar at zero, so the
+    /// curve keeps one point per bar.
     #[cold]
     #[inline(never)]
     fn stop_ruined(
@@ -658,9 +659,10 @@ impl BacktestEngine {
             &mut Vec<Trade>,
             &mut Vec<SignalRecord>,
         ),
-        (equity_curve, peak_equity, peak_before_bar): (&mut [EquityPoint], &mut f64, f64),
-        candle: &Candle,
+        (equity_curve, peak_equity, peak_before_bar): (&mut Vec<EquityPoint>, &mut f64, f64),
+        candles: &[Candle],
     ) {
+        let candle = &candles[0];
         if position.is_some() {
             let signal =
                 Signal::exit(candle.timestamp, candle.close).with_reason("Equity exhausted");
@@ -677,6 +679,12 @@ impl BacktestEngine {
         }
         *cash = cash.max(0.0);
         Self::resync_equity_point(equity_curve, peak_equity, peak_before_bar, *cash);
+        let drawdown = if *peak_equity > 0.0 { 1.0 } else { 0.0 };
+        equity_curve.extend(candles[1..].iter().map(|c| EquityPoint {
+            timestamp: c.timestamp,
+            equity: 0.0,
+            drawdown,
+        }));
     }
 
     /// Compute current equity, track peak/drawdown, and append an equity curve point.
