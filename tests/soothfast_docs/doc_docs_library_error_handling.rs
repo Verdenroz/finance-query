@@ -42,10 +42,10 @@ fn doc_block_line_74() {
     }
 }
 
-// line 192: compile-only (no_run)
+// line 204: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_192() {
+fn doc_block_line_204() {
     use finance_query::Tickers;
 
     #[tokio::main]
@@ -67,10 +67,10 @@ fn doc_block_line_192() {
     }
 }
 
-// line 218
+// line 230
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_218() {
+fn doc_block_line_230() {
     use finance_query::{FinanceError, Operation, Provider};
 
     let error = FinanceError::not_supported(Provider::Yahoo, Operation::Quote, Vec::new());
