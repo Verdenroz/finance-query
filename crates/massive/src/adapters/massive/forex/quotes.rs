@@ -74,8 +74,8 @@ fn last_quote_to_canonical(from: &str, to: &str, resp: ForexQuoteResponseDTO) ->
     let ask = last.as_ref().and_then(|l| l.ask);
     init!(ForexQuote {
         symbol: format!("{}{}", from.to_uppercase(), to.to_uppercase()),
-        base_currency: Some(from.to_string()),
-        quote_currency: Some(to.to_string()),
+        base_currency: Some(from.to_uppercase()),
+        quote_currency: Some(to.to_uppercase()),
         bid,
         ask,
         price: bid.or(ask),
@@ -149,8 +149,8 @@ mod tests {
 
         let quote = last_quote_to_canonical("eur", "usd", resp);
         assert_eq!(quote.symbol, "EURUSD");
-        assert_eq!(quote.base_currency.as_deref(), Some("eur"));
-        assert_eq!(quote.quote_currency.as_deref(), Some("usd"));
+        assert_eq!(quote.base_currency.as_deref(), Some("EUR"));
+        assert_eq!(quote.quote_currency.as_deref(), Some("USD"));
         assert_eq!(quote.bid, Some(1.1050));
         assert_eq!(quote.ask, Some(1.1052));
         assert_eq!(quote.price, Some(1.1050), "price prefers bid");
