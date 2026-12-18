@@ -8,6 +8,7 @@ async fn providers(server: &ServerGuard) -> Providers {
         .providers([Provider::Edgar])
         .endpoint(Provider::Edgar, server.url())
         .route(Capability::FILINGS, [Provider::Edgar])
+        .route(Capability::CORPORATE, [Provider::Edgar])
         .build()
         .await
         .unwrap()
@@ -342,4 +343,130 @@ async fn edgar_filing_sections_read_the_index_under_the_registrant() {
         .unwrap();
 
     assert!(!sections.is_empty());
+}
+
+async fn mock_exhibit(server: &mut ServerGuard, folder: &str) {
+    server
+        .mock("GET", format!("{folder}/index.json").as_str())
+        .with_body(r#"{"directory":{"item":[{"name":"ex99_1.htm"}]}}"#)
+        .create_async()
+        .await;
+    server
+        .mock("GET", format!("{folder}/ex99_1.htm").as_str())
+        .with_body("<p>Apple reports fourth quarter results</p>")
+        .create_async()
+        .await;
+}
+
+async fn press_releases(
+    server: &ServerGuard,
+    limit: u32,
+) -> finance_query::Result<Vec<finance_query::PressRelease>> {
+    let providers = providers(server).await;
+    let ticker = providers.ticker("AAPL").build().await.unwrap();
+    ticker.press_releases(limit).await
+}
+
+#[tokio::test]
+async fn edgar_press_releases_read_the_exhibit_under_the_registrant() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "8-K", &["0001193125-24-000001"]).await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/1193125/000119312524000001/index.json",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+    mock_exhibit(
+        &mut server,
+        "/Archives/edgar/data/320193/000119312524000001",
+    )
+    .await;
+
+    let releases = press_releases(&server, 1).await.unwrap();
+
+    assert_eq!(releases.len(), 1);
+}
+
+#[tokio::test]
+async fn edgar_press_releases_skip_a_missing_filing() {
+    let mut server = Server::new_async().await;
+    mock_filer(
+        &mut server,
+        "8-K",
+        &["0000320193-24-000001", "0000320193-24-000002"],
+    )
+    .await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/320193/000032019324000001/index.json",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+    mock_exhibit(
+        &mut server,
+        "/Archives/edgar/data/320193/000032019324000002",
+    )
+    .await;
+
+    let releases = press_releases(&server, 2).await.unwrap();
+
+    assert_eq!(releases.len(), 1);
+}
+
+#[tokio::test]
+async fn edgar_press_releases_fail_when_every_filing_is_missing() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "8-K", &["0000320193-24-000001"]).await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/320193/000032019324000001/index.json",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+
+    let result = press_releases(&server, 1).await;
+
+    assert!(
+        matches!(result, Err(FinanceError::Provider { .. })),
+        "{result:?}"
+    );
+}
+
+#[tokio::test]
+async fn edgar_press_releases_stop_on_a_rate_block() {
+    let mut server = Server::new_async().await;
+    mock_filer(
+        &mut server,
+        "8-K",
+        &["0000320193-24-000001", "0000320193-24-000002"],
+    )
+    .await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/320193/000032019324000001/index.json",
+        )
+        .with_status(403)
+        .with_body(include_str!("../fixtures/edgar/rate_limited.html"))
+        .create_async()
+        .await;
+    mock_exhibit(
+        &mut server,
+        "/Archives/edgar/data/320193/000032019324000002",
+    )
+    .await;
+
+    let result = press_releases(&server, 2).await;
+
+    assert!(
+        matches!(result, Err(FinanceError::RateLimited { .. })),
+        "{result:?}"
+    );
 }
