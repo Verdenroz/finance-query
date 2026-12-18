@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 /// One US Treasury securities auction. Rows exist from announcement onwards,
 /// so an auction that has not been held yet carries its terms with every
-/// result field `null`. Bills report `highDiscntRate`/`highInvestmentRate`
+/// result field `null`. Bills report `highDiscountRate`/`highInvestmentRate`
 /// and leave `highYield` unset; notes and bonds do the reverse.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
@@ -26,15 +26,15 @@ pub struct GqlTreasuryAuction {
     pub total_accepted: Option<f64>,
     pub bid_to_cover_ratio: Option<f64>,
     pub high_yield: Option<f64>,
-    pub high_discnt_rate: Option<f64>,
+    pub high_discount_rate: Option<f64>,
     pub high_investment_rate: Option<f64>,
     pub high_price: Option<f64>,
     pub primary_dealer_accepted: Option<f64>,
     pub direct_bidder_accepted: Option<f64>,
     pub indirect_bidder_accepted: Option<f64>,
-    pub comp_accepted: Option<f64>,
-    pub noncomp_accepted: Option<f64>,
-    pub soma_accepted: Option<f64>,
+    pub competitive_accepted: Option<f64>,
+    pub noncompetitive_accepted: Option<f64>,
+    pub federal_reserve_accepted: Option<f64>,
 }
 
 /// A US Treasury auction scheduled but not yet held. `offeringAmount` stays

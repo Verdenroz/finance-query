@@ -164,7 +164,7 @@ contracts have no natural benchmark to compare against.
 
 ## Commitments of traders
 
-`commitments_of_traders()` fetches weekly CFTC positioning data for this contract. See the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It is a separate operation from `quote()`: CFTC has no price data, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Massive`) to get both quotes and positioning from one handle.
+`commitments_of_traders(range)` fetches weekly CFTC positioning data for this contract, either for a `(start, end)` date range or, with `None`, the latest two years. See the [CFTC provider page](providers/cftc.md) for symbol resolution, field meanings, and a full example. It is a separate operation from `quote()`: CFTC has no price data, so route `FUTURES` to `[Provider::Cftc, Provider::Yahoo]` (or `Provider::Massive`) to get both quotes and positioning from one handle.
 
 ## Provider reference
 

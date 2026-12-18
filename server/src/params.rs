@@ -759,7 +759,7 @@ pub struct TreasuryYieldsQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TreasuryAuctionsQuery {
-    /// Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`)
+    /// Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`)
     pub security_type: Option<String>,
     /// Security term filter, spelled as Treasury spells it (e.g. `13-Week`)
     pub security_term: Option<String>,
@@ -863,6 +863,11 @@ pub struct GdeltNewsQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CotQuery {
+    /// First report date to include (YYYY-MM-DD); requires `to`. Omitted with
+    /// `to` = the latest 104 weekly reports
+    pub from: Option<String>,
+    /// Last report date to include (YYYY-MM-DD); requires `from`
+    pub to: Option<String>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max weekly observations per page; omitted (with cursor also omitted) =
