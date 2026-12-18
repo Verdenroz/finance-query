@@ -45,43 +45,47 @@ impl GdeltClient {
         timespan: &str,
         max_records: u32,
     ) -> Result<GdeltDocResponse> {
-        self.limiter.acquire().await;
+        async {
+            self.limiter.acquire().await;
 
-        debug!(target: log_target!(), "GDELT request: {query}");
+            debug!(target: log_target!(), "GDELT request: {query}");
 
-        let resp = self
-            .http
-            .get(&self.base_url)
-            .query(&[
-                ("query", query),
-                ("mode", "artlist"),
-                ("format", "json"),
-                ("timespan", timespan),
-                ("maxrecords", &max_records.to_string()),
-            ])
-            .send()
-            .await?;
-        let status = resp.status();
-        let bytes = resp.bytes().await?;
+            let resp = self
+                .http
+                .get(&self.base_url)
+                .query(&[
+                    ("query", query),
+                    ("mode", "artlist"),
+                    ("format", "json"),
+                    ("timespan", timespan),
+                    ("maxrecords", &max_records.to_string()),
+                ])
+                .send()
+                .await?;
+            let status = resp.status();
+            let bytes = resp.bytes().await?;
 
-        if !status.is_success() {
-            return Err(Self::map_error(status, &bytes));
+            if !status.is_success() {
+                return Err(Self::map_error(status, &bytes));
+            }
+
+            // GDELT answers throttled/malformed requests with a plain-text
+            // message rather than JSON (no content-type negotiation on error),
+            // so a parse failure surfaces that text instead of a raw serde error.
+            serde_json::from_slice(&bytes).map_err(|_| {
+                let text = String::from_utf8_lossy(&bytes).trim().to_string();
+                FinanceError::response_structure(
+                    "gdelt.articles",
+                    if text.is_empty() {
+                        "unrecognised GDELT response".to_string()
+                    } else {
+                        text
+                    },
+                )
+            })
         }
-
-        // GDELT answers throttled/malformed requests with a plain-text
-        // message rather than JSON (no content-type negotiation on error),
-        // so a parse failure surfaces that text instead of a raw serde error.
-        serde_json::from_slice(&bytes).map_err(|_| {
-            let text = String::from_utf8_lossy(&bytes).trim().to_string();
-            FinanceError::response_structure(
-                "gdelt.articles",
-                if text.is_empty() {
-                    "unrecognised GDELT response".to_string()
-                } else {
-                    text
-                },
-            )
-        })
+        .await
+        .map_err(|error| error.with_provider(Provider::Gdelt))
     }
 
     /// GDELT states its throttle in a plain-text body ("Please limit requests
