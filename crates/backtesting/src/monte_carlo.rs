@@ -1,6 +1,9 @@
 //! Monte Carlo simulation for backtesting results.
 //!
 //! Re-samples trade return sequences to estimate the distribution of outcomes.
+//! [`MonteCarloMethod::IidShuffle`] only reorders the observed trades, so it
+//! varies drawdown alone; the bootstrap and parametric methods also vary the
+//! return, Sharpe and profit factor.
 //! Uses an embedded xorshift64 PRNG to avoid adding an external dependency.
 //!
 //! # Example
@@ -34,15 +37,25 @@ use super::result::BacktestResult;
     rename_all_fields = "camelCase"
 )]
 pub enum MonteCarloMethod {
-    /// Random IID shuffle (Fisher-Yates). Default.
+    /// Random reordering of the observed trade returns (Fisher-Yates). Default.
     ///
-    /// Treats every trade return as an independent, identically distributed draw
-    /// and randomises the sequence. Fast and appropriate for mean-reversion
-    /// strategies whose trades are mostly independent. Destroys autocorrelation,
-    /// which may underestimate the probability of sustained drawdowns for
+    /// Every simulation holds the same trades in a different order, so total
+    /// return, Sharpe and profit factor are identical in each one and only the
+    /// path-dependent max drawdown varies. Use it to ask how deep the drawdown
+    /// could have been with the same trades; use [`Bootstrap`](Self::Bootstrap)
+    /// or a block bootstrap for a distribution of returns. Destroys
+    /// autocorrelation, which may underestimate sustained drawdowns for
     /// trend-following strategies.
     #[default]
     IidShuffle,
+
+    /// IID bootstrap: draws each trade return with replacement.
+    ///
+    /// Each simulation holds a different sample of the observed trades, so
+    /// total return, Sharpe, profit factor and drawdown all vary. Treats trades
+    /// as independent and identically distributed, which suits strategies
+    /// whose trades are mostly independent.
+    Bootstrap,
 
     /// Fixed-size block bootstrap.
     ///
@@ -209,6 +222,9 @@ impl MonteCarloConfig {
                     sim_buf.copy_from_slice(&trade_returns);
                     fisher_yates_shuffle(&mut sim_buf, &mut rng);
                 }
+                MonteCarloMethod::Bootstrap => {
+                    iid_bootstrap_into(&trade_returns, &mut rng, &mut sim_buf);
+                }
                 MonteCarloMethod::BlockBootstrap { block_size } => {
                     block_bootstrap_into(&trade_returns, *block_size, &mut rng, &mut sim_buf);
                 }
@@ -333,7 +349,8 @@ pub struct MonteCarloResult {
     /// Resampling method used to generate the simulations
     pub method: MonteCarloMethod,
 
-    /// Distribution of total return as a fraction (`0.05` means +5%) across simulations
+    /// Distribution of total return as a fraction (`0.05` means +5%) across
+    /// simulations. Constant under [`MonteCarloMethod::IidShuffle`].
     pub total_return_dist: PercentileStats,
 
     /// Distribution of maximum drawdown (0.0 to 1.0) across simulations
@@ -425,6 +442,13 @@ fn fisher_yates_shuffle(slice: &mut [f64], rng: &mut Xorshift64) {
     for i in (1..slice.len()).rev() {
         let j = rng.next_usize(i + 1);
         slice.swap(i, j);
+    }
+}
+
+/// IID bootstrap sampler: fills `out` with draws from `trades`, with replacement.
+fn iid_bootstrap_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64]) {
+    for slot in out.iter_mut() {
+        *slot = trades[rng.next_usize(trades.len())];
     }
 }
 
@@ -629,6 +653,10 @@ mod tests {
                 MonteCarloMethod::Parametric,
                 serde_json::json!({"type": "parametric"}),
             ),
+            (
+                MonteCarloMethod::Bootstrap,
+                serde_json::json!({"type": "bootstrap"}),
+            ),
         ] {
             assert_eq!(serde_json::to_value(&method).unwrap(), json);
             let back: MonteCarloMethod = serde_json::from_value(json).unwrap();
@@ -773,6 +801,24 @@ mod tests {
             spread < 1e-6,
             "expected tight spread for identical trades, got {spread}"
         );
+    }
+
+    #[test]
+    fn shuffle_keeps_the_total_return_and_bootstrap_varies_it() {
+        let result = minimal_result(mixed_trades());
+        // Exposure 1.0: 1.10 * 0.90 * 1.15 * 0.95 - 1 in any order.
+        let observed = 1.10 * 0.90 * 1.15 * 0.95 - 1.0;
+
+        let shuffled = MonteCarloConfig::default().seed(7).run(&result);
+        assert!((shuffled.total_return_dist.p5 - observed).abs() < 1e-12);
+        assert!((shuffled.total_return_dist.p95 - observed).abs() < 1e-12);
+
+        let bootstrapped = MonteCarloConfig::default()
+            .seed(7)
+            .method(MonteCarloMethod::Bootstrap)
+            .run(&result);
+        assert!(bootstrapped.total_return_dist.p5 < observed);
+        assert!(bootstrapped.total_return_dist.p95 > observed);
     }
 
     #[test]

@@ -1037,7 +1037,7 @@ fn doc_block_line_1269() {
     let mc = MonteCarloConfig::new()
         .seed(42)
         .num_simulations(1_000)
-        .method(MonteCarloMethod::IidShuffle)
+        .method(MonteCarloMethod::Bootstrap)
         .run(&result);
 
     assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p95);
@@ -1048,11 +1048,11 @@ fn doc_block_line_1269() {
     println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 }
 
-// line 1322
+// line 1323
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1322() {
+fn doc_block_line_1323() {
     use finance_query::backtesting::portfolio::{
         PortfolioConfig, PortfolioEngine, RebalanceMode, SymbolData,
     };
@@ -1101,11 +1101,11 @@ fn doc_block_line_1322() {
     }
 }
 
-// line 1381: compile-only (no_run)
+// line 1382: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1381() {
+fn doc_block_line_1382() {
     use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
     use finance_query::backtesting::{BacktestConfig, SmaCrossover};
     use finance_query::{Interval, Tickers, TimeRange};
@@ -1127,11 +1127,11 @@ fn doc_block_line_1381() {
     }
 }
 
-// line 1473: compile-only (no_run)
+// line 1474: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1473() {
+fn doc_block_line_1474() {
     use finance_query::{Ticker, Interval, TimeRange};
     use finance_query::backtesting::{StrategyBuilder, BacktestConfig};
     use finance_query::backtesting::refs::*;
@@ -1189,11 +1189,11 @@ fn doc_block_line_1473() {
     }
 }
 
-// line 1567: compile-only (no_run)
+// line 1568: compile-only (no_run)
 #[cfg(all(feature = "backtesting", feature = "dataframe"))]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1567() {
+fn doc_block_line_1568() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -1218,11 +1218,11 @@ fn doc_block_line_1567() {
     }
 }
 
-// line 1601: compile-only (no_run)
+// line 1602: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1601() {
+fn doc_block_line_1602() {
         use finance_query::backtesting::{BacktestConfig, StrategyBuilder};
         use finance_query::backtesting::refs::*;
         use finance_query::backtesting::condition::*;

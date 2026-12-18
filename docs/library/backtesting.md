@@ -1264,7 +1264,7 @@ for w in &report.windows {
 
 ## Monte Carlo simulation
 
-Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine):
+Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine). `IidShuffle` reorders the same trades, so every simulation has the observed total return, Sharpe and profit factor and only max drawdown varies; use `Bootstrap` or a block bootstrap for a distribution of returns:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1293,7 +1293,7 @@ let result = BacktestEngine::new(BacktestConfig::zero_cost())
 let mc = MonteCarloConfig::new()
     .seed(42)
     .num_simulations(1_000)
-    .method(MonteCarloMethod::IidShuffle)
+    .method(MonteCarloMethod::Bootstrap)
     .run(&result);
 
 assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p95);
@@ -1308,7 +1308,8 @@ println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 
 | Method | Description |
 |--------|-------------|
-| `IidShuffle` (default) | Randomly shuffle trade returns (i.i.d. assumption) |
+| `IidShuffle` (default) | Reorder the observed trade returns: only drawdown varies |
+| `Bootstrap` | Draw trade returns with replacement (i.i.d. assumption) |
 | `block_bootstrap(block_size)` | Resample contiguous blocks to preserve autocorrelation |
 | `stationary_bootstrap(mean_block_size)` | Random-length blocks (geometric distribution) |
 | `Parametric` | Fit normal distribution to trade returns and sample |
