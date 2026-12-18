@@ -470,3 +470,37 @@ async fn edgar_press_releases_stop_on_a_rate_block() {
         "{result:?}"
     );
 }
+
+#[tokio::test]
+async fn edgar_filing_sections_fall_back_to_the_accession_filer() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "10-K", &["0000320193-24-000001"]).await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/320193/000078901924000001/index.json",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+    let folder = "/Archives/edgar/data/789019/000078901924000001";
+    server
+        .mock("GET", format!("{folder}/index.json").as_str())
+        .with_body(r#"{"directory":{"item":[{"name":"msft-10k.htm","size":"10"}]}}"#)
+        .create_async()
+        .await;
+    server
+        .mock("GET", format!("{folder}/msft-10k.htm").as_str())
+        .with_body("<p>Item 1A. Risk Factors</p><p>Competition is intense.</p>")
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let sections = providers
+        .filings("AAPL")
+        .sections("0000789019-24-000001", FilingSectionForm::TenK)
+        .await
+        .unwrap();
+
+    assert!(!sections.is_empty());
+}

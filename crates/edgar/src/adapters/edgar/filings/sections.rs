@@ -152,7 +152,7 @@ fn primary_document_name(
 }
 
 /// Fetch one filing's sections, read from `symbol`'s folder when given and
-/// from the accession's filer folder otherwise.
+/// from the accession's filer folder otherwise or when `symbol`'s has no such filing.
 pub async fn fetch_filing_sections_response(
     symbol: Option<&str>,
     accession_number: &str,
@@ -163,8 +163,13 @@ pub async fn fetch_filing_sections_response(
     let (cik, index) = match symbol {
         Some(symbol) => {
             let cik = client.resolve_cik(symbol).await?;
-            let index = client.filing_index_under(cik, accession_number).await?;
-            (cik.to_string(), index)
+            match client.filing_index_under(cik, accession_number).await {
+                Ok(index) => (cik.to_string(), index),
+                Err(FinanceError::SymbolNotFound { .. }) => {
+                    (filer, client.filing_index(accession_number).await?)
+                }
+                Err(err) => return Err(err),
+            }
         }
         None => (filer, client.filing_index(accession_number).await?),
     };
