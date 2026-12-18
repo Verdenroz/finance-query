@@ -21,7 +21,7 @@ fn doc_block_line_12() {
 }
 
 // line 43: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_43() {
@@ -30,7 +30,7 @@ fn doc_block_line_43() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::INDICES, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::INDICES, [Provider::Massive, Provider::Yahoo])
             .build()
             .await?;
         let spx = providers.index("I:SPX");
@@ -146,9 +146,9 @@ fn doc_block_line_177() {
         for change in spx.constituent_changes().await?.iter().take(5) {
             println!(
                 "{}: +{} -{}",
-                change.date.as_deref().unwrap_or("?"),
+                change.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
                 change.added_security.as_deref().unwrap_or("-"),
-                change.removed_ticker.as_deref().unwrap_or("-")
+                change.removed_symbol.as_deref().unwrap_or("-")
             );
         }
         Ok(())
@@ -173,11 +173,13 @@ fn doc_block_line_204() {
         }
 
         let rsi_21 = spx
-            .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+            .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
             .await?;
 
         let risk = spx.risk(Interval::OneDay, TimeRange::OneYear).await?;
-        println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+        if let Some(var_95) = risk.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
         println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
         Ok(())
     }

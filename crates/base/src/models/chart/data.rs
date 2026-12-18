@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 /// Obtain via `Ticker::chart()`, or build one with `init!`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 pub struct Chart {
     /// Stock symbol
     pub symbol: String,
@@ -35,7 +36,7 @@ pub struct Chart {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub range: Option<TimeRange>,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }
@@ -61,13 +62,15 @@ impl Chart {
         self.frame(self.is_daily_or_longer())
     }
 
-    pub(crate) fn is_daily_or_longer(&self) -> bool {
+    #[doc(hidden)]
+    pub fn is_daily_or_longer(&self) -> bool {
         self.interval
             .is_some_and(|interval| interval.duration_secs() >= 86_400)
     }
 
     /// The frame with or without the `date` column, so a batch can give every chart one schema.
-    pub(crate) fn frame(
+    #[doc(hidden)]
+    pub fn frame(
         &self,
         with_date: bool,
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
@@ -126,23 +129,59 @@ impl Chart {
         self.candles.iter().map(|c| c.volume).collect()
     }
 
+    /// Compute a [`CustomIndicator`](crate::indicators::CustomIndicator) over this
+    /// chart's candles.
+    ///
+    /// The indicator sees no previously computed series, so one that reads
+    /// [`IndicatorInput::series`](crate::indicators::IndicatorInput::series)
+    /// gets `None` outside a backtest.
+    ///
+    /// # Example
+    ///
+    /// ```no_run
+    /// use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
+    /// use finance_query::{Interval, Ticker, TimeRange};
+    ///
+    /// struct Range;
+    ///
+    /// impl CustomIndicator for Range {
+    ///     fn key(&self) -> String { "range".into() }
+    ///     fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+    ///         Ok(input.candles().iter().map(|c| Some(c.high - c.low)).collect::<Vec<_>>().into())
+    ///     }
+    /// }
+    ///
+    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+    /// let ticker = Ticker::new("AAPL").await?;
+    /// let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
+    ///
+    /// let range = chart.custom(&Range)?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn custom(
+        &self,
+        indicator: &impl crate::indicators::CustomIndicator,
+    ) -> crate::indicators::Result<crate::indicators::IndicatorOutput> {
+        indicator.compute(&crate::indicators::IndicatorInput::new(&self.candles))
+    }
+
     /// Calculate Simple Moving Average (SMA) on close prices.
     ///
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let ticker = Ticker::new("AAPL").await?;
     /// let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
     ///
-    /// let sma_20 = chart.sma(20);
+    /// let sma_20 = chart.sma(20)?;
     /// # Ok(())
     /// # }
     /// ```
-    pub fn sma(&self, period: usize) -> Vec<Option<f64>> {
+    pub fn sma(&self, period: usize) -> crate::indicators::Result<Vec<Option<f64>>> {
         crate::indicators::sma(&self.close_prices(), period)
     }
 
@@ -151,18 +190,17 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let ticker = Ticker::new("AAPL").await?;
     /// let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
     ///
-    /// let ema_12 = chart.ema(12);
+    /// let ema_12 = chart.ema(12)?;
     /// # Ok(())
     /// # }
     /// ```
-    pub fn ema(&self, period: usize) -> Vec<Option<f64>> {
+    pub fn ema(&self, period: usize) -> crate::indicators::Result<Vec<Option<f64>>> {
         crate::indicators::ema(&self.close_prices(), period)
     }
 
@@ -174,7 +212,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -196,7 +233,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -204,8 +240,8 @@ impl Chart {
     /// let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
     ///
     /// let macd_result = chart.macd(12, 26, 9)?;
-    /// println!("MACD Line: {:?}", macd_result.macd_line);
-    /// println!("Signal Line: {:?}", macd_result.signal_line);
+    /// println!("MACD Line: {:?}", macd_result.line);
+    /// println!("Signal Line: {:?}", macd_result.signal);
     /// println!("Histogram: {:?}", macd_result.histogram);
     /// # Ok(())
     /// # }
@@ -231,7 +267,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -249,7 +284,7 @@ impl Chart {
         &self,
         period: usize,
         std_dev_multiplier: f64,
-    ) -> crate::indicators::Result<crate::indicators::BollingerBands> {
+    ) -> crate::indicators::Result<crate::indicators::BollingerBandsResult> {
         crate::indicators::bollinger_bands(&self.close_prices(), period, std_dev_multiplier)
     }
 
@@ -260,7 +295,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -290,7 +324,6 @@ impl Chart {
     /// # Example
     ///
     /// ```no_run
-    /// # use finance_query_base as finance_query;
     /// use finance_query::{Ticker, Interval, TimeRange};
     /// use finance_query::indicators::{CandlePattern, PatternSentiment};
     ///
@@ -313,7 +346,7 @@ impl Chart {
 
     /// Calculate classic (standard) Pivot Points.
     ///
-    /// Each bar's levels are derived from the **previous** bar's
+    /// Each bar's levels are derived from the previous bar's
     /// high/low/close; the first bar is `None`.
     pub fn pivot_points(
         &self,
@@ -344,20 +377,20 @@ impl Chart {
     ///
     /// Smooths price action to make the prevailing trend easier to read.
     /// Volume, timestamp, adjusted close, and provider id pass through
-    /// unchanged — only open/high/low/close are recomputed.
+    /// unchanged. Only open/high/low/close are recomputed.
     pub fn heikin_ashi(&self) -> crate::indicators::Result<Vec<crate::Candle>> {
         crate::indicators::heikin_ashi(&self.candles)
     }
 
-    /// Calculate ZigZag swing points using a percentage reversal threshold.
+    /// Calculate ZigZag swing points using a fractional reversal threshold.
     ///
-    /// `deviation_pct` is the minimum reversal size (e.g. `5.0` for 5%)
+    /// `deviation_rate` is the minimum reversal size (e.g. `0.05` for 5%)
     /// required before a swing high/low is confirmed.
     pub fn zigzag(
         &self,
-        deviation_pct: f64,
+        deviation_rate: f64,
     ) -> crate::indicators::Result<Vec<crate::indicators::ZigZagPoint>> {
-        crate::indicators::zigzag(&self.high_prices(), &self.low_prices(), deviation_pct)
+        crate::indicators::zigzag(&self.high_prices(), &self.low_prices(), deviation_rate)
     }
 
     /// Calculate rolling Fibonacci Retracement levels over a `period`-bar
@@ -372,8 +405,8 @@ impl Chart {
 
 #[cfg(feature = "risk")]
 impl Chart {
-    /// Simple close-to-close returns of the candles, one fewer than
-    /// `candles`. See [`risk::returns`](crate::risk::returns).
+    /// Simple close-to-close returns of the candles with a finite, positive
+    /// close. See [`risk::returns`](crate::risk::returns).
     ///
     /// `close` is not dividend-adjusted, so returns exclude dividends.
     pub fn returns(&self) -> Vec<f64> {

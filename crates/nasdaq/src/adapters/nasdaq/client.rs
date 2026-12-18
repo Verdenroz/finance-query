@@ -1,7 +1,7 @@
 //! Nasdaq calendar HTTP client.
 //!
 //! Bot-detection on `api.nasdaq.com` drops any request whose `User-Agent`
-//! doesn't look like a browser — even a self-identifying agent like
+//! doesn't look like a browser: even a self-identifying agent like
 //! `finance-query/x.y.z` gets the connection reset, confirmed against the
 //! live API. This client sends a plain browser-shaped agent instead of
 //! `adapters::common::keyless_http_client`'s default.
@@ -13,12 +13,13 @@ use reqwest::Client;
 
 use super::models::{
     NasdaqDividendRow, NasdaqDividendsEnvelope, NasdaqEarningsEnvelope, NasdaqEarningsRow,
-    NasdaqIpoEnvelope, NasdaqIpoRow, NasdaqSplitRow, NasdaqSplitsEnvelope,
+    NasdaqIpoEnvelope, NasdaqIpoRow, NasdaqSplitRow, NasdaqSplitsEnvelope, NasdaqStatus,
+    NasdaqStatusEnvelope,
 };
-use crate::adapters::common::check_status;
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::check_status;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const NASDAQ_ORIGIN: &str = "https://api.nasdaq.com";
 pub(super) const NASDAQ_PATH: &str = "/api";
@@ -59,9 +60,17 @@ impl NasdaqClient {
         let resp = self.http.get(&url).query(query).send().await?;
         check_status(Provider::Nasdaq, resp.status())?;
         let bytes = resp.bytes().await?;
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-            field: "nasdaq.response".to_string(),
-            context: format!("unrecognised Nasdaq envelope: {e}"),
+        if let Ok(NasdaqStatusEnvelope {
+            status: Some(status),
+        }) = serde_json::from_slice(&bytes)
+        {
+            check_r_code(path, status)?;
+        }
+        serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "nasdaq.response",
+                format!("unrecognised Nasdaq envelope: {e}"),
+            )
         })
     }
 
@@ -137,10 +146,32 @@ impl NasdaqClient {
     }
 }
 
+/// Nasdaq answers a rejected request with HTTP 200 and the real status in
+/// the body's `rCode`.
+fn check_r_code(path: &str, status: NasdaqStatus) -> Result<()> {
+    match status.r_code {
+        None | Some(200) => Ok(()),
+        Some(code) => {
+            let message = status
+                .b_code_message
+                .into_iter()
+                .flatten()
+                .filter_map(|m| m.error_message)
+                .chain(status.developer_message)
+                .collect::<Vec<_>>()
+                .join("; ");
+            Err(FinanceError::provider_error(
+                Provider::Nasdaq,
+                format!("{path} rCode {code}: {message}"),
+            ))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::support::rate_limiter::RateLimiter;
 
     fn test_client(base_url: &str) -> NasdaqClient {
         NasdaqClient::new(
@@ -270,6 +301,36 @@ mod tests {
         assert_eq!(rows[0].1.proposed_ticker_symbol.as_deref(), Some("LYNX"));
         assert_eq!(rows[1].0, "expected");
         assert_eq!(rows[1].1.proposed_ticker_symbol.as_deref(), Some("PTT"));
+    }
+
+    #[tokio::test]
+    async fn body_r_code_other_than_200_is_an_error_with_its_message() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/calendar/earnings")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../../../tests/fixtures/nasdaq/earnings_bad_date.json"
+            ))
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .earnings_for_date("bogus")
+            .await
+            .unwrap_err();
+        match err {
+            FinanceError::Provider { context, .. } => {
+                assert!(context.contains("rCode 400"), "got {context}");
+                assert!(
+                    context.contains("Bad or No parameter bogus"),
+                    "got {context}"
+                );
+            }
+            other => panic!("expected Provider error, got {other:?}"),
+        }
     }
 
     #[tokio::test]

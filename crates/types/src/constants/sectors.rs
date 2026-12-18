@@ -120,7 +120,7 @@ impl Sector {
 }
 
 impl std::str::FromStr for Sector {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().replace('_', "-").as_str() {
@@ -135,7 +135,7 @@ impl std::str::FromStr for Sector {
             "basic-materials" | "materials" => Ok(Sector::BasicMaterials),
             "real-estate" | "realestate" => Ok(Sector::RealEstate),
             "utilities" | "utility" => Ok(Sector::Utilities),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("Sector", s)),
         }
     }
 }

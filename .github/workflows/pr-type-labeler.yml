@@ -5,7 +5,6 @@ name: PR Type Labeler
 on: # zizmor: ignore[dangerous-triggers]
   pull_request_target:
     types: [opened, edited, synchronize]
-    branches: [master]
 
 permissions:
   contents: read

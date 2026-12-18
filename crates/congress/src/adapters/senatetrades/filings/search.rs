@@ -4,7 +4,7 @@
 use chromiumoxide::element::Element;
 use chrono::NaiveDate;
 
-use crate::error::Result;
+use finance_query_base::error::Result;
 
 use super::super::client::{
     SENATE_BASE, SenateTradesClient, find_element_if_present, wait_for_element, wait_for_elements,
@@ -12,7 +12,7 @@ use super::super::client::{
 use super::super::models::SenateFilingEntry;
 use super::cell_text;
 
-/// Rows per DataTable page once bumped up via its own JS API — the default
+/// Rows per DataTable page once bumped up via its own JS API. The default
 /// is 25; the largest built-in option is 100, which keeps every recent
 /// filing to one page load instead of walking pagination.
 const PAGE_LENGTH: &str = "100";

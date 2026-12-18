@@ -21,7 +21,7 @@ fn doc_block_line_12() {
 }
 
 // line 31: compile-only (no_run)
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_31() {
@@ -30,7 +30,7 @@ fn doc_block_line_31() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::FUTURES, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::FUTURES, [Provider::Massive, Provider::Yahoo])
             .build()
             .await?;
         let contract = providers.futures("ES");
@@ -61,11 +61,13 @@ fn doc_block_line_133() {
         }
 
         let rsi_21 = contract
-            .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+            .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
             .await?;
 
         let risk = contract.risk(Interval::OneDay, TimeRange::OneYear).await?;
-        println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+        if let Some(var_95) = risk.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
         println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
         Ok(())
     }

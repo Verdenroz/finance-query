@@ -1,16 +1,16 @@
-# EDGAR API Reference
+# EDGAR API reference
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — edgar](https://docs.rs/finance-query/latest/finance_query/edgar/index.html)
+    [docs.rs/finance-query: edgar](https://docs.rs/finance-query/latest/finance_query/edgar/index.html)
 
-The EDGAR module provides access to SEC (Securities and Exchange Commission) EDGAR filings and XBRL financial data. All EDGAR APIs are free and public, requiring only a proper User-Agent header with a contact email. The module is always available — no feature flag needed.
+The EDGAR module provides access to SEC (Securities and Exchange Commission) EDGAR filings and XBRL financial data. All EDGAR APIs are free and public and require only a User-Agent header with a contact email. The module is always available and needs no feature flag.
 
-!!! info "Contact Email Required"
-    SEC EDGAR requires all automated requests to include a User-Agent header with a valid contact email address. Call `edgar::init(email)` once per process.
+!!! info "Contact email required"
+    SEC EDGAR requires all automated requests to include a User-Agent header with a valid contact email address. Set `EDGAR_EMAIL`, or call `edgar::init(email)` once per process. A call made with neither returns `ProviderNotConfigured`.
 
 ## Initialization
 
-### Basic Initialization
+### Basic initialization
 
 ```rust capture-output
 use finance_query::edgar;
@@ -25,17 +25,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text soothfast-output
 ```
 
-### Advanced Configuration
+### Advanced configuration
 
 ```rust capture-output
-use finance_query::edgar;
+use finance_query::edgar::{self, EdgarOptions};
 use std::time::Duration;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    edgar::init_with_config(
-        "user@example.com",
-        "my-financial-app",      // Optional: default is "finance-query"
-        Duration::from_secs(60), // Optional: default is 30 seconds
+    edgar::init_with(
+        EdgarOptions::new("user@example.com")
+            .app_name("my-financial-app")     // Optional: default is "finance-query"
+            .timeout(Duration::from_secs(60)) // Optional: default is 30 seconds
+            .requests_per_minute(480),        // Optional: default is SEC's limit, 600
     )?;
     Ok(())
 }
@@ -44,9 +45,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text soothfast-output
 ```
 
-## Rate Limiting
+## Rate limiting
 
-The EDGAR client automatically handles SEC's rate limit of 10 requests per second. You don't need to manage rate limiting manually.
+The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself. If SEC blocks the client for exceeding that rate anyway, calls return `RateLimited` with a ten-minute `retry_after`; any other 403 from SEC returns `AuthenticationFailed`, which usually means the contact email is missing from the User-Agent.
 
 ```rust no_run
 use finance_query::edgar;
@@ -64,9 +65,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Ticker to CIK Resolution
+## Ticker to CIK resolution
 
-Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the lifetime of the client.
+Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the process; a symbol that misses a copy older than 24 hours refetches it once before returning `SymbolNotFound`. Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and `BRKB` all resolve. A separator is dropped only to reach a dashed SEC ticker, so `NG.L` does not resolve to `NGL`.
 
 ```rust no_run
 use finance_query::edgar;
@@ -88,17 +89,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### CIK Structure
+### CIK structure
 
-A CIK is a unique 10-digit identifier assigned by the SEC to companies and individuals who file with the commission. Examples:
+A CIK is a unique identifier of up to 10 digits assigned by the SEC to companies and individuals who file with the commission. Examples:
 
 - Apple Inc.: `320193`
 - Microsoft Corp.: `789019`
 - Alphabet Inc.: `1652044`
 
-## Filing History (Submissions)
+## Filing history (submissions)
 
-Fetch filing history and company metadata from SEC EDGAR. Returns the most recent ~1000 filings inline, with references to additional history files for older filings.
+Fetch filing history and company metadata from SEC EDGAR. The response holds the most recent ~1000 filings inline, with references to additional history files for older filings.
 
 ```rust no_run covers=finance_query::EdgarSubmissions
 use finance_query::edgar;
@@ -128,15 +129,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Recent filings
-    if let Some(filings) = &submissions.filings
-        && let Some(recent) = &filings.recent
-    {
-        for i in 0..5.min(recent.accession_number.len()) {
-            let form = &recent.form[i];
-            let date = &recent.filing_date[i];
-            let accession = &recent.accession_number[i];
-
-            println!("{} filed on {}: {}", form, date, accession);
+    if let Some(filings) = &submissions.filings {
+        for filing in filings.recent.iter().take(5) {
+            let date = filing.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string());
+            println!("{} filed on {}: {}", filing.form, date, filing.accession_number);
+            if let Some(description) = &filing.primary_doc_description {
+                println!("  {}", description);
+            }
         }
     }
     Ok(())
@@ -145,33 +144,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::de_edgar_submissions.perfcnt.instructions < 7000000 -->
 - Parsing a company's full submissions JSON (~1,000 recent filings) into
-  `EdgarSubmissions` costs **under 7 million CPU
-  instructions**.
+  `EdgarSubmissions` costs under 7 million CPU
+  instructions.
 
-### Submission Structure
+### Submission structure
 
 <!-- soothfast:bind finance_query::EdgarSubmissions -->
 
 The `EdgarSubmissions` response contains:
 
-- **Company Info**: `name`, `cik`, `sic`, `sic_description`, `fiscal_year_end`
-- **Filings**: Recent filings with form types, dates, accession numbers, and document URLs
-- **History**: References to additional filing history files for older filings
+- Company info: `name`, `cik`, `sic`, `sic_description`, `fiscal_year_end`
+- Filings: `filings.recent`, one `EdgarFiling` per recent filing with its form type, dates, accession number and primary document
+- Insider flags: `insider_transaction_for_owner_exists` and `insider_transaction_for_issuer_exists` as `Option<bool>`
+- History: `filings.files`, references to additional filing history files for older filings, each with its `filing_from` and `filing_to` dates
 
 <!-- /soothfast:bind -->
 
-### Common Form Types
+### Common form types
 
-- **10-K**: Annual report with comprehensive company information
-- **10-Q**: Quarterly report
-- **8-K**: Current report for major events
-- **DEF 14A**: Proxy statement for shareholder meetings
-- **S-1**: Registration statement for IPOs
-- **4**: Insider trading report
+- 10-K: annual report with detailed company information
+- 10-Q: quarterly report
+- 8-K: current report for major events
+- DEF 14A: proxy statement for shareholder meetings
+- S-1: registration statement for IPOs
+- 4: insider trading report
 
-## Company Facts (XBRL Data)
+### Filing index
 
-Fetch structured XBRL financial data from SEC EDGAR. Returns all extracted XBRL facts organized by taxonomy (us-gaap, ifrs, dei). This can be a large response (several MB for major companies).
+`edgar::filing_index(accession_number)` lists a filing's documents and their sizes. It reads the folder of the CIK in the accession number's first ten digits, which names whoever submitted the filing. A filing submitted by a filing agent is not served under the agent's CIK and returns `SymbolNotFound`. For those, call `edgar::filing_index_under(cik, accession_number)` with the CIK of a company the filing belongs to: the issuer or reporting owner of a Form 4, the manager of a 13F, the registrant of an 8-K or 10-K.
+
+## Company facts (XBRL data)
+
+Fetch structured XBRL financial data from SEC EDGAR. The response holds every extracted XBRL fact, organized by taxonomy (us-gaap, ifrs, dei), and can be several MB for major companies.
 
 ```rust no_run covers=finance_query::CompanyFacts
 use finance_query::edgar;
@@ -224,132 +228,122 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::de_edgar_facts.perfcnt.instructions < 19000000 -->
 - Parsing a complete XBRL company-facts payload (several MB for a large filer)
-  into `CompanyFacts` costs **under 19 million CPU
-  instructions** — network transfer, not parsing,
-  dominates the call.
+  into `CompanyFacts` costs under 19 million CPU
+  instructions. The call spends most of its time on network transfer and
+  little on parsing.
 
-### Available Taxonomies
+### Available taxonomies
 
 <!-- soothfast:bind finance_query::CompanyFacts -->
 
 The `CompanyFacts` response maps taxonomy names to their extracted concepts:
 
-- **us-gaap**: US Generally Accepted Accounting Principles (most common)
-- **ifrs**: International Financial Reporting Standards
-- **dei**: Document and Entity Information (metadata)
+- us-gaap: US Generally Accepted Accounting Principles (most common)
+- ifrs: International Financial Reporting Standards
+- dei: Document and Entity Information (metadata)
 
 <!-- /soothfast:bind -->
 
-### Common XBRL Concepts
+### Common XBRL concepts
 
-**Income Statement:**
+Income statement:
 - `Revenues` / `RevenueFromContractWithCustomerExcludingAssessedTax`
 - `NetIncomeLoss`
 - `OperatingIncomeLoss`
 - `GrossProfit`
 
-**Balance Sheet:**
+Balance sheet:
 - `Assets`
 - `Liabilities`
 - `StockholdersEquity`
 - `Cash` / `CashAndCashEquivalentsAtCarryingValue`
 
-**Cash Flow:**
+Cash flow:
 - `NetCashProvidedByUsedInOperatingActivities`
 - `NetCashProvidedByUsedInInvestingActivities`
 - `NetCashProvidedByUsedInFinancingActivities`
 
-## Full-Text Search
+## Full-text search
 
-Search SEC EDGAR filings by text content with optional filters for form type, date range, and pagination (`from` offset and `size` limit — pass `None` for the defaults).
+Search SEC EDGAR filings by text content. `FilingSearchFilters` narrows the search by form type (`forms`), filing date range (`from` and `to`) and filer (`cik`), and pages it with `offset` and `limit`. EDGAR serves fixed pages of 100 hits: `limit` defaults to 100, a larger `limit` fetches one page per 100 hits, and a `limit` of 0 or above 10,000 is an `InvalidParameter` error. EDGAR serves only the first 10,000 hits, so an `offset` of 10,000 or more is also an `InvalidParameter` error, and `total` counts every match but stops at 10,000. A page that fails fails the whole search.
 
 ```rust no_run
-use finance_query::edgar;
+use finance_query::{FilingSearchFilters, edgar};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     edgar::init("user@example.com")?;
 
-    // Basic search
+    // Basic search, no filters
     let results = edgar::search(
         "artificial intelligence",
-        None,    // No form filter
-        None,    // No start date
-        None,    // No end date
-        None,    // from (pagination offset)
-        None,    // size (max results)
+        &FilingSearchFilters::default(),
     ).await?;
 
     // Display results
-    if let Some(hits) = &results.hits {
-        if let Some(value) = hits.total.as_ref().and_then(|t| t.value) {
-            println!("Total hits: {}", value);
-        }
+    if let Some(total) = results.total {
+        println!("Total hits: {}", total);
+    }
 
-        for hit in &hits.hits {
-            if let Some(source) = &hit._source {
-                let form = source.form.as_deref().unwrap_or("Unknown");
-                let file_date = source.file_date.as_deref().unwrap_or("Unknown");
+    for hit in &results.hits {
+        let form = hit.form.as_deref().unwrap_or("Unknown");
+        let filed = hit.filed_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
+        println!("{} filed on {}", form, filed);
 
-                println!("{} filed on {}", form, file_date);
-
-                if !source.display_names.is_empty() {
-                    println!("  Companies: {:?}", source.display_names);
-                }
-            }
+        if !hit.company_names.is_empty() {
+            println!("  Companies: {:?}", hit.company_names);
         }
     }
     Ok(())
 }
 ```
 
-### Filtered Search
+### Filtered search
 
 ```rust no_run
-use finance_query::edgar;
+use finance_query::{FilingSearchFilters, edgar};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Search for 10-K filings only
+    // Search for 10-K filings filed during 2024
     let results = edgar::search(
         "machine learning",
-        Some(&["10-K"]),              // Only 10-K forms
-        Some("2024-01-01"),           // From Jan 1, 2024
-        Some("2024-12-31"),           // To Dec 31, 2024
-        None,                         // from (pagination offset)
-        None,                         // size (max results)
+        &FilingSearchFilters::default()
+            .forms(["10-K"])
+            .from("2024-01-01".parse()?)
+            .to("2024-12-31".parse()?),
     ).await?;
     Ok(())
 }
 ```
 
-### Common Form Filters
+### Common form filters
 
 ```rust no_run
-use finance_query::edgar;
+use finance_query::{FilingSearchFilters, edgar};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Annual reports
-    edgar::search("query", Some(&["10-K"]), None, None, None, None).await?;
+    edgar::search("query", &FilingSearchFilters::default().forms(["10-K"])).await?;
 
     // Quarterly reports
-    edgar::search("query", Some(&["10-Q"]), None, None, None, None).await?;
+    edgar::search("query", &FilingSearchFilters::default().forms(["10-Q"])).await?;
 
     // Current events
-    edgar::search("query", Some(&["8-K"]), None, None, None, None).await?;
+    edgar::search("query", &FilingSearchFilters::default().forms(["8-K"])).await?;
 
     // Multiple form types
-    edgar::search("query", Some(&["10-K", "10-Q", "8-K"]), None, None, None, None).await?;
+    edgar::search("query", &FilingSearchFilters::default().forms(["10-K", "10-Q", "8-K"])).await?;
     Ok(())
 }
 ```
 
-### Routed Search (`Filings` handle)
+### Routed search (`Filings` handle)
 
 The same EFTS index is reachable through the `FILINGS` capability, which returns
-the flattened `FilingSearchHit` model instead of EDGAR's raw Elasticsearch
-envelope — and derives a direct archive URL per hit where possible.
+the same `FilingSearchHit` rows without the total. Each hit carries a direct
+archive URL where one can be derived.
 
 ```rust,ignore
 use finance_query::{FilingSearchFilters, Providers};
@@ -357,16 +351,16 @@ use finance_query::{FilingSearchFilters, Providers};
 let providers = Providers::builder().build().await?;
 let sec = providers.filings("AAPL");
 
-// Scoped to AAPL — the handle's symbol is resolved to a CIK filter.
+// Scoped to AAPL: the handle's symbol is resolved to a CIK filter.
 let hits = sec.search(
     "artificial intelligence",
-    FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01"),
+    &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01".parse()?),
 ).await?;
 
 // Across every filer.
 let all = sec.search_all(
     "artificial intelligence",
-    FilingSearchFilters::default().forms(["10-K"]).limit(50),
+    &FilingSearchFilters::default().forms(["10-K"]).limit(50),
 ).await?;
 
 for hit in hits {
@@ -374,12 +368,12 @@ for hit in hits {
 }
 ```
 
-EFTS caps a page at 100 hits, so `limit` above that is clamped.
+`limit` and `offset` work the same way on the routed search.
 
-## Ownership (Forms 3/4/5 and 13F-HR)
+## Ownership (forms 3/4/5 and 13F-HR)
 
-Both are parsed straight from the filed XML — primary-source data, keyless, and
-structurally typed rather than scraped.
+Both are parsed from the filed XML, so the data is primary-source, keyless and
+typed.
 
 ```rust,ignore
 use finance_query::Providers;
@@ -403,23 +397,39 @@ for position in providers.filings("BRK-B").institutional_holdings().await? {
 Notes:
 
 - `limit` on `insider_trades` caps how many *filings* are read, not how many
-  transactions come back — one Form 4 can report several lines. Each filing
+  transactions come back, since one Form 4 can report several lines. Each filing
   costs an index lookup plus a document fetch, so keep it modest.
 - A Form 3 states initial holdings rather than transactions, so it contributes
-  no rows. A filing whose XML cannot be parsed is skipped rather than failing
-  the whole call — ownership schemas vary across two decades of filings.
+  no rows. A missing or unreadable filing is skipped; the call fails if every filing does, and on a rate block, rejected User-Agent or network error.
 - `institutional_holdings` treats the handle's symbol as the *filer*, so it is
   only meaningful for listed institutional managers. An issuer that files no
   13F returns an error rather than an empty list.
-- `value` on a holding is passed through unscaled: filings before 2023 report
-  thousands of dollars, later ones report whole dollars.
+- `value` on a holding is in dollars. Filings made before 2023-01-03 report
+  thousands of dollars and are scaled up.
 
-## Complete Example
+## Routed capabilities
 
-Here's a complete example combining all EDGAR features:
+Every provider set includes `Provider::Edgar`, and an unrouted `FILINGS` request tries it first. Routed, it serves:
+
+| Capability | What EDGAR serves |
+|------------|-------------------|
+| `FILINGS` | Filings, filing sections, risk factors, full-text search, insider trades, institutional holdings, and fails to deliver with the `secftd` feature |
+| `CORPORATE` | Press releases from 8-K `EX-99` exhibits, executive compensation, employee count |
+| `DISCOVERY` | `listing_status(true)` from SEC's ticker files |
+
+News, dividends and splits, symbol search and `listing_status(false)` return `NotSupported`, so dispatch moves on to the next routed provider.
+
+## Limits
+
+- Filing sections and risk factors come from `Item N` headings in the filing's HTML, so a filing with unusual headings can yield missing or merged sections.
+- Executive compensation is read from the proxy statement's Summary Compensation Table HTML, so columns a filer names unusually are left empty and a table the parser does not recognise is an error.
+
+## Complete example
+
+This example resolves a CIK, reads filing history and XBRL facts, and runs a full-text search:
 
 ```rust no_run
-use finance_query::edgar;
+use finance_query::{FilingSearchFilters, edgar};
 
 async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {
     // Create EDGAR client
@@ -441,15 +451,12 @@ async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>>
     }
 
     // Show recent 10-K and 10-Q filings
-    if let Some(filings) = &submissions.filings
-        && let Some(recent) = &filings.recent
-    {
+    if let Some(filings) = &submissions.filings {
         println!("\nRecent filings:");
-        for i in 0..10.min(recent.form.len()) {
-            let form = &recent.form[i];
-            if form == "10-K" || form == "10-Q" {
-                let date = &recent.filing_date[i];
-                println!("  {} filed on {}", form, date);
+        for filing in filings.recent.iter().take(10) {
+            if filing.form == "10-K" || filing.form == "10-Q" {
+                let date = filing.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string());
+                println!("  {} filed on {}", filing.form, date);
             }
         }
     }
@@ -488,15 +495,10 @@ async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>>
     println!("\nSearching for 'artificial intelligence' mentions...");
     let search_results = edgar::search(
         "artificial intelligence",
-        Some(&["10-K", "10-Q"]),
-        Some("2024-01-01"),
-        None,
-        None,
-        None,
+        &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01".parse()?),
     ).await?;
 
-    if let Some(hits) = &search_results.hits {
-        let count = hits.total.as_ref().and_then(|t| t.value).unwrap_or(0);
+    if let Some(count) = search_results.total {
         println!("Found {} mentions", count);
     }
 
@@ -509,16 +511,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "EDGAR API Usage"
-    - **Respect Rate Limits**: The client automatically handles the 10 req/sec limit, but avoid making thousands of requests in quick succession
-    - **Handle Large Responses**: Company facts can be several MB. Consider streaming or processing incrementally for large datasets
-    - **Use Specific Searches**: When searching, use form type filters to reduce result size and improve relevance
-    - **Check Data Availability**: Not all companies have complete XBRL data. Always check for `None` values
+!!! tip "EDGAR API usage"
+    - The client handles the 10 req/sec limit, but avoid making thousands of requests in quick succession.
+    - Company facts can be several MB. Consider streaming or processing incrementally for large datasets.
+    - When searching, use form type filters to reduce result size and improve relevance.
+    - Not all companies have complete XBRL data, so check for `None` values.
 
-## Next Steps
+## Next steps
 
-- [Ticker API](../ticker.md) - Yahoo Finance data for real-time quotes and charts
-- [Finance Module](../finance.md) - Market-wide data (screeners, trending, news)
-- [Configuration](../configuration.md) - Network and timeout settings
+- [Ticker API](../ticker.md): Yahoo Finance data for real-time quotes and charts
+- [Finance module](../finance.md): market-wide data (screeners, trending, news)
+- [Configuration](../configuration.md): network and timeout settings

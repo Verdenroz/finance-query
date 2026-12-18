@@ -7,6 +7,7 @@ use super::Interval;
 /// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum TimeRange {
     /// 1 day
     #[serde(rename = "1d")]
@@ -106,7 +107,7 @@ impl std::fmt::Display for TimeRange {
 }
 
 impl std::str::FromStr for TimeRange {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     /// Parses the same short codes returned by [`TimeRange::as_str`] (e.g. `"3mo"`,
     /// `"ytd"`), case-insensitively. `"1wk"` is also accepted as an alias for
@@ -124,10 +125,24 @@ impl std::str::FromStr for TimeRange {
             "10y" => Ok(TimeRange::TenYears),
             "ytd" => Ok(TimeRange::YearToDate),
             "max" => Ok(TimeRange::Max),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("TimeRange", s)),
         }
     }
 }
+
+crate::impl_frame_enum!(TimeRange {
+    OneDay => "1d",
+    FiveDays => "5d",
+    OneMonth => "1mo",
+    ThreeMonths => "3mo",
+    SixMonths => "6mo",
+    OneYear => "1y",
+    TwoYears => "2y",
+    FiveYears => "5y",
+    TenYears => "10y",
+    YearToDate => "ytd",
+    Max => "max",
+});
 
 #[cfg(test)]
 mod tests {
@@ -160,7 +175,10 @@ mod tests {
         }
         assert_eq!("1wk".parse(), Ok(TimeRange::FiveDays));
         assert_eq!("YTD".parse(), Ok(TimeRange::YearToDate));
-        assert_eq!("bogus".parse::<TimeRange>(), Err(()));
+        assert_eq!(
+            "bogus".parse::<TimeRange>(),
+            Err(crate::ParseEnumError::new("TimeRange", "bogus"))
+        );
     }
 
     #[test]

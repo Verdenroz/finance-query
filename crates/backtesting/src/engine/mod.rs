@@ -1,6 +1,7 @@
 //! Backtest execution engine.
 
 mod benchmark;
+mod custom;
 mod exits;
 #[cfg(test)]
 mod fixtures;
@@ -11,7 +12,9 @@ mod simulate;
 mod sizing;
 
 pub(crate) use exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
-pub(crate) use indicators::compute_for_candles;
+pub(crate) use indicators::{compute_htf_map, precompute};
+pub(crate) use margin::within_buying_power;
+pub(crate) use simulate::credit_dividends;
 pub(crate) use sizing::SizingSeries;
 
 use finance_query_types::{Candle, Dividend};
@@ -53,6 +56,15 @@ pub(crate) fn validate_series_order(candles: &[Candle], dividends: &[Dividend]) 
 /// Backtest execution engine.
 ///
 /// Handles indicator pre-computation, position management, and trade execution.
+///
+/// # Bracket exits
+///
+/// Stop-loss, take-profit and trailing-stop levels are checked against each
+/// bar's open, high and low before the strategy runs. A level the bar opens
+/// through fills at the open. Otherwise a touched level fills at the level
+/// itself. When the open lies between a stop and a target and the bar's range
+/// reaches both, OHLC data cannot say which came first, so the stop fills: the
+/// order is stop-loss, then take-profit, then trailing stop.
 pub struct BacktestEngine {
     config: BacktestConfig,
 }
@@ -75,6 +87,7 @@ impl BacktestEngine {
         candles: &[Candle],
         strategy: S,
     ) -> Result<BacktestResult> {
+        self.config.validate()?;
         validate_series_order(candles, &[])?;
         self.simulate(symbol, candles, strategy, &[])
     }
@@ -82,10 +95,12 @@ impl BacktestEngine {
     /// Run a backtest and credit dividend income for any dividends paid while a
     /// position is open.
     ///
-    /// `dividends` should be sorted by timestamp (ascending). The engine credits
-    /// each dividend whose ex-date falls on or before the current candle bar.
+    /// `dividends` should be sorted by timestamp (ascending), each timestamp an
+    /// ex-dividend date. A dividend is credited to the position held through
+    /// the close of the last bar before its ex-date, so an entry filled at the
+    /// ex-date open gets nothing and an exit filled there keeps it.
     /// When [`BacktestConfig::reinvest_dividends`] is `true`, the income is also
-    /// used to notionally purchase additional shares at the ex-date close price.
+    /// used to notionally purchase additional shares at the ex-date bar's open.
     pub fn run_with_dividends<S: Strategy>(
         &self,
         symbol: &str,
@@ -93,6 +108,7 @@ impl BacktestEngine {
         strategy: S,
         dividends: &[Dividend],
     ) -> Result<BacktestResult> {
+        self.config.validate()?;
         validate_series_order(candles, dividends)?;
         self.simulate(symbol, candles, strategy, dividends)
     }
@@ -100,12 +116,18 @@ impl BacktestEngine {
     /// Run a backtest and compare against a benchmark, optionally crediting dividends.
     ///
     /// The result's `benchmark` field is populated with buy-and-hold comparison
-    /// metrics including alpha, beta, and information ratio. The benchmark candle
-    /// slice should cover the same time period as `candles` but need not be the
-    /// same length.
+    /// metrics including alpha, beta, and information ratio, computed over the
+    /// time span both `candles` and `benchmark_candles` cover, matched by bar
+    /// period: the coarser series' period from its median bar spacing, as UTC
+    /// calendar dates, ISO weeks, months or years, or fixed-width epoch
+    /// buckets for intraday bars. Each series is reduced to its last close per
+    /// bar. Buy-and-hold returns run from the first to the last shared bar;
+    /// beta, alpha, tracking error and information ratio pair returns over the
+    /// same two bars. Returns
+    /// [`BacktestError::InvalidParameter`] when the two series share no span.
     ///
-    /// `dividends` must be sorted ascending by timestamp. Pass `&[]` to omit
-    /// dividend processing.
+    /// `dividends` and `benchmark_candles` must be sorted ascending by
+    /// timestamp. Pass `&[]` to omit dividend processing.
     pub fn run_with_benchmark<S: Strategy>(
         &self,
         symbol: &str,
@@ -115,7 +137,9 @@ impl BacktestEngine {
         benchmark_symbol: &str,
         benchmark_candles: &[Candle],
     ) -> Result<BacktestResult> {
+        self.config.validate()?;
         validate_series_order(candles, dividends)?;
+        validate_series_order(benchmark_candles, &[])?;
         let mut result = self.simulate(symbol, candles, strategy, dividends)?;
         result.benchmark = Some(compute_benchmark_metrics(
             benchmark_symbol,
@@ -124,7 +148,7 @@ impl BacktestEngine {
             &result.equity_curve,
             self.config.risk_free_rate,
             self.config.bars_per_year,
-        ));
+        )?);
         Ok(result)
     }
 }
@@ -242,5 +266,35 @@ mod tests {
         // Not guaranteed to fire given the specific crossover timing, but engine must not crash
         let _ = trail_exits;
         assert!(!result.equity_curve.is_empty());
+    }
+
+    #[test]
+    fn every_run_entry_point_rejects_an_invalid_config() {
+        let candles = make_candles(&[100.0; 30]);
+        let engine = BacktestEngine::new(BacktestConfig {
+            stop_loss_rate: Some(5.0),
+            ..BacktestConfig::default()
+        });
+        let invalid = |r: Result<BacktestResult>| matches!(r, Err(BacktestError::InvalidParameter { ref param, .. }) if param == "stop_loss_rate");
+
+        assert!(invalid(engine.run(
+            "TEST",
+            &candles,
+            SmaCrossover::new(3, 6)
+        )));
+        assert!(invalid(engine.run_with_dividends(
+            "TEST",
+            &candles,
+            SmaCrossover::new(3, 6),
+            &[]
+        )));
+        assert!(invalid(engine.run_with_benchmark(
+            "TEST",
+            &candles,
+            SmaCrossover::new(3, 6),
+            &[],
+            "SPY",
+            &candles
+        )));
     }
 }

@@ -1,18 +1,18 @@
-//! WebSocket /v2/stream — real-time price streaming.
+//! WebSocket /v2/stream: real-time price streaming.
 //!
 //! # Protocol
 //!
-//! **Subscribe to symbols:**
+//! Subscribe to symbols:
 //! ```json
 //! {"subscribe": ["AAPL", "NVDA", "TSLA"]}
 //! ```
 //!
-//! **Unsubscribe from symbols:**
+//! Unsubscribe from symbols:
 //! ```json
 //! {"unsubscribe": ["AAPL"]}
 //! ```
 //!
-//! **Subscribe to threshold alerts instead of every tick:**
+//! Subscribe to threshold alerts instead of every tick:
 //! ```json
 //! {"alerts": [{"symbol": "AAPL", "condition": "crossesAbove", "value": 200.0}]}
 //! ```
@@ -22,7 +22,10 @@
 //! While a rule set is active the socket emits `AlertEvent` objects rather
 //! than raw ticks; send `{"alerts": []}` to go back to raw ticks.
 //!
-//! **Receive price updates:**
+//! Errors arrive as `{"error": "..."}`. A failure of the upstream feed
+//! is sent the same way, and the server then closes the connection.
+//!
+//! Receive price updates:
 //! ```json
 //! {
 //!   "id": "AAPL",
@@ -40,11 +43,13 @@ use axum::{
         Extension, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
-    response::IntoResponse,
+    response::{IntoResponse, Response},
 };
 use finance_query::streaming::{AlertEvaluator, AlertEvent, AlertRule};
+use finance_query_server::limits::{self, MAX_BATCH};
 use finance_query_server::params::{StreamCommand, WsAlertRule};
-use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics};
+use finance_query_server::rate_limit::{ClientQuota, charge_command};
+use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics, stream_symbol};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
@@ -59,7 +64,17 @@ const OUTBOUND_CAPACITY: usize = 32;
 
 /// Turn wire rules into library rules, reporting the first bad condition.
 fn parse_rules(rules: &[WsAlertRule]) -> Result<Vec<AlertRule>, String> {
+    if rules.len() > MAX_BATCH {
+        return Err(limits::batch_too_large());
+    }
     rules.iter().map(WsAlertRule::parse).collect()
+}
+
+/// Parse a client command and charge it to the client's rate limit.
+fn parse_command(text: &str, quota: Option<&ClientQuota>) -> Result<StreamCommand, String> {
+    let cmd = serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))?;
+    charge_command(quota)?;
+    Ok(cmd)
 }
 
 /// One `{"error": ...}` frame.
@@ -69,6 +84,11 @@ fn error_msg(e: impl Display) -> Message {
             .to_string()
             .into(),
     )
+}
+
+/// `symbols` in the form the hub counts them under, blanks dropped.
+fn normalized<'a>(symbols: impl Iterator<Item = &'a String>) -> impl Iterator<Item = String> {
+    symbols.filter_map(|s| stream_symbol(s)).map(str::to_string)
 }
 
 /// Per-connection state shared by this client's send and receive tasks.
@@ -87,7 +107,7 @@ struct ClientState {
 impl ClientState {
     fn new(symbols: &[String], rules: Option<Vec<AlertRule>>) -> Self {
         Self {
-            subscriptions: RwLock::new(symbols.iter().cloned().collect()),
+            subscriptions: RwLock::new(normalized(symbols.iter()).collect()),
             has_rules: AtomicBool::new(rules.is_some()),
             evaluator: Mutex::new(rules.map(AlertEvaluator::new)),
         }
@@ -116,16 +136,23 @@ impl ClientState {
             .collect()
     }
 
-    /// Add `symbols`, returning only those not already subscribed.
-    fn add(&self, symbols: Vec<String>) -> Vec<String> {
+    /// Add `symbols`, returning only those not already subscribed, or an
+    /// error when the connection would hold more than [`MAX_BATCH`].
+    fn add(&self, symbols: Vec<String>) -> Result<Vec<String>, String> {
         let mut subs = self
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
-        symbols
-            .into_iter()
-            .filter(|s| subs.insert(s.clone()))
-            .collect()
+        let mut fresh: Vec<String> = normalized(symbols.iter())
+            .filter(|s| !subs.contains(s))
+            .collect();
+        fresh.sort();
+        fresh.dedup();
+        if subs.len() + fresh.len() > MAX_BATCH {
+            return Err(limits::batch_too_large());
+        }
+        subs.extend(fresh.iter().cloned());
+        Ok(fresh)
     }
 
     /// Remove `symbols`, returning only those that were actually subscribed.
@@ -134,14 +161,9 @@ impl ClientState {
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
-        symbols.into_iter().filter(|s| subs.remove(s)).collect()
-    }
-
-    fn extend(&self, symbols: Vec<String>) {
-        self.subscriptions
-            .write()
-            .expect("subscription lock poisoned")
-            .extend(symbols);
+        normalized(symbols.iter())
+            .filter(|s| subs.remove(s))
+            .collect()
     }
 
     /// Install a rule set; an empty one reverts the socket to raw ticks.
@@ -177,19 +199,29 @@ impl Drop for ConnectionGuard {
 /// WebSocket /v2/stream
 pub(crate) async fn ws_stream_handler(
     Extension(state): Extension<AppState>,
+    quota: Option<Extension<ClientQuota>>,
     ws: WebSocketUpgrade,
-) -> impl IntoResponse {
+) -> Response {
+    let quota = quota.map(|Extension(q)| q);
+    let permit = match limits::admit_socket(quota.as_ref()) {
+        Ok(permit) => permit,
+        Err(refused) => return refused.into_response(),
+    };
     // Track new WebSocket connection
     metrics::WEBSOCKET_CONNECTIONS.inc();
-    ws.on_upgrade(move |socket| handle_stream_socket(state, socket))
+    limits::limit_messages(ws).on_upgrade(move |socket| async move {
+        let _permit = permit;
+        handle_stream_socket(state, quota, socket).await;
+    })
 }
 
 /// Handle the WebSocket connection for streaming
-async fn handle_stream_socket(state: AppState, mut socket: WebSocket) {
+async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut socket: WebSocket) {
     let _guard = ConnectionGuard; // Ensures connection count is decremented on exit
     info!("New streaming WebSocket connection");
 
-    let Some((symbols, initial_rules)) = wait_for_subscription(&mut socket).await else {
+    let Some((symbols, initial_rules)) = wait_for_subscription(&mut socket, quota.as_ref()).await
+    else {
         warn!("WebSocket closed before subscription");
         return;
     };
@@ -216,6 +248,7 @@ async fn handle_stream_socket(state: AppState, mut socket: WebSocket) {
         Arc::clone(&client),
         state.stream_hub.clone(),
         out_tx,
+        quota,
     ));
 
     // Wait for either task to complete, then ensure per-client resources are torn down.
@@ -263,8 +296,15 @@ async fn run_send_task(
     mut out_rx: mpsc::Receiver<Message>,
     client: Arc<ClientState>,
 ) {
+    let mut ping = limits::ping_interval();
     loop {
         tokio::select! {
+            _ = ping.tick() => {
+                if sender.send(Message::Ping(Default::default())).await.is_err() {
+                    break;
+                }
+            }
+
             msg = out_rx.recv() => {
                 // Control channel closed.
                 let Some(msg) = msg else { break };
@@ -274,7 +314,16 @@ async fn run_send_task(
             }
 
             maybe_tick = hub_stream.next() => {
-                let Some(tick) = maybe_tick else { break };
+                let tick = match maybe_tick {
+                    Some(Ok(tick)) => tick,
+                    Some(Err(e)) => {
+                        error!("Price stream ended: {}", e);
+                        let _ = sender.send(error_msg(e)).await;
+                        let _ = sender.close().await;
+                        break;
+                    }
+                    None => break,
+                };
                 if !client.wants(&tick.update().symbol) {
                     continue;
                 }
@@ -288,7 +337,7 @@ async fn run_send_task(
 
 /// Send one tick (or the alerts it fired); `false` once the socket is gone.
 ///
-/// Raw ticks reuse the hub's shared JSON — alert payloads are per-client by
+/// Raw ticks reuse the hub's shared JSON. Alert payloads are per-client by
 /// nature, but rare enough that serializing them here costs nothing.
 async fn deliver(
     sender: &mut SplitSink<WebSocket, Message>,
@@ -322,8 +371,9 @@ async fn run_recv_task(
     client: Arc<ClientState>,
     hub: StreamHub,
     out_tx: mpsc::Sender<Message>,
+    quota: Option<ClientQuota>,
 ) {
-    while let Some(Ok(msg)) = receiver.next().await {
+    while let Some(msg) = limits::next_message(&mut receiver).await {
         if matches!(msg, Message::Close(_)) {
             info!("WebSocket closed by client");
             break;
@@ -331,8 +381,12 @@ async fn run_recv_task(
         let Message::Text(text) = msg else {
             continue;
         };
-        let Ok(cmd) = serde_json::from_str::<StreamCommand>(&text) else {
-            continue;
+        let cmd = match parse_command(&text, quota.as_ref()) {
+            Ok(cmd) => cmd,
+            Err(message) => {
+                let _ = out_tx.send(error_msg(message)).await;
+                continue;
+            }
         };
         metrics::WEBSOCKET_MESSAGES_RECEIVED.inc();
         info!("Received stream command: {:?}", cmd);
@@ -349,23 +403,29 @@ async fn run_recv_task(
     }
 }
 
+/// Subscribe the connection to `symbols`; `false` when that was refused.
 async fn apply_subscribe(
     symbols: Vec<String>,
     client: &ClientState,
     hub: &StreamHub,
     out_tx: &mpsc::Sender<Message>,
-) {
-    let added = client.add(symbols);
-    if added.is_empty() {
-        return;
-    }
+) -> bool {
+    let added = match client.add(symbols) {
+        Ok(added) if added.is_empty() => return true,
+        Ok(added) => added,
+        Err(message) => {
+            let _ = out_tx.send(error_msg(message)).await;
+            return false;
+        }
+    };
     if let Err(e) = hub.subscribe_symbols(&added).await {
         error!("Failed to subscribe symbols: {}", e);
         client.remove(added);
         let _ = out_tx.send(error_msg(e)).await;
-        return;
+        return false;
     }
     metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.set(client.len() as f64);
+    true
 }
 
 async fn apply_alerts(
@@ -382,20 +442,16 @@ async fn apply_alerts(
         }
     };
 
-    // Alert symbols need their own upstream subscription — a client may alert
+    // Alert symbols need their own upstream subscription. A client may alert
     // on a symbol it never asked for ticks on.
     let extra: Vec<String> = parsed
         .iter()
         .map(|r| r.symbol.clone())
         .filter(|s| !s.is_empty())
         .collect();
-    if !extra.is_empty() {
-        match hub.subscribe_symbols(&extra).await {
-            Ok(()) => client.extend(extra),
-            Err(e) => error!("Failed to subscribe alert symbols: {}", e),
-        }
+    if apply_subscribe(extra, client, hub, out_tx).await {
+        client.set_rules(parsed);
     }
-    client.set_rules(parsed);
 }
 
 async fn apply_unsubscribe(symbols: Vec<String>, client: &ClientState, hub: &StreamHub) {
@@ -414,13 +470,18 @@ async fn apply_unsubscribe(symbols: Vec<String>, client: &ClientState, hub: &Str
 /// parsed rules, if any.
 async fn wait_for_subscription(
     socket: &mut WebSocket,
+    quota: Option<&ClientQuota>,
 ) -> Option<(Vec<String>, Option<Vec<AlertRule>>)> {
-    while let Some(Ok(msg)) = socket.next().await {
+    while let Some(msg) = limits::next_message(socket).await {
         let Message::Text(text) = msg else {
             continue;
         };
-        let Ok(cmd) = serde_json::from_str::<StreamCommand>(&text) else {
-            continue;
+        let cmd = match parse_command(&text, quota) {
+            Ok(cmd) => cmd,
+            Err(message) => {
+                let _ = socket.send(error_msg(message)).await;
+                continue;
+            }
         };
 
         let rules = match cmd.alerts.as_deref().map(parse_rules) {
@@ -441,6 +502,10 @@ async fn wait_for_subscription(
             }
         }
 
+        if symbols.len() > MAX_BATCH {
+            let _ = socket.send(error_msg(limits::batch_too_large())).await;
+            continue;
+        }
         if !symbols.is_empty() {
             return Some((symbols, rules));
         }
@@ -451,7 +516,9 @@ async fn wait_for_subscription(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::handlers::test_support;
     use finance_query::streaming::AlertCondition;
+    use tokio_tungstenite::tungstenite::Message as TungsteniteMessage;
 
     fn command(json: &str) -> StreamCommand {
         serde_json::from_str(json).expect("command should deserialize")
@@ -498,16 +565,86 @@ mod tests {
 
         let below = finance_query::init!(finance_query::streaming::PriceUpdate {
             symbol: "AAPL".into(),
-            price: 149.0,
+            price: Some(149.0),
             ..Default::default()
         });
         let above = finance_query::init!(finance_query::streaming::PriceUpdate {
             symbol: "AAPL".into(),
-            price: 151.0,
+            price: Some(151.0),
             ..Default::default()
         });
 
         assert!(evaluator.evaluate(&below).is_empty());
         assert_eq!(evaluator.evaluate(&above).len(), 1);
+    }
+
+    #[test]
+    fn padded_and_plain_symbols_are_one_subscription() {
+        let client = ClientState::new(&[" X".to_string()], None);
+        assert!(
+            client
+                .add(vec!["X".to_string(), "X ".to_string()])
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(client.snapshot(), ["X"]);
+        assert_eq!(client.remove(vec![" X ".to_string()]), ["X"]);
+        assert!(client.snapshot().is_empty());
+    }
+
+    #[test]
+    fn a_connection_holds_at_most_the_batch_limit_of_symbols() {
+        let client = ClientState::new(&[], None);
+        let symbols = |range: std::ops::Range<usize>| range.map(|i| format!("S{i}")).collect();
+        assert_eq!(client.add(symbols(0..MAX_BATCH)).unwrap().len(), MAX_BATCH);
+        assert!(client.add(symbols(0..MAX_BATCH)).unwrap().is_empty());
+        let err = client.add(symbols(MAX_BATCH..MAX_BATCH + 1)).unwrap_err();
+        assert!(err.contains(&MAX_BATCH.to_string()), "{err}");
+        assert_eq!(client.len(), MAX_BATCH);
+    }
+
+    async fn stream_socket() -> test_support::Socket {
+        let router = axum::Router::new().route("/v2/stream", axum::routing::get(ws_stream_handler));
+        test_support::connect(router, "/v2/stream").await
+    }
+
+    #[tokio::test]
+    async fn commands_over_the_rate_limit_get_an_error_reply() {
+        let router = axum::Router::new().route("/v2/stream", axum::routing::get(ws_stream_handler));
+        let mut socket = test_support::connect_limited(router, "/v2/stream", 2).await;
+        let unsubscribe = r#"{"unsubscribe":["A"]}"#;
+        socket
+            .send(TungsteniteMessage::text(unsubscribe))
+            .await
+            .unwrap();
+        for _ in 0..2 {
+            let reply = test_support::round_trip(&mut socket, unsubscribe.to_string()).await;
+            assert!(reply.unwrap().contains("Rate limit exceeded"));
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unparseable_message_gets_an_error_reply() {
+        let mut socket = stream_socket().await;
+        let reply = test_support::round_trip(&mut socket, "not json".to_string()).await;
+        assert!(reply.unwrap().contains("Invalid command"));
+    }
+
+    #[tokio::test]
+    async fn a_subscription_over_the_batch_limit_gets_an_error_reply() {
+        let mut socket = stream_socket().await;
+        let symbols: Vec<String> = (0..=MAX_BATCH).map(|i| format!("S{i}")).collect();
+        let command = serde_json::json!({ "subscribe": symbols }).to_string();
+        let reply = test_support::round_trip(&mut socket, command)
+            .await
+            .unwrap();
+        assert!(reply.contains(&MAX_BATCH.to_string()), "{reply}");
+    }
+
+    #[tokio::test]
+    async fn a_message_over_the_size_limit_ends_the_connection() {
+        let mut socket = stream_socket().await;
+        let reply = test_support::round_trip(&mut socket, test_support::oversized_command()).await;
+        assert_eq!(reply, None);
     }
 }

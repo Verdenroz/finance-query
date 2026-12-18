@@ -5,7 +5,7 @@ use std::sync::Arc;
 use super::{ServiceError, ServiceResult};
 
 /// Each holder type gets its own straight-line async fn (rather than one fn
-/// with a match over all 6 awaiting different `Ticker` accessors) — a single
+/// with a match over all 6 awaiting different `Ticker` accessors), because a single
 /// multi-branch async closure must size its generator state for the union of
 /// every branch's locals/await-points at once, which under this workspace's
 /// `opt-level=0` (un-inlined) dev profile was deep enough to overflow the
@@ -20,7 +20,7 @@ pub async fn get_major_holders(cache: &Cache, symbol: &str) -> ServiceResult {
             cache::is_market_open(),
             || async move {
                 let ticker = Ticker::new(&symbol).await?;
-                let data = ticker.major_holders().await?;
+                let data = ticker.major_holders_breakdown().await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -88,7 +88,7 @@ pub async fn get_insider_purchases(cache: &Cache, symbol: &str) -> ServiceResult
             cache::is_market_open(),
             || async move {
                 let ticker = Ticker::new(&symbol).await?;
-                let data = ticker.share_purchase_activity().await?;
+                let data = ticker.net_share_purchase_activity().await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },
         )

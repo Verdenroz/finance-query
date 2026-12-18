@@ -19,16 +19,13 @@ use std::sync::OnceLock;
 pub struct ChartEvents {
     /// Dividend events keyed by timestamp
     #[serde(default)]
-    #[doc(hidden)]
-    pub dividends: HashMap<String, DividendEvent>,
+    pub(crate) dividends: HashMap<String, DividendEvent>,
     /// Stock split events keyed by timestamp
     #[serde(default)]
-    #[doc(hidden)]
-    pub splits: HashMap<String, SplitEvent>,
+    pub(crate) splits: HashMap<String, SplitEvent>,
     /// Capital gain events keyed by timestamp
     #[serde(default)]
-    #[doc(hidden)]
-    pub capital_gains: HashMap<String, CapitalGainEvent>,
+    pub(crate) capital_gains: HashMap<String, CapitalGainEvent>,
 
     /// Cached sorted dividend vector (computed once on first access)
     #[serde(skip)]
@@ -42,8 +39,10 @@ pub struct ChartEvents {
 }
 
 /// Raw dividend event from Yahoo Finance
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct DividendEvent {
     /// Dividend amount per share
     pub amount: f64,
@@ -52,9 +51,10 @@ pub struct DividendEvent {
 }
 
 /// Raw split event from Yahoo Finance
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct SplitEvent {
     /// Timestamp of the split
     pub date: i64,
@@ -67,8 +67,10 @@ pub struct SplitEvent {
 }
 
 /// Raw capital gain event from Yahoo Finance
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct CapitalGainEvent {
     /// Capital gain amount per share
     pub amount: f64,
@@ -82,6 +84,7 @@ pub struct CapitalGainEvent {
 /// Obtain it via `Ticker::splits()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct Split {
@@ -95,7 +98,7 @@ pub struct Split {
     /// Split ratio as string (e.g., "2:1", "10:1")
     pub ratio: String,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }
@@ -106,6 +109,7 @@ pub struct Split {
 /// Obtain it via `Ticker::capital_gains()`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 pub struct CapitalGain {
@@ -115,7 +119,7 @@ pub struct CapitalGain {
     /// Capital gain amount per share
     pub amount: f64,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
 }

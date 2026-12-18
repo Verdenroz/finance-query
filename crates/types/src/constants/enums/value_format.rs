@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 /// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum ValueFormat {
     /// Return only raw numeric values (e.g., `123.45`) - default
     /// Best for programmatic use, calculations, charts
@@ -25,14 +26,14 @@ pub enum ValueFormat {
 }
 
 impl std::str::FromStr for ValueFormat {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
             "raw" => Ok(ValueFormat::Raw),
             "pretty" | "fmt" => Ok(ValueFormat::Pretty),
             "both" | "full" => Ok(ValueFormat::Both),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("ValueFormat", s)),
         }
     }
 }

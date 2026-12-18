@@ -2,16 +2,16 @@
 //!
 //! Yahoo Finance returns natural-language fields (company summaries, sector
 //! names, news titles) in English regardless of the `lang`/`region` request
-//! parameters. This module post-processes responses so the existing
-//! `.lang()` / `.region()` builder surface actually localizes text.
+//! parameters. This module post-processes responses into a target language
+//! requested with `.translate_to()` on the `Ticker` and `Tickers` builders.
 //!
 //! # Tiers
 //!
-//! 1. **Built-in dictionary** (always available with the `translation`
+//! 1. Built-in dictionary (always available with the `translation`
 //!    feature): exact translations for the finite vocabulary of sector
 //!    names, security types, and officer titles in 11 major languages.
 //!    Zero latency, deterministic.
-//! 2. **Machine translation backend** for free-form text (business
+//! 2. Machine translation backend for free-form text (business
 //!    summaries, news titles). The `translation-offline` feature provides a
 //!    fully local CPU backend (opus-mt bilingual models, ~48 languages, no API
 //!    key) that downloads a small per-language model on first use; a custom
@@ -19,21 +19,21 @@
 //!    process-wide.
 //!
 //! Without any backend, free-form fields are left in English while
-//! dictionary terms are still translated — enabling `translation` alone
+//! dictionary terms are still translated, so enabling `translation` alone
 //! never breaks responses.
 //!
 //! # Example
 //!
 //! ```no_run
-//! # use finance_query_base as finance_query;
-//! use finance_query::Ticker;
+//! use finance_query::{Ticker, translation::Lang};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-//! // With the `translation` feature, setting a language translates
-//! // text fields automatically.
-//! let ticker = Ticker::builder("7203.T").lang("ja").build().await?;
+//! let ticker = Ticker::builder("7203.T")
+//!     .translate_to(Lang::parse("ja")?)
+//!     .build()
+//!     .await?;
 //! let quote = ticker.quote::<finance_query::format::Both>().await?;
-//! // quote.sector_disp / long_business_summary are now Japanese.
+//! // quote.sector_display / long_business_summary are now Japanese.
 //! # Ok(())
 //! # }
 //! ```
@@ -42,7 +42,6 @@
 //! explicitly:
 //!
 //! ```no_run
-//! # use finance_query_base as finance_query;
 //! use finance_query::{SearchOptions, finance, translation};
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
@@ -250,7 +249,7 @@ mod tests {
     }
 
     // An uncovered language ("sw": no opus-mt package, not in the dictionary)
-    // must degrade gracefully — text stays English, no error on the request.
+    // must degrade gracefully: text stays English, no error on the request.
     #[cfg(feature = "translation-offline")]
     #[tokio::test]
     async fn unsupported_offline_language_degrades_gracefully() {

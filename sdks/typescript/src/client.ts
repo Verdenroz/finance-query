@@ -82,6 +82,14 @@ export interface ServerEnv {
    */
   RATE_LIMIT_TRUST_FORWARDED_FOR?: string;
   /**
+   * Backtesting
+   *
+   * Simulations run at once (default: half the CPU cores, minimum 1)
+   *
+   * Unset unless you set it.
+   */
+  BACKTEST_MAX_CONCURRENT?: string;
+  /**
    * API Defaults
    *
    * Options: 1m, 5m, 15m, 30m, 1h, 1d, 1wk, 1mo, 3mo
@@ -130,11 +138,11 @@ export interface ServerEnv {
    */
   FRED_API_KEY?: string;
   /**
-   * Polygon.io - https://polygon.io/dashboard/api-keys
+   * Massive (formerly Polygon.io) - https://massive.com/dashboard/api-keys
    *
    * Unset unless you set it.
    */
-  POLYGON_API_KEY?: string;
+  MASSIVE_API_KEY?: string;
   /**
    * Financial Modeling Prep - https://site.financialmodelingprep.com/developer/docs
    *
@@ -259,8 +267,8 @@ export interface GetBatchIndicatorsIterOptions extends GetBatchIndicatorsOptions
 
 /** Query parameters for {@link Client.getBatchOptions}. */
 export interface GetBatchOptionsOptions {
-  /** Expiration date (Unix timestamp, optional) */
-  date?: number;
+  /** Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day */
+  date?: string;
   /** Comma-separated list of fields to include in response */
   fields?: string;
   /** Comma-separated symbols (required) */
@@ -345,8 +353,12 @@ export interface GetCommitmentsOfTradersOptions {
   cursor?: string;
   /** Comma-separated list of fields to include in response */
   fields?: string;
+  /** First report date to include (YYYY-MM-DD); requires `to`. Omitted with `to` = the latest 104 weekly reports */
+  from?: string;
   /** Max weekly observations per page; omitted (with cursor also omitted) = every observation as a bare array */
   limit?: number;
+  /** Last report date to include (YYYY-MM-DD); requires `from` */
+  to?: string;
 }
 
 /** Query parameters for {@link Client.getCommodity}. */
@@ -381,7 +393,7 @@ export interface GetCryptoCoinOptions {
 
 /** Query parameters for {@link Client.getCryptoCoins}. */
 export interface GetCryptoCoinsOptions {
-  /** Number of coins to return (default: 50) */
+  /** Number of coins to return, 1 to 250 (default: 50) */
   count?: number;
   /** Comma-separated list of fields to include in response */
   fields?: string;
@@ -468,7 +480,7 @@ export interface GetEarningsTranscriptOptions {
   /** Comma-separated list of fields to include in response */
   fields?: string;
   /** Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for providers with no "latest" shortcut (Alpha Vantage); Yahoo defaults to latest when omitted. */
-  quarter?: models.Quarter;
+  quarter?: models.FiscalQuarter;
   /** Fiscal year. See `quarter`. */
   year?: number;
 }
@@ -799,8 +811,8 @@ export interface GetNewsIterOptions extends GetNewsOptions {
 
 /** Query parameters for {@link Client.getOptions}. */
 export interface GetOptionsOptions {
-  /** Optional expiration date (Unix timestamp) */
-  date?: number;
+  /** Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day */
+  date?: string;
   /** Comma-separated list of fields to include in response */
   fields?: string;
 }
@@ -923,6 +935,12 @@ export interface GetRiskFactorsOptions {
   fields?: string;
 }
 
+/** Query parameters for {@link Client.getScreenerFields}. */
+export interface GetScreenerFieldsOptions {
+  /** Quote type: equity or mutualfund (default: equity) */
+  quoteType?: string;
+}
+
 /** Query parameters for {@link Client.getScreeners}. */
 export interface GetScreenersOptions {
   /** Number of results (default: 25, max: 250) */
@@ -931,6 +949,8 @@ export interface GetScreenersOptions {
   fields?: string;
   /** Value format: raw, pretty, or both (default: raw) */
   format?: models.ValueFormat;
+  /** Index of the first result (default: 0) */
+  offset?: number;
 }
 
 /** Query parameters for {@link Client.getSector}. */
@@ -1006,7 +1026,7 @@ export interface GetTranscriptOptions {
   /** Target language for translated text fields (BCP 47, e.g. "ja", "zh-Hant"); falls back to the Accept-Language header */
   lang?: string;
   /** Fiscal quarter (Q1, Q2, Q3, Q4). If not provided, returns latest. */
-  quarter?: models.Quarter;
+  quarter?: models.FiscalQuarter;
   /** Fiscal year. If not provided with quarter, returns latest. */
   year?: number;
 }
@@ -1033,7 +1053,7 @@ export interface GetTreasuryAuctionsOptions {
   limit?: number;
   /** Security term filter, spelled as Treasury spells it (e.g. `13-Week`) */
   securityTerm?: string;
-  /** Security class filter (`Bill`, `Note`, `Bond`, ...) */
+  /** Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`) */
   securityType?: string;
   /** Latest auction date to include (`YYYY-MM-DD`) */
   to?: string;
@@ -1091,7 +1111,7 @@ export interface SearchOptions {
   news?: number;
   /** Search query string (required) */
   q: string;
-  /** Maximum number of quote results (default: 6) */
+  /** Maximum number of quote results (default: 10, set by `SEARCH_HITS`) */
   quotes?: number;
   /** Region code for lang/region settings (e.g., "US", "JP", "GB") */
   region?: models.Region;
@@ -1310,7 +1330,7 @@ export class Client {
     });
   }
 
-  /** Top coins by market cap */
+  /** Top coins by market cap; `count` takes 1 to 250 */
   getCryptoCoins(options: GetCryptoCoinsOptions = {}): Promise<models.GqlCoinQuote[]> {
     return this.transport.request<models.GqlCoinQuote[]>("GET", "/v2/crypto/coins", {
       query: queryOf(options),
@@ -1318,7 +1338,7 @@ export class Client {
   }
 
   /**
-   * Top coins by market cap
+   * Top coins by market cap; `count` takes 1 to 250
    *
    * Auto-paginates; iterate items, or call `.pages()` for whole pages.
    */
@@ -1395,8 +1415,8 @@ export class Client {
   }
 
   /** Get earnings call transcript */
-  getEarningsTranscript(symbol: string, options: GetEarningsTranscriptOptions = {}): Promise<models.GqlEarningsTranscript> {
-    return this.transport.request<models.GqlEarningsTranscript>("GET", `/v2/earnings-transcript/${pathSeg(symbol)}`, {
+  getEarningsTranscript(symbol: string, options: GetEarningsTranscriptOptions = {}): Promise<models.EarningsTranscriptResponse> {
+    return this.transport.request<models.EarningsTranscriptResponse>("GET", `/v2/earnings-transcript/${pathSeg(symbol)}`, {
       query: queryOf(options),
     });
   }
@@ -1861,6 +1881,13 @@ export class Client {
     });
   }
 
+  /** List the fields a custom screener accepts */
+  getScreenerFields(options: GetScreenerFieldsOptions = {}): Promise<models.GqlScreenerFields> {
+    return this.transport.request<models.GqlScreenerFields>("GET", "/v2/screeners/fields", {
+      query: queryOf(options),
+    });
+  }
+
   /** Get screener results */
   getScreeners(screener: models.Screener, options: GetScreenersOptions = {}): Promise<models.GqlScreenerResults> {
     return this.transport.request<models.GqlScreenerResults>("GET", `/v2/screeners/${pathSeg(screener)}`, {
@@ -1925,15 +1952,15 @@ export class Client {
   }
 
   /** Get earnings transcript */
-  getTranscript(symbol: string, options: GetTranscriptOptions = {}): Promise<models.GqlTranscript> {
-    return this.transport.request<models.GqlTranscript>("GET", `/v2/transcripts/${pathSeg(symbol)}`, {
+  getTranscript(symbol: string, options: GetTranscriptOptions = {}): Promise<models.EarningsTranscriptResponse> {
+    return this.transport.request<models.EarningsTranscriptResponse>("GET", `/v2/transcripts/${pathSeg(symbol)}`, {
       query: queryOf(options),
     });
   }
 
   /** Get all earnings transcripts */
-  getTranscripts(symbol: string, options: GetTranscriptsOptions = {}): Promise<models.GqlTranscriptWithMeta[]> {
-    return this.transport.request<models.GqlTranscriptWithMeta[]>("GET", `/v2/transcripts/${pathSeg(symbol)}/all`, {
+  getTranscripts(symbol: string, options: GetTranscriptsOptions = {}): Promise<models.EarningsTranscriptResponse[]> {
+    return this.transport.request<models.EarningsTranscriptResponse[]>("GET", `/v2/transcripts/${pathSeg(symbol)}/all`, {
       query: queryOf(options),
     });
   }
@@ -1984,8 +2011,8 @@ export class Client {
   }
 
   /** Custom screener query */
-  postCustomScreener(body: models.CustomScreenerRequest): Promise<models.GqlScreenerResults> {
-    return this.transport.request<models.GqlScreenerResults>("POST", "/v2/screeners/custom", {
+  postCustomScreener(body: models.CustomScreenerRequest): Promise<models.GqlCustomScreenerResults> {
+    return this.transport.request<models.GqlCustomScreenerResults>("POST", "/v2/screeners/custom", {
       body,
     });
   }

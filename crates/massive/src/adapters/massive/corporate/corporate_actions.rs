@@ -1,0 +1,160 @@
+//! Corporate action endpoints: dividends, splits, IPOs, ticker events.
+
+use serde::{Deserialize, Serialize};
+
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::chart::events::{self, ChartEvents};
+
+use super::super::build_client;
+use super::super::models::PaginatedResponseDTO;
+
+/// Dividend event.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Dividend {
+    /// Ticker symbol.
+    pub ticker: Option<String>,
+    /// Cash amount per share.
+    pub cash_amount: Option<f64>,
+    /// Currency.
+    pub currency: Option<String>,
+    /// Declaration date.
+    pub declaration_date: Option<String>,
+    /// Dividend type (e.g., `"CD"` for cash).
+    pub dividend_type: Option<String>,
+    /// Ex-dividend date.
+    pub ex_dividend_date: Option<String>,
+    /// Frequency (e.g., `4` for quarterly).
+    pub frequency: Option<u32>,
+    /// Pay date.
+    pub pay_date: Option<String>,
+    /// Record date.
+    pub record_date: Option<String>,
+}
+
+/// Stock split event.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Split {
+    /// Ticker symbol.
+    pub ticker: Option<String>,
+    /// Execution date.
+    pub execution_date: Option<String>,
+    /// Split from factor.
+    pub split_from: Option<f64>,
+    /// Split to factor.
+    pub split_to: Option<f64>,
+}
+
+/// Fetch historical dividends.
+pub async fn stock_dividends(params: &[(&str, &str)]) -> Result<PaginatedResponseDTO<Dividend>> {
+    let client = build_client()?;
+    client.get("/v3/reference/dividends", params).await
+}
+
+/// Fetch historical stock splits.
+pub async fn stock_splits(params: &[(&str, &str)]) -> Result<PaginatedResponseDTO<Split>> {
+    let client = build_client()?;
+    client.get("/v3/reference/splits", params).await
+}
+
+/// Helper to parse a "YYYY-MM-DD" date string into a Unix timestamp.
+fn parse_date(d: &Option<String>) -> Option<i64> {
+    d.as_ref()
+        .and_then(|s| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok())
+        .and_then(|dt| dt.and_hms_opt(0, 0, 0))
+        .map(|dt| dt.and_utc().timestamp())
+}
+
+/// Fetch chart events (dividends + splits, canonical) for a stock ticker.
+///
+/// Reads one page of each: at most 1,000 dividends and 1,000 splits.
+pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
+    let dividends = stock_dividends(&[("ticker", symbol), ("limit", "1000")]).await?;
+    let splits = stock_splits(&[("ticker", symbol), ("limit", "1000")]).await?;
+    Ok(chart_events(
+        dividends.results.unwrap_or_default(),
+        splits.results.unwrap_or_default(),
+    ))
+}
+
+/// Dividends are keyed by ex-dividend date, the date the price adjusts on.
+fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>) -> ChartEvents {
+    let dividends = dividends
+        .into_iter()
+        .filter_map(|d| {
+            let date = parse_date(&d.ex_dividend_date)?;
+            Some(events::Dividend::__new(date, d.cash_amount?, None))
+        })
+        .collect();
+    let splits = splits
+        .into_iter()
+        .filter_map(|s| {
+            let date = parse_date(&s.execution_date)?;
+            let numerator = s.split_to?;
+            let denominator = s.split_from?;
+            Some(init!(events::Split {
+                timestamp: date,
+                numerator,
+                denominator,
+                ratio: format!("{}:{}", numerator, denominator),
+                provider_id: None,
+            }))
+        })
+        .collect();
+    ChartEvents::from_parts(dividends, splits, Vec::new())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_date_rejects_missing_and_garbage() {
+        assert_eq!(parse_date(&None), None);
+        assert_eq!(parse_date(&Some("not-a-date".to_string())), None);
+        assert_eq!(parse_date(&Some("1970-01-02".to_string())), Some(86_400));
+    }
+
+    #[test]
+    fn dividends_are_dated_by_the_ex_dividend_date() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            {
+                "ticker": "AAPL",
+                "cash_amount": 0.25,
+                "currency": "USD",
+                "declaration_date": "2024-10-31",
+                "dividend_type": "CD",
+                "ex_dividend_date": "2024-11-08",
+                "frequency": 4,
+                "pay_date": "2024-11-14",
+                "record_date": "2024-11-11"
+            },
+            { "ticker": "AAPL", "cash_amount": 0.24, "pay_date": "2024-08-15" }
+        ]))
+        .unwrap();
+        let dividends = chart_events(dividends, Vec::new()).to_dividends();
+        let ex_date = parse_date(&Some("2024-11-08".to_string())).unwrap();
+        assert_eq!(dividends.len(), 1);
+        assert_eq!(dividends[0].timestamp, ex_date);
+    }
+
+    #[test]
+    fn events_without_an_amount_or_ratio_are_dropped() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "ex_dividend_date": "2024-11-08" }
+        ]))
+        .unwrap();
+        let splits: Vec<Split> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "execution_date": "2020-08-31", "split_from": 1.0, "split_to": 4.0 },
+            { "ticker": "AAPL", "execution_date": "2014-06-09", "split_from": 1.0 }
+        ]))
+        .unwrap();
+        let events = chart_events(dividends, splits);
+        assert!(events.to_dividends().is_empty());
+        let splits = events.to_splits();
+        assert_eq!(splits.len(), 1);
+        assert_eq!(splits[0].ratio, "4:1");
+    }
+}

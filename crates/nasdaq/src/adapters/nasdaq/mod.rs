@@ -1,12 +1,12 @@
-//! Nasdaq — keyless market-wide earnings/IPO/dividend/split calendars.
+//! Nasdaq: keyless market-wide earnings/IPO/dividend/split calendars.
 //!
-//! Requires the **`nasdaq`** feature flag.
+//! Requires the `nasdaq` feature flag.
 //!
 //! `api.nasdaq.com`'s public calendar endpoints back this adapter, the same
 //! undocumented API several third-party calendar wrappers already rely on.
 //! Earnings, dividends, and splits are queried per calendar day; IPOs per
 //! calendar month, since Nasdaq takes no date-range parameter for any of
-//! them — a `[from, to]` calendar request fans out into one request per
+//! them. A `[from, to]` calendar request fans out into one request per
 //! day/month in range (see `calendar` for the range-iteration and mapping
 //! logic, and `client` for the browser-`User-Agent` requirement).
 
@@ -16,9 +16,9 @@ mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::NasdaqClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Nasdaq documents no quota; requests fan out per
 /// day/month in a range so keep this conservative.
@@ -31,7 +31,7 @@ keyless_limiter!(rate = NASDAQ_RATE_PER_SEC);
 /// Build a client against the live API, or the scoped endpoint's origin,
 /// reusing the shared token bucket.
 fn client() -> Result<NasdaqClient> {
-    let origin = crate::adapters::keys::scoped_key("nasdaq")
+    let origin = finance_query_base::support::keys::scoped_key("nasdaq")
         .and_then(|scoped| scoped.base_url)
         .unwrap_or_else(|| client::NASDAQ_ORIGIN.to_string());
     NasdaqClient::new(

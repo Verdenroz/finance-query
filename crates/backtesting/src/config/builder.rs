@@ -41,18 +41,6 @@ impl BacktestConfigBuilder {
         self
     }
 
-    /// Set maximum concurrent positions
-    pub fn max_positions(mut self, max: usize) -> Self {
-        self.config.max_positions = Some(max);
-        self
-    }
-
-    /// Allow unlimited concurrent positions
-    pub fn unlimited_positions(mut self) -> Self {
-        self.config.max_positions = None;
-        self
-    }
-
     /// Allow or disallow short selling
     pub fn allow_short(mut self, allow: bool) -> Self {
         self.config.allow_short = allow;
@@ -111,16 +99,18 @@ impl BacktestConfigBuilder {
     /// Set the number of bars per calendar year for annualisation.
     ///
     /// Defaults to `252.0` (US equity daily bars). Common values:
-    /// - `252.0` — daily US equity
-    /// - `52.0` — weekly
-    /// - `12.0` — monthly
-    /// - `252.0 * 6.5` (≈ 1638) — hourly (6.5-hour trading day)
+    /// - `252.0`: daily US equity
+    /// - `365.0`: daily, for an asset that trades every day such as crypto
+    /// - `52.0`: weekly
+    /// - `12.0`: monthly
+    /// - `252.0 * 6.5` (≈ 1638): hourly (6.5-hour trading day)
+    /// - `8760.0`: hourly, trading around the clock
     pub fn bars_per_year(mut self, n: f64) -> Self {
         self.config.bars_per_year = n;
         self
     }
 
-    /// Set symmetric bid-ask spread as a fraction of price (0.0 – 1.0).
+    /// Set symmetric bid-ask spread as a fraction of price (0.0 to 1.0).
     ///
     /// Half the spread is applied adversely on entry and half on exit,
     /// independent of [`slippage_rate`](BacktestConfig::slippage_rate).

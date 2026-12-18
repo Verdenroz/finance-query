@@ -4,7 +4,10 @@
 use async_graphql::{Context, Object, Result};
 
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{
+    bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
+    to_gql_error,
+};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     auctions::{GqlTreasuryAuction, GqlUpcomingAuction},
@@ -21,6 +24,9 @@ use crate::graphql::types::{
     metadata::{GqlCurrency, GqlExchange, GqlMarketHours, GqlQuoteTypeData},
     news::GqlNews,
 };
+use crate::limits::{
+    AtMost, MAX_CRYPTO_RESULTS, MAX_TREASURY_AUCTIONS, MaxBatch, MaxLength, SYMBOL_COMPLEXITY,
+};
 
 #[derive(Default)]
 pub(super) struct RootMetadataQuery;
@@ -31,8 +37,14 @@ impl RootMetadataQuery {
     async fn crypto_coins(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default_with = "\"usd\".to_string()")] vs_currency: String,
-        #[graphql(default = 50, desc = "Overall cap on coins fetched")] count: u32,
+        #[graphql(default_with = "\"usd\".to_string()", validator(custom = "MaxLength"))]
+        vs_currency: String,
+        #[graphql(
+            default = 50,
+            desc = "Coins to fetch by market cap, 1 to 250",
+            validator(custom = "AtMost(MAX_CRYPTO_RESULTS)")
+        )]
+        count: u32,
         #[graphql(
             desc = "Max coins per page; omitted = every fetched coin (up to `count`) in one page"
         )]
@@ -41,7 +53,7 @@ impl RootMetadataQuery {
         after: Option<String>,
     ) -> Result<Page<GqlCoinQuote>> {
         let state = ctx.data::<AppState>()?;
-        let json = crate::services::crypto::get_coins(&state.cache, &vs_currency, count as usize)
+        let json = crate::services::crypto::get_coins(&state.cache, &vs_currency, count)
             .await
             .map_err(to_gql_error)?;
         let coins: Vec<GqlCoinQuote> = from_gql_json(json)?;
@@ -52,8 +64,9 @@ impl RootMetadataQuery {
     async fn crypto_coin(
         &self,
         ctx: &Context<'_>,
-        id: String,
-        #[graphql(default_with = "\"usd\".to_string()")] vs_currency: String,
+        #[graphql(validator(custom = "MaxLength"))] id: String,
+        #[graphql(default_with = "\"usd\".to_string()", validator(custom = "MaxLength"))]
+        vs_currency: String,
     ) -> Result<GqlCoinQuote> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::crypto::get_coin(
@@ -112,11 +125,27 @@ impl RootMetadataQuery {
         &self,
         ctx: &Context<'_>,
         symbol: String,
+        #[graphql(desc = "First report date to include (YYYY-MM-DD); requires `to`")] from: Option<
+            String,
+        >,
+        #[graphql(
+            desc = "Last report date to include (YYYY-MM-DD); requires `from`. Both omitted = the latest 104 weekly reports"
+        )]
+        to: Option<String>,
     ) -> Result<GqlCommitmentsOfTraders> {
         let state = ctx.data::<AppState>()?;
+        let range = match (
+            optional_date("from", from.as_deref())?,
+            optional_date("to", to.as_deref())?,
+        ) {
+            (Some(from), Some(to)) => Some((from, to)),
+            (None, None) => None,
+            _ => return Err(bad_request("`from` and `to` must be given together")),
+        };
         exec_gql(crate::services::keyless::get_commitments_of_traders(
             &state.cache,
             &symbol,
+            range,
         ))
         .await
     }
@@ -142,8 +171,8 @@ impl RootMetadataQuery {
     async fn crypto_search(
         &self,
         ctx: &Context<'_>,
-        query: String,
-        #[graphql(default = 25)] limit: u32,
+        #[graphql(validator(custom = "MaxLength"))] query: String,
+        #[graphql(default = 25, validator(custom = "AtMost(MAX_CRYPTO_RESULTS)"))] limit: u32,
         #[graphql(desc = "Max matches per page; omitted = every match in one page")] first: Option<
             i32,
         >,
@@ -173,7 +202,12 @@ impl RootMetadataQuery {
     async fn crypto_news(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default = 20, desc = "Overall cap on articles fetched")] limit: u32,
+        #[graphql(
+            default = 20,
+            desc = "Overall cap on articles fetched",
+            validator(custom = "AtMost(MAX_CRYPTO_RESULTS)")
+        )]
+        limit: u32,
         #[graphql(
             desc = "Max entries per page; omitted = every fetched article (up to `limit`) in one page"
         )]
@@ -232,9 +266,7 @@ impl RootMetadataQuery {
         #[graphql(desc = "Region code (e.g. \"US\", \"JP\", \"GB\")")] region: Option<String>,
     ) -> Result<GqlMarketHours> {
         let state = ctx.data::<AppState>()?;
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         exec_gql(crate::services::metadata::get_hours(&state.cache, region)).await
     }
 
@@ -267,10 +299,11 @@ impl RootMetadataQuery {
     /// Upcoming financial events (earnings, dividends, options expirations,
     /// and major economic releases) across multiple symbols, merged and
     /// sorted ascending by timestamp.
+    #[graphql(complexity = "symbols.len() * SYMBOL_COMPLEXITY + child_complexity")]
     async fn calendar(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
     ) -> Result<Vec<GqlCalendarEvent>> {
         let state = ctx.data::<AppState>()?;
@@ -300,13 +333,13 @@ impl RootMetadataQuery {
         // The vintage view is provider-routed; the latest-values path is a
         // keyed FRED shortcut, so they are different services rather than one
         // taking a nullable date.
-        match as_of {
+        match optional_date("asOf", as_of.as_deref())? {
             Some(date) => {
                 exec_gql(crate::services::fred::get_series_as_of(
                     &state.cache,
                     &state.providers,
                     &id,
-                    &date,
+                    date,
                 ))
                 .await
             }
@@ -346,14 +379,29 @@ impl RootMetadataQuery {
     async fn treasury_auctions(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Security class filter (Bill, Note, Bond, ...)")] security_type: Option<
-            String,
-        >,
-        #[graphql(desc = "Security term filter, e.g. 13-Week")] security_term: Option<String>,
-        #[graphql(desc = "Earliest auction date to include (YYYY-MM-DD)")] from: Option<String>,
-        #[graphql(desc = "Latest auction date to include (YYYY-MM-DD)")] to: Option<String>,
         #[graphql(
-            desc = "Total auctions fetched from Treasury (default 100); `first`/`after` page through them"
+            desc = "Comma-separated security classes (Bill, Note, Bond, CMB, TIPS, FRN)",
+            validator(custom = "MaxLength")
+        )]
+        security_type: Option<String>,
+        #[graphql(
+            desc = "Security term filter, e.g. 13-Week",
+            validator(custom = "MaxLength")
+        )]
+        security_term: Option<String>,
+        #[graphql(
+            desc = "Earliest auction date to include (YYYY-MM-DD)",
+            validator(custom = "MaxLength")
+        )]
+        from: Option<String>,
+        #[graphql(
+            desc = "Latest auction date to include (YYYY-MM-DD)",
+            validator(custom = "MaxLength")
+        )]
+        to: Option<String>,
+        #[graphql(
+            desc = "Total auctions fetched from Treasury (1 to 1,000, default 100); `first`/`after` page through them",
+            validator(custom = "AtMost(MAX_TREASURY_AUCTIONS)")
         )]
         count: Option<u32>,
         #[graphql(desc = "Max auctions per page; omitted = every fetched auction in one page")]
@@ -362,10 +410,15 @@ impl RootMetadataQuery {
         after: Option<String>,
     ) -> Result<Page<GqlTreasuryAuction>> {
         let state = ctx.data::<AppState>()?;
-        let mut query =
-            finance_query::TreasuryAuctionQuery::new().dates(from.as_deref(), to.as_deref());
+        let mut query = finance_query::TreasuryAuctionQuery::new();
+        if let Some(from) = optional_date("from", from.as_deref())? {
+            query = query.from(from);
+        }
+        if let Some(to) = optional_date("to", to.as_deref())? {
+            query = query.to(to);
+        }
         if let Some(security_type) = security_type {
-            query = query.security_type(security_type);
+            query = query.security_types(security_types(&security_type)?);
         }
         if let Some(security_term) = security_term {
             query = query.security_term(security_term);
@@ -412,42 +465,36 @@ impl RootMetadataQuery {
         #[graphql(desc = "Page size (default: 100, max: 100)")] size: Option<i32>,
     ) -> Result<GqlEdgarSearchResults> {
         let state = ctx.data::<AppState>()?;
+        let start_date = optional_date("startDate", start_date.as_deref())?;
+        let end_date = optional_date("endDate", end_date.as_deref())?;
+        let size = size.unwrap_or(100);
+        if !(1..=100).contains(&size) {
+            return Err(bad_request("`size` must be between 1 and 100"));
+        }
         let json = crate::services::edgar::search_edgar(
             &state.cache,
             &query,
             forms.as_deref(),
-            start_date.as_deref(),
-            end_date.as_deref(),
+            start_date,
+            end_date,
             from.map(|v| v.max(0) as usize),
-            size.map(|v| v.max(0) as usize).or(Some(100)),
+            Some(size as usize),
         )
         .await
         .map_err(to_gql_error)?;
-        let results: finance_query::EdgarSearchResults = from_gql_json(json)?;
+        let results: finance_query::FilingSearchResults = from_gql_json(json)?;
         let hits: Vec<GqlEdgarSearchHit> = results
             .hits
-            .as_ref()
-            .map(|h| {
-                h.hits
-                    .iter()
-                    .filter_map(|hit| {
-                        hit._source.as_ref().map(|src| GqlEdgarSearchHit {
-                            file_date: src.file_date.clone(),
-                            form: src.form.clone(),
-                            adsh: src.adsh.clone(),
-                            display_names: src.display_names.clone(),
-                            ciks: src.ciks.clone(),
-                        })
-                    })
-                    .collect()
+            .into_iter()
+            .map(|hit| GqlEdgarSearchHit {
+                file_date: hit.filed_date.map(|d| d.to_string()),
+                form: hit.form,
+                adsh: hit.accession_number,
+                display_names: hit.company_names,
+                ciks: hit.ciks,
             })
-            .unwrap_or_default();
-        let total_hits = results
-            .hits
-            .as_ref()
-            .and_then(|h| h.total.as_ref())
-            .and_then(|t| t.value)
-            .map(|v| v as i64);
+            .collect();
+        let total_hits = results.total.map(|v| v as i64);
         let effective_from = from.map(|v| v.max(0) as usize).unwrap_or(0);
         let effective_size = hits.len();
         Ok(GqlEdgarSearchResults {

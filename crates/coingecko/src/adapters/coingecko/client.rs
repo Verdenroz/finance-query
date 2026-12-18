@@ -5,18 +5,26 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use reqwest::{Client, StatusCode};
+use reqwest::{Client, RequestBuilder, StatusCode};
 use tracing::debug;
 
-use super::models::{CoinQuote, GlobalResponseDTO, SearchResponseDTO, TrendingResponseDTO};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use super::models::{
+    CoinQuoteDTO, ErrorResponseDTO, GlobalResponseDTO, SearchResponseDTO, TrendingResponseDTO,
+};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::crypto::CoinQuote;
+use finance_query_base::providers::{Operation, Provider};
+use finance_query_base::support::common::{encode_path_segment, keyless_http_client};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const COINGECKO_ORIGIN: &str = "https://api.coingecko.com";
 const COINGECKO_PATH: &str = "/api/v3";
 /// 30 req/min = 0.5 req/sec
 pub(super) const COINGECKO_RATE_PER_SEC: f64 = 0.5;
+/// CoinGecko's error code for history older than the keyless tier serves.
+const HISTORY_LIMIT_ERROR: u32 = 10012;
+/// Largest `per_page` `/coins/markets` honours.
+pub(super) const MAX_COINS_PER_PAGE: u32 = 250;
 
 #[derive(Clone)]
 pub(crate) struct CoinGeckoClient {
@@ -27,13 +35,7 @@ pub(crate) struct CoinGeckoClient {
 
 impl CoinGeckoClient {
     pub fn new(origin: &str, limiter: Arc<RateLimiter>) -> Result<Self> {
-        let http = Client::builder()
-            .timeout(Duration::from_secs(30))
-            .user_agent(format!(
-                "finance-query/{} (https://github.com/Verdenroz/finance-query)",
-                env!("CARGO_PKG_VERSION")
-            ))
-            .build()?;
+        let http = keyless_http_client(Duration::from_secs(30))?;
 
         Ok(Self {
             http,
@@ -47,39 +49,40 @@ impl CoinGeckoClient {
     /// # Arguments
     ///
     /// * `vs_currency` - Quote currency (e.g., `"usd"`, `"eur"`)
-    /// * `count` - Number of coins to return (max 250 per request)
-    pub async fn coins(&self, vs_currency: &str, count: usize) -> Result<Vec<CoinQuote>> {
+    /// * `limit` - Number of coins to return, 1 to [`MAX_COINS_PER_PAGE`]
+    pub async fn coins(&self, vs_currency: &str, limit: u32) -> Result<Vec<CoinQuote>> {
+        if !(1..=MAX_COINS_PER_PAGE).contains(&limit) {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                format!("must be between 1 and {MAX_COINS_PER_PAGE}, got {limit}"),
+            ));
+        }
         self.limiter.acquire().await;
 
-        let per_page = count.min(250);
-        let base = &self.base_url;
-        let url = format!(
-            "{base}/coins/markets?vs_currency={vs_currency}&order=market_cap_desc&per_page={per_page}&page=1&sparkline=false"
-        );
-
-        debug!(target: log_target!(), "CoinGecko request: coins(vs_currency={vs_currency}, count={count})");
-        let resp = self.http.get(&url).send().await?;
+        debug!(target: log_target!(), "CoinGecko request: coins(vs_currency={vs_currency}, limit={limit})");
+        let resp = self
+            .markets_request(vs_currency, None, limit as usize)
+            .send()
+            .await?;
         CoinGeckoClient::check_status(&resp)?;
-        Ok(resp.json().await?)
+        let list: Vec<CoinQuoteDTO> = resp.json().await?;
+        Ok(list.into_iter().map(CoinQuote::from).collect())
     }
 
     /// Fetch a single coin by its CoinGecko ID (e.g., `"bitcoin"`, `"ethereum"`).
     pub async fn coin(&self, id: &str, vs_currency: &str) -> Result<CoinQuote> {
         self.limiter.acquire().await;
 
-        let base = &self.base_url;
-        let url = format!(
-            "{base}/coins/markets?vs_currency={vs_currency}&ids={id}&order=market_cap_desc&per_page=1&page=1&sparkline=false"
-        );
-
         debug!(target: log_target!(), "CoinGecko request: coin(id={id})");
-        let resp = self.http.get(&url).send().await?;
+        let resp = self
+            .markets_request(vs_currency, Some(id), 1)
+            .send()
+            .await?;
         CoinGeckoClient::check_status(&resp)?;
-        let mut list: Vec<CoinQuote> = resp.json().await?;
+        let mut list: Vec<CoinQuoteDTO> = resp.json().await?;
 
-        list.pop().ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(id.to_string()),
-            context: format!("CoinGecko returned no coin for id '{id}'"),
+        list.pop().map(CoinQuote::from).ok_or_else(|| {
+            FinanceError::symbol_not_found(id, format!("CoinGecko returned no coin for id '{id}'"))
         })
     }
 
@@ -88,6 +91,9 @@ impl CoinGeckoClient {
     /// `days` must be one of the public tier's accepted spans
     /// (`1`/`7`/`14`/`30`/`90`/`180`/`365`/`max`); granularity is chosen by
     /// CoinGecko from that span.
+    ///
+    /// The keyless tier answers history past 365 days with a 401, which maps
+    /// to `NotSupported` so dispatch tries the next provider.
     pub async fn ohlc(
         &self,
         id: &str,
@@ -96,12 +102,52 @@ impl CoinGeckoClient {
     ) -> Result<Vec<super::chart::OhlcRowDTO>> {
         self.limiter.acquire().await;
 
-        let base = &self.base_url;
-        let url = format!("{base}/coins/{id}/ohlc?vs_currency={vs_currency}&days={days}");
         debug!(target: log_target!(), "CoinGecko request: ohlc(id={id}, vs={vs_currency}, days={days})");
-        let resp = self.http.get(&url).send().await?;
+        let resp = self.ohlc_request(id, vs_currency, days).send().await?;
+        if resp.status() == StatusCode::UNAUTHORIZED {
+            let body = resp.bytes().await?;
+            return Err(match serde_json::from_slice::<ErrorResponseDTO>(&body) {
+                Ok(e) if e.error.status.error_code == HISTORY_LIMIT_ERROR => {
+                    Operation::Chart.not_supported(Provider::CoinGecko)
+                }
+                _ => FinanceError::external_api(StatusCode::UNAUTHORIZED.as_u16())
+                    .with_provider(Provider::CoinGecko),
+            });
+        }
         CoinGeckoClient::check_status(&resp)?;
         Ok(resp.json().await?)
+    }
+
+    fn markets_request(
+        &self,
+        vs_currency: &str,
+        ids: Option<&str>,
+        per_page: usize,
+    ) -> RequestBuilder {
+        let request = self
+            .http
+            .get(format!("{}/coins/markets", self.base_url))
+            .query(&[
+                ("vs_currency", vs_currency),
+                ("order", "market_cap_desc"),
+                ("per_page", &per_page.to_string()),
+                ("page", "1"),
+                ("sparkline", "false"),
+            ]);
+        match ids {
+            Some(ids) => request.query(&[("ids", ids)]),
+            None => request,
+        }
+    }
+
+    fn ohlc_request(&self, id: &str, vs_currency: &str, days: &str) -> RequestBuilder {
+        self.http
+            .get(format!(
+                "{}/coins/{}/ohlc",
+                self.base_url,
+                encode_path_segment(id)
+            ))
+            .query(&[("vs_currency", vs_currency), ("days", days)])
     }
 
     /// Search CoinGecko's coin/exchange/category catalog by free-text query.
@@ -148,14 +194,121 @@ impl CoinGeckoClient {
     fn check_status(resp: &reqwest::Response) -> Result<()> {
         match resp.status() {
             StatusCode::OK => Ok(()),
-            StatusCode::TOO_MANY_REQUESTS => Err(FinanceError::RateLimited {
-                retry_after: Some(Duration::from_secs(60)),
-            }),
-            s => Err(FinanceError::ExternalApi {
-                provider: Some(Provider::CoinGecko),
-                service: None,
-                status: s.as_u16(),
-            }),
+            StatusCode::TOO_MANY_REQUESTS => {
+                Err(FinanceError::rate_limited(Some(Duration::from_secs(60)))
+                    .with_provider(Provider::CoinGecko))
+            }
+            s => Err(FinanceError::external_api(s.as_u16()).with_provider(Provider::CoinGecko)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_client(origin: &str) -> CoinGeckoClient {
+        CoinGeckoClient::new(origin, Arc::new(RateLimiter::new(100.0))).unwrap()
+    }
+
+    #[tokio::test]
+    async fn coins_rejects_a_limit_outside_the_page_size_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let never = server
+            .mock("GET", "/api/v3/coins/markets")
+            .match_query(mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        for limit in [0, MAX_COINS_PER_PAGE + 1] {
+            let err = test_client(&server.url())
+                .coins("usd", limit)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, FinanceError::InvalidParameter { .. }),
+                "{limit}: {err:?}"
+            );
+        }
+        never.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn history_past_the_keyless_window_is_not_supported() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/coins/bitcoin/ohlc")
+            .match_query(mockito::Matcher::Any)
+            .with_status(401)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../tests/fixtures/coingecko/ohlc_past_365_days.json"
+            ))
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .ohlc("bitcoin", "usd", "max")
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn coins_sends_the_limit_as_the_page_size() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/coins/markets")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "per_page".into(),
+                "250".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../tests/fixtures/coingecko/markets.json"
+            ))
+            .create_async()
+            .await;
+
+        let coins = test_client(&server.url())
+            .coins("usd", MAX_COINS_PER_PAGE)
+            .await
+            .unwrap();
+        assert_eq!(coins.len(), 2);
+    }
+
+    #[test]
+    fn markets_request_encodes_caller_values() {
+        let request = test_client("https://x.test")
+            .markets_request("usd&per_page=250", Some("bitcoin,ethereum&x=1"), 1)
+            .build()
+            .unwrap();
+        let pairs: Vec<(String, String)> = request.url().query_pairs().into_owned().collect();
+        assert!(pairs.contains(&("vs_currency".into(), "usd&per_page=250".into())));
+        assert!(pairs.contains(&("ids".into(), "bitcoin,ethereum&x=1".into())));
+        assert!(pairs.contains(&("per_page".into(), "1".into())));
+        assert_eq!(pairs.len(), 6);
+    }
+
+    #[test]
+    fn ohlc_request_keeps_the_id_in_one_segment() {
+        let request = test_client("https://x.test")
+            .ohlc_request("../../global?x", "usd", "30")
+            .build()
+            .unwrap();
+        assert_eq!(
+            request.url().path(),
+            "/api/v3/coins/..%2F..%2Fglobal%3Fx/ohlc"
+        );
+        let pairs: Vec<(String, String)> = request.url().query_pairs().into_owned().collect();
+        assert_eq!(
+            pairs,
+            [
+                ("vs_currency".to_string(), "usd".to_string()),
+                ("days".to_string(), "30".to_string())
+            ]
+        );
     }
 }

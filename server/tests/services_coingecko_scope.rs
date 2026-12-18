@@ -57,11 +57,11 @@ async fn crypto_services_reach_the_scoped_coingecko_endpoint_and_map_errors() {
             let value = crypto::get_coins(&cache, "usd", 2).await.unwrap();
             assert_eq!(value.as_array().unwrap().len(), 2);
             assert_eq!(value[0]["id"], "bitcoin");
-            assert_eq!(value[0]["symbol"], "btc");
+            assert_eq!(value[0]["symbol"], "BTC");
 
             let value = crypto::get_coin(&cache, "bitcoin", "usd").await.unwrap();
             assert_eq!(value["name"], "Bitcoin");
-            assert_eq!(value["current_price"], 65000.0);
+            assert_eq!(value["price"], 65000.0);
 
             let value = crypto::search(&cache, "bit", 5).await.unwrap();
             assert_eq!(value[0]["symbol"], "BTC");

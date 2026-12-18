@@ -6,7 +6,9 @@ use serde::{Deserialize, Serialize};
 
 /// Chart indicators containing OHLCV data
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct ChartIndicators {
     /// Quote data (OHLCV)
     pub quote: Vec<QuoteIndicator>,
@@ -17,7 +19,9 @@ pub struct ChartIndicators {
 
 /// OHLCV quote indicator
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct QuoteIndicator {
     /// Open prices
     pub open: Option<Vec<Option<f64>>>,
@@ -33,7 +37,9 @@ pub struct QuoteIndicator {
 
 /// Adjusted close indicator
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[doc(hidden)]
+#[non_exhaustive]
 pub struct AdjCloseIndicator {
     /// Adjusted close prices
     #[serde(rename = "adjclose")]

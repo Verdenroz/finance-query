@@ -1,6 +1,6 @@
 //! A static table of major global exchanges, computed locally rather than
 //! fetched. Unlike [`market_calendar`](super::market_calendar)'s holiday
-//! rules, MIC codes aren't derivable from a formula — this table needs
+//! rules, MIC codes aren't derivable from a formula, so this table needs
 //! occasional manual maintenance as venues merge or rebrand.
 
 use super::{DiscoveryProvider, Operation, ProviderAdapter, ProviderCore};
@@ -8,6 +8,7 @@ use crate::error::Result;
 use crate::init;
 use crate::models::discovery::reference::{ExchangeInfo, SymbolMatch};
 
+#[doc(hidden)]
 pub struct LocalExchangeProvider;
 
 impl ProviderCore for LocalExchangeProvider {

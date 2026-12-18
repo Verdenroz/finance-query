@@ -41,32 +41,31 @@ use finance_query::backtesting::refs::{
     IndicatorRefExt, accumulation_distribution as ref_accumulation_distribution, adx as ref_adx,
     alma as ref_alma, aroon as ref_aroon, atr as ref_atr,
     awesome_oscillator as ref_awesome_oscillator, balance_of_power as ref_balance_of_power,
-    bear_power as ref_bear_power, bollinger as ref_bollinger, bull_power as ref_bull_power,
-    candle_body, candle_range, cci as ref_cci, chaikin_oscillator as ref_chaikin_oscillator,
-    choppiness_index as ref_choppiness_index, close, cmf as ref_cmf, cmo as ref_cmo,
-    coppock_curve as ref_coppock_curve, dema as ref_dema, donchian as ref_donchian,
-    elder_bear_power as ref_elder_bear_power, elder_bull_power as ref_elder_bull_power,
-    ema as ref_ema, gap_pct, high, hma as ref_hma, htf, htf_region, ichimoku as ref_ichimoku,
-    ichimoku_custom as ref_ichimoku_custom, is_bearish, is_bullish, keltner as ref_keltner, low,
-    macd as ref_macd, mcginley as ref_mcginley, median_price, mfi as ref_mfi,
-    momentum as ref_momentum, obv as ref_obv, open, parabolic_sar as ref_parabolic_sar, price,
-    price_change_pct, relative_volume, roc as ref_roc, rsi as ref_rsi, sma as ref_sma,
-    stochastic as ref_stochastic, stochastic_rsi as ref_stochastic_rsi,
-    supertrend as ref_supertrend, tema as ref_tema, true_range as ref_true_range, typical_price,
-    volume, vwap as ref_vwap, vwma as ref_vwma, williams_r as ref_williams_r, wma as ref_wma,
+    bollinger_bands as ref_bollinger, candle_body, candle_range, cci as ref_cci,
+    chaikin_oscillator as ref_chaikin_oscillator, choppiness_index as ref_choppiness_index, close,
+    cmf as ref_cmf, cmo as ref_cmo, coppock_curve as ref_coppock_curve, custom, dema as ref_dema,
+    donchian_channels as ref_donchian, elder_ray as ref_elder_ray, ema as ref_ema, gap_rate, high,
+    hma as ref_hma, htf, htf_region, ichimoku as ref_ichimoku, is_bearish, is_bullish,
+    keltner_channels as ref_keltner, low, macd as ref_macd, mcginley_dynamic as ref_mcginley,
+    median_price, mfi as ref_mfi, momentum as ref_momentum, obv as ref_obv, open,
+    parabolic_sar as ref_parabolic_sar, price, price_change_rate, relative_volume, roc as ref_roc,
+    rsi as ref_rsi, sma as ref_sma, stochastic as ref_stochastic,
+    stochastic_rsi as ref_stochastic_rsi, supertrend as ref_supertrend, tema as ref_tema,
+    true_range as ref_true_range, typical_price, volume, vwap as ref_vwap, vwma as ref_vwma,
+    williams_r as ref_williams_r, wma as ref_wma,
 };
 use finance_query::backtesting::resample::{base_to_htf_index, resample};
 use finance_query::backtesting::{
     BacktestConfig, BacktestEngine, BayesianSearch, EnsembleMode, EnsembleStrategy, GridSearch,
     MonteCarloConfig, OptimizeMetric, ParamRange, PositionSizing, RsiReversal, SmaCrossover,
-    StrategyBuilder, WalkForwardConfig,
+    StrategyBuilder, StrategySpec, WalkForwardConfig,
 };
-use finance_query::crypto::CoinQuote;
+use finance_query::coingecko::CoinQuote;
 use finance_query::fred::{MacroSeries, TreasuryYield};
 use finance_query::indicators::{
     MacdResult, accumulation_distribution, adx, alma, aroon, atr, awesome_oscillator,
-    balance_of_power, bollinger_bands, bull_bear_power, cci, chaikin_oscillator, choppiness_index,
-    cmf, cmo, coppock_curve, dema, donchian_channels, elder_ray, ema, fibonacci_pivot_points,
+    balance_of_power, bollinger_bands, cci, chaikin_oscillator, choppiness_index, cmf, cmo,
+    coppock_curve, dema, donchian_channels, elder_ray, ema, fibonacci_pivot_points,
     fibonacci_retracement, heikin_ashi, hma, ichimoku, keltner_channels, last_value, macd,
     mcginley_dynamic, mfi, momentum, obv, parabolic_sar, patterns, pivot_points, roc, rsi, sma,
     stochastic, stochastic_rsi, supertrend, tema, true_range, vwap, vwma, williams_r, wma, zigzag,
@@ -78,19 +77,19 @@ use finance_query::risk::{
     tracking_error, ulcer_index, win_loss_stats,
 };
 use finance_query::streaming::{
-    AlertCondition, AlertEvaluator, AlertRule, MarketHoursType, OptionType, PriceUpdate, QuoteType,
+    AlertCondition, AlertEvaluator, AlertRule, MarketHoursType, PriceUpdate,
 };
 use finance_query::translation::{
     Lang, TranslationBackend, set_backend, translate, translate_texts, translate_with,
 };
 use finance_query::{
     BatchQuotesResponse, BatchSparksResponse, Candle, Chart, CompanyFacts, CryptoCoin, CryptoQuote,
-    Currency, Dividend, EdgarSubmissions, Exchange, FearAndGreed, Fetch, FinanceError,
+    Currency, Dividend, EarningsTranscript, Exchange, FearAndGreed, Fetch, FinanceError,
     FinancialStatement, ForexPair, ForexQuote, IndustryData, Interval, LookupResults, MarketHours,
     MarketSummaryQuote, News, Operation, Options, Provider, ProviderAdapter, ProviderSet,
     Providers, Quote, QuoteSummaryResponse, Recommendation, Region, RetryPolicy, Routes,
-    ScreenerResults, SearchResults, SectorData, Ticker, Tickers, TimeRange, Transcript,
-    TrendingQuote, analyze_sentiment, init,
+    ScreenerResults, SectorData, Ticker, Tickers, TimeRange, TrendingQuote, analyze_sentiment,
+    init,
 };
 use soothfast::{bench, fixture, keep};
 use std::collections::BTreeMap;
@@ -176,8 +175,8 @@ fn synthetic_returns_pair(n: usize) -> (Vec<f64>, Vec<f64>) {
 //
 // The gate spans the whole indicator suite (all 42), grouped by family so a
 // regression in any single indicator pushes its family's instruction count
-// past the gate threshold. Families mirror `src/indicators/` and the criterion
-// bench `benches/indicators.rs`. The per-family setup extracts O/H/L/C/V
+// past the gate threshold. Families mirror `crates/types/src/indicators/`.
+// The per-family setup extracts O/H/L/C/V
 // arrays once, outside the measured region.
 
 /// `(opens, highs, lows, closes, volumes)` — extracted from synthetic candles.
@@ -211,7 +210,7 @@ fn series_sized(n: usize) -> Series {
     covers = "finance_query::indicators::sma"
 )]
 fn ind_sma(closes: &[f64]) {
-    keep(sma(keep(closes), 20));
+    keep(sma(keep(closes), 20)).unwrap();
 }
 
 #[bench(
@@ -224,7 +223,7 @@ fn ind_sma(closes: &[f64]) {
 )]
 fn ind_ema(s: &Series) {
     let (_, _, _, closes, _) = s;
-    keep(ema(keep(closes), 20));
+    keep(ema(keep(closes), 20)).unwrap();
 }
 
 #[bench(
@@ -282,10 +281,10 @@ fn ind_obv(s: &Series) {
 #[bench(group = "indicators", setup = series_1000, covers = "finance_query::indicators::ema")]
 fn ind_moving_averages(s: &Series) {
     let (_, _, _, closes, volumes) = s;
-    keep(sma(keep(closes), 20));
-    keep(sma(keep(closes), 200));
-    keep(ema(keep(closes), 20));
-    keep(ema(keep(closes), 200));
+    keep(sma(keep(closes), 20)).unwrap();
+    keep(sma(keep(closes), 200)).unwrap();
+    keep(ema(keep(closes), 20)).unwrap();
+    keep(ema(keep(closes), 200)).unwrap();
     keep(wma(keep(closes), 20)).unwrap();
     keep(hma(keep(closes), 20)).unwrap();
     keep(dema(keep(closes), 20)).unwrap();
@@ -323,6 +322,7 @@ fn ind_trend(s: &Series) {
         keep(closes),
         9,
         26,
+        52,
         26,
         26,
     ))
@@ -335,7 +335,6 @@ fn ind_trend(s: &Series) {
         0.2,
     ))
     .unwrap();
-    keep(bull_bear_power(keep(highs), keep(lows), keep(closes), 13)).unwrap();
     keep(elder_ray(keep(highs), keep(lows), keep(closes), 13)).unwrap();
 }
 
@@ -602,6 +601,7 @@ fn ind_ichimoku(s: &Series) {
         keep(closes),
         9,
         26,
+        52,
         26,
         26,
     ))
@@ -628,11 +628,11 @@ fn ind_parabolic_sar(s: &Series) {
 #[bench(
     group = "indicators",
     setup = series_1000,
-    covers = "finance_query::indicators::bull_bear_power"
+    covers = "finance_query::indicators::elder_ray"
 )]
 fn ind_bull_bear_power(s: &Series) {
     let (_, highs, lows, closes, _) = s;
-    keep(bull_bear_power(keep(highs), keep(lows), keep(closes), 13)).unwrap();
+    keep(elder_ray(keep(highs), keep(lows), keep(closes), 13)).unwrap();
 }
 
 #[bench(
@@ -831,7 +831,7 @@ fn ind_heikin_ashi(candles: &[Candle]) {
 #[bench(group = "indicators", setup = series_1000, covers = "finance_query::indicators::zigzag")]
 fn ind_zigzag(s: &Series) {
     let (_, highs, lows, _, _) = s;
-    keep(zigzag(keep(highs), keep(lows), 5.0)).unwrap();
+    keep(zigzag(keep(highs), keep(lows), 0.05)).unwrap();
 }
 
 #[bench(
@@ -902,8 +902,8 @@ fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
         .entry(
             ref_rsi(14)
                 .below(50.0)
-                .and(ref_sma(50).above_ref(ref_sma(200)))
-                .and(ref_ema(20).above_ref(ref_sma(50)))
+                .and(ref_sma(50).above(ref_sma(200)))
+                .and(ref_ema(20).above(ref_sma(50)))
                 .and(ref_atr(14).above(1.0))
                 .and(m.line().above(0.0)),
         )
@@ -911,6 +911,54 @@ fn bt_strategy_builder(input: &(BacktestConfig, Vec<Candle>)) {
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
+}
+
+const MULTI_INDICATOR_SPEC: &str = r#"{
+    "name": "multi_indicator",
+    "entry": {"and": [
+        {"below": [{"rsi": 14}, 50]},
+        {"above": [{"sma": 50}, {"sma": 200}]},
+        {"above": [{"ema": 20}, {"sma": 50}]},
+        {"above": [{"atr": 14}, 1]},
+        {"above": [{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "line"}}, 0]}
+    ]},
+    "exit": {"above": [{"rsi": 14}, 70]}
+}"#;
+
+#[fixture]
+fn spec_backtest_inputs() -> (BacktestConfig, Vec<Candle>, StrategySpec) {
+    run_rayon_on_this_thread();
+    let (config, candles) = backtest_inputs();
+    let spec = StrategySpec::from_json(MULTI_INDICATOR_SPEC).unwrap();
+    (config, candles, spec)
+}
+
+/// `bt_strategy_builder`'s strategy from a JSON spec parsed in setup.
+#[bench(
+    group = "backtesting",
+    setup = spec_backtest_inputs,
+    alloc = 290,
+    covers = "finance_query::backtesting::StrategySpec::build"
+)]
+fn bt_strategy_spec(input: &(BacktestConfig, Vec<Candle>, StrategySpec)) {
+    let (config, candles, spec) = input;
+    let engine = BacktestEngine::new(config.clone());
+    keep(engine.run(keep("BENCH"), keep(candles), spec.build().unwrap())).unwrap();
+}
+
+#[fixture]
+fn spec_json() -> &'static str {
+    MULTI_INDICATOR_SPEC
+}
+
+#[bench(
+    group = "backtesting",
+    setup = spec_json,
+    alloc = 260,
+    covers = "finance_query::backtesting::StrategySpec::from_json"
+)]
+fn bt_strategy_spec_build(json: &&str) {
+    keep(StrategySpec::from_json(keep(json)).unwrap().build()).unwrap();
 }
 
 #[bench(
@@ -994,11 +1042,7 @@ fn atr_sizing_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .commission_rate(0.001)
-        .position_sizing(PositionSizing::Atr {
-            risk_fraction: 0.02,
-            atr_period: 14,
-            atr_multiple: 2.0,
-        })
+        .position_sizing(PositionSizing::atr(0.02, 14, 2.0))
         .build()
         .unwrap();
     (config, synthetic_candles(1000))
@@ -1021,10 +1065,7 @@ fn kelly_sizing_backtest_inputs() -> (BacktestConfig, Vec<Candle>) {
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
         .commission_rate(0.001)
-        .position_sizing(PositionSizing::FractionalKelly {
-            kelly_fraction: 0.5,
-            lookback_trades: 20,
-        })
+        .position_sizing(PositionSizing::fractional_kelly(0.5, 20))
         .build()
         .unwrap();
     (config, synthetic_candles(1000))
@@ -1180,15 +1221,16 @@ fn bt_walk_forward(input: &(BacktestConfig, Vec<Candle>)) {
     group = "backtesting",
     setup = backtest_inputs,
     alloc = 310,
-    covers = "finance_query::backtesting::EnsembleStrategy::build"
+    covers = "finance_query::backtesting::EnsembleStrategy::add"
 )]
 fn bt_ensemble(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
     let strategy = EnsembleStrategy::new("ensemble")
         .add(SmaCrossover::new(10, 20), 2.0)
+        .unwrap()
         .add(RsiReversal::new(14), 1.0)
-        .mode(EnsembleMode::WeightedMajority)
-        .build();
+        .unwrap()
+        .mode(EnsembleMode::WeightedMajority);
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
 }
@@ -1238,9 +1280,38 @@ fn bt_run_with_dividends(input: &(BacktestConfig, Vec<Candle>, Vec<Dividend>)) {
 fn bt_regime_filter(input: &(BacktestConfig, Vec<Candle>)) {
     let (config, candles) = input;
     let strategy = StrategyBuilder::new("regime")
-        .regime_filter(ref_sma(50).above_ref(ref_sma(200)))
-        .entry(ref_ema(10).crosses_above_ref(ref_ema(30)))
-        .exit(ref_ema(10).crosses_below_ref(ref_ema(30)))
+        .regime_filter(ref_sma(50).above(ref_sma(200)))
+        .entry(ref_ema(10).crosses_above(ref_ema(30)))
+        .exit(ref_ema(10).crosses_below(ref_ema(30)))
+        .build();
+    let engine = BacktestEngine::new(config.clone());
+    keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
+}
+
+#[bench(
+    group = "backtesting",
+    setup_sized = backtest_inputs_sized,
+    alloc = 5700,
+    complexity = "n",
+    covers = "finance_query::backtesting::refs::custom"
+)]
+fn bt_custom_indicator(input: &(BacktestConfig, Vec<Candle>)) {
+    let (config, candles) = input;
+    let smooth = custom("bench_smooth", |candles| {
+        let mut prev = None;
+        candles
+            .iter()
+            .map(|c| {
+                let next = prev.map_or(c.close, |p: f64| p + 0.1 * (c.close - p));
+                prev = Some(next);
+                Some(next)
+            })
+            .collect()
+    });
+    let strategy = StrategyBuilder::new("custom")
+        .regime_filter(close().below(smooth.clone().highest(20)))
+        .entry(close().above(smooth.clone()))
+        .exit(close().below(smooth))
         .build();
     let engine = BacktestEngine::new(config.clone());
     keep(engine.run(keep("BENCH"), keep(candles), strategy)).unwrap();
@@ -1319,18 +1390,18 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_bear_power,
-    "finance_query::backtesting::refs::bear_power",
-    ref_bear_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_ray",
+    ref_elder_ray(13).bear_power().above(0.0)
 );
 ref_bench!(
     ref_bench_bollinger,
-    "finance_query::backtesting::refs::bollinger",
+    "finance_query::backtesting::refs::bollinger_bands",
     ref_bollinger(20, 2.0).middle().above(0.0)
 );
 ref_bench!(
     ref_bench_bull_power,
-    "finance_query::backtesting::refs::bull_power",
-    ref_bull_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_ray",
+    ref_elder_ray(13).bull_power().above(0.0)
 );
 ref_bench!(
     ref_bench_cci,
@@ -1369,18 +1440,18 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_donchian,
-    "finance_query::backtesting::refs::donchian",
+    "finance_query::backtesting::refs::donchian_channels",
     ref_donchian(20).middle().above(0.0)
 );
 ref_bench!(
     ref_bench_elder_bear_power,
-    "finance_query::backtesting::refs::elder_bear_power",
-    ref_elder_bear_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_ray",
+    ref_elder_ray(13).bear_power().above(0.0)
 );
 ref_bench!(
     ref_bench_elder_bull_power,
-    "finance_query::backtesting::refs::elder_bull_power",
-    ref_elder_bull_power(13).above(0.0)
+    "finance_query::backtesting::refs::elder_ray",
+    ref_elder_ray(13).bull_power().above(0.0)
 );
 ref_bench!(
     ref_bench_ema,
@@ -1395,24 +1466,22 @@ ref_bench!(
 ref_bench!(
     ref_bench_ichimoku,
     "finance_query::backtesting::refs::ichimoku",
-    ref_ichimoku().conversion_line().above(0.0)
+    ref_ichimoku(9, 26, 52, 26, 26).conversion_line().above(0.0)
 );
 ref_bench!(
     ref_bench_ichimoku_custom,
-    "finance_query::backtesting::refs::ichimoku_custom",
-    ref_ichimoku_custom(9, 26, 52, 26)
-        .conversion_line()
-        .above(0.0)
+    "finance_query::backtesting::refs::ichimoku",
+    ref_ichimoku(9, 26, 52, 26, 26).conversion_line().above(0.0)
 );
 #[bench(
     group = "backtesting_refs",
     setup = backtest_inputs,
-    covers = "finance_query::backtesting::refs::keltner"
+    covers = "finance_query::backtesting::refs::keltner_channels"
 )]
 fn ref_bench_keltner(input: &(BacktestConfig, Vec<Candle>)) {
     run_ref_strategy(
         input,
-        ref_keltner(20, 2.0, 10).middle().above(0.0),
+        ref_keltner(20, 10, 2.0).middle().above(0.0),
         always_true(),
     );
 }
@@ -1426,7 +1495,7 @@ fn ref_bench_macd(input: &(BacktestConfig, Vec<Candle>)) {
 }
 ref_bench!(
     ref_bench_mcginley,
-    "finance_query::backtesting::refs::mcginley",
+    "finance_query::backtesting::refs::mcginley_dynamic",
     ref_mcginley(20).above(0.0)
 );
 ref_bench!(
@@ -1541,8 +1610,8 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_gap_pct,
-    "finance_query::backtesting::refs::gap_pct",
-    gap_pct().above(0.0)
+    "finance_query::backtesting::refs::gap_rate",
+    gap_rate().above(0.0)
 );
 ref_bench!(
     ref_bench_high,
@@ -1584,8 +1653,8 @@ ref_bench!(
 );
 ref_bench!(
     ref_bench_price_change_pct,
-    "finance_query::backtesting::refs::price_change_pct",
-    price_change_pct().above(0.0)
+    "finance_query::backtesting::refs::price_change_rate",
+    price_change_rate().above(0.0)
 );
 ref_bench!(
     ref_bench_relative_volume,
@@ -1804,8 +1873,6 @@ fn risk_sortino(returns: &[f64]) {
     covers = "finance_query::risk::max_drawdown"
 )]
 fn risk_max_drawdown(returns: &[f64]) {
-    // `DrawdownResult` is not publicly nameable; keep its fields so the full
-    // computation is still measured and not optimised away.
     let dd = max_drawdown(keep(returns));
     keep((dd.max_drawdown, dd.recovery_periods));
 }
@@ -1884,8 +1951,12 @@ fn risk_win_loss_stats(returns: &[f64]) {
     covers = "finance_query::risk::kelly_criterion"
 )]
 fn risk_kelly_criterion(returns: &[f64]) {
-    let (win_rate, avg_win_pct, avg_loss_pct) = win_loss_stats(keep(returns));
-    keep(kelly_criterion(win_rate, avg_win_pct, avg_loss_pct));
+    let wl = win_loss_stats(keep(returns));
+    keep(kelly_criterion(
+        wl.win_rate,
+        wl.avg_win_percent,
+        wl.avg_loss_percent,
+    ));
 }
 
 #[bench(
@@ -1912,38 +1983,38 @@ fn risk_tracking_error(series: &(Vec<f64>, Vec<f64>)) {
 fn make_price_update() -> PriceUpdate {
     init!(PriceUpdate {
         symbol: "AAPL".to_string(),
-        price: 175.5,
+        price: Some(175.5),
         timestamp_ms: Some(1_774_040_720_000),
         currency: Some("USD".to_string()),
         exchange: Some("NMS".to_string()),
-        quote_type: QuoteType::Equity,
-        market_hours: MarketHoursType::RegularMarket,
-        change_percent: 1.23,
-        day_volume: 52_345_678.0,
-        day_high: 176.2,
-        day_low: 174.1,
-        change: 2.15,
+        quote_type: finance_query::QuoteType::Equity,
+        market_hours: Some(MarketHoursType::RegularMarket),
+        change_percent: Some(1.23),
+        day_volume: Some(52_345_678.0),
+        day_high: Some(176.2),
+        day_low: Some(174.1),
+        change: Some(2.15),
         short_name: Some("Apple Inc.".to_string()),
         expiration: None,
-        open_price: 173.8,
-        previous_close: 173.35,
-        strike_price: None,
+        open_price: Some(173.8),
+        previous_close: Some(173.35),
+        strike: None,
         underlying_symbol: None,
         open_interest: None,
-        option_type: OptionType::Call,
-        mini_option: false,
-        last_size: 100.0,
-        bid: 175.48,
-        bid_size: 200.0,
-        ask: 175.52,
-        ask_size: 300.0,
-        price_hint: 2,
-        vol_24hr: 0.0,
-        vol_all_currencies: 0.0,
+        option_type: None,
+        mini_option: None,
+        last_size: Some(100.0),
+        bid: Some(175.48),
+        bid_size: Some(200.0),
+        ask: Some(175.52),
+        ask_size: Some(300.0),
+        price_hint: Some(2),
+        volume_24h: None,
+        volume_all_currencies: None,
         from_currency: None,
         last_market: None,
-        circulating_supply: 0.0,
-        market_cap: 2_700_000_000_000.0,
+        circulating_supply: None,
+        market_cap: Some(2_700_000_000_000.0),
     })
 }
 
@@ -1985,8 +2056,8 @@ fn alert_inputs() -> (Vec<AlertRule>, Vec<PriceUpdate>) {
             if i % 4 == 3 {
                 update.symbol = "MSFT".to_string();
             }
-            update.price = 172.0 + (i % 8) as f64;
-            update.change_percent = if i % 2 == 0 { 1.5 } else { 0.2 };
+            update.price = Some(172.0 + (i % 8) as f64);
+            update.change_percent = Some(if i % 2 == 0 { 1.5 } else { 0.2 });
             update
         })
         .collect();
@@ -2116,13 +2187,16 @@ const FMP_CASHFLOW_KEYS: [&str; 43] = [
 ];
 
 #[fixture]
-fn fmp_cashflow(periods: usize) -> BTreeMap<String, BTreeMap<String, f64>> {
+fn fmp_cashflow(periods: usize) -> BTreeMap<String, BTreeMap<chrono::NaiveDate, f64>> {
     FMP_CASHFLOW_KEYS
         .iter()
         .enumerate()
         .map(|(i, key)| {
             let by_period = (0..periods)
-                .map(|p| (format!("{}-09-30", 2024 - p), (i * 1000 + p) as f64))
+                .filter_map(|p| {
+                    let date = chrono::NaiveDate::from_ymd_opt(2024 - p as i32, 9, 30)?;
+                    Some((date, (i * 1000 + p) as f64))
+                })
                 .collect();
             (key.to_string(), by_period)
         })
@@ -2137,7 +2211,7 @@ fn fmp_cashflow(periods: usize) -> BTreeMap<String, BTreeMap<String, f64>> {
     alloc = 27000,
     covers = "finance_query::__bench::canonicalize_fmp_cashflow"
 )]
-fn canonicalize_statement(metrics: &BTreeMap<String, BTreeMap<String, f64>>) {
+fn canonicalize_statement(metrics: &BTreeMap<String, BTreeMap<chrono::NaiveDate, f64>>) {
     keep(__bench::canonicalize_fmp_cashflow(keep(metrics)));
 }
 
@@ -2467,9 +2541,9 @@ impl finance_query::ProviderCore for FlakyProvider {
 impl finance_query::QuoteProvider for FlakyProvider {
     async fn fetch_quote(&self, symbol: &str) -> finance_query::Result<QuoteSummaryResponse> {
         if self.calls.fetch_add(1, Ordering::Relaxed) % 2 == 0 {
-            return Err(FinanceError::RateLimited {
-                retry_after: Some(std::time::Duration::from_secs(0)),
-            });
+            return Err(FinanceError::rate_limited(Some(
+                std::time::Duration::from_secs(0),
+            )));
         }
         Ok(canned_quote(symbol))
     }
@@ -2541,8 +2615,8 @@ impl finance_query::CryptoProvider for CannedMarkets {
             "price": 59889.99,
             "market_cap": 1_204_978_320_000.0,
             "volume_24h": 29_613_387_776.0,
-            "change_24h": -1440.70,
-            "change_percent_24h": -2.35,
+            "change": -1440.70,
+            "change_percent": -2.35,
             "high_24h": 60164.19,
             "low_24h": 59838.65,
             "circulating_supply": 20_117_924.0,
@@ -2880,7 +2954,7 @@ static HOURS_JSON: &str = include_str!("fixtures/hours.json");
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::SearchResults")]
 fn de_search() {
-    keep(serde_json::from_str::<SearchResults>(keep(SEARCH_JSON)).unwrap());
+    keep(__bench::parse_search(keep(SEARCH_JSON)).unwrap());
 }
 
 #[soothfast::measured(group = "model_serde", covers = "finance_query::News")]
@@ -2986,7 +3060,7 @@ fn de_screener() {
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::EdgarSubmissions")]
 fn de_edgar_submissions() {
-    keep(serde_json::from_str::<EdgarSubmissions>(keep(EDGAR_SUBMISSIONS_JSON)).unwrap());
+    keep(__bench::parse_edgar_submissions(keep(EDGAR_SUBMISSIONS_JSON)).unwrap());
 }
 
 #[soothfast::measured(group = "endpoint_serde", covers = "finance_query::CompanyFacts")]
@@ -3366,11 +3440,11 @@ fn de_treasury_yields() {
     keep(serde_json::from_str::<Vec<TreasuryYield>>(keep(TREASURY_YIELDS_JSON)).unwrap());
 }
 
-// ── CoinGecko crypto market data (feature: crypto) ───────────────────────────
+// ── CoinGecko crypto market data (feature: coingecko) ───────────────────────────
 
 static CRYPTO_JSON: &str = include_str!("fixtures/crypto.json");
 
-#[soothfast::measured(group = "crypto_serde", covers = "finance_query::crypto::CoinQuote")]
+#[soothfast::measured(group = "crypto_serde", covers = "finance_query::coingecko::CoinQuote")]
 fn de_crypto_coins() {
     keep(serde_json::from_str::<Vec<CoinQuote>>(keep(CRYPTO_JSON)).unwrap());
 }
@@ -3501,7 +3575,7 @@ fn translation_translate_with(input: &(tokio::runtime::Runtime, Vec<News>, Lang)
 // ── Offline VADER sentiment scoring (feature: sentiment, pure Rust) ───────────
 //
 // Gates the lexicon-scoring path behind `Ticker::news()` /
-// `Transcript::overall_sentiment()` over real captured payloads.
+// `EarningsTranscript::overall_sentiment()` over real captured payloads.
 
 static NEWS_SYMBOL_JSON: &str = include_str!("fixtures/news_symbol.json");
 static SENTIMENT_TRANSCRIPT_JSON: &str = include_str!("fixtures/transcripts.json");
@@ -3530,16 +3604,23 @@ fn score_news(titles: &[String]) {
 }
 
 #[fixture]
-fn sentiment_transcript() -> Transcript {
-    serde_json::from_str(SENTIMENT_TRANSCRIPT_JSON).unwrap()
+fn sentiment_transcript() -> EarningsTranscript {
+    let raw: serde_json::Value = serde_json::from_str(SENTIMENT_TRANSCRIPT_JSON).unwrap();
+    let paragraphs: Vec<_> = raw["transcriptContent"]["transcript"]["paragraphs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| serde_json::json!({ "text": p["text"] }))
+        .collect();
+    serde_json::from_value(serde_json::json!({ "text": "", "paragraphs": paragraphs })).unwrap()
 }
 
 #[bench(
     group = "sentiment",
     setup = sentiment_transcript,
-    covers = "finance_query::Transcript::overall_sentiment"
+    covers = "finance_query::EarningsTranscript::overall_sentiment"
 )]
-fn score_transcript(t: &Transcript) {
+fn score_transcript(t: &EarningsTranscript) {
     keep(keep(t).overall_sentiment().score);
 }
 

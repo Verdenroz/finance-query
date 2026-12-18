@@ -1,6 +1,6 @@
 //! Triple Exponential Moving Average (TEMA) indicator.
 
-use super::{IndicatorError, Result, ema::ema_raw};
+use super::{IndicatorError, Result, ema::ema_raw, ensure_period};
 
 /// Calculate Triple Exponential Moving Average (TEMA).
 ///
@@ -25,11 +25,7 @@ use super::{IndicatorError, Result, ema::ema_raw};
 /// let result = tema(&prices, 3).unwrap();
 /// ```
 pub fn tema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
             need: period,
@@ -37,7 +33,7 @@ pub fn tema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
         });
     }
 
-    // ema_raw returns only valid values — no Option/None padding or filter_map needed
+    // ema_raw returns only valid values, so no Option/None padding or filter_map is needed
     let ema1 = ema_raw(data, period); // len = N - (period-1)
     if ema1.len() < period {
         return Err(IndicatorError::InsufficientData {

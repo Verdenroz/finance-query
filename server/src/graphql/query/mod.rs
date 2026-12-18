@@ -1,10 +1,10 @@
-//! GraphQL `QueryRoot` — top-level query fields.
+//! GraphQL `QueryRoot`: top-level query fields.
 //!
 //! Split into several `MergedObject` pieces (and `GqlTicker` likewise into
 //! several ticker-scoped pieces) instead of one giant `#[Object]`/
 //! `#[ComplexObject]` impl. async-graphql's derive macros compile every field
 //! on a type into a single dispatch fn, so its stack frame is sized for the
-//! union of all fields — keeping each piece to a handful of fields keeps that
+//! union of all fields. Keeping each piece to a handful of fields keeps that
 //! frame small regardless of how large the schema grows overall.
 
 mod root_backtest;
@@ -21,7 +21,7 @@ mod ticker_fundamentals_extra;
 mod ticker_fundamentals_ttm;
 mod ticker_holders;
 
-use async_graphql::{ErrorExtensions, MergedObject};
+use async_graphql::MergedObject;
 
 use root_backtest::RootBacktestQuery;
 use root_batch::RootBatchQuery;
@@ -44,7 +44,7 @@ fn resolve_gql_lang(lang: Option<&str>) -> Option<String> {
     crate::lang::resolve_lang(lang, &axum::http::HeaderMap::new())
 }
 
-/// Pull the `errors: {symbol: message}` map every batch service response
+/// Pull the `errors: {symbol: {category, message}}` map every batch service response
 /// carries (see `define_batch_response!` in the library) into the shared
 /// `GqlBatchError` list every batch root field returns alongside its results.
 fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<GqlBatchError> {
@@ -57,7 +57,11 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
         .into_iter()
         .map(|(symbol, message)| GqlBatchError {
             symbol,
-            message: message.as_str().unwrap_or_default().to_string(),
+            message: message
+                .get("message")
+                .and_then(|m| m.as_str())
+                .unwrap_or_default()
+                .to_string(),
         })
         .collect()
 }
@@ -78,7 +82,7 @@ fn order_by_input(
     entries
 }
 
-/// Convert a library `Options` chain into its GraphQL representation —
+/// Convert a library `Options` chain into its GraphQL representation,
 /// shared by the single-symbol `options` and batch `optionsBatch` resolvers.
 fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
     use super::types::options::GqlOptionContract;
@@ -89,13 +93,12 @@ fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
         currency: c.currency.clone(),
         last_price: c.last_price,
         change: c.change,
-        percent_change: c.percent_change,
+        change_percent: c.change_percent,
         volume: c.volume,
         open_interest: c.open_interest,
         bid: c.bid,
         ask: c.ask,
-        contract_size: c.contract_size.clone(),
-        expiration: c.expiration,
+        expiration: c.expiration.map(|date| date.to_string()),
         last_trade_date: c.last_trade_date,
         implied_volatility: c.implied_volatility,
         in_the_money: c.in_the_money,
@@ -103,26 +106,14 @@ fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
     let calls = opts.calls().iter().map(to_gql_contract).collect();
     let puts = opts.puts().iter().map(to_gql_contract).collect();
     GqlOptions {
-        expiration_dates: opts.expiration_dates(),
+        expiration_dates: opts
+            .expiration_dates()
+            .into_iter()
+            .map(|date| date.to_string())
+            .collect(),
         strikes: opts.strikes(),
         calls,
         puts,
-    }
-}
-
-/// Map a custom-screener `ScreenerError` to a GraphQL error, matching the
-/// REST `/v2/screeners/custom` status-code taxonomy (400 for invalid
-/// field/operator, delegating to `to_gql_error` for upstream failures).
-fn screener_error_to_gql(err: crate::services::screener::ScreenerError) -> async_graphql::Error {
-    use crate::services::screener::ScreenerError;
-    match err {
-        ScreenerError::InvalidField(msg) | ScreenerError::InvalidOperator(msg) => {
-            async_graphql::Error::new(msg).extend_with(|_, e| {
-                e.set("code", "BAD_REQUEST");
-                e.set("status", 400);
-            })
-        }
-        ScreenerError::Finance(fe) => super::error::to_gql_error(Box::new(fe)),
     }
 }
 

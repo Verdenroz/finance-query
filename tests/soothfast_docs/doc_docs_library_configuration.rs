@@ -48,10 +48,10 @@ fn doc_block_line_87() {
     }
 }
 
-// line 109: compile-only (no_run)
+// line 111: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_109() {
+fn doc_block_line_111() {
     use finance_query::Ticker;
     use std::time::Duration;
 
@@ -65,10 +65,10 @@ fn doc_block_line_109() {
     }
 }
 
-// line 127: compile-only (no_run)
+// line 129: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_127() {
+fn doc_block_line_129() {
     use finance_query::Ticker;
 
     #[tokio::main]
@@ -87,10 +87,10 @@ fn doc_block_line_127() {
     }
 }
 
-// line 156: compile-only (no_run)
+// line 158: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_156() {
+fn doc_block_line_158() {
     use finance_query::{Tickers, Region};
     use std::time::Duration;
 
@@ -105,10 +105,10 @@ fn doc_block_line_156() {
     }
 }
 
-// line 260: compile-only (no_run)
+// line 263: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_260() {
+fn doc_block_line_263() {
     use finance_query::{Ticker, Interval, TimeRange};
 
     #[tokio::main]
@@ -125,10 +125,10 @@ fn doc_block_line_260() {
     }
 }
 
-// line 281: compile-only (no_run)
+// line 284: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_281() {
+fn doc_block_line_284() {
     use finance_query::{Frequency, StatementType, Ticker};
 
     #[tokio::main]
@@ -150,10 +150,10 @@ fn doc_block_line_281() {
     }
 }
 
-// line 307: compile-only (no_run)
+// line 314: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_307() {
+fn doc_block_line_314() {
     use finance_query::Ticker;
     use finance_query::format::{Both, Pretty, Raw};
 
@@ -168,11 +168,11 @@ fn doc_block_line_307() {
     }
 }
 
-// line 350: compile-only (no_run)
-#[cfg(feature = "polygon")]
+// line 359: compile-only (no_run)
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_350() {
+fn doc_block_line_359() {
     use finance_query::{Capability, Fetch, Provider, Providers, Ticker};
 
     #[tokio::main]
@@ -181,9 +181,9 @@ fn doc_block_line_350() {
         let ticker = Ticker::new("AAPL").await?;
 
         // Route specific capabilities to preferred providers (routing lives on Providers::builder)
-        // (requires the `polygon` and `fmp` features)
+        // (requires the `massive` and `fmp` features)
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
@@ -193,10 +193,10 @@ fn doc_block_line_350() {
     }
 }
 
-// line 388: compile-only (no_run)
+// line 397: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_388() {
+fn doc_block_line_397() {
     use finance_query::{Provider, Providers, finance};
 
     #[tokio::main]
@@ -210,30 +210,30 @@ fn doc_block_line_388() {
     }
 }
 
-// line 402: compile-only (no_run)
-#[cfg(feature = "polygon")]
+// line 411: compile-only (no_run)
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_402() {
+fn doc_block_line_411() {
     use finance_query::{Capability, Provider, Providers};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .providers([Provider::Polygon])
-            .api_key(Provider::Polygon, std::env::var("POLYGON_API_KEY")?)
-            .requests_per_minute(Provider::Polygon, 300)
-            .route(Capability::CHART, [Provider::Polygon])
+            .providers([Provider::Massive])
+            .api_key(Provider::Massive, std::env::var("MASSIVE_API_KEY")?)
+            .requests_per_minute(Provider::Massive, 300)
+            .route(Capability::CHART, [Provider::Massive])
             .build()
             .await?;
         Ok(())
     }
 }
 
-// line 427: compile-only (no_run)
+// line 436: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_427() {
+fn doc_block_line_436() {
         use finance_query::{Region, Ticker, format::Raw};
 
         #[tokio::main]
@@ -270,10 +270,10 @@ fn doc_block_line_427() {
         }
 }
 
-// line 472: compile-only (no_run)
+// line 481: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_472() {
+fn doc_block_line_481() {
         use finance_query::Ticker;
         use std::time::Duration;
 

@@ -8,6 +8,10 @@ use super::{IndicatorError, Result};
 /// Formula: VWAP = Σ(Typical Price × Volume) / Σ(Volume)
 /// where Typical Price = (High + Low + Close) / 3
 ///
+/// The sums run from the first bar of the series with no session reset, so on
+/// several days of intraday bars this is not a daily VWAP. Pass one session's
+/// bars for a session VWAP.
+///
 /// # Arguments
 ///
 /// * `highs` - High prices
@@ -43,9 +47,7 @@ pub fn vwap(
     }
 
     if highs.len() != lows.len() || highs.len() != closes.len() || highs.len() != volumes.len() {
-        return Err(IndicatorError::InvalidPeriod(
-            "All arrays must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
 
     let mut result = Vec::with_capacity(highs.len());

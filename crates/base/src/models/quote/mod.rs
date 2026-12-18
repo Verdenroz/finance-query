@@ -3,6 +3,7 @@
 //! Contains all data structures and enums for Yahoo Finance's quoteSummary endpoint.
 
 // Internal modules that remain in quote/
+pub mod enums;
 pub mod price;
 pub mod quote_type;
 pub mod response;
@@ -11,14 +12,15 @@ pub mod response;
 pub mod data;
 /// Formatted value wrapper for Yahoo Finance numeric fields.
 pub mod formatted_value;
-/// Cross-market snapshot models (provider-routed; Polygon-only).
+/// Cross-market snapshot models (provider-routed; Massive-only).
 pub mod snapshot;
 
 // Re-export only the final flattened Quote struct and FormattedValue (used in Quote's public fields)
 pub use data::Quote;
+pub use enums::{MarketState, QuoteType, RecommendationKey};
 pub use formatted_value::FormattedValue;
 
-// ── Re-exports from new canonical locations (backward compat within crate) ───
+// Re-exports of quoteSummary modules from their canonical modules
 
 // From fundamentals/
 pub use crate::models::fundamentals::{
@@ -43,7 +45,7 @@ pub use price::Price;
 pub use quote_type::QuoteTypeData;
 pub use response::QuoteSummaryResponse;
 
-/// All available modules from Yahoo Finance's quoteSummary endpoint
+/// The Yahoo Finance quoteSummary modules this crate requests and parses
 ///
 /// These correspond to the different data categories available for a stock symbol.
 /// See: https://yahooquery.dpguthrie.com/guide/ticker/modules/
@@ -54,8 +56,6 @@ pub enum Module {
     AssetProfile,
     /// Earnings and revenue expectations for upcoming earnings date
     CalendarEvents,
-    /// Top executives and their compensation
-    CompanyOfficers,
     /// Historical earnings (actual vs. estimate)
     EarningHistory,
     /// Historical earnings data
@@ -66,24 +66,12 @@ pub enum Module {
     EquityPerformance,
     /// Financial KPIs (PE, enterprise value, EPS, EBITA, etc.)
     FinancialData,
-    /// Aggregated maturity and duration information (funds/ETFs)
-    FundBondHoldings,
-    /// Bond rating information (funds/ETFs)
-    FundBondRatings,
-    /// Equity holdings information (funds/ETFs)
-    FundEquityHoldings,
-    /// Fund holdings information including top holdings
-    FundHoldingInfo,
     /// Top 10 fund owners
     FundOwnership,
     /// Historical return data for funds
     FundPerformance,
     /// Summary level information for funds
     FundProfile,
-    /// Sector weightings for funds
-    FundSectorWeightings,
-    /// Top 10 holdings for funds
-    FundTopHoldings,
     /// Upgrades/downgrades by companies
     GradingHistory,
     /// Trend data related to symbol's index (PE and PEG ratios)
@@ -112,20 +100,6 @@ pub enum Module {
     SummaryDetail,
     /// Company location and business summary
     SummaryProfile,
-    /// Historical balance sheets (annual)
-    BalanceSheetHistory,
-    /// Quarterly balance sheets
-    BalanceSheetHistoryQuarterly,
-    /// Historical cash flow statements (annual)
-    CashflowStatementHistory,
-    /// Quarterly cash flow statements
-    CashflowStatementHistoryQuarterly,
-    /// Historical income statements (annual)
-    IncomeStatementHistory,
-    /// Quarterly income statements
-    IncomeStatementHistoryQuarterly,
-    /// ESG (Environmental, Social, Governance) scores
-    EsgScores,
     /// Real-time price data
     Price,
     /// Sector trend data
@@ -140,21 +114,14 @@ impl Module {
         match self {
             Module::AssetProfile => "assetProfile",
             Module::CalendarEvents => "calendarEvents",
-            Module::CompanyOfficers => "companyOfficers",
             Module::EarningHistory => "earningsHistory",
             Module::Earnings => "earnings",
             Module::EarningsTrend => "earningsTrend",
             Module::EquityPerformance => "equityPerformance",
             Module::FinancialData => "financialData",
-            Module::FundBondHoldings => "fundBondHoldings",
-            Module::FundBondRatings => "fundBondRatings",
-            Module::FundEquityHoldings => "fundEquityHoldings",
-            Module::FundHoldingInfo => "fundHoldingInfo",
             Module::FundOwnership => "fundOwnership",
             Module::FundPerformance => "fundPerformance",
             Module::FundProfile => "fundProfile",
-            Module::FundSectorWeightings => "fundSectorWeightings",
-            Module::FundTopHoldings => "fundTopHoldings",
             Module::GradingHistory => "upgradeDowngradeHistory",
             Module::IndexTrend => "indexTrend",
             Module::IndustryTrend => "industryTrend",
@@ -169,39 +136,25 @@ impl Module {
             Module::SharePurchaseActivity => "netSharePurchaseActivity",
             Module::SummaryDetail => "summaryDetail",
             Module::SummaryProfile => "summaryProfile",
-            Module::BalanceSheetHistory => "balanceSheetHistory",
-            Module::BalanceSheetHistoryQuarterly => "balanceSheetHistoryQuarterly",
-            Module::CashflowStatementHistory => "cashflowStatementHistory",
-            Module::CashflowStatementHistoryQuarterly => "cashflowStatementHistoryQuarterly",
-            Module::IncomeStatementHistory => "incomeStatementHistory",
-            Module::IncomeStatementHistoryQuarterly => "incomeStatementHistoryQuarterly",
-            Module::EsgScores => "esgScores",
             Module::Price => "price",
             Module::SectorTrend => "sectorTrend",
             Module::TopHoldings => "topHoldings",
         }
     }
 
-    /// Returns all available modules
+    /// Returns every module the quote summary parser reads
     pub fn all() -> Vec<Module> {
         vec![
             Module::AssetProfile,
             Module::CalendarEvents,
-            Module::CompanyOfficers,
             Module::EarningHistory,
             Module::Earnings,
             Module::EarningsTrend,
             Module::EquityPerformance,
             Module::FinancialData,
-            Module::FundBondHoldings,
-            Module::FundBondRatings,
-            Module::FundEquityHoldings,
-            Module::FundHoldingInfo,
             Module::FundOwnership,
             Module::FundPerformance,
             Module::FundProfile,
-            Module::FundSectorWeightings,
-            Module::FundTopHoldings,
             Module::GradingHistory,
             Module::IndexTrend,
             Module::IndustryTrend,
@@ -216,13 +169,6 @@ impl Module {
             Module::SharePurchaseActivity,
             Module::SummaryDetail,
             Module::SummaryProfile,
-            Module::BalanceSheetHistory,
-            Module::BalanceSheetHistoryQuarterly,
-            Module::CashflowStatementHistory,
-            Module::CashflowStatementHistoryQuarterly,
-            Module::IncomeStatementHistory,
-            Module::IncomeStatementHistoryQuarterly,
-            Module::EsgScores,
             Module::Price,
             Module::SectorTrend,
             Module::TopHoldings,
@@ -241,9 +187,11 @@ mod tests {
     }
 
     #[test]
-    fn test_module_all() {
-        let all_modules = Module::all();
-        assert!(all_modules.len() > 30);
+    fn all_lists_each_parsed_module_once() {
+        let names: std::collections::BTreeSet<_> =
+            Module::all().iter().map(Module::as_str).collect();
+        assert_eq!(names.len(), 27);
+        assert_eq!(Module::all().len(), names.len());
     }
 }
 

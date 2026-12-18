@@ -1,8 +1,8 @@
 //! GraphQL types for strategy backtesting.
 //!
 //! These mirror `finance_query::backtesting` and are deserialized from the
-//! service layer's cached JSON, so field names must stay identical to the
-//! library's own snake_case serialization.
+//! service layer's cached JSON, so their serde names must match the
+//! library's serialization.
 
 use async_graphql::{ComplexObject, Result, SimpleObject};
 use serde::Deserialize;
@@ -16,6 +16,28 @@ pub const BACKTEST_DEFAULT_INTERVAL: GqlInterval = GqlInterval::OneDay;
 /// A month of bars says nothing about a strategy, so this is not the chart default.
 pub const BACKTEST_DEFAULT_RANGE: GqlTimeRange = GqlTimeRange::OneYear;
 
+/// What a strategy signal asks the engine to do.
+#[derive(async_graphql::Enum, Deserialize, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(rename_items = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum GqlSignalDirection {
+    Long,
+    Short,
+    Exit,
+    Hold,
+    ScaleIn,
+    ScaleOut,
+}
+
+/// Direction of a position.
+#[derive(async_graphql::Enum, Deserialize, Copy, Clone, Eq, PartialEq, Debug)]
+#[graphql(rename_items = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum GqlPositionSide {
+    Long,
+    Short,
+}
+
 /// The signal that opened or closed a trade.
 ///
 /// Carries the direction, conviction and context a trade log needs; the
@@ -23,10 +45,9 @@ pub const BACKTEST_DEFAULT_RANGE: GqlTimeRange = GqlTimeRange::OneYear;
 /// (order type, bracket overrides, expiry) are inputs, not results.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlTradeSignal {
-    /// `SignalDirection` is `#[non_exhaustive]`, so a new library variant
-    /// must not fail deserialization here.
-    pub direction: String,
+    pub direction: GqlSignalDirection,
     pub strength: f64,
     pub timestamp: i64,
     pub price: f64,
@@ -38,6 +59,7 @@ pub struct GqlTradeSignal {
 /// Portfolio value at one bar.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlEquityPoint {
     pub timestamp: i64,
     pub equity: f64,
@@ -47,8 +69,9 @@ pub struct GqlEquityPoint {
 /// One completed round trip.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlTrade {
-    pub side: String,
+    pub side: GqlPositionSide,
     pub entry_timestamp: i64,
     pub exit_timestamp: i64,
     pub entry_price: f64,
@@ -72,51 +95,53 @@ pub struct GqlTrade {
 /// Performance summary over the whole run.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlBacktestMetrics {
     pub total_return: f64,
-    pub annualized_return: f64,
-    pub sharpe_ratio: f64,
-    pub sortino_ratio: f64,
+    pub annualized_return: Option<f64>,
+    pub sharpe_ratio: Option<f64>,
+    pub sortino_ratio: Option<f64>,
     pub max_drawdown: f64,
-    pub max_drawdown_duration: i64,
-    pub win_rate: f64,
-    pub profit_factor: f64,
-    pub avg_trade_return: f64,
-    pub avg_win_return: f64,
-    pub avg_loss_return: f64,
-    pub avg_trade_duration: f64,
+    pub max_drawdown_bars: u32,
+    pub win_rate: Option<f64>,
+    pub profit_factor: Option<f64>,
+    pub avg_trade_return: Option<f64>,
+    pub avg_win_return: Option<f64>,
+    pub avg_loss_return: Option<f64>,
+    pub avg_trade_duration_secs: Option<f64>,
     pub total_trades: u32,
     pub winning_trades: u32,
     pub losing_trades: u32,
-    pub largest_win: f64,
-    pub largest_loss: f64,
+    pub largest_win: Option<f64>,
+    pub largest_loss: Option<f64>,
     pub max_consecutive_wins: u32,
     pub max_consecutive_losses: u32,
-    pub calmar_ratio: f64,
+    pub calmar_ratio: Option<f64>,
     pub total_commission: f64,
     pub total_financing_cost: f64,
     pub long_trades: u32,
     pub short_trades: u32,
     pub total_signals: u32,
     pub executed_signals: u32,
-    pub avg_win_duration: f64,
-    pub avg_loss_duration: f64,
+    pub avg_win_duration_secs: Option<f64>,
+    pub avg_loss_duration_secs: Option<f64>,
     pub time_in_market: f64,
-    pub max_idle_period: i64,
+    pub max_idle_secs: i64,
     pub total_dividend_income: f64,
-    pub kelly_criterion: f64,
-    pub sqn: f64,
-    pub expectancy: f64,
-    pub omega_ratio: f64,
-    pub tail_ratio: f64,
-    pub recovery_factor: f64,
+    pub kelly_criterion: Option<f64>,
+    pub sqn: Option<f64>,
+    pub expectancy: Option<f64>,
+    pub omega_ratio: Option<f64>,
+    pub tail_ratio: Option<f64>,
+    pub recovery_factor: Option<f64>,
     pub ulcer_index: f64,
-    pub serenity_ratio: f64,
+    pub serenity_ratio: Option<f64>,
 }
 
 /// A completed backtest.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase", complex)]
+#[serde(rename_all = "camelCase")]
 pub struct GqlBacktestResult {
     pub symbol: String,
     pub strategy_name: String,
@@ -165,6 +190,19 @@ pub enum GqlStrategy {
 }
 
 impl GqlStrategy {
+    pub fn from_id(id: &str) -> Option<Self> {
+        [
+            Self::SmaCrossover,
+            Self::RsiReversal,
+            Self::MacdSignal,
+            Self::BollingerMeanReversion,
+            Self::SupertrendFollow,
+            Self::DonchianBreakout,
+        ]
+        .into_iter()
+        .find(|strategy| strategy.as_str() == id)
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::SmaCrossover => "sma_crossover",
@@ -177,11 +215,11 @@ impl GqlStrategy {
     }
 }
 
-/// Strategy and execution knobs. Every field falls back to the library default.
+/// Knobs of a prebuilt strategy. Each falls back to the strategy's own default.
 #[derive(async_graphql::InputObject, serde::Serialize, Deserialize, Default, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(rename_all = "camelCase", default)]
-pub struct GqlBacktestParams {
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct GqlStrategyParams {
     pub fast_period: Option<u32>,
     pub slow_period: Option<u32>,
     pub period: Option<u32>,
@@ -191,6 +229,23 @@ pub struct GqlBacktestParams {
     pub oversold: Option<f64>,
     pub overbought: Option<f64>,
     pub exit_at_middle: Option<bool>,
+}
+
+/// A prebuilt strategy and its knobs.
+#[derive(async_graphql::InputObject, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+pub struct GqlStrategyChoice {
+    pub id: GqlStrategy,
+    #[graphql(default)]
+    pub params: GqlStrategyParams,
+}
+
+/// Execution settings shared by every strategy. Each falls back to the
+/// library default.
+#[derive(async_graphql::InputObject, serde::Serialize, Deserialize, Default, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
+pub struct GqlBacktestConfig {
     pub initial_capital: Option<f64>,
     pub commission_rate: Option<f64>,
     pub slippage_rate: Option<f64>,
@@ -202,4 +257,31 @@ pub struct GqlBacktestParams {
     pub maintenance_margin_rate: Option<f64>,
     pub short_borrow_rate: Option<f64>,
     pub margin_interest_rate: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_graphql::{InputType, Name, Value};
+
+    #[test]
+    fn enum_values_use_the_library_snake_case_names() {
+        assert_eq!(
+            GqlSignalDirection::ScaleIn.to_value(),
+            Value::Enum(Name::new("scale_in"))
+        );
+        assert_eq!(
+            GqlPositionSide::Long.to_value(),
+            Value::Enum(Name::new("long"))
+        );
+    }
+
+    #[test]
+    fn a_direction_the_server_does_not_know_is_an_error_naming_it() {
+        let signal = serde_json::json!({
+            "direction": "flip", "strength": 1.0, "timestamp": 0, "price": 1.0,
+        });
+        let err = serde_json::from_value::<GqlTradeSignal>(signal).unwrap_err();
+        assert!(err.to_string().contains("flip"), "{err}");
+    }
 }

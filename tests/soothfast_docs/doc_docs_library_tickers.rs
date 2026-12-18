@@ -2,17 +2,17 @@
 // source: docs/library/tickers.md
 #![allow(unused)]
 
-// line 122: compile-only (no_run)
-#[cfg(feature = "polygon")]
+// line 127: compile-only (no_run)
+#[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_122() {
+fn doc_block_line_127() {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
             .await?;
@@ -21,10 +21,10 @@ fn doc_block_line_122() {
     }
 }
 
-// line 932: compile-only (no_run)
+// line 946: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_932() {
+fn doc_block_line_946() {
         use finance_query::{Interval, Tickers, TimeRange};
 
         #[tokio::main]
@@ -46,7 +46,7 @@ fn doc_block_line_932() {
                 println!("{}: ${:.2}", symbol, price);
             }
 
-            // Second operation - uses cached data (no network request)
+            // Second operation: charts are cached separately from quotes, so this fetches
             let charts_response = tickers.charts(Interval::OneDay, TimeRange::OneMonth).await?;
             Ok(())
         }

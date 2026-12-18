@@ -1,16 +1,17 @@
-//! Insider transactions (`INSIDER_TRANSACTIONS`) — a second route for the
+//! Insider transactions (`INSIDER_TRANSACTIONS`): a second route for the
 //! ownership surface alongside EDGAR's Form 3/4/5 parsing.
 //!
 //! Alpha Vantage's fields are coarser than a primary-source filing line item
 //! (no accession number, form type, or derivative/non-derivative split), but
 //! it populates the same canonical [`InsiderTrade`] model so callers can
-//! route [`Capability::FILINGS`](crate::providers::Capability::FILINGS)
+//! route [`Capability::FILINGS`](finance_query_base::providers::Capability::FILINGS)
 //! through Alpha Vantage as a fallback when EDGAR is unavailable or slow.
 
 use crate::adapters::alphavantage::models::InsiderTransactionDTO;
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::filings::InsiderTrade;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::filings::InsiderTrade;
+use finance_query_base::support::common::dates::parse_date;
 
 use super::super::build_client;
 
@@ -22,17 +23,19 @@ pub async fn insider_transactions(symbol: &str) -> Result<Vec<InsiderTransaction
         .await?;
 
     let data = json.get("data").and_then(|v| v.as_array()).ok_or_else(|| {
-        FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Missing data array in insider transactions response".to_string(),
-        }
+        FinanceError::response_structure(
+            "data",
+            "Missing data array in insider transactions response",
+        )
     })?;
 
     data.iter()
         .map(|v| {
-            serde_json::from_value(v.clone()).map_err(|e| FinanceError::ResponseStructure {
-                field: "data[]".to_string(),
-                context: format!("Failed to parse insider transaction record: {e}"),
+            serde_json::from_value(v.clone()).map_err(|e| {
+                FinanceError::response_structure(
+                    "data[]",
+                    format!("Failed to parse insider transaction record: {e}"),
+                )
             })
         })
         .collect()
@@ -49,8 +52,8 @@ fn to_insider_trade(dto: InsiderTransactionDTO) -> InsiderTrade {
         insider_name: dto.executive,
         officer_title: dto.executive_title,
         security_title: dto.security_type,
-        transaction_date: dto.transaction_date,
-        acquired_disposed: dto.acquisition_or_disposal,
+        transaction_date: dto.transaction_date.as_deref().and_then(parse_date),
+        acquired_disposed: dto.acquisition_or_disposal.and_then(|a| a.parse().ok()),
         shares: dto.shares,
         price_per_share: dto.share_price,
         ..Default::default()
@@ -58,7 +61,7 @@ fn to_insider_trade(dto: InsiderTransactionDTO) -> InsiderTrade {
 }
 
 /// Fetch canonical insider transactions for a symbol, newest filing first as
-/// reported by Alpha Vantage. `limit` truncates the result — Alpha Vantage's
+/// reported by Alpha Vantage. `limit` truncates the result. Alpha Vantage's
 /// endpoint takes no page size, so this is applied client-side.
 pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<Vec<InsiderTrade>> {
     let records = insider_transactions(symbol).await?;
@@ -72,6 +75,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::models::filings::AcquiredDisposed;
 
     fn transaction_dto() -> InsiderTransactionDTO {
         serde_json::from_value(serde_json::json!({
@@ -94,7 +98,7 @@ mod tests {
         assert_eq!(out.insider_name.as_deref(), Some("ROBINSON, ANNE"));
         assert_eq!(out.officer_title.as_deref(), Some("Senior Vice President"));
         assert_eq!(out.security_title.as_deref(), Some("Common Stock"));
-        assert_eq!(out.acquired_disposed.as_deref(), Some("D"));
+        assert_eq!(out.acquired_disposed, Some(AcquiredDisposed::Disposed));
         assert_eq!(out.shares, Some(781.0));
         assert!((out.price_per_share.unwrap() - 286.725).abs() < 0.001);
         // Unavailable-from-AV fields stay at their defaults.

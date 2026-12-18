@@ -4,7 +4,7 @@
 //! default), so these exercise the symbol mapping per asset class against the
 //! live Yahoo chart endpoint.
 //!
-//!   cargo test --test it domain_charts --features fmp,polygon,crypto -- --ignored
+//!   cargo test --test it domain_charts --features fmp,massive,coingecko -- --ignored
 
 #![cfg(feature = "fmp")]
 
@@ -56,7 +56,7 @@ async fn crypto_chart_builds_ticker_pair_symbol() {
     assert!(!chart.candles.is_empty(), "expected BTC-USD candles");
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[tokio::test]
 #[ignore = "requires network access"]
 async fn futures_chart_passes_symbol_through() {

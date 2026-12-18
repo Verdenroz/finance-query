@@ -1,7 +1,6 @@
 //! GraphQL types for symbol/news search and type-filtered lookup.
 
 use crate::graphql::pagination::{self, Page};
-use crate::graphql::types::scalars::EpochMillis;
 use async_graphql::{ComplexObject, Json, Result, SimpleObject};
 use serde::Deserialize;
 
@@ -15,17 +14,13 @@ pub struct GqlSearchQuote {
     pub long_name: Option<String>,
     pub quote_type: Option<String>,
     pub exchange: Option<String>,
-    pub exch_disp: Option<String>,
-    pub type_disp: Option<String>,
+    pub exchange_display: Option<String>,
+    pub type_display: Option<String>,
     pub industry: Option<String>,
-    pub industry_disp: Option<String>,
+    pub industry_display: Option<String>,
     pub sector: Option<String>,
-    pub sector_disp: Option<String>,
-    #[serde(rename = "isYahooFinance")]
-    pub is_yahoo_finance: Option<bool>,
-    pub disp_sec_ind_flag: Option<bool>,
+    pub sector_display: Option<String>,
     pub logo_url: Option<String>,
-    pub score: Option<f64>,
 }
 
 /// A news article result from `search`.
@@ -41,7 +36,7 @@ pub struct GqlSearchNews {
     #[graphql(name = "type")]
     #[serde(rename = "type")]
     pub news_type: Option<String>,
-    /// Opaque nested thumbnail object (resolutions/urls) — not curated further.
+    /// Opaque nested thumbnail object (resolutions/urls), not curated further.
     pub thumbnail: Option<Json<serde_json::Value>>,
     pub related_tickers: Option<Vec<String>>,
 }
@@ -53,7 +48,7 @@ pub struct GqlSearchNews {
 pub struct GqlResearchReport {
     pub report_headline: Option<String>,
     pub author: Option<String>,
-    pub report_date: Option<EpochMillis>,
+    pub report_date: Option<i64>,
     pub id: Option<String>,
     pub provider: Option<String>,
 }
@@ -95,8 +90,8 @@ pub struct GqlLookupQuote {
     pub long_name: Option<String>,
     pub quote_type: Option<String>,
     pub exchange: Option<String>,
-    pub exch_disp: Option<String>,
-    pub type_disp: Option<String>,
+    pub exchange_display: Option<String>,
+    pub type_display: Option<String>,
     pub industry: Option<String>,
     pub sector: Option<String>,
     pub regular_market_price: Option<f64>,
@@ -120,6 +115,7 @@ pub struct GqlLookupResults {
 /// Reference detail for one symbol, provider-routed (Capability::DISCOVERY).
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlSymbolDetails {
     pub symbol: String,
     pub name: Option<String>,
@@ -137,6 +133,6 @@ pub struct GqlSymbolDetails {
     pub composite_figi: Option<String>,
     pub share_class_figi: Option<String>,
     pub active: Option<bool>,
-    pub delisted_utc: Option<String>,
+    pub delisted_at: Option<i64>,
     pub provider_id: Option<String>,
 }

@@ -3,140 +3,46 @@ use finance_query_types::indicators::Indicator;
 
 use super::IndicatorRef;
 
-/// Bull Power reference.
-#[derive(Debug, Clone)]
-pub struct BullPowerRef {
-    pub period: usize,
-    key: String,
+/// Elder Ray configuration for building Bull Power and Bear Power references.
+#[derive(Debug, Clone, Copy)]
+pub struct ElderRayConfig {
+    period: usize,
 }
 
-/// Create a Bull Power reference.
+impl ElderRayConfig {
+    /// Get the Bull Power reference.
+    pub fn bull_power(&self) -> ElderBullPowerRef {
+        ElderBullPowerRef::new(self.period)
+    }
+
+    /// Get the Bear Power reference.
+    pub fn bear_power(&self) -> ElderBearPowerRef {
+        ElderBearPowerRef::new(self.period)
+    }
+}
+
+/// Create an Elder Ray configuration.
+///
+/// # Example
+///
+/// ```ignore
+/// use finance_query::backtesting::refs::*;
+///
+/// let bulls_in_control = elder_ray(13).bull_power().above(0.0);
+/// ```
 #[inline]
-pub fn bull_power(period: usize) -> BullPowerRef {
-    BullPowerRef {
-        period,
-        key: format!("bull_power_{period}"),
-    }
+pub fn elder_ray(period: usize) -> ElderRayConfig {
+    ElderRayConfig { period }
 }
 
-impl IndicatorRef for BullPowerRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::BullBearPower(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Elder Ray Bull Power reference.
+    ElderBullPowerRef(period: usize) = elder_ray[0];
 }
 
-/// Bear Power reference.
-#[derive(Debug, Clone)]
-pub struct BearPowerRef {
-    pub period: usize,
-    key: String,
-}
-
-/// Create a Bear Power reference.
-#[inline]
-pub fn bear_power(period: usize) -> BearPowerRef {
-    BearPowerRef {
-        period,
-        key: format!("bear_power_{period}"),
-    }
-}
-
-impl IndicatorRef for BearPowerRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::BullBearPower(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Elder Ray Bull Power reference.
-#[derive(Debug, Clone)]
-pub struct ElderBullPowerRef {
-    pub period: usize,
-    key: String,
-}
-
-/// Create an Elder Ray Bull Power reference.
-#[inline]
-pub fn elder_bull_power(period: usize) -> ElderBullPowerRef {
-    ElderBullPowerRef {
-        period,
-        key: format!("elder_bull_{period}"),
-    }
-}
-
-impl IndicatorRef for ElderBullPowerRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::ElderRay(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
-}
-
-/// Elder Ray Bear Power reference.
-#[derive(Debug, Clone)]
-pub struct ElderBearPowerRef {
-    pub period: usize,
-    key: String,
-}
-
-/// Create an Elder Ray Bear Power reference.
-#[inline]
-pub fn elder_bear_power(period: usize) -> ElderBearPowerRef {
-    ElderBearPowerRef {
-        period,
-        key: format!("elder_bear_{period}"),
-    }
-}
-
-impl IndicatorRef for ElderBearPowerRef {
-    fn key(&self) -> &str {
-        &self.key
-    }
-
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
-        vec![(self.key.clone(), Indicator::ElderRay(self.period))]
-    }
-
-    fn value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator(self.key())
-    }
-
-    fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
-        ctx.indicator_prev(self.key())
-    }
+indicator_ref! {
+    /// Elder Ray Bear Power reference.
+    ElderBearPowerRef(period: usize) = elder_ray[1];
 }
 
 #[cfg(test)]
@@ -145,9 +51,8 @@ mod tests {
 
     #[test]
     fn test_power_keys() {
-        assert_eq!(bull_power(13).key(), "bull_power_13");
-        assert_eq!(bear_power(13).key(), "bear_power_13");
-        assert_eq!(elder_bull_power(13).key(), "elder_bull_13");
-        assert_eq!(elder_bear_power(13).key(), "elder_bear_13");
+        let e = elder_ray(13);
+        assert_eq!(e.bull_power().key(), "elder_ray_bull_power_13");
+        assert_eq!(e.bear_power().key(), "elder_ray_bear_power_13");
     }
 }

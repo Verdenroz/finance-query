@@ -3,12 +3,13 @@
 //! Both are extracted from the company's own SEC filings (DEF 14A proxies and
 //! 10-K cover pages), so figures are annual and lag the filing date.
 
-use crate::init;
+use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::fmp::build_client;
-use crate::error::Result;
-use crate::models::corporate::governance::{EmployeeCount, ExecutiveCompensation};
+use finance_query_base::error::Result;
+use finance_query_base::models::corporate::governance::{EmployeeCount, ExecutiveCompensation};
 
 // ============================================================================
 // Response types
@@ -117,7 +118,7 @@ pub(crate) fn to_executive_compensation(
 ) -> ExecutiveCompensation {
     init!(ExecutiveCompensation {
         symbol: dto.symbol.or_else(|| Some(symbol.to_string())),
-        cik: dto.cik,
+        cik: dto.cik.and_then(|cik| cik.parse().ok()),
         company_name: dto.company_name,
         name_and_position: dto.name_and_position,
         year: dto.year,
@@ -128,7 +129,7 @@ pub(crate) fn to_executive_compensation(
         incentive_plan_compensation: dto.incentive_plan_compensation,
         other_compensation: dto.all_other_compensation,
         total: dto.total,
-        filing_date: dto.filing_date,
+        filing_date: dto.filing_date.as_deref().and_then(parse_date),
         url: dto.url,
     })
 }
@@ -136,12 +137,12 @@ pub(crate) fn to_executive_compensation(
 pub(crate) fn to_employee_count(dto: EmployeeCountDTO, symbol: &str) -> EmployeeCount {
     init!(EmployeeCount {
         symbol: dto.symbol.or_else(|| Some(symbol.to_string())),
-        cik: dto.cik,
+        cik: dto.cik.and_then(|cik| cik.parse().ok()),
         company_name: dto.company_name,
         employee_count: dto.employee_count,
-        period_of_report: dto.period_of_report,
+        period_of_report: dto.period_of_report.as_deref().and_then(parse_date),
         form_type: dto.form_type,
-        filing_date: dto.filing_date,
+        filing_date: dto.filing_date.as_deref().and_then(parse_date),
         source: dto.source,
     })
 }
@@ -166,13 +167,14 @@ pub async fn fetch_employee_count_response(symbol: &str) -> Result<Vec<EmployeeC
         .into_iter()
         .map(|d| to_employee_count(d, symbol))
         .collect();
-    out.sort_by(|a, b| b.period_of_report.cmp(&a.period_of_report));
+    out.sort_by_key(|e| std::cmp::Reverse(e.period_of_report));
     Ok(out)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     fn comp_dto(year: i32) -> ExecutiveCompensationDTO {
         serde_json::from_value(serde_json::json!({
@@ -198,7 +200,7 @@ mod tests {
     #[test]
     fn executive_compensation_maps_every_pay_component() {
         let out = to_executive_compensation(comp_dto(2023), "AAPL");
-        assert_eq!(out.cik.as_deref(), Some("0000320193"));
+        assert_eq!(out.cik, Some(320193));
         assert_eq!(out.company_name.as_deref(), Some("Apple Inc."));
         assert_eq!(
             out.name_and_position.as_deref(),
@@ -213,7 +215,7 @@ mod tests {
         // `allOtherCompensation` is exposed under the shorter public name.
         assert_eq!(out.other_compensation, Some(2_521_124.0));
         assert_eq!(out.total, Some(63_209_845.0));
-        assert_eq!(out.filing_date.as_deref(), Some("2024-01-11"));
+        assert_eq!(out.filing_date, NaiveDate::from_ymd_opt(2024, 1, 11));
         assert_eq!(out.url.as_deref(), Some("https://www.sec.gov/Archives/..."));
     }
 
@@ -233,7 +235,7 @@ mod tests {
 
         let out = to_employee_count(dto, "AAPL");
         assert_eq!(out.employee_count, Some(161_000));
-        assert_eq!(out.period_of_report.as_deref(), Some("2023-09-30"));
+        assert_eq!(out.period_of_report, NaiveDate::from_ymd_opt(2023, 9, 30));
         assert_eq!(out.form_type.as_deref(), Some("10-K"));
     }
 

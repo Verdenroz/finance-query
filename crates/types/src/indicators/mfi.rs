@@ -1,10 +1,14 @@
 //! Money Flow Index (MFI) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Calculate Money Flow Index (MFI).
 ///
 /// Volume-weighted RSI. Returns value between 0-100.
+///
+/// A bar whose typical price equals the previous bar's adds no flow. A window
+/// with no negative flow, including a window with no flow at all, reads 100.
+/// The first value is at index `period`.
 ///
 /// # Arguments
 ///
@@ -32,16 +36,10 @@ pub fn mfi(
     volumes: &[f64],
     period: usize,
 ) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len || volumes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period + 1 {
         return Err(IndicatorError::InsufficientData {
@@ -68,12 +66,16 @@ pub fn mfi(
 
     let mut positive_flow = 0.0;
     let mut negative_flow = 0.0;
+    let mut up_bars = 0usize;
+    let mut down_bars = 0usize;
 
     for (up, down, raw) in flows().take(period) {
         if up {
             positive_flow += raw;
+            up_bars += 1;
         } else if down {
             negative_flow += raw;
+            down_bars += 1;
         }
     }
     result[period] = Some(money_flow_index(positive_flow, negative_flow));
@@ -83,16 +85,29 @@ pub fn mfi(
         .zip(flows())
         .zip(flows().skip(period))
     {
+        // A sum emptied by subtraction keeps rounding residue that can flip its sign.
         if old_up {
-            positive_flow -= old_raw;
+            up_bars -= 1;
+            positive_flow = if up_bars == 0 {
+                0.0
+            } else {
+                positive_flow - old_raw
+            };
         } else if old_down {
-            negative_flow -= old_raw;
+            down_bars -= 1;
+            negative_flow = if down_bars == 0 {
+                0.0
+            } else {
+                negative_flow - old_raw
+            };
         }
 
         if up {
             positive_flow += raw;
+            up_bars += 1;
         } else if down {
             negative_flow += raw;
+            down_bars += 1;
         }
 
         *out = Some(money_flow_index(positive_flow, negative_flow));
@@ -125,5 +140,18 @@ mod tests {
         assert_eq!(result.len(), 5);
         assert!(result[2].is_none());
         assert!(result[3].is_some());
+    }
+
+    #[test]
+    fn flat_window_after_flows_reads_100() {
+        let prices = [11.0, 10.18, 9.72, 9.86, 10.0, 10.0, 10.0, 10.0];
+        let volumes = [
+            5508.0, 1790.0, 5597.0, 2666.0, 1845.0, 5679.0, 3439.0, 5084.0,
+        ];
+
+        let result = mfi(&prices, &prices, &prices, &volumes, 3).unwrap();
+
+        assert_eq!(result[7], Some(100.0));
+        assert!(result.iter().flatten().all(|v| (0.0..=100.0).contains(v)));
     }
 }

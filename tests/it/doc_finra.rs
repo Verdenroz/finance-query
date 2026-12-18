@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (per-facility consolidation, the 204 empty-series case,
 //! error mapping) is covered by the mock + unit tests in
-//! `src/adapters/finra/mod.rs`.
+//! `crates/finra/src/adapters/finra/mod.rs`.
 
 #![cfg(feature = "finra")]
 
@@ -31,7 +31,7 @@ async fn short_volume_series_is_daily_and_chronological() {
     let series = ticker.short_volume().await.unwrap();
 
     assert!(!series.is_empty());
-    let dates: Vec<_> = series.iter().filter_map(|d| d.date.clone()).collect();
+    let dates: Vec<_> = series.iter().filter_map(|d| d.date).collect();
     assert_eq!(dates.len(), series.len(), "every row must carry a date");
     assert!(
         dates.windows(2).all(|w| w[0] < w[1]),

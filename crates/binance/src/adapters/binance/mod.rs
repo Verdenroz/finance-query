@@ -1,14 +1,14 @@
-//! Binance public market data — keyless exchange-grade crypto.
+//! Binance public market data: keyless exchange-grade crypto.
 //!
-//! Requires the **`binance`** feature flag.
+//! Requires the `binance` feature flag.
 //!
 //! Talks to `data-api.binance.vision`, the market-data-only host: same public
 //! endpoints as `api.binance.com`, but no account or trading routes exist
 //! there, so there is no key to configure and none to leak.
 //!
 //! Serves two capabilities:
-//! - `CRYPTO` — rolling 24-hour quote per spot market.
-//! - `CHART` — arbitrary-interval OHLCV klines, which CoinGecko cannot give
+//! - `CRYPTO`: rolling 24-hour quote per spot market.
+//! - `CHART`: arbitrary-interval OHLCV klines, which CoinGecko cannot give
 //!   and the keyed providers charge for.
 //!
 //! # Regional availability
@@ -25,12 +25,12 @@ pub(crate) mod symbols;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::BinanceClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Binance meters by request weight (6000/minute per IP);
-/// the endpoints used here are weight 1–2, so this stays far inside the quota.
+/// the endpoints used here are weight 1 to 2, so this stays far inside the quota.
 const BINANCE_RATE_PER_SEC: f64 = 10.0;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -47,13 +47,13 @@ pub(crate) use crypto::fetch_crypto_quote_response;
 
 #[cfg(test)]
 mod tests {
-    use super::chart::{interval_code, to_candles};
+    use super::chart::{MAX_CANDLES, capped_start, collect_klines, interval_code, to_candles};
     use super::crypto::to_quote;
     use super::models::Kline;
     use super::*;
-    use crate::Interval;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::Interval;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> BinanceClient {
@@ -125,7 +125,10 @@ mod tests {
         assert_eq!(candles[0].close, 63570.0);
         // Crypto has no corporate actions, so adj_close mirrors close.
         assert_eq!(candles[0].adj_close, Some(63570.0));
-        assert_eq!(candles[0].provider_id, Some(crate::Provider::Binance));
+        assert_eq!(
+            candles[0].provider_id,
+            Some(finance_query_base::Provider::Binance)
+        );
     }
 
     #[tokio::test]
@@ -151,10 +154,10 @@ mod tests {
 
         assert_eq!(quote.id, "bitcoin");
         assert_eq!(quote.symbol, "BTC");
-        assert_eq!(quote.name, "Bitcoin");
+        assert_eq!(quote.name.as_deref(), Some("Bitcoin"));
         assert_eq!(quote.price, Some(63317.6));
-        assert_eq!(quote.change_24h, Some(487.6));
-        assert_eq!(quote.change_percent_24h, Some(0.776));
+        assert_eq!(quote.change, Some(487.6));
+        assert_eq!(quote.change_percent, Some(0.776));
         assert_eq!(quote.high_24h, Some(63796.33));
         assert_eq!(quote.low_24h, Some(62830.0));
         // Quote-asset volume, the figure comparable to other providers.
@@ -162,6 +165,52 @@ mod tests {
         // An exchange knows flow, not supply.
         assert_eq!(quote.market_cap, None);
         assert_eq!(quote.circulating_supply, None);
+    }
+
+    #[tokio::test]
+    async fn a_hyphenated_coin_id_quotes_its_market() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/ticker/24hr")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "symbol".into(),
+                "AVAXUSDT".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../tests/fixtures/binance/ticker_avaxusdt.json"
+            ))
+            .create_async()
+            .await;
+
+        let market = symbols::pair("avalanche-2", "usd").unwrap();
+        let raw = test_client(&server.url())
+            .ticker_24hr(&market)
+            .await
+            .unwrap();
+        let quote = to_quote("avalanche-2", raw);
+        assert_eq!(quote.symbol, "AVAX");
+        assert_eq!(quote.name.as_deref(), Some("Avalanche"));
+        assert_eq!(quote.price, Some(5.509));
+    }
+
+    #[tokio::test]
+    async fn an_unmappable_coin_id_is_not_supported() {
+        let err = fetch_crypto_quote_response("usd-coin", "usd")
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+    }
+
+    #[test]
+    fn an_unrecognised_coin_has_no_name() {
+        let mut ticker: super::models::Ticker24hr =
+            serde_json::from_str(&ticker_payload()).unwrap();
+        ticker.symbol = "WIFUSDT".to_string();
+        let quote = to_quote("wif", ticker);
+        assert_eq!(quote.symbol, "WIF");
+        assert_eq!(quote.name, None);
     }
 
     #[tokio::test]
@@ -203,13 +252,13 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Api(msg) => {
+            FinanceError::Provider { context: msg, .. } => {
                 assert!(
                     msg.contains("Kraken"),
                     "the error should name a way out: {msg}"
                 );
             }
-            other => panic!("expected Api, got {other:?}"),
+            other => panic!("expected Provider, got {other:?}"),
         }
     }
 
@@ -229,6 +278,50 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, FinanceError::RateLimited { .. }), "{err:?}");
+    }
+
+    #[test]
+    fn a_window_within_the_cap_keeps_its_start() {
+        let day = 86_400_000;
+        assert_eq!(capped_start(0, 30 * day, day), 0);
+    }
+
+    #[test]
+    fn a_window_past_the_cap_starts_at_the_newest_bars() {
+        let day = 86_400_000;
+        let end = 1_785_715_199_999;
+        let from = capped_start(0, end, day);
+        assert_eq!(from, end - MAX_CANDLES * day + 1);
+        // Bars open on day boundaries, so exactly MAX_CANDLES of them fit.
+        let first_open = (from + day - 1) / day * day;
+        assert_eq!((end - first_open) / day + 1, MAX_CANDLES);
+    }
+
+    #[tokio::test]
+    async fn paging_past_the_cap_requests_the_newest_window() {
+        let day = 86_400_000;
+        let end = 1_700_000_000_000;
+        let from = capped_start(0, end, day);
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/klines")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("startTime".into(), from.to_string()),
+                mockito::Matcher::UrlEncoded("endTime".into(), end.to_string()),
+            ]))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../tests/fixtures/binance/klines_btcusdt_1d.json"
+            ))
+            .create_async()
+            .await;
+
+        let klines = collect_klines(&test_client(&server.url()), "BTCUSDT", "1d", day, from, end)
+            .await
+            .unwrap();
+        let opens: Vec<i64> = klines.iter().map(|k| k.open_time).collect();
+        assert_eq!(opens, [1699747200000, 1699833600000, 1699920000000]);
     }
 
     #[tokio::test]

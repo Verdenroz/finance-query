@@ -1,8 +1,8 @@
-#![cfg(all(feature = "polygon", feature = "fmp"))]
+#![cfg(all(feature = "massive", feature = "fmp"))]
 
 use finance_query::{
-    Capability, FinanceError, Interval, PageCursor, PriceAdjustment, Provider, Providers,
-    StockBarsRequest, StockListingRequest,
+    Capability, FinanceError, Interval, ListingStatus, PageCursor, PriceAdjustment, Provider,
+    Providers, StockBarsRequest, StockListingRequest,
 };
 use mockito::{Matcher, Server};
 use serde_json::json;
@@ -57,10 +57,9 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
         .with_body(r#"{"status":"OK","results":[]}"#)
         .create_async()
         .await;
-    let request = StockListingRequest::new("2020-01-02", false)
-        .unwrap()
+    let request = StockListingRequest::new(crate::day("2020-01-02"), ListingStatus::Delisted)
         .with_stock_type("CS");
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let page = client
         .discovery()
         .stock_listings_page(&request, None)
@@ -73,7 +72,7 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
     assert!(!saved.contains("do-not-persist"));
     drop(client);
     let cursor: PageCursor = serde_json::from_str(&saved).unwrap();
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let page = client
         .discovery()
         .stock_listings_page(&request, Some(&cursor))
@@ -81,8 +80,7 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
         .unwrap();
     assert!(page.items.is_empty());
     assert!(page.next.is_none());
-    let changed = StockListingRequest::new("2020-01-03", false)
-        .unwrap()
+    let changed = StockListingRequest::new(crate::day("2020-01-03"), ListingStatus::Delisted)
         .with_stock_type("CS");
     assert!(
         client
@@ -117,9 +115,8 @@ async fn stock_ingestion_listings_keep_rows_whose_current_status_differs() {
         .with_body(body.to_string())
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
-    let request = StockListingRequest::new("2020-01-02", true)
-        .unwrap()
+    let client = providers(&server, Provider::Massive).await;
+    let request = StockListingRequest::new(crate::day("2020-01-02"), ListingStatus::Active)
         .with_stock_type("CS");
     let page = client
         .discovery()
@@ -129,10 +126,7 @@ async fn stock_ingestion_listings_keep_rows_whose_current_status_differs() {
     assert_eq!(page.items.len(), 2);
     assert_eq!(page.items[1].active, Some(false));
     assert_eq!(page.items[1].stock_type.as_deref(), Some("ADRC"));
-    assert_eq!(
-        page.items[1].delisted_utc.as_deref(),
-        Some("2022-11-08T00:00:00Z")
-    );
+    assert_eq!(page.items[1].delisted_at, Some(1_667_865_600));
     fixture.assert_async().await;
 }
 
@@ -140,7 +134,7 @@ async fn stock_ingestion_listings_keep_rows_whose_current_status_differs() {
 async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() {
     let mut server = Server::new_async().await;
     let path = "/v2/aggs/ticker/AAPL/range/1/minute/2020-01-02/2020-01-02";
-    // Polygon's next_url moves `from` to the next bar's timestamp and keeps `to`.
+    // Massive's next_url moves `from` to the next bar's timestamp and keeps `to`.
     let next_path = "/v2/aggs/ticker/AAPL/range/1/minute/1577973720123/2020-01-02";
     let first_body = json!({
         "status": "OK",
@@ -182,11 +176,11 @@ async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() 
         .expect(1)
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let request = StockBarsRequest::new(
         "AAPL",
-        "2020-01-02",
-        "2020-01-02",
+        crate::day("2020-01-02"),
+        crate::day("2020-01-02"),
         Interval::OneMinute,
         PriceAdjustment::Unadjusted,
     )
@@ -196,13 +190,13 @@ async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() 
         .stock_bars_page(&request, None)
         .await
         .unwrap();
-    assert_eq!(page.items[0].timestamp_ms, 1577973600123);
+    assert_eq!(page.items[0].timestamp, 1577973600);
     assert_eq!(page.items[0].volume, 123.75);
     assert_eq!(page.items[0].transactions, None);
     assert_eq!(page.items.len(), 2);
     assert_eq!(page.items[1].transactions, Some(17));
     assert_eq!(page.items[1].vwap, Some(2.125));
-    assert_eq!(page.provider_id, Provider::Polygon);
+    assert_eq!(page.provider_id, Provider::Massive);
     let cursor = page.next.unwrap();
     let saved = serde_json::to_string(&cursor).unwrap();
     let restored: PageCursor = serde_json::from_str(&saved).unwrap();
@@ -211,7 +205,7 @@ async fn stock_ingestion_bars_preserve_values_and_reject_unsafe_continuations() 
         .stock_bars_page(&request, Some(&restored))
         .await
         .unwrap();
-    assert_eq!(last.items[0].timestamp_ms, 1577973720123);
+    assert_eq!(last.items[0].timestamp, 1577973720);
     assert!(last.next.is_none());
 
     let aggs = |from: &str, to: &str| format!("/v2/aggs/ticker/AAPL/range/1/minute/{from}/{to}");
@@ -289,10 +283,10 @@ async fn stock_ingestion_details_and_types_use_real_public_routes() {
         )
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let row = client
         .discovery()
-        .details_at("BRK.B", "2020-01-02")
+        .details_at("BRK.B", crate::day("2020-01-02"))
         .await
         .unwrap();
     assert_eq!(row.share_class_figi.as_deref(), Some("F2"));
@@ -337,7 +331,7 @@ async fn stock_ingestion_fmp_profile_preserves_identity_and_rejects_mismatches()
         .await
         .unwrap();
     assert_eq!(row.cik.as_deref(), Some("00042"));
-    assert_eq!(row.ipo_date.as_deref(), Some("1996-05-09"));
+    assert_eq!(row.ipo_date, Some(crate::day("1996-05-09")));
     assert_eq!(row.market_capitalization, Some(123.5));
     assert!(
         client
@@ -400,8 +394,8 @@ async fn stock_ingestion_counted_empty_listings_are_an_empty_page() {
             .with_body(body)
             .create_async()
             .await;
-        let client = providers(&server, Provider::Polygon).await;
-        let request = StockListingRequest::new("2020-01-02", false).unwrap();
+        let client = providers(&server, Provider::Massive).await;
+        let request = StockListingRequest::new(crate::day("2020-01-02"), ListingStatus::Delisted);
         let page = client.discovery().stock_listings_page(&request, None).await;
         if empty {
             let page = page.unwrap();
@@ -426,11 +420,11 @@ async fn stock_ingestion_empty_and_retry_responses_remain_distinct() {
             .with_body(body)
             .create_async()
             .await;
-        let client = providers(&server, Provider::Polygon).await;
+        let client = providers(&server, Provider::Massive).await;
         let request = StockBarsRequest::new(
             "AAPL",
-            "2020-01-02",
-            "2020-01-02",
+            crate::day("2020-01-02"),
+            crate::day("2020-01-02"),
             Interval::OneDay,
             PriceAdjustment::Unadjusted,
         )
@@ -451,10 +445,10 @@ async fn stock_ingestion_empty_and_retry_responses_remain_distinct() {
         .with_header("retry-after", "7")
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     assert!(matches!(
         client.discovery().stock_types("us").await,
-        Err(FinanceError::RateLimited { retry_after: Some(d) }) if d == std::time::Duration::from_secs(7)
+        Err(FinanceError::RateLimited { retry_after: Some(d), .. }) if d == std::time::Duration::from_secs(7)
     ));
     fixture.assert_async().await;
 }
@@ -471,11 +465,11 @@ async fn stock_ingestion_final_empty_page_and_optional_profile_fields() {
         .with_body(r#"{"status":"OK","ticker":"NEW","resultsCount":0}"#)
         .create_async()
         .await;
-    let client = providers(&server, Provider::Polygon).await;
+    let client = providers(&server, Provider::Massive).await;
     let request = StockBarsRequest::new(
         "NEW",
-        "2020-01-01",
-        "2020-01-02",
+        crate::day("2020-01-01"),
+        crate::day("2020-01-02"),
         Interval::OneDay,
         PriceAdjustment::Unadjusted,
     )
@@ -517,10 +511,10 @@ async fn stock_ingestion_failures_never_become_empty_history() {
             .with_status(status)
             .create_async()
             .await;
-        let client = providers(&server, Provider::Polygon).await;
+        let client = providers(&server, Provider::Massive).await;
         let error = client
             .discovery()
-            .details_at("AAPL", "2020-01-01")
+            .details_at("AAPL", crate::day("2020-01-01"))
             .await
             .unwrap_err();
         assert!(!format!("{error:?}").contains("fixture-"));
@@ -614,21 +608,20 @@ fn stock_ingestion_compatibility_with_older_serialized_models() {
         serde_json::from_value(json!({"symbol":"AAPL"})).unwrap();
     let value = serde_json::to_value(profile).unwrap();
     assert!(value.get("cik").is_none());
-    assert!(value.get("ipo_date").is_none());
+    assert!(value.get("ipoDate").is_none());
     let details: finance_query::SymbolDetails =
         serde_json::from_value(json!({"symbol":"AAPL"})).unwrap();
     assert!(
         serde_json::to_value(details)
             .unwrap()
-            .get("composite_figi")
+            .get("compositeFigi")
             .is_none()
     );
-    assert!(StockListingRequest::new("2020-02-30", true).is_err());
     assert!(
         StockBarsRequest::new(
             "AAPL",
-            "2020-01-02",
-            "2020-01-01",
+            crate::day("2020-01-02"),
+            crate::day("2020-01-01"),
             Interval::OneDay,
             PriceAdjustment::Unadjusted
         )
@@ -647,7 +640,7 @@ fn stock_ingestion_connection_cache_survives_runtime_replacement() {
         .create();
     let first = tokio::runtime::Runtime::new().unwrap();
     let client = first.block_on(async {
-        let client = providers(&server, Provider::Polygon).await;
+        let client = providers(&server, Provider::Massive).await;
         assert_eq!(
             client.discovery().stock_types("us").await.unwrap()[0].code,
             "CS"
@@ -728,13 +721,13 @@ async fn stock_ingestion_continuation_never_falls_back_even_with_parallel_routes
         .await;
     let request = StockBarsRequest::new(
         "NEW",
-        "2020-01-01",
-        "2020-01-02",
+        crate::day("2020-01-01"),
+        crate::day("2020-01-02"),
         Interval::OneDay,
         PriceAdjustment::Unadjusted,
     )
     .unwrap();
-    let cursor = providers(&server, Provider::Polygon)
+    let cursor = providers(&server, Provider::Massive)
         .await
         .market()
         .stock_bars_page(&request, None)
@@ -744,13 +737,13 @@ async fn stock_ingestion_continuation_never_falls_back_even_with_parallel_routes
         .unwrap();
     let calls = Arc::new(AtomicUsize::new(0));
     let client = Providers::builder()
-        .providers([Provider::Polygon])
-        .api_key(Provider::Polygon, "fixture-continuation")
-        .endpoint(Provider::Polygon, server.url())
+        .providers([Provider::Massive])
+        .api_key(Provider::Massive, "fixture-continuation")
+        .endpoint(Provider::Massive, server.url())
         .with_adapter(Arc::new(Fallback(Arc::clone(&calls))))
         .route_with(
             Capability::CHART,
-            [Provider::Polygon, Provider::custom("stock-page-fallback")],
+            [Provider::Massive, Provider::custom("stock-page-fallback")],
             finance_query::Fetch::Parallel,
         )
         .build()
@@ -782,8 +775,8 @@ async fn stock_ingestion_builder_rejects_options_a_provider_would_ignore() {
     let unconfigured = Providers::builder()
         .providers([Provider::Fmp])
         .api_key(Provider::Fmp, "fixture")
-        .api_key(Provider::Polygon, "fixture")
-        .endpoint(Provider::Polygon, "https://example.test")
+        .api_key(Provider::Massive, "fixture")
+        .endpoint(Provider::Massive, "https://example.test")
         .build()
         .await;
     let keyless = Providers::builder()
@@ -793,6 +786,7 @@ async fn stock_ingestion_builder_rejects_options_a_provider_would_ignore() {
         .await;
     let ignored = Providers::builder()
         .providers([Provider::Fmp])
+        .api_key(Provider::Fmp, "fixture")
         .with_adapter(std::sync::Arc::new(Plain))
         .api_key(Provider::custom("plain-endpoint"), "fixture")
         .endpoint(Provider::custom("plain-endpoint"), "https://example.test")

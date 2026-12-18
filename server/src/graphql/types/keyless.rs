@@ -7,19 +7,17 @@ use serde::Deserialize;
 
 use crate::graphql::pagination::{self, Page};
 
-/// Mirrors `finance_query::cftc::CommitmentsOfTraders`.
-// The library model is plain snake_case, so a `#[serde(rename_all)]` here would
-// match nothing and `#[serde(default)]` would zero it — see tests/gql_wire_shape.rs.
+/// Mirrors `finance_query::CommitmentsOfTraders`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase", complex)]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlCommitmentsOfTraders {
     /// The symbol the series was requested with (`"GC=F"`, or a raw CFTC code).
     pub symbol: String,
     /// CFTC's own market and exchange name.
-    pub market_and_exchange_name: String,
+    pub market_and_exchange_name: Option<String>,
     /// CFTC contract market code identifying this market.
-    pub cftc_contract_market_code: String,
+    pub cftc_contract_market_code: Option<String>,
     /// Weekly observations, oldest first. Paginated via the resolver below.
     #[graphql(skip)]
     pub observations: Vec<GqlCotObservation>,
@@ -38,14 +36,12 @@ impl GqlCommitmentsOfTraders {
     }
 }
 
-/// Mirrors `finance_query::cftc::CotObservation` — one weekly report row,
-/// broken down by trader category.
-// Same no-serde-rename rule as `GqlCommitmentsOfTraders` above.
+/// Mirrors `finance_query::CotObservation`: one weekly report row by trader category.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlCotObservation {
-    /// Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
+    /// Report date (`YYYY-MM-DD`), the Tuesday the report is as of.
     pub report_date: String,
     pub open_interest: Option<f64>,
     pub producer_merchant_long: Option<f64>,

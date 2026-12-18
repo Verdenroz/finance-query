@@ -10,7 +10,38 @@ use super::error::{BacktestError, Result};
 
 pub use builder::BacktestConfigBuilder;
 pub use costs::CommissionFn;
-pub use sizing::{PositionSizing, SizingContext};
+pub use sizing::PositionSizing;
+pub(crate) use sizing::SizingContext;
+
+pub(crate) const STOP_RATE_RANGE: &str = "must be greater than 0 and at most 1";
+pub(crate) const PROFIT_RATE_RANGE: &str = "must be finite and greater than 0";
+
+pub(crate) fn is_stop_rate(rate: f64) -> bool {
+    rate > 0.0 && rate <= 1.0
+}
+
+pub(crate) fn is_profit_rate(rate: f64) -> bool {
+    rate.is_finite() && rate > 0.0
+}
+
+/// The range every stop-loss and trailing-stop rate shares, whether it comes
+/// from the config, a signal bracket, a condition or a JSON spec.
+pub(crate) fn validated_stop_rate(param: &str, rate: f64) -> Result<f64> {
+    if is_stop_rate(rate) {
+        Ok(rate)
+    } else {
+        Err(BacktestError::invalid_param(param, STOP_RATE_RANGE))
+    }
+}
+
+/// The range every take-profit rate shares. A long can gain more than 100%.
+pub(crate) fn validated_profit_rate(param: &str, rate: f64) -> Result<f64> {
+    if is_profit_rate(rate) {
+        Ok(rate)
+    } else {
+        Err(BacktestError::invalid_param(param, PROFIT_RATE_RANGE))
+    }
+}
 
 /// Configuration for backtest execution.
 ///
@@ -33,6 +64,7 @@ pub use sizing::{PositionSizing, SizingContext};
 /// ```
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BacktestConfig {
     /// Initial portfolio capital in base currency
     pub initial_capital: f64,
@@ -49,19 +81,18 @@ pub struct BacktestConfig {
     /// Position sizing: fraction of equity per trade (0.0 - 1.0)
     pub position_size_fraction: f64,
 
-    /// Maximum number of concurrent positions (None = unlimited)
-    pub max_positions: Option<usize>,
-
     /// Allow short selling
     pub allow_short: bool,
 
     /// Require signal strength threshold to trigger trades (0.0 - 1.0)
     pub min_signal_strength: f64,
 
-    /// Stop-loss distance as a fraction (0.05 = 5%). Auto-exit if loss exceeds this.
+    /// Stop-loss distance as a fraction (0.05 = 5%), greater than 0 and at most 1.
+    /// Auto-exit if loss exceeds this.
     pub stop_loss_rate: Option<f64>,
 
-    /// Take-profit distance as a fraction (0.10 = 10%). Auto-exit if profit exceeds this.
+    /// Take-profit distance as a fraction (0.10 = 10%), finite and greater than 0.
+    /// Auto-exit if profit exceeds this.
     pub take_profit_rate: Option<f64>,
 
     /// Close any open position at end of backtest
@@ -73,12 +104,12 @@ pub struct BacktestConfig {
     /// (e.g. `0.05` for 5% annual). Converted to a per-period rate internally.
     pub risk_free_rate: f64,
 
-    /// Trailing stop distance as a fraction (0.01 = 1%).
+    /// Trailing stop distance as a fraction (0.01 = 1%), greater than 0 and at most 1.
     ///
-    /// For **long** positions: tracks the peak (highest) price since entry and
+    /// For long positions: tracks the peak (highest) price since entry and
     /// triggers an exit when the price drops this fraction below the peak.
     ///
-    /// For **short** positions: tracks the trough (lowest) price since entry and
+    /// For short positions: tracks the trough (lowest) price since entry and
     /// triggers an exit when the price rises this fraction above the trough.
     ///
     /// Checked before strategy signals each bar, same as `stop_loss_rate` and
@@ -87,25 +118,32 @@ pub struct BacktestConfig {
 
     /// When `true`, dividend income received during a holding period is
     /// notionally reinvested: the income is included in the trade's P&L as
-    /// if additional shares were purchased at the dividend ex-date close price.
+    /// if additional shares were purchased at the ex-date bar's open.
     ///
     /// When `false` (default), dividend income is simply added to P&L at close.
     /// In both cases the dividend amount is recorded on the `Trade` for reporting.
     pub reinvest_dividends: bool,
 
-    /// Number of bars per calendar year, used for annualising returns and ratios.
+    /// Number of bars per calendar year.
+    ///
+    /// Annualises the per-bar Sharpe, Sortino, Monte Carlo Sharpe and
+    /// benchmark metrics, and converts the annual risk-free, short borrow and
+    /// margin interest rates to per-bar rates. `annualized_return` does not use
+    /// it: it compounds over the equity curve's calendar span.
     ///
     /// Defaults to `252.0` (US equity daily bars). Set to `52.0` for weekly
     /// bars, `12.0` for monthly, or `252.0 * 6.5` (≈ 1638) for hourly bars.
-    /// This affects annualised return, Sharpe, Sortino, Calmar, and all
-    /// benchmark metrics.
+    /// For an asset that trades around the clock, such as crypto, use `365.0`
+    /// for daily bars and `8760.0` for hourly. `Ticker::backtest` and
+    /// `Tickers::backtest` called without a config set it from the interval's
+    /// US equity session.
     pub bars_per_year: f64,
 
     // ── Broker simulation ────────────────────────────────────────────────────
-    /// Symmetric bid-ask spread as a fraction of price (0.0 – 1.0).
+    /// Symmetric bid-ask spread as a fraction of price (0.0 to 1.0).
     ///
-    /// On each fill, **half** the spread widens the entry price adversely and
-    /// **half** widens the exit price adversely (independent of [`slippage_rate`],
+    /// On each fill, half the spread widens the entry price adversely and
+    /// half widens the exit price adversely (independent of [`slippage_rate`],
     /// which models directional market impact). For example, a `0.0002` spread
     /// (2 bps) costs 1 bp on entry and 1 bp on exit.
     ///
@@ -114,25 +152,25 @@ pub struct BacktestConfig {
     /// [`slippage_rate`]: Self::slippage_rate
     pub spread_rate: f64,
 
-    /// Transaction tax as a fraction of trade value, applied on **buy** orders
-    /// only (0.0 – 1.0).
+    /// Transaction tax as a fraction of trade value, applied on buy orders
+    /// only (0.0 to 1.0).
     ///
     /// Models jurisdiction-specific purchase taxes such as the UK Stamp Duty
     /// Reserve Tax (0.5 %). Applied on:
     /// - Long entries (buying shares)
-    /// - Short exits (covering the short — i.e. buying to close)
+    /// - Short exits (covering the short, i.e. buying to close)
     ///
     /// Defaults to `0.0`.
     pub transaction_tax_rate: f64,
 
     /// Custom commission function `f(size, price) -> commission`.
     ///
-    /// When `Some`, **replaces** the flat [`commission`] + fractional
+    /// When `Some`, replaces the flat [`commission`] + fractional
     /// [`commission_rate`] fields. The function receives the fill quantity
     /// (`size`) and the fill price (`price`) and must return the total
     /// commission amount in the same currency as [`initial_capital`].
     ///
-    /// **Not serialized** — reconstruct after deserialization if needed.
+    /// Not serialized: reconstruct after deserialization if needed.
     ///
     /// [`commission`]: Self::commission
     /// [`commission_rate`]: Self::commission_rate
@@ -211,7 +249,6 @@ impl Default for BacktestConfig {
             commission_rate: 0.001,      // 0.1% per trade
             slippage_rate: 0.001,        // 0.1% slippage
             position_size_fraction: 1.0, // Use 100% of available capital
-            max_positions: Some(1),      // Single position at a time
             allow_short: false,
             min_signal_strength: 0.0,
             stop_loss_rate: None,
@@ -299,22 +336,12 @@ impl BacktestConfig {
             ));
         }
 
-        if let Some(sl) = self.stop_loss_rate
-            && !(0.0..=1.0).contains(&sl)
-        {
-            return Err(BacktestError::invalid_param(
-                "stop_loss_rate",
-                "must be between 0.0 and 1.0",
-            ));
+        if let Some(rate) = self.stop_loss_rate {
+            validated_stop_rate("stop_loss_rate", rate)?;
         }
 
-        if let Some(tp) = self.take_profit_rate
-            && !(0.0..=1.0).contains(&tp)
-        {
-            return Err(BacktestError::invalid_param(
-                "take_profit_rate",
-                "must be between 0.0 and 1.0",
-            ));
+        if let Some(rate) = self.take_profit_rate {
+            validated_profit_rate("take_profit_rate", rate)?;
         }
 
         if !(0.0..=1.0).contains(&self.risk_free_rate) {
@@ -324,13 +351,8 @@ impl BacktestConfig {
             ));
         }
 
-        if let Some(trail) = self.trailing_stop_rate
-            && !(0.0..=1.0).contains(&trail)
-        {
-            return Err(BacktestError::invalid_param(
-                "trailing_stop_rate",
-                "must be between 0.0 and 1.0",
-            ));
+        if let Some(rate) = self.trailing_stop_rate {
+            validated_stop_rate("trailing_stop_rate", rate)?;
         }
 
         if !self.bars_per_year.is_finite() || self.bars_per_year <= 0.0 {
@@ -560,6 +582,41 @@ mod tests {
     }
 
     #[test]
+    fn stop_rates_must_be_above_zero_and_at_most_one() {
+        let build = |b: BacktestConfigBuilder| b.build();
+        for rate in [0.0, -0.05, 1.5, f64::NAN, f64::INFINITY] {
+            assert!(build(BacktestConfig::builder().stop_loss_rate(rate)).is_err());
+            assert!(build(BacktestConfig::builder().trailing_stop_rate(rate)).is_err());
+        }
+        assert!(
+            build(
+                BacktestConfig::builder()
+                    .stop_loss_rate(1.0)
+                    .trailing_stop_rate(1.0)
+            )
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn take_profit_rate_must_be_finite_and_above_zero() {
+        for rate in [0.0, -0.05, f64::NAN, f64::INFINITY] {
+            assert!(
+                BacktestConfig::builder()
+                    .take_profit_rate(rate)
+                    .build()
+                    .is_err()
+            );
+        }
+        assert!(
+            BacktestConfig::builder()
+                .take_profit_rate(1.5)
+                .build()
+                .is_ok()
+        );
+    }
+
+    #[test]
     fn test_validation_failures() {
         assert!(
             BacktestConfig::builder()
@@ -760,23 +817,23 @@ mod tests {
     #[test]
     fn test_config_without_margin_fields_deserializes_to_defaults() {
         let json = serde_json::json!({
-            "initial_capital": 10_000.0,
+            "initialCapital": 10_000.0,
             "commission": 0.0,
-            "commission_rate": 0.001,
-            "slippage_rate": 0.001,
-            "position_size_fraction": 1.0,
-            "max_positions": 1,
-            "allow_short": false,
-            "min_signal_strength": 0.0,
-            "stop_loss_rate": null,
-            "take_profit_rate": null,
-            "close_at_end": true,
-            "risk_free_rate": 0.0,
-            "trailing_stop_rate": null,
-            "reinvest_dividends": false,
-            "bars_per_year": 252.0,
-            "spread_rate": 0.0,
-            "transaction_tax_rate": 0.0,
+            "commissionRate": 0.001,
+            "slippageRate": 0.001,
+            "positionSizeFraction": 1.0,
+            "maxPositions": 1,
+            "allowShort": false,
+            "minSignalStrength": 0.0,
+            "stopLossRate": null,
+            "takeProfitRate": null,
+            "closeAtEnd": true,
+            "riskFreeRate": 0.0,
+            "trailingStopRate": null,
+            "reinvestDividends": false,
+            "barsPerYear": 252.0,
+            "spreadRate": 0.0,
+            "transactionTaxRate": 0.0,
         });
         let config: BacktestConfig = serde_json::from_value(json).unwrap();
         assert_eq!(config.max_leverage, 1.0);

@@ -11,9 +11,7 @@ domain_handle! {
     pub struct CryptoCoin { id, id }
     cache: crate::models::crypto::CryptoQuote, chart,
     extra: {
-        #[cfg(feature = "defi")]
         tvl_cache: crate::models::crypto::defi::ProtocolTvl,
-        #[cfg(feature = "defi")]
         tvl_history_cache: Vec<crate::models::crypto::defi::TvlPoint>,
     }
 }
@@ -33,15 +31,14 @@ impl CryptoCoin {
         )
     }
 
-    /// Fetch total value locked for this handle read as a **DeFi protocol
-    /// slug** (e.g. `providers.crypto("aave")`).
+    /// Fetch total value locked for this handle read as a DeFi protocol
+    /// slug (e.g. `providers.crypto("aave")`).
     ///
     /// Routed through `Capability::CRYPTO`; only DefiLlama serves it, so route
-    /// `CRYPTO` to include [`Provider::DefiLlama`](crate::Provider::DefiLlama).
-    /// The id is a protocol slug here, not a coin id — most DefiLlama slugs
+    /// `CRYPTO` to include `Provider::DefiLlama`.
+    /// The id is a protocol slug here, not a coin id. Most DefiLlama slugs
     /// happen to match their CoinGecko id, but not all do. The response is
     /// cached on the handle, so a repeat call costs nothing.
-    #[cfg(feature = "defi")]
     pub async fn tvl(&self) -> Result<crate::models::crypto::defi::ProtocolTvl> {
         fetch_via!(
             cache: tvl_cache,
@@ -58,7 +55,6 @@ impl CryptoCoin {
     /// Fetch this protocol's full TVL history, oldest first.
     ///
     /// Same routing and slug semantics as [`tvl`](Self::tvl).
-    #[cfg(feature = "defi")]
     pub async fn tvl_history(&self) -> Result<Vec<crate::models::crypto::defi::TvlPoint>> {
         fetch_via!(
             cache: tvl_history_cache,
@@ -81,11 +77,14 @@ impl CryptoCoin {
     /// (`providers.crypto("BTC")`); coins identified by a CoinGecko id should
     /// route `Capability::CHART` to a crypto-aware provider.
     ///
-    /// With the `crypto` feature, `.route(Capability::CHART,
-    /// [Provider::CoinGecko])` serves history keylessly by coin id. CoinGecko
-    /// picks its own bar granularity from the requested range, so `interval` is
-    /// advisory there, and its OHLC endpoint carries no volume — those candles
-    /// report `volume: 0`.
+    /// With the `coingecko` feature, `.route(Capability::CHART,
+    /// [Provider::CoinGecko])` serves history keylessly by coin id, but only
+    /// `Interval::ThirtyMinutes` over `TimeRange::OneDay`, and
+    /// `Interval::OneDay` over `OneDay`, `FiveDays`, `OneMonth`, and
+    /// `YearToDate` while January 1 is within the last 30 days. Any other
+    /// request is `NotSupported` there, so route Binance or Kraken after it.
+    /// Its OHLC endpoint carries no volume, so those candles report
+    /// `volume: 0`.
     pub async fn chart(
         &self,
         vs_currency: &str,
@@ -98,6 +97,11 @@ impl CryptoCoin {
 
     /// Fetch historical candles over `range` at a sensible default interval
     /// ([`TimeRange::default_interval`]).
+    ///
+    /// With `Capability::CHART` routed only to CoinGecko this serves
+    /// `TimeRange::OneMonth`, and `TimeRange::YearToDate` while January 1 is
+    /// within the last 30 days; every other range needs Binance or Kraken
+    /// routed. See [`chart`](Self::chart).
     pub async fn history(&self, vs_currency: &str, range: TimeRange) -> Result<Chart> {
         self.chart(vs_currency, range.default_interval(), range)
             .await
@@ -129,22 +133,8 @@ impl CryptoCoin {
     ) -> Result<crate::indicators::IndicatorResult> {
         let chart = self.chart(vs_currency, interval, range).await?;
         Ok(crate::models::chart::compute::compute_indicator(
-            indicator, &chart,
+            &indicator, &chart,
         )?)
-    }
-
-    /// Fetch market-wide crypto news via `Capability::CRYPTO` (currently FMP
-    /// only). Not scoped to this handle's coin id.
-    pub async fn news(&self, limit: u32) -> Result<Vec<crate::models::corporate::news::News>> {
-        dispatch_via!(
-            self,
-            CRYPTO,
-            as_crypto,
-            CryptoNews,
-            fetch_crypto_news,
-            [],
-            limit
-        )
     }
 
     /// Compute a risk summary from this coin's chart data, annualised with the
@@ -165,8 +155,8 @@ impl CryptoCoin {
     }
 }
 
-/// Build the `CHART` route symbol `"{ID}-{VS}"`, uppercased (e.g. `"BTC-USD"`)
-/// — the Yahoo crypto convention, valid when the handle id is the coin ticker.
+/// Build the `CHART` route symbol `"{ID}-{VS}"`, uppercased (e.g. `"BTC-USD"`),
+/// the Yahoo crypto convention, valid when the handle id is the coin ticker.
 fn chart_symbol(id: &str, vs_currency: &str) -> String {
     format!("{}-{}", id.to_uppercase(), vs_currency.to_uppercase())
 }

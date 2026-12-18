@@ -1,7 +1,7 @@
 #![cfg(all(
     feature = "fiscaldata",
-    feature = "defi",
-    feature = "crypto",
+    feature = "defillama",
+    feature = "coingecko",
     feature = "fred",
     feature = "nasdaq",
     feature = "alphavantage"
@@ -99,7 +99,11 @@ async fn fred_endpoint_reaches_the_client_with_an_explicit_key() {
         .build()
         .await
         .unwrap();
-    let series = providers.economic("GDP").as_of("2024-01-15").await.unwrap();
+    let series = providers
+        .economic("GDP")
+        .as_of(crate::day("2024-01-15"))
+        .await
+        .unwrap();
     assert_eq!(series.observations.len(), 1);
     observations.assert_async().await;
 }
@@ -143,7 +147,7 @@ async fn nasdaq_endpoint_reaches_the_client_without_a_key() {
         .unwrap();
     let entries = providers
         .calendar()
-        .splits("2026-09-08", "2026-09-08")
+        .splits("2026-09-08".parse().unwrap(), "2026-09-08".parse().unwrap())
         .await
         .unwrap();
     assert!(entries.is_empty());

@@ -1,4 +1,4 @@
-use finance_query::{CalendarDetail, ForexQuote, News, init};
+use finance_query::{CalendarDetail, ChartMeta, ForexQuote, Interval, News, Spark, init};
 use finance_query_derive::Init;
 
 #[derive(Debug, Default, PartialEq, Init)]
@@ -193,9 +193,8 @@ fn cfg_gated_field_is_left_out_of_the_strict_list() {
     let news = init!(News {
         title: "t".to_string(),
         link: "l".to_string(),
-        source: "s".to_string(),
-        img: "i".to_string(),
-        time: "now".to_string(),
+        source: None,
+        image: None,
         published_at: None,
         provider_id: None,
     });
@@ -296,23 +295,42 @@ fn generic_enum_variant_in_generic_fn() {
 
 #[test]
 fn builds_a_base_model_marked_non_exhaustive() {
-    let word = init!(finance_query::Word {
-        word: "up".to_string(),
-        punctuated_word: "Up.".to_string(),
+    let paragraph = init!(finance_query::TranscriptParagraph {
+        speaker: Some("Cook".to_string()),
+        role: None,
+        company: None,
         start: 0.0,
         end: 0.5,
-        confidence: 0.9,
+        text: "Up.".to_string(),
     });
-    assert_eq!(word.punctuated_word, "Up.");
+    assert_eq!(paragraph.text, "Up.");
 }
 
 #[cfg(feature = "indicators")]
 #[test]
 fn builds_a_types_model_marked_non_exhaustive() {
     let macd = init!(finance_query::indicators::MacdData {
-        macd: Some(1.0),
+        line: Some(1.0),
         ..Default::default()
     });
-    assert_eq!(macd.macd, Some(1.0));
+    assert_eq!(macd.line, Some(1.0));
     assert_eq!(macd.signal, None);
+}
+
+#[test]
+fn spark_builds_without_default() {
+    let spark = init!(Spark {
+        symbol: "AAPL".to_string(),
+        meta: init!(ChartMeta {
+            symbol: "AAPL".to_string(),
+            ..Default::default()
+        }),
+        timestamps: vec![1, 2],
+        closes: vec![10.0, 11.0],
+        interval: Some(Interval::OneDay),
+        range: None,
+    });
+    assert_eq!(spark.symbol, "AAPL");
+    assert_eq!(spark.meta.symbol, "AAPL");
+    assert_eq!(spark.closes, [10.0, 11.0]);
 }

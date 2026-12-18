@@ -2,10 +2,10 @@
 // source: docs/library/providers/edgar.md
 #![allow(unused)]
 
-// line 51: compile-only (no_run)
+// line 52: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_51() {
+fn doc_block_line_52() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -21,10 +21,10 @@ fn doc_block_line_51() {
     }
 }
 
-// line 71: compile-only (no_run)
+// line 72: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_71() {
+fn doc_block_line_72() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -44,10 +44,10 @@ fn doc_block_line_71() {
     }
 }
 
-// line 103: compile-only (no_run)
+// line 104: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_103() {
+fn doc_block_line_104() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -75,25 +75,23 @@ fn doc_block_line_103() {
         }
 
         // Recent filings
-        if let Some(filings) = &submissions.filings
-            && let Some(recent) = &filings.recent
-        {
-            for i in 0..5.min(recent.accession_number.len()) {
-                let form = &recent.form[i];
-                let date = &recent.filing_date[i];
-                let accession = &recent.accession_number[i];
-
-                println!("{} filed on {}: {}", form, date, accession);
+        if let Some(filings) = &submissions.filings {
+            for filing in filings.recent.iter().take(5) {
+                let date = filing.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string());
+                println!("{} filed on {}: {}", filing.form, date, filing.accession_number);
+                if let Some(description) = &filing.primary_doc_description {
+                    println!("  {}", description);
+                }
             }
         }
         Ok(())
     }
 }
 
-// line 176: compile-only (no_run)
+// line 180: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_176() {
+fn doc_block_line_180() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -142,98 +140,88 @@ fn doc_block_line_176() {
     }
 }
 
-// line 266: compile-only (no_run)
+// line 270: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_266() {
-    use finance_query::edgar;
+fn doc_block_line_270() {
+    use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         edgar::init("user@example.com")?;
 
-        // Basic search
+        // Basic search, no filters
         let results = edgar::search(
             "artificial intelligence",
-            None,    // No form filter
-            None,    // No start date
-            None,    // No end date
-            None,    // from (pagination offset)
-            None,    // size (max results)
+            &FilingSearchFilters::default(),
         ).await?;
 
         // Display results
-        if let Some(hits) = &results.hits {
-            if let Some(value) = hits.total.as_ref().and_then(|t| t.value) {
-                println!("Total hits: {}", value);
-            }
+        if let Some(total) = results.total {
+            println!("Total hits: {}", total);
+        }
 
-            for hit in &hits.hits {
-                if let Some(source) = &hit._source {
-                    let form = source.form.as_deref().unwrap_or("Unknown");
-                    let file_date = source.file_date.as_deref().unwrap_or("Unknown");
+        for hit in &results.hits {
+            let form = hit.form.as_deref().unwrap_or("Unknown");
+            let filed = hit.filed_date.map_or_else(|| "Unknown".to_string(), |d| d.to_string());
+            println!("{} filed on {}", form, filed);
 
-                    println!("{} filed on {}", form, file_date);
-
-                    if !source.display_names.is_empty() {
-                        println!("  Companies: {:?}", source.display_names);
-                    }
-                }
+            if !hit.company_names.is_empty() {
+                println!("  Companies: {:?}", hit.company_names);
             }
         }
         Ok(())
     }
 }
 
-// line 308: compile-only (no_run)
+// line 303: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_308() {
-    use finance_query::edgar;
+fn doc_block_line_303() {
+    use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        // Search for 10-K filings only
+        // Search for 10-K filings filed during 2024
         let results = edgar::search(
             "machine learning",
-            Some(&["10-K"]),              // Only 10-K forms
-            Some("2024-01-01"),           // From Jan 1, 2024
-            Some("2024-12-31"),           // To Dec 31, 2024
-            None,                         // from (pagination offset)
-            None,                         // size (max results)
+            &FilingSearchFilters::default()
+                .forms(["10-K"])
+                .from("2024-01-01".parse()?)
+                .to("2024-12-31".parse()?),
         ).await?;
         Ok(())
     }
 }
 
-// line 328: compile-only (no_run)
+// line 322: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_328() {
-    use finance_query::edgar;
+fn doc_block_line_322() {
+    use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Annual reports
-        edgar::search("query", Some(&["10-K"]), None, None, None, None).await?;
+        edgar::search("query", &FilingSearchFilters::default().forms(["10-K"])).await?;
 
         // Quarterly reports
-        edgar::search("query", Some(&["10-Q"]), None, None, None, None).await?;
+        edgar::search("query", &FilingSearchFilters::default().forms(["10-Q"])).await?;
 
         // Current events
-        edgar::search("query", Some(&["8-K"]), None, None, None, None).await?;
+        edgar::search("query", &FilingSearchFilters::default().forms(["8-K"])).await?;
 
         // Multiple form types
-        edgar::search("query", Some(&["10-K", "10-Q", "8-K"]), None, None, None, None).await?;
+        edgar::search("query", &FilingSearchFilters::default().forms(["10-K", "10-Q", "8-K"])).await?;
         Ok(())
     }
 }
 
-// line 421: compile-only (no_run)
+// line 431: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_421() {
-    use finance_query::edgar;
+fn doc_block_line_431() {
+    use finance_query::{FilingSearchFilters, edgar};
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {
         // Create EDGAR client
@@ -255,15 +243,12 @@ fn doc_block_line_421() {
         }
 
         // Show recent 10-K and 10-Q filings
-        if let Some(filings) = &submissions.filings
-            && let Some(recent) = &filings.recent
-        {
+        if let Some(filings) = &submissions.filings {
             println!("\nRecent filings:");
-            for i in 0..10.min(recent.form.len()) {
-                let form = &recent.form[i];
-                if form == "10-K" || form == "10-Q" {
-                    let date = &recent.filing_date[i];
-                    println!("  {} filed on {}", form, date);
+            for filing in filings.recent.iter().take(10) {
+                if filing.form == "10-K" || filing.form == "10-Q" {
+                    let date = filing.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string());
+                    println!("  {} filed on {}", filing.form, date);
                 }
             }
         }
@@ -302,15 +287,10 @@ fn doc_block_line_421() {
         println!("\nSearching for 'artificial intelligence' mentions...");
         let search_results = edgar::search(
             "artificial intelligence",
-            Some(&["10-K", "10-Q"]),
-            Some("2024-01-01"),
-            None,
-            None,
-            None,
+            &FilingSearchFilters::default().forms(["10-K", "10-Q"]).from("2024-01-01".parse()?),
         ).await?;
 
-        if let Some(hits) = &search_results.hits {
-            let count = hits.total.as_ref().and_then(|t| t.value).unwrap_or(0);
+        if let Some(count) = search_results.total {
             println!("Found {} mentions", count);
         }
 

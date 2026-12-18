@@ -1,6 +1,6 @@
 //! Hull Moving Average (HMA) indicator.
 
-use super::{IndicatorError, Result, wma::wma_raw};
+use super::{IndicatorError, Result, invalid_parameter, wma::wma_raw};
 
 /// Calculate Hull Moving Average (HMA).
 ///
@@ -25,9 +25,10 @@ use super::{IndicatorError, Result, wma::wma_raw};
 /// let result = hma(&prices, 4).unwrap();
 /// ```
 pub fn hma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
+    if period < 2 {
+        return Err(invalid_parameter(
+            "period",
+            format_args!("must be at least 2, got {period}"),
         ));
     }
     if data.len() < period {
@@ -39,12 +40,6 @@ pub fn hma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 
     let half_period = period / 2;
     let sqrt_period = (period as f64).sqrt() as usize;
-
-    if sqrt_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Sqrt period is 0".to_string(),
-        ));
-    }
 
     // wma_raw eliminates 2 × Vec<Option<f64>>(N) and the Option-check collection loop
     let half_raw = wma_raw(data, half_period); // len = N - (half_period - 1)
@@ -99,5 +94,17 @@ mod tests {
         assert!(result[0].is_none());
         assert!(result[3].is_none());
         assert!(result[4].is_some());
+    }
+
+    #[test]
+    fn test_hma_rejects_periods_below_two() {
+        let prices = vec![10.0, 11.0, 12.0, 13.0];
+        for period in [0, 1] {
+            assert!(matches!(
+                hma(&prices, period),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "period"
+            ));
+        }
+        assert!(hma(&prices, 2).is_ok());
     }
 }

@@ -1,8 +1,9 @@
 //! Stock market index data models.
 //!
 //! Canonical public types for index quotes and constituents,
-//! shared across Polygon and FMP providers.
+//! shared across Massive and FMP providers.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -10,6 +11,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `Providers::index``(symbol).quote()`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -84,6 +86,7 @@ impl std::fmt::Display for MajorIndex {
 
 /// A constituent (member) of a major stock market index.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -100,7 +103,8 @@ pub struct IndexConstituent {
     pub headquarters: Option<String>,
     /// Date the company was first added to the index (`YYYY-MM-DD`)
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date_first_added: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date_first_added: Option<NaiveDate>,
     /// SEC CIK number
     pub cik: Option<String>,
     /// Year the company was founded
@@ -109,19 +113,21 @@ pub struct IndexConstituent {
 
 /// A historical change in a major index's constituency.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct IndexConstituentChange {
     /// Date of the change (`YYYY-MM-DD`)
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
-    /// Ticker symbol the change concerns
-    pub symbol: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
+    /// Ticker that was added; `None` on a removal-only change
+    pub added_symbol: Option<String>,
     /// Security that was added
     pub added_security: Option<String>,
-    /// Ticker that was removed
-    pub removed_ticker: Option<String>,
+    /// Ticker that was removed; `None` on an addition-only change
+    pub removed_symbol: Option<String>,
     /// Security that was removed
     pub removed_security: Option<String>,
     /// Reason for the change

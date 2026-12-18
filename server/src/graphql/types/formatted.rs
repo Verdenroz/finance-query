@@ -7,7 +7,7 @@
 //! full object (both mode).
 //!
 //! [`GqlFormattedValue`] models exactly those three shapes plus a catch-all, so the field is
-//! documented as a real union instead of an unconstrained JSON blob — while still accepting
+//! documented as a real union instead of an unconstrained JSON blob, while still accepting
 //! anything upstream sends, exactly as a bare `serde_json::Value` did.
 
 use serde::{Deserialize, Serialize};
@@ -20,14 +20,14 @@ use serde::{Deserialize, Serialize};
 /// string, `null` when upstream has no value).
 ///
 /// `raw` is required and unknown keys are rejected, mirroring
-/// `ValueFormat::is_formatted_value` — an object that fails either test is not a formatted
+/// `ValueFormat::is_formatted_value`: an object that fails either test is not a formatted
 /// value and falls through to [`GqlFormattedValue::Other`], where it round-trips untouched.
 /// Field order matches `finance_query::FormattedValue`'s so re-serialization is byte-identical.
 ///
 /// Unlike the surrounding `Gql*` structs, serde *is* the wire truth here: this type lives
 /// inside an opaque `JSON` scalar, which async-graphql resolves through `Serialize`. The one
 /// key needing a rename is spelled out per-field rather than via a container-wide
-/// `rename_all` — the library's `FormattedValue` already emits `longFmt`, and a blanket rule
+/// `rename_all`: the library's `FormattedValue` already emits `longFmt`, and a blanket rule
 /// would be a standing hazard on a type that also parses library output.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -46,16 +46,16 @@ pub struct GqlFormattedObject {
 ///
 /// The arms correspond one-to-one with `finance_query::ValueFormat`:
 ///
-/// - `format=raw` (the default) yields the bare `raw` datum — [`Int`] or [`Float`] for a
+/// - `format=raw` (the default) yields the bare `raw` datum, [`Int`] or [`Float`] for a
 ///   number, [`Display`] on the rare occasion `raw` is a string.
-/// - `format=pretty` yields the `fmt` (or `longFmt`) string — [`Display`].
-/// - `format=both` yields the untouched wrapper object — [`Both`].
+/// - `format=pretty` yields the `fmt` (or `longFmt`) string, [`Display`].
+/// - `format=both` yields the untouched wrapper object, [`Both`].
 /// - Anything else upstream sends lands in [`Other`], which holds an arbitrary
-///   `serde_json::Value`. It is deliberately the **last** variant: serde tries untagged arms in
+///   `serde_json::Value`. It is deliberately the last variant: serde tries untagged arms in
 ///   declaration order, so it only ever catches what the modelled shapes rejected, and it keeps
 ///   this type exactly as permissive as the bare `serde_json::Value` it replaced.
 ///
-/// The numeric split into [`Int`]/[`Float`] is not a fourth shape — it is the same bare scalar,
+/// The numeric split into [`Int`]/[`Float`] is not a fourth shape. It is the same bare scalar,
 /// typed as the two numeric flavours JSON actually distinguishes. Collapsing both into `f64`
 /// would re-serialize a market cap of `3500000000000` as `3500000000000.0`.
 ///
@@ -71,16 +71,16 @@ pub enum GqlFormattedValue {
     Int(i64),
     /// `format=raw` with a fractional datum (prices, ratios, percentages).
     Float(f64),
-    /// `format=pretty` — the display string; also covers a string-valued `raw`.
+    /// `format=pretty`: the display string; also covers a string-valued `raw`.
     Display(String),
-    /// `format=both` — the full `{raw, fmt, longFmt}` wrapper.
+    /// `format=both`: the full `{raw, fmt, longFmt}` wrapper.
     Both(GqlFormattedObject),
     /// Catch-all for any other shape. Must remain the last variant.
     Other(serde_json::Value),
 }
 
 impl Default for GqlFormattedValue {
-    /// `null`, matching what a defaulted `serde_json::Value` used to produce.
+    /// `null`, the same as a defaulted `serde_json::Value`.
     fn default() -> Self {
         Self::Other(serde_json::Value::Null)
     }

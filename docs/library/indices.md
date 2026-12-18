@@ -1,13 +1,13 @@
 # Indices
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Index](https://docs.rs/finance-query/latest/finance_query/struct.Index.html)
+    [docs.rs/finance-query: Index](https://docs.rs/finance-query/latest/finance_query/struct.Index.html)
 
-The `Index` handle provides access to stock market index data (quotes, charts, constituents) for major indices like the S&P 500, Nasdaq-100, and Dow Jones. Index quotes are served by Yahoo Finance (keyless — no feature flag, no API key) on the default route. Polygon and FMP remain available as alternate quote providers, and FMP/Wikipedia serve constituent data.
+The `Index` handle fetches quotes, charts, and constituents for major stock market indices such as the S&P 500, Nasdaq-100, and Dow Jones. Yahoo Finance serves index quotes on the default route and needs no feature flag or API key. Massive and FMP are available as alternate quote providers, and FMP and Wikipedia serve constituent data.
 
 ## Setup
 
-`Providers::builder().build()` with no `.route()` call already serves index quotes — Yahoo is the default for every capability. Yahoo resolves index symbols the same way it resolves equities (the caret-prefixed form, e.g. `"^GSPC"` for the S&P 500):
+`Providers::builder().build()` with no `.route()` call already serves index quotes, because Yahoo is the default for unrouted capabilities. Yahoo resolves index symbols the same way it resolves equities (the caret-prefixed form, e.g. `"^GSPC"` for the S&P 500):
 
 ```rust no_run
 use finance_query::{Interval, Providers, TimeRange};
@@ -24,7 +24,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Yahoo Index Symbols
+## Yahoo index symbols
 
 Yahoo uses the caret-prefixed ticker form:
 
@@ -36,17 +36,17 @@ Yahoo uses the caret-prefixed ticker form:
 | `^RUT` | Russell 2000 |
 | `^VIX` | CBOE Volatility Index |
 
-## Alternative: Polygon or FMP
+## Alternative: Massive or FMP
 
-Route `Capability::INDICES` to `Provider::Polygon` or `Provider::Fmp` for an alternate quote source, or as a fallback behind Yahoo:
+Route `Capability::INDICES` to `Provider::Massive` or `Provider::Fmp` for an alternate quote source, or as a fallback behind Yahoo:
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::INDICES, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::INDICES, [Provider::Massive, Provider::Yahoo])
         .build()
         .await?;
     let spx = providers.index("I:SPX");
@@ -56,9 +56,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Set `POLYGON_API_KEY` in your environment before calling `build()`.
+Set `MASSIVE_API_KEY` in your environment before calling `build()`.
 
-Polygon indices use an `I:<TICKER>` prefix instead of Yahoo's caret form:
+Massive indices use an `I:<TICKER>` prefix instead of Yahoo's caret form:
 
 | Symbol | Index |
 |--------|-------|
@@ -71,9 +71,9 @@ Polygon indices use an `I:<TICKER>` prefix instead of Yahoo's caret form:
 !!! note "`chart`/`history` route through `Capability::CHART`, not `INDICES`"
     `quote()` follows the `INDICES` route, but `chart()`/`history()` always
     dispatch through `Capability::CHART` (Yahoo by default). If you route
-    `INDICES` to Polygon for its `I:SPX`-style quotes, either keep using a
+    `INDICES` to Massive for its `I:SPX`-style quotes, either keep using a
     Yahoo-style symbol (`^GSPC`) for `chart()`/`history()`, or also route
-    `CHART` to Polygon if you want candles in the same symbol space.
+    `CHART` to Massive if you want candles in the same symbol space.
 
 ## Methods
 
@@ -130,10 +130,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### `constituents()`
 
-Fetch the current member list of a major index (S&P 500, Nasdaq-100, or Dow Jones — derived from the handle's symbol via `MajorIndex::from_symbol`). Two providers serve this:
+Fetch the current member list of a major index (S&P 500, Nasdaq-100, or Dow Jones, derived from the handle's symbol via `MajorIndex::from_symbol`). Two providers serve this:
 
-- **Wikipedia** (`wikipedia` feature, keyless) — S&P 500 only. The Nasdaq-100 and Dow Jones Wikipedia articles list constituents only inside a navbox template rather than a proper table, a thinner shape not worth a bespoke parser for, so those two stay `NotSupported` on this provider.
-- **FMP** (`fmp` feature, keyed) — all three major indices, plus [`constituent_changes()`](#constituent_changes) history that Wikipedia doesn't serve at all.
+- Wikipedia (`wikipedia` feature, keyless) serves the S&P 500 only. The Nasdaq-100 and Dow Jones Wikipedia articles list constituents only inside a navbox template with no table, which this provider does not parse, so those two stay `NotSupported` on it.
+- FMP (`fmp` feature, keyed) serves all three major indices. Both providers serve [`constituent_changes()`](#constituent_changes) history for the S&P 500 only.
 
 ```rust no_run feature=wikipedia covers=finance_query::IndexConstituent
 use finance_query::{Capability, Provider, Providers};
@@ -172,7 +172,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### `constituent_changes()`
 
-Fetch historical additions/removals for a major index. FMP only (`fmp` feature) — Wikipedia carries no constituent-change history table for any index in this set.
+Fetch historical additions and removals for a major index. FMP (`fmp` feature) and Wikipedia (`wikipedia` feature, keyless) serve the S&P 500 only; the Nasdaq-100 and Dow Jones return `NotSupported`.
 
 ```rust no_run feature=fmp covers=finance_query::IndexConstituentChange
 use finance_query::{Capability, Provider, Providers};
@@ -187,9 +187,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for change in spx.constituent_changes().await?.iter().take(5) {
         println!(
             "{}: +{} -{}",
-            change.date.as_deref().unwrap_or("?"),
+            change.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
             change.added_security.as_deref().unwrap_or("-"),
-            change.removed_ticker.as_deref().unwrap_or("-")
+            change.removed_symbol.as_deref().unwrap_or("-")
         );
     }
     Ok(())
@@ -215,20 +215,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let rsi_21 = spx
-        .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+        .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
         .await?;
 
     let risk = spx.risk(Interval::OneDay, TimeRange::OneYear).await?;
-    println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+    if let Some(var_95) = risk.var_95 {
+        println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+    }
     println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
     Ok(())
 }
 ```
 
-`risk` takes no benchmark parameter — `beta` is always `None`, since indices
+`risk` takes no benchmark parameter. `beta` is always `None`, since indices
 have no natural benchmark to compare against.
 
-## `IndexQuote` Fields
+## `IndexQuote` fields
 
 <!-- soothfast:bind finance_query::IndexQuote -->
 
@@ -243,7 +245,7 @@ have no natural benchmark to compare against.
 
 <!-- /soothfast:bind -->
 
-## `Chart` Fields
+## `Chart` fields
 
 <!-- soothfast:bind finance_query::Chart -->
 
@@ -302,7 +304,7 @@ candles: 1
 close: 5123.45
 ```
 
-## `IndexConstituent` Fields
+## `IndexConstituent` fields
 
 <!-- soothfast:bind finance_query::IndexConstituent -->
 
@@ -313,22 +315,22 @@ close: 5123.45
 | `sector` | `Option<String>` | Sector classification |
 | `sub_sector` | `Option<String>` | Sub-sector classification |
 | `headquarters` | `Option<String>` | Headquarters location |
-| `date_first_added` | `Option<String>` | Date first added to the index (`YYYY-MM-DD`) |
+| `date_first_added` | `Option<NaiveDate>` | Date first added to the index |
 | `cik` | `Option<String>` | SEC CIK number |
 | `founded` | `Option<String>` | Year the company was founded |
 
 <!-- /soothfast:bind -->
 
-## `IndexConstituentChange` Fields
+## `IndexConstituentChange` fields
 
 <!-- soothfast:bind finance_query::IndexConstituentChange -->
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `date` | `Option<String>` | Date of the change (`YYYY-MM-DD`) |
-| `symbol` | `Option<String>` | Ticker symbol the change concerns |
+| `date` | `Option<NaiveDate>` | Date of the change |
+| `added_symbol` | `Option<String>` | Ticker that was added; `None` on a removal-only change |
 | `added_security` | `Option<String>` | Security that was added |
-| `removed_ticker` | `Option<String>` | Ticker that was removed |
+| `removed_symbol` | `Option<String>` | Ticker that was removed; `None` on an addition-only change |
 | `removed_security` | `Option<String>` | Security that was removed |
 | `reason` | `Option<String>` | Reason for the change |
 
@@ -336,9 +338,9 @@ close: 5123.45
 
 See [`Interval`](configuration.md) and [`TimeRange`](configuration.md) for available values.
 
-## See Also
+## See also
 
-- [Provider Configuration](providers/index.md) — Routing capabilities to providers
-- [Wikipedia Provider](providers/wikipedia.md) — keyless S&P 500 constituents
-- [FMP Provider](providers/fmp.md) — constituents for all three major indices, plus constituent-change history
-- [Polygon.io Provider](providers/polygon.md) — alternate index quote source
+- [Providers overview](providers/index.md): routing capabilities to providers
+- [Wikipedia Provider](providers/wikipedia.md): keyless S&P 500 constituents
+- [FMP Provider](providers/fmp.md): constituents for all three major indices, plus S&P 500 constituent-change history
+- [Massive Provider](providers/massive.md): alternate index quote source

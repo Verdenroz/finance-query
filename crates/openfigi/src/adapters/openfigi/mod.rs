@@ -1,11 +1,11 @@
-//! OpenFIGI — keyless CUSIP/ISIN/SEDOL/FIGI to ticker mapping.
+//! OpenFIGI: keyless CUSIP/ISIN/SEDOL/FIGI to ticker mapping.
 //!
-//! Requires the **`openfigi`** feature flag.
+//! Requires the `openfigi` feature flag.
 //!
 //! Exposed through [`api`], alongside `edgar` and
 //! `fred`, rather than through the Providers API: identifier
 //! resolution is not tied to a symbol handle and maps onto no existing
-//! [`Capability`](crate::Capability).
+//! [`Capability`](finance_query_base::Capability).
 //!
 //! # Keys
 //!
@@ -17,14 +17,14 @@ pub mod api;
 pub(crate) mod client;
 pub(crate) mod models;
 
-use crate::init;
+use finance_query_base::init;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use crate::error::{FinanceError, Result};
-use crate::models::discovery::figi::{MappingFilter, SecurityIdKind, SecurityMapping};
-use crate::rate_limiter::RateLimiter;
 use client::OpenFigiClient;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::discovery::figi::{MappingFilter, SecurityIdKind, SecurityMapping};
+use finance_query_base::support::rate_limiter::RateLimiter;
 use models::{FigiRecord, MappingJob};
 
 const OPENFIGI_ANONYMOUS_RATE_PER_SEC: f64 = 25.0 / 60.0;
@@ -124,13 +124,13 @@ pub(crate) async fn resolve_many_with(
 
         for (result, id) in client.map(&jobs).await?.into_iter().zip(chunk) {
             if let Some(error) = result.error {
-                return Err(FinanceError::InvalidParameter {
-                    param: format!("{kind}"),
-                    reason: format!("OpenFIGI rejected '{id}': {error}"),
-                });
+                return Err(FinanceError::invalid_parameter(
+                    format!("{kind}"),
+                    format!("OpenFIGI rejected '{id}': {error}"),
+                ));
             }
             // A `warning` means the identifier was well-formed but matched
-            // nothing — an empty result, not a failure.
+            // nothing: an empty result, not a failure.
             if let Some(warning) = result.warning {
                 tracing::debug!(target: log_target!(), "OpenFIGI: {kind} '{id}' matched nothing ({warning})");
             }
@@ -150,7 +150,7 @@ pub(crate) async fn resolve_many_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> OpenFigiClient {

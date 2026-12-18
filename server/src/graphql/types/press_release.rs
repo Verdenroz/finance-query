@@ -7,10 +7,10 @@ use serde::Deserialize;
 /// Mirrors `finance_query::PressRelease`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlPressRelease {
     pub symbol: Option<String>,
-    pub date: Option<String>,
+    pub published_at: Option<i64>,
     pub title: Option<String>,
     pub text: Option<String>,
 }

@@ -1,10 +1,10 @@
-//! `CRYPTO` capability for DefiLlama — protocol TVL.
+//! `CRYPTO` capability for DefiLlama: protocol TVL.
 
-use crate::init;
+use finance_query_base::init;
 use std::collections::HashMap;
 
-use crate::error::{FinanceError, Result};
-use crate::models::crypto::defi::{ChainAllocation, ProtocolTvl, TvlPoint};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::crypto::defi::{ChainAllocation, ProtocolTvl, TvlPoint};
 
 use super::models::{LiteProtocol, LiteResponse, Period, ProtocolResponse};
 
@@ -220,9 +220,8 @@ pub(super) fn to_history(response: &ProtocolResponse) -> Vec<TvlPoint> {
 
 /// Build the public [`ProtocolTvl`] summary for `slug` from the shared list.
 pub(super) fn to_protocol_tvl(slug: &str, list: &LiteResponse) -> Result<ProtocolTvl> {
-    let resolved = resolve(list, slug).ok_or_else(|| FinanceError::SymbolNotFound {
-        symbol: Some(slug.to_string()),
-        context: "DefiLlama knows no protocol by this slug".to_string(),
+    let resolved = resolve(list, slug).ok_or_else(|| {
+        FinanceError::symbol_not_found(slug, "DefiLlama knows no protocol by this slug")
     })?;
     let tvl_by_chain = chain_allocations(resolved.chains, &resolved.chain_tvls());
     let chains = match resolved.chains.is_empty() {
@@ -237,8 +236,8 @@ pub(super) fn to_protocol_tvl(slug: &str, list: &LiteResponse) -> Result<Protoco
         chains,
         tvl: resolved.tvl(),
         tvl_by_chain,
-        change_1d_percent: resolved.change(Period::Day),
-        change_7d_percent: resolved.change(Period::Week),
+        change_percent_1d: resolved.change(Period::Day),
+        change_percent_7d: resolved.change(Period::Week),
         market_cap: resolved.mcap,
     }))
 }

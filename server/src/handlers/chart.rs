@@ -19,7 +19,7 @@ use finance_query_server::graphql::{
 use finance_query_server::params::{BatchChartsQuery, ChartQuery, SparkQuery};
 use tracing::info;
 
-use super::gql_bridge::{build_rest_selection, execute_gql_rest, interval_to_gql, range_to_gql};
+use super::gql_bridge::{build_rest_selection, execute_gql_rest, gql_literal};
 
 ///
 /// Query: `interval` (default 1d), `range` (default 1mo), `start` (opt i64),
@@ -43,35 +43,18 @@ pub(crate) async fn get_chart(
             .into_response();
     }
 
-    let query = if let Some(start) = params.start {
-        let end = params.end.unwrap_or_else(|| {
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs() as i64
-        });
-        let events_arg = if params.events { ", events: true" } else { "" };
-        let patterns_arg = if params.patterns {
-            ", patterns: true"
-        } else {
-            ""
-        };
-        format!(
-            "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(start: {start}, end: {end}{events_arg}{patterns_arg}) {selection} }} }}"
-        )
+    let gql_interval = gql_literal!(interval, params.interval);
+    let gql_range = gql_literal!(time_range, params.range);
+    let window = chart_window(gql_interval, gql_range, params.start, params.end);
+    let events_arg = if params.events { ", events: true" } else { "" };
+    let patterns_arg = if params.patterns {
+        ", patterns: true"
     } else {
-        let gql_interval = interval_to_gql(params.interval);
-        let gql_range = range_to_gql(params.range);
-        let events_arg = if params.events { ", events: true" } else { "" };
-        let patterns_arg = if params.patterns {
-            ", patterns: true"
-        } else {
-            ""
-        };
-        format!(
-            "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(interval: {gql_interval}, range: {gql_range}{events_arg}{patterns_arg}) {selection} }} }}"
-        )
+        ""
     };
+    let query = format!(
+        "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart({window}{events_arg}{patterns_arg}) {selection} }} }}"
+    );
 
     info!(
         "Fetching chart data for {} (events={}, patterns={}, fields={:?})",
@@ -90,14 +73,31 @@ pub(crate) async fn get_chart(
     (StatusCode::OK, Json(result)).into_response()
 }
 
+/// The `chart` arguments choosing candles: `interval` with either an explicit
+/// `start`/`end` window (`end` defaulting to now) or a `range`.
+fn chart_window(interval: &str, range: &str, start: Option<i64>, end: Option<i64>) -> String {
+    match start {
+        Some(start) => {
+            let end = end.unwrap_or_else(|| {
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs() as i64
+            });
+            format!("interval: {interval}, start: {start}, end: {end}")
+        }
+        None => format!("interval: {interval}, range: {range}"),
+    }
+}
+
 /// GET /v2/charts?symbols=<csv>&interval=<str>&range=<str>&patterns=<bool>
 pub(crate) async fn get_batch_charts(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchChartsQuery>,
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let gql_interval = interval_to_gql(params.interval);
-    let gql_range = range_to_gql(params.range);
+    let gql_interval = gql_literal!(interval, params.interval);
+    let gql_range = gql_literal!(time_range, params.range);
     let patterns_arg = if params.patterns {
         ", patterns: true"
     } else {
@@ -186,8 +186,8 @@ pub(crate) async fn get_spark(
     Query(params): Query<SparkQuery>,
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let gql_interval = interval_to_gql(params.interval);
-    let gql_range = range_to_gql(params.range);
+    let gql_interval = gql_literal!(interval, params.interval);
+    let gql_range = gql_literal!(time_range, params.range);
     let syms_literal = gql_string_list_literal(&symbols);
     let item_selection = build_rest_spark_selection(params.fields.as_deref());
 
@@ -211,7 +211,7 @@ pub(crate) async fn get_spark(
 }
 
 /// Build the `spark { ... }` per-item selection set, expanding `meta` with its
-/// required nested sub-selection — mirrors `build_rest_chart_selection`.
+/// required nested sub-selection. Mirrors `build_rest_chart_selection`.
 fn build_rest_spark_selection(fields: Option<&str>) -> String {
     let top_selection = build_rest_selection(fields, GQL_SPARK_VALID_FIELDS);
     if !top_selection.contains("meta") {
@@ -231,8 +231,8 @@ fn build_rest_spark_selection(fields: Option<&str>) -> String {
 }
 
 /// Build the `chart { ... }` (or nested `charts.chart { ... }`) selection
-/// set, expanding `meta`/`candles` with their required nested sub-selection
-/// — mirrors `build_chart_selection` in mcp/src/tools/chart.rs.
+/// set, expanding `meta`/`candles` with their required nested sub-selection.
+/// Mirrors `build_chart_selection` in mcp/src/tools/chart.rs.
 /// `candles` is a paginated Connection field; `limit`/`cursor` are `None` for
 /// batch callers (which don't expose pagination params for the nested list).
 pub(crate) fn build_rest_chart_selection(
@@ -281,4 +281,31 @@ pub(crate) fn build_rest_chart_selection(
     }
     sel.push('}');
     sel
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_explicit_window_keeps_the_interval() {
+        let window = chart_window(
+            "ONE_HOUR",
+            "ONE_MONTH",
+            Some(1_700_000_000),
+            Some(1_700_086_400),
+        );
+        assert_eq!(
+            window,
+            "interval: ONE_HOUR, start: 1700000000, end: 1700086400"
+        );
+    }
+
+    #[test]
+    fn a_range_window_keeps_the_interval() {
+        assert_eq!(
+            chart_window("ONE_HOUR", "ONE_MONTH", None, None),
+            "interval: ONE_HOUR, range: ONE_MONTH"
+        );
+    }
 }

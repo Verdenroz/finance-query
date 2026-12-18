@@ -86,68 +86,15 @@ input GqlAlertRuleInput {
 }
 
 type GqlAroonData {
-	aroonUp: Float
-	aroonDown: Float
+	up: Float
+	down: Float
 }
 
 """
-Performance summary over the whole run.
+Execution settings shared by every strategy. Each falls back to the
+library default.
 """
-type GqlBacktestMetrics {
-	totalReturn: Float!
-	annualizedReturn: Float!
-	sharpeRatio: Float!
-	sortinoRatio: Float!
-	maxDrawdown: Float!
-	maxDrawdownDuration: Int!
-	winRate: Float!
-	profitFactor: Float!
-	avgTradeReturn: Float!
-	avgWinReturn: Float!
-	avgLossReturn: Float!
-	avgTradeDuration: Float!
-	totalTrades: Int!
-	winningTrades: Int!
-	losingTrades: Int!
-	largestWin: Float!
-	largestLoss: Float!
-	maxConsecutiveWins: Int!
-	maxConsecutiveLosses: Int!
-	calmarRatio: Float!
-	totalCommission: Float!
-	totalFinancingCost: Float!
-	longTrades: Int!
-	shortTrades: Int!
-	totalSignals: Int!
-	executedSignals: Int!
-	avgWinDuration: Float!
-	avgLossDuration: Float!
-	timeInMarket: Float!
-	maxIdlePeriod: Int!
-	totalDividendIncome: Float!
-	kellyCriterion: Float!
-	sqn: Float!
-	expectancy: Float!
-	omegaRatio: Float!
-	tailRatio: Float!
-	recoveryFactor: Float!
-	ulcerIndex: Float!
-	serenityRatio: Float!
-}
-
-"""
-Strategy and execution knobs. Every field falls back to the library default.
-"""
-input GqlBacktestParams {
-	fastPeriod: Int
-	slowPeriod: Int
-	period: Int
-	signalPeriod: Int
-	stdDev: Float
-	multiplier: Float
-	oversold: Float
-	overbought: Float
-	exitAtMiddle: Boolean
+input GqlBacktestConfig {
 	initialCapital: Float
 	commissionRate: Float
 	slippageRate: Float
@@ -159,6 +106,51 @@ input GqlBacktestParams {
 	maintenanceMarginRate: Float
 	shortBorrowRate: Float
 	marginInterestRate: Float
+}
+
+"""
+Performance summary over the whole run.
+"""
+type GqlBacktestMetrics {
+	totalReturn: Float!
+	annualizedReturn: Float
+	sharpeRatio: Float
+	sortinoRatio: Float
+	maxDrawdown: Float!
+	maxDrawdownBars: Int!
+	winRate: Float
+	profitFactor: Float
+	avgTradeReturn: Float
+	avgWinReturn: Float
+	avgLossReturn: Float
+	avgTradeDurationSecs: Float
+	totalTrades: Int!
+	winningTrades: Int!
+	losingTrades: Int!
+	largestWin: Float
+	largestLoss: Float
+	maxConsecutiveWins: Int!
+	maxConsecutiveLosses: Int!
+	calmarRatio: Float
+	totalCommission: Float!
+	totalFinancingCost: Float!
+	longTrades: Int!
+	shortTrades: Int!
+	totalSignals: Int!
+	executedSignals: Int!
+	avgWinDurationSecs: Float
+	avgLossDurationSecs: Float
+	timeInMarket: Float!
+	maxIdleSecs: Int!
+	totalDividendIncome: Float!
+	kellyCriterion: Float
+	sqn: Float
+	expectancy: Float
+	omegaRatio: Float
+	tailRatio: Float
+	recoveryFactor: Float
+	ulcerIndex: Float!
+	serenityRatio: Float
 }
 
 """
@@ -205,11 +197,6 @@ type GqlBollingerBandsData {
 	upper: Float
 	middle: Float
 	lower: Float
-}
-
-type GqlBullBearPowerData {
-	bullPower: Float
-	bearPower: Float
 }
 
 """
@@ -381,19 +368,16 @@ type GqlChartsBatch {
 }
 
 """
-A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,
-which has no serde rename of its own (plain snake_case JSON keys) — must
-not rename for deserialization either, even though GraphQL field names
-are camelCase.
+A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`.
 """
 type GqlCoinQuote {
 	id: String!
 	symbol: String!
 	name: String!
-	currentPrice: Float
+	price: Float
 	marketCap: Float
-	priceChangePercentage24H: Float
-	totalVolume: Float
+	changePercent24h: Float
+	volume24h: Float
 	circulatingSupply: Float
 	image: String
 	marketCapRank: Int
@@ -447,7 +431,7 @@ type GqlCoinQuoteEdge {
 }
 
 """
-Mirrors `finance_query::cftc::CommitmentsOfTraders`.
+Mirrors `finance_query::CommitmentsOfTraders`.
 """
 type GqlCommitmentsOfTraders {
 	"""
@@ -457,11 +441,11 @@ type GqlCommitmentsOfTraders {
 	"""
 	CFTC's own market and exchange name.
 	"""
-	marketAndExchangeName: String!
+	marketAndExchangeName: String
 	"""
 	CFTC contract market code identifying this market.
 	"""
-	cftcContractMarketCode: String!
+	cftcContractMarketCode: String
 	"""
 	Weekly report rows, oldest first.
 	"""
@@ -491,9 +475,7 @@ type GqlCommodityQuote {
 }
 
 """
-Mirrors `finance_query::CompanyProfile`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::CompanyProfile`.
 """
 type GqlCompanyProfile {
 	symbol: String
@@ -518,15 +500,14 @@ type GqlCompanyProfile {
 }
 
 """
-Mirrors `finance_query::CongressionalTrade`, which has no serde rename of
-its own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::CongressionalTrade`.
 """
 type GqlCongressionalTrade {
 	symbol: String
 	firstName: String
 	lastName: String
 	office: String
+	chamber: String
 	district: String
 	tradeType: String
 	amount: String
@@ -568,12 +549,11 @@ type GqlCongressionalTradeEdge {
 }
 
 """
-Mirrors `finance_query::cftc::CotObservation` — one weekly report row,
-broken down by trader category.
+Mirrors `finance_query::CotObservation`: one weekly report row by trader category.
 """
 type GqlCotObservation {
 	"""
-	Report date (`YYYY-MM-DD`) — the Tuesday the report is as of.
+	Report date (`YYYY-MM-DD`), the Tuesday the report is as of.
 	"""
 	reportDate: String!
 	openInterest: Float
@@ -634,33 +614,54 @@ type GqlCurrency {
 }
 
 """
-Input for the `customScreener` root field.
+A filter tree and its settings for `customScreener`. Every value is
+validated by the library; `GET /v2/screeners/fields` lists the valid ones.
 """
 input GqlCustomScreenerInput {
 	"""
+	Quote type (default: equity).
+	"""
+	quoteType: GqlScreenerQuoteType
+	"""
 	Number of results (default: 25, max: 250).
 	"""
-	size: Int! = 25
+	size: Int
 	"""
 	Pagination offset (default: 0).
 	"""
-	offset: Int! = 0
+	offset: Int
 	"""
-	Sort direction ascending (default: false = descending).
+	Sort field and order; each defaults to the quote type's default.
 	"""
-	sortAscending: Boolean! = false
+	sort: GqlScreenerSort
 	"""
-	Field to sort by (default: intradaymarketcap).
+	Extra fields to return per row in `values`.
 	"""
-	sortField: String
+	columns: [String!]
 	"""
-	Quote type: EQUITY or MUTUALFUND (default: EQUITY).
+	Filter tree: `{"and": [...]}`, `{"or": [...]}` or `{"field", "op", "value"}`.
 	"""
-	quoteType: String
+	filter: JSON
+}
+
+"""
+One page of custom screener results.
+"""
+type GqlCustomScreenerResults {
+	rows: [GqlScreenerRow!]!
 	"""
-	Filter conditions.
+	Matches across all pages, when Yahoo reports them.
 	"""
-	filters: [GqlFilterCondition!]! = []
+	total: Int
+	offset: Int!
+	"""
+	Records on this page, including skipped ones.
+	"""
+	size: Int!
+	"""
+	Records dropped because they carried no symbol or failed to decode.
+	"""
+	skipped: Int!
 }
 
 """
@@ -674,9 +675,7 @@ type GqlDividend {
 """
 Computed dividend analytics.
 
-Mirrors `finance_query::models::chart::DividendAnalytics`, which has no
-serde rename of its own (plain snake_case JSON keys) — must not rename
-for deserialization either, even though GraphQL field names are camelCase.
+Mirrors `finance_query::models::chart::DividendAnalytics`.
 """
 type GqlDividendAnalytics {
 	totalPaid: Float!
@@ -717,7 +716,7 @@ type GqlDividendEdge {
 }
 
 """
-Dividend payment date — cash arrives in the account.
+Dividend payment date: cash arrives in the account.
 """
 type GqlDividendPaymentEvent {
 	amount: Float
@@ -788,7 +787,7 @@ type GqlEarningsEvent {
 	epsEstimateAvg: Float
 	epsEstimateHigh: Float
 	revenueEstimateAvg: Int
-	isEstimate: Boolean!
+	isEstimate: Boolean
 }
 
 type GqlEarningsHistory {
@@ -820,12 +819,31 @@ type GqlEarningsSurpriseHistory {
 	surprises: [GqlEarningsSurprise!]!
 }
 
+"""
+A call transcript. `paragraphs` is a paginated connection because a full
+call's `text` can be tens of thousands of tokens.
+"""
 type GqlEarningsTranscript {
 	symbol: String
 	quarter: String
 	year: Int
 	date: String
+	title: String
+	url: String
 	text: String!
+	"""
+	Paragraphs in speaking order, with the speaker's name and start time.
+	"""
+	paragraphs(
+		"""
+		Max paragraphs to return; omitted = every paragraph in one page
+		"""
+		first: Int,
+		"""
+		Opaque continuation cursor from a previous page's endCursor
+		"""
+		after: String
+	): GqlTranscriptParagraphConnection!
 }
 
 type GqlEarningsTrend {
@@ -835,7 +853,9 @@ type GqlEarningsTrend {
 }
 
 type GqlEarningsTrendPeriod {
+	period: String
 	endDate: String
+	growth: JSON
 	earningsEstimate: GqlEarningsEstimate
 	revenueEstimate: GqlRevenueEstimate
 	epsTrend: GqlEpsTrend
@@ -847,7 +867,7 @@ Economic data release (requires the `fred` feature).
 """
 type GqlEconomicReleaseEvent {
 	name: String!
-	seriesId: String!
+	releaseId: Int!
 }
 
 """
@@ -860,12 +880,12 @@ type GqlEdgarCik {
 
 type GqlEdgarFiling {
 	accessionNumber: String!
-	filingDate: String!
-	reportDate: String!
+	filingDate: String
+	reportDate: String
 	form: String!
-	size: Int!
-	primaryDocument: String!
-	primaryDocDescription: String!
+	size: Int
+	primaryDocument: String
+	primaryDocDescription: String
 }
 
 type GqlEdgarFilingConnection {
@@ -912,7 +932,7 @@ type GqlEdgarSearchResults {
 }
 
 type GqlEdgarSubmissions {
-	cik: String
+	cik: Int
 	name: String
 	tickers: [String!]!
 	exchanges: [String!]!
@@ -924,11 +944,11 @@ type GqlEdgarSubmissions {
 	entityType: String
 	stateOfIncorporation: String
 	website: String
-	insiderTransactionForOwnerExists: Int
-	insiderTransactionForIssuerExists: Int
+	insiderTransactionForOwnerExists: Boolean
+	insiderTransactionForIssuerExists: Boolean
 	"""
 	Filing history. Can be large (hundreds+ of filings for established
-	companies) — paginated.
+	companies). Paginated.
 	"""
 	filings(
 		"""
@@ -948,11 +968,11 @@ type GqlElderRayData {
 }
 
 type GqlEpsRevisions {
-	upLast7Days: JSON
-	upLast30Days: JSON
-	downLast7Days: JSON
-	downLast30Days: JSON
-	downLast90Days: JSON
+	upLast7d: JSON
+	upLast30d: JSON
+	downLast7d: JSON
+	downLast30d: JSON
+	downLast90d: JSON
 	epsRevisionsCurrency: String
 }
 
@@ -1050,7 +1070,7 @@ The kind of financial event, with its event-specific payload.
 union GqlEventKind = GqlEarningsEvent | GqlExDividendEvent | GqlDividendPaymentEvent | GqlOptionsExpirationEvent | GqlEconomicReleaseEvent | GqlUnknownEvent
 
 """
-Ex-dividend date — shares must be held before this date to receive the dividend.
+Ex-dividend date: shares must be held before this date to receive the dividend.
 """
 type GqlExDividendEvent {
 	amount: Float
@@ -1062,7 +1082,7 @@ A supported stock exchange with its symbol suffix and data provider.
 type GqlExchange {
 	country: String!
 	market: String!
-	suffix: String!
+	suffix: String
 	delay: String!
 	dataProvider: String!
 }
@@ -1072,7 +1092,7 @@ One executive's disclosed compensation for a year.
 """
 type GqlExecutiveCompensation {
 	symbol: String
-	cik: String
+	cik: Int
 	companyName: String
 	nameAndPosition: String
 	year: Int
@@ -1182,9 +1202,7 @@ type GqlFactDataPointEdge {
 }
 
 """
-Mirrors `finance_query::FailToDeliver`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase.
+Mirrors `finance_query::FailToDeliver`.
 """
 type GqlFailToDeliver {
 	symbol: String
@@ -1238,8 +1256,8 @@ A single entry from an RSS/Atom feed.
 """
 type GqlFeedEntry {
 	title: String!
-	url: String!
-	published: String
+	link: String!
+	publishedAt: Int
 	summary: String
 	source: String!
 }
@@ -1274,8 +1292,7 @@ type GqlFeedEntryEdge {
 }
 
 """
-Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde
-rename of its own (plain snake_case keys).
+Mirrors `finance_query::indicators::FibonacciLevels`.
 """
 type GqlFibonacciLevels {
 	swingHigh: Float
@@ -1301,27 +1318,6 @@ Which filing form to fetch sectioned text for.
 enum GqlFilingSectionForm {
 	TEN_K
 	EIGHT_K
-}
-
-"""
-A single filter condition for `customScreener`. `field`/`operator` are
-validated against `EquityField`/`FundField` server-side (safe to splice
-into the upstream Yahoo query only after that match succeeds) — same
-validation as the REST `/v2/screeners/custom` endpoint.
-"""
-input GqlFilterCondition {
-	"""
-	Field name (e.g. "region", "avgdailyvol3m", "intradaymarketcap").
-	"""
-	field: String!
-	"""
-	Operator: eq, gt, gte, lt, lte, btwn.
-	"""
-	operator: String!
-	"""
-	Value(s) for the condition — a number, string, or `[min, max]` array for `btwn`.
-	"""
-	value: JSON!
 }
 
 """
@@ -1452,10 +1448,10 @@ enum GqlFrequency {
 type GqlFundOwner {
 	maxAge: Int
 	organization: String
-	pctHeld: JSON
+	heldPercent: JSON
 	position: JSON
 	value: JSON
-	pctChange: JSON
+	changePercent: JSON
 	reportDate: JSON
 }
 
@@ -1523,7 +1519,7 @@ type GqlFuturesQuote {
 }
 
 """
-Mirrors `finance_query::crypto::GlobalCryptoStats`.
+Mirrors `finance_query::GlobalCryptoStats`.
 """
 type GqlGlobalCryptoStats {
 	activeCryptocurrencies: Int
@@ -1532,11 +1528,11 @@ type GqlGlobalCryptoStats {
 	totalVolumeUsd: Float
 	btcDominance: Float
 	ethDominance: Float
-	marketCapChangePercentage24HUsd: Float
+	marketCapChangePercent24hUsd: Float
 }
 
 type GqlGradeChange {
-	epochGradeDate: Int
+	gradeDate: Int
 	firm: String
 	fromGrade: String
 	toGrade: String
@@ -1634,9 +1630,9 @@ One addition or removal from an index's constituent list.
 """
 type GqlIndexConstituentChange {
 	date: String
-	symbol: String
+	addedSymbol: String
 	addedSecurity: String
-	removedTicker: String
+	removedSymbol: String
 	removedSecurity: String
 	reason: String
 }
@@ -1696,7 +1692,7 @@ All technical indicators for a symbol (latest values).
 
 Mirrors the library's `IndicatorsSummary`, which itself has
 `#[serde(rename_all = "camelCase")]` (its JSON keys are camelCase, e.g.
-`"sma10"`) — this type must match that for deserialization, in addition
+`"sma10"`), so this type must match that for deserialization, in addition
 to using the same convention for its own GraphQL-facing field names.
 """
 type GqlIndicatorsSummary {
@@ -1734,11 +1730,10 @@ type GqlIndicatorsSummary {
 	macd: GqlMacdData
 	adx14: Float
 	aroon: GqlAroonData
-	supertrend: GqlSuperTrendData
+	supertrend: GqlSupertrendData
 	ichimoku: GqlIchimokuData
 	parabolicSar: Float
-	bullBearPower: GqlBullBearPowerData
-	elderRayIndex: GqlElderRayData
+	elderRay: GqlElderRayData
 	bollingerBands: GqlBollingerBandsData
 	atr14: Float
 	keltnerChannels: GqlKeltnerChannelsData
@@ -1814,7 +1809,7 @@ type GqlIndustryResearchReport {
 	id: String
 	title: String
 	provider: String
-	reportDate: String
+	reportDate: Int
 	reportType: String
 	investmentRating: String
 	targetPrice: Float
@@ -1941,10 +1936,10 @@ type GqlInsiderTransactions {
 type GqlInstitutionOwner {
 	maxAge: Int
 	organization: String
-	pctHeld: JSON
+	heldPercent: JSON
 	position: JSON
 	value: JSON
-	pctChange: JSON
+	changePercent: JSON
 	reportDate: JSON
 }
 
@@ -2073,8 +2068,8 @@ type GqlLookupQuote {
 	longName: String
 	quoteType: String
 	exchange: String
-	exchDisp: String
-	typeDisp: String
+	exchangeDisplay: String
+	typeDisplay: String
 	industry: String
 	sector: String
 	regularMarketPrice: Float
@@ -2106,7 +2101,7 @@ enum GqlLookupType {
 }
 
 type GqlMacdData {
-	macd: Float
+	line: Float
 	signal: Float
 	histogram: Float
 }
@@ -2184,6 +2179,7 @@ A single market-wide calendar entry.
 type GqlMarketCalendarEntry {
 	symbol: String
 	date: String
+	time: Int
 	detail: GqlMarketCalendarDetail!
 }
 
@@ -2217,18 +2213,18 @@ type GqlMarketEconomicDetail {
 	previous: Float
 	estimate: Float
 	change: Float
-	changePercentage: Float
+	changePercent: Float
 	impact: String
 }
 
 """
-Also used for `MarketStatus` entries — providers report exchange
-open/closed status through this same shape (`status` carries "open"/"closed").
+Also used for `MarketStatus` entries, which set `marketState` instead of `status`.
 """
 type GqlMarketHolidayDetail {
 	name: String
 	exchange: String
 	status: String
+	marketState: String
 	open: String
 	close: String
 }
@@ -2290,8 +2286,7 @@ type GqlMarketSummaryQuote {
 	regularMarketChange: JSON
 	regularMarketChangePercent: JSON
 	regularMarketPreviousClose: JSON
-	regularMarketTime: JSON
-	spark: JSON
+	regularMarketTime: Int
 }
 
 """
@@ -2302,9 +2297,9 @@ type GqlMarketTime {
 	name: String!
 	status: String!
 	message: String
-	open: String
-	close: String
-	time: String
+	open: Int
+	close: Int
+	time: Int
 	timezone: String
 	timezoneShort: String
 	gmtOffset: Int
@@ -2313,7 +2308,7 @@ type GqlMarketTime {
 
 """
 Fallback for `CalendarDetail` variants added to the library after this
-schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this
+schema was written: `CalendarDetail` is `#[non_exhaustive]`, so this
 keeps the conversion total instead of panicking on a future variant.
 """
 type GqlMarketUnknownDetail {
@@ -2341,9 +2336,12 @@ A scraped news article.
 type GqlNews {
 	title: String!
 	link: String!
-	source: String!
-	img: String!
-	time: String!
+	source: String
+	image: String
+	"""
+	Publication time in epoch seconds (UTC).
+	"""
+	publishedAt: Int
 	"""
 	Sentiment score for this article's title (VADER lexicon-based); `null`
 	if the `sentiment` feature isn't compiled in.
@@ -2389,13 +2387,12 @@ type GqlOptionContract {
 	currency: String
 	lastPrice: Float
 	change: Float
-	percentChange: Float
+	changePercent: Float
 	volume: Float
 	openInterest: Float
 	bid: Float
 	ask: Float
-	contractSize: String
-	expiration: Int
+	expiration: String
 	lastTradeDate: Int
 	impliedVolatility: Float
 	inTheMoney: Boolean
@@ -2435,9 +2432,9 @@ Options chain data for a symbol.
 """
 type GqlOptions {
 	"""
-	Available expiration dates (Unix timestamps).
+	Available expiration dates (YYYY-MM-DD).
 	"""
-	expirationDates: [Int!]!
+	expirationDates: [String!]!
 	"""
 	Available strike prices.
 	"""
@@ -2501,59 +2498,22 @@ type GqlOptionsExpirationEvent {
 """
 Pagination metadata for fields whose pagination genuinely happens at the
 *input* level (an `offset`/`size`-style arg the upstream API already
-consumes to fetch the requested slice directly — screener's `customScreener`,
+consumes to fetch the requested slice directly, as in screener's `customScreener`,
 EDGAR's `edgarSearch`) rather than by fetching everything and slicing in
 Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`
-wrapping — that would just be redundant pagination vocabulary layered on
+wrapping: that would just be redundant pagination vocabulary layered on
 top of the offset/size that already did the real work) and add this as a
 `pageInfo` sibling field alongside their existing `total`/`totalHits`.
 
 A distinct type from `async_graphql::connection::PageInfo` (which is
 `#[graphql(internal)]` and doesn't derive `Clone`/`Debug`, so it isn't
-meant for reuse in ordinary struct fields) — same shape, usable directly.
+meant for reuse in ordinary struct fields) with the same shape, usable directly.
 """
 type GqlPageInfo {
 	hasPreviousPage: Boolean!
 	hasNextPage: Boolean!
 	startCursor: String
 	endCursor: String
-}
-
-type GqlParagraph {
-	speaker: Int!
-	start: Float!
-	end: Float!
-	text: String!
-	sentences: [GqlSentence!]!
-}
-
-type GqlParagraphConnection {
-	"""
-	Information to aid in pagination.
-	"""
-	pageInfo: PageInfo!
-	"""
-	A list of edges.
-	"""
-	edges: [GqlParagraphEdge!]!
-	"""
-	A list of nodes.
-	"""
-	nodes: [GqlParagraph!]!
-}
-
-"""
-An edge in a connection.
-"""
-type GqlParagraphEdge {
-	"""
-	The item at the end of the edge
-	"""
-	node: GqlParagraph!
-	"""
-	A cursor for use in pagination
-	"""
-	cursor: String!
 }
 
 type GqlPerformingCompany {
@@ -2575,11 +2535,19 @@ type GqlPivotPointsData {
 }
 
 """
+Direction of a position.
+"""
+enum GqlPositionSide {
+	long
+	short
+}
+
+"""
 Mirrors `finance_query::PressRelease`.
 """
 type GqlPressRelease {
 	symbol: String
-	date: String
+	publishedAt: Int
 	title: String
 	text: String
 }
@@ -2615,38 +2583,42 @@ A real-time price update from the streaming WebSocket, mirroring `PriceUpdate`.
 """
 type GqlPriceUpdate {
 	symbol: String!
-	price: Float!
+	price: Float
 	timestampMs: EpochMillis
 	currency: String
 	exchange: String
 	quoteType: String!
-	marketHours: String!
-	changePercent: Float!
-	dayVolume: Float!
-	dayHigh: Float!
-	dayLow: Float!
-	change: Float!
+	marketHours: String
+	changePercent: Float
+	dayVolume: Float
+	dayHigh: Float
+	dayLow: Float
+	change: Float
 	shortName: String
 	expiration: Int
-	openPrice: Float!
-	previousClose: Float!
-	strikePrice: Float
+	openPrice: Float
+	previousClose: Float
+	strike: Float
 	underlyingSymbol: String
 	openInterest: Float
-	optionType: String!
-	miniOption: Boolean!
-	lastSize: Float!
-	bid: Float!
-	bidSize: Float!
-	ask: Float!
-	askSize: Float!
-	priceHint: Int!
-	vol24Hr: Float!
-	volAllCurrencies: Float!
+	optionType: String
+	miniOption: Boolean
+	lastSize: Float
+	bid: Float
+	bidSize: Float
+	ask: Float
+	askSize: Float
+	priceHint: Int
+	"""
+	24-hour traded volume in the quote currency (`currency`); null when the provider
+	reports only base-asset volume.
+	"""
+	volume24h: Float
+	volumeAllCurrencies: Float
 	fromCurrency: String
 	lastMarket: String
-	circulatingSupply: Float!
-	marketCap: Float!
+	circulatingSupply: Float
+	marketCap: Float
 }
 
 """
@@ -2660,8 +2632,8 @@ type GqlProtocolTvl {
 	chains: [String!]!
 	tvl: Float
 	tvlByChain: [GqlChainAllocation!]!
-	change1DPercent: Float
-	change7DPercent: Float
+	changePercent1d: Float
+	changePercent7d: Float
 	marketCap: Float
 }
 
@@ -2782,10 +2754,10 @@ type GqlQuote {
 	bookValue: JSON
 	sector: String
 	sectorKey: String
-	sectorDisp: String
+	sectorDisplay: String
 	industry: String
 	industryKey: String
-	industryDisp: String
+	industryDisplay: String
 	longBusinessSummary: String
 	website: String
 	irWebsite: String
@@ -2807,8 +2779,8 @@ type GqlQuote {
 	overallRisk: Int
 	timeZoneFullName: String
 	timeZoneShortName: String
-	gmtOffSetMilliseconds: Int
-	firstTradeDateEpochUtc: Int
+	gmtOffsetMs: Int
+	firstTradeDate: Int
 	exchangeDataDelayedBy: Int
 	financialCurrency: String
 	tradeable: Boolean
@@ -2831,12 +2803,6 @@ type GqlQuote {
 	majorHoldersBreakdown: JSON
 	netSharePurchaseActivity: JSON
 	secFilings: JSON
-	balanceSheetHistory: JSON
-	balanceSheetHistoryQuarterly: JSON
-	cashflowStatementHistory: JSON
-	cashflowStatementHistoryQuarterly: JSON
-	incomeStatementHistory: JSON
-	incomeStatementHistoryQuarterly: JSON
 	equityPerformance: JSON
 	indexTrend: JSON
 	industryTrend: JSON
@@ -2881,8 +2847,8 @@ Quote type metadata for a symbol (exchange, timezone, identifiers).
 """
 type GqlQuoteTypeData {
 	exchange: String
-	firstTradeDateEpochUtc: Int
-	gmtOffSetMilliseconds: Int
+	firstTradeDate: Int
+	gmtOffsetMs: Int
 	longName: String
 	maxAge: Int
 	messageBoardId: String
@@ -2931,10 +2897,7 @@ type GqlRatingConsensus {
 
 """
 Similar-stock recommendations for one symbol, mirroring
-`finance_query::Recommendation`, which has no serde rename of its own
-(plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps
-deserialization accepting those keys while `rename_all` documents the
-camelCase names GraphQL actually puts on the wire.
+`finance_query::Recommendation`.
 """
 type GqlRecommendation {
 	symbol: String!
@@ -3012,7 +2975,7 @@ A research report result from `search`.
 type GqlResearchReport {
 	reportHeadline: String
 	author: String
-	reportDate: EpochMillis
+	reportDate: Int
 	id: String
 	provider: String
 }
@@ -3039,23 +3002,20 @@ type GqlRiskFactor {
 """
 Risk/performance summary for a symbol.
 
-Mirrors `finance_query::risk::RiskSummary`, which has no serde rename of
-its own (its JSON keys are plain snake_case matching its Rust field
-names) — so this type must NOT rename for deserialization either, even
-though the GraphQL-facing field names are camelCase.
+Mirrors `finance_query::risk::RiskSummary`.
 """
 type GqlRiskSummary {
-	var95: Float!
-	var99: Float!
-	parametricVar95: Float!
-	cvar95: Float!
-	cvar99: Float!
-	parametricCvar95: Float!
-	omega: Float!
-	kelly: Float!
-	sharpe: Float
-	sortino: Float
-	calmar: Float
+	var95: Float
+	var99: Float
+	parametricVar95: Float
+	cvar95: Float
+	cvar99: Float
+	parametricCvar95: Float
+	omegaRatio: Float
+	kellyCriterion: Float
+	sharpeRatio: Float
+	sortinoRatio: Float
+	calmarRatio: Float
 	beta: Float
 	maxDrawdown: Float!
 	maxDrawdownRecoveryPeriods: Float
@@ -3083,15 +3043,56 @@ enum GqlScreener {
 }
 
 """
+A field a custom screener accepts.
+"""
+type GqlScreenerField {
+	name: String!
+	kind: GqlScreenerFieldKind!
+	description: String!
+	"""
+	Unit of a numeric field.
+	"""
+	unit: String
+	"""
+	Filter operators the field accepts.
+	"""
+	operators: [String!]!
+	"""
+	Allowed values of a categorical field.
+	"""
+	values: [String!]!
+}
+
+"""
+Whether a custom screener field is numeric or categorical.
+"""
+enum GqlScreenerFieldKind {
+	numeric
+	categorical
+}
+
+"""
+The fields a custom screener accepts for one quote type.
+"""
+type GqlScreenerFields {
+	quoteType: GqlScreenerQuoteType!
+	fields: [GqlScreenerField!]!
+	"""
+	Largest accepted page size.
+	"""
+	maxSize: Int!
+}
+
+"""
 A single quote result from a predefined or custom screener.
 """
 type GqlScreenerQuote {
 	symbol: String!
-	shortName: String!
+	shortName: String
 	longName: String
 	displayName: String
 	quoteType: String!
-	exchange: String!
+	exchange: String
 	regularMarketPrice: JSON!
 	regularMarketChange: JSON!
 	regularMarketChangePercent: JSON!
@@ -3101,8 +3102,8 @@ type GqlScreenerQuote {
 	regularMarketPreviousClose: JSON
 	regularMarketTime: JSON
 	regularMarketVolume: JSON
-	averageDailyVolume3Month: JSON
-	averageDailyVolume10Day: JSON
+	averageDailyVolume3m: JSON
+	averageDailyVolume10d: JSON
 	marketCap: JSON
 	sharesOutstanding: JSON
 	fiftyTwoWeekHigh: JSON
@@ -3148,7 +3149,16 @@ type GqlScreenerQuote {
 }
 
 """
-Results from a predefined or custom screener.
+Quote type of a custom screener. Values keep the lowercase spelling the REST body and
+MCP tools use.
+"""
+enum GqlScreenerQuoteType {
+	equity
+	mutualfund
+}
+
+"""
+Results from a predefined screener.
 """
 type GqlScreenerResults {
 	quotes: [GqlScreenerQuote!]!
@@ -3156,11 +3166,38 @@ type GqlScreenerResults {
 	description: String
 	lastUpdated: Int
 	total: Int
+}
+
+"""
+One row of a custom screener page.
+"""
+type GqlScreenerRow {
 	"""
-	Present only for `customScreener` (predefined `screener` has no
-	underlying offset support upstream, so no pagination metadata to report).
+	The row's quote.
 	"""
-	pageInfo: GqlPageInfo
+	quote: GqlScreenerQuote!
+	"""
+	Requested `columns`, keyed by field name, each a formatted number.
+	"""
+	values: JSON!
+	"""
+	Category values (sector, exchange) Yahoo returned with the row.
+	"""
+	categories: JSON
+}
+
+"""
+Sorting of a custom screener page.
+"""
+input GqlScreenerSort {
+	"""
+	Field to sort by (default: the quote type's default field).
+	"""
+	field: String
+	"""
+	Sort order (default: desc).
+	"""
+	order: GqlSortOrder
 }
 
 """
@@ -3174,7 +3211,7 @@ type GqlSearchNews {
 	providerPublishTime: Int
 	type: String
 	"""
-	Opaque nested thumbnail object (resolutions/urls) — not curated further.
+	Opaque nested thumbnail object (resolutions/urls), not curated further.
 	"""
 	thumbnail: JSON
 	relatedTickers: [String!]
@@ -3189,16 +3226,13 @@ type GqlSearchQuote {
 	longName: String
 	quoteType: String
 	exchange: String
-	exchDisp: String
-	typeDisp: String
+	exchangeDisplay: String
+	typeDisplay: String
 	industry: String
-	industryDisp: String
+	industryDisplay: String
 	sector: String
-	sectorDisp: String
-	isYahooFinance: Boolean
-	dispSecIndFlag: Boolean
+	sectorDisplay: String
 	logoUrl: String
-	score: Float
 }
 
 type GqlSearchQuoteConnection {
@@ -3336,19 +3370,12 @@ type GqlSectorResearchReport {
 	id: String!
 	headline: String
 	provider: String
-	reportDate: String
+	reportDate: Int
 	reportTitle: String
 	reportType: String
 	targetPrice: Float
 	targetPriceStatus: String
 	investmentRating: String
-}
-
-type GqlSentence {
-	start: Float!
-	end: Float!
-	text: String!
-	words: [GqlWord!]!
 }
 
 """
@@ -3400,11 +3427,31 @@ type GqlShortVolumeEdge {
 }
 
 """
+What a strategy signal asks the engine to do.
+"""
+enum GqlSignalDirection {
+	long
+	short
+	exit
+	hold
+	scale_in
+	scale_out
+}
+
+"""
 A single recommended/similar symbol with its similarity score.
 """
 type GqlSimilarSymbol {
 	symbol: String!
 	score: Float!
+}
+
+"""
+Sort direction of a custom screener.
+"""
+enum GqlSortOrder {
+	asc
+	desc
 }
 
 """
@@ -3426,17 +3473,6 @@ plus any per-symbol fetch errors.
 type GqlSparkBatch {
 	sparks: [GqlSpark!]!
 	errors: [GqlBatchError!]!
-}
-
-type GqlSpeakerData {
-	company: String
-	name: String!
-	role: String
-}
-
-type GqlSpeakerMapping {
-	speaker: Int!
-	speakerData: GqlSpeakerData!
 }
 
 """
@@ -3464,11 +3500,6 @@ enum GqlStatementType {
 	CASH_FLOW
 }
 
-"""
-Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d`
-fields serialize as `"%K"`/`"%D"` (a custom per-field rename, not plain
-camelCase) — must match exactly for deserialization to find them.
-"""
 type GqlStochasticData {
 	k: Float
 	d: Float
@@ -3486,9 +3517,32 @@ enum GqlStrategy {
 	DONCHIAN_BREAKOUT
 }
 
-type GqlSuperTrendData {
+"""
+A prebuilt strategy and its knobs.
+"""
+input GqlStrategyChoice {
+	id: GqlStrategy!
+	params: GqlStrategyParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null}
+}
+
+"""
+Knobs of a prebuilt strategy. Each falls back to the strategy's own default.
+"""
+input GqlStrategyParams {
+	fastPeriod: Int
+	slowPeriod: Int
+	period: Int
+	signalPeriod: Int
+	stdDev: Float
+	multiplier: Float
+	oversold: Float
+	overbought: Float
+	exitAtMiddle: Boolean
+}
+
+type GqlSupertrendData {
 	value: Float
-	trend: String
+	isUptrend: Boolean
 }
 
 """
@@ -3556,14 +3610,14 @@ type GqlSymbolDetails {
 	compositeFigi: String
 	shareClassFigi: String
 	active: Boolean
-	delistedUtc: String
+	delistedAt: Int
 	providerId: String
 }
 
 """
 Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain
 payment list here (mirrors `BatchDividendsResponse.dividends:
-HashMap<String, Vec<Dividend>>`) — batch dividends has no per-symbol
+HashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol
 analytics, unlike the single-symbol `GqlDividends`.
 """
 type GqlSymbolDividends {
@@ -3601,7 +3655,7 @@ type GqlSymbolDividendsEdge {
 }
 
 """
-Wrapper for batch financials: `{symbol, statement}` — `statement` is every
+Wrapper for batch financials (`{symbol, statement}`), where `statement` is every
 line item in that symbol's statement, not a single one.
 """
 type GqlSymbolFinancials {
@@ -3647,8 +3701,7 @@ type GqlSymbolIndicatorsEdge {
 }
 
 """
-Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral
-discovery shape, here populated from CoinGecko's coin universe.
+Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe.
 """
 type GqlSymbolMatch {
 	symbol: String!
@@ -3791,7 +3844,12 @@ type GqlTicker {
 		"""
 		limit: Int! = 10
 	): [GqlPressRelease!]!
-	options(date: Int): GqlOptions!
+	options(
+		"""
+		Expiration date (YYYY-MM-DD), as listed in expirationDates. Unix seconds are also accepted and read as the UTC calendar day they fall on. Omitted = nearest expiration.
+		"""
+		date: String
+	): GqlOptions!
 	"""
 	Similar-stock recommendations for this symbol.
 	"""
@@ -3826,9 +3884,9 @@ type GqlTicker {
 	"""
 	earningsSurprises: GqlEarningsSurpriseHistory!
 	"""
-	Earnings call transcript, provider-neutral shape (Yahoo or Alpha
-	Vantage). Distinct from [`transcript`](Self::transcript)'s
-	Yahoo-only, richer shape.
+	Earnings call transcript from the routed corporate provider (Yahoo or
+	Alpha Vantage). Unlike [`transcript`](Self::transcript), which is
+	always Yahoo, it has no paragraphs for providers that only return text.
 	"""
 	earningsTranscript(
 		"""
@@ -3873,7 +3931,7 @@ type GqlTicker {
 		Target language for translated text fields (BCP 47)
 		"""
 		lang: String
-	): GqlTranscript!
+	): GqlEarningsTranscript!
 	"""
 	Earnings call transcripts for this symbol.
 	"""
@@ -3882,7 +3940,7 @@ type GqlTicker {
 		Target language for translated text fields (BCP 47)
 		"""
 		lang: String
-	): [GqlTranscriptWithMeta!]!
+	): [GqlEarningsTranscript!]!
 	"""
 	Congressional trading disclosures for this symbol (FMP when
 	`FMP_API_KEY` is set, falling back to keyless House PTR disclosures
@@ -3914,7 +3972,7 @@ type GqlTicker {
 	): GqlFailToDeliverConnection!
 	"""
 	Sectioned text of one filing by accession number. Routes through EDGAR
-	(best-effort HTML extraction) or Polygon when configured.
+	(best-effort HTML extraction) or Massive when configured.
 	"""
 	filingSections(
 		"""
@@ -3928,7 +3986,7 @@ type GqlTicker {
 	): [GqlFilingSection!]!
 	"""
 	Risk factors extracted from this symbol's SEC filings. Routes through
-	EDGAR (best-effort HTML extraction) or Polygon when configured.
+	EDGAR (best-effort HTML extraction) or Massive when configured.
 	"""
 	riskFactors: [GqlRiskFactor!]!
 	"""
@@ -4015,7 +4073,7 @@ enum GqlTimeRange {
 One completed round trip.
 """
 type GqlTrade {
-	side: String!
+	side: GqlPositionSide!
 	entryTimestamp: Int!
 	exitTimestamp: Int!
 	entryPrice: Float!
@@ -4073,11 +4131,7 @@ engine-side ordering knobs on `finance_query::backtesting::Signal`
 (order type, bracket overrides, expiry) are inputs, not results.
 """
 type GqlTradeSignal {
-	"""
-	`SignalDirection` is `#[non_exhaustive]`, so a new library variant
-	must not fail deserialization here.
-	"""
-	direction: String!
+	direction: GqlSignalDirection!
 	strength: Float!
 	timestamp: Int!
 	price: Float!
@@ -4085,66 +4139,48 @@ type GqlTradeSignal {
 	tags: [String!]!
 }
 
-type GqlTranscript {
-	transcriptContent: GqlTranscriptContent!
-	transcriptMetadata: GqlTranscriptMetadata!
-}
-
-type GqlTranscriptContent {
-	companyId: Int!
-	eventId: Int!
-	version: String
-	speakerMapping: [GqlSpeakerMapping!]!
-	transcript: GqlTranscriptData
-}
-
-type GqlTranscriptData {
-	numberOfSpeakers: Int!
+type GqlTranscriptParagraph {
+	speaker: String
+	role: String
+	company: String
+	start: Float!
+	end: Float!
 	text: String!
-	"""
-	Per-paragraph breakdown (speaker, start/end timestamp, text). A full
-	call's `text` blob can be tens of thousands of tokens — paginate
-	through paragraphs instead when only part of the call is needed.
-	"""
-	paragraphs(
-		"""
-		Max paragraphs to return; omitted = every paragraph in one page
-		"""
-		first: Int,
-		"""
-		Opaque continuation cursor from a previous page's endCursor
-		"""
-		after: String
-	): GqlParagraphConnection!
 }
 
-type GqlTranscriptMetadata {
-	date: Int!
-	eventId: Int!
-	eventType: String!
-	fiscalPeriod: String!
-	fiscalYear: Int!
-	isLatest: Boolean!
-	s3Url: String!
-	title: String!
-	transcriptId: Int!
-	transcriptType: String!
-	updated: Int!
+type GqlTranscriptParagraphConnection {
+	"""
+	Information to aid in pagination.
+	"""
+	pageInfo: PageInfo!
+	"""
+	A list of edges.
+	"""
+	edges: [GqlTranscriptParagraphEdge!]!
+	"""
+	A list of nodes.
+	"""
+	nodes: [GqlTranscriptParagraph!]!
 }
 
-type GqlTranscriptWithMeta {
-	eventId: String!
-	quarter: String
-	year: Int
-	title: String!
-	url: String!
-	transcript: GqlTranscript!
+"""
+An edge in a connection.
+"""
+type GqlTranscriptParagraphEdge {
+	"""
+	The item at the end of the edge
+	"""
+	node: GqlTranscriptParagraph!
+	"""
+	A cursor for use in pagination
+	"""
+	cursor: String!
 }
 
 """
 One US Treasury securities auction. Rows exist from announcement onwards,
 so an auction that has not been held yet carries its terms with every
-result field `null`. Bills report `highDiscntRate`/`highInvestmentRate`
+result field `null`. Bills report `highDiscountRate`/`highInvestmentRate`
 and leave `highYield` unset; notes and bonds do the reverse.
 """
 type GqlTreasuryAuction {
@@ -4157,21 +4193,21 @@ type GqlTreasuryAuction {
 	maturityDate: String!
 	reopening: Boolean
 	auctionFormat: String
-	intRate: Float
-	offeringAmt: Float
+	interestRate: Float
+	offeringAmount: Float
 	totalTendered: Float
 	totalAccepted: Float
 	bidToCoverRatio: Float
 	highYield: Float
-	highDiscntRate: Float
+	highDiscountRate: Float
 	highInvestmentRate: Float
 	highPrice: Float
 	primaryDealerAccepted: Float
 	directBidderAccepted: Float
 	indirectBidderAccepted: Float
-	compAccepted: Float
-	noncompAccepted: Float
-	somaAccepted: Float
+	competitiveAccepted: Float
+	noncompetitiveAccepted: Float
+	federalReserveAccepted: Float
 }
 
 type GqlTreasuryAuctionConnection {
@@ -4254,8 +4290,7 @@ type GqlTreasuryYieldEdge {
 }
 
 """
-Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,
-same no-serde-rename rule as [`GqlCoinQuote`].
+Mirrors `finance_query::TrendingCoin`.
 """
 type GqlTrendingCoin {
 	id: String
@@ -4344,7 +4379,7 @@ type GqlTvlPointEdge {
 
 """
 Fallback for `EventKind` variants added to the library after this schema
-was written — `EventKind` is `#[non_exhaustive]`, so this keeps the
+was written: `EventKind` is `#[non_exhaustive]`, so this keeps the
 conversion total instead of panicking on a future variant.
 """
 type GqlUnknownEvent {
@@ -4352,7 +4387,7 @@ type GqlUnknownEvent {
 }
 
 """
-A US Treasury auction scheduled but not yet held. `offeringAmt` stays
+A US Treasury auction scheduled but not yet held. `offeringAmount` stays
 `null` until Treasury formally announces the auction's terms.
 """
 type GqlUpcomingAuction {
@@ -4361,7 +4396,7 @@ type GqlUpcomingAuction {
 	securityTerm: String!
 	cusip: String!
 	reopening: Boolean
-	offeringAmt: Float
+	offeringAmount: Float
 	announcementDate: String!
 	auctionDate: String!
 	issueDate: String!
@@ -4414,17 +4449,8 @@ enum GqlValueFormat {
 	BOTH
 }
 
-type GqlWord {
-	word: String!
-	punctuatedWord: String!
-	start: Float!
-	end: Float!
-	confidence: Float!
-}
-
 """
-Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde
-rename of its own (plain snake_case keys).
+Mirrors `finance_query::indicators::ZigZagPoint`.
 """
 type GqlZigZagPoint {
 	index: Int
@@ -4461,13 +4487,17 @@ type PageInfo {
 
 type QueryRoot {
 	"""
-	Simulate `strategy` over `symbol`'s bars and report the resulting
+	Simulate a strategy over `symbol`'s bars and report the resulting
 	trades, equity curve and performance metrics.
+	
+	Give exactly one of `strategy` (a prebuilt strategy and its params)
+	or `spec` (a JSON strategy document, see the backtesting guide).
+	`config` holds the execution settings both share.
 	
 	`equityCurve` and `trades` paginate independently; both are ordered
 	oldest first.
 	"""
-	backtest(symbol: String!, strategy: GqlStrategy!, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, params: GqlBacktestParams! = {fastPeriod: null, slowPeriod: null, period: null, signalPeriod: null, stdDev: null, multiplier: null, oversold: null, overbought: null, exitAtMiddle: null, initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
+	backtest(symbol: String!, strategy: GqlStrategyChoice, spec: JSON, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR, config: GqlBacktestConfig! = {initialCapital: null, commissionRate: null, slippageRate: null, positionSizeFraction: null, allowShort: null, stopLossRate: null, takeProfitRate: null, maxLeverage: null, maintenanceMarginRate: null, shortBorrowRate: null, marginInterestRate: null}): GqlBacktestResult!
 	"""
 	Fetch data for a single ticker symbol.
 	"""
@@ -4487,13 +4517,18 @@ type QueryRoot {
 	charts(symbols: [String!]!, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_MONTH, patterns: Boolean! = false): GqlChartsBatch!
 	"""
 	Batch sparkline data: one upstream call for multiple symbols, close
-	prices only — optimized for lightweight sparkline rendering.
+	prices only, optimized for lightweight sparkline rendering.
 	"""
 	spark(symbols: [String!]!, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_MONTH): GqlSparkBatch!
 	"""
 	Batch options chains: one upstream call for multiple symbols.
 	"""
-	optionsBatch(symbols: [String!]!, date: Int): GqlOptionsBatch!
+	optionsBatch(		symbols: [String!]!,
+		"""
+		Expiration date (YYYY-MM-DD), as listed in expirationDates. Unix seconds are also accepted and read as the UTC calendar day they fall on. Omitted = nearest expiration.
+		"""
+		date: String
+	): GqlOptionsBatch!
 	"""
 	Batch stock splits: one upstream call for multiple symbols.
 	"""
@@ -4694,7 +4729,6 @@ type QueryRoot {
 		lang: String
 	): GqlLookupResults!
 	"""
-	Predefined stock screener results.
 	Reference detail for one symbol, provider-routed
 	(Capability::DISCOVERY).
 	"""
@@ -4716,17 +4750,29 @@ type QueryRoot {
 		"""
 		after: String
 	): GqlSymbolMatchConnection!
-	screener(type: GqlScreener!, count: Int! = 25, format: GqlValueFormat! = RAW): GqlScreenerResults!
 	"""
-	Custom stock/fund screener with flexible filter conditions.
+	Predefined stock screener results.
 	"""
-	customScreener(input: GqlCustomScreenerInput!, format: GqlValueFormat! = RAW): GqlScreenerResults!
+	screener(screener: GqlScreener!, count: Int! = 25, offset: Int! = 0, format: GqlValueFormat! = RAW): GqlScreenerResults!
+	"""
+	Custom stock/fund screener with a boolean filter tree.
+	"""
+	customScreener(input: GqlCustomScreenerInput!, format: GqlValueFormat! = RAW): GqlCustomScreenerResults!
+	"""
+	Fields, operators and allowed values a custom screener accepts.
+	"""
+	screenerFields(
+		"""
+		Default: equity
+		"""
+		quoteType: GqlScreenerQuoteType
+	): GqlScreenerFields!
 	"""
 	Top N cryptocurrency quotes by market cap (CoinGecko).
 	"""
 	cryptoCoins(		vsCurrency: String! = "usd",
 		"""
-		Overall cap on coins fetched
+		Coins to fetch by market cap, 1 to 250
 		"""
 		count: Int! = 50,
 		"""
@@ -4782,7 +4828,16 @@ type QueryRoot {
 	(keyless). Accepts a Yahoo-style continuous futures root (`"GC=F"`,
 	`"CL=F"`, …) or a raw CFTC contract market code.
 	"""
-	commitmentsOfTraders(symbol: String!): GqlCommitmentsOfTraders!
+	commitmentsOfTraders(		symbol: String!,
+		"""
+		First report date to include (YYYY-MM-DD); requires `to`
+		"""
+		from: String,
+		"""
+		Last report date to include (YYYY-MM-DD); requires `from`. Both omitted = the latest 104 weekly reports
+		"""
+		to: String
+	): GqlCommitmentsOfTraders!
 	"""
 	Coins trending on CoinGecko over the last 24h, most trending first.
 	"""
@@ -4916,7 +4971,7 @@ type QueryRoot {
 	"""
 	treasuryAuctions(
 		"""
-		Security class filter (Bill, Note, Bond, ...)
+		Comma-separated security classes (Bill, Note, Bond, CMB, TIPS, FRN)
 		"""
 		securityType: String,
 		"""
@@ -4932,7 +4987,7 @@ type QueryRoot {
 		"""
 		to: String,
 		"""
-		Total auctions fetched from Treasury (default 100); `first`/`after` page through them
+		Total auctions fetched from Treasury (1 to 1,000, default 100); `first`/`after` page through them
 		"""
 		count: Int,
 		"""
@@ -4979,14 +5034,14 @@ type SubscriptionRoot {
 	
 	The stream yields a `GqlPriceUpdate` whenever the upstream Yahoo Finance
 	WebSocket delivers a matching price tick. Symbols are ref-counted across
-	all active subscriptions — upstream subscribes only once per symbol.
+	all active subscriptions, so upstream subscribes only once per symbol.
 	"""
 	priceStream(symbols: [String!]!): GqlPriceUpdate!
 	"""
 	Subscribe to threshold-triggered price alerts.
 	
 	Same upstream as `priceStream`, but only ticks that satisfy one of the
-	supplied rules are sent — the predicate is evaluated here rather than
+	supplied rules are sent. The predicate is evaluated here rather than
 	pushing every tick to the client. Symbols are derived from the rules
 	and ref-counted through the same hub.
 	"""
@@ -4996,10 +5051,10 @@ type SubscriptionRoot {
 	given sources.
 	
 	RSS/Atom has no push transport of its own, so the stream is backed by
-	a shared poll loop (`finance_query::streaming::NewsStream`) — this
+	a shared poll loop (`finance_query::streaming::NewsStream`). This
 	field yields entries as they're first seen (deduplicated by URL), same
 	contract as `GET /v2/feeds/stream`. Sources are ref-counted across all
-	active subscriptions — upstream polls each source only once.
+	active subscriptions, so upstream polls each source only once.
 	"""
 	feedStream(sources: [String!], formType: String): GqlFeedEntry!
 }

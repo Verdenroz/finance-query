@@ -81,10 +81,13 @@ pub(crate) async fn get_commitments_of_traders(
         params.cursor.as_deref(),
     );
     let query = format!(
-        "query Cot($symbol: String!) {{ commitmentsOfTraders(symbol: $symbol) {selection} }}"
+        "query Cot($symbol: String!, $from: String, $to: String) {{ \
+         commitmentsOfTraders(symbol: $symbol, from: $from, to: $to) {selection} }}"
     );
     let mut vars = Variables::default();
     vars.insert(Name::new("symbol"), symbol.clone().into());
+    vars.insert(Name::new("from"), params.from.into());
+    vars.insert(Name::new("to"), params.to.into());
 
     info!("Fetching CFTC Commitments of Traders for: {symbol}");
 

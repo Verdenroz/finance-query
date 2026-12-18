@@ -3,7 +3,7 @@ use crate::providers::{
     Fetch, Provider, ProviderAdapter, ProviderHealth, ProviderSet, REGISTRY, RetryPolicy, Routes,
     build_providers,
 };
-use finance_query_base::support::yahoo::client::ClientConfig;
+use finance_query_base::support::config::ClientConfig;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -32,15 +32,11 @@ use std::time::Duration;
 /// ```
 pub struct Providers {
     pub(crate) set: Arc<ProviderSet>,
-    lang: String,
 }
 
 impl std::fmt::Debug for Providers {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Providers")
-            .field("set", &self.set)
-            .field("lang", &self.lang)
-            .finish()
+        f.debug_struct("Providers").field("set", &self.set).finish()
     }
 }
 
@@ -56,38 +52,32 @@ impl Providers {
     /// that has already built its own adapters and route table. Nothing is
     /// initialised: [`ProviderAdapter::initialize`](crate::ProviderAdapter::initialize)
     /// is the builder's job, so a hand-built set must be ready to use.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn from_set(set: Arc<ProviderSet>) -> Self {
-        Self::from_set_with_lang(set, ClientConfig::default().lang)
-    }
-
-    /// [`from_set`](Self::from_set) with an explicit language for the handles
-    /// this set creates.
-    pub fn from_set_with_lang(set: Arc<ProviderSet>, lang: impl Into<String>) -> Self {
-        Self {
-            set,
-            lang: lang.into(),
-        }
+        Self { set }
     }
 
     /// The underlying set, for `TickerBuilder::with_provider_set` and friends.
+    ///
+    /// Not part of the stable API, no semver guarantees.
+    #[doc(hidden)]
     pub fn provider_set(&self) -> &Arc<ProviderSet> {
         &self.set
     }
 
     /// Create a [`TickerBuilder`](crate::TickerBuilder) pre-wired to this provider set.
     ///
-    /// The returned builder accepts the same optional configuration as
-    /// [`Ticker::builder`](crate::Ticker::builder) (`.cache()`, `.logo()`,
-    /// `.format()`) before calling `.build()`.
-    ///
-    /// The language configured via [`ProvidersBuilder::lang`] or
-    /// [`ProvidersBuilder::region`] is inherited (override with `.lang()` on
-    /// the returned builder). With the `translation` feature, a non-English
-    /// language translates text fields automatically.
+    /// The returned builder accepts the handle options of
+    /// [`Ticker::builder`](crate::Ticker::builder) (`.cache()`, `.no_cache()`,
+    /// `.logo()`, `.translate_to()`) before calling `.build()`. The connection
+    /// setters (`.region()`, `.lang()`, `.region_code()`, `.timeout()`,
+    /// `.proxy()`, `.client()`) make `.build()` return `InvalidParameter`:
+    /// the handle uses this set's configuration, including the language set
+    /// with [`ProvidersBuilder::lang`] or [`ProvidersBuilder::region`].
     pub fn ticker(&self, symbol: impl Into<String>) -> crate::TickerBuilder {
-        crate::Ticker::builder(symbol)
-            .lang(self.lang.clone())
-            .with_provider_set(Arc::clone(&self.set))
+        crate::Ticker::builder(symbol).with_provider_set(Arc::clone(&self.set))
     }
 
     /// Run `f` with this instance's API keys and endpoints applied to code that
@@ -113,27 +103,26 @@ impl Providers {
     /// # }
     /// ```
     pub async fn scope<F: std::future::Future>(&self, f: F) -> F::Output {
-        self.set.scope(f).await
+        // Boxed once so the nested scope futures move a pointer, not a copy of `f`.
+        self.set.scope(Box::pin(f)).await
     }
 
     /// Create a [`TickersBuilder`](crate::TickersBuilder) pre-wired to this provider set.
     ///
-    /// The returned builder accepts the same optional configuration as
+    /// The returned builder accepts the handle options of
     /// [`Tickers::builder`](crate::Tickers::builder) (`.cache()`,
-    /// `.max_concurrency()`, `.logo()`, `.format()`) before calling `.build()`.
-    ///
-    /// The language configured via [`ProvidersBuilder::lang`] or
-    /// [`ProvidersBuilder::region`] is inherited (override with `.lang()` on
-    /// the returned builder). With the `translation` feature, a non-English
-    /// language translates text fields automatically.
+    /// `.no_cache()`, `.max_concurrency()`, `.logo()`, `.translate_to()`)
+    /// before calling `.build()`. The connection setters (`.region()`,
+    /// `.lang()`, `.region_code()`, `.timeout()`, `.proxy()`, `.client()`)
+    /// make `.build()` return `InvalidParameter`: the handle uses this set's
+    /// configuration, including the language set with
+    /// [`ProvidersBuilder::lang`] or [`ProvidersBuilder::region`].
     pub fn tickers<S, I>(&self, symbols: I) -> crate::TickersBuilder
     where
         S: Into<String>,
         I: IntoIterator<Item = S>,
     {
-        crate::Tickers::builder(symbols)
-            .lang(self.lang.clone())
-            .with_provider_set(Arc::clone(&self.set))
+        crate::Tickers::builder(symbols).with_provider_set(Arc::clone(&self.set))
     }
 
     /// Create a [`CryptoCoin`](crate::CryptoCoin) handle backed by this provider set.
@@ -221,7 +210,7 @@ impl Providers {
     ///
     /// Routes series search and category/release browsing through
     /// [`Capability::ECONOMIC`](crate::Capability::ECONOMIC). Unlike
-    /// [`economic`](Self::economic) it takes no series id — it is how you find
+    /// [`economic`](Self::economic) it takes no series id. It is how you find
     /// one.
     ///
     /// Compiled in unconditionally. With no built-in provider for this
@@ -235,7 +224,7 @@ impl Providers {
     ///
     /// Routes cross-market snapshots through
     /// [`Capability::QUOTE`](crate::Capability::QUOTE). Needs a provider whose
-    /// snapshot endpoint spans asset classes, currently Polygon alone.
+    /// snapshot endpoint spans asset classes, currently Massive alone.
     ///
     /// Compiled in unconditionally. With no built-in provider for this
     /// capability, register one with [`ProvidersBuilder::with_adapter`] or
@@ -246,7 +235,7 @@ impl Providers {
 
     /// Create a [`Filings`](crate::Filings) handle backed by this provider set.
     ///
-    /// Always available — EDGAR is auto-injected when no other FILINGS provider
+    /// Always available: EDGAR is auto-injected when no other FILINGS provider
     /// is configured.
     pub fn filings(&self, symbol: impl Into<String>) -> crate::domains::Filings {
         crate::domains::Filings::with_providers(symbol.into().into(), Arc::clone(&self.set))
@@ -258,7 +247,7 @@ impl Providers {
     /// outcomes recorded in-process for that provider (recency window is
     /// internal and unspecified beyond "recent"), plus a best-effort
     /// rate-limit budget estimate where the provider exposes one. Purely
-    /// observational — it does not affect routing or retries.
+    /// observational: it does not affect routing or retries.
     ///
     /// EDGAR and, with the `fred` feature, FRED are registered in every set
     /// even when not configured, so they appear here regardless.
@@ -326,6 +315,17 @@ impl Default for ProvidersBuilder {
     }
 }
 
+/// The scoped entry for a provider whose options carry no API key.
+fn keyless_entry<'a>(
+    keys: &'a mut finance_query_base::support::keys::KeyMap,
+    provider_key: &'static str,
+    timeout: Duration,
+) -> &'a mut finance_query_base::support::keys::ScopedKey {
+    keys.entry(provider_key).or_insert_with(|| {
+        finance_query_base::support::keys::ScopedKey::new(String::new(), timeout)
+    })
+}
+
 /// Reject a builder option set for a provider that is not configured or would ignore it.
 fn check_scoped_options(
     set: &ProviderSet,
@@ -336,10 +336,10 @@ fn check_scoped_options(
     for key in providers {
         let adapter = Provider::from_id_str(key).and_then(|id| set.adapter(id));
         if !adapter.is_some_and(|p| accepts(p.as_ref())) {
-            return Err(crate::FinanceError::InvalidParameter {
-                param: option.into(),
-                reason: format!("provider `{key}` is not configured or does not support {option}"),
-            });
+            return Err(crate::FinanceError::invalid_parameter(
+                option,
+                format!("provider `{key}` is not configured or does not support {option}"),
+            ));
         }
     }
     Ok(())
@@ -364,7 +364,8 @@ impl ProvidersBuilder {
     ///
     /// Instances using the same key share one bucket: the most recently built
     /// explicit budget sets its rate, and instances without one never change it.
-    /// Requires an explicit [`api_key`](Self::api_key) and a provider whose
+    /// Requires an explicit [`api_key`](Self::api_key), except for a custom
+    /// provider, and a provider whose
     /// adapter [accepts a budget](crate::ProviderAdapter::accepts_request_budget).
     pub fn requests_per_minute(mut self, provider: Provider, limit: u32) -> Self {
         self.request_limits.insert(provider.as_str(), limit);
@@ -375,8 +376,8 @@ impl ProvidersBuilder {
     ///
     /// Only HTTPS and loopback HTTP origins are accepted, and continuations cannot
     /// leave the origin. No global endpoint is modified. Requires an explicit
-    /// [`api_key`](Self::api_key), except for the keyless FiscalData,
-    /// DefiLlama, CoinGecko, Yahoo, EDGAR and Nasdaq, and a provider whose adapter
+    /// [`api_key`](Self::api_key), except for custom providers and the keyless
+    /// FiscalData, DefiLlama, CoinGecko, Yahoo, EDGAR and Nasdaq, and a provider whose adapter
     /// [accepts an endpoint](crate::ProviderAdapter::accepts_endpoint).
     pub fn endpoint(mut self, provider: Provider, base_url: impl Into<String>) -> Self {
         self.endpoints.insert(provider.as_str(), base_url.into());
@@ -461,8 +462,8 @@ impl ProvidersBuilder {
     /// Set the language code (e.g., "en-US", "ja-JP").
     ///
     /// Inherited by every `Ticker`/`Tickers` handle created from the built
-    /// [`Providers`]. With the `translation` feature, a non-English language
-    /// translates text fields on those handles automatically.
+    /// [`Providers`]. This is a provider request hint only: it never
+    /// translates response text.
     pub fn lang(mut self, lang: impl Into<String>) -> Self {
         self.config.lang = lang.into();
         self
@@ -492,7 +493,7 @@ impl ProvidersBuilder {
     /// Opt into retrying `FinanceError::RateLimited` errors during dispatch
     /// See [`RetryPolicy`] for the exact semantics.
     ///
-    /// **Default is no retry** — omitting this call preserves the exact
+    /// Default is no retry. Omitting this call preserves the exact
     /// prior behavior: a `RateLimited` error is treated like any other
     /// failure and dispatch moves straight to the next routed provider.
     ///
@@ -554,26 +555,37 @@ impl ProvidersBuilder {
             "edgar",
             "nasdaq",
         ];
-        let needs_key = self.request_limits.keys().chain(
-            self.endpoints
-                .keys()
-                .filter(|provider| !keyless.contains(provider)),
-        );
+        let custom_ids: Vec<&str> = self.adapters.iter().map(|a| a.id().as_str()).collect();
+        let needs_key = self
+            .request_limits
+            .keys()
+            .chain(
+                self.endpoints
+                    .keys()
+                    .filter(|provider| !keyless.contains(provider)),
+            )
+            .filter(|provider| !custom_ids.contains(provider));
         for provider in needs_key {
             if !self.api_keys.contains_key(provider) {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: "provider_options".into(),
-                    reason: format!("options for `{provider}` require an explicit API key"),
-                });
+                return Err(crate::FinanceError::invalid_parameter(
+                    "provider_options",
+                    format!("options for `{provider}` require an explicit API key"),
+                ));
             }
         }
         let budgets: Vec<&'static str> = self.request_limits.keys().copied().collect();
         let endpoints: Vec<&'static str> = self.endpoints.keys().copied().collect();
+        if self.retry.is_some_and(|policy| policy.max_attempts == 0) {
+            return Err(crate::FinanceError::invalid_parameter(
+                "retry",
+                "max_attempts must be at least 1",
+            ));
+        }
         if self.request_limits.values().any(|limit| *limit == 0) {
-            return Err(crate::FinanceError::InvalidParameter {
-                param: "requests_per_minute".into(),
-                reason: "limit must be positive".into(),
-            });
+            return Err(crate::FinanceError::invalid_parameter(
+                "requests_per_minute",
+                "limit must be positive",
+            ));
         }
         for endpoint in self.endpoints.values() {
             let valid = reqwest::Url::parse(endpoint).is_ok_and(|url| {
@@ -588,67 +600,56 @@ impl ProvidersBuilder {
                     && url.path() == "/"
             });
             if !valid {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: "endpoint".into(),
-                    reason: "expected an HTTPS or loopback HTTP origin without credentials".into(),
-                });
+                return Err(crate::FinanceError::invalid_parameter(
+                    "endpoint",
+                    "expected an HTTPS or loopback HTTP origin without credentials",
+                ));
             }
         }
-        #[cfg(feature = "translation")]
-        crate::translation::Lang::parse(&self.config.lang)?;
         for adapter in &self.adapters {
             let id = adapter.id();
-            // `from_id_str` resolves interned custom ids too, so ask the
-            // built-in list directly.
             if let Provider::Custom(custom) = id
-                && Provider::all()
-                    .iter()
-                    .any(|p| p.as_str() == custom.as_str())
+                && Provider::is_built_in_id(custom.as_str())
             {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: "adapter".to_string(),
-                    reason: format!(
+                return Err(crate::FinanceError::invalid_parameter(
+                    "adapter",
+                    format!(
                         "custom provider id `{}` collides with a built-in",
                         custom.as_str()
                     ),
-                });
+                ));
             }
             let duplicate = self.provider_ids.contains(&id)
                 || self.adapters.iter().filter(|a| a.id() == id).count() > 1;
             if duplicate {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: "adapter".to_string(),
-                    reason: format!("provider id `{id}` is already configured"),
-                });
+                return Err(crate::FinanceError::invalid_parameter(
+                    "adapter",
+                    format!("provider id `{id}` is already configured"),
+                ));
             }
         }
         self.config.origin = self
             .endpoints
             .get("yahoo")
             .map(|endpoint| Arc::from(endpoint.trim_end_matches('/')));
-        let lang = self.config.lang.clone();
         let mut keys = finance_query_base::support::keys::KeyMap::new();
         for (provider_key, api_key) in self.api_keys {
             if api_key.trim().is_empty() {
-                return Err(crate::FinanceError::InvalidParameter {
-                    param: provider_key.to_string(),
-                    reason: "API key must not be empty".to_string(),
-                });
+                return Err(crate::FinanceError::invalid_parameter(
+                    provider_key.to_string(),
+                    "API key must not be empty",
+                ));
             }
-            let mut key =
+            let key =
                 finance_query_base::support::keys::ScopedKey::new(api_key, self.config.timeout);
-            key.rpm = self.request_limits.get(provider_key).copied();
             keys.insert(provider_key, key);
         }
         for (provider_key, endpoint) in &self.endpoints {
-            keys.entry(provider_key)
-                .or_insert_with(|| {
-                    finance_query_base::support::keys::ScopedKey::new(
-                        String::new(),
-                        self.config.timeout,
-                    )
-                })
-                .base_url = Some(endpoint.trim_end_matches('/').to_string());
+            keyless_entry(&mut keys, provider_key, self.config.timeout).base_url =
+                Some(endpoint.trim_end_matches('/').to_string());
+        }
+        for (provider_key, limit) in &self.request_limits {
+            keyless_entry(&mut keys, provider_key, self.config.timeout).rpm = Some(*limit);
         }
         // `initialize` builds each keyed client, so the scope has to cover
         // construction as well as dispatch.
@@ -669,9 +670,6 @@ impl ProvidersBuilder {
             p.accepts_request_budget()
         })?;
         check_scoped_options(&set, "endpoint", &endpoints, |p| p.accepts_endpoint())?;
-        Ok(Providers {
-            set: Arc::new(set),
-            lang,
-        })
+        Ok(Providers { set: Arc::new(set) })
     }
 }

@@ -11,15 +11,17 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tracing::debug;
 
-use crate::adapters::common::keyed::{
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyed::{
     bounded_body, http_client, is_auth_error, rate_limited, redact_key, transport_error,
 };
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 const FMP_BASE: &str = "https://financialmodelingprep.com";
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+/// "Limit Reach" means the plan's daily request allowance is spent.
+const DAILY_LIMIT_RESET: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub(crate) struct FmpClientBuilder {
     api_key: String,
@@ -48,7 +50,7 @@ impl FmpClientBuilder {
     }
 
     pub(super) fn build_with_limiter(self, limiter: Arc<RateLimiter>) -> Result<FmpClient> {
-        let scoped = crate::adapters::keys::scoped_key("fmp");
+        let scoped = finance_query_base::support::keys::scoped_key("fmp");
         let base_url = self
             .base_url
             .or_else(|| scoped.as_ref().and_then(|s| s.base_url.clone()))
@@ -100,44 +102,55 @@ pub(crate) struct FmpClient {
 }
 
 impl FmpClient {
-    fn check_status(status: StatusCode, headers: &HeaderMap) -> Result<()> {
-        match status {
-            StatusCode::OK => Ok(()),
-            StatusCode::UNAUTHORIZED => Err(FinanceError::AuthenticationFailed {
-                context: "FMP API key invalid or missing. Call fmp::init(key) first.".to_string(),
-            }),
-            StatusCode::FORBIDDEN => Err(FinanceError::AuthenticationFailed {
-                context: "FMP access denied for this endpoint (HTTP 403)".into(),
-            }),
-            StatusCode::NOT_FOUND => Err(FinanceError::SymbolNotFound {
-                symbol: None,
-                context: "Resource not found on FMP".to_string(),
-            }),
-            StatusCode::TOO_MANY_REQUESTS => Err(rate_limited(headers)),
-            s if s.is_server_error() => Err(FinanceError::Server {
-                status: s.as_u16(),
-                context: "FMP server error".to_string(),
-            }),
-            s => Err(FinanceError::ExternalApi {
-                provider: Some(Provider::Fmp),
-                service: None,
-                status: s.as_u16(),
-            }),
+    /// The error a response stands for, if any. FMP reports some errors as a
+    /// `{"Error Message": ...}` body at HTTP 200.
+    fn response_error(
+        status: StatusCode,
+        headers: &HeaderMap,
+        message: Option<String>,
+    ) -> Option<FinanceError> {
+        if let Some(err) = message.as_deref().and_then(Self::message_error) {
+            return Some(err);
         }
+        let err = match status {
+            StatusCode::OK => FinanceError::invalid_parameter("request", message?),
+            StatusCode::UNAUTHORIZED => FinanceError::authentication_failed(
+                "FMP API key invalid or missing. Call fmp::init(key) first.",
+            )
+            .with_provider(Provider::Fmp),
+            StatusCode::PAYMENT_REQUIRED | StatusCode::FORBIDDEN => {
+                FinanceError::not_entitled(message.unwrap_or_else(|| {
+                    format!("FMP plan does not include this endpoint (HTTP {status})")
+                }))
+                .with_provider(Provider::Fmp)
+            }
+            StatusCode::NOT_FOUND => FinanceError::not_found("Resource not found on FMP"),
+            StatusCode::TOO_MANY_REQUESTS => rate_limited(headers).with_provider(Provider::Fmp),
+            s if s.is_server_error() => {
+                FinanceError::server(s.as_u16(), "FMP server error").with_provider(Provider::Fmp)
+            }
+            s => FinanceError::external_api(s.as_u16()).with_provider(Provider::Fmp),
+        };
+        Some(err)
     }
 
-    fn check_error_envelope(env: &ErrorEnvelope, api_key: &str) -> Result<()> {
-        if let Some(msg) = &env.error_message {
-            let msg = redact_key(msg, api_key);
-            if is_auth_error(&msg.to_ascii_lowercase()) {
-                return Err(FinanceError::AuthenticationFailed { context: msg });
-            }
-            return Err(FinanceError::InvalidParameter {
-                param: "request".to_string(),
-                reason: msg,
-            });
+    /// Errors FMP names in its message whatever the HTTP status.
+    fn message_error(message: &str) -> Option<FinanceError> {
+        let lower = message.to_ascii_lowercase();
+        if lower.contains("limit reach") {
+            return Some(
+                FinanceError::rate_limited(Some(DAILY_LIMIT_RESET)).with_provider(Provider::Fmp),
+            );
         }
-        Ok(())
+        is_auth_error(&lower)
+            .then(|| FinanceError::authentication_failed(message).with_provider(Provider::Fmp))
+    }
+
+    fn error_message(bytes: &[u8], api_key: &str) -> Option<String> {
+        serde_json::from_slice::<ErrorEnvelope>(bytes)
+            .ok()?
+            .error_message
+            .map(|msg| redact_key(&msg, api_key))
     }
 
     /// Execute a GET request to an FMP REST path and return the raw response bytes.
@@ -165,7 +178,8 @@ impl FmpClient {
             .send()
             .await
             .map_err(|error| transport_error(Provider::Fmp, timeout, &error))?;
-        Self::check_status(resp.status(), resp.headers())?;
+        let status = resp.status();
+        let headers = resp.headers().clone();
 
         let bytes = match limits {
             Some(limits) => bounded_body(resp, limits.bytes, Provider::Fmp, timeout).await?,
@@ -175,10 +189,11 @@ impl FmpClient {
                 .map_err(|error| transport_error(Provider::Fmp, timeout, &error))?
                 .to_vec(),
         };
-        if let Ok(env) = serde_json::from_slice::<ErrorEnvelope>(&bytes) {
-            Self::check_error_envelope(&env, &self.api_key)?;
+        let message = Self::error_message(&bytes, &self.api_key);
+        match Self::response_error(status, &headers, message) {
+            Some(err) => Err(err),
+            None => Ok(bytes),
         }
-        Ok(bytes)
     }
 
     /// Execute a GET request to an FMP REST path and return raw JSON.
@@ -200,14 +215,20 @@ impl FmpClient {
         params: &[(&str, &str)],
         limits: Option<ResponseLimits>,
     ) -> Result<T> {
-        let bytes = self.get_bytes(path, params, limits).await?;
-        serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| FinanceError::ResponseStructure {
-            field: "response".to_string(),
-            context: format!(
-                "Failed to deserialize FMP response: {}",
-                redact_key(&e.to_string(), &self.api_key)
-            ),
-        })
+        async {
+            let bytes = self.get_bytes(path, params, limits).await?;
+            serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| {
+                FinanceError::response_structure(
+                    "response",
+                    format!(
+                        "Failed to deserialize FMP response: {}",
+                        redact_key(&e.to_string(), &self.api_key)
+                    ),
+                )
+            })
+        }
+        .await
+        .map_err(|error| error.with_provider(Provider::Fmp))
     }
 }
 
@@ -222,6 +243,23 @@ struct ErrorEnvelope {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_malformed_response_names_fmp() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", mockito::Matcher::Any)
+            .match_query(mockito::Matcher::Any)
+            .with_body("not json")
+            .create_async()
+            .await;
+        let error = crate::adapters::fmp::build_test_client(&server.url())
+            .unwrap()
+            .get::<Vec<u32>>("/stable/analyst-estimates", &[])
+            .await
+            .unwrap_err();
+        assert_eq!(error.provider(), Some(Provider::Fmp));
+    }
 
     #[tokio::test]
     async fn slow_limits_extend_the_configured_timeout() {
@@ -247,7 +285,7 @@ mod tests {
             .await;
         assert!(matches!(
             plain,
-            Err(FinanceError::Timeout { timeout }) if timeout == Duration::from_millis(200)
+            Err(FinanceError::Timeout { timeout, .. }) if timeout == Duration::from_millis(200)
         ));
 
         let slow = ResponseLimits::slow(64, Duration::from_secs(5));
@@ -258,10 +296,18 @@ mod tests {
         assert!(rows.is_empty());
     }
 
+    fn classify(status: u16, body: &str) -> Option<FinanceError> {
+        FmpClient::response_error(
+            StatusCode::from_u16(status).unwrap(),
+            &HeaderMap::new(),
+            FmpClient::error_message(body.as_bytes(), "test-key"),
+        )
+    }
+
     #[test]
     fn error_envelope_maps_bodies_to_errors() {
         // `{"Error Message": <str>}` at HTTP 200 is FMP's error shape; anything
-        // else — including a top-level array — must pass through untouched.
+        // else (including a top-level array) must pass through untouched.
         let cases: [(&str, Option<&str>); 4] = [
             (r#"{"Error Message":""}"#, Some("")),
             (r#"[{"symbol":"AAPL"}]"#, None),
@@ -269,13 +315,9 @@ mod tests {
             (r#"{"Error Message":null}"#, None),
         ];
         for (body, expected) in cases {
-            let checked = match serde_json::from_slice::<ErrorEnvelope>(body.as_bytes()) {
-                Ok(env) => FmpClient::check_error_envelope(&env, "test-key"),
-                Err(_) => Ok(()),
-            };
-            match (expected, checked) {
-                (None, Ok(())) => {}
-                (Some(msg), Err(FinanceError::InvalidParameter { param, reason })) => {
+            match (expected, classify(200, body)) {
+                (None, None) => {}
+                (Some(msg), Some(FinanceError::InvalidParameter { param, reason, .. })) => {
                     assert_eq!(param, "request", "body {body}");
                     assert_eq!(reason, msg, "body {body}");
                 }
@@ -283,11 +325,65 @@ mod tests {
             }
         }
 
-        let auth = serde_json::from_str::<ErrorEnvelope>(r#"{"Error Message":"Invalid API KEY"}"#)
-            .unwrap();
         assert!(matches!(
-            FmpClient::check_error_envelope(&auth, "test-key"),
-            Err(FinanceError::AuthenticationFailed { .. })
+            classify(200, INVALID_KEY),
+            Some(FinanceError::AuthenticationFailed { .. })
+        ));
+    }
+
+    const INVALID_KEY: &str = r#"{"Error Message":"Invalid API KEY. Feel free to create a Free API Key or visit https://site.financialmodelingprep.com/faqs?search=why-is-my-api-key-invalid for more information."}"#;
+    const LIMIT_REACH: &str = r#"{"Error Message":"Limit Reach . Please upgrade your plan or visit our documentation for more details at https://site.financialmodelingprep.com/"}"#;
+    const RESTRICTED: &str = r#"{"Error Message":"Restricted Endpoint: This endpoint is not available under your current subscription please visit our subscription page to upgrade your plan at https://site.financialmodelingprep.com/pricing-plans"}"#;
+
+    #[test]
+    fn limit_reach_is_a_daily_rate_limit_at_any_status() {
+        for status in [200, 429] {
+            match classify(status, LIMIT_REACH) {
+                Some(FinanceError::RateLimited {
+                    provider,
+                    retry_after,
+                    ..
+                }) => {
+                    assert_eq!(provider, Some(Provider::Fmp));
+                    assert_eq!(retry_after, Some(Duration::from_secs(86_400)));
+                }
+                other => panic!("HTTP {status}: {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn plan_restrictions_are_not_entitled() {
+        for status in [402, 403] {
+            assert!(
+                matches!(
+                    classify(status, RESTRICTED),
+                    Some(FinanceError::NotEntitled { provider: Some(Provider::Fmp), ref context, .. })
+                        if context.starts_with("Restricted Endpoint")
+                ),
+                "HTTP {status}"
+            );
+        }
+        assert!(matches!(
+            classify(402, ""),
+            Some(FinanceError::NotEntitled { .. })
+        ));
+    }
+
+    #[test]
+    fn rejected_keys_are_authentication_failures() {
+        for status in [401, 403] {
+            assert!(
+                matches!(
+                    classify(status, INVALID_KEY),
+                    Some(FinanceError::AuthenticationFailed { .. })
+                ),
+                "HTTP {status}"
+            );
+        }
+        assert!(matches!(
+            classify(401, ""),
+            Some(FinanceError::AuthenticationFailed { .. })
         ));
     }
 

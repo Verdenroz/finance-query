@@ -1,11 +1,12 @@
 //! FMP price and historical data endpoints.
 
-use crate::error::Result;
-use crate::init;
+use chrono::{Duration, NaiveDate};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
 
-use crate::adapters::fmp::models::{
-    FmpQuoteDTO, HistoricalPriceDTO, HistoricalPriceResponseDTO, IntradayPriceDTO,
-};
+use crate::adapters::fmp::client::FmpClient;
+
+use crate::adapters::fmp::models::{FmpQuoteDTO, HistoricalPriceDTO, IntradayPriceDTO};
 
 // ============================================================================
 // Additional response types
@@ -24,49 +25,20 @@ pub struct HistoricalPriceParams {
 // Query functions
 // ============================================================================
 
-/// Convert FMP quote DTOs into a canonical QuoteSummaryResponse.
+/// Convert an FMP quote row into a canonical QuoteSummaryResponse.
 pub(crate) fn quote_to_canonical(
     symbol: &str,
-    quotes: &[FmpQuoteDTO],
-) -> crate::models::quote::QuoteSummaryResponse {
-    use crate::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
-    let q = quotes.first();
+    q: FmpQuoteDTO,
+) -> finance_query_base::models::quote::QuoteSummaryResponse {
+    use finance_query_base::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
     let price = init!(Price {
-        regular_market_price: q.and_then(|q| q.price).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_change_percent: q.and_then(|q| q.changes_percentage).map(|v| {
-            FormattedValue {
-                raw: Some(v),
-                fmt: None,
-                long_fmt: None,
-            }
-        }),
-        regular_market_volume: q.and_then(|q| q.volume).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_high: q.and_then(|q| q.day_high).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_low: q.and_then(|q| q.day_low).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        market_cap: q
-            .and_then(|q| q.market_cap.map(|v| v as i64))
-            .map(|v| FormattedValue {
-                raw: Some(v),
-                fmt: None,
-                long_fmt: None,
-            }),
-        exchange: q.and_then(|q| q.exchange.clone()),
+        regular_market_price: q.price.map(FormattedValue::new),
+        regular_market_change_percent: q.changes_percentage.map(FormattedValue::new),
+        regular_market_volume: q.volume.map(FormattedValue::new),
+        regular_market_day_high: q.day_high.map(FormattedValue::new),
+        regular_market_day_low: q.day_low.map(FormattedValue::new),
+        market_cap: q.market_cap.map(|v| FormattedValue::new(v as i64)),
+        exchange: q.exchange,
         ..Default::default()
     });
     init!(QuoteSummaryResponse {
@@ -79,9 +51,9 @@ pub(crate) fn quote_to_canonical(
 /// Fetch a canonical quote summary for a symbol.
 pub async fn fetch_canonical_quote(
     symbol: &str,
-) -> Result<crate::models::quote::QuoteSummaryResponse> {
-    let quotes = quote(symbol).await?;
-    Ok(quote_to_canonical(symbol, &quotes))
+) -> Result<finance_query_base::models::quote::QuoteSummaryResponse> {
+    let q = crate::adapters::fmp::first_quote(quote(symbol).await?, symbol)?;
+    Ok(quote_to_canonical(symbol, q))
 }
 
 /// Fetch canonical quote summaries for many symbols in one request.
@@ -90,15 +62,19 @@ pub async fn fetch_canonical_quote(
 /// batch costs one request instead of N against the 250 req/day tier.
 pub async fn fetch_canonical_quotes_batch(
     symbols: &[&str],
-) -> Result<Vec<(String, crate::models::quote::QuoteSummaryResponse)>> {
+) -> Result<
+    Vec<(
+        String,
+        finance_query_base::models::quote::QuoteSummaryResponse,
+    )>,
+> {
     let quotes = batch_quote(symbols).await?;
     Ok(quotes
-        .iter()
+        .into_iter()
         .map(|q| {
-            (
-                q.symbol.clone(),
-                quote_to_canonical(&q.symbol, std::slice::from_ref(q)),
-            )
+            let symbol = q.symbol.clone();
+            let canonical = quote_to_canonical(&symbol, q);
+            (symbol, canonical)
         })
         .collect())
 }
@@ -106,19 +82,19 @@ pub async fn fetch_canonical_quotes_batch(
 /// Convert historical daily price DTOs into canonical Chart candles.
 ///
 /// FMP serves newest-first; candles are returned ascending by timestamp, which
-/// is what the backtesting engine and every consumer of `Chart` expect.
+/// is what the backtesting engine and every consumer of `Chart` expect. Each
+/// day is stamped at midnight New York time, as the daily stock bars are.
 pub(crate) fn historical_to_candles(
     historical: Vec<HistoricalPriceDTO>,
-) -> Vec<crate::models::chart::Candle> {
-    let mut candles: Vec<crate::models::chart::Candle> = historical
+) -> Vec<finance_query_base::models::chart::Candle> {
+    let mut candles: Vec<finance_query_base::models::chart::Candle> = historical
         .into_iter()
         .filter_map(|r| {
-            let ts = chrono::NaiveDate::parse_from_str(r.date.as_deref()?, "%Y-%m-%d")
+            let midnight = chrono::NaiveDate::parse_from_str(r.date.as_deref()?, "%Y-%m-%d")
                 .ok()?
-                .and_hms_opt(0, 0, 0)?
-                .and_utc()
-                .timestamp();
-            Some(crate::models::chart::Candle::__new(
+                .and_hms_opt(0, 0, 0)?;
+            let ts = super::bars::new_york_seconds(midnight)?;
+            Some(finance_query_base::models::chart::Candle::__new(
                 ts,
                 r.open?,
                 r.high?,
@@ -126,7 +102,7 @@ pub(crate) fn historical_to_candles(
                 r.close?,
                 r.volume.unwrap_or(0.0),
                 None,
-                Some(crate::providers::Provider::Fmp),
+                Some(finance_query_base::providers::Provider::Fmp),
             ))
         })
         .collect();
@@ -140,8 +116,8 @@ pub(crate) fn historical_to_candles(
 /// FMP reports intraday times in New York local time.
 pub(crate) fn intraday_to_candles(
     intraday: Vec<IntradayPriceDTO>,
-) -> Vec<crate::models::chart::Candle> {
-    let mut candles: Vec<crate::models::chart::Candle> = intraday
+) -> Vec<finance_query_base::models::chart::Candle> {
+    let mut candles: Vec<finance_query_base::models::chart::Candle> = intraday
         .into_iter()
         .filter_map(|r| {
             let local =
@@ -150,7 +126,7 @@ pub(crate) fn intraday_to_candles(
             let ts = chrono::TimeZone::from_local_datetime(&chrono_tz::America::New_York, &local)
                 .earliest()?
                 .timestamp();
-            Some(crate::models::chart::Candle::__new(
+            Some(finance_query_base::models::chart::Candle::__new(
                 ts,
                 r.open?,
                 r.high?,
@@ -158,7 +134,7 @@ pub(crate) fn intraday_to_candles(
                 r.close?,
                 r.volume.unwrap_or(0.0),
                 None,
-                Some(crate::providers::Provider::Fmp),
+                Some(finance_query_base::providers::Provider::Fmp),
             ))
         })
         .collect();
@@ -166,13 +142,61 @@ pub(crate) fn intraday_to_candles(
     candles
 }
 
-/// Fetch canonical chart candles from daily historical price data.
+/// Fetch daily candles for `[from, to]`, ascending.
+///
+/// FMP returns at most 5,000 daily rows per request, so the range is read in
+/// 4,900-day windows, newest first, until a window comes back empty (the
+/// symbol's history has started) or the range is covered.
 pub async fn fetch_daily_chart_candles(
     symbol: &str,
-    params: Option<HistoricalPriceParams>,
-) -> Result<Vec<crate::models::chart::Candle>> {
-    let resp = historical_price_daily(symbol, params).await?;
-    Ok(historical_to_candles(resp.historical))
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<finance_query_base::models::chart::Candle>> {
+    let client = crate::adapters::fmp::build_client()?;
+    let rows = daily_history(&client, symbol, from, to).await?;
+    let mut candles = historical_to_candles(rows);
+    candles.dedup_by_key(|c| c.timestamp);
+    Ok(candles)
+}
+
+/// Calendar days per daily-history request: under 5,000 rows even for a
+/// market that trades every day.
+pub(crate) const DAILY_CHART_WINDOW_DAYS: i64 = 4_900;
+
+async fn daily_history(
+    client: &FmpClient,
+    symbol: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<HistoricalPriceDTO>> {
+    let mut rows = Vec::new();
+    let mut last = to;
+    while last >= from {
+        let first = (last - Duration::days(DAILY_CHART_WINDOW_DAYS - 1)).max(from);
+        let (first_str, last_str) = (first.to_string(), last.to_string());
+        let window: Vec<HistoricalPriceDTO> = client
+            .get(
+                "/stable/historical-price-eod/full",
+                &[
+                    ("from", first_str.as_str()),
+                    ("to", last_str.as_str()),
+                    ("symbol", symbol),
+                ],
+            )
+            .await?;
+        if window.len() >= super::bars::DAILY_ROW_CAP {
+            return Err(FinanceError::response_structure(
+                "historical",
+                "FMP truncated a daily history window",
+            ));
+        }
+        if window.is_empty() {
+            break;
+        }
+        rows.extend(window);
+        last = first - Duration::days(1);
+    }
+    Ok(rows)
 }
 
 /// Fetch canonical chart candles from intraday price data.
@@ -180,7 +204,7 @@ pub async fn fetch_intraday_chart_candles(
     symbol: &str,
     interval: &str,
     params: Option<HistoricalPriceParams>,
-) -> Result<Vec<crate::models::chart::Candle>> {
+) -> Result<Vec<finance_query_base::models::chart::Candle>> {
     let points = historical_price_intraday(symbol, interval, params).await?;
     Ok(intraday_to_candles(points))
 }
@@ -198,30 +222,6 @@ pub async fn batch_quote(symbols: &[&str]) -> Result<Vec<FmpQuoteDTO>> {
     client
         .get("/stable/batch-quote", &[("symbols", &joined)])
         .await
-}
-
-/// Fetch historical daily prices for a symbol.
-pub async fn historical_price_daily(
-    symbol: &str,
-    params: Option<HistoricalPriceParams>,
-) -> Result<HistoricalPriceResponseDTO> {
-    let client = crate::adapters::fmp::build_client()?;
-    let p = params.unwrap_or_default();
-    let mut query_params: Vec<(&str, &str)> = Vec::new();
-    if let Some(ref from) = p.from {
-        query_params.push(("from", from));
-    }
-    if let Some(ref to) = p.to {
-        query_params.push(("to", to));
-    }
-    query_params.push(("symbol", symbol));
-    let historical = client
-        .get("/stable/historical-price-eod/full", &query_params)
-        .await?;
-    Ok(HistoricalPriceResponseDTO {
-        symbol: Some(symbol.to_string()),
-        historical,
-    })
 }
 
 /// Fetch intraday historical prices for a symbol.
@@ -253,6 +253,7 @@ pub async fn historical_price_intraday(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapters::fmp::models::HistoricalPriceResponseDTO;
 
     #[tokio::test]
     async fn test_quote_mock() {
@@ -299,7 +300,7 @@ mod tests {
         assert_eq!(quote.market_cap, Some(2_794_000_000_000.0));
         assert_eq!(quote.exchange.as_deref(), Some("NASDAQ"));
 
-        let canonical = quote_to_canonical("AAPL", &result);
+        let canonical = quote_to_canonical("AAPL", result.into_iter().next().unwrap());
         let price = canonical.price.unwrap();
         assert_eq!(price.regular_market_price.and_then(|v| v.raw), Some(178.72));
         assert_eq!(
@@ -434,7 +435,7 @@ mod tests {
         }]))
         .unwrap();
 
-        let resp = quote_to_canonical("AAPL", &quotes);
+        let resp = quote_to_canonical("AAPL", quotes.into_iter().next().unwrap());
         assert_eq!(resp.symbol, "AAPL");
         let price = resp.price.expect("price block present");
         assert_eq!(price.regular_market_price.and_then(|v| v.raw), Some(178.72));
@@ -455,12 +456,11 @@ mod tests {
     }
 
     #[test]
-    fn quote_to_canonical_empty_yields_no_raw_values() {
-        let resp = quote_to_canonical("AAPL", &[]);
-        assert_eq!(resp.symbol, "AAPL");
-        let price = resp.price.expect("price block present even when empty");
-        assert!(price.regular_market_price.is_none());
-        assert!(price.exchange.is_none());
+    fn an_empty_quote_reply_is_symbol_not_found() {
+        assert!(matches!(
+            crate::adapters::fmp::first_quote(Vec::new(), "NOPE"),
+            Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
+        ));
     }
 
     #[test]
@@ -476,13 +476,15 @@ mod tests {
 
         let candles = historical_to_candles(resp.historical);
         assert_eq!(candles.len(), 2);
-        // 2024-01-02T00:00:00Z.
-        assert_eq!(candles[0].timestamp, 1_704_153_600);
+        assert_eq!(
+            candles[0].timestamp, 1_704_171_600,
+            "2024-01-02 00:00 New York"
+        );
         assert_eq!(candles[0].close, 185.64);
         assert_eq!(candles[0].volume, 82_488_700.0);
         assert_eq!(
             candles[0].provider_id,
-            Some(crate::providers::Provider::Fmp)
+            Some(finance_query_base::providers::Provider::Fmp)
         );
     }
 
@@ -521,6 +523,86 @@ mod tests {
         assert_eq!(candles[0].close, 1.0);
     }
 
+    #[tokio::test]
+    async fn daily_history_pages_back_until_an_empty_window() {
+        let mut server = mockito::Server::new_async().await;
+        let window = |from: &str, to: &str| {
+            mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("from".into(), from.into()),
+                mockito::Matcher::UrlEncoded("to".into(), to.into()),
+            ])
+        };
+        let bar = |date: &str, close: f64| serde_json::json!({"date": date, "open": 1.0, "high": 1.0, "low": 1.0, "close": close});
+        let to = NaiveDate::from_ymd_opt(2024, 1, 3).unwrap();
+        let seam = to - Duration::days(DAILY_CHART_WINDOW_DAYS);
+        let newest = server
+            .mock("GET", "/stable/historical-price-eod/full")
+            .match_query(window(
+                &(seam + Duration::days(1)).to_string(),
+                "2024-01-03",
+            ))
+            .with_body(
+                serde_json::json!([bar("2024-01-03", 3.0), bar("2024-01-02", 2.0)]).to_string(),
+            )
+            .create_async()
+            .await;
+        let older = server
+            .mock("GET", "/stable/historical-price-eod/full")
+            .match_query(window(
+                &(seam - Duration::days(DAILY_CHART_WINDOW_DAYS - 1)).to_string(),
+                &seam.to_string(),
+            ))
+            .with_body(serde_json::json!([bar(&seam.to_string(), 1.0)]).to_string())
+            .create_async()
+            .await;
+        let empty = server
+            .mock("GET", "/stable/historical-price-eod/full")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "to".into(),
+                (seam - Duration::days(DAILY_CHART_WINDOW_DAYS)).to_string(),
+            ))
+            .with_body("[]")
+            .create_async()
+            .await;
+
+        let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
+        let from = NaiveDate::from_ymd_opt(1980, 1, 1).unwrap();
+        let rows = daily_history(&client, "AAPL", from, to).await.unwrap();
+        let candles = historical_to_candles(rows);
+
+        newest.assert_async().await;
+        older.assert_async().await;
+        empty.assert_async().await;
+        let closes: Vec<f64> = candles.iter().map(|c| c.close).collect();
+        assert_eq!(closes, [1.0, 2.0, 3.0]);
+    }
+
+    #[tokio::test]
+    async fn daily_history_stops_at_the_start_of_the_range() {
+        let mut server = mockito::Server::new_async().await;
+        let only = server
+            .mock("GET", "/stable/historical-price-eod/full")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("from".into(), "2024-01-01".into()),
+                mockito::Matcher::UrlEncoded("to".into(), "2024-01-31".into()),
+            ]))
+            .with_body(
+                serde_json::json!([{"date": "2024-01-02", "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0}])
+                    .to_string(),
+            )
+            .expect(1)
+            .create_async()
+            .await;
+
+        let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
+        let day = |d: u32| NaiveDate::from_ymd_opt(2024, 1, d).unwrap();
+        let rows = daily_history(&client, "AAPL", day(1), day(31))
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 1);
+        only.assert_async().await;
+    }
+
     #[test]
     fn historical_to_candles_skips_rows_missing_required_fields() {
         // A row with no close (or unparseable date) is dropped, not defaulted.
@@ -536,7 +618,7 @@ mod tests {
 
         let candles = historical_to_candles(resp.historical);
         assert_eq!(candles.len(), 1, "bad-date and missing-close rows dropped");
-        assert_eq!(candles[0].timestamp, 1_704_153_600);
+        assert_eq!(candles[0].timestamp, 1_704_171_600);
     }
 
     #[test]

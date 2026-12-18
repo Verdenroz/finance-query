@@ -20,8 +20,8 @@ impl Index {
             symbol,
             INDICES,
             as_indices,
-            IndicesQuote,
-            fetch_indices_quote,
+            IndexQuote,
+            fetch_index_quote,
             crate::models::indices::IndexQuote
         )
     }
@@ -44,19 +44,19 @@ impl Index {
     /// symbol denotes, or an error for indices without constituent support.
     fn major_index(&self) -> Result<crate::models::indices::MajorIndex> {
         crate::models::indices::MajorIndex::from_symbol(self.symbol()).ok_or_else(|| {
-            crate::error::FinanceError::InvalidParameter {
-                param: "symbol".into(),
-                reason: format!(
+            crate::error::FinanceError::invalid_parameter(
+                "symbol",
+                format!(
                     "constituents are available for major indices only \
                      (S&P 500, Nasdaq 100, Dow Jones), not {}",
                     self.symbol()
                 ),
-            }
+            )
         })
     }
 
     /// Fetch the index's current constituents (major indices only). Not
-    /// cached — constituent lists change rarely but the call is uncommon.
+    /// cached. Constituent lists change rarely but the call is uncommon.
     pub async fn constituents(&self) -> Result<Vec<crate::models::indices::IndexConstituent>> {
         let index = self.major_index()?;
         self.providers

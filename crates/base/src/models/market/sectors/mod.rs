@@ -2,4 +2,7 @@
 
 mod response;
 
-pub use response::SectorData;
+pub use response::{
+    SectorCompany, SectorData, SectorEtf, SectorIndustry, SectorMutualFund, SectorOverview,
+    SectorResearchReport, SectorReturns,
+};

@@ -1,0 +1,559 @@
+//! Massive-backed streaming sources.
+//!
+//! Massive runs one WebSocket cluster per asset class, so each class gets a
+//! purpose-built source instead of riding a single generic feed. Everything
+//! here reuses the existing [`MassiveStream`] adapter, the only Massive
+//! WebSocket client in the crate.
+
+mod book;
+mod book_stream;
+mod options;
+mod options_stream;
+mod price;
+mod trade_stream;
+mod trades;
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use futures::StreamExt;
+use tokio::sync::{RwLock, broadcast, mpsc};
+use tracing::{debug, info, warn};
+
+use crate::adapters::massive::websocket::{ClusterDTO, MassiveMessage, MassiveStream};
+
+use finance_query_base::Provider;
+use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
+
+use finance_query_base::support::keys::{KeyMap, ScopedKey, scope, scoped_key};
+use finance_query_base::support::streaming::source::{Ready, StreamCommand, apply_command};
+
+pub use book_stream::{DepthStream, DepthStreamBuilder};
+pub use options_stream::{OptionsChainStream, OptionsChainStreamBuilder};
+pub use trade_stream::{TradeStream, TradeStreamBuilder};
+
+pub(crate) use book::MassiveBookSource;
+pub use finance_query_base::AssetClass;
+pub(crate) use options::MassiveOptionsSource;
+pub use price::MassivePriceSource;
+pub(crate) use trades::MassiveTradeSource;
+
+/// The `Providers` key a stream was built under. Sessions run on a spawned
+/// task outside that scope, so a source carries the key into each one.
+#[derive(Clone, Default)]
+pub(crate) struct BuilderKey(Option<ScopedKey>);
+
+impl BuilderKey {
+    pub(crate) fn capture() -> Self {
+        Self(scoped_key("massive"))
+    }
+
+    pub(crate) async fn scope<F: std::future::Future>(&self, f: F) -> F::Output {
+        let keys: KeyMap = self.0.iter().map(|k| ("massive", k.clone())).collect();
+        scope(Arc::new(keys), f).await
+    }
+}
+
+/// Massive's per-class wire vocabulary for the shared [`AssetClass`].
+pub(crate) trait AssetClassExt: Copy {
+    fn cluster(self) -> Result<ClusterDTO>;
+    /// Channels carrying price-forming events for this class.
+    fn price_channels(self) -> &'static [&'static str];
+    /// Channel carrying individual trade prints, where the class has one.
+    fn trade_channel(self) -> Option<&'static str>;
+    fn label(self) -> &'static str;
+    /// Put a user-supplied symbol into the cluster's wire format.
+    ///
+    /// A bare options underlying (no digits) becomes an `O:AAPL*` wildcard so
+    /// the whole chain is followed; a full OCC symbol stays exact.
+    fn wire_symbol(self, symbol: &str) -> String;
+}
+
+impl AssetClassExt for AssetClass {
+    fn cluster(self) -> Result<ClusterDTO> {
+        match self {
+            Self::Stocks => Ok(ClusterDTO::Stocks),
+            Self::Options => Ok(ClusterDTO::Options),
+            Self::Forex => Ok(ClusterDTO::Forex),
+            Self::Crypto => Ok(ClusterDTO::Crypto),
+            Self::Futures => Ok(ClusterDTO::Futures),
+            Self::Indices => Ok(ClusterDTO::Indices),
+            _ => Err(FinanceError::invalid_parameter(
+                "asset_class",
+                format!("{self:?} has no Massive cluster"),
+            )),
+        }
+    }
+
+    fn price_channels(self) -> &'static [&'static str] {
+        match self {
+            Self::Stocks | Self::Options | Self::Futures => &["T", "Q"],
+            Self::Forex => &["C", "CA"],
+            Self::Crypto => &["XT", "XQ"],
+            Self::Indices => &["V"],
+            _ => &[],
+        }
+    }
+
+    fn trade_channel(self) -> Option<&'static str> {
+        match self {
+            Self::Stocks | Self::Options | Self::Futures => Some("T"),
+            Self::Crypto => Some("XT"),
+            // Forex and indices publish no per-trade prints.
+            Self::Forex | Self::Indices => None,
+            _ => None,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Stocks => "massive-stocks",
+            Self::Options => "massive-options",
+            Self::Forex => "massive-forex",
+            Self::Crypto => "massive-crypto",
+            Self::Futures => "massive-futures",
+            Self::Indices => "massive-indices",
+            _ => "massive",
+        }
+    }
+
+    fn wire_symbol(self, symbol: &str) -> String {
+        let symbol = symbol.trim().to_uppercase();
+        match self {
+            Self::Indices if !symbol.starts_with("I:") => format!("I:{symbol}"),
+            Self::Options => {
+                let body = symbol.strip_prefix("O:").unwrap_or(&symbol);
+                if body.chars().any(|c| c.is_ascii_digit()) {
+                    format!("O:{body}")
+                } else {
+                    format!("O:{}*", body.trim_end_matches('*'))
+                }
+            }
+            _ => symbol,
+        }
+    }
+}
+
+/// Expand `symbols` into `prefix.symbol` channel names.
+pub(crate) fn channels_for(
+    class: AssetClass,
+    prefixes: &[&str],
+    symbols: impl IntoIterator<Item = String>,
+) -> Vec<String> {
+    let symbols: Vec<String> = symbols
+        .into_iter()
+        .map(|s| class.wire_symbol(&s))
+        .filter(|s| !s.is_empty())
+        .collect();
+    prefixes
+        .iter()
+        .flat_map(|p| symbols.iter().map(move |s| format!("{p}.{s}")))
+        .collect()
+}
+
+/// Decodes wire events into `T`, and drops any per-symbol state on unsubscribe.
+///
+/// Stateful because sources merge several event types into one snapshot per
+/// symbol; that state must not outlive the subscription that created it.
+pub(crate) trait SessionHandler<T>: Send {
+    /// Decode one wire event.
+    fn on_event(&mut self, msg: MassiveMessage) -> Vec<T>;
+
+    /// Forget state for symbols that just left the subscription set.
+    fn on_unsubscribe(&mut self, _removed: &[String]) {}
+}
+
+/// Adapts a stateless decode function to [`SessionHandler`].
+pub(crate) struct Decode<F>(pub(crate) F);
+
+impl<T, F> SessionHandler<T> for Decode<F>
+where
+    F: FnMut(MassiveMessage) -> Vec<T> + Send,
+{
+    fn on_event(&mut self, msg: MassiveMessage) -> Vec<T> {
+        (self.0)(msg)
+    }
+}
+
+/// `true` when a wire symbol (possibly an `O:AAPL*` wildcard) covers `key`.
+pub(crate) fn covers(pattern: &str, key: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => key.starts_with(prefix),
+        None => key == pattern,
+    }
+}
+
+/// Drop per-symbol state for symbols that just left the subscription set.
+///
+/// Keys are wire symbols, so user input is normalised the same way the
+/// subscription was; an options wildcard prunes the whole chain it created.
+pub(crate) fn prune_symbols<V>(
+    state: &mut HashMap<String, V>,
+    class: AssetClass,
+    removed: &[String],
+) {
+    let patterns: Vec<String> = removed.iter().map(|s| class.wire_symbol(s)).collect();
+    state.retain(|key, _| !patterns.iter().any(|p| covers(p, key)));
+}
+
+/// A wire price as the asset class reads it. A non-finite price carries no value,
+/// and neither does an exact 0 except on futures and indices, where spreads and
+/// index values pass through zero. Negative prices are real.
+pub(crate) fn wire_price(class: AssetClass, price: Option<f64>) -> Option<f64> {
+    let zero_is_price = matches!(class, AssetClass::Futures | AssetClass::Indices);
+    price.filter(|p| p.is_finite() && (zero_is_price || *p != 0.0))
+}
+
+/// Merge a wire `(price, size)` pair, a quote side or a snapshot's last trade,
+/// into the last one: a price that carries no value clears both, and an omitted
+/// one keeps them.
+pub(crate) fn quote_side(
+    class: AssetClass,
+    price: Option<f64>,
+    size: Option<f64>,
+    last: (Option<f64>, Option<f64>),
+) -> (Option<f64>, Option<f64>) {
+    match price {
+        Some(_) if wire_price(class, price).is_none() => (None, None),
+        price => (price.or(last.0), size.or(last.1)),
+    }
+}
+
+/// Massive symbols are case-insensitive, so `aapl` and `AAPL` share one entry
+/// in the subscription set.
+fn subscription_key(symbol: &str) -> String {
+    symbol.trim().to_uppercase()
+}
+
+fn normalize_command(command: StreamCommand) -> StreamCommand {
+    let keys = |symbols: Vec<String>| symbols.iter().map(|s| subscription_key(s)).collect();
+    match command {
+        StreamCommand::Subscribe(symbols) => StreamCommand::Subscribe(keys(symbols)),
+        StreamCommand::Unsubscribe(symbols) => StreamCommand::Unsubscribe(keys(symbols)),
+        other => other,
+    }
+}
+
+fn status_parts(status: &serde_json::Value) -> Option<(&str, &str)> {
+    let kind = status.get("status")?.as_str()?;
+    let message = status
+        .get("message")
+        .and_then(|message| message.as_str())
+        .unwrap_or(kind);
+    Some((kind, message))
+}
+
+/// The connection-level error a status frame reports, if any. Refusals of a
+/// single subscription are not fatal: see [`Subscribed::refuse`].
+fn fatal_status(status: &serde_json::Value) -> Option<FinanceError> {
+    let (kind, message) = status_parts(status)?;
+    match kind {
+        "auth_failed" => {
+            Some(FinanceError::authentication_failed(message).with_provider(Provider::Massive))
+        }
+        "max_connections" => Some(FinanceError::stream(
+            StreamErrorKind::Protocol,
+            format!("Massive {kind}: {message}"),
+        )),
+        _ => None,
+    }
+}
+
+/// The channels a session has asked for and not yet seen refused.
+#[derive(Default)]
+struct Subscribed(HashSet<String>);
+
+impl Subscribed {
+    fn add(&mut self, channels: &[String]) {
+        self.0.extend(channels.iter().cloned());
+    }
+
+    fn remove(&mut self, channels: &[String]) {
+        for channel in channels {
+            self.0.remove(channel);
+        }
+    }
+
+    /// Drop the channels a `not_authorized` or `error` frame names, and return
+    /// `NotEntitled` once that leaves nothing subscribed. A frame naming no
+    /// subscribed channel cannot be attributed, so it changes nothing.
+    fn refuse(&mut self, status: &serde_json::Value) -> Option<FinanceError> {
+        let (kind, message) = status_parts(status)?;
+        if !matches!(kind, "not_authorized" | "error") {
+            return None;
+        }
+        let named: Vec<&str> = message
+            .split(|c: char| c.is_whitespace() || c == ',')
+            .map(|token| token.trim_end_matches(['.', ':']))
+            .filter(|token| token.contains('.'))
+            .collect();
+        let before = self.0.len();
+        self.0
+            .retain(|channel| !named.iter().any(|token| covers(token, channel)));
+        (self.0.len() < before && self.0.is_empty())
+            .then(|| FinanceError::not_entitled(message).with_provider(Provider::Massive))
+    }
+}
+
+/// Run one connected Massive session, decoding wire events via `handler`.
+pub(crate) async fn run_massive_session<T, H>(
+    class: AssetClass,
+    prefixes: &[&str],
+    subscriptions: &Arc<RwLock<HashSet<String>>>,
+    broadcast_tx: &broadcast::Sender<T>,
+    command_rx: &mut mpsc::Receiver<StreamCommand>,
+    ready: &mut Ready,
+    mut handler: H,
+) -> Result<()>
+where
+    T: Clone + Send + 'static,
+    H: SessionHandler<T>,
+{
+    let cluster = class.cluster()?;
+    let initial: Vec<String> = {
+        let mut subs = subscriptions.write().await;
+        *subs = subs.drain().map(|s| subscription_key(&s)).collect();
+        subs.iter().cloned().collect()
+    };
+    let channels = channels_for(class, prefixes, initial);
+    let channel_refs: Vec<&str> = channels.iter().map(String::as_str).collect();
+    let mut subscribed = Subscribed::default();
+    subscribed.add(&channels);
+
+    let mut stream = MassiveStream::from_singleton()
+        .map_err(|e| {
+            ready.permanent();
+            FinanceError::stream(StreamErrorKind::Connect, e.to_string())
+        })?
+        .cluster(cluster)
+        .subscribe(&channel_refs)
+        .build()
+        .await
+        .map_err(|e| {
+            if matches!(
+                e,
+                FinanceError::AuthenticationFailed { .. } | FinanceError::Io(_)
+            ) {
+                ready.permanent();
+            }
+            match e {
+                FinanceError::AuthenticationFailed { .. } => e,
+                e => FinanceError::stream(StreamErrorKind::Connect, e.to_string()),
+            }
+        })?;
+
+    let sender = stream.sender();
+    info!(target: log_target!(), "Connected to Massive {} cluster", class.label());
+    ready.signal();
+
+    loop {
+        tokio::select! {
+            msg = stream.next() => {
+                let Some(msg) = msg else {
+                    return Err(FinanceError::stream(StreamErrorKind::Protocol, format!(
+                        "{} connection closed",
+                        class.label()
+                    )));
+                };
+                match msg {
+                    MassiveMessage::Status(status) => {
+                        if let Some(e) = fatal_status(&status).or_else(|| subscribed.refuse(&status)) {
+                            ready.permanent();
+                            return Err(e);
+                        }
+                        debug!(target: log_target!(), "massive status: {status}");
+                    }
+                    MassiveMessage::Unknown(raw) => warn!(target: log_target!(), "unparsed massive frame: {raw}"),
+                    msg => {
+                        for item in handler.on_event(msg) {
+                            let _ = broadcast_tx.send(item);
+                        }
+                    }
+                }
+            }
+
+            cmd = command_rx.recv() => {
+                let Some(cmd) = cmd else { return Ok(()) };
+                let cmd = normalize_command(cmd);
+                let Some(changed) = apply_command(&cmd, subscriptions).await else {
+                    return Ok(());
+                };
+                if changed.is_empty() {
+                    continue;
+                }
+                let subscribing = matches!(cmd, StreamCommand::Subscribe(_));
+                if !subscribing {
+                    handler.on_unsubscribe(&changed);
+                }
+                let channels = channels_for(class, prefixes, changed);
+                let result = if subscribing {
+                    subscribed.add(&channels);
+                    sender.subscribe_channels(&channels).await
+                } else {
+                    subscribed.remove(&channels);
+                    sender.unsubscribe_channels(&channels).await
+                };
+                if let Err(e) = result {
+                    return Err(FinanceError::stream(StreamErrorKind::Protocol, e.to_string()));
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wire_symbol_applies_cluster_prefixes() {
+        assert_eq!(AssetClass::Indices.wire_symbol("spx"), "I:SPX");
+        assert_eq!(AssetClass::Indices.wire_symbol("I:SPX"), "I:SPX");
+        assert_eq!(AssetClass::Stocks.wire_symbol("aapl"), "AAPL");
+        assert_eq!(AssetClass::Crypto.wire_symbol("btc-usd"), "BTC-USD");
+        assert_eq!(
+            AssetClass::Options.wire_symbol("AAPL250117C00150000"),
+            "O:AAPL250117C00150000"
+        );
+        assert_eq!(AssetClass::Options.wire_symbol("aapl"), "O:AAPL*");
+        assert_eq!(AssetClass::Options.wire_symbol("O:AAPL*"), "O:AAPL*");
+    }
+
+    #[test]
+    fn pruning_drops_exact_and_wildcard_matches() {
+        let mut state: HashMap<String, u8> = HashMap::from([
+            ("O:AAPL250117C00150000".to_string(), 1),
+            ("O:AAPL250117P00150000".to_string(), 2),
+            ("O:SPY250117C00500000".to_string(), 3),
+        ]);
+
+        // A bare underlying was subscribed as the `O:AAPL*` wildcard, so it
+        // must take the whole chain with it.
+        prune_symbols(&mut state, AssetClass::Options, &["AAPL".to_string()]);
+        assert_eq!(state.len(), 1);
+        assert!(state.contains_key("O:SPY250117C00500000"));
+
+        let mut equities: HashMap<String, u8> =
+            HashMap::from([("AAPL".to_string(), 1), ("NVDA".to_string(), 2)]);
+        prune_symbols(&mut equities, AssetClass::Stocks, &["aapl".to_string()]);
+        assert_eq!(equities.keys().collect::<Vec<_>>(), vec!["NVDA"]);
+    }
+
+    #[tokio::test]
+    async fn a_stream_built_under_providers_keeps_their_key() {
+        let keys: KeyMap = HashMap::from([(
+            "massive",
+            ScopedKey::new("builder-key".to_string(), std::time::Duration::from_secs(5)),
+        )]);
+        let key = scope(Arc::new(keys), async { BuilderKey::capture() }).await;
+        let resolved = tokio::spawn(async move {
+            key.scope(async { crate::adapters::massive::api_key() })
+                .await
+        })
+        .await
+        .unwrap();
+        assert_eq!(resolved.unwrap(), "builder-key");
+    }
+
+    #[tokio::test]
+    async fn symbols_differing_in_case_share_one_subscription() {
+        let subscriptions = Arc::new(RwLock::new(HashSet::new()));
+        let subscribe = normalize_command(StreamCommand::Subscribe(vec!["AAPL".to_string()]));
+        apply_command(&subscribe, &subscriptions).await;
+        let again = normalize_command(StreamCommand::Subscribe(vec![" aapl".to_string()]));
+        assert_eq!(
+            apply_command(&again, &subscriptions).await,
+            Some(Vec::new())
+        );
+
+        let unsubscribe = normalize_command(StreamCommand::Unsubscribe(vec!["aapl".to_string()]));
+        assert_eq!(
+            apply_command(&unsubscribe, &subscriptions).await,
+            Some(vec!["AAPL".to_string()])
+        );
+        assert!(subscriptions.read().await.is_empty());
+    }
+
+    fn status(frame: &str) -> serde_json::Value {
+        match crate::adapters::massive::websocket::parse_messages(frame).remove(0) {
+            MassiveMessage::Status(status) => status,
+            other => panic!("not a status frame: {other:?}"),
+        }
+    }
+
+    fn subscribed_to(channels: &[&str]) -> Subscribed {
+        let mut subscribed = Subscribed::default();
+        subscribed.add(&channels.iter().map(|c| c.to_string()).collect::<Vec<_>>());
+        subscribed
+    }
+
+    #[test]
+    fn a_refused_quote_channel_keeps_the_trade_stream() {
+        let mut subscribed = subscribed_to(&["T.AAPL", "Q.AAPL"]);
+        let refused = status(
+            r#"[{"ev":"status","status":"not_authorized","message":"not authorized for Q.AAPL"}]"#,
+        );
+        assert!(fatal_status(&refused).is_none());
+        assert!(subscribed.refuse(&refused).is_none());
+
+        let unattributed =
+            status(r#"[{"ev":"status","status":"error","message":"subscription failed"}]"#);
+        assert!(subscribed.refuse(&unattributed).is_none());
+    }
+
+    #[test]
+    fn refusing_every_channel_ends_the_stream() {
+        let mut subscribed = subscribed_to(&["T.AAPL", "T.MSFT", "Q.AAPL"]);
+        assert!(
+            subscribed
+                .refuse(&status(
+                    r#"[{"ev":"status","status":"not_authorized","message":"not authorized for T.*"}]"#
+                ))
+                .is_none()
+        );
+        assert!(matches!(
+            subscribed.refuse(&status(
+                r#"[{"ev":"status","status":"error","message":"not authorized for: Q.AAPL."}]"#
+            )),
+            Some(FinanceError::NotEntitled {
+                provider: Some(Provider::Massive),
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn connection_status_frames_become_errors() {
+        let fatal = |frame: &str| fatal_status(&status(frame));
+        assert!(
+            fatal(r#"[{"ev":"status","status":"success","message":"subscribed to: T.AAPL"}]"#)
+                .is_none()
+        );
+        assert!(
+            fatal(r#"[{"ev":"status","status":"connected","message":"Connected Successfully"}]"#)
+                .is_none()
+        );
+        assert!(matches!(
+            fatal(r#"[{"ev":"status","status":"auth_failed","message":"authentication failed"}]"#),
+            Some(FinanceError::AuthenticationFailed { .. })
+        ));
+        assert!(matches!(
+            fatal(r#"[{"ev":"status","status":"max_connections","message":"Maximum number of websocket connections exceeded."}]"#),
+            Some(FinanceError::Stream { kind: StreamErrorKind::Protocol, ref context, .. })
+                if context.contains("Maximum number")
+        ));
+    }
+
+    #[test]
+    fn channels_expand_across_prefixes_and_symbols() {
+        let channels = channels_for(
+            AssetClass::Crypto,
+            &["XT", "XQ"],
+            ["btc-usd".to_string(), "eth-usd".to_string()],
+        );
+        assert_eq!(
+            channels,
+            vec!["XT.BTC-USD", "XT.ETH-USD", "XQ.BTC-USD", "XQ.ETH-USD"]
+        );
+    }
+}

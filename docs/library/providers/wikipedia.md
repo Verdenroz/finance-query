@@ -1,19 +1,19 @@
-# Wikipedia (Index Constituents)
+# Wikipedia (index constituents)
 
 !!! info "Feature flag required"
     ```toml
     finance-query = { version = "...", features = ["wikipedia"] }
     ```
 
-`Capability::INDICES`' `IndexConstituents` operation previously needed a keyed provider (FMP or Polygon). This adapter table-scrapes ["List of S&P 500 companies"](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies), keylessly, for the S&P 500's member list.
+This adapter scrapes the table in ["List of S&P 500 companies"](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) for the S&P 500's member list, with no key. The other provider for `Capability::INDICES`' `IndexConstituents` operation, FMP, is keyed.
 
 ## Scope
 
-Only `MajorIndex::Sp500` is served. The Nasdaq-100 and Dow Jones Wikipedia articles list their components only inside a navbox template at the bottom of the page (ticker links grouped by sector, no headquarters/CIK/founding-year columns) — a meaningfully thinner shape not worth a bespoke parser for. Both return `NotSupported` on this provider; route to [FMP](fmp.md) for those two instead.
+Only `MajorIndex::Sp500` is served. The Nasdaq-100 and Dow Jones Wikipedia articles list their components only inside a navbox template at the bottom of the page (ticker links grouped by sector, no headquarters/CIK/founding-year columns). That is a much thinner shape, and this adapter has no parser for it. Both return `NotSupported` on this provider; route to [FMP](fmp.md) for those two instead.
 
-Wikipedia carries no constituent-*changes* history table for any index in this set either, so `IndexConstituentChanges` is unrouted here regardless of index — FMP is the only source for that operation.
+For `IndexConstituentChanges`, the adapter reads the S&P 500's additions and removals from the changes table in ["Historical components of the S&P 500"](https://en.wikipedia.org/wiki/Historical_components_of_the_S%26P_500). The Nasdaq-100 and Dow Jones report `NotSupported` for it, as they do for constituents.
 
-`fetch_indices_quote` also reports `NotSupported`: Wikipedia has no price data at all, so an `INDICES` route that includes it should also include a quoting provider (Yahoo, the default, already covers this).
+`fetch_index_quote` also reports `NotSupported`: Wikipedia has no price data at all, so an `INDICES` route that includes it should also include a quoting provider (Yahoo, the default, already covers this).
 
 ## Setup
 
@@ -40,18 +40,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## What the Fields Mean
+## What the fields mean
 
 <!-- soothfast:bind finance_query::IndexConstituent -->
-`IndexConstituent`'s eight columns come straight off the Wikipedia table's eight columns, in order — symbol, company name, GICS sector, GICS sub-industry, headquarters location, date added, CIK, and founding year. See [Indices](../indices.md#indexconstituent-fields) for the full field table.
+`IndexConstituent`'s eight columns come straight off the Wikipedia table's eight columns, in order: symbol, company name, GICS sector, GICS sub-industry, headquarters location, date added, CIK, and founding year. See [Indices](../indices.md#indexconstituent-fields) for the full field table.
 <!-- /soothfast:bind -->
 
-## Rate Limits
+## Rate limits
 
-Wikipedia documents no formal quota for article fetches. These are static, rarely-changing pages, so the client self-paces conservatively at 1 request/second regardless.
+Wikipedia documents no formal quota for article fetches. The pages are static and rarely change, and the client paces itself at 1 request/second.
 
-## Next Steps
+## Next steps
 
 - [Indices](../indices.md): the `Index` handle, `.constituents()`, and the full field reference
-- [FMP Provider](fmp.md): keyed alternative covering all three major indices plus constituent-change history
-- [Providers Overview](index.md): routing and fallback
+- [FMP Provider](fmp.md): keyed alternative covering constituents of all three major indices and the S&P 500's constituent-change history
+- [Providers overview](index.md): routing and fallback

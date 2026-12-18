@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 /// Contains financial ratios, margins, cash flow, and analyst recommendations.
 ///
 /// The type parameter `F` controls how numeric fields are represented:
-/// - `FinancialData` / `FinancialData<Both>` — **default**; fields hold `FormattedValue<T>`
-/// - `FinancialData<Raw>` — fields hold `T` directly (e.g. `Option<f64>`)
-/// - `FinancialData<Pretty>` — fields hold `Option<String>` (human-readable)
+/// - `FinancialData` / `FinancialData<Both>`: default; fields hold `FormattedValue<T>`
+/// - `FinancialData<Raw>`: fields hold `T` directly (e.g. `Option<f64>`)
+/// - `FinancialData<Pretty>`: fields hold `Option<String>` (human-readable)
 #[derive(Default, Debug, Clone, PartialEq, Serialize, Deserialize, FormatConvert, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
@@ -25,7 +25,7 @@ pub struct FinancialData<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_ratio: Option<F::Value<f64>>,
 
-    /// Debt to equity ratio
+    /// Debt to equity, in percent points (84.3 means debt is 84.3% of equity)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub debt_to_equity: Option<F::Value<f64>>,
 
@@ -73,7 +73,7 @@ pub struct FinancialData<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub operating_margins: Option<F::Value<f64>>,
 
-    /// Profit margins
+    /// Profit margin, as a fraction (0.25 = 25%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profit_margins: Option<F::Value<f64>>,
 
@@ -83,7 +83,7 @@ pub struct FinancialData<F: Format = Both> {
 
     /// Recommendation key (e.g., "buy", "hold", "sell")
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub recommendation_key: Option<String>,
+    pub recommendation_key: Option<crate::models::quote::RecommendationKey>,
 
     /// Mean analyst recommendation (1.0 = strong buy, 5.0 = sell)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -168,7 +168,10 @@ mod tests {
             Some(Some(144748003328))
         );
         assert_eq!(data.financial_currency.as_deref(), Some("USD"));
-        assert_eq!(data.recommendation_key.as_deref(), Some("buy"));
+        assert_eq!(
+            data.recommendation_key,
+            Some(crate::models::quote::RecommendationKey::Buy)
+        );
     }
 
     #[test]
@@ -183,7 +186,10 @@ mod tests {
         let raw = data.into_raw();
         assert_eq!(raw.current_price, Some(276.97));
         assert_eq!(raw.financial_currency.as_deref(), Some("USD"));
-        assert_eq!(raw.recommendation_key.as_deref(), Some("buy"));
+        assert_eq!(
+            raw.recommendation_key,
+            Some(crate::models::quote::RecommendationKey::Buy)
+        );
     }
 
     #[test]

@@ -2,8 +2,9 @@
 //!
 //! Walk-forward testing prevents overfitting by splitting historical data into
 //! rolling in-sample (training) and out-of-sample (test) windows. For each
-//! window, the best parameters are discovered on the in-sample slice via grid
-//! search, then validated on the subsequent out-of-sample slice.
+//! window, the best parameters are discovered on the in-sample slice by a
+//! [`GridSearch`], then validated on the subsequent out-of-sample slice.
+//! [`BayesianSearch`](super::optimizer::BayesianSearch) is not supported here.
 //!
 //! # How it works
 //!
@@ -16,6 +17,14 @@
 //! Aggregate metrics from all OOS windows provide an unbiased estimate of
 //! real-world strategy performance.
 //!
+//! Each OOS run sees the `warmup - 1` bars before its window as indicator
+//! lookback, so it can trade from the window's first bar. Only the window's
+//! own bars are traded and scored. [`StrategyContext::index`] counts from the
+//! first lookback bar, so the window's first bar has index `warmup - 1`, the
+//! same index an in-sample run gives its first tradable bar.
+//!
+//! [`StrategyContext::index`]: crate::StrategyContext::index
+//!
 //! # Example
 //!
 //! ```ignore
@@ -27,7 +36,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let grid = GridSearch::new()
-//!     .param("fast", ParamRange::int_range(5, 30, 5))
+//!     .param("fast", ParamRange::int_range(5, 15, 5))
 //!     .param("slow", ParamRange::int_range(20, 100, 10))
 //!     .optimize_for(OptimizeMetric::SharpeRatio);
 //!
@@ -46,7 +55,7 @@
 //! # }
 //! ```
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -64,11 +73,12 @@ use super::strategy::Strategy;
 /// Backtest results for a single walk-forward window pair.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WindowResult {
     /// Zero-based window index
     pub window: usize,
     /// Parameter values selected as best on the in-sample data
-    pub optimized_params: HashMap<String, ParamValue>,
+    pub optimized_params: BTreeMap<String, ParamValue>,
     /// In-sample backtest result (using the best parameters)
     pub in_sample: BacktestResult,
     /// Out-of-sample backtest result (using the same best parameters)
@@ -78,6 +88,7 @@ pub struct WindowResult {
 /// Aggregate walk-forward report across all windows.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WalkForwardReport {
     /// Strategy name
     pub strategy_name: String,
@@ -85,7 +96,7 @@ pub struct WalkForwardReport {
     pub windows: Vec<WindowResult>,
     /// Aggregate performance metrics computed from the concatenated OOS equity curves
     pub aggregate_metrics: PerformanceMetrics,
-    /// Fraction of OOS windows that were profitable (0.0 – 1.0)
+    /// Fraction of OOS windows that were profitable (0.0 to 1.0)
     pub consistency_ratio: f64,
     /// Full grid-search optimisation reports, one per window
     pub optimization_reports: Vec<OptimizationReport>,
@@ -96,12 +107,13 @@ pub struct WalkForwardReport {
 /// Configuration for a walk-forward parameter optimisation test.
 ///
 /// Build with [`WalkForwardConfig::new`], configure window sizes with the
-/// builder methods, then call [`WalkForwardConfig::run`].
+/// builder methods, then call [`WalkForwardConfig::run`]. Each in-sample
+/// window is optimised with the [`GridSearch`] given to `new`. Both the
+/// in-sample and out-of-sample runs simulate without dividends.
 #[non_exhaustive]
 #[derive(Debug, Clone)]
 pub struct WalkForwardConfig {
-    /// Grid search to use for optimising in-sample windows
-    pub grid: GridSearch,
+    grid: GridSearch,
     /// Base backtest configuration (capital, commission, slippage, …)
     pub config: BacktestConfig,
     /// Number of bars in each in-sample (training) window
@@ -110,7 +122,9 @@ pub struct WalkForwardConfig {
     pub out_of_sample_bars: usize,
     /// Number of bars to advance the window each step.
     ///
-    /// Defaults to `out_of_sample_bars` (non-overlapping OOS windows).
+    /// Defaults to `out_of_sample_bars`. A step shorter than
+    /// `out_of_sample_bars` would overlap OOS windows and count their shared
+    /// bars twice in the aggregate, so [`run`](Self::run) rejects it.
     pub step_bars: Option<usize>,
 }
 
@@ -142,7 +156,10 @@ impl WalkForwardConfig {
 
     /// Set the step size (bars to advance between windows).
     ///
-    /// Defaults to `out_of_sample_bars` for non-overlapping OOS windows.
+    /// Defaults to `out_of_sample_bars`. Must be at least `out_of_sample_bars`:
+    /// a shorter step overlaps OOS windows and [`run`](Self::run) returns
+    /// [`BacktestError::InvalidParameter`]. A longer step leaves bars between
+    /// OOS windows untested.
     pub fn step_bars(mut self, bars: usize) -> Self {
         self.step_bars = Some(bars);
         self
@@ -156,7 +173,7 @@ impl WalkForwardConfig {
     ///
     /// Returns an error if there is not enough data for at least one complete
     /// window pair, or if the grid search or the out-of-sample simulation
-    /// fails on any window (fail-fast — a partial result is never returned).
+    /// fails on any window (fail-fast: a partial result is never returned).
     pub fn run<S, F>(
         &self,
         symbol: &str,
@@ -165,10 +182,11 @@ impl WalkForwardConfig {
     ) -> Result<WalkForwardReport>
     where
         S: Strategy + Clone + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
         F: Send + Sync,
     {
         self.validate(candles.len())?;
+        self.config.validate()?;
         // Checked once for the whole series; every window is a slice of it.
         crate::engine::validate_series_order(candles, &[])?;
 
@@ -232,14 +250,13 @@ impl WalkForwardConfig {
     ) -> Result<(WindowResult, OptimizationReport)>
     where
         S: Strategy + Clone + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
         F: Send + Sync,
     {
         let is_end = start + self.in_sample_bars;
         let oos_end = is_end + self.out_of_sample_bars;
 
         let is_candles = &candles[start..is_end];
-        let oos_candles = &candles[is_end..oos_end];
 
         // Optimise on the in-sample slice
         let opt_report = self
@@ -255,10 +272,21 @@ impl WalkForwardConfig {
         let best_params = opt_report.best.params.clone();
         let is_result = opt_report.best.result.clone();
 
-        // Test on the out-of-sample slice using the best parameters
+        // Preceding bars serve as indicator lookback so the window trades from its first bar.
         let oos_strategy = factory(&best_params);
+        let lookback = oos_strategy
+            .warmup_period()
+            .max(self.config.sizing_warmup())
+            .saturating_sub(1)
+            .min(is_end);
         let oos_result = crate::BacktestEngine::new(self.config.clone())
-            .simulate(symbol, oos_candles, oos_strategy, &[])
+            .simulate_from(
+                symbol,
+                &candles[is_end - lookback..oos_end],
+                oos_strategy,
+                &[],
+                lookback,
+            )
             .map_err(|e| {
                 BacktestError::invalid_param(
                     "walk_forward",
@@ -295,6 +323,15 @@ impl WalkForwardConfig {
             return Err(BacktestError::invalid_param(
                 "step_bars",
                 "must be greater than zero",
+            ));
+        }
+        if self
+            .step_bars
+            .is_some_and(|step| step < self.out_of_sample_bars)
+        {
+            return Err(BacktestError::invalid_param(
+                "step_bars",
+                "must be at least out_of_sample_bars; a shorter step overlaps out-of-sample windows",
             ));
         }
         let total_bars = self.in_sample_bars + self.out_of_sample_bars;

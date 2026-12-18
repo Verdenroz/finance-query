@@ -1,25 +1,26 @@
+use crate::error::Result;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::client::{PriceStream, RECONNECT_BACKOFF_SECS, StreamResult};
-use super::pricing::PriceUpdate;
+use super::client::{PriceStream, RECONNECT_BACKOFF_SECS};
 use super::source::{ReconnectConfig, StreamSource};
+use super::update::PriceUpdate;
 use super::yahoo::YahooStreamSource;
 
 /// Which upstream backend a [`PriceStream`] connects to.
 ///
-/// Yahoo multiplexes every asset class onto one connection; Polygon runs a
+/// Yahoo multiplexes every asset class onto one connection; Massive runs a
 /// separate cluster per asset class, so its variant carries the class to use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum PriceSource {
-    /// Yahoo Finance WebSocket — keyless, all asset classes (default).
+    /// Yahoo Finance WebSocket: keyless, all asset classes (default).
     #[default]
     Yahoo,
-    /// Polygon.io real-time cluster for one asset class. Requires the
-    /// `polygon` feature and the `POLYGON_API_KEY` environment variable set.
-    #[cfg(feature = "polygon")]
-    Polygon(crate::streaming::AssetClass),
+    /// Massive real-time cluster for one asset class. Requires the
+    /// `massive` feature and the `MASSIVE_API_KEY` environment variable set.
+    #[cfg(feature = "massive")]
+    Massive(crate::AssetClass),
 }
 
 /// Builder for creating price streams with custom configuration
@@ -46,13 +47,14 @@ impl PriceStreamBuilder {
     /// # Example
     ///
     /// ```no_run
-    /// # #[cfg(feature = "polygon")]
+    /// # #[cfg(feature = "massive")]
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// use finance_query::streaming::{AssetClass, PriceSource, PriceStreamBuilder};
+    /// use finance_query::AssetClass;
+    /// use finance_query::streaming::{PriceSource, PriceStreamBuilder};
     ///
     /// let stream = PriceStreamBuilder::new()
     ///     .symbols(["BTC-USD"])
-    ///     .source(PriceSource::Polygon(AssetClass::Crypto))
+    ///     .source(PriceSource::Massive(AssetClass::Crypto))
     ///     .build()
     ///     .await?;
     /// # Ok(())
@@ -75,7 +77,7 @@ impl PriceStreamBuilder {
 
     /// Set the base delay before the first reconnection attempt (default:
     /// 3s). Later attempts grow exponentially from this, capped and
-    /// jittered — see [`Self::max_reconnect_attempts`] to also cap how many
+    /// jittered. See [`Self::max_reconnect_attempts`] to also cap how many
     /// attempts are made.
     pub fn retry(mut self, delay: Duration) -> Self {
         self.retry_delay = delay;
@@ -97,14 +99,16 @@ impl PriceStreamBuilder {
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
-    /// fix, such as an invalid certificate or rejected credentials, return at
-    /// once. Once started, drops reconnect in the background under the
-    /// configured policy.
-    pub async fn build(self) -> StreamResult<PriceStream> {
+    /// fix, such as an invalid certificate or rejected credentials
+    /// ([`FinanceError::AuthenticationFailed`](crate::FinanceError::AuthenticationFailed)),
+    /// return at once. Once started, a dropped or server-closed
+    /// connection reconnects in the background under the configured policy,
+    /// and a failure the stream cannot recover from arrives as its last item.
+    pub async fn build(self) -> Result<PriceStream> {
         let source: Arc<dyn StreamSource<PriceUpdate>> = match self.source {
             PriceSource::Yahoo => Arc::new(YahooStreamSource),
-            #[cfg(feature = "polygon")]
-            PriceSource::Polygon(class) => Arc::new(super::polygon::PolygonPriceSource::new(class)),
+            #[cfg(feature = "massive")]
+            PriceSource::Massive(class) => Arc::new(super::massive::MassivePriceSource::new(class)),
         };
         let reconnect =
             ReconnectConfig::new(self.retry_delay).max_attempts(self.max_reconnect_attempts);

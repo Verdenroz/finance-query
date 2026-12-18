@@ -37,18 +37,18 @@ fn doc_block_line_36() {
     }
 }
 
-// line 88: compile-only (no_run)
-#[cfg(all(feature = "polygon", feature = "fmp"))]
+// line 93: compile-only (no_run)
+#[cfg(all(feature = "massive", feature = "fmp"))]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_88() {
+fn doc_block_line_93() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         use finance_query::{Capability, Fetch, Provider, Providers};
 
-        // Route quote to Polygon (fallback Yahoo), fundamentals to FMP (fallback Yahoo)
+        // Route quote to Massive (fallback Yahoo), fundamentals to FMP (fallback Yahoo)
         let providers = Providers::builder()
-            .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+            .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
             .fetch(Fetch::Sequential)
             .build()
@@ -61,11 +61,11 @@ fn doc_block_line_88() {
     }
 }
 
-// line 662: compile-only (no_run)
+// line 669: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_662() {
+fn doc_block_line_669() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         use finance_query::{Interval, Ticker, TimeRange};
@@ -76,7 +76,7 @@ fn doc_block_line_662() {
             .await?;
 
         // Custom periods
-        let sma_15 = chart.sma(15);
+        let sma_15 = chart.sma(15)?;
         let rsi_21 = chart.rsi(21)?;
         let macd = chart.macd(8, 21, 5)?; // Fast, slow, signal
 
@@ -87,18 +87,18 @@ fn doc_block_line_662() {
         if let Some(&latest_rsi) = rsi_21.last().and_then(|v| v.as_ref()) {
             println!("RSI(21): {:.2}", latest_rsi);
         }
-        if let Some(&latest_macd) = macd.macd_line.last().and_then(|v| v.as_ref()) {
+        if let Some(&latest_macd) = macd.line.last().and_then(|v| v.as_ref()) {
             println!("MACD: {:.4}", latest_macd);
         }
         Ok(())
     }
 }
 
-// line 698: compile-only (no_run)
+// line 705: compile-only (no_run)
 #[cfg(feature = "indicators")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_698() {
+fn doc_block_line_705() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         use finance_query::indicators::{rsi, sma};
@@ -108,7 +108,7 @@ fn doc_block_line_698() {
         let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
         let closes: Vec<f64> = chart.candles.iter().map(|c| c.close).collect();
 
-        let sma_25 = sma(&closes, 25);
+        let sma_25 = sma(&closes, 25)?;
         let rsi_10 = rsi(&closes, 10)?;
 
         if let Some(&latest) = sma_25.last().and_then(|v| v.as_ref()) {
@@ -121,11 +121,11 @@ fn doc_block_line_698() {
     }
 }
 
-// line 839: compile-only (no_run)
+// line 846: compile-only (no_run)
 #[cfg(feature = "risk")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_839() {
+fn doc_block_line_846() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         use finance_query::{Interval, Ticker, TimeRange};
@@ -145,9 +145,11 @@ fn doc_block_line_839() {
             .risk(Interval::OneDay, TimeRange::OneYear, None)
             .await?;
 
-        println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+        if let Some(var_95) = risk.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
         println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
-        if let Some(sharpe) = risk.sharpe {
+        if let Some(sharpe) = risk.sharpe_ratio {
             println!("Sharpe:       {:.2}", sharpe);
         }
         if let Some(beta) = risk.beta {
@@ -157,10 +159,10 @@ fn doc_block_line_839() {
     }
 }
 
-// line 1867: compile-only (no_run)
+// line 1894: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1867() {
+fn doc_block_line_1894() {
         #[tokio::main]
         async fn main() -> Result<(), Box<dyn std::error::Error>> {
             use finance_query::{Ticker, Interval, TimeRange};

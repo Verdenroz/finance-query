@@ -2,8 +2,10 @@
 name = "finance-query-types"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+readme = "../../README.md"
 authors.workspace = true
-description = "Shared data types and constants for the finance-query library"
+description = "Shared data types and constants for finance-query. Internal crate: depend on finance-query instead"
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
@@ -14,6 +16,7 @@ categories = ["api-bindings", "finance"]
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
+rustc-hash.workspace = true
 thiserror = "2.0.18"
 polars = { version = "0.55.2", optional = true, default-features = false, features = ["lazy", "polars-ops", "fmt", "dtype-struct", "dtype-datetime", "dtype-date", "dtype-categorical", "dtype-u8", "timezones", "streaming"] }
 chrono = { version = "0.4", optional = true, default-features = false, features = ["std"] }
@@ -27,8 +30,8 @@ alphavantage = []
 binance = []
 bls = []
 cftc = []
-crypto = []
-defi = []
+coingecko = []
+defillama = []
 finra = []
 fiscaldata = []
 fmp = []
@@ -38,7 +41,7 @@ gdelt = []
 housetrades = []
 kraken = []
 nasdaq = []
-polygon = []
+massive = []
 senatetrades = []
 wikipedia = []
 worldbank = []

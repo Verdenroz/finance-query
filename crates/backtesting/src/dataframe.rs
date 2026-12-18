@@ -1,6 +1,6 @@
 //! Polars conversions for portfolio, simulation and search reports.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use polars::prelude::{Column, DataFrame, NamedFrom, PolarsResult, Series};
 
@@ -45,12 +45,6 @@ impl_frame_enum!(SimulatedMetric {
     ProfitFactor => "profit_factor",
 });
 
-fn sorted<V>(map: &HashMap<String, V>) -> Vec<(&String, &V)> {
-    let mut entries: Vec<_> = map.iter().collect();
-    entries.sort_by(|a, b| a.0.cmp(b.0));
-    entries
-}
-
 /// Stacks each metrics row under `leading` columns, which must hold one value per row.
 fn metrics_rows(leading: Vec<Column>, metrics: &[&PerformanceMetrics]) -> PolarsResult<DataFrame> {
     let rows: Vec<Option<&PerformanceMetrics>> = metrics.iter().copied().map(Some).collect();
@@ -64,11 +58,11 @@ fn metrics_rows(leading: Vec<Column>, metrics: &[&PerformanceMetrics]) -> Polars
 /// One row per parameter of each keyed set, in key order then parameter name.
 fn param_rows<'a>(
     key_column: &str,
-    sets: impl Iterator<Item = (u64, &'a HashMap<String, ParamValue>)>,
+    sets: impl Iterator<Item = (u64, &'a BTreeMap<String, ParamValue>)>,
 ) -> PolarsResult<DataFrame> {
     let (mut keys, mut params, mut values) = (Vec::new(), Vec::new(), Vec::new());
     for (key, set) in sets {
-        for (name, value) in sorted(set) {
+        for (name, value) in set {
             keys.push(key);
             params.push(name.as_str());
             values.push(value.as_float());
@@ -98,15 +92,22 @@ impl MonteCarloResult {
     /// Converts the metric distributions to a polars DataFrame, one row per metric.
     ///
     /// Columns are `metric` (enum: `total_return_dist`, `max_drawdown`, `sharpe_ratio`,
-    /// `profit_factor`) and `p5`, `p25`, `p50`, `p75`, `p95`, `mean` (f64).
+    /// `profit_factor`) and `p5`, `p25`, `p50`, `p75`, `p95`, `mean` (f64, null
+    /// where an unbounded Sharpe or profit factor makes the value unbounded).
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         let stats = [
-            (SimulatedMetric::TotalReturnDist, &self.total_return_dist),
-            (SimulatedMetric::MaxDrawdown, &self.max_drawdown),
-            (SimulatedMetric::SharpeRatio, &self.sharpe_ratio),
-            (SimulatedMetric::ProfitFactor, &self.profit_factor),
+            (
+                SimulatedMetric::TotalReturnDist,
+                self.total_return_dist.clone().map(Some),
+            ),
+            (
+                SimulatedMetric::MaxDrawdown,
+                self.max_drawdown.clone().map(Some),
+            ),
+            (SimulatedMetric::SharpeRatio, self.sharpe_ratio.clone()),
+            (SimulatedMetric::ProfitFactor, self.profit_factor.clone()),
         ];
-        let stat = |get: fn(&crate::monte_carlo::PercentileStats) -> f64| {
+        let stat = |get: fn(&crate::monte_carlo::PercentileStats<Option<f64>>) -> Option<f64>| {
             stats.iter().map(|(_, s)| get(s)).collect::<Vec<_>>()
         };
         DataFrame::new(
@@ -262,7 +263,8 @@ impl ParetoReport {
     /// Converts the front's scores to a long-format polars DataFrame.
     ///
     /// Columns are `point` (u64, 1-based position in the front), `objective` (enum, the
-    /// `OptimizeMetric` in snake_case) and `score` (f64), one row per point and objective.
+    /// `OptimizeMetric` in snake_case) and `score` (f64, null for a ratio with no finite value), one
+    /// row per point and objective.
     /// Scores are the optimizer's maximised values, so `MinDrawdown` is the negated drawdown.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         let (mut points, mut objectives, mut scores) = (Vec::new(), Vec::new(), Vec::new());
@@ -300,7 +302,7 @@ impl ParetoReport {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
 
     use indexmap::IndexMap;
     use polars::prelude::DataType;
@@ -324,7 +326,7 @@ mod tests {
         df.dtypes()
     }
 
-    fn params(pairs: &[(&str, ParamValue)]) -> HashMap<String, ParamValue> {
+    fn params(pairs: &[(&str, ParamValue)]) -> BTreeMap<String, ParamValue> {
         pairs
             .iter()
             .map(|(k, v)| (k.to_string(), v.clone()))
@@ -447,8 +449,10 @@ mod tests {
             method: MonteCarloMethod::default(),
             total_return_dist: stats(1.0),
             max_drawdown: stats(2.0),
-            sharpe_ratio: stats(3.0),
-            profit_factor: stats(4.0),
+            sharpe_ratio: stats(3.0).map(Some),
+            profit_factor: stats(4.0).map(Some),
+            undefined_sharpe_paths: 0,
+            undefined_profit_factor_paths: 0,
         };
         let df = report.to_dataframe().unwrap();
 
@@ -545,10 +549,10 @@ mod tests {
 
     #[test]
     fn pareto_frames() {
-        let point = |score| ParetoPoint {
+        let point = |score: f64| ParetoPoint {
             params: params(&[("fast", ParamValue::Int(5))]),
             result: result(),
-            scores: vec![score, score + 1.0],
+            scores: vec![Some(score), Some(score + 1.0)],
         };
         let mut report = ParetoReport {
             strategy_name: "S".into(),

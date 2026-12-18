@@ -7,6 +7,7 @@ use serde::Deserialize;
 /// Mirrors `finance_query::ForexQuote`.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlForexQuote {
     pub symbol: String,
     pub base_currency: Option<String>,

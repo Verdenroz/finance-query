@@ -1,8 +1,9 @@
 //! Sectioned filing text and risk-factor models.
 //!
 //! Served through the [`Capability::FILINGS`](finance_query_types::Capability::FILINGS)
-//! route by EDGAR (best-effort HTML section extraction, keyless) or Polygon.
+//! route by EDGAR (best-effort HTML section extraction, keyless) or Massive.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -18,11 +19,18 @@ pub enum FilingSectionForm {
 
 /// One section of an SEC filing's text.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct FilingSection {
-    /// Section key/name (e.g. `"risk_factors"`, `"mdna"`).
+    /// Section key.
+    ///
+    /// EDGAR names 10-K Item 1A `"risk_factors"` and Item 7 `"mdna"`, and keys
+    /// every other 10-K item `item_<n>` (`"item_1"`, `"item_1b"`, `"item_7a"`)
+    /// and every 8-K item `item_<n>_<nn>` (`"item_5_02"`). Massive returns its
+    /// own section names (such as `"risk_factors"` and `"business"`) and an 8-K
+    /// as a single `"items"` section.
     pub section: Option<String>,
     /// Section text content.
     pub content: Option<String>,
@@ -30,6 +38,7 @@ pub struct FilingSection {
 
 /// A risk factor extracted from SEC filings.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -42,5 +51,6 @@ pub struct RiskFactor {
     pub category: Option<String>,
     /// Date of the filing the factor was extracted from (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub filing_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
 }

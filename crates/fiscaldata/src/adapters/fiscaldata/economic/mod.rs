@@ -3,9 +3,10 @@
 //! Resolves a series id to a dataset query, then folds the flat string rows
 //! FiscalData returns into the canonical [`EconomicSeries`].
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::economic::{EconomicSeries, MacroObservation};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
+use finance_query_base::support::common::dates::parse_date;
 
 use super::client::{DATE_FIELD, SeriesQuery};
 use super::models::{FiscalMeta, FiscalRow};
@@ -26,7 +27,7 @@ pub(super) struct CuratedSeries {
     /// only `CURRENCY`/`PERCENTAGE` and so cannot distinguish dollars from
     /// millions of dollars.
     pub units: &'static str,
-    pub frequency: &'static str,
+    pub frequency: SeriesFrequency,
 }
 
 /// The curated catalogue. Every entry is a single value per `record_date`.
@@ -37,7 +38,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "tot_pub_debt_out_amt",
         filter: None,
         units: "US Dollars",
-        frequency: "Daily",
+        frequency: SeriesFrequency::Daily,
     },
     CuratedSeries {
         id: "DEBT_HELD_BY_PUBLIC",
@@ -45,7 +46,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "debt_held_public_amt",
         filter: None,
         units: "US Dollars",
-        frequency: "Daily",
+        frequency: SeriesFrequency::Daily,
     },
     CuratedSeries {
         id: "INTRAGOVERNMENTAL_HOLDINGS",
@@ -53,7 +54,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "intragov_hold_amt",
         filter: None,
         units: "US Dollars",
-        frequency: "Daily",
+        frequency: SeriesFrequency::Daily,
     },
     CuratedSeries {
         id: "AVG_INTEREST_RATE",
@@ -61,7 +62,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "avg_interest_rate_amt",
         filter: Some("security_desc:eq:Total Interest-bearing Debt"),
         units: "Percent",
-        frequency: "Monthly",
+        frequency: SeriesFrequency::Monthly,
     },
     CuratedSeries {
         id: "AVG_INTEREST_RATE_MARKETABLE",
@@ -69,7 +70,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "avg_interest_rate_amt",
         filter: Some("security_desc:eq:Total Marketable"),
         units: "Percent",
-        frequency: "Monthly",
+        frequency: SeriesFrequency::Monthly,
     },
     CuratedSeries {
         id: "OPERATING_CASH_BALANCE",
@@ -77,7 +78,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
         value_field: "open_today_bal",
         filter: Some("account_type:eq:Treasury General Account (TGA) Opening Balance"),
         units: "Millions of US Dollars",
-        frequency: "Daily",
+        frequency: SeriesFrequency::Daily,
     },
 ];
 
@@ -85,7 +86,7 @@ pub(super) const CURATED: &[CuratedSeries] = &[
 #[derive(Debug)]
 pub(super) enum Resolved<'a> {
     Curated(&'static CuratedSeries),
-    /// `"<dataset path>:<value column>"` — the escape hatch for the ~50
+    /// `"<dataset path>:<value column>"`: the escape hatch for the ~50
     /// datasets the curated list does not name.
     Passthrough {
         dataset: &'a str,
@@ -129,15 +130,15 @@ pub(super) fn resolve(series_id: &str) -> Result<Resolved<'_>> {
             value_field,
         });
     }
-    Err(FinanceError::InvalidParameter {
-        param: "series_id".to_string(),
-        reason: format!(
+    Err(FinanceError::invalid_parameter(
+        "series_id",
+        format!(
             "'{trimmed}' is not a FiscalData series. Use one of [{}], or the \
              passthrough form \"<dataset path>:<value column>\" \
              (e.g. \"v2/accounting/od/debt_to_penny:tot_pub_debt_out_amt\")",
             CURATED.iter().map(|c| c.id).collect::<Vec<_>>().join(", ")
         ),
-    })
+    ))
 }
 
 /// Parse one of FiscalData's string-encoded numbers.
@@ -145,7 +146,7 @@ pub(super) fn resolve(series_id: &str) -> Result<Resolved<'_>> {
 /// A missing figure arrives as the literal string `"null"`, or as an empty
 /// string, rather than as JSON `null`.
 pub(super) fn parse_value(raw: &str) -> Option<f64> {
-    crate::adapters::common::numbers::parse_number(raw, &["null"])
+    finance_query_base::support::common::numbers::parse_number(raw, &["null"])
 }
 
 /// Map raw rows onto the canonical [`EconomicSeries`].
@@ -154,12 +155,12 @@ pub(super) fn to_canonical(
     resolved: &Resolved<'_>,
     rows: Vec<FiscalRow>,
     meta: &FiscalMeta,
-) -> EconomicSeries {
+) -> Result<EconomicSeries> {
     let value_field = resolved.query().value_field.to_string();
 
     let title = meta.labels.get(&value_field).cloned();
     let (units, frequency) = match resolved {
-        Resolved::Curated(c) => (Some(c.units.to_string()), Some(c.frequency.to_string())),
+        Resolved::Curated(c) => (Some(c.units.to_string()), Some(c.frequency)),
         // Nothing better to go on for a passthrough than the column's type.
         Resolved::Passthrough { .. } => (
             meta.data_types.get(&value_field).map(|t| match t.as_str() {
@@ -171,28 +172,33 @@ pub(super) fn to_canonical(
         ),
     };
 
-    let observations: Vec<MacroObservation> = rows
+    let observations = rows
         .into_iter()
         .filter_map(|mut row| {
-            let date = row.remove(DATE_FIELD)?;
+            let raw = row.remove(DATE_FIELD)?;
             let value = row.get(&value_field).and_then(|v| parse_value(v));
-            Some(init!(MacroObservation { date, value }))
+            Some(parse_date(&raw).map(|date| init!(MacroObservation { date, value })))
         })
-        .collect();
+        .map(|row| row.ok_or_else(date_error))
+        .collect::<Result<Vec<_>>>()?;
 
-    init!(EconomicSeries {
+    Ok(init!(EconomicSeries {
         series_id: series_id.to_string(),
         title,
         units,
         frequency,
         observations,
-    })
+    }))
+}
+
+pub(super) fn date_error() -> FinanceError {
+    FinanceError::response_structure("fiscaldata.date", "malformed record date")
 }
 
 /// Fetch a FiscalData series as the canonical
-/// [`EconomicSeries`](crate::models::economic::EconomicSeries).
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries).
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let resolved = resolve(series_id)?;
     let (rows, meta) = super::client()?.series(&resolved.query()).await?;
-    Ok(to_canonical(series_id, &resolved, rows, &meta))
+    to_canonical(series_id, &resolved, rows, &meta)
 }

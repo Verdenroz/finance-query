@@ -1,10 +1,12 @@
 //! Complete listing identity.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Provider-reported stock identity and listing lifecycle.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -29,26 +31,30 @@ pub struct StockListing {
     pub share_class_figi: Option<String>,
     /// Provider-reported listing date.
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub list_date: Option<String>,
-    /// Provider-reported delisting timestamp.
-    pub delisted_utc: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub list_date: Option<NaiveDate>,
+    /// Provider-reported delisting instant, Unix epoch seconds.
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub delisted_at: Option<i64>,
 }
 
 /// A ticker a security started trading under on a date.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct TickerChange {
     /// First day under this ticker (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: String,
+    pub date: NaiveDate,
     /// The ticker from that day.
     pub ticker: String,
 }
 
 /// An open-ended provider stock-type code.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

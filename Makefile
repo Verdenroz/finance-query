@@ -47,7 +47,7 @@ build: ## Build library and server in release mode
 	$(CARGO) build --release --workspace
 
 # CI always tests `full`. Locally, narrow it to what you touch
-# (`make test FEATURES=fmp,polygon`) and keep it the same between runs, or
+# (`make test FEATURES=fmp,massive`) and keep it the same between runs, or
 # every change of feature set rebuilds the dependencies it affects.
 FEATURES ?= full
 comma := ,
@@ -175,7 +175,7 @@ soothfast: soothfast-cli ## Run every soothfast check + refresh: gate, baseline,
 	$(SOOTHFAST) coverage docs -p finance-query --features full --min 100
 	@echo "$(GREEN)Reconciling pricing.proto against PricingData...$(NC)"
 	$(SOOTHFAST) spec check-proto -p finance-query --proto proto/pricing.proto \
-		--message PricingData --source crates/base/src/streaming/pricing.rs --struct PricingData
+		--message PricingData --source crates/yahoo/src/streaming/yahoo/pricing.rs --struct PricingData
 	@echo "$(GREEN)Regenerating derived doc pages...$(NC)"
 	@$(MAKE) docs-pages
 	@echo "$(GREEN)Appending performance trend point...$(NC)"
@@ -212,6 +212,8 @@ prod: ## Start production stack (docker compose -f ... -f docker-compose.prod.ym
 publish-crates: ## Publish unpublished library crates to crates.io by hand (DRY_RUN=1 to package only)
 	@bash .github/scripts/publish_crates.sh $(if $(DRY_RUN),--dry-run)
 
+BUMP_DOC_FILES := README.md crates/derive/README.md crates/derive/src/lib.rs $(shell find docs/library -name '*.md')
+
 bump: soothfast-cli ## Bump version for the whole workspace (usage: make bump VERSION=x.y.z)
 ifndef VERSION
 	$(error VERSION is required. Usage: make bump VERSION=x.y.z)
@@ -222,19 +224,26 @@ endif
 	@sed -i 's/^\(finance-query[a-z-]* = { version = "=\)[^"]*/\1$(VERSION)/' Cargo.toml
 	@# Update the MCP Registry listing (publish.yml checks it against the tag)
 	@sed -i 's/^  "version": "[^"]*"/  "version": "$(VERSION)"/' server.json
+	@# The docs site version
+	@sed -i 's/^version = "[^"]*"/version = "$(VERSION)"/' soothfast.toml
 	@# The API specs version independently of the crates: the spec gate reads
 	@# info.version to acknowledge breaking changes. Bump it in
 	@# server/soothfast.toml instead.
+	@# Dependency snippets in the docs name the major version only
+	@sed -i -E 's/(finance-query = (\{ version = )?")[0-9][0-9.]*"/\1$(firstword $(subst ., ,$(VERSION)))"/' $(BUMP_DOC_FILES)
 	@echo "$(GREEN)Regenerating API docs HTML...$(NC)"
 	@$(SOOTHFAST) spec html -p finance-query-server --target soothfast-routes --out docs/server/api
 	@$(SOOTHFAST) spec html -p finance-query-mcp --target soothfast-routes --out docs/server/api
+	@# The SDKs take their version from the server crate, and sdk-publish runs on the tag
+	@echo "$(GREEN)Regenerating the client SDKs...$(NC)"
+	@$(SOOTHFAST) sdk gen -p finance-query-server --target soothfast-routes
 	@echo "$(GREEN)✓ Version bumped to $(VERSION)$(NC)"
 	@echo "$(YELLOW)Updated files:$(NC)"
 	@echo "  - Cargo.toml"
 	@echo "  - server.json"
-	@echo "  - docs/server/api/openapi.md"
-	@echo "  - docs/server/api/asyncapi.md"
-	@echo "  - docs/server/api/mcp-tools.md"
+	@echo "  - soothfast.toml"
+	@echo "  - sdks/ (regenerated)"
+	@echo "  - dependency snippets in README.md, docs/library and crates/derive"
 	@echo "$(YELLOW)Remember to also hand-edit:$(NC)"
 	@echo "  - CHANGELOG.md (library)"
 	@echo "  - server/CHANGELOG.md"

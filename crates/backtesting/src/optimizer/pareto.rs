@@ -4,7 +4,7 @@
 //! evaluations against two or more objectives and return the non-dominated set
 //! as a [`ParetoReport`].
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -19,14 +19,16 @@ use super::{BayesianSearch, GridSearch, OptimizationResult, OptimizeMetric, Para
 /// One non-dominated parameter set and its score on each objective.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ParetoPoint {
     /// Parameter set that produced this result.
-    pub params: HashMap<String, ParamValue>,
+    pub params: BTreeMap<String, ParamValue>,
     /// The completed backtest.
     pub result: BacktestResult,
     /// Score per objective, in the order the objectives were requested. Higher
-    /// is better on every entry, matching [`OptimizeMetric`].
-    pub scores: Vec<f64>,
+    /// is better on every entry, matching [`OptimizeMetric`]; `None` is an
+    /// unbounded ratio, which beats every finite score.
+    pub scores: Vec<Option<f64>>,
 }
 
 /// The Pareto front of a multi-objective search.
@@ -34,6 +36,7 @@ pub struct ParetoPoint {
 /// `total_evaluated == front.len() + dominated_count + non_finite_count`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ParetoReport {
     /// Name of the strategy under test.
     pub strategy_name: String,
@@ -45,7 +48,7 @@ pub struct ParetoReport {
     pub total_evaluated: usize,
     /// Candidates beaten outright by another candidate.
     pub dominated_count: usize,
-    /// Candidates excluded for scoring non-finite on at least one objective.
+    /// Candidates excluded for scoring NaN on at least one objective.
     pub non_finite_count: usize,
 }
 
@@ -99,7 +102,7 @@ pub(super) fn build_pareto_report(
         .into_iter()
         .filter_map(|r| {
             let scores: Vec<f64> = objectives.iter().map(|m| m.score(&r.result)).collect();
-            scores.iter().all(|s| s.is_finite()).then_some((scores, r))
+            scores.iter().all(|s| !s.is_nan()).then_some((scores, r))
         })
         .collect();
 
@@ -121,22 +124,25 @@ pub(super) fn build_pareto_report(
         })
         .collect();
 
-    let mut front: Vec<ParetoPoint> = candidates
+    let mut front = candidates
         .into_iter()
         .zip(dominated)
         .filter(|(_, is_dominated)| !is_dominated)
-        .map(|((scores, r), _)| ParetoPoint {
-            params: r.params,
-            result: r.result,
-            scores,
-        })
-        .collect();
-
+        .map(|(candidate, _)| candidate)
+        .collect::<Vec<_>>();
     front.sort_by(|a, b| {
-        b.scores[0]
-            .partial_cmp(&a.scores[0])
+        b.0[0]
+            .partial_cmp(&a.0[0])
             .unwrap_or(std::cmp::Ordering::Equal)
     });
+    let front: Vec<ParetoPoint> = front
+        .into_iter()
+        .map(|(_, r)| ParetoPoint {
+            scores: objectives.iter().map(|m| m.value(&r.result)).collect(),
+            params: r.params,
+            result: r.result,
+        })
+        .collect();
 
     let dominated_count = total_evaluated - non_finite_count - front.len();
 
@@ -165,7 +171,7 @@ impl GridSearch {
     ) -> Result<ParetoReport>
     where
         S: Strategy + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S + Send + Sync,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
     {
         validate_objectives(objectives)?;
         let (results, _, _) = self.evaluate_all(symbol, candles, config, factory)?;
@@ -188,7 +194,7 @@ impl BayesianSearch {
     ) -> Result<ParetoReport>
     where
         S: Strategy,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
     {
         validate_objectives(objectives)?;
         let (results, _, _) = self.search(symbol, candles, config, objectives[0], &factory)?;
@@ -232,10 +238,10 @@ mod tests {
             diagnostics: vec![],
             max_leverage_used: 0.0,
         };
-        result.metrics.sharpe_ratio = sharpe;
+        result.metrics.sharpe_ratio = Some(sharpe);
         result.metrics.max_drawdown = max_drawdown;
 
-        let mut params = HashMap::new();
+        let mut params = BTreeMap::new();
         params.insert("label".to_string(), ParamValue::Int(label.len() as i64));
         OptimizationResult { params, result }
     }
@@ -269,7 +275,7 @@ mod tests {
         assert_eq!(report.front.len(), 2);
         assert_eq!(report.dominated_count, 2);
         assert_eq!(report.non_finite_count, 0);
-        assert!((report.front[0].scores[0] - 2.0).abs() < 1e-12);
+        assert!((report.front[0].scores[0].unwrap() - 2.0).abs() < 1e-12);
     }
 
     #[test]
@@ -345,7 +351,7 @@ mod tests {
 
         assert!(!report.front.is_empty());
         for point in &report.front {
-            assert!(point.scores.iter().all(|s| s.is_finite()));
+            assert!(point.scores.iter().flatten().all(|s| s.is_finite()));
         }
     }
 

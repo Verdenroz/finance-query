@@ -1,11 +1,23 @@
 //! Elder Ray Index indicator.
 
-pub use super::bull_bear_power::BullBearPowerResult as ElderRayResult;
-use super::{Result, bull_bear_power::bull_bear_power};
+use super::{IndicatorError, Result, ema::ema_raw, ensure_period};
+use serde::{Deserialize, Serialize};
 
-/// Calculate Elder Ray Index.
+/// Result of the Elder Ray Index calculation
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ElderRayResult {
+    /// Bull Power
+    pub bull_power: Vec<Option<f64>>,
+    /// Bear Power
+    pub bear_power: Vec<Option<f64>>,
+}
+
+/// Calculate the Elder Ray Index: bull power and bear power.
 ///
-/// Similar to Bull Bear Power; uses EMA of the given period.
+/// Bull Power = High - EMA(period)
+/// Bear Power = Low - EMA(period)
 ///
 /// # Arguments
 ///
@@ -30,7 +42,34 @@ pub fn elder_ray(
     closes: &[f64],
     period: usize,
 ) -> Result<ElderRayResult> {
-    bull_bear_power(highs, lows, closes, period)
+    ensure_period("period", period)?;
+    let len = highs.len();
+    if lows.len() != len || closes.len() != len {
+        return Err(IndicatorError::LengthMismatch);
+    }
+    if len < period {
+        return Err(IndicatorError::InsufficientData {
+            need: period,
+            got: len,
+        });
+    }
+
+    let ema_vals = ema_raw(closes, period); // len = N - (period-1), index k → orig k+(period-1)
+    let off = period - 1;
+
+    let mut bull_power = vec![None; len];
+    let mut bear_power = vec![None; len];
+
+    for (k, &ev) in ema_vals.iter().enumerate() {
+        let i = k + off;
+        bull_power[i] = Some(highs[i] - ev);
+        bear_power[i] = Some(lows[i] - ev);
+    }
+
+    Ok(ElderRayResult {
+        bull_power,
+        bear_power,
+    })
 }
 
 #[cfg(test)]
@@ -55,7 +94,22 @@ mod tests {
         let lows = vec![8.0; 20];
         let closes = vec![9.0; 20];
         let result = elder_ray(&highs, &lows, &closes, 5).unwrap();
+
+        assert_eq!(result.bull_power.len(), 20);
         assert!(result.bull_power[3].is_none());
         assert!(result.bull_power[4].is_some());
+    }
+
+    #[test]
+    fn test_elder_ray_custom_produces_different_output() {
+        let highs: Vec<f64> = (1..=30).map(|i| i as f64 + 1.0).collect();
+        let lows: Vec<f64> = (1..=30).map(|i| i as f64 - 1.0).collect();
+        let closes: Vec<f64> = (1..=30).map(|i| i as f64).collect();
+        let default = elder_ray(&highs, &lows, &closes, 13).unwrap();
+        let custom = elder_ray(&highs, &lows, &closes, 5).unwrap();
+        let idx = 14;
+        assert!(default.bull_power[idx].is_some());
+        assert!(custom.bull_power[idx].is_some());
+        assert_ne!(default.bull_power[idx], custom.bull_power[idx]);
     }
 }

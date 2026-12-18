@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use finance_query::{
-    Capability, Fetch, FinanceError, Provider, ProviderAdapter, ProviderCore, ProviderSet,
-    Providers, Routes,
+    Capability, ErrorCategory, Fetch, FinanceError, Provider, ProviderAdapter, ProviderCore,
+    ProviderSet, Providers, Routes, SentimentLabel,
 };
 
 struct Canned;
@@ -27,10 +27,7 @@ impl finance_query::FilingsProvider for Canned {
             "symbol": symbol,
             "filings": [],
         }))
-        .map_err(|e| FinanceError::ResponseStructure {
-            field: "filings".to_string(),
-            context: e.to_string(),
-        })
+        .map_err(|e| FinanceError::response_structure("filings", e.to_string()))
     }
 }
 
@@ -88,7 +85,29 @@ async fn routing_to_an_unregistered_id_fails_at_build() {
         .await
         .expect_err("an unregistered route is a build error");
     assert!(
-        matches!(err, FinanceError::ProviderNotRegistered { provider } if provider == Provider::custom("absent")),
+        matches!(err, FinanceError::ProviderNotRegistered { provider, .. } if provider == Provider::custom("absent")),
+        "got {err:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_custom_id_may_not_shadow_a_built_in_alias() {
+    struct Alias;
+    impl ProviderCore for Alias {
+        fn id(&self) -> Provider {
+            Provider::custom("polygon")
+        }
+    }
+    impl ProviderAdapter for Alias {}
+
+    let err = Providers::builder()
+        .providers([])
+        .with_adapter(Arc::new(Alias))
+        .build()
+        .await
+        .expect_err("an alias of a built-in id is rejected");
+    assert!(
+        matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "adapter"),
         "got {err:?}"
     );
 }
@@ -186,10 +205,7 @@ impl finance_query::ForexProvider for CannedForex {
             "symbol": format!("{from}{to}=X"),
             "price": 1.25,
         }))
-        .map_err(|e| FinanceError::ResponseStructure {
-            field: "forex".to_string(),
-            context: e.to_string(),
-        })
+        .map_err(|e| FinanceError::response_structure("forex", e.to_string()))
     }
 }
 
@@ -216,4 +232,80 @@ async fn forex_handle_reachable_with_no_builtin_forex_feature() {
         .expect("the custom adapter serves FOREX");
     assert_eq!(quote.price, Some(1.25));
     assert_eq!(quote.symbol, "EURUSD=X");
+}
+
+struct Scorer;
+
+impl ProviderCore for Scorer {
+    fn id(&self) -> Provider {
+        Provider::custom("scorer")
+    }
+}
+
+#[finance_query::async_trait]
+impl finance_query::CorporateProvider for Scorer {
+    async fn fetch_news(&self, _symbol: &str) -> finance_query::Result<Vec<finance_query::News>> {
+        Ok(Vec::new())
+    }
+
+    async fn fetch_events(
+        &self,
+        _symbol: &str,
+    ) -> finance_query::Result<finance_query::ChartEvents> {
+        Ok(finance_query::ChartEvents::default())
+    }
+
+    async fn fetch_symbol_sentiment(
+        &self,
+        symbol: &str,
+    ) -> finance_query::Result<finance_query::SymbolSentiment> {
+        Ok(finance_query::init!(finance_query::SymbolSentiment {
+            score: Some(0.25),
+            label: (symbol == "AAPL").then_some(SentimentLabel::Bullish),
+        }))
+    }
+}
+
+impl ProviderAdapter for Scorer {
+    fn as_corporate(&self) -> Option<&dyn finance_query::CorporateProvider> {
+        Some(self)
+    }
+}
+
+#[tokio::test]
+async fn a_custom_provider_answers_the_symbol_sentiment_handle() {
+    let providers = Providers::builder()
+        .providers([])
+        .with_adapter(Arc::new(Scorer))
+        .route(Capability::CORPORATE, [Provider::custom("scorer")])
+        .build()
+        .await
+        .expect("builds");
+
+    let sentiment = providers
+        .ticker("AAPL")
+        .build()
+        .await
+        .expect("builds")
+        .symbol_sentiment()
+        .await
+        .expect("the custom adapter serves CORPORATE");
+    assert_eq!(sentiment.score, Some(0.25));
+    assert_eq!(sentiment.label, Some(SentimentLabel::Bullish));
+}
+
+#[test]
+fn an_adapter_with_its_own_client_builds_transport_and_parse_errors() {
+    let transport = FinanceError::http(std::io::Error::other("connection reset"));
+    assert_eq!(transport.provider(), None);
+    assert_eq!(transport.category(), ErrorCategory::Network);
+    assert!(transport.is_retriable());
+    assert_eq!(transport.retry_after(), None);
+
+    let parse = FinanceError::json(std::io::Error::other("expected value at line 1"))
+        .with_provider(Provider::custom("fixed-rates"));
+    assert_eq!(parse.provider(), Some(Provider::custom("fixed-rates")));
+    assert_eq!(parse.category(), ErrorCategory::Parsing);
+    assert!(!parse.is_retriable());
+    assert_eq!(parse.retry_after(), None);
 }

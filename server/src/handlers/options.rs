@@ -73,16 +73,16 @@ fn build_options_selection(
 
 /// GET /v2/options/{symbol}
 ///
-/// Query: `date` (i64, optional expiration timestamp)
+/// Query: `date` (optional expiration, YYYY-MM-DD)
 pub(crate) async fn get_options(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
     Query(params): Query<OptionsQuery>,
 ) -> impl IntoResponse {
-    // Parens must be omitted entirely when there's no argument — `options()`
+    // Parens must be omitted entirely when there's no argument: `options()`
     // with empty parens is invalid GraphQL syntax, not "no arguments".
-    let date_arg = match params.date {
-        Some(ts) => format!("(date: {ts})"),
+    let date_arg = match params.date.as_deref() {
+        Some(date) => format!("(date: \"{}\")", escape_gql_string(date)),
         None => String::new(),
     };
     let selection = build_options_selection(
@@ -111,15 +111,15 @@ pub(crate) async fn get_options(
     (StatusCode::OK, Json(result)).into_response()
 }
 
-/// GET /v2/options?symbols=<csv>&date=<i64>
+/// GET /v2/options?symbols=<csv>&date=<YYYY-MM-DD>
 pub(crate) async fn get_batch_options(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchOptionsQuery>,
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
     let syms_literal = gql_string_list_literal(&symbols);
-    let date_arg = match params.date {
-        Some(ts) => format!(", date: {ts}"),
+    let date_arg = match params.date.as_deref() {
+        Some(date) => format!(", date: \"{}\"", escape_gql_string(date)),
         None => String::new(),
     };
     let item_selection = format!(

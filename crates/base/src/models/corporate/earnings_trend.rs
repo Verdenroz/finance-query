@@ -2,6 +2,7 @@
 //!
 //! Contains earnings trend and analyst estimate data.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -30,10 +31,18 @@ pub struct EarningsTrend {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EarningsTrendPeriod {
-    /// End date for this period
+    /// Period relative to the current fiscal period (e.g., "0q", "+1q", "0y", "+1y")
     #[serde(default)]
+    pub period: Option<String>,
+
+    /// End date for this period
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub end_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub end_date: Option<NaiveDate>,
+
+    /// Expected earnings growth over the period, as a fraction (0.05 = 5%)
+    #[serde(default)]
+    pub growth: Option<crate::models::quote::FormattedValue<f64>>,
 
     /// Earnings estimates
     #[serde(default)]
@@ -165,24 +174,28 @@ pub struct EpsTrend {
 pub struct EpsRevisions {
     /// Number of upward revisions in last 7 days
     #[serde(default)]
-    pub up_last7days: Option<crate::models::quote::FormattedValue<i64>>,
+    #[serde(alias = "upLast7days")]
+    pub up_last_7d: Option<crate::models::quote::FormattedValue<i64>>,
 
     /// Number of upward revisions in last 30 days
     #[serde(default)]
-    pub up_last30days: Option<crate::models::quote::FormattedValue<i64>>,
+    #[serde(alias = "upLast30days")]
+    pub up_last_30d: Option<crate::models::quote::FormattedValue<i64>>,
 
     /// Number of downward revisions in last 7 days
     #[serde(default)]
-    #[serde(rename = "downLast7Days")]
-    pub down_last7_days: Option<crate::models::quote::FormattedValue<i64>>,
+    #[serde(alias = "downLast7Days")]
+    pub down_last_7d: Option<crate::models::quote::FormattedValue<i64>>,
 
     /// Number of downward revisions in last 30 days
     #[serde(default)]
-    pub down_last30days: Option<crate::models::quote::FormattedValue<i64>>,
+    #[serde(alias = "downLast30days")]
+    pub down_last_30d: Option<crate::models::quote::FormattedValue<i64>>,
 
     /// Number of downward revisions in last 90 days
     #[serde(default)]
-    pub down_last90days: Option<crate::models::quote::FormattedValue<i64>>,
+    #[serde(alias = "downLast90days")]
+    pub down_last_90d: Option<crate::models::quote::FormattedValue<i64>>,
 
     /// Currency for EPS revisions
     #[serde(default)]

@@ -1,3 +1,5 @@
+#[cfg(feature = "fmp")]
+use super::{AnalystEstimate, AnalystRecommendation};
 use crate::models::dataframe_test_util::{columns, days};
 use crate::models::fundamentals::{
     CompanyProfile, DefaultKeyStatistics, EtfCountryWeighting, EtfHolding, EtfProfile,
@@ -108,7 +110,10 @@ fn default_key_statistics_columns() {
     let expected = [
         "fifty_two_week_change_percent:f64",
         "sp500_fifty_two_week_change_percent:f64",
+        "annual_holdings_turnover:f64",
+        "annual_report_expense_ratio:f64",
         "beta:f64",
+        "beta_3y:f64",
         "book_value:f64",
         "category:str",
         "date_short_interest:date",
@@ -116,6 +121,7 @@ fn default_key_statistics_columns() {
         "enterprise_to_ebitda:f64",
         "enterprise_to_revenue:f64",
         "enterprise_value:i64",
+        "five_year_average_return:f64",
         "float_shares:i64",
         "forward_eps:f64",
         "forward_pe:f64",
@@ -124,6 +130,7 @@ fn default_key_statistics_columns() {
         "held_percent_insiders:f64",
         "held_percent_institutions:f64",
         "implied_shares_outstanding:i64",
+        "last_cap_gain:f64",
         "last_dividend_date:date",
         "last_dividend_value:f64",
         "last_fiscal_year_end:date",
@@ -134,12 +141,18 @@ fn default_key_statistics_columns() {
         "lead_investor:str",
         "legal_type:str",
         "max_age:i64",
+        "morning_star_overall_rating:i64",
+        "morning_star_risk_rating:i64",
         "most_recent_quarter:date",
         "net_income_to_common:i64",
         "next_fiscal_year_end:date",
+        "peg_ratio:f64",
         "price_hint:i64",
         "price_to_book:f64",
+        "price_to_sales_ttm:f64",
         "profit_margins:f64",
+        "qtd_return:f64",
+        "revenue_quarterly_growth:f64",
         "shares_outstanding:i64",
         "shares_percent_shares_out:f64",
         "shares_short:i64",
@@ -147,7 +160,11 @@ fn default_key_statistics_columns() {
         "shares_short_prior_month:i64",
         "short_percent_of_float:f64",
         "short_ratio:f64",
+        "three_year_average_return:f64",
+        "total_assets:i64",
         "trailing_eps:f64",
+        "yield_value:f64",
+        "ytd_return:f64",
     ];
     let df = row.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);
@@ -178,7 +195,7 @@ fn financial_data_columns() {
         "operating_margins:f64",
         "profit_margins:f64",
         "quick_ratio:f64",
-        "recommendation_key:str",
+        "recommendation_key:enum",
         "recommendation_mean:f64",
         "return_on_assets:f64",
         "return_on_equity:f64",
@@ -334,8 +351,8 @@ fn etf_profile_nests_holdings_and_weightings() {
     let profile: EtfProfile = serde_json::from_value(json!({
         "symbol": "SPY",
         "holdings": [{"symbol": "AAPL", "weight": 0.07}, {"symbol": "MSFT"}],
-        "sector_weightings": [{"sector": "Tech", "weight": 0.3}],
-        "country_weightings": []
+        "sectorWeightings": [{"sector": "Tech", "weight": 0.3}],
+        "countryWeightings": []
     }))
     .unwrap();
     let flat = profile.to_dataframe().unwrap();
@@ -426,4 +443,54 @@ fn financial_statement_frame_types_its_enums() {
     };
     assert_eq!(value("statement_type"), Some("cashflow"));
     assert_eq!(value("frequency"), Some("quarterly"));
+}
+
+#[cfg(feature = "fmp")]
+#[test]
+fn analyst_estimate_columns() {
+    let row: AnalystEstimate = serde_json::from_value(json!({})).unwrap();
+    let expected = [
+        "symbol:str",
+        "date:date",
+        "estimated_revenue_low:f64",
+        "estimated_revenue_high:f64",
+        "estimated_revenue_avg:f64",
+        "estimated_ebitda_low:f64",
+        "estimated_ebitda_high:f64",
+        "estimated_ebitda_avg:f64",
+        "estimated_eps_avg:f64",
+        "estimated_eps_high:f64",
+        "estimated_eps_low:f64",
+        "number_analysts_estimated_revenue:i32",
+        "number_analysts_estimated_eps:i32",
+    ];
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(columns(&df), expected);
+    assert_eq!(df.height(), 1);
+
+    let empty = <AnalystEstimate>::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(columns(&empty), expected);
+    assert_eq!(empty.height(), 0);
+}
+
+#[cfg(feature = "fmp")]
+#[test]
+fn analyst_recommendation_columns() {
+    let row: AnalystRecommendation = serde_json::from_value(json!({})).unwrap();
+    let expected = [
+        "symbol:str",
+        "date:date",
+        "analyst_ratings_buy:i32",
+        "analyst_ratings_hold:i32",
+        "analyst_ratings_sell:i32",
+        "analyst_ratings_strong_buy:i32",
+        "analyst_ratings_strong_sell:i32",
+    ];
+    let df = row.to_dataframe().unwrap();
+    assert_eq!(columns(&df), expected);
+    assert_eq!(df.height(), 1);
+
+    let empty = <AnalystRecommendation>::vec_to_dataframe(&[]).unwrap();
+    assert_eq!(columns(&empty), expected);
+    assert_eq!(empty.height(), 0);
 }

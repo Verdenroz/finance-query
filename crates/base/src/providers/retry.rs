@@ -7,9 +7,8 @@ use std::time::Duration;
 ///
 /// When configured, a candidate provider that returns
 /// [`FinanceError::RateLimited`](crate::error::FinanceError::RateLimited) is
-/// retried in place — honoring the error's `retry_after` hint when present
-/// (capped by `max_retry_after`), or this policy's own
-/// exponential-backoff-plus-jitter delay otherwise — up to `max_attempts`
+/// retried in place, honoring the error's `retry_after` hint when present, or this policy's own
+/// exponential-backoff-plus-jitter delay otherwise, up to `max_attempts`
 /// times before dispatch falls through to the next routed provider (or
 /// fails, if it was the last).
 ///
@@ -18,13 +17,14 @@ use std::time::Duration;
 /// (auth failures, 5xx, not-found, ...) is left to the existing
 /// sequential/parallel provider fallback.
 ///
-/// **Default is no retry** — a `Providers` built without
+/// Default is no retry: a `Providers` built without
 /// calling `.retry(..)` behaves exactly as before this policy existed.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct RetryPolicy {
     /// Maximum number of attempts per provider candidate, including the
-    /// first try. Values below `1` are treated as `1` (no retry).
+    /// first try. `1` means no retry; `0` makes `Providers` construction fail
+    /// with `FinanceError::InvalidParameter`.
     pub max_attempts: u32,
     /// Delay before the first retry when the error carries no `retry_after`
     /// hint. Default: 500ms.
@@ -37,9 +37,10 @@ pub struct RetryPolicy {
     pub jitter: f64,
     /// Upper bound on the computed backoff delay. Default: 30s.
     pub max_delay: Duration,
-    /// Upper bound on an explicit `retry_after` hint. Separate from
-    /// `max_delay` so a legitimate multi-minute hint is honored, while a
-    /// hostile or buggy upstream can't park the caller indefinitely.
+    /// Longest explicit `retry_after` hint that is waited on. Separate from
+    /// `max_delay` so a legitimate multi-minute hint is honored. A longer
+    /// hint, such as an exhausted daily quota, is not retried: the error is
+    /// returned and dispatch moves on to the next routed provider.
     /// Default: 5 minutes.
     pub max_retry_after: Duration,
 }
@@ -50,7 +51,7 @@ impl RetryPolicy {
     /// jitter, 30s cap).
     pub fn new(max_attempts: u32) -> Self {
         Self {
-            max_attempts: max_attempts.max(1),
+            max_attempts,
             base_delay: Duration::from_millis(500),
             multiplier: 2.0,
             jitter: 0.2,
@@ -115,11 +116,6 @@ impl RetryPolicy {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn new_clamps_zero_attempts_to_one() {
-        assert_eq!(RetryPolicy::new(0).max_attempts, 1);
-    }
 
     #[test]
     fn defaults_are_sane() {

@@ -1,44 +1,48 @@
 use std::collections::HashMap;
 
-use crate::error::Result;
+use crate::condition::HtfIndicatorSpec;
+use crate::error::{BacktestError, Result};
+use crate::indicator::CustomSeries;
+use crate::resample::{base_to_htf_index, resample};
 use crate::strategy::Strategy;
 use finance_query_types::Candle;
+use finance_query_types::constants::Interval;
+use finance_query_types::indicators::SeriesMap;
 use finance_query_types::indicators::{self, Indicator};
 
-use super::BacktestEngine;
+use super::custom::compute_custom;
 
 /// Returns true if the indicator needs high/low price series.
 #[inline]
 fn needs_high_low(indicator: &Indicator) -> bool {
     matches!(
         indicator,
-        Indicator::Atr(_)
+        Indicator::Atr { .. }
             | Indicator::Supertrend { .. }
-            | Indicator::DonchianChannels(_)
-            | Indicator::Cci(_)
-            | Indicator::WilliamsR(_)
-            | Indicator::Adx(_)
-            | Indicator::Mfi(_)
-            | Indicator::Cmf(_)
+            | Indicator::DonchianChannels { .. }
+            | Indicator::Cci { .. }
+            | Indicator::WilliamsR { .. }
+            | Indicator::Adx { .. }
+            | Indicator::Mfi { .. }
+            | Indicator::Cmf { .. }
             | Indicator::Stochastic { .. }
-            | Indicator::Aroon(_)
+            | Indicator::Aroon { .. }
             | Indicator::Ichimoku { .. }
             | Indicator::ParabolicSar { .. }
             | Indicator::KeltnerChannels { .. }
-            | Indicator::TrueRange
-            | Indicator::ChoppinessIndex(_)
-            | Indicator::Vwap
-            | Indicator::ChaikinOscillator
-            | Indicator::AccumulationDistribution
-            | Indicator::BalanceOfPower(_)
-            | Indicator::BullBearPower(_)
-            | Indicator::ElderRay(_)
+            | Indicator::TrueRange { .. }
+            | Indicator::ChoppinessIndex { .. }
+            | Indicator::Vwap { .. }
+            | Indicator::ChaikinOscillator { .. }
+            | Indicator::AccumulationDistribution { .. }
+            | Indicator::BalanceOfPower { .. }
+            | Indicator::ElderRay { .. }
             | Indicator::AwesomeOscillator { .. }
-            | Indicator::PivotPointsStandard
-            | Indicator::PivotPointsFibonacci
-            | Indicator::HeikinAshi
-            | Indicator::ZigZag(_)
-            | Indicator::FibonacciRetracement(_)
+            | Indicator::PivotPoints { .. }
+            | Indicator::FibonacciPivotPoints { .. }
+            | Indicator::HeikinAshi { .. }
+            | Indicator::ZigZag { .. }
+            | Indicator::FibonacciRetracement { .. }
     )
 }
 
@@ -47,420 +51,281 @@ fn needs_high_low(indicator: &Indicator) -> bool {
 fn needs_volumes(indicator: &Indicator) -> bool {
     matches!(
         indicator,
-        Indicator::Obv
-            | Indicator::Mfi(_)
-            | Indicator::Cmf(_)
-            | Indicator::Vwma(_)
-            | Indicator::Vwap
-            | Indicator::ChaikinOscillator
-            | Indicator::AccumulationDistribution
+        Indicator::Obv { .. }
+            | Indicator::Mfi { .. }
+            | Indicator::Cmf { .. }
+            | Indicator::Vwma { .. }
+            | Indicator::Vwap { .. }
+            | Indicator::ChaikinOscillator { .. }
+            | Indicator::AccumulationDistribution { .. }
     )
 }
 
-/// Compute a single indicator and return all resulting (key, values) pairs.
+type Series = Vec<Option<f64>>;
+
+/// Compute one indicator and return its series in [`Indicator::keys`] order.
 fn compute_one(
     closes: &[f64],
     highs: &[f64],
     lows: &[f64],
     volumes: &[f64],
     opens: &[f64],
-    name: String,
-    indicator: Indicator,
-) -> Result<Vec<(String, Vec<Option<f64>>)>> {
-    let mut out = Vec::with_capacity(5);
-    match indicator {
-        Indicator::Sma(period) => {
-            out.push((name, indicators::sma(closes, period)));
-        }
-        Indicator::Ema(period) => {
-            out.push((name, indicators::ema(closes, period)));
-        }
-        Indicator::Rsi(period) => {
-            out.push((name, indicators::rsi(closes, period)?));
-        }
-        Indicator::Macd { fast, slow, signal } => {
+    indicator: &Indicator,
+) -> Result<Vec<Series>> {
+    let out = match *indicator {
+        Indicator::Sma { period, .. } => vec![indicators::sma(closes, period)?],
+        Indicator::Ema { period, .. } => vec![indicators::ema(closes, period)?],
+        Indicator::Rsi { period, .. } => vec![indicators::rsi(closes, period)?],
+        Indicator::Macd {
+            fast, slow, signal, ..
+        } => {
             let m = indicators::macd(closes, fast, slow, signal)?;
-            out.push((format!("macd_line_{fast}_{slow}_{signal}"), m.macd_line));
-            out.push((format!("macd_signal_{fast}_{slow}_{signal}"), m.signal_line));
-            out.push((
-                format!("macd_histogram_{fast}_{slow}_{signal}"),
-                m.histogram,
-            ));
+            vec![m.line, m.signal, m.histogram]
         }
-        Indicator::Bollinger { period, std_dev } => {
+        Indicator::BollingerBands {
+            period, std_dev, ..
+        } => {
             let bb = indicators::bollinger_bands(closes, period, std_dev)?;
-            out.push((format!("bollinger_upper_{period}_{std_dev}"), bb.upper));
-            out.push((format!("bollinger_middle_{period}_{std_dev}"), bb.middle));
-            out.push((format!("bollinger_lower_{period}_{std_dev}"), bb.lower));
+            vec![bb.upper, bb.middle, bb.lower]
         }
-        Indicator::Atr(period) => {
-            out.push((name, indicators::atr(highs, lows, closes, period)?));
-        }
-        Indicator::Supertrend { period, multiplier } => {
+        Indicator::Atr { period, .. } => vec![indicators::atr(highs, lows, closes, period)?],
+        Indicator::Supertrend {
+            period, multiplier, ..
+        } => {
             let st = indicators::supertrend(highs, lows, closes, period, multiplier)?;
-            out.push((format!("supertrend_value_{period}_{multiplier}"), st.value));
-            let uptrend: Vec<Option<f64>> = st
+            let uptrend = st
                 .is_uptrend
                 .into_iter()
                 .map(|v| v.map(|b| if b { 1.0 } else { 0.0 }))
                 .collect();
-            out.push((format!("supertrend_uptrend_{period}_{multiplier}"), uptrend));
+            vec![st.value, uptrend]
         }
-        Indicator::DonchianChannels(period) => {
+        Indicator::DonchianChannels { period, .. } => {
             let dc = indicators::donchian_channels(highs, lows, period)?;
-            out.push((format!("donchian_upper_{period}"), dc.upper));
-            out.push((format!("donchian_middle_{period}"), dc.middle));
-            out.push((format!("donchian_lower_{period}"), dc.lower));
+            vec![dc.upper, dc.middle, dc.lower]
         }
-        Indicator::Wma(period) => {
-            out.push((name, indicators::wma(closes, period)?));
+        Indicator::Wma { period, .. } => vec![indicators::wma(closes, period)?],
+        Indicator::Dema { period, .. } => vec![indicators::dema(closes, period)?],
+        Indicator::Tema { period, .. } => vec![indicators::tema(closes, period)?],
+        Indicator::Hma { period, .. } => vec![indicators::hma(closes, period)?],
+        Indicator::Obv { .. } => vec![indicators::obv(closes, volumes)?],
+        Indicator::Momentum { period, .. } => vec![indicators::momentum(closes, period)?],
+        Indicator::Roc { period, .. } => vec![indicators::roc(closes, period)?],
+        Indicator::Cci { period, .. } => vec![indicators::cci(highs, lows, closes, period)?],
+        Indicator::WilliamsR { period, .. } => {
+            vec![indicators::williams_r(highs, lows, closes, period)?]
         }
-        Indicator::Dema(period) => {
-            out.push((name, indicators::dema(closes, period)?));
+        Indicator::Adx { period, .. } => vec![indicators::adx(highs, lows, closes, period)?],
+        Indicator::Mfi { period, .. } => {
+            vec![indicators::mfi(highs, lows, closes, volumes, period)?]
         }
-        Indicator::Tema(period) => {
-            out.push((name, indicators::tema(closes, period)?));
+        Indicator::Cmf { period, .. } => {
+            vec![indicators::cmf(highs, lows, closes, volumes, period)?]
         }
-        Indicator::Hma(period) => {
-            out.push((name, indicators::hma(closes, period)?));
-        }
-        Indicator::Obv => {
-            out.push((name, indicators::obv(closes, volumes)?));
-        }
-        Indicator::Momentum(period) => {
-            out.push((name, indicators::momentum(closes, period)?));
-        }
-        Indicator::Roc(period) => {
-            out.push((name, indicators::roc(closes, period)?));
-        }
-        Indicator::Cci(period) => {
-            out.push((name, indicators::cci(highs, lows, closes, period)?));
-        }
-        Indicator::WilliamsR(period) => {
-            out.push((name, indicators::williams_r(highs, lows, closes, period)?));
-        }
-        Indicator::Adx(period) => {
-            out.push((name, indicators::adx(highs, lows, closes, period)?));
-        }
-        Indicator::Mfi(period) => {
-            out.push((name, indicators::mfi(highs, lows, closes, volumes, period)?));
-        }
-        Indicator::Cmf(period) => {
-            out.push((name, indicators::cmf(highs, lows, closes, volumes, period)?));
-        }
-        Indicator::Cmo(period) => {
-            out.push((name, indicators::cmo(closes, period)?));
-        }
-        Indicator::Vwma(period) => {
-            out.push((name, indicators::vwma(closes, volumes, period)?));
-        }
+        Indicator::Cmo { period, .. } => vec![indicators::cmo(closes, period)?],
+        Indicator::Vwma { period, .. } => vec![indicators::vwma(closes, volumes, period)?],
         Indicator::Alma {
             period,
             offset,
             sigma,
-        } => {
-            out.push((name, indicators::alma(closes, period, offset, sigma)?));
-        }
-        Indicator::McginleyDynamic(period) => {
-            out.push((name, indicators::mcginley_dynamic(closes, period)?));
+            ..
+        } => vec![indicators::alma(closes, period, offset, sigma)?],
+        Indicator::McginleyDynamic { period, .. } => {
+            vec![indicators::mcginley_dynamic(closes, period)?]
         }
         Indicator::Stochastic {
             k_period,
             k_slow,
             d_period,
+            ..
         } => {
             let s = indicators::stochastic(highs, lows, closes, k_period, k_slow, d_period)?;
-            out.push((format!("stochastic_k_{k_period}_{k_slow}_{d_period}"), s.k));
-            out.push((format!("stochastic_d_{k_period}_{k_slow}_{d_period}"), s.d));
+            vec![s.k, s.d]
         }
         Indicator::StochasticRsi {
             rsi_period,
             stoch_period,
             k_period,
             d_period,
+            ..
         } => {
             let s =
                 indicators::stochastic_rsi(closes, rsi_period, stoch_period, k_period, d_period)?;
-            out.push((
-                format!("stoch_rsi_k_{rsi_period}_{stoch_period}_{k_period}_{d_period}"),
-                s.k,
-            ));
-            out.push((
-                format!("stoch_rsi_d_{rsi_period}_{stoch_period}_{k_period}_{d_period}"),
-                s.d,
-            ));
+            vec![s.k, s.d]
         }
-        Indicator::AwesomeOscillator { fast, slow } => {
-            out.push((
-                name,
-                indicators::awesome_oscillator(highs, lows, fast, slow)?,
-            ));
+        Indicator::AwesomeOscillator { fast, slow, .. } => {
+            vec![indicators::awesome_oscillator(highs, lows, fast, slow)?]
         }
         Indicator::CoppockCurve {
-            wma_period,
             long_roc,
             short_roc,
-        } => {
-            out.push((
-                name,
-                indicators::coppock_curve(closes, long_roc, short_roc, wma_period)?,
-            ));
-        }
-        Indicator::Aroon(period) => {
+            wma_period,
+            ..
+        } => vec![indicators::coppock_curve(
+            closes, long_roc, short_roc, wma_period,
+        )?],
+        Indicator::Aroon { period, .. } => {
             let a = indicators::aroon(highs, lows, period)?;
-            out.push((format!("aroon_up_{period}"), a.aroon_up));
-            out.push((format!("aroon_down_{period}"), a.aroon_down));
+            vec![a.up, a.down]
         }
         Indicator::Ichimoku {
             conversion,
             base,
+            span_b,
             lagging,
             displacement,
+            ..
         } => {
-            let ich =
-                indicators::ichimoku(highs, lows, closes, conversion, base, lagging, displacement)?;
-            out.push((
-                format!("ichimoku_conversion_{conversion}_{base}_{lagging}_{displacement}"),
+            let ich = indicators::ichimoku(
+                highs,
+                lows,
+                closes,
+                conversion,
+                base,
+                span_b,
+                lagging,
+                displacement,
+            )?;
+            vec![
                 ich.conversion_line,
-            ));
-            out.push((
-                format!("ichimoku_base_{conversion}_{base}_{lagging}_{displacement}"),
                 ich.base_line,
-            ));
-            out.push((
-                format!("ichimoku_leading_a_{conversion}_{base}_{lagging}_{displacement}"),
                 ich.leading_span_a,
-            ));
-            out.push((
-                format!("ichimoku_leading_b_{conversion}_{base}_{lagging}_{displacement}"),
                 ich.leading_span_b,
-            ));
-            out.push((
-                format!("ichimoku_lagging_{conversion}_{base}_{lagging}_{displacement}"),
                 ich.lagging_span,
-            ));
+            ]
         }
-        Indicator::ParabolicSar { step, max } => {
-            out.push((
-                name,
-                indicators::parabolic_sar(highs, lows, closes, step, max)?,
-            ));
+        Indicator::ParabolicSar { step, max, .. } => {
+            vec![indicators::parabolic_sar(highs, lows, closes, step, max)?]
         }
         Indicator::KeltnerChannels {
             period,
-            multiplier,
             atr_period,
+            multiplier,
+            ..
         } => {
             let kc =
                 indicators::keltner_channels(highs, lows, closes, period, atr_period, multiplier)?;
-            out.push((
-                format!("keltner_upper_{period}_{multiplier}_{atr_period}"),
-                kc.upper,
-            ));
-            out.push((
-                format!("keltner_middle_{period}_{multiplier}_{atr_period}"),
-                kc.middle,
-            ));
-            out.push((
-                format!("keltner_lower_{period}_{multiplier}_{atr_period}"),
-                kc.lower,
-            ));
+            vec![kc.upper, kc.middle, kc.lower]
         }
-        Indicator::TrueRange => {
-            out.push((name, indicators::true_range(highs, lows, closes)?));
+        Indicator::TrueRange { .. } => vec![indicators::true_range(highs, lows, closes)?],
+        Indicator::ChoppinessIndex { period, .. } => {
+            vec![indicators::choppiness_index(highs, lows, closes, period)?]
         }
-        Indicator::ChoppinessIndex(period) => {
-            out.push((
-                name,
-                indicators::choppiness_index(highs, lows, closes, period)?,
-            ));
+        Indicator::Vwap { .. } => vec![indicators::vwap(highs, lows, closes, volumes)?],
+        Indicator::ChaikinOscillator { .. } => {
+            vec![indicators::chaikin_oscillator(
+                highs, lows, closes, volumes,
+            )?]
         }
-        Indicator::Vwap => {
-            out.push((name, indicators::vwap(highs, lows, closes, volumes)?));
-        }
-        Indicator::ChaikinOscillator => {
-            out.push((
-                name,
-                indicators::chaikin_oscillator(highs, lows, closes, volumes)?,
-            ));
-        }
-        Indicator::AccumulationDistribution => {
-            out.push((
-                name,
-                indicators::accumulation_distribution(highs, lows, closes, volumes)?,
-            ));
-        }
-        Indicator::BalanceOfPower(period) => {
-            out.push((
-                name,
-                indicators::balance_of_power(opens, highs, lows, closes, period)?,
-            ));
-        }
-        Indicator::BullBearPower(period) => {
-            let bbp = indicators::bull_bear_power(highs, lows, closes, period)?;
-            out.push((format!("bull_power_{period}"), bbp.bull_power));
-            out.push((format!("bear_power_{period}"), bbp.bear_power));
-        }
-        Indicator::ElderRay(period) => {
+        Indicator::AccumulationDistribution { .. } => vec![indicators::accumulation_distribution(
+            highs, lows, closes, volumes,
+        )?],
+        Indicator::BalanceOfPower { period, .. } => vec![indicators::balance_of_power(
+            opens, highs, lows, closes, period,
+        )?],
+        Indicator::ElderRay { period, .. } => {
             let er = indicators::elder_ray(highs, lows, closes, period)?;
-            out.push((format!("elder_bull_{period}"), er.bull_power));
-            out.push((format!("elder_bear_{period}"), er.bear_power));
+            vec![er.bull_power, er.bear_power]
         }
-        Indicator::PivotPointsStandard => {
-            let pv = indicators::pivot_points(highs, lows, closes)?;
-            push_pivot_series(&mut out, "pivot", &pv);
+        Indicator::PivotPoints { .. } => {
+            pivot_series(&indicators::pivot_points(highs, lows, closes)?)
         }
-        Indicator::PivotPointsFibonacci => {
-            let pv = indicators::fibonacci_pivot_points(highs, lows, closes)?;
-            push_pivot_series(&mut out, "fib_pivot", &pv);
+        Indicator::FibonacciPivotPoints { .. } => {
+            pivot_series(&indicators::fibonacci_pivot_points(highs, lows, closes)?)
         }
-        Indicator::HeikinAshi => {
+        Indicator::HeikinAshi { .. } => {
             let ha = indicators::heikin_ashi_raw(opens, highs, lows, closes)?;
-            out.push((
-                "ha_open".to_string(),
-                ha.open.into_iter().map(Some).collect(),
-            ));
-            out.push((
-                "ha_high".to_string(),
-                ha.high.into_iter().map(Some).collect(),
-            ));
-            out.push(("ha_low".to_string(), ha.low.into_iter().map(Some).collect()));
-            out.push((
-                "ha_close".to_string(),
-                ha.close.into_iter().map(Some).collect(),
-            ));
+            [ha.open, ha.high, ha.low, ha.close]
+                .into_iter()
+                .map(|v| v.into_iter().map(Some).collect())
+                .collect()
         }
-        Indicator::ZigZag(deviation_pct) => {
-            let pivots = indicators::zigzag(highs, lows, deviation_pct)?;
+        Indicator::ZigZag { deviation_rate, .. } => {
+            let pivots = indicators::zigzag(highs, lows, deviation_rate)?;
             let mut series = vec![None; closes.len()];
             for p in &pivots {
                 if let Some(slot) = series.get_mut(p.index) {
                     *slot = Some(p.price);
                 }
             }
-            out.push((name, series));
+            vec![series]
         }
-        Indicator::FibonacciRetracement(period) => {
+        Indicator::FibonacciRetracement { period, .. } => {
             let levels = indicators::fibonacci_retracement(highs, lows, period)?;
-            out.push((
-                "fib_swing_high".to_string(),
-                levels.iter().map(|o| o.map(|l| l.swing_high)).collect(),
-            ));
-            out.push((
-                "fib_swing_low".to_string(),
-                levels.iter().map(|o| o.map(|l| l.swing_low)).collect(),
-            ));
-            out.push((
-                "fib_23_6".to_string(),
-                levels.iter().map(|o| o.map(|l| l.level_23_6)).collect(),
-            ));
-            out.push((
-                "fib_38_2".to_string(),
-                levels.iter().map(|o| o.map(|l| l.level_38_2)).collect(),
-            ));
-            out.push((
-                "fib_50".to_string(),
-                levels.iter().map(|o| o.map(|l| l.level_50)).collect(),
-            ));
-            out.push((
-                "fib_61_8".to_string(),
-                levels.iter().map(|o| o.map(|l| l.level_61_8)).collect(),
-            ));
-            out.push((
-                "fib_78_6".to_string(),
-                levels.iter().map(|o| o.map(|l| l.level_78_6)).collect(),
-            ));
+            let column = |pick: fn(&indicators::FibonacciLevels) -> f64| -> Series {
+                levels.iter().map(|o| o.as_ref().map(pick)).collect()
+            };
+            vec![
+                column(|l| l.swing_high),
+                column(|l| l.swing_low),
+                column(|l| l.level_23_6),
+                column(|l| l.level_38_2),
+                column(|l| l.level_50),
+                column(|l| l.level_61_8),
+                column(|l| l.level_78_6),
+            ]
         }
-        other => {
-            return Err(indicators::IndicatorError::InvalidPeriod(format!(
-                "unsupported indicator {other:?}"
-            ))
+        _ => {
+            return Err(indicators::IndicatorError::InvalidParameter {
+                param: "indicator".to_string(),
+                reason: format!("unsupported {indicator:?}"),
+            }
             .into());
         }
-    }
+    };
     Ok(out)
 }
 
-/// Flatten a [`indicators::PivotPoints`] series into named scalar series
-/// (`{prefix}`, `{prefix}_r1`, ... `{prefix}_s3`) for the backtesting DSL,
-/// which only operates on flat `Vec<Option<f64>>` time series.
-fn push_pivot_series(
-    out: &mut Vec<(String, Vec<Option<f64>>)>,
-    prefix: &str,
-    pv: &[Option<indicators::PivotPoints>],
-) {
-    out.push((
-        prefix.to_string(),
-        pv.iter().map(|o| o.map(|p| p.pivot)).collect(),
-    ));
-    out.push((
-        format!("{prefix}_r1"),
-        pv.iter().map(|o| o.map(|p| p.r1)).collect(),
-    ));
-    out.push((
-        format!("{prefix}_r2"),
-        pv.iter().map(|o| o.map(|p| p.r2)).collect(),
-    ));
-    out.push((
-        format!("{prefix}_r3"),
-        pv.iter().map(|o| o.map(|p| p.r3)).collect(),
-    ));
-    out.push((
-        format!("{prefix}_s1"),
-        pv.iter().map(|o| o.map(|p| p.s1)).collect(),
-    ));
-    out.push((
-        format!("{prefix}_s2"),
-        pv.iter().map(|o| o.map(|p| p.s2)).collect(),
-    ));
-    out.push((
-        format!("{prefix}_s3"),
-        pv.iter().map(|o| o.map(|p| p.s3)).collect(),
-    ));
+/// Flatten a [`indicators::PivotPoints`] series into the series
+/// `pivot, r1, r2, r3, s1, s2, s3` for the backtesting DSL, which only
+/// operates on flat `Vec<Option<f64>>` time series.
+fn pivot_series(pv: &[Option<indicators::PivotPoints>]) -> Vec<Series> {
+    let column = |pick: fn(&indicators::PivotPoints) -> f64| -> Series {
+        pv.iter().map(|o| o.as_ref().map(pick)).collect()
+    };
+    vec![
+        column(|p| p.pivot),
+        column(|p| p.r1),
+        column(|p| p.r2),
+        column(|p| p.r3),
+        column(|p| p.s1),
+        column(|p| p.s2),
+        column(|p| p.s3),
+    ]
 }
 
 /// Pre-compute a set of indicators on the given candles.
 ///
-/// Accepts a list of `(key, Indicator)` pairs as returned by
-/// [`Condition::required_indicators`] and returns a map from key to
-/// the computed `Vec<Option<f64>>`. Multi-output indicators (MACD,
-/// Bollinger, Supertrend, etc.) insert additional derived keys,
-/// ignoring the supplied key for those variants.
+/// Accepts the indicators returned by [`Condition::required_indicators`] and
+/// returns a map from each series key ([`Indicator::keys`]) to the computed
+/// `Vec<Option<f64>>`. An indicator requested twice is computed once.
 ///
 /// When 4 or more indicators are requested, computation runs in parallel
 /// using rayon's thread pool.
 pub(crate) fn compute_for_candles(
     candles: &[Candle],
-    required: Vec<(String, Indicator)>,
-) -> Result<HashMap<String, Vec<Option<f64>>>> {
+    required: Vec<Indicator>,
+) -> Result<SeriesMap> {
     if required.is_empty() {
-        return Ok(HashMap::new());
+        return Ok(SeriesMap::default());
     }
 
-    // Two requests for the same `Indicator` recompute it, and multi-output
-    // variants then overwrite each other's derived keys. Compute each distinct
-    // indicator once and record the names that were dropped: single-output
-    // variants key their result by the caller's name, so a dropped name still
-    // has to resolve — a custom `IndicatorRef` may share an `Indicator` with a
-    // built-in one while using its own key.
-    let (required, aliases) = {
-        let mut uniq: Vec<(String, Indicator)> = Vec::with_capacity(required.len());
-        let mut aliases: Vec<(String, String)> = Vec::new();
-        for (name, ind) in required {
-            match uniq.iter().find(|(_, u)| *u == ind) {
-                Some((kept, _)) if *kept != name => aliases.push((name, kept.clone())),
-                Some(_) => {}
-                None => uniq.push((name, ind)),
-            }
+    let mut unique: Vec<Indicator> = Vec::with_capacity(required.len());
+    for indicator in required {
+        if !unique.contains(&indicator) {
+            unique.push(indicator);
         }
-        (uniq, aliases)
-    };
+    }
+    let required = unique;
 
-    let use_hl = required.iter().any(|(_, i)| needs_high_low(i));
-    let use_vol = required.iter().any(|(_, i)| needs_volumes(i));
-    let use_open = required
-        .iter()
-        .any(|(_, i)| matches!(i, Indicator::BalanceOfPower(_) | Indicator::HeikinAshi));
+    let use_hl = required.iter().any(needs_high_low);
+    let use_vol = required.iter().any(needs_volumes);
+    let use_open = required.iter().any(|i| {
+        matches!(
+            i,
+            Indicator::BalanceOfPower { .. } | Indicator::HeikinAshi { .. }
+        )
+    });
 
     // Extract price series upfront (single pass each, cache-friendly).
     let closes: Vec<f64> = candles.iter().map(|c| c.close).collect();
@@ -480,149 +345,185 @@ pub(crate) fn compute_for_candles(
         vec![]
     };
 
-    type IndPairs = Vec<(String, Vec<Option<f64>>)>;
+    let compute = |ind: &Indicator| -> Result<Vec<(String, Series)>> {
+        let series = compute_one(&closes, &highs, &lows, &volumes, &opens, ind)?;
+        Ok(series
+            .into_iter()
+            .enumerate()
+            .map(|(output, values)| (ind.key(output).unwrap_or_default(), values))
+            .collect())
+    };
 
     // Parallelise only when both the indicator count and candle count are large
     // enough that rayon task-dispatch overhead is outweighed by the savings.
-    // Empirically: ≥4 indicators AND ≥1 000 candles.
-    let groups: Result<Vec<IndPairs>> = if required.len() >= 4 && candles.len() >= 1_000 {
-        use rayon::prelude::*;
-        required
-            .into_par_iter()
-            .map(|(name, ind)| compute_one(&closes, &highs, &lows, &volumes, &opens, name, ind))
-            .collect()
-    } else {
-        required
-            .into_iter()
-            .map(|(name, ind)| compute_one(&closes, &highs, &lows, &volumes, &opens, name, ind))
-            .collect()
-    };
+    // Empirically: >=4 indicators AND >=1 000 candles.
+    let groups: Result<Vec<Vec<(String, Series)>>> =
+        if required.len() >= 4 && candles.len() >= 1_000 {
+            use rayon::prelude::*;
+            required.par_iter().map(compute).collect()
+        } else {
+            required.iter().map(compute).collect()
+        };
 
-    let groups = groups?;
-    let capacity: usize = groups.iter().map(|v| v.len()).sum();
-    let mut result = HashMap::with_capacity(capacity + aliases.len());
-    for group in groups {
-        for (k, v) in group {
-            result.insert(k, v);
-        }
-    }
-    // A multi-output indicator ignores the caller's key, so its kept name is
-    // absent here and the alias is correctly a no-op.
-    for (dropped, kept) in aliases {
-        if let Some(values) = result.get(&kept).cloned() {
-            result.entry(dropped).or_insert(values);
-        }
-    }
-    Ok(result)
+    Ok(groups?.into_iter().flatten().collect())
 }
 
-impl BacktestEngine {
-    /// Pre-compute all indicators required by the strategy
-    pub(crate) fn compute_indicators<S: Strategy>(
-        &self,
-        candles: &[Candle],
-        strategy: &S,
-    ) -> Result<HashMap<String, Vec<Option<f64>>>> {
-        compute_for_candles(candles, strategy.required_indicators())
+/// Pre-compute every series the strategy reads: built-in indicators, stretched
+/// HTF arrays, then custom series.
+///
+/// Built-ins run first on their own path, so a strategy with no custom series
+/// returns before touching anything custom.
+pub(crate) fn precompute<S: Strategy>(candles: &[Candle], strategy: &S) -> Result<SeriesMap> {
+    let (scoped, base): (Vec<_>, Vec<_>) = strategy
+        .custom_indicators()
+        .into_iter()
+        .partition(|spec| spec.scope().is_some());
+    let mut required = strategy.required_indicators();
+    required.extend(base.iter().flat_map(CustomSeries::required_indicators));
+    let mut computed = compute_for_candles(candles, required)?;
+    computed.extend(compute_htf_indicators(
+        candles,
+        strategy.htf_requirements(),
+        &scoped,
+    )?);
+    if !base.is_empty() {
+        compute_custom(candles, &mut computed, &base)?;
+    }
+    let mut missing = None;
+    strategy.series_keys(&mut |key| {
+        if missing.is_none() && !computed.contains_key(key) {
+            missing = Some(key.to_string());
+        }
+    });
+    if let Some(key) = missing {
+        let mut available: Vec<&str> = computed.keys().map(String::as_str).collect();
+        available.sort_unstable();
+        return Err(BacktestError::invalid_param(
+            "series key",
+            format!(
+                "'{key}' is not produced by any required indicator or custom series; available: {}",
+                available.join(", ")
+            ),
+        ));
+    }
+    Ok(computed)
+}
+
+/// Compute the indicators and custom series of one HTF candle series, keyed
+/// by the names the inner conditions read.
+pub(crate) fn compute_htf_map(
+    htf_candles: &[Candle],
+    specs: &[HtfIndicatorSpec],
+    customs: &[CustomSeries],
+) -> Result<SeriesMap> {
+    let required: Vec<Indicator> = specs.iter().map(|spec| spec.indicator.clone()).collect();
+
+    let mut computed = compute_for_candles(htf_candles, required)?;
+    compute_custom(htf_candles, &mut computed, customs)?;
+    Ok(computed)
+}
+
+/// Pre-compute stretched HTF indicator arrays for all `HtfCondition`s in the strategy.
+///
+/// For each unique `(interval, utc_offset_secs)` pair:
+/// - Resample the full candle history to the HTF interval
+/// - Compute required indicators and custom series on the resampled candles
+/// - Build a mapping from base timeframe to HTF indices
+/// - Stretch each HTF value to base timeframe length
+/// - Store the stretched array in the result map under the `htf_key`
+fn compute_htf_indicators(
+    candles: &[Candle],
+    specs: Vec<HtfIndicatorSpec>,
+    customs: &[CustomSeries],
+) -> Result<SeriesMap> {
+    if specs.is_empty() && customs.is_empty() {
+        return Ok(SeriesMap::default());
     }
 
-    /// Pre-compute stretched HTF indicator arrays for all `HtfCondition`s in the strategy.
-    ///
-    /// For each unique `(interval, utc_offset_secs)` pair:
-    /// - Resample the full candle history to the HTF interval
-    /// - Compute required indicators on the resampled candles
-    /// - Build a mapping from base timeframe to HTF indices
-    /// - Stretch each HTF indicator value to base timeframe length
-    /// - Store the stretched array in the result map under the `htf_key`
-    pub(super) fn compute_htf_indicators<S: Strategy>(
-        &self,
-        candles: &[Candle],
-        strategy: &S,
-    ) -> Result<HashMap<String, Vec<Option<f64>>>> {
-        use std::collections::HashSet;
-
-        use crate::condition::HtfIndicatorSpec;
-        use crate::resample::{base_to_htf_index, resample};
-        use finance_query_types::constants::Interval;
-
-        let specs = strategy.htf_requirements();
-        if specs.is_empty() {
-            return Ok(HashMap::new());
-        }
-
-        let mut result = HashMap::new();
-
-        // Group specs by (interval, utc_offset_secs) — one resample per unique pair.
-        let mut by_interval: HashMap<(Interval, i64), Vec<HtfIndicatorSpec>> = HashMap::new();
-        for spec in specs {
+    // Group by (interval, utc_offset_secs): one resample per unique pair.
+    type Group = (Vec<HtfIndicatorSpec>, Vec<CustomSeries>);
+    let mut by_interval: HashMap<(Interval, i64), Group> = HashMap::new();
+    for spec in specs {
+        by_interval
+            .entry((spec.interval, spec.utc_offset_secs))
+            .or_default()
+            .0
+            .push(spec);
+    }
+    for spec in customs {
+        if let Some(scope) = spec.scope() {
             by_interval
-                .entry((spec.interval, spec.utc_offset_secs))
+                .entry((scope.interval, scope.utc_offset_secs))
                 .or_default()
-                .push(spec);
+                .1
+                .push(spec.clone());
         }
-
-        for ((interval, utc_offset_secs), specs) in by_interval {
-            let htf_candles = resample(candles, interval, utc_offset_secs);
-            if htf_candles.is_empty() {
-                continue;
-            }
-
-            // De-duplicate indicators by base_key to avoid recomputing MACD/Bollinger
-            // etc. when multiple output keys (line, signal, histogram) are requested.
-            let mut required: Vec<(String, finance_query_types::indicators::Indicator)> =
-                Vec::new();
-            let mut seen_base_keys: HashSet<&str> = HashSet::new();
-            for spec in &specs {
-                if seen_base_keys.insert(&spec.base_key) {
-                    required.push((spec.base_key.clone(), spec.indicator));
-                }
-            }
-
-            let htf_values = compute_for_candles(&htf_candles, required)?;
-            let mapping = base_to_htf_index(candles, &htf_candles);
-
-            for spec in &specs {
-                if let Some(htf_vec) = htf_values.get(&spec.base_key) {
-                    let stretched: Vec<Option<f64>> = mapping
-                        .iter()
-                        .map(|htf_idx| htf_idx.and_then(|i| htf_vec.get(i).copied().flatten()))
-                        .collect();
-                    result.insert(spec.htf_key.clone(), stretched);
-                }
-            }
-        }
-
-        Ok(result)
     }
+
+    let mut result = SeriesMap::default();
+    for ((interval, utc_offset_secs), (specs, customs)) in by_interval {
+        let htf_candles = resample(candles, interval, utc_offset_secs);
+        if htf_candles.is_empty() {
+            continue;
+        }
+
+        let htf_values = compute_htf_map(&htf_candles, &specs, &customs)?;
+        let mapping = base_to_htf_index(candles, &htf_candles);
+        let stretch = |htf_vec: &[Option<f64>]| -> Vec<Option<f64>> {
+            mapping
+                .iter()
+                .map(|htf_idx| htf_idx.and_then(|i| htf_vec.get(i).copied().flatten()))
+                .collect()
+        };
+
+        for spec in &specs {
+            if let Some(htf_vec) = htf_values.get(&spec.base_key) {
+                result.insert(spec.htf_key.clone(), stretch(htf_vec));
+            }
+        }
+        for spec in &customs {
+            if let Some(htf_vec) = htf_values.get(spec.map_key()) {
+                result.insert(spec.key().to_string(), stretch(htf_vec));
+            }
+        }
+    }
+
+    Ok(result)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::engine::fixtures::make_candles;
+    use crate::refs::{IndicatorRef, IndicatorRefExt, aliased};
+    use crate::strategy::{StrategyBuilder, StrategyContext};
 
     #[test]
-    fn distinct_keys_for_one_indicator_both_resolve() {
-        // A custom `IndicatorRef` may pick its own key while requesting the same
-        // `Indicator` as a built-in ref. Deduping the computation must not drop
-        // the second key, or the condition reading it silently never fires.
+    fn differently_parameterized_fibonacci_retracements_coexist() {
         let candles = make_candles(
             &(0..300)
-                .map(|i| 100.0 + (i % 7) as f64)
+                .map(|i| 100.0 + (i % 17) as f64)
                 .collect::<Vec<f64>>(),
         );
+
         let map = compute_for_candles(
             &candles,
             vec![
-                ("sma_20".to_string(), Indicator::Sma(20)),
-                ("my_ma".to_string(), Indicator::Sma(20)),
+                Indicator::fibonacci_retracement(20),
+                Indicator::fibonacci_retracement(50),
             ],
         )
         .unwrap();
 
-        assert!(map.contains_key("sma_20"));
-        assert!(map.contains_key("my_ma"), "aliased key was dropped");
-        assert_eq!(map.get("sma_20"), map.get("my_ma"));
+        assert_eq!(map.len(), 14);
+        assert_ne!(
+            map["fibonacci_retracement_swing_high_20"],
+            map["fibonacci_retracement_swing_high_50"]
+        );
+        assert_ne!(
+            map["fibonacci_retracement_level_50_20"],
+            map["fibonacci_retracement_level_50_50"]
+        );
     }
 
     #[test]
@@ -632,40 +533,147 @@ mod tests {
             .collect();
         let candles = make_candles(&prices);
 
-        let one = compute_for_candles(
-            &candles,
-            vec![(
-                "bb_u".to_string(),
-                Indicator::Bollinger {
-                    period: 20,
-                    std_dev: 2.0,
-                },
-            )],
-        )
-        .unwrap();
-        let two = compute_for_candles(
-            &candles,
-            vec![
-                (
-                    "bb_u".to_string(),
-                    Indicator::Bollinger {
-                        period: 20,
-                        std_dev: 2.0,
-                    },
-                ),
-                (
-                    "bb_l".to_string(),
-                    Indicator::Bollinger {
-                        period: 20,
-                        std_dev: 2.0,
-                    },
-                ),
-            ],
-        )
-        .unwrap();
+        let bands = Indicator::bollinger_bands(20, 2.0);
+        let one = compute_for_candles(&candles, vec![bands.clone()]).unwrap();
+        let two = compute_for_candles(&candles, vec![bands.clone(), bands]).unwrap();
 
         for (k, v) in &one {
             assert_eq!(two.get(k), Some(v), "key {k} changed when requested twice");
         }
+    }
+
+    #[test]
+    fn warmup_bars_is_one_past_the_first_defined_output() {
+        let n = 400;
+        let closes: Vec<f64> = (0..n)
+            .map(|i| 100.0 + (i as f64 * 0.21).sin() * 8.0 + (i as f64 * 0.05).cos() * 3.0)
+            .collect();
+        let opens: Vec<f64> = std::iter::once(closes[0])
+            .chain(closes[..n - 1].iter().copied())
+            .collect();
+        let highs: Vec<f64> = (0..n)
+            .map(|i| opens[i].max(closes[i]) + 0.5 + (i % 3) as f64 * 0.2)
+            .collect();
+        let lows: Vec<f64> = (0..n)
+            .map(|i| opens[i].min(closes[i]) - 0.5 - (i % 4) as f64 * 0.15)
+            .collect();
+        let volumes: Vec<f64> = (0..n).map(|i| 1_000.0 + (i % 7) as f64 * 150.0).collect();
+
+        let table = [
+            Indicator::sma(20),
+            Indicator::ema(20),
+            Indicator::rsi(14),
+            Indicator::macd(12, 26, 9),
+            Indicator::bollinger_bands(20, 2.0),
+            Indicator::atr(14),
+            Indicator::obv(),
+            Indicator::vwap(),
+            Indicator::wma(20),
+            Indicator::dema(20),
+            Indicator::tema(20),
+            Indicator::hma(20),
+            Indicator::vwma(20),
+            Indicator::alma(9, 0.85, 6.0),
+            Indicator::mcginley_dynamic(20),
+            Indicator::stochastic(14, 3, 3),
+            Indicator::stochastic(5, 1, 1),
+            Indicator::stochastic_rsi(14, 14, 3, 3),
+            Indicator::stochastic_rsi(14, 14, 1, 1),
+            Indicator::cci(20),
+            Indicator::williams_r(14),
+            Indicator::roc(12),
+            Indicator::momentum(10),
+            Indicator::cmo(14),
+            Indicator::awesome_oscillator(5, 34),
+            Indicator::coppock_curve(14, 11, 10),
+            Indicator::adx(14),
+            Indicator::aroon(25),
+            Indicator::supertrend(10, 3.0),
+            Indicator::ichimoku(9, 26, 52, 26, 26),
+            Indicator::parabolic_sar(0.02, 0.2),
+            Indicator::elder_ray(13),
+            Indicator::keltner_channels(20, 10, 2.0),
+            Indicator::donchian_channels(20),
+            Indicator::true_range(),
+            Indicator::choppiness_index(14),
+            Indicator::mfi(14),
+            Indicator::cmf(20),
+            Indicator::chaikin_oscillator(),
+            Indicator::accumulation_distribution(),
+            Indicator::balance_of_power(None),
+            Indicator::balance_of_power(Some(14)),
+            Indicator::pivot_points(),
+            Indicator::fibonacci_pivot_points(),
+            Indicator::heikin_ashi(),
+            Indicator::fibonacci_retracement(50),
+        ];
+
+        let wrong: Vec<_> = table
+            .into_iter()
+            .filter_map(|indicator| {
+                let outputs =
+                    compute_one(&closes, &highs, &lows, &volumes, &opens, &indicator).unwrap();
+                let first_defined = outputs
+                    .iter()
+                    .map(|series| series.iter().position(Option::is_some).unwrap())
+                    .max()
+                    .unwrap();
+                (indicator.warmup_bars() != first_defined + 1).then(|| {
+                    format!(
+                        "{indicator:?}: warmup_bars {} but first output at bar {}",
+                        indicator.warmup_bars(),
+                        first_defined + 1
+                    )
+                })
+            })
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[derive(Clone)]
+    struct MyMa;
+
+    impl IndicatorRef for MyMa {
+        fn key(&self) -> &str {
+            "my_ma"
+        }
+        fn required_indicators(&self) -> Vec<Indicator> {
+            vec![Indicator::sma(20)]
+        }
+        fn value(&self, ctx: &StrategyContext) -> Option<f64> {
+            ctx.indicator("my_ma")
+        }
+        fn prev_value(&self, ctx: &StrategyContext) -> Option<f64> {
+            ctx.indicator_prev("my_ma")
+        }
+    }
+
+    fn rising() -> Vec<Candle> {
+        make_candles(&(0..60).map(|i| 100.0 + i as f64).collect::<Vec<f64>>())
+    }
+
+    #[test]
+    fn a_ref_key_no_indicator_produces_fails_the_run() {
+        let strategy = StrategyBuilder::new("misnamed")
+            .entry(MyMa.above(0.0))
+            .exit(MyMa.below(0.0))
+            .build();
+
+        let err = precompute(&rising(), &strategy).unwrap_err().to_string();
+
+        assert!(err.contains("'my_ma'"), "{err}");
+        assert!(err.contains("sma_20"), "{err}");
+    }
+
+    #[test]
+    fn an_aliased_ref_resolves_under_its_own_key() {
+        let strategy = StrategyBuilder::new("aliased")
+            .entry(aliased("my_ma", Indicator::sma(20)).above(0.0))
+            .exit(aliased("my_ma", Indicator::sma(20)).below(0.0))
+            .build();
+
+        let map = precompute(&rising(), &strategy).unwrap();
+
+        assert_eq!(map["custom:my_ma"], map["sma_20"]);
     }
 }

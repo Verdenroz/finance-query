@@ -1,6 +1,6 @@
 //! Bit-identity checks of the mfi, cmo, dema and tema loops against reference copies.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 fn ema_raw(data: &[f64], period: usize) -> Vec<f64> {
     if period == 0 || data.is_empty() || data.len() < period {
@@ -26,16 +26,10 @@ fn mfi(
     volumes: &[f64],
     period: usize,
 ) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len || volumes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period + 1 {
         return Err(IndicatorError::InsufficientData {
@@ -78,10 +72,20 @@ fn mfi(
 
     for i in (period + 1)..len {
         let old_idx = i - period;
+        let mut kept = (old_idx + 1)..i;
         if typical_prices[old_idx] > typical_prices[old_idx - 1] {
             positive_flow -= raw_money_flow[old_idx];
+            if !kept
+                .clone()
+                .any(|j| typical_prices[j] > typical_prices[j - 1])
+            {
+                positive_flow = 0.0;
+            }
         } else if typical_prices[old_idx] < typical_prices[old_idx - 1] {
             negative_flow -= raw_money_flow[old_idx];
+            if !kept.any(|j| typical_prices[j] < typical_prices[j - 1]) {
+                negative_flow = 0.0;
+            }
         }
 
         if typical_prices[i] > typical_prices[i - 1] {
@@ -102,11 +106,7 @@ fn mfi(
 }
 
 fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period + 1 {
         return Err(IndicatorError::InsufficientData {
             need: period + 1,
@@ -167,11 +167,7 @@ fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 }
 
 fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
             need: period,
@@ -200,11 +196,7 @@ fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 }
 
 fn tema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
             need: period,
@@ -249,9 +241,7 @@ fn chaikin_oscillator(
 ) -> Result<Vec<Option<f64>>> {
     let len = highs.len();
     if lows.len() != len || closes.len() != len || volumes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < 10 {
         return Err(IndicatorError::InsufficientData { need: 10, got: len });

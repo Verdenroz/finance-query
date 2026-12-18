@@ -16,6 +16,9 @@ pub enum Fetch {
 }
 
 /// The providers tried for one capability, in order, and how they are fetched.
+///
+/// Not part of the stable API, no semver guarantees.
+#[doc(hidden)]
 #[derive(Debug)]
 pub struct Route {
     pub providers: Vec<Provider>,
@@ -31,6 +34,9 @@ pub struct Route {
 /// Each route may carry its own [`Fetch`] mode, so a quota-limited capability
 /// can stay sequential while another races its providers. Routes without one
 /// use the table default.
+///
+/// Not part of the stable API, no semver guarantees.
+#[doc(hidden)]
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Routes {

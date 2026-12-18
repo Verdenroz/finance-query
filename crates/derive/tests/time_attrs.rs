@@ -6,11 +6,7 @@ fn utc() -> DataType {
 }
 
 fn formatted(raw: Option<i64>) -> FormattedValue<i64> {
-    FormattedValue {
-        fmt: None,
-        long_fmt: None,
-        raw,
-    }
+    raw.map_or_else(FormattedValue::default, FormattedValue::new)
 }
 
 fn micros(df: &finance_query::polars::prelude::DataFrame, name: &str) -> Vec<Option<i64>> {
@@ -338,4 +334,39 @@ fn empty_frames_keep_the_time_schema() {
 fn utc_datetime_columns_display_without_panicking() {
     let rendered = format!("{}", epochs().to_dataframe().unwrap());
     assert!(rendered.contains("2024-01-01"));
+}
+
+#[derive(ToDataFrame)]
+struct Calendar {
+    #[dataframe(date)]
+    day: finance_query::NaiveDate,
+    #[dataframe(date)]
+    maybe_day: Option<finance_query::NaiveDate>,
+    #[dataframe(date, list)]
+    days: Vec<finance_query::NaiveDate>,
+}
+
+#[test]
+fn naive_dates_become_date_columns() {
+    let day = |y, m, d| finance_query::NaiveDate::from_ymd_opt(y, m, d).unwrap();
+    let df = Calendar::vec_to_dataframe(&[
+        Calendar {
+            day: day(2024, 1, 2),
+            maybe_day: Some(day(1969, 12, 31)),
+            days: vec![day(1970, 1, 2)],
+        },
+        Calendar {
+            day: day(1970, 1, 1),
+            maybe_day: None,
+            days: vec![],
+        },
+    ])
+    .unwrap();
+    assert_eq!(df.column("day").unwrap().dtype(), &DataType::Date);
+    assert_eq!(days(&df, "day"), vec![Some(19_724), Some(0)]);
+    assert_eq!(days(&df, "maybe_day"), vec![Some(-1), None]);
+    assert_eq!(
+        df.column("days").unwrap().dtype(),
+        &DataType::List(Box::new(DataType::Date))
+    );
 }

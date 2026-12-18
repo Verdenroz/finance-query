@@ -53,7 +53,7 @@ fn doc_block_line_58() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_84() {
-    use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery};
+    use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery, TreasurySecurityType};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -63,8 +63,9 @@ fn doc_block_line_84() {
             .await?;
 
         let query = TreasuryAuctionQuery::new()
-            .security_type("Note")
-            .dates(Some("2025-01-01"), Some("2025-03-31"))
+            .security_types([TreasurySecurityType::Note])
+            .from("2025-01-01".parse()?)
+            .to("2025-03-31".parse()?)
             .limit(50);
 
         for auction in providers.economic_catalog().treasury_auctions(&query).await? {
@@ -81,11 +82,11 @@ fn doc_block_line_84() {
     }
 }
 
-// line 113: compile-only (no_run)
+// line 114: compile-only (no_run)
 #[cfg(feature = "fiscaldata")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_113() {
+fn doc_block_line_114() {
     use finance_query::{Capability, Provider, Providers};
 
     #[tokio::main]

@@ -1,7 +1,7 @@
 //! DeFi / on-chain models.
 //!
 //! Populated by the DefiLlama adapter. These describe *protocols and chains*
-//! rather than tradable instruments, so they live beside — not inside —
+//! rather than tradable instruments, so they live beside, not inside,
 //! [`CryptoQuote`](crate::CryptoQuote).
 
 use finance_query_derive::Init;
@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 ///
 /// Obtain via `CryptoCoin::tvl`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -30,9 +31,9 @@ pub struct ProtocolTvl {
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
     pub tvl_by_chain: Vec<ChainAllocation>,
     /// Change in TVL over the last day, as a percentage.
-    pub change_1d_percent: Option<f64>,
+    pub change_percent_1d: Option<f64>,
     /// Change in TVL over the last seven days, as a percentage.
-    pub change_7d_percent: Option<f64>,
+    pub change_percent_7d: Option<f64>,
     /// Market capitalisation of the protocol's token, in USD.
     pub market_cap: Option<f64>,
     /// Chains the protocol is deployed on.
@@ -42,6 +43,7 @@ pub struct ProtocolTvl {
 
 /// One chain's share of a protocol's TVL.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -56,6 +58,7 @@ pub struct ChainAllocation {
 ///
 /// Obtain via `CryptoCoin::tvl_history`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -69,8 +72,9 @@ pub struct TvlPoint {
 
 /// Aggregate value locked on one blockchain.
 ///
-/// Obtain via `defi::chains`.
+/// Obtain via `defillama::chains`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -89,8 +93,9 @@ pub struct ChainTvl {
 
 /// Circulating supply of one stablecoin.
 ///
-/// Obtain via `defi::stablecoins`.
+/// Obtain via `defillama::stablecoins`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

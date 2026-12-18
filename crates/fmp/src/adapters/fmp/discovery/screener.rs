@@ -1,12 +1,12 @@
 //! Stock screener, symbol search, and CIK lookup endpoints for Financial Modeling Prep.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
+use finance_query_base::error::Result;
 
 use crate::adapters::fmp::build_client;
-use crate::models::discovery::reference::ScreenerFilters;
+use finance_query_base::models::discovery::reference::ScreenCriteria;
 
 /// A result from the stock screener endpoint.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -98,69 +98,73 @@ pub async fn symbol_search(
     client.get("/stable/search-symbol", &params).await
 }
 
+fn to_symbol_match(
+    r: SearchResultDTO,
+) -> Option<finance_query_base::models::discovery::reference::SymbolMatch> {
+    Some(init!(
+        finance_query_base::models::discovery::reference::SymbolMatch {
+            symbol: r.symbol?,
+            id: None,
+            name: r.name,
+            // Prefer the short code (e.g. "NASDAQ") over the long venue name.
+            exchange: r.exchange.or(r.exchange_full_name),
+            asset_type: None,
+            currency: r.currency.map(|c| c.to_uppercase()),
+            active: None,
+            market_cap_rank: None,
+            thumbnail: None,
+            image: None,
+            ipo_date: None,
+            delisted_date: None,
+        }
+    ))
+}
+
 /// Search symbols and return provider-neutral matches.
 pub async fn fetch_symbol_search_response(
     query: &str,
     limit: u32,
-) -> Result<Vec<crate::models::discovery::reference::SymbolMatch>> {
-    use crate::models::discovery::reference::SymbolMatch;
+) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
     let results = symbol_search(query, Some(limit), None).await?;
-    Ok(results
-        .into_iter()
-        .filter_map(|r| {
-            Some(init!(SymbolMatch {
-                symbol: r.symbol?,
-                id: None,
-                name: r.name,
-                // Prefer the short code (e.g. "NASDAQ") over the long venue name.
-                exchange: r.exchange.or(r.exchange_full_name),
-                asset_type: None,
-                currency: r.currency,
-                active: None,
-                market_cap_rank: None,
-                thumbnail: None,
-                image: None,
-                ipo_date: None,
-                delisted_date: None,
-            }))
-        })
-        .collect())
+    Ok(results.into_iter().filter_map(to_symbol_match).collect())
 }
 
-fn screener_query(filters: &ScreenerFilters) -> Vec<(&'static str, String)> {
+fn screener_query(filters: &ScreenCriteria) -> Vec<(&'static str, String)> {
     let mut q: Vec<(&'static str, String)> = Vec::new();
     let mut num = |k: &'static str, v: Option<f64>| {
         if let Some(v) = v {
             q.push((k, v.to_string()));
         }
     };
-    num("marketCapMoreThan", filters.market_cap_min);
-    num("marketCapLowerThan", filters.market_cap_max);
-    num("priceMoreThan", filters.price_min);
-    num("priceLowerThan", filters.price_max);
-    num("volumeMoreThan", filters.volume_min);
-    num("betaMoreThan", filters.beta_min);
-    num("betaLowerThan", filters.beta_max);
+    num("marketCapMoreThan", filters.get_market_cap_min());
+    num("marketCapLowerThan", filters.get_market_cap_max());
+    num("priceMoreThan", filters.get_price_min());
+    num("priceLowerThan", filters.get_price_max());
+    num("volumeMoreThan", filters.get_volume_min());
+    num("betaMoreThan", filters.get_beta_min());
+    num("betaLowerThan", filters.get_beta_max());
+    if let Some(sector) = filters.get_sector() {
+        q.push(("sector", sector.display_name().to_string()));
+    }
     for (k, v) in [
-        ("sector", &filters.sector),
-        ("industry", &filters.industry),
-        ("exchange", &filters.exchange),
-        ("country", &filters.country),
+        ("industry", filters.get_industry()),
+        ("exchange", filters.get_exchange()),
+        ("country", filters.get_country()),
     ] {
         if let Some(v) = v {
-            q.push((k, v.clone()));
+            q.push((k, v.to_string()));
         }
     }
-    if let Some(v) = filters.actively_trading {
+    if let Some(v) = filters.get_actively_trading() {
         q.push(("isActivelyTrading", v.to_string()));
     }
-    if let Some(v) = filters.is_etf {
+    if let Some(v) = filters.get_is_etf() {
         q.push(("isEtf", v.to_string()));
     }
-    if let Some(v) = filters.is_fund {
+    if let Some(v) = filters.get_is_fund() {
         q.push(("isFund", v.to_string()));
     }
-    if let Some(v) = filters.limit {
+    if let Some(v) = filters.get_limit() {
         q.push(("limit", v.to_string()));
     }
     q
@@ -168,16 +172,16 @@ fn screener_query(filters: &ScreenerFilters) -> Vec<(&'static str, String)> {
 
 /// Run a screener query and return provider-neutral matches.
 pub async fn fetch_screener_response(
-    filters: &crate::models::discovery::reference::ScreenerFilters,
-) -> Result<Vec<crate::models::discovery::reference::ScreenerMatch>> {
-    use crate::models::discovery::reference::ScreenerMatch;
+    filters: &finance_query_base::models::discovery::reference::ScreenCriteria,
+) -> Result<finance_query_base::models::discovery::reference::ScreenResults> {
+    use finance_query_base::models::discovery::reference::{ScreenMatch, ScreenResults};
     let owned = screener_query(filters);
     let params: Vec<(&str, &str)> = owned.iter().map(|(k, v)| (*k, v.as_str())).collect();
     let results = stock_screener(&params).await?;
-    Ok(results
+    let rows = results
         .into_iter()
         .filter_map(|r| {
-            Some(init!(ScreenerMatch {
+            Some(init!(ScreenMatch {
                 symbol: r.symbol?,
                 name: r.company_name,
                 price: r.price,
@@ -193,12 +197,18 @@ pub async fn fetch_screener_response(
                 is_fund: r.is_fund,
             }))
         })
-        .collect())
+        .collect();
+    Ok(init!(ScreenResults {
+        rows,
+        total: None,
+        offset: 0,
+    }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::Sector;
 
     #[tokio::test]
     async fn test_symbol_search_mock() {
@@ -246,46 +256,29 @@ mod tests {
     #[test]
     fn symbol_search_exposes_the_exchange_code() {
         let hits: Vec<SearchResultDTO> = serde_json::from_str(
-            r#"[{"symbol":"AAPL","name":"Apple Inc.","currency":"USD",
+            r#"[{"symbol":"AAPL","name":"Apple Inc.","currency":"usd",
                  "exchangeFullName":"NASDAQ Global Select","exchange":"NASDAQ"}]"#,
         )
         .unwrap();
 
-        let matched: Vec<_> = hits
-            .into_iter()
-            .filter_map(|r| {
-                Some(init!(crate::models::discovery::reference::SymbolMatch {
-                    symbol: r.symbol?,
-                    id: None,
-                    name: r.name,
-                    exchange: r.exchange.or(r.exchange_full_name),
-                    asset_type: None,
-                    currency: r.currency,
-                    active: None,
-                    market_cap_rank: None,
-                    thumbnail: None,
-                    image: None,
-                    ipo_date: None,
-                    delisted_date: None,
-                }))
-            })
-            .collect();
+        let matched: Vec<_> = hits.into_iter().filter_map(to_symbol_match).collect();
 
         assert_eq!(matched[0].exchange.as_deref(), Some("NASDAQ"));
+        assert_eq!(matched[0].currency.as_deref(), Some("USD"));
     }
 
     #[test]
     fn empty_filters_render_no_query_params() {
-        assert!(screener_query(&ScreenerFilters::new()).is_empty());
+        assert!(screener_query(&ScreenCriteria::new()).is_empty());
     }
 
     #[test]
     fn set_filters_render_with_provider_parameter_names() {
         let q = screener_query(
-            &ScreenerFilters::new()
+            &ScreenCriteria::new()
                 .market_cap(Some(1e9), None)
                 .price(None, Some(50.0))
-                .sector("Technology")
+                .sector(Sector::Technology)
                 .actively_trading(true)
                 .limit(25),
         );

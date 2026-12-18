@@ -66,7 +66,7 @@ impl TickerFilingsQuery {
     }
 
     /// Sectioned text of one filing by accession number. Routes through EDGAR
-    /// (best-effort HTML extraction) or Polygon when configured.
+    /// (best-effort HTML extraction) or Massive when configured.
     async fn filing_sections(
         &self,
         ctx: &Context<'_>,
@@ -88,7 +88,7 @@ impl TickerFilingsQuery {
     }
 
     /// Risk factors extracted from this symbol's SEC filings. Routes through
-    /// EDGAR (best-effort HTML extraction) or Polygon when configured.
+    /// EDGAR (best-effort HTML extraction) or Massive when configured.
     async fn risk_factors(&self, ctx: &Context<'_>) -> Result<Vec<GqlRiskFactor>> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::filings::get_risk_factors(

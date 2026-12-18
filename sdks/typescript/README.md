@@ -33,7 +33,7 @@ The server reads the same environment a deployment sets it with. `serverEnv` sup
 
 ```ts
 const client = new Client(undefined, {
-  serverEnv: { REDIS_URL: "...", EDGAR_EMAIL: "..." },
+  serverEnv: { REDIS_URL: "...", BACKTEST_MAX_CONCURRENT: "..." },
 });
 ```
 
@@ -48,6 +48,7 @@ Those values win over the ambient environment; anything left out falls back to w
 | `REDIS_URL` | _unset_ | Redis Cache (optional) |
 | `RATE_LIMIT_PER_MINUTE` | `600` | Rate Limiting Requests per minute, applied independently per client IP (default: 600 = 10 req/sec) |
 | `RATE_LIMIT_TRUST_FORWARDED_FOR` | `false` | Key on the rightmost X-Forwarded-For entry instead of the TCP peer. Enable only when every request arrives through a reverse proxy that appends the client address. |
+| `BACKTEST_MAX_CONCURRENT` | _unset_ | Backtesting Simulations run at once (default: half the CPU cores, minimum 1) |
 | `DEFAULT_INTERVAL` | `1d` | API Defaults Options: 1m, 5m, 15m, 30m, 1h, 1d, 1wk, 1mo, 3mo |
 | `DEFAULT_RANGE` | `1mo` | Options: 1d, 5d, 1mo, 3mo, 6mo, 1y, 2y, 5y, 10y, ytd, max |
 | `RECOMMENDATIONS_LIMIT` | `5` | Default Query Limits |
@@ -55,7 +56,7 @@ Those values win over the ambient environment; anything left out falls back to w
 | `SCREENERS_COUNT` | `25` |  |
 | `EDGAR_EMAIL` | _unset_ | SEC EDGAR Integration (optional) Contact email required by SEC - included in User-Agent header Leave commented out to disable EDGAR endpoints |
 | `FRED_API_KEY` | _unset_ | FRED API Integration (optional) Free API key from https://fred.stlouisfed.org/docs/api/api_key.html Leave commented out to disable /v2/fred/* endpoints Note: If running a public server, your terms of use must state that users are bound by the FRED API Terms of Use: https://fred.stlouisfed.org/docs/api/terms_of_use.html |
-| `POLYGON_API_KEY` | _unset_ | Polygon.io - https://polygon.io/dashboard/api-keys |
+| `MASSIVE_API_KEY` | _unset_ | Massive (formerly Polygon.io) - https://massive.com/dashboard/api-keys |
 | `FMP_API_KEY` | _unset_ | Financial Modeling Prep - https://site.financialmodelingprep.com/developer/docs |
 | `ALPHAVANTAGE_API_KEY` | _unset_ | Alpha Vantage - https://www.alphavantage.co/support/#api-key |
 | `BLS_API_KEY` | _unset_ | US Bureau of Labor Statistics - https://data.bls.gov/registrationEngine/ Raises the request quota; the BLS API also works unregistered |
@@ -82,7 +83,7 @@ Requires Node 18+.
 - `getCompanyProfile` — `GET /v2/company-profile/{symbol}`: Get company profile
 - `getCongressionalTrades` — `GET /v2/filings/{symbol}/congressional-trades`: Congressional trading disclosures for a symbol
 - `getCryptoCoin` — `GET /v2/crypto/coins/{id}`: Single coin by CoinGecko ID
-- `getCryptoCoins` — `GET /v2/crypto/coins`: Top coins by market cap
+- `getCryptoCoins` — `GET /v2/crypto/coins`: Top coins by market cap; `count` takes 1 to 250
 - `getCryptoGlobal` — `GET /v2/crypto/global`: Aggregate global cryptocurrency market statistics
 - `getCryptoNews` — `GET /v2/crypto/news`: Market-wide crypto news
 - `getCryptoSearch` — `GET /v2/crypto/search`: Search CoinGecko's coin universe by free-text query
@@ -137,6 +138,7 @@ Requires Node 18+.
 - `getRecommendations` — `GET /v2/recommendations/{symbol}`: Get similar stock recommendations
 - `getRisk` — `GET /v2/risk/{symbol}`: Risk analytics
 - `getRiskFactors` — `GET /v2/filings/{symbol}/risk-factors`: Get risk factors extracted from SEC filings
+- `getScreenerFields` — `GET /v2/screeners/fields`: List the fields a custom screener accepts
 - `getScreeners` — `GET /v2/screeners/{screener}`: Get screener results
 - `getSector` — `GET /v2/sectors/{sector}`: Get sector data
 - `getSectorPe` — `GET /v2/sector-pe`: Get price/earnings ratios by sector

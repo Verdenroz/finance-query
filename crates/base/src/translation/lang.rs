@@ -18,7 +18,7 @@ impl Lang {
     /// Parse a BCP 47 language tag into a normalized [`Lang`].
     ///
     /// Returns an error if the tag is structurally invalid (the primary
-    /// subtag must be 2–3 ASCII letters).
+    /// subtag must be 2 to 3 ASCII letters).
     pub fn parse(tag: &str) -> Result<Self> {
         let mut primary = None;
         let mut script = None;
@@ -38,9 +38,11 @@ impl Lang {
                 region = Some(part.to_ascii_uppercase());
             }
         }
-        let primary = primary.ok_or_else(|| FinanceError::InvalidParameter {
-            param: "lang".into(),
-            reason: format!("'{tag}' is not a valid BCP 47 language tag"),
+        let primary = primary.ok_or_else(|| {
+            FinanceError::invalid_parameter(
+                "lang",
+                format!("'{tag}' is not a valid BCP 47 language tag"),
+            )
         })?;
         Ok(Self {
             primary,

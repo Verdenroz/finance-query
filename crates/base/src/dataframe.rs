@@ -2,11 +2,15 @@ use finance_query_types::__dataframe::stack_rows;
 use finance_query_types::ToDataFrame;
 use polars::prelude::{DataFrame, PolarsResult};
 
+/// Implements [`ToDataFrame`](crate::ToDataFrame) for each type by forwarding
+/// `to_dataframe` to its inherent method of the same name.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! delegate_to_inherent {
     ($($ty:ty),* $(,)?) => {
         $(
-            impl ToDataFrame for $ty {
-                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+            impl $crate::ToDataFrame for $ty {
+                fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
                     <$ty>::to_dataframe(self)
                 }
             }
@@ -14,15 +18,18 @@ macro_rules! delegate_to_inherent {
     };
 }
 
+/// Like [`delegate_to_inherent!`], and forwards `vec_to_dataframe` as well.
+#[doc(hidden)]
+#[macro_export]
 macro_rules! delegate_rows_to_inherent {
     ($($ty:ty),* $(,)?) => {
         $(
-            impl ToDataFrame for $ty {
-                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+            impl $crate::ToDataFrame for $ty {
+                fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
                     <$ty>::to_dataframe(self)
                 }
 
-                fn vec_to_dataframe(items: &[Self]) -> PolarsResult<DataFrame> {
+                fn vec_to_dataframe(items: &[Self]) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
                     <$ty>::vec_to_dataframe(items)
                 }
             }
@@ -54,22 +61,6 @@ impl<T: ToDataFrame> ToDataFrame for crate::ProviderPage<T> {
 
 delegate_rows_to_inherent!(crate::streaming::AlertEvent);
 
-delegate_to_inherent!(
-    crate::BatchCapitalGainsResponse,
-    crate::BatchChartsResponse,
-    crate::BatchDividendsResponse,
-    crate::BatchFinancialsResponse,
-    crate::BatchNewsResponse,
-    crate::BatchOptionsResponse,
-    crate::BatchQuotesResponse,
-    crate::BatchRecommendationsResponse,
-    crate::BatchSparksResponse,
-    crate::BatchSplitsResponse,
-);
-
-#[cfg(feature = "indicators")]
-delegate_to_inherent!(crate::BatchIndicatorsResponse);
-
 #[cfg(test)]
 mod tests {
     use polars::prelude::DataType;
@@ -79,7 +70,7 @@ mod tests {
     fn indicators_summary_frame_flattens_composite_indicators() {
         let summary = crate::init!(crate::indicators::IndicatorsSummary {
             macd: Some(crate::init!(crate::indicators::MacdData {
-                macd: Some(1.0),
+                line: Some(1.0),
                 signal: Some(0.5),
                 histogram: Some(0.5),
                 ..Default::default()
@@ -92,13 +83,13 @@ mod tests {
             ("sma_10", DataType::Float64),
             ("stochastic_k", DataType::Float64),
             ("stochastic_rsi_d", DataType::Float64),
-            ("macd_macd", DataType::Float64),
+            ("macd_line", DataType::Float64),
             ("macd_histogram", DataType::Float64),
             ("aroon_up", DataType::Float64),
-            ("supertrend_trend", DataType::String),
+            ("supertrend_is_uptrend", DataType::Boolean),
             ("ichimoku_lagging_span", DataType::Float64),
-            ("bear_power", DataType::Float64),
-            ("elder_ray_index_bull_power", DataType::Float64),
+            ("elder_ray_bear_power", DataType::Float64),
+            ("elder_ray_bull_power", DataType::Float64),
             ("bollinger_bands_upper", DataType::Float64),
             ("keltner_channels_lower", DataType::Float64),
             ("donchian_channels_middle", DataType::Float64),

@@ -1,6 +1,6 @@
 //! Shared Relay-style cursor pagination primitive for GraphQL list fields.
 //!
-//! Cursor = `async_graphql::connection::OpaqueCursor<usize>` — a base64-encoded
+//! Cursor = `async_graphql::connection::OpaqueCursor<usize>`: a base64-encoded
 //! offset. Upstream sources here (Yahoo, EDGAR, FRED, RSS) have no real keyset
 //! APIs, so offset-in-a-cursor is the only backing data available; wrapping it
 //! in `OpaqueCursor` gives callers a proper opaque Relay token instead of a raw
@@ -8,23 +8,36 @@
 //! code needed).
 //!
 //! Forward-only: every paginated field exposes `first`/`after` only (no
-//! `last`/`before`) — nothing in this codebase has a backward-pagination use
+//! `last`/`before`). Nothing in this codebase has a backward-pagination use
 //! case, so callers of the two builders below always pass `None` for them.
 
 use async_graphql::connection::{Connection, CursorType, Edge, OpaqueCursor, query};
 use async_graphql::{OutputType, Result};
 use std::future::Future;
 
+use super::error::bad_request;
+
 /// The `Connection` type every paginated GraphQL field returns.
 pub type Page<T> = Connection<OpaqueCursor<usize>, T>;
 
-/// Paginate a slice already held in memory — the common case (feeds, holders,
+/// The offset a page resumes from: the item after the `after` cursor.
+fn page_start(after: Option<OpaqueCursor<usize>>) -> Result<usize> {
+    after.map_or(Ok(0), |OpaqueCursor(offset)| {
+        offset.checked_add(1).ok_or_else(cursor_out_of_range)
+    })
+}
+
+fn cursor_out_of_range() -> async_graphql::Error {
+    bad_request("`after` cursor is out of range")
+}
+
+/// Paginate a slice already held in memory, the common case (feeds, holders,
 /// dividends, chart candles, news, search quotes, batch results, FRED
 /// observations, EDGAR fact data points): all fetched in full from upstream
 /// today, with Rust-side slicing as the only lever available.
 ///
 /// Takes `&[T]` rather than an owned `Vec<T>` so callers don't have to clone
-/// the entire backing list just to slice out one page — only the returned
+/// the entire backing list just to slice out one page: only the returned
 /// page's items are cloned.
 pub async fn paginate<T: OutputType + Clone>(
     items: &[T],
@@ -38,7 +51,7 @@ pub async fn paginate<T: OutputType + Clone>(
         first,
         None,
         |after: Option<OpaqueCursor<usize>>, _before, first, _last| async move {
-            let start = after.map(|OpaqueCursor(o)| o + 1).unwrap_or(0).min(total);
+            let start = page_start(after)?.min(total);
             let end = first.map(|f| (start + f).min(total)).unwrap_or(total);
             let mut connection = Connection::new(start > 0, end < total);
             connection.edges.extend(
@@ -55,7 +68,7 @@ pub async fn paginate<T: OutputType + Clone>(
 }
 
 /// Paginate via an upstream fetcher that itself supports offset/limit and
-/// reports a known total (screener, EDGAR search, lookup) — avoids fetching
+/// reports a known total (screener, EDGAR search, lookup), which avoids fetching
 /// every item just to slice it in Rust.
 pub async fn paginate_with_fetcher<T, F, Fut>(
     total: usize,
@@ -74,9 +87,12 @@ where
         first,
         None,
         |after: Option<OpaqueCursor<usize>>, _before, first, _last| async move {
-            let start = after.map(|OpaqueCursor(o)| o + 1).unwrap_or(0);
+            let start = page_start(after)?;
             let limit = first.unwrap_or_else(|| total.saturating_sub(start));
-            let end = (start + limit).min(total);
+            let end = start
+                .checked_add(limit)
+                .ok_or_else(cursor_out_of_range)?
+                .min(total);
             let page_items = fetch_page(start, end.saturating_sub(start)).await?;
             let mut connection = Connection::new(start > 0, end < total);
             connection.edges.extend(
@@ -93,16 +109,16 @@ where
 
 /// Pagination metadata for fields whose pagination genuinely happens at the
 /// *input* level (an `offset`/`size`-style arg the upstream API already
-/// consumes to fetch the requested slice directly — screener's `customScreener`,
+/// consumes to fetch the requested slice directly, as in screener's `customScreener`,
 /// EDGAR's `edgarSearch`) rather than by fetching everything and slicing in
 /// Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`
-/// wrapping — that would just be redundant pagination vocabulary layered on
+/// wrapping: that would just be redundant pagination vocabulary layered on
 /// top of the offset/size that already did the real work) and add this as a
 /// `pageInfo` sibling field alongside their existing `total`/`totalHits`.
 ///
 /// A distinct type from `async_graphql::connection::PageInfo` (which is
 /// `#[graphql(internal)]` and doesn't derive `Clone`/`Debug`, so it isn't
-/// meant for reuse in ordinary struct fields) — same shape, usable directly.
+/// meant for reuse in ordinary struct fields) with the same shape, usable directly.
 #[derive(async_graphql::SimpleObject, Debug, Clone, Default, serde::Serialize)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
@@ -160,7 +176,7 @@ pub fn connection_page_info(data: &serde_json::Value) -> serde_json::Value {
 /// Used for wrapper types where only one nested list is paginated: dividends,
 /// chart candles, search quotes, holders ownership/transaction/roster lists.
 ///
-/// `default_fields` is the omitted-`fields` fallback — callers pass
+/// `default_fields` is the omitted-`fields` fallback. Callers pass
 /// `valid_fields` again for REST's "omitted = everything" convention, or a
 /// curated `*_DEFAULT_FIELDS` constant for MCP's smaller-by-default policy;
 /// the two conventions can otherwise differ (e.g. search's MCP default is
@@ -241,7 +257,7 @@ pub fn unwrap_nested_connection(
     data
 }
 
-/// Always wrap one nested field within an object as `{items, pageInfo}` — the
+/// Always wrap one nested field within an object as `{items, pageInfo}`, the
 /// MCP-side (always-on) companion to `unwrap_nested_connection`.
 pub fn wrap_nested_connection(mut data: serde_json::Value, field: &str) -> serde_json::Value {
     if let Some(obj) = data.as_object_mut()
@@ -263,6 +279,30 @@ mod tests {
 
     async fn page(items: Vec<i32>, first: Option<i32>, after: Option<String>) -> Page<i32> {
         paginate(&items, first, after).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn an_overflowing_cursor_is_a_400() {
+        let after = Some(OpaqueCursor(usize::MAX).encode_cursor());
+        let status = |result: Result<Page<i32>>| {
+            result
+                .err()
+                .and_then(|err| err.extensions)
+                .and_then(|ext| ext.get("status").cloned())
+        };
+        let in_memory = paginate(&[1, 2, 3], None, after.clone()).await;
+        assert_eq!(status(in_memory), Some(async_graphql::Value::from(400)));
+        let fetched =
+            paginate_with_fetcher(3, Some(1), after, |_, _| async { Ok(Vec::<i32>::new()) }).await;
+        assert_eq!(status(fetched), Some(async_graphql::Value::from(400)));
+    }
+
+    #[tokio::test]
+    async fn a_page_size_past_the_end_of_the_offset_space_is_a_400() {
+        let after = Some(OpaqueCursor(usize::MAX - 1).encode_cursor());
+        let result =
+            paginate_with_fetcher(3, Some(1), after, |_, _| async { Ok(Vec::<i32>::new()) }).await;
+        assert!(result.is_err());
     }
 
     #[tokio::test]

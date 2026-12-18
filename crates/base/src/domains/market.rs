@@ -5,7 +5,9 @@
 
 use std::sync::Arc;
 
-use crate::error::Result;
+use chrono::NaiveDate;
+
+use crate::error::{FinanceError, Result};
 use crate::models::calendar::market::{CalendarKind, MarketCalendarEntry};
 use crate::models::chart::GroupedBars;
 use crate::models::market::performance::{
@@ -19,35 +21,51 @@ domain_handle! {
     /// Market-wide event calendars backed by configured data providers.
     ///
     /// Routes through [`Capability::CALENDAR`]. Unlike
-    /// [`Ticker::calendar`](crate::Ticker::calendar), which builds a per-symbol
+    /// `Ticker::calendar`, which builds a per-symbol
     /// timeline, these span the whole market over a date range.
     pub struct MarketCalendar
     caches: { cache: Vec<MarketCalendarEntry> }
 }
 
 impl MarketCalendar {
-    /// Fetch a calendar of `kind` over `[from, to]` (`YYYY-MM-DD` dates).
+    /// Fetch a calendar of `kind` over the inclusive range `[from, to]`.
     ///
-    /// Cached per `(kind, from, to)`.
+    /// Cached per `(kind, from, to)`. A `to` before `from` is an invalid
+    /// parameter.
     pub async fn fetch(
         &self,
         kind: CalendarKind,
-        from: &str,
-        to: &str,
+        from: NaiveDate,
+        to: NaiveDate,
     ) -> Result<Vec<MarketCalendarEntry>> {
+        if to < from {
+            return Err(FinanceError::invalid_parameter(
+                "to",
+                "must not be before `from`",
+            ));
+        }
+        self.fetch_range(kind, Some((from, to))).await
+    }
+
+    async fn fetch_range(
+        &self,
+        kind: CalendarKind,
+        range: Option<(NaiveDate, NaiveDate)>,
+    ) -> Result<Vec<MarketCalendarEntry>> {
+        let (from, to) = range
+            .map(|(from, to)| (from.to_string(), to.to_string()))
+            .unwrap_or_default();
         let key = format!("{kind:?}\u{1f}{from}\u{1f}{to}");
         let providers = Arc::clone(&self.providers);
-        let (from, to) = (from.to_string(), to.to_string());
         self.cache
             .get_or_try(key, move || async move {
                 providers
                     .fetch(Capability::CALENDAR, move |p| {
-                        let (from, to) = (from.clone(), to.clone());
                         let p = p.clone();
                         async move {
                             p.as_calendar()
                                 .ok_or_else(|| p.not_supported(Operation::from_calendar(kind)))?
-                                .fetch_market_calendar(kind, &from, &to)
+                                .fetch_market_calendar(kind, range)
                                 .await
                         }
                     })
@@ -57,47 +75,59 @@ impl MarketCalendar {
     }
 
     /// Earnings releases scheduled or reported over `[from, to]`.
-    pub async fn earnings(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn earnings(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Earnings, from, to).await
     }
 
     /// Initial public offerings over `[from, to]`.
-    pub async fn ipos(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn ipos(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Ipo, from, to).await
     }
 
     /// Dividend payments over `[from, to]`.
-    pub async fn dividends(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn dividends(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Dividend, from, to).await
     }
 
     /// Stock splits over `[from, to]`.
-    pub async fn splits(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn splits(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Split, from, to).await
     }
 
     /// Macro-economic releases over `[from, to]`.
-    pub async fn economic(&self, from: &str, to: &str) -> Result<Vec<MarketCalendarEntry>> {
+    pub async fn economic(
+        &self,
+        from: NaiveDate,
+        to: NaiveDate,
+    ) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch(CalendarKind::Economic, from, to).await
     }
 
     /// Upcoming market holidays and early closes. Providers return their
     /// upcoming set, so no date range is taken.
     pub async fn holidays(&self) -> Result<Vec<MarketCalendarEntry>> {
-        self.fetch(CalendarKind::MarketHoliday, "", "").await
+        self.fetch_range(CalendarKind::MarketHoliday, None).await
     }
 
     /// Live open/closed status per exchange. A snapshot rather than a dated
-    /// event, so no date range is taken. Currently Alpha Vantage only.
+    /// event, so no date range is taken. Yahoo and Alpha Vantage serve it.
     pub async fn market_status(&self) -> Result<Vec<MarketCalendarEntry>> {
-        self.fetch(CalendarKind::MarketStatus, "", "").await
+        self.fetch_range(CalendarKind::MarketStatus, None).await
     }
 }
 
 /// Market-wide performance statistics backed by configured data providers.
 ///
-/// Routes through [`crate::Capability::MARKET`]. Unlike [`crate::finance::sector`] and
-/// [`crate::finance::market_summary`] — Yahoo-only convenience shortcuts — these
+/// Routes through [`crate::Capability::MARKET`]. Unlike `finance::sector` and
+/// `finance::market_summary` (Yahoo-only convenience shortcuts), these
 /// honour the configured provider priority.
 pub struct Market {
     providers: Arc<ProviderSet>,
@@ -136,6 +166,9 @@ impl Market {
     }
 
     /// Aggregate performance for every sector.
+    ///
+    /// A sector the provider fails to fetch is left out of the list; the call
+    /// returns an error only when no sector could be fetched.
     pub async fn sector_performance(&self) -> Result<Vec<SectorPerformance>> {
         dispatch_via!(
             self,
@@ -148,10 +181,20 @@ impl Market {
     }
 
     /// Historical aggregate sector performance, most recent first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] when `limit` is zero.
     pub async fn sector_performance_history(
         &self,
         limit: u32,
     ) -> Result<Vec<crate::models::market::performance::SectorPerformanceHistory>> {
+        if limit == 0 {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                "must be at least 1",
+            ));
+        }
         dispatch_via!(
             self,
             MARKET,
@@ -165,26 +208,12 @@ impl Market {
 
     /// Price/earnings ratios by sector.
     pub async fn sector_pe(&self) -> Result<Vec<SectorPe>> {
-        dispatch_via!(
-            self,
-            MARKET,
-            as_market,
-            SectorPerformance,
-            fetch_sector_pe,
-            []
-        )
+        dispatch_via!(self, MARKET, as_market, SectorPe, fetch_sector_pe, [])
     }
 
     /// Price/earnings ratios by industry.
     pub async fn industry_pe(&self) -> Result<Vec<IndustryPe>> {
-        dispatch_via!(
-            self,
-            MARKET,
-            as_market,
-            SectorPerformance,
-            fetch_industry_pe,
-            []
-        )
+        dispatch_via!(self, MARKET, as_market, IndustryPe, fetch_industry_pe, [])
     }
 
     /// Market movers for `direction`.
@@ -216,15 +245,14 @@ impl Market {
     }
 
     /// Fetch grouped daily OHLCV bars for every stock ticker on `date`
-    /// (`YYYY-MM-DD`) in one call — "give me every ticker's OHLC for this
+    /// in one call: "give me every ticker's OHLC for this
     /// date" rather than one symbol at a time.
     ///
     /// Routes through [`Capability::CHART`](crate::providers::Capability::CHART)
     /// (the same capability backing per-symbol chart methods) rather than
     /// `MARKET`, since it's OHLCV data rather than a performance statistic.
-    /// Currently Polygon only. Not cached — one date is one request either way.
-    pub async fn grouped_daily(&self, date: &str) -> Result<GroupedBars> {
-        let date = date.to_string();
+    /// Currently Massive only. Not cached. One date is one request either way.
+    pub async fn grouped_daily(&self, date: NaiveDate) -> Result<GroupedBars> {
         dispatch_via!(
             self,
             CHART,
@@ -232,15 +260,14 @@ impl Market {
             GroupedDaily,
             fetch_grouped_daily,
             [date],
-            &date
+            date
         )
         .map(GroupedBars)
     }
 
     /// Fetch grouped daily OHLCV bars for every crypto ticker on `date`
-    /// (`YYYY-MM-DD`) in one call. See [`grouped_daily`](Self::grouped_daily).
-    pub async fn crypto_grouped_daily(&self, date: &str) -> Result<GroupedBars> {
-        let date = date.to_string();
+    /// in one call. See [`grouped_daily`](Self::grouped_daily).
+    pub async fn crypto_grouped_daily(&self, date: NaiveDate) -> Result<GroupedBars> {
         dispatch_via!(
             self,
             CHART,
@@ -248,15 +275,14 @@ impl Market {
             CryptoGroupedDaily,
             fetch_crypto_grouped_daily,
             [date],
-            &date
+            date
         )
         .map(GroupedBars)
     }
 
     /// Fetch grouped daily OHLCV bars for every forex ticker on `date`
-    /// (`YYYY-MM-DD`) in one call. See [`grouped_daily`](Self::grouped_daily).
-    pub async fn forex_grouped_daily(&self, date: &str) -> Result<GroupedBars> {
-        let date = date.to_string();
+    /// in one call. See [`grouped_daily`](Self::grouped_daily).
+    pub async fn forex_grouped_daily(&self, date: NaiveDate) -> Result<GroupedBars> {
         dispatch_via!(
             self,
             CHART,
@@ -264,7 +290,7 @@ impl Market {
             ForexGroupedDaily,
             fetch_forex_grouped_daily,
             [date],
-            &date
+            date
         )
         .map(GroupedBars)
     }
@@ -273,7 +299,6 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// Currently CoinGecko only.
-    #[cfg(feature = "crypto")]
     pub async fn crypto_trending(&self) -> Result<Vec<crate::models::crypto::TrendingCoin>> {
         dispatch_via!(
             self,
@@ -289,7 +314,6 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// Currently CoinGecko only.
-    #[cfg(feature = "crypto")]
     pub async fn crypto_global(&self) -> Result<crate::models::crypto::GlobalCryptoStats> {
         dispatch_via!(
             self,
@@ -298,6 +322,44 @@ impl Market {
             CryptoGlobal,
             fetch_crypto_global,
             []
+        )
+    }
+
+    /// Fetch market-wide crypto news, up to `limit` articles.
+    ///
+    /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
+    /// FMP and GDELT serve it.
+    pub async fn crypto_news(
+        &self,
+        limit: u32,
+    ) -> Result<Vec<crate::models::corporate::news::News>> {
+        dispatch_via!(
+            self,
+            CRYPTO,
+            as_crypto,
+            CryptoNews,
+            fetch_crypto_news,
+            [],
+            limit
+        )
+    }
+
+    /// Fetch market-wide forex news, up to `limit` articles.
+    ///
+    /// Routes through [`Capability::FOREX`](crate::providers::Capability::FOREX).
+    /// FMP and GDELT serve it.
+    pub async fn forex_news(
+        &self,
+        limit: u32,
+    ) -> Result<Vec<crate::models::corporate::news::News>> {
+        dispatch_via!(
+            self,
+            FOREX,
+            as_forex,
+            ForexNews,
+            fetch_forex_news,
+            [],
+            limit
         )
     }
 }

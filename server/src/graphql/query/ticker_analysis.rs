@@ -6,15 +6,15 @@ use async_graphql::{Context, Object, Result};
 
 use super::resolve_gql_lang;
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::types::{
     analysis::{
-        GqlEarningsHistory, GqlEarningsSurpriseHistory, GqlEarningsTranscript, GqlEarningsTrend,
-        GqlRecommendationTrend, GqlUpgradeDowngradeHistory,
+        GqlEarningsHistory, GqlEarningsSurpriseHistory, GqlEarningsTrend, GqlRecommendationTrend,
+        GqlUpgradeDowngradeHistory,
     },
     company_profile::GqlCompanyProfile,
     edgar::{GqlEdgarFiling, GqlEdgarSubmissions, GqlFactConcept, GqlFactDataPoint},
-    transcript::{GqlTranscript, GqlTranscriptWithMeta},
+    transcript::GqlEarningsTranscript,
 };
 
 pub(super) struct TickerAnalysisQuery {
@@ -81,9 +81,9 @@ impl TickerAnalysisQuery {
         .await
     }
 
-    /// Earnings call transcript, provider-neutral shape (Yahoo or Alpha
-    /// Vantage). Distinct from [`transcript`](Self::transcript)'s
-    /// Yahoo-only, richer shape.
+    /// Earnings call transcript from the routed corporate provider (Yahoo or
+    /// Alpha Vantage). Unlike [`transcript`](Self::transcript), which is
+    /// always Yahoo, it has no paragraphs for providers that only return text.
     async fn earnings_transcript(
         &self,
         ctx: &Context<'_>,
@@ -98,7 +98,7 @@ impl TickerAnalysisQuery {
             &state.cache,
             &state.providers,
             &self.symbol,
-            quarter.as_deref(),
+            parse_quarter(quarter)?,
             year,
         ))
         .await
@@ -165,14 +165,14 @@ impl TickerAnalysisQuery {
                     data_points: data_points
                         .iter()
                         .map(|dp| GqlFactDataPoint {
-                            start: dp.start.clone(),
-                            end: dp.end.clone(),
+                            start: dp.start.map(|d| d.to_string()),
+                            end: dp.end.map(|d| d.to_string()),
                             val: dp.val,
                             accn: dp.accn.clone(),
                             fy: dp.fy,
                             fp: dp.fp.clone(),
                             form: dp.form.clone(),
-                            filed: dp.filed.clone(),
+                            filed: dp.filed.map(|d| d.to_string()),
                             frame: dp.frame.clone(),
                         })
                         .collect(),
@@ -191,23 +191,19 @@ impl TickerAnalysisQuery {
         let submissions: finance_query::EdgarSubmissions = from_gql_json(json)?;
         let filings: Vec<GqlEdgarFiling> = submissions
             .filings
-            .as_ref()
-            .and_then(|f| f.recent.as_ref())
-            .map(|r| {
-                r.to_filings()
-                    .into_iter()
-                    .map(|f| GqlEdgarFiling {
-                        accession_number: f.accession_number,
-                        filing_date: f.filing_date,
-                        report_date: f.report_date,
-                        form: f.form,
-                        size: f.size as i64,
-                        primary_document: f.primary_document,
-                        primary_doc_description: f.primary_doc_description,
-                    })
-                    .collect()
+            .map(|f| f.recent)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|f| GqlEdgarFiling {
+                accession_number: f.accession_number,
+                filing_date: f.filing_date.map(|d| d.to_string()),
+                report_date: f.report_date.map(|d| d.to_string()),
+                form: f.form,
+                size: f.size.map(|s| s as i64),
+                primary_document: f.primary_document,
+                primary_doc_description: f.primary_doc_description,
             })
-            .unwrap_or_default();
+            .collect();
         Ok(GqlEdgarSubmissions {
             cik: submissions.cik,
             name: submissions.name,
@@ -239,13 +235,13 @@ impl TickerAnalysisQuery {
         #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
             String,
         >,
-    ) -> Result<GqlTranscript> {
+    ) -> Result<GqlEarningsTranscript> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         exec_gql(crate::services::transcripts::get_transcript(
             &state.cache,
             &self.symbol,
-            quarter.as_deref(),
+            parse_quarter(quarter)?,
             year,
             lang.as_deref(),
         ))
@@ -260,15 +256,24 @@ impl TickerAnalysisQuery {
         #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
             String,
         >,
-    ) -> Result<Vec<GqlTranscriptWithMeta>> {
+    ) -> Result<Vec<GqlEarningsTranscript>> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         exec_gql(crate::services::transcripts::get_transcripts(
             &state.cache,
             &self.symbol,
-            limit.map(|l| l as usize),
+            limit.map(|l| l as u32),
             lang.as_deref(),
         ))
         .await
     }
+}
+
+fn parse_quarter(quarter: Option<String>) -> Result<Option<finance_query::FiscalQuarter>> {
+    quarter
+        .map(|q| {
+            q.parse()
+                .map_err(|e: finance_query::ParseEnumError| bad_request(e.to_string()))
+        })
+        .transpose()
 }

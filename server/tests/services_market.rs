@@ -82,7 +82,7 @@ async fn market_services_shape_fmp_responses_and_map_errors() {
     let sectors = value.as_array().unwrap();
     assert_eq!(sectors.len(), 2, "rows without a sector are dropped");
     assert_eq!(sectors[0]["sector"], "Technology");
-    assert_eq!(sectors[0]["change_percent"], 1.25);
+    assert_eq!(sectors[0]["changePercent"], 1.25);
     performance.assert_async().await;
 
     let value = market::get_sector_pe(&cache, &providers).await.unwrap();
@@ -103,8 +103,8 @@ async fn market_services_shape_fmp_responses_and_map_errors() {
     let value = market::get_index_constituent_changes(&cache, &providers, "^GSPC")
         .await
         .unwrap();
-    assert_eq!(value[0]["symbol"], "NEW");
-    assert_eq!(value[0]["removed_ticker"], "OLD");
+    assert_eq!(value[0]["addedSymbol"], "NEW");
+    assert_eq!(value[0]["removedSymbol"], "OLD");
     changes.assert_async().await;
     changes.remove_async().await;
 

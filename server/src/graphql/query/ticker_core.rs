@@ -5,7 +5,7 @@ use async_graphql::{Context, Object, Result};
 
 use super::{build_gql_options, resolve_gql_lang};
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{bad_request, date_or_epoch, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     chart::GqlChart,
@@ -67,9 +67,7 @@ impl TickerCoreQuery {
     ) -> Result<GqlChart> {
         let state = ctx.data::<AppState>()?;
         if start.is_none() && end.is_some() {
-            return Err(async_graphql::Error::new(
-                "`end` requires `start` to be set",
-            ));
+            return Err(bad_request("`end` requires `start` to be set"));
         }
 
         exec_gql(crate::services::chart::get_chart(
@@ -134,8 +132,16 @@ impl TickerCoreQuery {
         from_gql_json(json)
     }
 
-    async fn options(&self, ctx: &Context<'_>, date: Option<i64>) -> Result<GqlOptions> {
+    async fn options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Expiration date (YYYY-MM-DD), as listed in expirationDates. Unix seconds are also accepted and read as the UTC calendar day they fall on. Omitted = nearest expiration."
+        )]
+        date: Option<String>,
+    ) -> Result<GqlOptions> {
         let state = ctx.data::<AppState>()?;
+        let date = date.map(|d| date_or_epoch("date", &d)).transpose()?;
         let json = crate::services::options::get_options(&state.cache, &self.symbol, date)
             .await
             .map_err(to_gql_error)?;
@@ -196,7 +202,10 @@ impl TickerCoreQuery {
                 metric,
                 values: dates
                     .into_iter()
-                    .map(|(date, value)| GqlFinancialDataPoint { date, value })
+                    .map(|(date, value)| GqlFinancialDataPoint {
+                        date: date.to_string(),
+                        value,
+                    })
                     .collect(),
             })
             .collect();

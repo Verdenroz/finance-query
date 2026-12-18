@@ -13,9 +13,9 @@ pub struct GqlMarketTime {
     pub name: String,
     pub status: String,
     pub message: Option<String>,
-    pub open: Option<String>,
-    pub close: Option<String>,
-    pub time: Option<String>,
+    pub open: Option<i64>,
+    pub close: Option<i64>,
+    pub time: Option<i64>,
     pub timezone: Option<String>,
     pub timezone_short: Option<String>,
     pub gmt_offset: Option<i32>,
@@ -36,8 +36,8 @@ pub struct GqlMarketHours {
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlQuoteTypeData {
     pub exchange: Option<String>,
-    pub first_trade_date_epoch_utc: Option<i64>,
-    pub gmt_off_set_milliseconds: Option<i64>,
+    pub first_trade_date: Option<i64>,
+    pub gmt_offset_ms: Option<i64>,
     pub long_name: Option<String>,
     pub max_age: Option<i64>,
     pub message_board_id: Option<String>,
@@ -68,7 +68,7 @@ pub struct GqlCurrency {
 pub struct GqlExchange {
     pub country: String,
     pub market: String,
-    pub suffix: String,
+    pub suffix: Option<String>,
     pub delay: String,
     pub data_provider: String,
 }

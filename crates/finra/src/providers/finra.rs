@@ -5,15 +5,17 @@
 //! statements, so it reports `NotSupported` and dispatch falls through to the
 //! next routed provider.
 
-use super::{FundamentalsProvider, Operation, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_base::providers::{
+    FundamentalsProvider, Operation, ProviderAdapter, ProviderCore,
+};
 
 #[doc(hidden)]
 pub struct FinraProvider;
 
 impl ProviderCore for FinraProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Finra
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Finra
     }
 }
 
@@ -22,16 +24,16 @@ impl FundamentalsProvider for FinraProvider {
     async fn fetch_financials(
         &self,
         _symbol: &str,
-        _stmt_type: crate::StatementType,
-        _frequency: crate::Frequency,
-    ) -> Result<crate::models::fundamentals::FinancialStatement> {
+        _stmt_type: finance_query_base::StatementType,
+        _frequency: finance_query_base::Frequency,
+    ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
         Err(self.not_supported(Operation::Financials))
     }
 
     async fn fetch_short_volume(
         &self,
         symbol: &str,
-    ) -> Result<Vec<crate::models::fundamentals::ShortVolume>> {
+    ) -> Result<Vec<finance_query_base::models::fundamentals::ShortVolume>> {
         crate::adapters::finra::fetch_short_volume_response(symbol).await
     }
 }

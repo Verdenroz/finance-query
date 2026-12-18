@@ -2,14 +2,17 @@
 //!
 //! Returned by the [`Capability::DISCOVERY`](finance_query_types::Capability::DISCOVERY)
 //! route via `Providers::discovery`. These are
-//! provider-neutral shapes — unlike [`SearchResults`](crate::SearchResults),
+//! provider-neutral shapes, unlike [`SearchResults`](crate::SearchResults),
 //! which mirrors Yahoo's response for the `finance::search` shortcut.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
+use finance_query_types::constants::sectors::Sector;
 use serde::{Deserialize, Serialize};
 
 /// A symbol matched by a search or listing query.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -17,7 +20,7 @@ pub struct SymbolMatch {
     /// Ticker symbol, uppercased.
     pub symbol: String,
     /// Provider-native identifier, when the provider uses one distinct from
-    /// the ticker — e.g. the CoinGecko coin id (`"bitcoin"`), which is what
+    /// the ticker, e.g. the CoinGecko coin id (`"bitcoin"`), which is what
     /// `Providers::crypto` accepts. `None` for
     /// providers whose ticker *is* the identifier.
     pub id: Option<String>,
@@ -38,17 +41,26 @@ pub struct SymbolMatch {
     /// Full-size logo URL.
     pub image: Option<String>,
     /// Provider-reported IPO date, when available.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub ipo_date: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::kit::common::dates::lenient_date"
+    )]
+    pub ipo_date: Option<NaiveDate>,
     /// Provider-reported delisting date, when available.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub delisted_date: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::kit::common::dates::lenient_date"
+    )]
+    pub delisted_date: Option<NaiveDate>,
 }
 
 /// Detailed reference data for a single symbol.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -77,9 +89,10 @@ pub struct SymbolDetails {
     pub market_cap: Option<f64>,
     /// Date the security was listed (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub list_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub list_date: Option<NaiveDate>,
     /// Shares outstanding, weighted across share classes.
-    pub shares_outstanding: Option<f64>,
+    pub shares_outstanding: Option<i64>,
     /// Composite security identifier.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub composite_figi: Option<String>,
@@ -89,9 +102,10 @@ pub struct SymbolDetails {
     /// Provider-reported listing status.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active: Option<bool>,
-    /// Provider-reported delisting timestamp.
+    /// Provider-reported delisting instant, Unix epoch seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub delisted_utc: Option<String>,
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub delisted_at: Option<i64>,
     /// Provider that supplied these details.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_id: Option<crate::Provider>,
@@ -99,6 +113,7 @@ pub struct SymbolDetails {
 
 /// A tradable exchange.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -121,12 +136,13 @@ pub struct ExchangeInfo {
     pub url: Option<String>,
 }
 
-/// A symbol matched by a screener query.
+/// A symbol matched by a routed screen.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
-pub struct ScreenerMatch {
+pub struct ScreenMatch {
     /// Ticker symbol.
     pub symbol: String,
     /// Company name.
@@ -155,47 +171,61 @@ pub struct ScreenerMatch {
     pub is_fund: Option<bool>,
 }
 
-/// Filters for a provider-routed screener query.
-///
-/// All fields are optional; unset filters are omitted from the request. Build
-/// with [`ScreenerFilters::new`] and the chainable setters.
-#[derive(Debug, Clone, Default, PartialEq, Init)]
+/// One page of a provider-routed screen.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ScreenerFilters {
-    /// Minimum market capitalisation.
-    pub market_cap_min: Option<f64>,
-    /// Maximum market capitalisation.
-    pub market_cap_max: Option<f64>,
-    /// Minimum price.
-    pub price_min: Option<f64>,
-    /// Maximum price.
-    pub price_max: Option<f64>,
-    /// Minimum trading volume.
-    pub volume_min: Option<f64>,
-    /// Minimum beta.
-    pub beta_min: Option<f64>,
-    /// Maximum beta.
-    pub beta_max: Option<f64>,
-    /// Sector name filter.
-    pub sector: Option<String>,
-    /// Industry name filter.
-    pub industry: Option<String>,
-    /// Exchange filter.
-    pub exchange: Option<String>,
-    /// Country filter.
-    pub country: Option<String>,
-    /// Restrict to actively trading symbols.
-    pub actively_trading: Option<bool>,
-    /// Maximum number of results.
-    pub limit: Option<u32>,
-    /// Restrict to ETFs or exclude them.
-    pub is_etf: Option<bool>,
-    /// Restrict to funds or exclude them.
-    pub is_fund: Option<bool>,
+pub struct ScreenResults {
+    /// Matches on this page.
+    pub rows: Vec<ScreenMatch>,
+    /// Matches across all pages, when the provider reports them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub total: Option<u64>,
+    /// Index of the first row of this page.
+    pub offset: u32,
 }
 
-impl ScreenerFilters {
-    /// An empty filter set — matches the provider's default universe.
+/// Criteria for a provider-routed screen.
+///
+/// All fields are optional; unset filters are omitted from the request. Build
+/// with [`ScreenCriteria::new`] and the chainable setters.
+#[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
+pub struct ScreenCriteria {
+    /// Minimum market capitalisation.
+    market_cap_min: Option<f64>,
+    /// Maximum market capitalisation.
+    market_cap_max: Option<f64>,
+    /// Minimum price.
+    price_min: Option<f64>,
+    /// Maximum price.
+    price_max: Option<f64>,
+    /// Minimum trading volume.
+    volume_min: Option<f64>,
+    /// Minimum beta.
+    beta_min: Option<f64>,
+    /// Maximum beta.
+    beta_max: Option<f64>,
+    /// Sector filter.
+    sector: Option<Sector>,
+    /// Industry name filter, in the routed provider's own spelling.
+    industry: Option<String>,
+    /// Exchange filter, in the routed provider's own code.
+    exchange: Option<String>,
+    /// Country filter.
+    country: Option<String>,
+    /// Restrict to actively trading symbols.
+    actively_trading: Option<bool>,
+    /// Maximum number of results.
+    limit: Option<u32>,
+    /// Restrict to ETFs or exclude them.
+    is_etf: Option<bool>,
+    /// Restrict to funds or exclude them.
+    is_fund: Option<bool>,
+}
+
+impl ScreenCriteria {
+    /// An empty filter set: matches the provider's default universe.
     pub fn new() -> Self {
         Self::default()
     }
@@ -228,8 +258,8 @@ impl ScreenerFilters {
     }
 
     /// Restrict to a sector.
-    pub fn sector(mut self, sector: impl Into<String>) -> Self {
-        self.sector = Some(sector.into());
+    pub fn sector(mut self, sector: Sector) -> Self {
+        self.sector = Some(sector);
         self
     }
 
@@ -257,9 +287,113 @@ impl ScreenerFilters {
         self
     }
 
+    /// Restrict to ETFs, or exclude them.
+    pub fn is_etf(mut self, is_etf: bool) -> Self {
+        self.is_etf = Some(is_etf);
+        self
+    }
+
+    /// Restrict to funds, or exclude them.
+    pub fn is_fund(mut self, is_fund: bool) -> Self {
+        self.is_fund = Some(is_fund);
+        self
+    }
+
     /// Cap the number of results returned.
     pub fn limit(mut self, limit: u32) -> Self {
         self.limit = Some(limit);
         self
+    }
+}
+
+impl ScreenCriteria {
+    /// Minimum market capitalisation.
+    #[doc(hidden)]
+    pub fn get_market_cap_min(&self) -> Option<f64> {
+        self.market_cap_min
+    }
+
+    /// Maximum market capitalisation.
+    #[doc(hidden)]
+    pub fn get_market_cap_max(&self) -> Option<f64> {
+        self.market_cap_max
+    }
+
+    /// Minimum price.
+    #[doc(hidden)]
+    pub fn get_price_min(&self) -> Option<f64> {
+        self.price_min
+    }
+
+    /// Maximum price.
+    #[doc(hidden)]
+    pub fn get_price_max(&self) -> Option<f64> {
+        self.price_max
+    }
+
+    /// Minimum trading volume.
+    #[doc(hidden)]
+    pub fn get_volume_min(&self) -> Option<f64> {
+        self.volume_min
+    }
+
+    /// Minimum beta.
+    #[doc(hidden)]
+    pub fn get_beta_min(&self) -> Option<f64> {
+        self.beta_min
+    }
+
+    /// Maximum beta.
+    #[doc(hidden)]
+    pub fn get_beta_max(&self) -> Option<f64> {
+        self.beta_max
+    }
+
+    /// Sector filter.
+    #[doc(hidden)]
+    pub fn get_sector(&self) -> Option<Sector> {
+        self.sector
+    }
+
+    /// Industry name filter, in the routed provider's own spelling.
+    #[doc(hidden)]
+    pub fn get_industry(&self) -> Option<&str> {
+        self.industry.as_deref()
+    }
+
+    /// Exchange filter, in the routed provider's own code.
+    #[doc(hidden)]
+    pub fn get_exchange(&self) -> Option<&str> {
+        self.exchange.as_deref()
+    }
+
+    /// Country filter.
+    #[doc(hidden)]
+    pub fn get_country(&self) -> Option<&str> {
+        self.country.as_deref()
+    }
+
+    /// Restrict to actively trading symbols.
+    #[doc(hidden)]
+    pub fn get_actively_trading(&self) -> Option<bool> {
+        self.actively_trading
+    }
+
+    /// Maximum number of results.
+    #[doc(hidden)]
+    pub fn get_limit(&self) -> Option<u32> {
+        self.limit
+    }
+
+    /// Restrict to ETFs or exclude them.
+    #[doc(hidden)]
+    pub fn get_is_etf(&self) -> Option<bool> {
+        self.is_etf
+    }
+
+    /// Restrict to funds or exclude them.
+    #[doc(hidden)]
+    pub fn get_is_fund(&self) -> Option<bool> {
+        self.is_fund
     }
 }

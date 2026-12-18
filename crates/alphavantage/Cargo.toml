@@ -1,8 +1,9 @@
 [package]
 name = "finance-query-alphavantage"
 version.workspace = true
-description = "Alpha Vantage provider for the finance-query library"
+description = "Alpha Vantage provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -13,6 +14,7 @@ finance-query-base = { workspace = true, features = ["alphavantage"] }
 reqwest = { workspace = true, features = ["json"] }
 tokio = { workspace = true, features = ["rt", "macros"] }
 chrono.workspace = true
+chrono-tz = "0.10"
 serde.workspace = true
 serde_json.workspace = true
 async-trait = "0.1"

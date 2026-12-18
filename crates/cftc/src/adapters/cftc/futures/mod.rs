@@ -1,12 +1,14 @@
-//! `FUTURES` capability for CFTC — Commitments of Traders positioning.
+//! `FUTURES` capability for CFTC: Commitments of Traders positioning.
 //!
 //! CFTC publishes no price quotes, so this adapter only ever serves
 //! [`fetch_commitments_of_traders_response`]; the provider bridge reports
 //! `NotSupported` for a plain futures quote.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::futures::cot::{CommitmentsOfTraders, CotObservation};
+use finance_query_base::NaiveDate;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::futures::cot::{CommitmentsOfTraders, CotObservation};
+use finance_query_base::support::common::dates::parse_date;
 
 use super::models::CotRow;
 
@@ -16,7 +18,7 @@ use super::models::CotRow;
 /// used elsewhere in this library (e.g. `providers.futures("GC=F")`).
 ///
 /// Anything not listed here is treated as a literal CFTC contract code
-/// already — the passthrough form, e.g. `providers.futures("067651")` for
+/// already (the passthrough form), e.g. `providers.futures("067651")` for
 /// NYMEX WTI directly, or any other code from CFTC's own market list.
 const CURATED_CODES: &[(&str, &str)] = &[
     ("GC=F", "088691"), // Gold - COMMODITY EXCHANGE INC.
@@ -36,12 +38,17 @@ const CURATED_CODES: &[(&str, &str)] = &[
 /// resolve through [`CURATED_CODES`]; anything else is treated as a literal
 /// contract code, uppercased and trimmed.
 pub(crate) fn resolve_contract_code(symbol: &str) -> String {
+    curated_code(symbol)
+        .map(str::to_string)
+        .unwrap_or_else(|| symbol.trim().to_uppercase())
+}
+
+fn curated_code(symbol: &str) -> Option<&'static str> {
     let upper = symbol.trim().to_uppercase();
     CURATED_CODES
         .iter()
         .find(|(root, _)| *root == upper)
-        .map(|(_, code)| (*code).to_string())
-        .unwrap_or(upper)
+        .map(|(_, code)| *code)
 }
 
 /// Parse a Socrata numeric-as-string field into `Option<f64>`. Values arrive
@@ -54,16 +61,21 @@ fn parse_f64(value: &Option<String>) -> Option<f64> {
 
 /// The report date column arrives as a full timestamp
 /// (`"2026-07-28T00:00:00.000"`); only the date part is documented.
-fn report_date(row: &CotRow) -> String {
+fn report_date(row: &CotRow) -> Result<NaiveDate> {
     row.report_date_as_yyyy_mm_dd
         .as_deref()
-        .map(|d| d.split('T').next().unwrap_or(d).to_string())
-        .unwrap_or_default()
+        .and_then(parse_date)
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "report_date_as_yyyy_mm_dd",
+                "missing or malformed report date",
+            )
+        })
 }
 
-fn to_observation(row: &CotRow) -> CotObservation {
-    init!(CotObservation {
-        report_date: report_date(row),
+fn to_observation(row: &CotRow) -> Result<CotObservation> {
+    Ok(init!(CotObservation {
+        report_date: report_date(row)?,
         open_interest: parse_f64(&row.open_interest_all),
         producer_merchant_long: parse_f64(&row.prod_merc_positions_long),
         producer_merchant_short: parse_f64(&row.prod_merc_positions_short),
@@ -80,31 +92,48 @@ fn to_observation(row: &CotRow) -> CotObservation {
         total_reportable_short: parse_f64(&row.tot_rept_positions_short),
         nonreportable_long: parse_f64(&row.nonrept_positions_long_all),
         nonreportable_short: parse_f64(&row.nonrept_positions_short_all),
-    })
+    }))
 }
 
 /// Map raw rows (newest-first, the API's own order) onto the canonical
 /// [`CommitmentsOfTraders`], reversed into chronological order to match
 /// every other history-shaped model in the library.
-pub(crate) fn to_canonical(symbol: &str, mut rows: Vec<CotRow>) -> Result<CommitmentsOfTraders> {
+///
+/// No rows for a curated symbol within a `range` is an empty series, since
+/// the range can fall between weekly reports; otherwise it is `SymbolNotFound`.
+pub(crate) fn to_canonical(
+    symbol: &str,
+    mut rows: Vec<CotRow>,
+    range: Option<(NaiveDate, NaiveDate)>,
+) -> Result<CommitmentsOfTraders> {
     if rows.is_empty() {
-        return Err(FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: "CFTC reported no Commitments of Traders rows for this contract code/symbol"
-                .to_string(),
-        });
+        let code = curated_code(symbol)
+            .filter(|_| range.is_some())
+            .ok_or_else(|| {
+                FinanceError::symbol_not_found(
+                    symbol,
+                    "CFTC reported no Commitments of Traders rows for this contract code/symbol",
+                )
+            })?;
+        return Ok(init!(CommitmentsOfTraders {
+            symbol: symbol.to_string(),
+            market_and_exchange_name: None,
+            cftc_contract_market_code: Some(code.to_string()),
+            observations: Vec::new(),
+        }));
     }
     rows.reverse();
 
     let market_and_exchange_name = rows
         .last()
-        .and_then(|r| r.market_and_exchange_names.clone())
-        .unwrap_or_default();
+        .and_then(|r| r.market_and_exchange_names.clone());
     let cftc_contract_market_code = rows
         .last()
-        .and_then(|r| r.cftc_contract_market_code.clone())
-        .unwrap_or_default();
-    let observations = rows.iter().map(to_observation).collect();
+        .and_then(|r| r.cftc_contract_market_code.clone());
+    let observations = rows
+        .iter()
+        .map(to_observation)
+        .collect::<Result<Vec<_>>>()?;
 
     Ok(init!(CommitmentsOfTraders {
         symbol: symbol.to_string(),
@@ -114,11 +143,26 @@ pub(crate) fn to_canonical(symbol: &str, mut rows: Vec<CotRow>) -> Result<Commit
     }))
 }
 
-/// Fetch the canonical Commitments of Traders series for a futures symbol.
-pub async fn fetch_commitments_of_traders_response(symbol: &str) -> Result<CommitmentsOfTraders> {
+/// Fetch the canonical Commitments of Traders series for a futures symbol:
+/// every weekly report dated within `range` (inclusive), or the latest 104
+/// reports (about two years) when `range` is `None`.
+pub async fn fetch_commitments_of_traders_response(
+    symbol: &str,
+    range: Option<(NaiveDate, NaiveDate)>,
+) -> Result<CommitmentsOfTraders> {
+    if let Some((start, end)) = range
+        && start > end
+    {
+        return Err(FinanceError::invalid_parameter(
+            "end",
+            "must not be before `start`",
+        ));
+    }
     let code = resolve_contract_code(symbol);
-    let rows = super::client()?.commitments_of_traders(&code).await?;
-    to_canonical(symbol, rows)
+    let rows = super::client()?
+        .commitments_of_traders(&code, range)
+        .await?;
+    to_canonical(symbol, rows, range)
 }
 
 #[cfg(test)]
@@ -143,7 +187,7 @@ mod tests {
         let row = CotRow {
             market_and_exchange_names: None,
             cftc_contract_market_code: None,
-            report_date_as_yyyy_mm_dd: None,
+            report_date_as_yyyy_mm_dd: Some("2026-07-28T00:00:00.000".to_string()),
             open_interest_all: None,
             prod_merc_positions_long: Some("not-a-number".to_string()),
             prod_merc_positions_short: None,
@@ -161,7 +205,7 @@ mod tests {
             nonrept_positions_long_all: None,
             nonrept_positions_short_all: None,
         };
-        let obs = to_observation(&row);
+        let obs = to_observation(&row).unwrap();
         assert_eq!(obs.open_interest, None);
         assert_eq!(obs.producer_merchant_long, None);
     }
@@ -170,12 +214,50 @@ mod tests {
     fn report_date_trims_the_time_of_day_component() {
         let mut row = blank_row();
         row.report_date_as_yyyy_mm_dd = Some("2026-07-28T00:00:00.000".to_string());
-        assert_eq!(report_date(&row), "2026-07-28");
+        assert_eq!(report_date(&row).unwrap().to_string(), "2026-07-28");
+    }
+
+    #[test]
+    fn a_row_without_a_report_date_is_a_structure_error() {
+        assert!(report_date(&blank_row()).is_err());
     }
 
     #[test]
     fn empty_rows_map_to_symbol_not_found() {
-        let err = to_canonical("NOSUCHCODE", Vec::new()).unwrap_err();
+        let err = to_canonical("NOSUCHCODE", Vec::new(), None).unwrap_err();
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn empty_rows_for_a_curated_symbol_without_a_range_are_symbol_not_found() {
+        let err = to_canonical("GC=F", Vec::new(), None).unwrap_err();
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[test]
+    fn empty_rows_for_a_curated_symbol_in_a_range_are_an_empty_series() {
+        let between_reports = Some((
+            NaiveDate::from_ymd_opt(2020, 1, 8).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 10).unwrap(),
+        ));
+        let series = to_canonical("GC=F", Vec::new(), between_reports).unwrap();
+        assert!(series.observations.is_empty());
+        assert_eq!(series.cftc_contract_market_code.as_deref(), Some("088691"));
+    }
+
+    #[test]
+    fn empty_rows_for_a_literal_code_in_a_range_are_symbol_not_found() {
+        let range = Some((
+            NaiveDate::from_ymd_opt(2020, 1, 8).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 10).unwrap(),
+        ));
+        let err = to_canonical("999999", Vec::new(), range).unwrap_err();
         assert!(
             matches!(err, FinanceError::SymbolNotFound { .. }),
             "{err:?}"
@@ -197,15 +279,15 @@ mod tests {
         oldest.open_interest_all = Some("383689".to_string());
 
         // API order: newest first.
-        let series = to_canonical("GC=F", vec![newest, oldest]).unwrap();
+        let series = to_canonical("GC=F", vec![newest, oldest], None).unwrap();
         assert_eq!(
-            series.market_and_exchange_name,
-            "GOLD - COMMODITY EXCHANGE INC."
+            series.market_and_exchange_name.as_deref(),
+            Some("GOLD - COMMODITY EXCHANGE INC.")
         );
-        assert_eq!(series.cftc_contract_market_code, "088691");
+        assert_eq!(series.cftc_contract_market_code.as_deref(), Some("088691"));
         assert_eq!(series.observations.len(), 2);
-        assert_eq!(series.observations[0].report_date, "2026-07-14");
-        assert_eq!(series.observations[1].report_date, "2026-07-28");
+        assert_eq!(series.observations[0].report_date.to_string(), "2026-07-14");
+        assert_eq!(series.observations[1].report_date.to_string(), "2026-07-28");
     }
 
     fn blank_row() -> CotRow {

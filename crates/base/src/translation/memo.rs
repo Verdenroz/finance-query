@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::{OnceLock, RwLock};
 
 /// Texts longer than this are not memoized. Sized to cover business
-/// summaries (typically 1–3 KB) so repeated quote reads don't re-run the ML
+/// summaries (typically 1 to 3 KB) so repeated quote reads don't re-run the ML
 /// backend; full transcripts are excluded.
 const MAX_MEMO_TEXT_LEN: usize = 8192;
 
@@ -17,7 +17,7 @@ const MAX_MEMO_TEXT_LEN: usize = 8192;
 const MAX_MEMO_ENTRIES: usize = 4096;
 
 /// Nested so `get` can borrow both keys instead of allocating an owned tuple to
-/// probe the map — the whole point of the cache is that a hit costs nothing.
+/// probe the map: the whole point of the cache is that a hit costs nothing.
 /// `entries` tracks the total across languages so the cap check stays O(1).
 #[derive(Default)]
 struct Memo {

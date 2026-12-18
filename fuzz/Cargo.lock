@@ -207,6 +207,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chrono-tz"
+version = "0.10.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6139a8597ed92cf816dfb33f5dd6cf0bb93a6adc938f11039f371bc5bcd26c3"
+dependencies = [
+ "chrono",
+ "phf",
+]
+
+[[package]]
 name = "cmake"
 version = "0.1.58"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -275,9 +285,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.1"
+version = "0.18.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ddef33a339a91ea89fb53151bd0a4689cfce27055c291dfa69945475d22c747"
+checksum = "6d1051564d50bd034562c2205b1757823903e6bdf5f9cc4b0bb1d3d757889010"
 dependencies = [
  "percent-encoding",
  "time",
@@ -445,11 +455,11 @@ version = "3.4.0"
 dependencies = [
  "async-trait",
  "chrono",
- "const_format",
  "finance-query-base",
  "finance-query-congress",
- "finance-query-derive",
+ "finance-query-edgar",
  "finance-query-types",
+ "finance-query-yahoo",
  "futures",
  "reqwest",
  "serde",
@@ -463,19 +473,15 @@ name = "finance-query-base"
 version = "3.4.0"
 dependencies = [
  "async-trait",
- "base64",
  "chrono",
  "const_format",
  "finance-query-derive",
  "finance-query-types",
  "futures",
  "percent-encoding",
- "prost",
- "regex",
  "reqwest",
  "rustls",
  "rustls-native-certs",
- "ryu",
  "serde",
  "serde_json",
  "thiserror",
@@ -493,6 +499,7 @@ dependencies = [
  "chrono",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "flate2",
  "futures",
  "regex",
@@ -512,6 +519,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "finance-query-edgar"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "chrono-tz",
+ "const_format",
+ "finance-query-base",
+ "futures",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "finance-query-fuzz"
 version = "0.0.0"
 dependencies = [
@@ -525,9 +550,32 @@ dependencies = [
 name = "finance-query-types"
 version = "3.4.0"
 dependencies = [
+ "rustc-hash",
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "finance-query-yahoo"
+version = "3.4.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "chrono",
+ "const_format",
+ "finance-query-base",
+ "finance-query-types",
+ "futures",
+ "prost",
+ "regex",
+ "reqwest",
+ "ryu",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
 ]
 
 [[package]]
@@ -1194,6 +1242,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
+name = "phf"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "913273894cec178f401a31ec4b656318d95473527be05c0752cc41cdc32be8b7"
+dependencies = [
+ "phf_shared",
+]
+
+[[package]]
+name = "phf_shared"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "06005508882fb681fd97892ecff4b7fd0fee13ef1aa569f8695dae7ab9099981"
+dependencies = [
+ "siphasher",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1471,9 +1537,9 @@ dependencies = [
 
 [[package]]
 name = "rustc-hash"
-version = "2.1.2"
+version = "2.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "94300abf3f1ae2e2b8ffb7b58043de3d399c73fa6f4b73826402a5c457614dbe"
+checksum = "ca420ddf5554e546a707e0ecb8bd311d505ee00b40982a7064b8bdc48aa59336"
 
 [[package]]
 name = "rustc_version"
@@ -1711,6 +1777,12 @@ name = "simdutf8"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
+
+[[package]]
+name = "siphasher"
+version = "1.0.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54b968a05db2b6e4775083dace666558c5ebb5fce602385006c48dfe8d68454e"
 
 [[package]]
 name = "slab"

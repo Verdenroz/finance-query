@@ -1,14 +1,14 @@
 //! Frankfurter (ECB reference rates) provider implementation (keyless).
 
-use super::{ForexProvider, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_base::providers::{ForexProvider, ProviderAdapter, ProviderCore};
 
 #[doc(hidden)]
 pub struct FrankfurterProvider;
 
 impl ProviderCore for FrankfurterProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Frankfurter
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Frankfurter
     }
 }
 
@@ -18,7 +18,7 @@ impl ForexProvider for FrankfurterProvider {
         &self,
         from: &str,
         to: &str,
-    ) -> Result<crate::models::forex::ForexQuote> {
+    ) -> Result<finance_query_base::models::forex::ForexQuote> {
         crate::adapters::frankfurter::fetch_forex_quote_response(from, to).await
     }
 }

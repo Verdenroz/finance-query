@@ -3,7 +3,7 @@
 //! (`Tickers::calendar()`), these span the whole market over a date range.
 //!
 //! `CalendarDetail` is an internally-tagged Rust enum with distinct fields
-//! per variant — modeled here as a GraphQL union, mirroring the
+//! per variant, modeled here as a GraphQL union, mirroring the
 //! `GqlEventKind` pattern in `types/calendar.rs`.
 
 use async_graphql::{Enum, Json, SimpleObject, Union};
@@ -83,8 +83,7 @@ pub struct GqlMarketSplitDetail {
     pub denominator: Option<f64>,
 }
 
-/// Also used for `MarketStatus` entries — providers report exchange
-/// open/closed status through this same shape (`status` carries "open"/"closed").
+/// Also used for `MarketStatus` entries, which set `marketState` instead of `status`.
 #[derive(SimpleObject, Debug, Clone, serde::Serialize)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +91,7 @@ pub struct GqlMarketHolidayDetail {
     pub name: Option<String>,
     pub exchange: Option<String>,
     pub status: Option<String>,
+    pub market_state: Option<String>,
     pub open: Option<String>,
     pub close: Option<String>,
 }
@@ -106,12 +106,12 @@ pub struct GqlMarketEconomicDetail {
     pub previous: Option<f64>,
     pub estimate: Option<f64>,
     pub change: Option<f64>,
-    pub change_percentage: Option<f64>,
+    pub change_percent: Option<f64>,
     pub impact: Option<String>,
 }
 
 /// Fallback for `CalendarDetail` variants added to the library after this
-/// schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this
+/// schema was written: `CalendarDetail` is `#[non_exhaustive]`, so this
 /// keeps the conversion total instead of panicking on a future variant.
 #[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
@@ -152,13 +152,13 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 eps_estimated,
                 revenue,
                 revenue_estimated,
-                fiscal_date_ending,
-                time,
+                fiscal_date_ending: fiscal_date_ending.map(|d| d.to_string()),
+                time: time.map(|t| t.to_string()),
                 company,
                 estimate_count,
                 surprise_percent,
                 previous_eps,
-                previous_report_date,
+                previous_report_date: previous_report_date.map(|d| d.to_string()),
                 market_cap,
             }),
             finance_query::CalendarDetail::Ipo {
@@ -168,10 +168,11 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 shares,
                 price_range,
                 market_cap,
+                ..
             } => GqlMarketCalendarDetail::Ipo(GqlMarketIpoDetail {
                 company,
                 exchange,
-                actions,
+                actions: actions.map(|a| a.to_string()),
                 shares,
                 price_range,
                 market_cap,
@@ -182,16 +183,18 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 record_date,
                 payment_date,
                 declaration_date,
+                ..
             } => GqlMarketCalendarDetail::Dividend(GqlMarketDividendDetail {
                 dividend,
                 adj_dividend,
-                record_date,
-                payment_date,
-                declaration_date,
+                record_date: record_date.map(|d| d.to_string()),
+                payment_date: payment_date.map(|d| d.to_string()),
+                declaration_date: declaration_date.map(|d| d.to_string()),
             }),
             finance_query::CalendarDetail::Split {
                 numerator,
                 denominator,
+                ..
             } => GqlMarketCalendarDetail::Split(GqlMarketSplitDetail {
                 numerator,
                 denominator,
@@ -200,12 +203,15 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 name,
                 exchange,
                 status,
+                market_state,
                 open,
                 close,
+                ..
             } => GqlMarketCalendarDetail::MarketHoliday(GqlMarketHolidayDetail {
                 name,
                 exchange,
-                status,
+                status: status.map(|s| s.to_string()),
+                market_state: market_state.map(|s| s.to_string()),
                 open,
                 close,
             }),
@@ -216,8 +222,9 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 previous,
                 estimate,
                 change,
-                change_percentage,
+                change_percent,
                 impact,
+                ..
             } => GqlMarketCalendarDetail::Economic(GqlMarketEconomicDetail {
                 event,
                 country,
@@ -225,7 +232,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
                 previous,
                 estimate,
                 change,
-                change_percentage,
+                change_percent,
                 impact,
             }),
             other => GqlMarketCalendarDetail::Unknown(GqlMarketUnknownDetail {
@@ -241,6 +248,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
 pub struct GqlMarketCalendarEntry {
     pub symbol: Option<String>,
     pub date: Option<String>,
+    pub time: Option<i64>,
     pub detail: GqlMarketCalendarDetail,
 }
 
@@ -248,7 +256,8 @@ impl From<finance_query::MarketCalendarEntry> for GqlMarketCalendarEntry {
     fn from(entry: finance_query::MarketCalendarEntry) -> Self {
         GqlMarketCalendarEntry {
             symbol: entry.symbol,
-            date: entry.date,
+            date: entry.date.map(|d| d.to_string()),
+            time: entry.time,
             detail: entry.detail.into(),
         }
     }

@@ -1,15 +1,17 @@
 [package]
 name = "finance-query-binance"
 version.workspace = true
-description = "Binance provider for the finance-query library"
+description = "Binance provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-finance-query-base = { workspace = true, features = ["binance"] }
+finance-query-base.workspace = true
+finance-query-types = { workspace = true, features = ["binance"] }
 reqwest = { workspace = true, features = ["json"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true

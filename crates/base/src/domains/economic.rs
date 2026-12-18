@@ -4,9 +4,10 @@
 
 use std::sync::Arc;
 
+use chrono::NaiveDate;
+
 use crate::error::Result;
 use crate::models::economic::{EconomicCategory, EconomicRelease, EconomicSeriesMatch};
-#[cfg(feature = "fiscaldata")]
 use crate::models::economic::{TreasuryAuction, TreasuryAuctionQuery, UpcomingAuction};
 use crate::providers::{Capability, Operation, ProviderSet};
 
@@ -30,27 +31,26 @@ impl EconomicIndicator {
         )
     }
 
-    /// Fetch this series as it stood on `date` (`YYYY-MM-DD`) instead of as
+    /// Fetch this series as it stood on `date` instead of as
     /// currently revised (FRED only, via ALFRED's realtime window).
     ///
     /// Macro data is revised after publication, so backtesting a rule against
     /// today's series is look-ahead bias: the values it trades on were not
     /// knowable at the time. This returns the vintage actually published as of
     /// `date`. Cached per date.
-    pub async fn as_of(&self, date: &str) -> Result<crate::models::economic::EconomicSeries> {
+    pub async fn as_of(&self, date: NaiveDate) -> Result<crate::models::economic::EconomicSeries> {
         let series_id: String = self.series_id().to_string();
-        let date = date.to_string();
         let providers = Arc::clone(&self.providers);
         self.cache
             .get_or_try(format!("as_of\u{1f}{date}"), move || async move {
                 providers
                     .fetch(Capability::ECONOMIC, move |p| {
-                        let (series_id, date) = (series_id.clone(), date.clone());
+                        let series_id = series_id.clone();
                         let p = p.clone();
                         async move {
                             p.as_economic()
                                 .ok_or_else(|| p.not_supported(Operation::EconomicSeriesAsOf))?
-                                .fetch_economic_series_as_of(&series_id, &date)
+                                .fetch_economic_series_as_of(&series_id, date)
                                 .await
                         }
                     })
@@ -121,7 +121,6 @@ impl EconomicCatalog {
     /// Covers auctions from announcement onwards, so the newest rows carry
     /// their terms with the result figures still unset. US Treasury FiscalData
     /// is the only provider.
-    #[cfg(feature = "fiscaldata")]
     pub async fn treasury_auctions(
         &self,
         query: &TreasuryAuctionQuery,
@@ -138,11 +137,10 @@ impl EconomicCatalog {
         )
     }
 
-    /// Fetch the US Treasury auctions scheduled but not yet held, soonest
-    /// first.
+    /// Fetch the US Treasury auctions scheduled for today or later (US
+    /// Eastern time), soonest first.
     ///
     /// US Treasury FiscalData is the only provider.
-    #[cfg(feature = "fiscaldata")]
     pub async fn upcoming_auctions(&self) -> Result<Vec<UpcomingAuction>> {
         dispatch_via!(
             self,

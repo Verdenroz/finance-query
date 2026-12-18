@@ -1,11 +1,12 @@
 //! FMP company information endpoints.
 
-use crate::init;
+use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-use crate::error::{FinanceError, Result};
-use crate::models::discovery::reference::SymbolMatch;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::discovery::reference::SymbolMatch;
 
 // ============================================================================
 // Response types
@@ -63,17 +64,20 @@ pub struct DelistedCompanyDTO {
 fn stock_peers_to_canonical(
     peers: Vec<StockPeersDTO>,
     limit: usize,
-) -> Vec<crate::models::corporate::recommendation::SimilarSymbol> {
-    let mut symbols: Vec<crate::models::corporate::recommendation::SimilarSymbol> = peers
-        .into_iter()
-        .filter_map(|p| p.symbol)
-        .map(|s| {
-            init!(crate::models::corporate::recommendation::SimilarSymbol {
-                symbol: s,
-                score: 0.0,
+) -> Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol> {
+    let mut symbols: Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol> =
+        peers
+            .into_iter()
+            .filter_map(|p| p.symbol)
+            .map(|s| {
+                init!(
+                    finance_query_base::models::corporate::recommendation::SimilarSymbol {
+                        symbol: s,
+                        score: 0.0,
+                    }
+                )
             })
-        })
-        .collect();
+            .collect();
     symbols.truncate(limit);
     symbols
 }
@@ -82,7 +86,7 @@ fn stock_peers_to_canonical(
 pub async fn fetch_canonical_similar_symbols(
     symbol: &str,
     limit: u32,
-) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
+) -> Result<Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol>> {
     let peers = stock_peers(symbol).await?;
     Ok(stock_peers_to_canonical(peers, limit as usize))
 }
@@ -126,10 +130,10 @@ const MAX_DELISTED_CURSOR_BYTES: usize = 16 * 1024 * 1024;
 
 fn check_delisted_page(page: u32, limit: u32) -> Result<()> {
     if page >= MAX_DELISTED_PAGES || !(1..=MAX_DELISTED_PAGE_SIZE).contains(&limit) {
-        return Err(FinanceError::InvalidParameter {
-            param: "page/limit".into(),
-            reason: "page must be below 10000 and limit 1..=100".into(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "page/limit",
+            "page must be below 10000 and limit 1..=100",
+        ));
     }
     Ok(())
 }
@@ -151,12 +155,12 @@ async fn delisted_rows(
 async fn delisted_page(
     client: &crate::adapters::fmp::client::FmpClient,
     limit: u32,
-    cursor: Option<&crate::PageCursor>,
-) -> Result<(Vec<DelistedCompanyDTO>, Option<crate::PageCursor>)> {
-    let invalid = || FinanceError::InvalidParameter {
-        param: "cursor".into(),
-        reason: "invalid FMP delisted continuation".into(),
-    };
+    cursor: Option<&finance_query_base::PageCursor>,
+) -> Result<(
+    Vec<DelistedCompanyDTO>,
+    Option<finance_query_base::PageCursor>,
+)> {
+    let invalid = || FinanceError::invalid_parameter("cursor", "invalid FMP delisted continuation");
     let mut state = match cursor {
         Some(cursor) if cursor.target().len() <= MAX_DELISTED_CURSOR_BYTES => {
             serde_json::from_str::<DelistedCursor>(cursor.target()).map_err(|_| invalid())?
@@ -184,10 +188,10 @@ async fn delisted_page(
         advanced |= state.records.insert(cursor_fingerprint(row.as_bytes()));
     }
     if state.seen.contains(&hash) || !advanced {
-        return Err(FinanceError::ResponseStructure {
-            field: "pagination".into(),
-            context: "FMP repeated a delisted page".into(),
-        });
+        return Err(FinanceError::response_structure(
+            "pagination",
+            "FMP repeated a delisted page",
+        ));
     }
     state.seen.push(hash);
     state.page += 1;
@@ -197,8 +201,8 @@ async fn delisted_page(
     }
     Ok((
         rows,
-        Some(crate::PageCursor::continuation(
-            crate::Provider::Fmp,
+        Some(finance_query_base::PageCursor::continuation(
+            finance_query_base::Provider::Fmp,
             target,
         )),
     ))
@@ -206,15 +210,15 @@ async fn delisted_page(
 
 pub(crate) async fn fetch_delisted_stocks_page(
     limit: u32,
-    cursor: Option<&crate::PageCursor>,
-) -> Result<crate::ProviderPage<SymbolMatch>> {
+    cursor: Option<&finance_query_base::PageCursor>,
+) -> Result<finance_query_base::ProviderPage<SymbolMatch>> {
     let client = crate::adapters::fmp::build_client()?;
     let (rows, next) = delisted_page(&client, limit, cursor).await?;
     let count = rows.len();
     let items = delisted_symbols(rows)?;
-    Ok(init!(crate::ProviderPage {
+    Ok(init!(finance_query_base::ProviderPage {
         results_count: Some(count),
-        ..crate::ProviderPage::new(items, crate::Provider::Fmp, next)
+        ..finance_query_base::ProviderPage::new(items, finance_query_base::Provider::Fmp, next)
     }))
 }
 
@@ -226,10 +230,10 @@ pub(crate) async fn fetch_delisted_stocks_page_at(
     let client = crate::adapters::fmp::build_client()?;
     let rows = delisted_rows(&client, page, limit).await?;
     if rows.len() > limit as usize {
-        return Err(FinanceError::ResponseStructure {
-            field: "pagination".into(),
-            context: "FMP delisted page exceeds its requested limit".into(),
-        });
+        return Err(FinanceError::response_structure(
+            "pagination",
+            "FMP delisted page exceeds its requested limit",
+        ));
     }
     delisted_symbols(rows)
 }
@@ -257,8 +261,8 @@ fn to_delisted_symbol_match(dto: DelistedCompanyDTO) -> Option<SymbolMatch> {
         market_cap_rank: None,
         thumbnail: None,
         image: None,
-        ipo_date: dto.ipo_date,
-        delisted_date: dto.delisted_date,
+        ipo_date: dto.ipo_date.as_deref().and_then(parse_date),
+        delisted_date: dto.delisted_date.as_deref().and_then(parse_date),
     }))
 }
 
@@ -275,6 +279,7 @@ pub async fn fetch_delisted_listing_status_response() -> Result<Vec<SymbolMatch>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     #[test]
     fn delisted_rows_without_a_symbol_are_skipped() {
@@ -305,8 +310,8 @@ mod tests {
         assert_eq!(out.name.as_deref(), Some("XYZ Corp"));
         assert_eq!(out.exchange.as_deref(), Some("NYSE"));
         assert_eq!(out.active, Some(false));
-        assert_eq!(out.ipo_date.as_deref(), Some("2001-01-01"));
-        assert_eq!(out.delisted_date.as_deref(), Some("2023-06-01"));
+        assert_eq!(out.ipo_date, NaiveDate::from_ymd_opt(2001, 1, 1));
+        assert_eq!(out.delisted_date, NaiveDate::from_ymd_opt(2023, 6, 1));
     }
 
     #[test]
@@ -333,7 +338,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::RateLimited { .. })
+            Err(finance_query_base::error::FinanceError::RateLimited { .. })
         ));
     }
 
@@ -352,7 +357,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::AuthenticationFailed { .. })
+            Err(finance_query_base::error::FinanceError::AuthenticationFailed { .. })
         ));
     }
 
@@ -371,7 +376,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::AuthenticationFailed { .. })
+            Err(finance_query_base::error::FinanceError::AuthenticationFailed { .. })
         ));
     }
 
@@ -390,7 +395,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::Server { .. })
+            Err(finance_query_base::error::FinanceError::Server { .. })
         ));
     }
 }

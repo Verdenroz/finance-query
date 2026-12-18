@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
@@ -28,20 +29,22 @@ pub async fn get_treasury_yields(cache: &Cache, year: u32) -> ServiceResult {
         .await
 }
 
-/// A series as it stood on `date` — FRED/ALFRED's point-in-time vintage view.
+/// A series as it stood on `date`. FRED/ALFRED's point-in-time vintage view.
 pub async fn get_series_as_of(
     cache: &Cache,
     providers: &Arc<Providers>,
     series_id: &str,
-    date: &str,
+    date: NaiveDate,
 ) -> ServiceResult {
-    let cache_key = Cache::key("fred_series_as_of", &[&series_id.to_uppercase(), date]);
+    let cache_key = Cache::key(
+        "fred_series_as_of",
+        &[&series_id.to_uppercase(), &date.to_string()],
+    );
     let providers = Arc::clone(providers);
     let id = series_id.to_string();
-    let date = date.to_string();
     cache
         .get_or_fetch(&cache_key, cache::ttl::ANALYSIS, false, || async move {
-            let series = providers.economic(&id).as_of(&date).await?;
+            let series = providers.economic(&id).as_of(date).await?;
             serde_json::to_value(&series).map_err(|e| Box::new(e) as ServiceError)
         })
         .await

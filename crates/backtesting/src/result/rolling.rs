@@ -19,9 +19,11 @@ impl BacktestResult {
     ///
     /// Sharpe and Sortino are computed from `window` return observations using
     /// sample variance (`n − 1` degrees of freedom).  Very small windows
-    /// produce extreme and unreliable values — at least **30 bars** is a
-    /// practical lower bound; **60–252** is typical for daily backtests.
-    pub fn rolling_sharpe(&self, window: usize) -> Vec<f64> {
+    /// produce extreme and unreliable values: at least 30 bars is a
+    /// practical lower bound; 60 to 252 is typical for daily backtests.
+    ///
+    /// A window is `None` when its returns have zero volatility.
+    pub fn rolling_sharpe(&self, window: usize) -> Vec<Option<f64>> {
         if window == 0 {
             return vec![];
         }
@@ -40,13 +42,13 @@ impl BacktestResult {
             .collect()
     }
 
-    /// Running drawdown fraction at each bar of the equity curve (0.0–1.0).
+    /// Running drawdown fraction at each bar of the equity curve (0.0 to 1.0).
     ///
     /// Each value is the fractional decline from the running all-time-high
     /// equity up to that bar: `0.0` means the equity is at a new peak; `0.2`
     /// means it is 20% below the highest value seen so far.
     ///
-    /// **This is not a sliding-window computation.** Values are read directly
+    /// This is not a sliding-window computation. Values are read directly
     /// from the precomputed [`EquityPoint::drawdown`] field, which tracks
     /// the running-peak drawdown since the backtest began.  To compute the
     /// *maximum* drawdown within a rolling N-bar window (regime-change
@@ -66,7 +68,7 @@ impl BacktestResult {
     /// in the trade log), returns the fraction of winning trades in that
     /// window.  The first element corresponds to trades `0..window`.
     ///
-    /// This is a **trade-count window**, not a time window.  To compute win
+    /// This is a trade-count window, not a time window.  To compute win
     /// rate over a fixed calendar period, use [`by_year`](Self::by_year),
     /// [`by_month`](Self::by_month), or filter [`BacktestResult::trades`]
     /// directly by timestamp.
@@ -141,8 +143,8 @@ mod tests {
         assert!(!sharpes.is_empty());
         for s in &sharpes {
             assert!(
-                *s > 0.0 || *s == f64::MAX,
-                "expected positive Sharpe, got {s}"
+                s.is_none_or(|s| s > 0.0),
+                "expected positive Sharpe, got {s:?}"
             );
         }
     }
@@ -233,7 +235,7 @@ mod tests {
 
     #[test]
     fn rolling_win_rate_window_equals_trade_count_returns_one_element() {
-        // L-2: boundary — window == trades.len() → exactly 1 element
+        // L-2: at the boundary, window == trades.len() → exactly 1 element
         let trades = vec![
             make_trade(10.0, 1.0, true),
             make_trade(-5.0, -0.5, true),

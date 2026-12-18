@@ -5,14 +5,17 @@ use serde::{Deserialize, Serialize};
 /// Populated when a benchmark symbol is supplied to `backtest_with_benchmark`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BenchmarkMetrics {
     /// Benchmark symbol (e.g. `"SPY"`)
     pub symbol: String,
 
-    /// Buy-and-hold return of the benchmark over the same period, as a fraction (`0.05` means +5%)
+    /// Buy-and-hold return of the benchmark over the span both series cover,
+    /// as a fraction (`0.05` means +5%).
     pub benchmark_return: f64,
 
-    /// Buy-and-hold return of the backtested symbol over the same period, as a fraction (`0.05` means +5%)
+    /// Buy-and-hold return of the backtested symbol over the span both series
+    /// cover, as a fraction (`0.05` means +5%).
     pub buy_and_hold_return: f64,
 
     /// Jensen's Alpha: annualised strategy excess return over the benchmark (CAPM),
@@ -24,24 +27,34 @@ pub struct BenchmarkMetrics {
     /// # Accuracy Caveat
     ///
     /// Annualisation uses `aligned_bars / bars_per_year` to estimate elapsed
-    /// years.  If the strategy and benchmark candles have **different sampling
-    /// frequencies** (e.g., daily strategy vs. weekly benchmark), the aligned
+    /// years.  If the strategy and benchmark candles have different sampling
+    /// frequencies (e.g., daily strategy vs. weekly benchmark), the aligned
     /// subset contains far fewer bars than the full backtest period and the
-    /// per-year estimate will be wrong — both `strategy_ann` and `benchmark_ann`
+    /// per-year estimate will be wrong: both `strategy_ann` and `benchmark_ann`
     /// are inflated by the same factor, but the risk-free rate is always the
     /// true annual rate, making alpha unreliable.
     ///
-    /// For accurate alpha, supply benchmark candles with the **same interval**
+    /// For accurate alpha, supply benchmark candles with the same interval
     /// as the strategy candles.
-    pub jensens_alpha: f64,
+    ///
+    /// `None` when `beta` is `None`.
+    pub jensens_alpha: Option<f64>,
 
-    /// Beta: sensitivity of strategy returns to benchmark movements
-    pub beta: f64,
+    /// Beta: sensitivity of strategy returns to benchmark movements.
+    ///
+    /// `None` when fewer than 2 bars align with the benchmark or the
+    /// benchmark's aligned returns have no variance.
+    pub beta: Option<f64>,
 
-    /// Information ratio: excess return per unit of tracking error (annualised)
-    pub information_ratio: f64,
+    /// Information ratio: excess return per unit of tracking error (annualised).
+    ///
+    /// `None` when fewer than 2 bars align with the benchmark or tracking error
+    /// is zero.
+    pub information_ratio: Option<f64>,
 
     /// Tracking error: annualised standard deviation of (strategy − benchmark)
     /// periodic returns, as a fraction. The denominator of `information_ratio`.
-    pub tracking_error: f64,
+    ///
+    /// `None` when fewer than 2 bars align with the benchmark.
+    pub tracking_error: Option<f64>,
 }

@@ -3,7 +3,7 @@
 #![allow(unused)]
 
 // line 21: compile-only (no_run)
-#[cfg(feature = "defi")]
+#[cfg(feature = "defillama")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_21() {
@@ -19,8 +19,8 @@ fn doc_block_line_21() {
         let aave = providers.crypto("aave");
         let tvl = aave.tvl().await?;
 
-        println!("{} — ${:?}", tvl.name.unwrap_or_default(), tvl.tvl);
-        println!("1d {:?}%  7d {:?}%", tvl.change_1d_percent, tvl.change_7d_percent);
+        println!("{}: ${:?}", tvl.name.unwrap_or_default(), tvl.tvl);
+        println!("1d {:?}%  7d {:?}%", tvl.change_percent_1d, tvl.change_percent_7d);
         for allocation in &tvl.tvl_by_chain {
             println!("  {}: ${:.0}", allocation.chain, allocation.tvl);
         }
@@ -31,21 +31,21 @@ fn doc_block_line_21() {
 }
 
 // line 66: compile-only (no_run)
-#[cfg(feature = "defi")]
+#[cfg(feature = "defillama")]
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_66() {
-    use finance_query::defi;
+    use finance_query::defillama;
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Chains ranked by total value locked
-        for chain in defi::chains().await?.into_iter().take(10) {
+        for chain in defillama::chains().await?.into_iter().take(10) {
             println!("{:<15} ${:?}", chain.name, chain.tvl);
         }
 
         // Stablecoins ranked by circulating supply
-        for coin in defi::stablecoins().await?.into_iter().take(10) {
+        for coin in defillama::stablecoins().await?.into_iter().take(10) {
             println!(
                 "{:<10} {:?} ({:?})",
                 coin.symbol.unwrap_or_default(),

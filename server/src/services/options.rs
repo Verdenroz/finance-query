@@ -1,10 +1,11 @@
 use crate::cache::{self, Cache};
+use chrono::NaiveDate;
 use finance_query::{Ticker, Tickers};
 use tracing::info;
 
 use super::{ServiceError, ServiceResult};
 
-pub async fn get_options(cache: &Cache, symbol: &str, date: Option<i64>) -> ServiceResult {
+pub async fn get_options(cache: &Cache, symbol: &str, date: Option<NaiveDate>) -> ServiceResult {
     let date_str = date.map(|d| d.to_string()).unwrap_or_default();
     let cache_key = Cache::key("options", &[&symbol.to_uppercase(), &date_str]);
     let symbol = symbol.to_string();
@@ -26,15 +27,14 @@ pub async fn get_options(cache: &Cache, symbol: &str, date: Option<i64>) -> Serv
 pub async fn get_batch_options(
     cache: &Cache,
     symbols: Vec<&str>,
-    date: Option<i64>,
+    date: Option<NaiveDate>,
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
     let date_str = date
         .map(|d| d.to_string())
         .unwrap_or_else(|| "latest".to_string());
-    let cache_key = Cache::key("options", &[&symbols_key, &date_str]);
+    let cache_key = Cache::batch_key("options", &symbols, &[&date_str]);
 
     cache
         .get_or_fetch(

@@ -1,7 +1,7 @@
-//! House of Representatives Periodic Transaction Report (PTR) disclosures —
+//! House of Representatives Periodic Transaction Report (PTR) disclosures,
 //! keyless, from the primary source.
 //!
-//! Requires the **`housetrades`** feature flag.
+//! Requires the `housetrades` feature flag.
 //!
 //! The STOCK Act of 2012 requires members to disclose trades over $1,000
 //! within 45 days via a Periodic Transaction Report. The House Clerk
@@ -9,9 +9,9 @@
 //! `disclosures-clerk.house.gov` (see `client` for the resource shape).
 //! Filings typed through fd.house.gov's e-filing system carry a text layer
 //! this adapter can read; older or hand-signed ones are scanned images and
-//! are silently skipped rather than OCR'd — see [`filings`] for that boundary.
+//! are silently skipped rather than OCR'd. See [`filings`] for that boundary.
 //!
-//! Senate PTRs are a separate adapter (`crate::adapters::senatetrades`) —
+//! Senate PTRs are a separate adapter (`crate::adapters::senatetrades`):
 //! `efdsearch.senate.gov` renders everything client-side behind Akamai bot
 //! protection, so it needs a real browser rather than a plain HTTP client.
 
@@ -24,9 +24,9 @@ pub(crate) mod pdf;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::{HOUSE_BASE, HouseTradesClient};
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. The House Clerk site publishes no documented rate
 /// limit; this only keeps a symbol lookup's burst of PDF fetches polite.
@@ -46,8 +46,8 @@ pub(crate) use filings::fetch_congressional_trades_response;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> HouseTradesClient {

@@ -1,6 +1,6 @@
 //! Financial Modeling Prep API client for financial data.
 //!
-//! Requires the **`fmp`** feature flag and an API key from
+//! Requires the `fmp` feature flag and an API key from
 //! <https://financialmodelingprep.com/>.
 //!
 //! Call [`init`] once at startup before using any query functions.
@@ -42,9 +42,10 @@ pub(crate) mod indices; // INDICES
 pub(crate) mod market; // CALENDAR + MARKET
 pub(crate) mod quote; // QUOTE
 
-use crate::adapters::singleton::{provider_build_client, provider_singleton_state};
-use crate::error::{FinanceError, Result};
-use std::time::Duration;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::singleton::{
+    InitOptions, provider_build_client, provider_singleton_state,
+};
 
 pub use models::*;
 
@@ -64,12 +65,20 @@ where
 /// FMP wraps per-symbol rollups in a single-element array; an empty one means
 /// the symbol is absent from FMP's universe rather than that the call failed.
 pub(crate) fn first_or_missing<T>(rows: Vec<T>, symbol: &str, field: &str) -> Result<T> {
-    rows.into_iter()
-        .next()
-        .ok_or_else(|| FinanceError::SymbolNotFound {
-            symbol: Some(symbol.to_string()),
-            context: format!("FMP returned no {field} for {symbol}"),
-        })
+    rows.into_iter().next().ok_or_else(|| {
+        FinanceError::symbol_not_found(symbol, format!("FMP returned no {field} for {symbol}"))
+    })
+}
+
+/// The first row of an FMP quote reply; an empty array means FMP does not
+/// know the symbol.
+pub(crate) fn first_quote(quotes: Vec<FmpQuoteDTO>, symbol: &str) -> Result<FmpQuoteDTO> {
+    quotes.into_iter().next().ok_or_else(|| no_quote(symbol))
+}
+
+#[cold]
+fn no_quote(symbol: &str) -> FinanceError {
+    FinanceError::symbol_not_found(symbol, format!("FMP returned no quote for {symbol}"))
 }
 
 /// FMP default rate limit: 5 req/sec.
@@ -89,27 +98,32 @@ provider_build_client!(
     rate_const = FMP_RATE_PER_SEC,
     provider_key = "fmp",
     env_var = "FMP_API_KEY",
-    env_missing_reason = "FMP_API_KEY not set. Call fmp::init(key) or set FMP_API_KEY env var.",
+    provider = finance_query_base::Provider::Fmp,
     builder = client::FmpClientBuilder,
     client_ty = client::FmpClient,
 );
 
 /// Initialize the global FMP client with an API key.
 ///
-/// Must be called once before using any query functions. Subsequent calls return an error.
+/// Must be called before using any query functions. A repeat call with the
+/// same key and timeout succeeds; a different key or timeout is an error.
 ///
 /// # Errors
 ///
-/// Returns [`FinanceError::InvalidParameter`] if already initialized.
-#[allow(dead_code)] // public init path for direct adapter use; ProviderSet initialises via env var
+/// Returns [`FinanceError::InvalidParameter`] if the key is empty, or if the
+/// client is already initialized with a different key or timeout.
 pub fn init(api_key: impl Into<String>) -> Result<()> {
-    init_with_timeout(api_key, Duration::from_secs(30))
+    init_with(api_key, InitOptions::default())
 }
 
-/// Initialize the FMP client with a custom timeout.
-#[allow(dead_code)] // public init path for direct adapter use; ProviderSet initialises via env var
-pub fn init_with_timeout(api_key: impl Into<String>, timeout: Duration) -> Result<()> {
-    set_singleton(api_key, timeout)
+/// Initialize the global client with an API key and custom settings.
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] if the key is empty, or if the
+/// client is already initialized with a different key or timeout.
+pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()> {
+    set_singleton(api_key, options.request_timeout())
 }
 
 #[cfg(test)]
@@ -118,7 +132,7 @@ mod live_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::FinanceError;
+    use finance_query_base::error::FinanceError;
 
     #[test]
     fn test_init_errors_on_double_init() {

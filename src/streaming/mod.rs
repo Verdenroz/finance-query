@@ -5,17 +5,10 @@
 //!
 //! # Overview
 //!
-//! A `StreamSource` trait abstracts the provider-specific transport and wire
-//! protocol. Yahoo (`YahooStreamSource`) is the reference implementation,
-//! with additional providers (e.g. Polygon) supported through the same
-//! abstraction.
-//!
-//! This module handles:
-//!
-//! - Provider-agnostic reconnection logic
-//! - Subscription management with automatic heartbeats
-//! - Protobuf message decoding (Yahoo)
-//! - A clean Stream API for consuming updates
+//! [`PriceStream`] yields a [`PriceUpdate`] per tick from the backend named by
+//! [`PriceSource`]: Yahoo by default, or a Massive cluster with the `massive`
+//! feature, chosen through [`PriceStreamBuilder::source`]. Every backend
+//! reconnects and resubscribes on its own after a dropped connection.
 //!
 //! # Example
 //!
@@ -29,26 +22,34 @@
 //!
 //! // Process updates as they arrive
 //! while let Some(price) = stream.next().await {
-//!     println!("{}: ${:.2} ({:+.2}%)",
-//!         price.symbol,
-//!         price.price,
-//!         price.change_percent
-//!     );
+//!     let price = price?;
+//!     let Some(last) = price.price else { continue };
+//!     match price.change_percent {
+//!         Some(change) => println!("{}: ${last:.2} ({change:+.2}%)", price.symbol),
+//!         None => println!("{}: ${last:.2}", price.symbol),
+//!     }
 //! }
 //! # Ok(())
 //! # }
 //! ```
 
 pub use finance_query_base::streaming::*;
-pub(crate) use finance_query_base::support::streaming::{client, pricing, source, yahoo};
+pub(crate) use finance_query_base::support::streaming::{handle, source, update};
+pub(crate) use finance_query_yahoo::streaming::yahoo;
 
-#[cfg(feature = "polygon")]
-use finance_query_polygon::streaming::polygon;
+#[cfg(feature = "massive")]
+use finance_query_massive::streaming::massive;
+mod client;
+#[cfg(feature = "fred")]
+mod economic;
 mod price_source;
 
-#[cfg(feature = "polygon")]
-pub use polygon::{
-    AssetClass, DepthStream, DepthStreamBuilder, OptionsChainStream, OptionsChainStreamBuilder,
-    TradeStream, TradeStreamBuilder,
+pub use client::PriceStream;
+#[cfg(feature = "fred")]
+pub use economic::{EconomicStream, EconomicStreamBuilder, SeriesUpdate};
+#[cfg(feature = "massive")]
+pub use massive::{
+    DepthStream, DepthStreamBuilder, OptionsChainStream, OptionsChainStreamBuilder, TradeStream,
+    TradeStreamBuilder,
 };
 pub use price_source::{PriceSource, PriceStreamBuilder};

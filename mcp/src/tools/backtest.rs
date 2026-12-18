@@ -1,21 +1,22 @@
-//! `run_backtest` tool: strategy simulation over prebuilt strategies.
+//! `run_backtest` tool: strategy simulation over prebuilt strategies or a JSON strategy spec.
 //!
 //! Unlike most tools in this crate, this one does not bridge through
-//! `FinanceSchema`/GraphQL — the backtesting engine isn't part of the
-//! GraphQL schema (it's a compute-heavy simulation, not a data fetch), so
-//! this calls `finance_query::backtesting` directly via `Ticker::backtest`.
+//! `FinanceSchema`/GraphQL: it calls the server's shared `simulate` service
+//! directly, so the result keeps its typed shape for the hand-rolled
+//! pagination below.
 //! Pagination for `equity_curve`/`trades` is therefore hand-rolled here
 //! rather than reusing the GraphQL `Connection` plumbing in `tools::gql`,
 //! but follows the same `{items, pageInfo: {hasNextPage, endCursor}}` shape.
 
 use finance_query::Interval;
-use finance_query::Ticker;
-use finance_query::backtesting::{
-    BacktestConfig, BacktestResult, BollingerMeanReversion, DonchianBreakout, MacdSignal,
-    RsiReversal, SmaCrossover, Strategy, SuperTrendFollow,
-};
+use finance_query::backtesting::{BacktestConfig, BacktestResult, Strategy};
 use finance_query_server::graphql::types::backtest::{
-    BACKTEST_DEFAULT_INTERVAL, BACKTEST_DEFAULT_RANGE,
+    BACKTEST_DEFAULT_INTERVAL, BACKTEST_DEFAULT_RANGE, GqlBacktestConfig, GqlStrategy,
+    GqlStrategyParams,
+};
+use finance_query_server::services::backtest::{
+    build_config as build_server_config, build_prebuilt as build_server_prebuilt,
+    needs_one_strategy, parse_spec, reject_strategy_knobs, simulate,
 };
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde::Serialize;
@@ -27,93 +28,90 @@ use crate::tools::helpers::{parse_interval, parse_range};
 
 const VALID_STRATEGIES: &str = "sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion, supertrend_follow, donchian_breakout";
 
-/// Build the requested prebuilt strategy as a trait object (the engine's
-/// `Strategy` trait already has `impl Strategy for Box<dyn Strategy>`).
-fn build_strategy(p: &RunBacktestParams) -> Result<Box<dyn Strategy>, McpError> {
-    let strategy: Box<dyn Strategy> = match p.strategy.as_str() {
-        "sma_crossover" => Box::new(SmaCrossover::new(
-            p.fast_period.unwrap_or(10) as usize,
-            p.slow_period.unwrap_or(20) as usize,
-        )),
-        "rsi_reversal" => {
-            let mut s = RsiReversal::new(p.period.unwrap_or(14) as usize);
-            if p.oversold.is_some() || p.overbought.is_some() {
-                s = s.with_thresholds(p.oversold.unwrap_or(30.0), p.overbought.unwrap_or(70.0));
-            }
-            Box::new(s)
-        }
-        "macd_signal" => Box::new(MacdSignal::new(
-            p.fast_period.unwrap_or(12) as usize,
-            p.slow_period.unwrap_or(26) as usize,
-            p.signal_period.unwrap_or(9) as usize,
-        )),
-        "bollinger_mean_reversion" => {
-            let mut s = BollingerMeanReversion::new(
-                p.period.unwrap_or(20) as usize,
-                p.std_dev.unwrap_or(2.0),
-            );
-            if let Some(em) = p.exit_at_middle {
-                s = s.exit_at_middle(em);
-            }
-            Box::new(s)
-        }
-        "supertrend_follow" => Box::new(SuperTrendFollow::new(
-            p.period.unwrap_or(10) as usize,
-            p.multiplier.unwrap_or(3.0),
-        )),
-        "donchian_breakout" => {
-            let mut s = DonchianBreakout::new(p.period.unwrap_or(20) as usize);
-            if let Some(em) = p.exit_at_middle {
-                s = s.exit_at_middle(em);
-            }
-            Box::new(s)
-        }
-        other => {
-            return Err(invalid_params(format!(
-                "Unknown strategy '{other}'. Valid strategies: {VALID_STRATEGIES}"
-            )));
-        }
+fn build_prebuilt(name: &str, p: &RunBacktestParams) -> Result<Box<dyn Strategy>, McpError> {
+    let id = GqlStrategy::from_id(name).ok_or_else(|| {
+        invalid_params(format!(
+            "Unknown strategy '{name}'. Valid strategies: {VALID_STRATEGIES}"
+        ))
+    })?;
+    let params = GqlStrategyParams {
+        fast_period: p.fast_period,
+        slow_period: p.slow_period,
+        period: p.period,
+        signal_period: p.signal_period,
+        std_dev: p.std_dev,
+        multiplier: p.multiplier,
+        oversold: p.oversold,
+        overbought: p.overbought,
+        exit_at_middle: p.exit_at_middle,
     };
-    Ok(strategy)
+    Ok(build_server_prebuilt(id, &params))
 }
 
-/// Build the `BacktestConfig`. Every knob defaults to the library's own
-/// `BacktestConfig::default()` value, except `bars_per_year`, which follows the
-/// requested interval so annualized metrics and financing costs match the bar
-/// size rather than assuming daily bars.
-fn build_config(p: &RunBacktestParams, interval: Interval) -> Result<BacktestConfig, McpError> {
-    let mut builder = BacktestConfig::builder()
-        .bars_per_year(interval.bars_per_year())
-        .initial_capital(p.initial_capital.unwrap_or(10_000.0))
-        .commission_rate(p.commission_rate.unwrap_or(0.001))
-        .slippage_rate(p.slippage_rate.unwrap_or(0.001))
-        .position_size_fraction(p.position_size_fraction.unwrap_or(1.0))
-        .allow_short(p.allow_short.unwrap_or(false));
-    if let Some(pct) = p.stop_loss_rate {
-        builder = builder.stop_loss_rate(pct);
+fn build_config(
+    p: &RunBacktestParams,
+    interval: Interval,
+    default_short: bool,
+) -> Result<BacktestConfig, McpError> {
+    let config = GqlBacktestConfig {
+        initial_capital: p.initial_capital,
+        commission_rate: p.commission_rate,
+        slippage_rate: p.slippage_rate,
+        position_size_fraction: p.position_size_fraction,
+        allow_short: p.allow_short.or(default_short.then_some(true)),
+        stop_loss_rate: p.stop_loss_rate,
+        take_profit_rate: p.take_profit_rate,
+        max_leverage: p.max_leverage,
+        maintenance_margin_rate: p.maintenance_margin_rate,
+        short_borrow_rate: p.short_borrow_rate,
+        margin_interest_rate: p.margin_interest_rate,
+    };
+    build_server_config(&config, interval).map_err(lib_err)
+}
+
+fn strategy_knobs(p: &RunBacktestParams) -> Vec<&'static str> {
+    [
+        ("fast_period", p.fast_period.is_some()),
+        ("slow_period", p.slow_period.is_some()),
+        ("period", p.period.is_some()),
+        ("signal_period", p.signal_period.is_some()),
+        ("std_dev", p.std_dev.is_some()),
+        ("multiplier", p.multiplier.is_some()),
+        ("oversold", p.oversold.is_some()),
+        ("overbought", p.overbought.is_some()),
+        ("exit_at_middle", p.exit_at_middle.is_some()),
+    ]
+    .into_iter()
+    .filter_map(|(name, set)| set.then_some(name))
+    .collect()
+}
+
+/// Some MCP clients send an object-typed argument as its JSON text.
+fn spec_value(value: serde_json::Value) -> Result<serde_json::Value, McpError> {
+    match value {
+        serde_json::Value::String(text) => serde_json::from_str(&text)
+            .map_err(|e| invalid_params(format!("`spec` is not valid JSON: {e}"))),
+        other => Ok(other),
     }
-    if let Some(pct) = p.take_profit_rate {
-        builder = builder.take_profit_rate(pct);
+}
+
+/// The strategy to run and whether it wants shorting on by default.
+fn resolve_strategy(p: &RunBacktestParams) -> Result<(Box<dyn Strategy>, bool), McpError> {
+    match (p.strategy.as_deref(), p.spec.clone()) {
+        (Some(name), None) => Ok((build_prebuilt(name, p)?, false)),
+        (None, Some(value)) => {
+            let spec = parse_spec(spec_value(value)?).map_err(lib_err)?;
+            reject_strategy_knobs(&strategy_knobs(p)).map_err(lib_err)?;
+            Ok((spec.build().map_err(lib_err)?, spec.has_short()))
+        }
+        _ => Err(lib_err(needs_one_strategy())),
     }
-    if let Some(leverage) = p.max_leverage {
-        builder = builder.max_leverage(leverage);
-    }
-    if let Some(pct) = p.maintenance_margin_rate {
-        builder = builder.maintenance_margin_rate(pct);
-    }
-    if let Some(rate) = p.short_borrow_rate {
-        builder = builder.short_borrow_rate(rate);
-    }
-    if let Some(rate) = p.margin_interest_rate {
-        builder = builder.margin_interest_rate(rate);
-    }
-    builder.build().map_err(lib_err)
 }
 
 /// Slice `items` starting at the offset encoded in `cursor` (default 0),
 /// returning up to `limit` (default [`DEFAULT_MCP_PAGE_SIZE`]) entries plus
 /// a `{hasNextPage, endCursor}` pair. `endCursor` here is simply the next
-/// page's start offset as a string — an implementation detail, not a
+/// page's start offset as a string: an implementation detail, not a
 /// guaranteed encoding, same as every other opaque MCP cursor in this crate.
 fn paginate<T: Serialize>(
     items: &[T],
@@ -139,7 +137,7 @@ fn paginate<T: Serialize>(
 fn build_response(result: &BacktestResult, p: &RunBacktestParams) -> serde_json::Value {
     serde_json::json!({
         "symbol": result.symbol,
-        "strategy": result.strategy_name,
+        "strategyName": result.strategy_name,
         "startTimestamp": result.start_timestamp,
         "endTimestamp": result.end_timestamp,
         "initialCapital": result.initial_capital,
@@ -158,18 +156,16 @@ pub async fn run_backtest(p: RunBacktestParams) -> Result<CallToolResult, McpErr
         p.interval
             .as_deref()
             .unwrap_or(BACKTEST_DEFAULT_INTERVAL.as_str()),
-    );
+    )?;
     let range = parse_range(
         p.range
             .as_deref()
             .unwrap_or(BACKTEST_DEFAULT_RANGE.as_str()),
-    );
-    let strategy = build_strategy(&p)?;
-    let config = build_config(&p, interval)?;
+    )?;
+    let (strategy, default_short) = resolve_strategy(&p)?;
+    let config = build_config(&p, interval, default_short)?;
 
-    let ticker = Ticker::new(&p.symbol).await.map_err(lib_err)?;
-    let result = ticker
-        .backtest(strategy, interval, range, Some(config))
+    let result = simulate(&p.symbol, strategy, interval, range, config)
         .await
         .map_err(lib_err)?;
 
@@ -186,11 +182,11 @@ mod tests {
     #[test]
     fn the_shared_defaults_survive_their_string_form() {
         assert_eq!(
-            parse_range(BACKTEST_DEFAULT_RANGE.as_str()),
+            parse_range(BACKTEST_DEFAULT_RANGE.as_str()).unwrap(),
             BACKTEST_DEFAULT_RANGE.into()
         );
         assert_eq!(
-            parse_interval(BACKTEST_DEFAULT_INTERVAL.as_str()),
+            parse_interval(BACKTEST_DEFAULT_INTERVAL.as_str()).unwrap(),
             BACKTEST_DEFAULT_INTERVAL.into()
         );
     }
@@ -198,7 +194,8 @@ mod tests {
     fn base_params(strategy: &str) -> RunBacktestParams {
         RunBacktestParams {
             symbol: "AAPL".to_string(),
-            strategy: strategy.to_string(),
+            strategy: Some(strategy.to_string()),
+            spec: None,
             interval: None,
             range: None,
             fast_period: None,
@@ -239,14 +236,17 @@ mod tests {
             "donchian_breakout",
         ] {
             let p = base_params(name);
-            assert!(build_strategy(&p).is_ok(), "strategy {name} should build");
+            assert!(
+                build_prebuilt(name, &p).is_ok(),
+                "strategy {name} should build"
+            );
         }
     }
 
     #[test]
     fn build_strategy_rejects_unknown_name() {
         let p = base_params("not_a_real_strategy");
-        let err = build_strategy(&p);
+        let err = build_prebuilt("not_a_real_strategy", &p);
         assert!(err.is_err());
     }
 
@@ -255,14 +255,14 @@ mod tests {
         let mut p = base_params("sma_crossover");
         p.fast_period = Some(5);
         p.slow_period = Some(15);
-        let strategy = build_strategy(&p).unwrap();
+        let strategy = build_prebuilt("sma_crossover", &p).unwrap();
         assert_eq!(strategy.required_indicators().len(), 2);
     }
 
     #[test]
     fn build_config_defaults_match_library_defaults() {
         let p = base_params("sma_crossover");
-        let config = build_config(&p, Interval::OneDay).unwrap();
+        let config = build_config(&p, Interval::OneDay, false).unwrap();
         let default = BacktestConfig::default();
         assert_eq!(config.initial_capital, default.initial_capital);
         assert_eq!(config.commission_rate, default.commission_rate);
@@ -286,7 +286,7 @@ mod tests {
         p.position_size_fraction = Some(0.5);
         p.allow_short = Some(true);
         p.stop_loss_rate = Some(0.05);
-        let config = build_config(&p, Interval::OneDay).unwrap();
+        let config = build_config(&p, Interval::OneDay, false).unwrap();
         assert_eq!(config.position_size_fraction, 0.5);
         assert!(config.allow_short);
         assert_eq!(config.stop_loss_rate, Some(0.05));
@@ -299,7 +299,7 @@ mod tests {
         p.maintenance_margin_rate = Some(0.3);
         p.short_borrow_rate = Some(0.05);
         p.margin_interest_rate = Some(0.07);
-        let config = build_config(&p, Interval::OneDay).unwrap();
+        let config = build_config(&p, Interval::OneDay, false).unwrap();
         assert_eq!(config.max_leverage, 2.0);
         assert_eq!(config.maintenance_margin_rate, 0.3);
         assert_eq!(config.short_borrow_rate, 0.05);
@@ -309,8 +309,8 @@ mod tests {
     #[test]
     fn build_config_prorates_financing_by_the_bar_interval() {
         let p = base_params("sma_crossover");
-        let daily = build_config(&p, Interval::OneDay).unwrap();
-        let hourly = build_config(&p, Interval::OneHour).unwrap();
+        let daily = build_config(&p, Interval::OneDay, false).unwrap();
+        let hourly = build_config(&p, Interval::OneHour, false).unwrap();
         assert_eq!(daily.bars_per_year, 252.0);
         assert_eq!(hourly.bars_per_year, 1_638.0);
     }
@@ -319,7 +319,84 @@ mod tests {
     fn build_config_rejects_leverage_below_one() {
         let mut p = base_params("sma_crossover");
         p.max_leverage = Some(0.5);
-        assert!(build_config(&p, Interval::OneDay).is_err());
+        assert!(build_config(&p, Interval::OneDay, false).is_err());
+    }
+
+    fn spec_params(spec: serde_json::Value) -> RunBacktestParams {
+        let mut p = base_params("");
+        p.strategy = None;
+        p.spec = Some(spec);
+        p
+    }
+
+    fn short_spec() -> serde_json::Value {
+        serde_json::json!({
+            "entry": {"above": ["close", {"sma": 5}]},
+            "exit": {"below": ["close", {"sma": 5}]},
+            "short": {
+                "entry": {"below": ["close", {"sma": 5}]},
+                "exit": {"above": ["close", {"sma": 5}]},
+            },
+        })
+    }
+
+    #[test]
+    fn a_spec_resolves_to_a_strategy_that_defaults_shorting_on_when_it_has_short_rules() {
+        let (_, short) = resolve_strategy(&spec_params(short_spec())).unwrap();
+        assert!(short);
+        let long_only = serde_json::json!({
+            "entry": {"above": ["close", 1]},
+            "exit": {"below": ["close", 1]},
+        });
+        let (_, short) = resolve_strategy(&spec_params(long_only)).unwrap();
+        assert!(!short);
+    }
+
+    #[test]
+    fn naming_both_or_neither_is_invalid_params() {
+        let mut both = spec_params(short_spec());
+        both.strategy = Some("sma_crossover".to_string());
+        let mut neither = spec_params(short_spec());
+        neither.spec = None;
+        for p in [both, neither] {
+            let err = resolve_strategy(&p).err().unwrap();
+            assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        }
+    }
+
+    #[test]
+    fn an_invalid_spec_is_invalid_params_naming_the_path() {
+        let spec = serde_json::json!({"entry": {"above": ["close", {"nope": 1}]}, "exit": {"stopLoss": 0.05}});
+        let err = resolve_strategy(&spec_params(spec)).err().unwrap();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains("entry"), "{}", err.message);
+    }
+
+    #[test]
+    fn prebuilt_knobs_are_rejected_with_a_spec_naming_them() {
+        let mut p = spec_params(short_spec());
+        p.fast_period = Some(5);
+        let err = resolve_strategy(&p).err().unwrap();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains("fast_period"), "{}", err.message);
+    }
+
+    #[test]
+    fn a_spec_sent_as_json_text_is_parsed() {
+        let text = serde_json::Value::String(short_spec().to_string());
+        let (_, short) = resolve_strategy(&spec_params(text)).unwrap();
+        assert!(short);
+        let err = resolve_strategy(&spec_params("{nope".into()))
+            .err()
+            .unwrap();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn the_spec_schema_is_an_object() {
+        let schema = schemars::schema_for!(RunBacktestParams);
+        let spec = schema.as_value()["properties"]["spec"].to_string();
+        assert!(spec.contains("object"), "{spec}");
     }
 
     #[test]

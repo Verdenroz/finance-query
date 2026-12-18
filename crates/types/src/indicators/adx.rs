@@ -1,6 +1,6 @@
 //! Average Directional Index (ADX) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Calculate Average Directional Index (ADX).
 ///
@@ -25,16 +25,10 @@ use super::{IndicatorError, Result};
 /// let result = adx(&highs, &lows, &closes, 14).unwrap();
 /// ```
 pub fn adx(highs: &[f64], lows: &[f64], closes: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < 2 * period {
         return Err(IndicatorError::InsufficientData {
@@ -44,7 +38,7 @@ pub fn adx(highs: &[f64], lows: &[f64], closes: &[f64], period: usize) -> Result
     }
 
     // Single-pass: compute TR/+DM/-DM inline, apply Wilder smoothing, accumulate DX,
-    // then compute ADX — eliminates 7 intermediate Vec allocations.
+    // then compute ADX, which eliminates 7 intermediate Vec allocations.
     let period_f = period as f64;
     let period_m1 = (period - 1) as f64;
 

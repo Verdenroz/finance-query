@@ -9,7 +9,7 @@ use crate::tools::gql::{
 };
 
 /// Build the options `{ ... }` selection, expanding `calls`/`puts` as paginated
-/// Connections sharing the same `first`/`after` args — mirrors
+/// Connections sharing the same `first`/`after` args. Mirrors
 /// `build_options_selection` in `server/src/handlers/options.rs`.
 fn build_options_selection(fields: Option<&[String]>, limit: u32, cursor: Option<&str>) -> String {
     let chosen: Vec<&str> = match fields {
@@ -44,12 +44,12 @@ fn build_options_selection(fields: Option<&[String]>, limit: u32, cursor: Option
     sel
 }
 
-/// Build the `(date: <ts>)` argument clause for `options`, omitting the
-/// parens entirely when no expiration was given — `options()` with empty
+/// Build the `(date: "<date>")` argument clause for `options`, omitting the
+/// parens entirely when no expiration was given: `options()` with empty
 /// parens is invalid GraphQL syntax, not "no arguments".
-fn build_options_date_arg(expiration: Option<i64>) -> String {
+fn build_options_date_arg(expiration: Option<&str>) -> String {
     match expiration {
-        Some(ts) => format!("(date: {ts})"),
+        Some(date) => format!("(date: \"{}\")", escape_gql_string(date)),
         None => String::new(),
     }
 }
@@ -57,12 +57,12 @@ fn build_options_date_arg(expiration: Option<i64>) -> String {
 pub async fn get_options(
     schema: &FinanceSchema,
     symbol: String,
-    expiration: Option<i64>,
+    expiration: Option<String>,
     fields: Option<String>,
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let date_arg = build_options_date_arg(expiration);
+    let date_arg = build_options_date_arg(expiration.as_deref());
     let field_list = parse_fields(fields);
     let selection = build_options_selection(
         field_list.as_deref(),
@@ -90,10 +90,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn build_options_date_arg_formats_the_expiration_timestamp() {
+    fn build_options_date_arg_quotes_the_expiration_date() {
         assert_eq!(
-            build_options_date_arg(Some(1700000000)),
-            "(date: 1700000000)"
+            build_options_date_arg(Some("2026-07-17")),
+            "(date: \"2026-07-17\")"
         );
     }
 

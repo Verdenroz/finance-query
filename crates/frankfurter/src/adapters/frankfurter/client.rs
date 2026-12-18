@@ -1,4 +1,4 @@
-//! Frankfurter HTTP client — keyless ECB reference rates.
+//! Frankfurter HTTP client: keyless ECB reference rates.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -7,16 +7,16 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{FrankfurterError, FrankfurterTimeSeries};
-use crate::adapters::common::{keyless_http_client, status_error};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{keyless_http_client, status_error};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const FRANKFURTER_BASE: &str = "https://api.frankfurter.dev/v1";
 
 /// Calendar days of history requested to find the latest rate *and* the one
 /// before it in a single call. Wide enough to clear a long bank holiday
-/// weekend — the ECB does not publish on non-working days.
+/// weekend: the ECB does not publish on non-working days.
 const LOOKBACK_DAYS: i64 = 10;
 
 pub(super) struct FrankfurterClient {
@@ -65,11 +65,12 @@ impl FrankfurterClient {
             return Err(Self::map_error(status, &bytes, base, quote));
         }
 
-        let parsed: FrankfurterTimeSeries =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: "frankfurter.rates".to_string(),
-                context: format!("unrecognised Frankfurter envelope: {e}"),
-            })?;
+        let parsed: FrankfurterTimeSeries = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "frankfurter.rates",
+                format!("unrecognised Frankfurter envelope: {e}"),
+            )
+        })?;
 
         // `BTreeMap` keys are ISO dates, so iteration is already chronological.
         let series: Vec<(String, f64)> = parsed
@@ -79,13 +80,13 @@ impl FrankfurterClient {
             .collect();
 
         if series.is_empty() {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: Some(format!("{base}{quote}")),
-                context: format!(
+            return Err(FinanceError::symbol_not_found(
+                format!("{base}{quote}"),
+                format!(
                     "Frankfurter published no {} rate against {} in the last {LOOKBACK_DAYS} days",
                     quote, parsed.base
                 ),
-            });
+            ));
         }
         Ok(series)
     }
@@ -99,16 +100,16 @@ impl FrankfurterClient {
             .ok()
             .and_then(|e| e.message);
         match status {
-            StatusCode::NOT_FOUND => FinanceError::SymbolNotFound {
-                symbol: Some(format!("{base}{quote}")),
-                context: detail.unwrap_or_else(|| {
+            StatusCode::NOT_FOUND => FinanceError::symbol_not_found(
+                format!("{base}{quote}"),
+                detail.unwrap_or_else(|| {
                     "Frankfurter does not publish one of these currencies".to_string()
                 }),
-            },
-            StatusCode::UNPROCESSABLE_ENTITY => FinanceError::InvalidParameter {
-                param: "currency pair".to_string(),
-                reason: detail.unwrap_or_else(|| format!("{base}/{quote} is not a valid pair")),
-            },
+            ),
+            StatusCode::UNPROCESSABLE_ENTITY => FinanceError::invalid_parameter(
+                "currency pair",
+                detail.unwrap_or_else(|| format!("{base}/{quote} is not a valid pair")),
+            ),
             s => status_error(Provider::Frankfurter, s),
         }
     }

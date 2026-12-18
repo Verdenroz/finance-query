@@ -1,9 +1,45 @@
-use crate::Provider;
+use crate::models::quote::QuoteType;
+use crate::{Interval, Provider, TimeRange};
 use finance_query_derive::Init;
 /// Chart Metadata module
 ///
 /// Contains metadata about chart data including symbol, exchange, timezone, and price information.
 use serde::{Deserialize, Serialize};
+use std::str::FromStr;
+
+fn known_or_none<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: FromStr,
+{
+    struct Known<T>(std::marker::PhantomData<T>);
+
+    impl<'de, T: FromStr> serde::de::Visitor<'de> for Known<T> {
+        type Value = Option<T>;
+
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a string or null")
+        }
+
+        fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
+            Ok(value.parse().ok())
+        }
+
+        fn visit_none<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_unit<E>(self) -> Result<Self::Value, E> {
+            Ok(None)
+        }
+
+        fn visit_some<D: serde::Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
+            d.deserialize_str(self)
+        }
+    }
+
+    deserializer.deserialize_option(Known(std::marker::PhantomData))
+}
 
 /// Metadata for chart data
 ///
@@ -23,7 +59,7 @@ pub struct ChartMeta {
     /// Full exchange name
     pub full_exchange_name: Option<String>,
     /// Instrument type
-    pub instrument_type: Option<String>,
+    pub instrument_type: Option<QuoteType>,
     /// First trade date (Unix timestamp)
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     pub first_trade_date: Option<i64>,
@@ -32,7 +68,8 @@ pub struct ChartMeta {
     pub regular_market_time: Option<i64>,
     /// Has pre/post market data
     pub has_pre_post_market_data: Option<bool>,
-    /// GMT offset
+    /// Exchange UTC offset in seconds
+    #[serde(alias = "gmtoffset")]
     pub gmt_offset: Option<i64>,
     /// Timezone
     pub timezone: Option<String>,
@@ -57,11 +94,26 @@ pub struct ChartMeta {
     /// Price hint (decimal places)
     pub price_hint: Option<i32>,
     /// Data granularity
-    pub data_granularity: Option<String>,
+    #[serde(default, deserialize_with = "known_or_none")]
+    pub data_granularity: Option<Interval>,
     /// Range
-    pub range: Option<String>,
+    #[serde(default, deserialize_with = "known_or_none")]
+    pub range: Option<TimeRange>,
 
-    /// Which data provider served this data (e.g., "yahoo", "polygon").
+    /// Which data provider served this data (e.g., "yahoo", "massive").
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub provider_id: Option<Provider>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ChartMeta;
+
+    #[test]
+    fn reads_yahoo_gmtoffset() {
+        let meta: ChartMeta =
+            serde_json::from_str(r#"{"symbol": "SAP.DE", "gmtoffset": 3600}"#).unwrap();
+        assert_eq!(meta.gmt_offset, Some(3600));
+        assert_eq!(serde_json::to_value(&meta).unwrap()["gmtOffset"], 3600);
+    }
 }

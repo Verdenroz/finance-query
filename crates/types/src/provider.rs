@@ -14,17 +14,17 @@ pub enum Provider {
     #[default]
     /// Yahoo Finance (always available).
     Yahoo,
-    /// Polygon.io (requires `polygon` feature).
-    #[cfg(feature = "polygon")]
-    Polygon,
+    /// Massive, formerly Polygon.io (requires `massive` feature).
+    #[cfg(feature = "massive")]
+    Massive,
     /// Financial Modeling Prep (requires `fmp` feature).
     #[cfg(feature = "fmp")]
     Fmp,
     /// Alpha Vantage (requires `alphavantage` feature).
     #[cfg(feature = "alphavantage")]
     AlphaVantage,
-    /// CoinGecko cryptocurrency data (requires `crypto` feature).
-    #[cfg(feature = "crypto")]
+    /// CoinGecko cryptocurrency data (requires `coingecko` feature).
+    #[cfg(feature = "coingecko")]
     CoinGecko,
     /// FRED economic data (requires `fred` feature).
     #[cfg(feature = "fred")]
@@ -51,8 +51,8 @@ pub enum Provider {
     /// FINRA daily short-sale volume (requires `finra` feature, keyless).
     #[cfg(feature = "finra")]
     Finra,
-    /// DefiLlama DeFi TVL data (requires `defi` feature, keyless).
-    #[cfg(feature = "defi")]
+    /// DefiLlama DeFi TVL data (requires `defillama` feature, keyless).
+    #[cfg(feature = "defillama")]
     DefiLlama,
     /// GDELT DOC 2.0 global news search (requires `gdelt` feature, keyless).
     #[cfg(feature = "gdelt")]
@@ -101,13 +101,13 @@ impl Provider {
     pub fn from_id_str(s: &str) -> Option<Self> {
         match s {
             "yahoo" => Some(Self::Yahoo),
-            #[cfg(feature = "polygon")]
-            "polygon" => Some(Self::Polygon),
+            #[cfg(feature = "massive")]
+            "massive" | "polygon" => Some(Self::Massive),
             #[cfg(feature = "fmp")]
             "fmp" => Some(Self::Fmp),
             #[cfg(feature = "alphavantage")]
             "alphavantage" => Some(Self::AlphaVantage),
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             "coingecko" => Some(Self::CoinGecko),
             #[cfg(feature = "fred")]
             "fred" => Some(Self::Fred),
@@ -125,7 +125,7 @@ impl Provider {
             "kraken" => Some(Self::Kraken),
             #[cfg(feature = "finra")]
             "finra" => Some(Self::Finra),
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             "defillama" => Some(Self::DefiLlama),
             #[cfg(feature = "gdelt")]
             "gdelt" => Some(Self::Gdelt),
@@ -148,6 +148,13 @@ impl Provider {
     ///
     /// Interning is process-wide and append-only, so the same id always maps
     /// to the same value and `Provider::custom("x") == Provider::custom("x")`.
+    ///
+    /// This accepts any id. A built-in id or alias (see
+    /// [`is_built_in_id`](Self::is_built_in_id)) is rejected later, when an
+    /// adapter carrying it is registered: `ProvidersBuilder::build` returns an
+    /// error whether or not that provider's feature is enabled. Such an id also
+    /// never reads back as [`Provider::Custom`] through
+    /// [`from_id_str`](Self::from_id_str).
     pub fn custom(id: &'static str) -> Self {
         Self::Custom(intern(id))
     }
@@ -156,13 +163,13 @@ impl Provider {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Yahoo => "yahoo",
-            #[cfg(feature = "polygon")]
-            Self::Polygon => "polygon",
+            #[cfg(feature = "massive")]
+            Self::Massive => "massive",
             #[cfg(feature = "fmp")]
             Self::Fmp => "fmp",
             #[cfg(feature = "alphavantage")]
             Self::AlphaVantage => "alphavantage",
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             Self::CoinGecko => "coingecko",
             #[cfg(feature = "fred")]
             Self::Fred => "fred",
@@ -180,7 +187,7 @@ impl Provider {
             Self::Kraken => "kraken",
             #[cfg(feature = "finra")]
             Self::Finra => "finra",
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             Self::DefiLlama => "defillama",
             #[cfg(feature = "gdelt")]
             Self::Gdelt => "gdelt",
@@ -201,13 +208,13 @@ impl Provider {
 
     pub(crate) const BUILT_IN: &'static [Self] = &[
         Self::Yahoo,
-        #[cfg(feature = "polygon")]
-        Self::Polygon,
+        #[cfg(feature = "massive")]
+        Self::Massive,
         #[cfg(feature = "fmp")]
         Self::Fmp,
         #[cfg(feature = "alphavantage")]
         Self::AlphaVantage,
-        #[cfg(feature = "crypto")]
+        #[cfg(feature = "coingecko")]
         Self::CoinGecko,
         #[cfg(feature = "fred")]
         Self::Fred,
@@ -225,7 +232,7 @@ impl Provider {
         Self::Kraken,
         #[cfg(feature = "finra")]
         Self::Finra,
-        #[cfg(feature = "defi")]
+        #[cfg(feature = "defillama")]
         Self::DefiLlama,
         #[cfg(feature = "gdelt")]
         Self::Gdelt,
@@ -241,6 +248,12 @@ impl Provider {
         Self::LocalMarketCalendar,
         Self::LocalExchange,
     ];
+
+    /// Whether `id` names a built-in provider or one of its aliases, whether or
+    /// not that provider's feature is compiled into this build.
+    pub fn is_built_in_id(id: &str) -> bool {
+        BUILT_IN_IDS.contains(&id) || BUILT_IN_ALIASES.contains(&id)
+    }
 
     /// Every built-in provider variant compiled into this build, whether or
     /// not it is configured.
@@ -272,8 +285,8 @@ impl Provider {
                     | Capability::FUTURES
                     | Capability::COMMODITIES
             }
-            #[cfg(feature = "polygon")]
-            Self::Polygon => {
+            #[cfg(feature = "massive")]
+            Self::Massive => {
                 Capability::QUOTE
                     | Capability::CHART
                     | Capability::FUNDAMENTALS
@@ -319,7 +332,7 @@ impl Provider {
                     | Capability::COMMODITIES
                     | Capability::FILINGS
             }
-            #[cfg(feature = "crypto")]
+            #[cfg(feature = "coingecko")]
             Self::CoinGecko => Capability::CHART | Capability::DISCOVERY | Capability::CRYPTO,
             #[cfg(feature = "fred")]
             Self::Fred => Capability::ECONOMIC | Capability::CALENDAR,
@@ -337,7 +350,7 @@ impl Provider {
             Self::Kraken => Capability::CHART | Capability::CRYPTO,
             #[cfg(feature = "finra")]
             Self::Finra => Capability::FUNDAMENTALS,
-            #[cfg(feature = "defi")]
+            #[cfg(feature = "defillama")]
             Self::DefiLlama => Capability::CRYPTO,
             #[cfg(feature = "gdelt")]
             Self::Gdelt => Capability::CORPORATE | Capability::CRYPTO | Capability::FOREX,
@@ -406,6 +419,9 @@ fn intern(id: &'static str) -> CustomId {
 }
 
 fn lookup(id: &str) -> Option<CustomId> {
+    if Provider::is_built_in_id(id) {
+        return None;
+    }
     registry()
         .read()
         .ok()?
@@ -448,35 +464,50 @@ impl std::fmt::Display for Provider {
     }
 }
 
+impl std::str::FromStr for Provider {
+    type Err = crate::ParseEnumError;
+
+    /// Accepts the ids [`from_id_str`](Self::from_id_str) accepts.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::from_id_str(s).ok_or_else(|| crate::ParseEnumError::new("Provider", s))
+    }
+}
+
+/// Every built-in id, including those of providers not compiled in.
+const BUILT_IN_IDS: &[&str] = &[
+    "yahoo",
+    "massive",
+    "fmp",
+    "alphavantage",
+    "coingecko",
+    "fred",
+    "worldbank",
+    "fiscaldata",
+    "bls",
+    "frankfurter",
+    "binance",
+    "kraken",
+    "finra",
+    "defillama",
+    "gdelt",
+    "cftc",
+    "nasdaq",
+    "wikipedia",
+    "congresstrades",
+    "edgar",
+    "local_market_calendar",
+    "local_exchange",
+];
+
+/// Ids [`Provider::from_id_str`] accepts for a built-in under another name.
+const BUILT_IN_ALIASES: &[&str] = &["polygon"];
+
 /// Every built-in id, including those of providers not compiled in, so frame schemas do not
 /// depend on features. The set is open: a custom provider keeps its own id as a category.
 impl crate::FrameEnum for Provider {
     const OPEN: bool = true;
 
-    const VARIANTS: &'static [&'static str] = &[
-        "yahoo",
-        "polygon",
-        "fmp",
-        "alphavantage",
-        "coingecko",
-        "fred",
-        "worldbank",
-        "fiscaldata",
-        "bls",
-        "frankfurter",
-        "binance",
-        "kraken",
-        "finra",
-        "defillama",
-        "gdelt",
-        "cftc",
-        "nasdaq",
-        "wikipedia",
-        "congresstrades",
-        "edgar",
-        "local_market_calendar",
-        "local_exchange",
-    ];
+    const VARIANTS: &'static [&'static str] = BUILT_IN_IDS;
 
     fn frame_value(&self) -> &'static str {
         self.as_str()
@@ -496,8 +527,121 @@ mod tests {
     }
 
     #[test]
+    fn from_str_matches_from_id_str_and_rejects_unknown_ids() {
+        assert_eq!("yahoo".parse::<Provider>().unwrap(), Provider::Yahoo);
+        let err = "no-such-provider".parse::<Provider>().unwrap_err();
+        assert_eq!(err.kind, "Provider");
+    }
+
+    #[test]
+    fn a_custom_built_in_id_never_reads_back_as_custom() {
+        for &id in BUILT_IN_IDS.iter().chain(BUILT_IN_ALIASES) {
+            Provider::custom(id);
+            assert!(Provider::is_built_in_id(id));
+            assert_eq!(lookup(id), None, "{id}");
+            assert!(!matches!(
+                Provider::from_id_str(id),
+                Some(Provider::Custom(_))
+            ));
+        }
+    }
+
+    #[cfg(not(feature = "fmp"))]
+    #[test]
+    fn a_built_in_id_without_its_feature_does_not_parse() {
+        Provider::custom("fmp");
+        assert_eq!(Provider::from_id_str("fmp"), None);
+    }
+
+    #[test]
     fn custom_providers_fall_outside_the_frame_variants() {
         let custom = Provider::custom("acme");
         assert!(!Provider::VARIANTS.contains(&custom.frame_value()));
+    }
+
+    /// Companion to `tests/it/provider_wire_format.rs`, which can only name the
+    /// variants it hard-codes. The match has no wildcard, so a new variant fails
+    /// to compile until it is pinned here.
+    fn id_for(provider: Provider) -> &'static str {
+        match provider {
+            Provider::Yahoo => "yahoo",
+            #[cfg(feature = "massive")]
+            Provider::Massive => "massive",
+            #[cfg(feature = "fmp")]
+            Provider::Fmp => "fmp",
+            #[cfg(feature = "alphavantage")]
+            Provider::AlphaVantage => "alphavantage",
+            #[cfg(feature = "coingecko")]
+            Provider::CoinGecko => "coingecko",
+            #[cfg(feature = "fred")]
+            Provider::Fred => "fred",
+            #[cfg(feature = "worldbank")]
+            Provider::WorldBank => "worldbank",
+            #[cfg(feature = "fiscaldata")]
+            Provider::FiscalData => "fiscaldata",
+            #[cfg(feature = "bls")]
+            Provider::Bls => "bls",
+            #[cfg(feature = "frankfurter")]
+            Provider::Frankfurter => "frankfurter",
+            #[cfg(feature = "binance")]
+            Provider::Binance => "binance",
+            #[cfg(feature = "kraken")]
+            Provider::Kraken => "kraken",
+            #[cfg(feature = "finra")]
+            Provider::Finra => "finra",
+            #[cfg(feature = "defillama")]
+            Provider::DefiLlama => "defillama",
+            #[cfg(feature = "gdelt")]
+            Provider::Gdelt => "gdelt",
+            #[cfg(feature = "cftc")]
+            Provider::Cftc => "cftc",
+            #[cfg(feature = "nasdaq")]
+            Provider::Nasdaq => "nasdaq",
+            #[cfg(feature = "wikipedia")]
+            Provider::Wikipedia => "wikipedia",
+            #[cfg(any(feature = "housetrades", feature = "senatetrades"))]
+            Provider::CongressTrades => "congresstrades",
+            Provider::Edgar => "edgar",
+            Provider::LocalMarketCalendar => "local_market_calendar",
+            Provider::LocalExchange => "local_exchange",
+            Provider::Custom(id) => id.as_str(),
+        }
+    }
+
+    /// `id_for` panics on a variant missing from the pin, but only for variants
+    /// `all()` lists; this catches one missing from that hand-maintained list.
+    #[test]
+    fn every_variant_has_its_serialized_form_pinned() {
+        const EXPECTED: usize = 4
+            + cfg!(feature = "massive") as usize
+            + cfg!(feature = "fmp") as usize
+            + cfg!(feature = "alphavantage") as usize
+            + cfg!(feature = "coingecko") as usize
+            + cfg!(feature = "fred") as usize
+            + cfg!(feature = "worldbank") as usize
+            + cfg!(feature = "fiscaldata") as usize
+            + cfg!(feature = "bls") as usize
+            + cfg!(feature = "frankfurter") as usize
+            + cfg!(feature = "binance") as usize
+            + cfg!(feature = "kraken") as usize
+            + cfg!(feature = "finra") as usize
+            + cfg!(feature = "defillama") as usize
+            + cfg!(feature = "gdelt") as usize
+            + cfg!(feature = "cftc") as usize
+            + cfg!(feature = "nasdaq") as usize
+            + cfg!(feature = "wikipedia") as usize
+            + cfg!(any(feature = "housetrades", feature = "senatetrades")) as usize;
+
+        let all = Provider::all();
+        assert_eq!(all.len(), EXPECTED, "Provider::all() is missing a variant");
+        for provider in all {
+            let id = id_for(provider);
+            assert_eq!(
+                serde_json::to_string(&provider).unwrap(),
+                format!("\"{id}\"")
+            );
+            assert_eq!(provider.as_str(), id);
+            assert_eq!(Provider::from_id_str(id), Some(provider));
+        }
     }
 }

@@ -1,7 +1,7 @@
 //! Forex (foreign exchange) market data models.
 //!
 //! Canonical public types for currency pair quotes and exchange rates,
-//! shared across Polygon, FMP, and Alpha Vantage providers.
+//! shared across Massive, FMP, and Alpha Vantage providers.
 
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 /// Obtain via `Providers::forex` then
 /// `.quote()`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

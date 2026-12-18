@@ -2,12 +2,14 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result, rsi::rsi_raw, sma::sma_raw, stochastic::StochasticResult};
+use super::{
+    IndicatorError, Result, ensure_period, rsi::rsi_raw, sma::sma_raw, stochastic::StochasticResult,
+};
 
 /// Calculate Stochastic RSI.
 ///
 /// Applies the Stochastic formula to RSI values, then optionally smooths the
-/// result into %K and %D lines — matching the TradingView "Stoch RSI" indicator.
+/// result into %K and %D lines, matching the TradingView "Stoch RSI" indicator.
 ///
 /// Steps:
 /// 1. Compute RSI with `rsi_period`.
@@ -38,12 +40,11 @@ pub fn stochastic_rsi(
     k_period: usize,
     d_period: usize,
 ) -> Result<StochasticResult> {
-    if rsi_period == 0 || stoch_period == 0 || k_period == 0 || d_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
-    let min_len = rsi_period + stoch_period;
+    ensure_period("rsi_period", rsi_period)?;
+    ensure_period("stoch_period", stoch_period)?;
+    ensure_period("k_period", k_period)?;
+    ensure_period("d_period", d_period)?;
+    let min_len = rsi_period + stoch_period + k_period - 1;
     if data.len() < min_len {
         return Err(IndicatorError::InsufficientData {
             need: min_len,
@@ -76,15 +77,13 @@ pub(crate) fn stochastic_rsi_from_rsi_dense(
     k_period: usize,
     d_period: usize,
 ) -> Result<StochasticResult> {
-    if stoch_period == 0 || k_period == 0 || d_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("stoch_period", stoch_period)?;
+    ensure_period("k_period", k_period)?;
+    ensure_period("d_period", d_period)?;
     let rsi_len = rsi_dense.len();
-    if rsi_len < stoch_period {
+    if rsi_len < stoch_period + k_period - 1 {
         return Err(IndicatorError::InsufficientData {
-            need: rsi_period + stoch_period,
+            need: rsi_period + stoch_period + k_period - 1,
             got: len,
         });
     }
@@ -198,6 +197,15 @@ mod tests {
         let d_last = result.d.iter().filter_map(|v| *v).next_back();
         assert!(k_last.is_some());
         assert!(d_last.is_some());
+    }
+
+    #[test]
+    fn series_too_short_for_smoothed_k_is_insufficient_data() {
+        let prices: Vec<f64> = (1..=7).map(|i| i as f64).collect();
+        assert!(matches!(
+            stochastic_rsi(&prices, 3, 3, 3, 3),
+            Err(IndicatorError::InsufficientData { need: 8, got: 7 })
+        ));
     }
 
     #[test]

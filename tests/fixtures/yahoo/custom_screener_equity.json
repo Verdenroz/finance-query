@@ -1,0 +1,1894 @@
+{
+ "finance": {
+  "result": [
+   {
+    "start": 0,
+    "count": 5,
+    "total": 19999,
+    "records": [
+     {
+      "ebitdaInterestExpenseLtm": {
+       "raw": 37.549199,
+       "fmt": "37.55"
+      },
+      "eodPrice": {
+       "raw": 352.27,
+       "fmt": "352.27"
+      },
+      "peRatioLtm": {
+       "raw": 39.228285,
+       "fmt": "39.23"
+      },
+      "fulldayChangePercent": {
+       "raw": -3.07718,
+       "fmt": "-3.08%"
+      },
+      "totalRevenue1YrGrowthPercentLtm": {
+       "raw": 15.0597,
+       "fmt": "15.06%"
+      },
+      "shortInterest": {
+       "raw": 164838306.0,
+       "fmt": "164.838M",
+       "longFmt": "164,838,306"
+      },
+      "companyName": "Apple Inc.",
+      "returnOnAssetsPercentLtm": {
+       "raw": 25.8682,
+       "fmt": "25.87%"
+      },
+      "lastClosePriceEarningsRatioLtm": {
+       "raw": 39.228285,
+       "fmt": "39.23"
+      },
+      "ebitda1YrGrowthPercentLtm": {
+       "raw": 18.4721,
+       "fmt": "18.47%"
+      },
+      "socialScore": {
+       "raw": 7.37,
+       "fmt": "7.37"
+      },
+      "capitalExpenditureLtm": {
+       "raw": -9041000000.0,
+       "fmt": "-9.041B",
+       "longFmt": "-9,041,000,000"
+      },
+      "totalCashAndShortTermInvestmentsLtm": {
+       "raw": 56722000000.0,
+       "fmt": "56.722B",
+       "longFmt": "56,722,000,000"
+      },
+      "epsGrowthPercentLtm": {
+       "raw": 20.3753,
+       "fmt": "20.38%"
+      },
+      "totalDebtEbitdaLtm": {
+       "raw": 0.493914,
+       "fmt": "0.49"
+      },
+      "dilutedEpsContinuingOperationsLtm": {
+       "raw": 8.98,
+       "fmt": "8.98"
+      },
+      "eodVolume": {
+       "raw": 31622700,
+       "fmt": "31.623M",
+       "longFmt": "31,622,700"
+      },
+      "totalDebtLtm": {
+       "raw": 94479000000.0,
+       "fmt": "94.479B",
+       "longFmt": "94,479,000,000"
+      },
+      "highestControversy": 3,
+      "revenueGrowthPercentYoYQuarterly": {
+       "raw": 11.7219,
+       "fmt": "11.72%"
+      },
+      "altmanZScoreLtm": {
+       "raw": 11.078573,
+       "fmt": "11.08"
+      },
+      "netDebtEbitdaLtm": {
+       "raw": -0.22195,
+       "fmt": "-0.22"
+      },
+      "totalCommonEquityLtm": {
+       "raw": 112093000000.0,
+       "fmt": "112.093B",
+       "longFmt": "112,093,000,000"
+      },
+      "lastCloseTevEbitdaLtm": {
+       "raw": 26.540341,
+       "fmt": "26.54"
+      },
+      "returnOnEquityPercentLtm": {
+       "raw": 142.2567,
+       "fmt": "142.26%"
+      },
+      "sector": "Technology",
+      "unleveredFreeCashFlowLtm": {
+       "raw": 105658375000.0,
+       "fmt": "105.658B",
+       "longFmt": "105,658,375,000"
+      },
+      "leveredFreeCashFlowLtm": {
+       "raw": 105658375000.0,
+       "fmt": "105.658B",
+       "longFmt": "105,658,375,000"
+      },
+      "marketCap": {
+       "raw": 4961722793823.12,
+       "fmt": "4.962T",
+       "longFmt": "4,961,722,793,823"
+      },
+      "forwardDividendPerShare": {
+       "raw": 1.08,
+       "fmt": "1.08"
+      },
+      "netIncomeIsLtm": {
+       "raw": 132175000000.0,
+       "fmt": "132.175B",
+       "longFmt": "132,175,000,000"
+      },
+      "ebitInterestExpenseLtm": {
+       "raw": 30.66209,
+       "fmt": "30.66"
+      },
+      "forwardDividendYieldPercent": {
+       "raw": 0.31,
+       "fmt": "0.31%"
+      },
+      "totalAssetsLtm": {
+       "raw": 404548000000.0,
+       "fmt": "404.548B",
+       "longFmt": "404,548,000,000"
+      },
+      "operatingCashFlowToCurrentLiabilitiesLtm": {
+       "raw": 0.853938,
+       "fmt": "0.85"
+      },
+      "percentOfSharesOutHeldByInsider": {
+       "raw": 1.6856841594744685,
+       "fmt": "1.69%"
+      },
+      "fiftyTwoWeekChangePercent": {
+       "raw": 26.702154,
+       "fmt": "26.70%"
+      },
+      "logoUrl": "https://s.yimg.com/lb/brands/150x150_apple.png",
+      "pegRatio5Yr": {
+       "raw": 2.140000104904175,
+       "fmt": "2.14"
+      },
+      "bookValueShareLtm": {
+       "raw": 7.713391,
+       "fmt": "7.71"
+      },
+      "regularMarketVolume": {
+       "raw": 27448835,
+       "fmt": "27.449M",
+       "longFmt": "27,448,835"
+      },
+      "ebitLtm": {
+       "raw": 158063000000.0,
+       "fmt": "158.063B",
+       "longFmt": "158,063,000,000"
+      },
+      "currentRatioLtm": {
+       "raw": 1.023199,
+       "fmt": "1.02"
+      },
+      "netIncome1YrGrowthPercentLtm": {
+       "raw": 18.0028,
+       "fmt": "18.00%"
+      },
+      "cashFromOperationsLtm": {
+       "raw": 145097000000.0,
+       "fmt": "145.097B",
+       "longFmt": "145,097,000,000"
+      },
+      "totalCommonSharesOutstandingLtm": {
+       "raw": 14532259000.0,
+       "fmt": "14.532B",
+       "longFmt": "14,532,259,000"
+      },
+      "totalEquityLtm": {
+       "raw": 112093000000.0,
+       "fmt": "112.093B",
+       "longFmt": "112,093,000,000"
+      },
+      "lastClosePriceTangibleBookValueLtm": {
+       "raw": 55.756462,
+       "fmt": "55.76"
+      },
+      "netEpsDilutedLtm": {
+       "raw": 8.98,
+       "fmt": "8.98"
+      },
+      "totalRevenueLtm": {
+       "raw": 478834000000.0,
+       "fmt": "478.834B",
+       "longFmt": "478,834,000,000"
+      },
+      "totalCurrentLiabilitiesLtm": {
+       "raw": 169915000000.0,
+       "fmt": "169.915B",
+       "longFmt": "169,915,000,000"
+      },
+      "exchange": "NMS",
+      "shortPercentageOfSharesOutstanding": {
+       "raw": 1.13,
+       "fmt": "1.13%"
+      },
+      "region": "us",
+      "shortInterestPercentageChange": {
+       "raw": 14.89,
+       "fmt": "14.89%"
+      },
+      "basicEpsContinuingOperationsLtm": {
+       "raw": 9.01484,
+       "fmt": "9.01"
+      },
+      "netEpsBasicLtm": {
+       "raw": 9.01484,
+       "fmt": "9.01"
+      },
+      "netIncomeMarginPercentLtm": {
+       "raw": 27.6035,
+       "fmt": "27.60%"
+      },
+      "returnOnTotalCapitalLtm": {
+       "raw": 50.3152,
+       "fmt": "50.32"
+      },
+      "cashFromOperations1YrGrowthPercentLtm": {
+       "raw": 30.1528,
+       "fmt": "30.15%"
+      },
+      "grossProfitLtm": {
+       "raw": 233602000000.0,
+       "fmt": "233.602B",
+       "longFmt": "233,602,000,000"
+      },
+      "daysToCoverShort": {
+       "raw": 3.23,
+       "fmt": "3.23"
+      },
+      "industry": "Consumer Electronics",
+      "fulldayChange": {
+       "raw": -10.84,
+       "fmt": "-10.84"
+      },
+      "percentOfSharesOutHeldByInstitutions": {
+       "raw": 66.5190534704286,
+       "fmt": "66.52%"
+      },
+      "longTermDebtEquityPercentLtm": {
+       "raw": 71.6565,
+       "fmt": "71.66%"
+      },
+      "regularMarketChangePercent": {
+       "raw": -3.07718,
+       "fmt": "-3.08%"
+      },
+      "lastCloseTevTotalRevenueLtm": {
+       "raw": 10.602412,
+       "fmt": "10.60"
+      },
+      "lastCloseMarketCapLtm": {
+       "raw": 5119251753140.0,
+       "fmt": "5.119T",
+       "longFmt": "5,119,251,753,140"
+      },
+      "priceSalesRatioLtm": {
+       "raw": 10.691078,
+       "fmt": "10.69"
+      },
+      "shortPercentageOfFloat": {
+       "raw": 1.14,
+       "fmt": "1.14%"
+      },
+      "consecutiveYearsOfDividendGrowthCount": 13,
+      "totalSharesOutstanding": {
+       "raw": 14532182000.0,
+       "fmt": "14.532B",
+       "longFmt": "14,532,182,000"
+      },
+      "beta": {
+       "raw": 1.071065,
+       "fmt": "1.07"
+      },
+      "esgScore": {
+       "raw": 14.19,
+       "fmt": "14.19"
+      },
+      "priceBookRatioQuarterly": {
+       "raw": 45.669926,
+       "fmt": "45.67"
+      },
+      "ebitdaLtm": {
+       "raw": 171486000000.0,
+       "fmt": "171.486B",
+       "longFmt": "171,486,000,000"
+      },
+      "ticker": "AAPL",
+      "totalDebtEquityPercentLtm": {
+       "raw": 84.2862,
+       "fmt": "84.29%"
+      },
+      "grossProfitMarginPercentLtm": {
+       "raw": 48.7855,
+       "fmt": "48.79%"
+      },
+      "avgDailyVol3m": {
+       "raw": 42612312.6984127,
+       "fmt": "42.612M",
+       "longFmt": "42,612,312"
+      },
+      "regularMarketChange": {
+       "raw": -10.84,
+       "fmt": "-10.84"
+      },
+      "operatingIncomeLtm": {
+       "raw": 158063000000.0,
+       "fmt": "158.063B",
+       "longFmt": "158,063,000,000"
+      },
+      "lastClose52WeekLowLtm": {
+       "raw": 243.42,
+       "fmt": "243.42"
+      },
+      "lastClose52WeekHighLtm": {
+       "raw": 360.83,
+       "fmt": "360.83"
+      },
+      "fulldayPrice": {
+       "raw": 341.43,
+       "fmt": "341.43"
+      },
+      "ebitdaMarginPercentLtm": {
+       "raw": 35.8132,
+       "fmt": "35.81%"
+      },
+      "regularMarketPrice": {
+       "raw": 341.43,
+       "fmt": "341.43"
+      },
+      "dilutedEps1YrGrowthPercentLtm": {
+       "raw": 20.3753,
+       "fmt": "20.38%"
+      },
+      "lastCloseTevEbitLtm": {
+       "raw": 32.118811,
+       "fmt": "32.12"
+      },
+      "governanceScore": {
+       "raw": 4.42,
+       "fmt": "4.42"
+      },
+      "totalCurrentAssetsLtm": {
+       "raw": 173857000000.0,
+       "fmt": "173.857B",
+       "longFmt": "173,857,000,000"
+      },
+      "environmentalScore": {
+       "raw": 2.4,
+       "fmt": "2.40"
+      },
+      "quickRatioLtm": {
+       "raw": 0.826501,
+       "fmt": "0.83"
+      },
+      "peerGroup": "Technology Hardware",
+      "leveredFreeCashFlow1YrGrowthPercentLtm": {
+       "raw": 33.9783,
+       "fmt": "33.98%"
+      }
+     },
+     {
+      "ebitdaInterestExpenseLtm": {
+       "raw": 62.162873,
+       "fmt": "62.16"
+      },
+      "eodPrice": {
+       "raw": 282.54,
+       "fmt": "282.54"
+      },
+      "peRatioLtm": {
+       "raw": 14.774342,
+       "fmt": "14.77"
+      },
+      "fulldayChangePercent": {
+       "raw": -3.737523,
+       "fmt": "-3.74%"
+      },
+      "totalRevenue1YrGrowthPercentLtm": {
+       "raw": 22.212,
+       "fmt": "22.21%"
+      },
+      "shortInterest": {
+       "raw": 87515524.0,
+       "fmt": "87.516M",
+       "longFmt": "87,515,524"
+      },
+      "companyName": "Alphabet Inc.",
+      "returnOnAssetsPercentLtm": {
+       "raw": 12.7433,
+       "fmt": "12.74%"
+      },
+      "lastClosePriceEarningsRatioLtm": {
+       "raw": 14.774342,
+       "fmt": "14.77"
+      },
+      "ebitda1YrGrowthPercentLtm": {
+       "raw": 29.0519,
+       "fmt": "29.05%"
+      },
+      "socialScore": {
+       "raw": 12.15,
+       "fmt": "12.15"
+      },
+      "capitalExpenditureLtm": {
+       "raw": -159804000000.0,
+       "fmt": "-159.804B",
+       "longFmt": "-159,804,000,000"
+      },
+      "totalCashAndShortTermInvestmentsLtm": {
+       "raw": 265098000000.0,
+       "fmt": "265.098B",
+       "longFmt": "265,098,000,000"
+      },
+      "epsGrowthPercentLtm": {
+       "raw": 88.7899,
+       "fmt": "88.79%"
+      },
+      "totalDebtEbitdaLtm": {
+       "raw": 0.786196,
+       "fmt": "0.79"
+      },
+      "dilutedEpsContinuingOperationsLtm": {
+       "raw": 19.123694,
+       "fmt": "19.12"
+      },
+      "eodVolume": {
+       "raw": 31213700,
+       "fmt": "31.214M",
+       "longFmt": "31,213,700"
+      },
+      "totalDebtLtm": {
+       "raw": 150331000000.0,
+       "fmt": "150.331B",
+       "longFmt": "150,331,000,000"
+      },
+      "highestControversy": 4,
+      "revenueGrowthPercentYoYQuarterly": {
+       "raw": 24.6526,
+       "fmt": "24.65%"
+      },
+      "altmanZScoreLtm": {
+       "raw": 9.283469,
+       "fmt": "9.28"
+      },
+      "netDebtEbitdaLtm": {
+       "raw": -0.600205,
+       "fmt": "-0.60"
+      },
+      "totalCommonEquityLtm": {
+       "raw": 659526000000.0,
+       "fmt": "659.526B",
+       "longFmt": "659,526,000,000"
+      },
+      "lastCloseTevEbitdaLtm": {
+       "raw": 17.56339,
+       "fmt": "17.56"
+      },
+      "returnOnEquityPercentLtm": {
+       "raw": 44.286,
+       "fmt": "44.29%"
+      },
+      "sector": "Communication Services",
+      "unleveredFreeCashFlowLtm": {
+       "raw": 760000000.0,
+       "fmt": "760M",
+       "longFmt": "760,000,000"
+      },
+      "leveredFreeCashFlowLtm": {
+       "raw": -1162500000.0,
+       "fmt": "-1.163B",
+       "longFmt": "-1,162,500,000"
+      },
+      "marketCap": {
+       "raw": 3343722255065.918,
+       "fmt": "3.344T",
+       "longFmt": "3,343,722,255,065"
+      },
+      "forwardDividendPerShare": {
+       "raw": 0.88,
+       "fmt": "0.88"
+      },
+      "netIncomeIsLtm": {
+       "raw": 235694000000.0,
+       "fmt": "235.694B",
+       "longFmt": "235,694,000,000"
+      },
+      "ebitInterestExpenseLtm": {
+       "raw": 51.032509,
+       "fmt": "51.03"
+      },
+      "forwardDividendYieldPercent": {
+       "raw": 0.31,
+       "fmt": "0.31%"
+      },
+      "totalAssetsLtm": {
+       "raw": 1003312000000.0,
+       "fmt": "1.003T",
+       "longFmt": "1,003,312,000,000"
+      },
+      "operatingCashFlowToCurrentLiabilitiesLtm": {
+       "raw": 1.334941,
+       "fmt": "1.33"
+      },
+      "percentOfSharesOutHeldByInsider": {
+       "raw": 1.6498748980978262,
+       "fmt": "1.65%"
+      },
+      "fiftyTwoWeekChangePercent": {
+       "raw": -9.566945,
+       "fmt": "-9.57%"
+      },
+      "pegRatio5Yr": {
+       "raw": 1.0299999713897705,
+       "fmt": "1.03"
+      },
+      "bookValueShareLtm": {
+       "raw": 53.646168,
+       "fmt": "53.65"
+      },
+      "regularMarketVolume": {
+       "raw": 32385511,
+       "fmt": "32.386M",
+       "longFmt": "32,385,511"
+      },
+      "ebitLtm": {
+       "raw": 156976000000.0,
+       "fmt": "156.976B",
+       "longFmt": "156,976,000,000"
+      },
+      "currentRatioLtm": {
+       "raw": 2.785592,
+       "fmt": "2.79"
+      },
+      "netIncome1YrGrowthPercentLtm": {
+       "raw": 89.6918,
+       "fmt": "89.69%"
+      },
+      "cashFromOperationsLtm": {
+       "raw": 179551000000.0,
+       "fmt": "179.551B",
+       "longFmt": "179,551,000,000"
+      },
+      "totalCommonSharesOutstandingLtm": {
+       "raw": 12294000000.0,
+       "fmt": "12.294B",
+       "longFmt": "12,294,000,000"
+      },
+      "totalEquityLtm": {
+       "raw": 677549000000.0,
+       "fmt": "677.549B",
+       "longFmt": "677,549,000,000"
+      },
+      "lastClosePriceTangibleBookValueLtm": {
+       "raw": 5.861616,
+       "fmt": "5.86"
+      },
+      "netEpsDilutedLtm": {
+       "raw": 19.123694,
+       "fmt": "19.12"
+      },
+      "totalRevenueLtm": {
+       "raw": 471098000000.0,
+       "fmt": "471.098B",
+       "longFmt": "471,098,000,000"
+      },
+      "totalCurrentLiabilitiesLtm": {
+       "raw": 134501000000.0,
+       "fmt": "134.501B",
+       "longFmt": "134,501,000,000"
+      },
+      "exchange": "NMS",
+      "shortPercentageOfSharesOutstanding": {
+       "raw": 0.71,
+       "fmt": "0.71%"
+      },
+      "region": "us",
+      "shortInterestPercentageChange": {
+       "raw": 11.27,
+       "fmt": "11.27%"
+      },
+      "basicEpsContinuingOperationsLtm": {
+       "raw": 19.374652,
+       "fmt": "19.37"
+      },
+      "netEpsBasicLtm": {
+       "raw": 19.374652,
+       "fmt": "19.37"
+      },
+      "netIncomeMarginPercentLtm": {
+       "raw": 50.0307,
+       "fmt": "50.03%"
+      },
+      "returnOnTotalCapitalLtm": {
+       "raw": 15.5861,
+       "fmt": "15.59"
+      },
+      "cashFromOperations1YrGrowthPercentLtm": {
+       "raw": 18.5749,
+       "fmt": "18.57%"
+      },
+      "grossProfitLtm": {
+       "raw": 286698000000.0,
+       "fmt": "286.698B",
+       "longFmt": "286,698,000,000"
+      },
+      "daysToCoverShort": {
+       "raw": 2.13,
+       "fmt": "2.13"
+      },
+      "industry": "Internet Content & Information",
+      "fulldayChange": {
+       "raw": -10.559998,
+       "fmt": "-10.56"
+      },
+      "percentOfSharesOutHeldByInstitutions": {
+       "raw": 80.86062109375,
+       "fmt": "80.86%"
+      },
+      "longTermDebtEquityPercentLtm": {
+       "raw": 21.337,
+       "fmt": "21.34%"
+      },
+      "regularMarketChangePercent": {
+       "raw": -3.737523,
+       "fmt": "-3.74%"
+      },
+      "lastCloseTevTotalRevenueLtm": {
+       "raw": 7.121163,
+       "fmt": "7.12"
+      },
+      "lastCloseMarketCapLtm": {
+       "raw": 3451509710000.0,
+       "fmt": "3.452T",
+       "longFmt": "3,451,509,710,000"
+      },
+      "priceSalesRatioLtm": {
+       "raw": 7.326521,
+       "fmt": "7.33"
+      },
+      "shortPercentageOfFloat": {
+       "raw": 1.49,
+       "fmt": "1.49%"
+      },
+      "consecutiveYearsOfDividendGrowthCount": 1,
+      "totalSharesOutstanding": {
+       "raw": 12294000000.0,
+       "fmt": "12.294B",
+       "longFmt": "12,294,000,000"
+      },
+      "beta": {
+       "raw": 1.196954,
+       "fmt": "1.20"
+      },
+      "esgScore": {
+       "raw": 20.1,
+       "fmt": "20.10"
+      },
+      "priceBookRatioQuarterly": {
+       "raw": 5.266732,
+       "fmt": "5.27"
+      },
+      "ebitdaLtm": {
+       "raw": 185516000000.0,
+       "fmt": "185.516B",
+       "longFmt": "185,516,000,000"
+      },
+      "ticker": "GOOGL",
+      "totalDebtEquityPercentLtm": {
+       "raw": 22.1874,
+       "fmt": "22.19%"
+      },
+      "grossProfitMarginPercentLtm": {
+       "raw": 60.8574,
+       "fmt": "60.86%"
+      },
+      "avgDailyVol3m": {
+       "raw": 33743734.92063492,
+       "fmt": "33.744M",
+       "longFmt": "33,743,734"
+      },
+      "regularMarketChange": {
+       "raw": -10.559998,
+       "fmt": "-10.56"
+      },
+      "operatingIncomeLtm": {
+       "raw": 156976000000.0,
+       "fmt": "156.976B",
+       "longFmt": "156,976,000,000"
+      },
+      "lastClose52WeekLowLtm": {
+       "raw": 262.73,
+       "fmt": "262.73"
+      },
+      "lastClose52WeekHighLtm": {
+       "raw": 408.61,
+       "fmt": "408.61"
+      },
+      "fulldayPrice": {
+       "raw": 271.98,
+       "fmt": "271.98"
+      },
+      "ebitdaMarginPercentLtm": {
+       "raw": 39.3794,
+       "fmt": "39.38%"
+      },
+      "regularMarketPrice": {
+       "raw": 271.98,
+       "fmt": "271.98"
+      },
+      "dilutedEps1YrGrowthPercentLtm": {
+       "raw": 88.7899,
+       "fmt": "88.79%"
+      },
+      "lastCloseTevEbitLtm": {
+       "raw": 21.39901,
+       "fmt": "21.40"
+      },
+      "governanceScore": {
+       "raw": 4.7,
+       "fmt": "4.70"
+      },
+      "totalCurrentAssetsLtm": {
+       "raw": 374665000000.0,
+       "fmt": "374.665B",
+       "longFmt": "374,665,000,000"
+      },
+      "environmentalScore": {
+       "raw": 3.25,
+       "fmt": "3.25"
+      },
+      "quickRatioLtm": {
+       "raw": 2.512115,
+       "fmt": "2.51"
+      },
+      "peerGroup": "Software & Services",
+      "leveredFreeCashFlow1YrGrowthPercentLtm": {
+       "raw": -102.4603,
+       "fmt": "-102.46%"
+      }
+     },
+     {
+      "ebitdaInterestExpenseLtm": {
+       "raw": 62.162873,
+       "fmt": "62.16"
+      },
+      "eodPrice": {
+       "raw": 278.59,
+       "fmt": "278.59"
+      },
+      "peRatioLtm": {
+       "raw": 14.774342,
+       "fmt": "14.77"
+      },
+      "fulldayChangePercent": {
+       "raw": -3.67924,
+       "fmt": "-3.68%"
+      },
+      "totalRevenue1YrGrowthPercentLtm": {
+       "raw": 22.212,
+       "fmt": "22.21%"
+      },
+      "shortInterest": {
+       "raw": 61743108.0,
+       "fmt": "61.743M",
+       "longFmt": "61,743,108"
+      },
+      "companyName": "Alphabet Inc.",
+      "returnOnAssetsPercentLtm": {
+       "raw": 12.7433,
+       "fmt": "12.74%"
+      },
+      "lastClosePriceEarningsRatioLtm": {
+       "raw": 14.774342,
+       "fmt": "14.77"
+      },
+      "ebitda1YrGrowthPercentLtm": {
+       "raw": 29.0519,
+       "fmt": "29.05%"
+      },
+      "capitalExpenditureLtm": {
+       "raw": -159804000000.0,
+       "fmt": "-159.804B",
+       "longFmt": "-159,804,000,000"
+      },
+      "totalCashAndShortTermInvestmentsLtm": {
+       "raw": 265098000000.0,
+       "fmt": "265.098B",
+       "longFmt": "265,098,000,000"
+      },
+      "epsGrowthPercentLtm": {
+       "raw": 88.7899,
+       "fmt": "88.79%"
+      },
+      "totalDebtEbitdaLtm": {
+       "raw": 0.786196,
+       "fmt": "0.79"
+      },
+      "dilutedEpsContinuingOperationsLtm": {
+       "raw": 19.123694,
+       "fmt": "19.12"
+      },
+      "eodVolume": {
+       "raw": 19913700,
+       "fmt": "19.914M",
+       "longFmt": "19,913,700"
+      },
+      "totalDebtLtm": {
+       "raw": 150331000000.0,
+       "fmt": "150.331B",
+       "longFmt": "150,331,000,000"
+      },
+      "revenueGrowthPercentYoYQuarterly": {
+       "raw": 24.6526,
+       "fmt": "24.65%"
+      },
+      "altmanZScoreLtm": {
+       "raw": 9.283469,
+       "fmt": "9.28"
+      },
+      "netDebtEbitdaLtm": {
+       "raw": -0.600205,
+       "fmt": "-0.60"
+      },
+      "totalCommonEquityLtm": {
+       "raw": 659526000000.0,
+       "fmt": "659.526B",
+       "longFmt": "659,526,000,000"
+      },
+      "lastCloseTevEbitdaLtm": {
+       "raw": 17.56339,
+       "fmt": "17.56"
+      },
+      "returnOnEquityPercentLtm": {
+       "raw": 44.286,
+       "fmt": "44.29%"
+      },
+      "sector": "Communication Services",
+      "unleveredFreeCashFlowLtm": {
+       "raw": 760000000.0,
+       "fmt": "760M",
+       "longFmt": "760,000,000"
+      },
+      "leveredFreeCashFlowLtm": {
+       "raw": -1162500000.0,
+       "fmt": "-1.163B",
+       "longFmt": "-1,162,500,000"
+      },
+      "marketCap": {
+       "raw": 3298971914978.0273,
+       "fmt": "3.299T",
+       "longFmt": "3,298,971,914,978"
+      },
+      "forwardDividendPerShare": {
+       "raw": 0.88,
+       "fmt": "0.88"
+      },
+      "netIncomeIsLtm": {
+       "raw": 235694000000.0,
+       "fmt": "235.694B",
+       "longFmt": "235,694,000,000"
+      },
+      "ebitInterestExpenseLtm": {
+       "raw": 51.032509,
+       "fmt": "51.03"
+      },
+      "forwardDividendYieldPercent": {
+       "raw": 0.31,
+       "fmt": "0.31%"
+      },
+      "totalAssetsLtm": {
+       "raw": 1003312000000.0,
+       "fmt": "1.003T",
+       "longFmt": "1,003,312,000,000"
+      },
+      "operatingCashFlowToCurrentLiabilitiesLtm": {
+       "raw": 1.334941,
+       "fmt": "1.33"
+      },
+      "percentOfSharesOutHeldByInsider": {
+       "raw": 0.5364584513353647,
+       "fmt": "0.54%"
+      },
+      "fiftyTwoWeekChangePercent": {
+       "raw": -11.192221,
+       "fmt": "-11.19%"
+      },
+      "logoUrl": "https://s.yimg.com/lb/brands/150x150_google.png",
+      "pegRatio5Yr": {
+       "raw": 1.0399999618530273,
+       "fmt": "1.04"
+      },
+      "bookValueShareLtm": {
+       "raw": 53.646168,
+       "fmt": "53.65"
+      },
+      "regularMarketVolume": {
+       "raw": 24342551,
+       "fmt": "24.343M",
+       "longFmt": "24,342,551"
+      },
+      "ebitLtm": {
+       "raw": 156976000000.0,
+       "fmt": "156.976B",
+       "longFmt": "156,976,000,000"
+      },
+      "currentRatioLtm": {
+       "raw": 2.785592,
+       "fmt": "2.79"
+      },
+      "netIncome1YrGrowthPercentLtm": {
+       "raw": 89.6918,
+       "fmt": "89.69%"
+      },
+      "cashFromOperationsLtm": {
+       "raw": 179551000000.0,
+       "fmt": "179.551B",
+       "longFmt": "179,551,000,000"
+      },
+      "totalCommonSharesOutstandingLtm": {
+       "raw": 12294000000.0,
+       "fmt": "12.294B",
+       "longFmt": "12,294,000,000"
+      },
+      "totalEquityLtm": {
+       "raw": 677549000000.0,
+       "fmt": "677.549B",
+       "longFmt": "677,549,000,000"
+      },
+      "lastClosePriceTangibleBookValueLtm": {
+       "raw": 5.861616,
+       "fmt": "5.86"
+      },
+      "netEpsDilutedLtm": {
+       "raw": 19.123694,
+       "fmt": "19.12"
+      },
+      "totalRevenueLtm": {
+       "raw": 471098000000.0,
+       "fmt": "471.098B",
+       "longFmt": "471,098,000,000"
+      },
+      "totalCurrentLiabilitiesLtm": {
+       "raw": 134501000000.0,
+       "fmt": "134.501B",
+       "longFmt": "134,501,000,000"
+      },
+      "exchange": "NMS",
+      "shortPercentageOfSharesOutstanding": {
+       "raw": 0.5,
+       "fmt": "0.50%"
+      },
+      "region": "us",
+      "shortInterestPercentageChange": {
+       "raw": 8.49,
+       "fmt": "8.49%"
+      },
+      "basicEpsContinuingOperationsLtm": {
+       "raw": 19.374652,
+       "fmt": "19.37"
+      },
+      "netEpsBasicLtm": {
+       "raw": 19.374652,
+       "fmt": "19.37"
+      },
+      "netIncomeMarginPercentLtm": {
+       "raw": 50.0307,
+       "fmt": "50.03%"
+      },
+      "returnOnTotalCapitalLtm": {
+       "raw": 15.5861,
+       "fmt": "15.59"
+      },
+      "cashFromOperations1YrGrowthPercentLtm": {
+       "raw": 18.5749,
+       "fmt": "18.57%"
+      },
+      "grossProfitLtm": {
+       "raw": 286698000000.0,
+       "fmt": "286.698B",
+       "longFmt": "286,698,000,000"
+      },
+      "daysToCoverShort": {
+       "raw": 2.29,
+       "fmt": "2.29"
+      },
+      "industry": "Internet Content & Information",
+      "fulldayChange": {
+       "raw": -10.25,
+       "fmt": "-10.25"
+      },
+      "percentOfSharesOutHeldByInstitutions": {
+       "raw": 61.6674797454741,
+       "fmt": "61.67%"
+      },
+      "longTermDebtEquityPercentLtm": {
+       "raw": 21.337,
+       "fmt": "21.34%"
+      },
+      "regularMarketChangePercent": {
+       "raw": -3.67924,
+       "fmt": "-3.68%"
+      },
+      "lastCloseTevTotalRevenueLtm": {
+       "raw": 7.121163,
+       "fmt": "7.12"
+      },
+      "lastCloseMarketCapLtm": {
+       "raw": 3451509710000.0,
+       "fmt": "3.452T",
+       "longFmt": "3,451,509,710,000"
+      },
+      "priceSalesRatioLtm": {
+       "raw": 7.326521,
+       "fmt": "7.33"
+      },
+      "consecutiveYearsOfDividendGrowthCount": 1,
+      "totalSharesOutstanding": {
+       "raw": 12294000000.0,
+       "fmt": "12.294B",
+       "longFmt": "12,294,000,000"
+      },
+      "beta": {
+       "raw": 1.196954,
+       "fmt": "1.20"
+      },
+      "priceBookRatioQuarterly": {
+       "raw": 5.266732,
+       "fmt": "5.27"
+      },
+      "ebitdaLtm": {
+       "raw": 185516000000.0,
+       "fmt": "185.516B",
+       "longFmt": "185,516,000,000"
+      },
+      "ticker": "GOOG",
+      "totalDebtEquityPercentLtm": {
+       "raw": 22.1874,
+       "fmt": "22.19%"
+      },
+      "grossProfitMarginPercentLtm": {
+       "raw": 60.8574,
+       "fmt": "60.86%"
+      },
+      "avgDailyVol3m": {
+       "raw": 22059525.396825396,
+       "fmt": "22.06M",
+       "longFmt": "22,059,525"
+      },
+      "regularMarketChange": {
+       "raw": -10.25,
+       "fmt": "-10.25"
+      },
+      "operatingIncomeLtm": {
+       "raw": 156976000000.0,
+       "fmt": "156.976B",
+       "longFmt": "156,976,000,000"
+      },
+      "lastClose52WeekLowLtm": {
+       "raw": 262.73,
+       "fmt": "262.73"
+      },
+      "lastClose52WeekHighLtm": {
+       "raw": 408.61,
+       "fmt": "408.61"
+      },
+      "fulldayPrice": {
+       "raw": 268.34,
+       "fmt": "268.34"
+      },
+      "ebitdaMarginPercentLtm": {
+       "raw": 39.3794,
+       "fmt": "39.38%"
+      },
+      "regularMarketPrice": {
+       "raw": 268.34,
+       "fmt": "268.34"
+      },
+      "dilutedEps1YrGrowthPercentLtm": {
+       "raw": 88.7899,
+       "fmt": "88.79%"
+      },
+      "lastCloseTevEbitLtm": {
+       "raw": 21.39901,
+       "fmt": "21.40"
+      },
+      "totalCurrentAssetsLtm": {
+       "raw": 374665000000.0,
+       "fmt": "374.665B",
+       "longFmt": "374,665,000,000"
+      },
+      "quickRatioLtm": {
+       "raw": 2.512115,
+       "fmt": "2.51"
+      },
+      "leveredFreeCashFlow1YrGrowthPercentLtm": {
+       "raw": -102.4603,
+       "fmt": "-102.46%"
+      }
+     },
+     {
+      "ebitdaInterestExpenseLtm": {
+       "raw": 65.506769,
+       "fmt": "65.51"
+      },
+      "eodPrice": {
+       "raw": 457.89,
+       "fmt": "457.89"
+      },
+      "peRatioLtm": {
+       "raw": 23.908535,
+       "fmt": "23.91"
+      },
+      "fulldayChangePercent": {
+       "raw": -3.55762,
+       "fmt": "-3.56%"
+      },
+      "totalRevenue1YrGrowthPercentLtm": {
+       "raw": 17.9138,
+       "fmt": "17.91%"
+      },
+      "shortInterest": {
+       "raw": 80190741.0,
+       "fmt": "80.191M",
+       "longFmt": "80,190,741"
+      },
+      "companyName": "Microsoft Corporation",
+      "returnOnAssetsPercentLtm": {
+       "raw": 14.4084,
+       "fmt": "14.41%"
+      },
+      "lastClosePriceEarningsRatioLtm": {
+       "raw": 23.908535,
+       "fmt": "23.91"
+      },
+      "ebitda1YrGrowthPercentLtm": {
+       "raw": 23.5848,
+       "fmt": "23.58%"
+      },
+      "socialScore": {
+       "raw": 6.99,
+       "fmt": "6.99"
+      },
+      "capitalExpenditureLtm": {
+       "raw": -135921000000.0,
+       "fmt": "-135.921B",
+       "longFmt": "-135,921,000,000"
+      },
+      "totalCashAndShortTermInvestmentsLtm": {
+       "raw": 64509000000.0,
+       "fmt": "64.509B",
+       "longFmt": "64,509,000,000"
+      },
+      "epsGrowthPercentLtm": {
+       "raw": 36.2126,
+       "fmt": "36.21%"
+      },
+      "totalDebtEbitdaLtm": {
+       "raw": 0.629088,
+       "fmt": "0.63"
+      },
+      "dilutedEpsContinuingOperationsLtm": {
+       "raw": 19.151738,
+       "fmt": "19.15"
+      },
+      "eodVolume": {
+       "raw": 26830000,
+       "fmt": "26.83M",
+       "longFmt": "26,830,000"
+      },
+      "totalDebtLtm": {
+       "raw": 133931000000.0,
+       "fmt": "133.931B",
+       "longFmt": "133,931,000,000"
+      },
+      "highestControversy": 3,
+      "revenueGrowthPercentYoYQuarterly": {
+       "raw": 18.8044,
+       "fmt": "18.80%"
+      },
+      "altmanZScoreLtm": {
+       "raw": 8.280149,
+       "fmt": "8.28"
+      },
+      "netDebtEbitdaLtm": {
+       "raw": 0.326082,
+       "fmt": "0.33"
+      },
+      "totalCommonEquityLtm": {
+       "raw": 470509000000.0,
+       "fmt": "470.509B",
+       "longFmt": "470,509,000,000"
+      },
+      "lastCloseTevEbitdaLtm": {
+       "raw": 15.571941,
+       "fmt": "15.57"
+      },
+      "returnOnEquityPercentLtm": {
+       "raw": 34.2211,
+       "fmt": "34.22%"
+      },
+      "sector": "Technology",
+      "unleveredFreeCashFlowLtm": {
+       "raw": 5025375000.0,
+       "fmt": "5.025B",
+       "longFmt": "5,025,375,000"
+      },
+      "leveredFreeCashFlowLtm": {
+       "raw": 2994125000.0,
+       "fmt": "2.994B",
+       "longFmt": "2,994,125,000"
+      },
+      "marketCap": {
+       "raw": 3279407559489.0947,
+       "fmt": "3.279T",
+       "longFmt": "3,279,407,559,489"
+      },
+      "forwardDividendPerShare": {
+       "raw": 3.92,
+       "fmt": "3.92"
+      },
+      "netIncomeIsLtm": {
+       "raw": 142631000000.0,
+       "fmt": "142.631B",
+       "longFmt": "142,631,000,000"
+      },
+      "ebitInterestExpenseLtm": {
+       "raw": 50.212615,
+       "fmt": "50.21"
+      },
+      "forwardDividendYieldPercent": {
+       "raw": 0.82,
+       "fmt": "0.82%"
+      },
+      "totalAssetsLtm": {
+       "raw": 779403000000.0,
+       "fmt": "779.403B",
+       "longFmt": "779,403,000,000"
+      },
+      "operatingCashFlowToCurrentLiabilitiesLtm": {
+       "raw": 1.288942,
+       "fmt": "1.29"
+      },
+      "percentOfSharesOutHeldByInsider": {
+       "raw": 0.1164831184993711,
+       "fmt": "0.12%"
+      },
+      "fiftyTwoWeekChangePercent": {
+       "raw": -5.2909193,
+       "fmt": "-5.29%"
+      },
+      "logoUrl": "https://s.yimg.com/lb/brands/150x150_microsoft.png",
+      "pegRatio5Yr": {
+       "raw": 2.299999952316284,
+       "fmt": "2.30"
+      },
+      "bookValueShareLtm": {
+       "raw": 63.351151,
+       "fmt": "63.35"
+      },
+      "regularMarketVolume": {
+       "raw": 24861601,
+       "fmt": "24.862M",
+       "longFmt": "24,861,601"
+      },
+      "ebitLtm": {
+       "raw": 163191000000.0,
+       "fmt": "163.191B",
+       "longFmt": "163,191,000,000"
+      },
+      "currentRatioLtm": {
+       "raw": 1.224843,
+       "fmt": "1.22"
+      },
+      "netIncome1YrGrowthPercentLtm": {
+       "raw": 35.9529,
+       "fmt": "35.95%"
+      },
+      "cashFromOperationsLtm": {
+       "raw": 195878000000.0,
+       "fmt": "195.878B",
+       "longFmt": "195,878,000,000"
+      },
+      "totalCommonSharesOutstandingLtm": {
+       "raw": 7427000000.0,
+       "fmt": "7.427B",
+       "longFmt": "7,427,000,000"
+      },
+      "totalEquityLtm": {
+       "raw": 470509000000.0,
+       "fmt": "470.509B",
+       "longFmt": "470,509,000,000"
+      },
+      "lastClosePriceTangibleBookValueLtm": {
+       "raw": 10.209026,
+       "fmt": "10.21"
+      },
+      "netEpsDilutedLtm": {
+       "raw": 19.151738,
+       "fmt": "19.15"
+      },
+      "totalRevenueLtm": {
+       "raw": 346445000000.0,
+       "fmt": "346.445B",
+       "longFmt": "346,445,000,000"
+      },
+      "totalCurrentLiabilitiesLtm": {
+       "raw": 151968000000.0,
+       "fmt": "151.968B",
+       "longFmt": "151,968,000,000"
+      },
+      "exchange": "NMS",
+      "shortPercentageOfSharesOutstanding": {
+       "raw": 1.08,
+       "fmt": "1.08%"
+      },
+      "region": "us",
+      "shortInterestPercentageChange": {
+       "raw": 19.86,
+       "fmt": "19.86%"
+      },
+      "basicEpsContinuingOperationsLtm": {
+       "raw": 19.203742,
+       "fmt": "19.20"
+      },
+      "netEpsBasicLtm": {
+       "raw": 19.203742,
+       "fmt": "19.20"
+      },
+      "netIncomeMarginPercentLtm": {
+       "raw": 41.1698,
+       "fmt": "41.17%"
+      },
+      "returnOnTotalCapitalLtm": {
+       "raw": 18.7508,
+       "fmt": "18.75"
+      },
+      "cashFromOperations1YrGrowthPercentLtm": {
+       "raw": 33.2149,
+       "fmt": "33.21%"
+      },
+      "grossProfitLtm": {
+       "raw": 234394000000.0,
+       "fmt": "234.394B",
+       "longFmt": "234,394,000,000"
+      },
+      "daysToCoverShort": {
+       "raw": 2.69,
+       "fmt": "2.69"
+      },
+      "industry": "Software\u2014Infrastructure",
+      "fulldayChange": {
+       "raw": -16.29,
+       "fmt": "-16.29"
+      },
+      "percentOfSharesOutHeldByInstitutions": {
+       "raw": 76.96823472609718,
+       "fmt": "76.97%"
+      },
+      "longTermDebtEquityPercentLtm": {
+       "raw": 25.2443,
+       "fmt": "25.24%"
+      },
+      "regularMarketChangePercent": {
+       "raw": -3.55762,
+       "fmt": "-3.56%"
+      },
+      "lastCloseTevTotalRevenueLtm": {
+       "raw": 10.015448,
+       "fmt": "10.02"
+      },
+      "lastCloseMarketCapLtm": {
+       "raw": 3400380223415.0,
+       "fmt": "3.4T",
+       "longFmt": "3,400,380,223,415"
+      },
+      "priceSalesRatioLtm": {
+       "raw": 9.815065,
+       "fmt": "9.82"
+      },
+      "shortPercentageOfFloat": {
+       "raw": 1.08,
+       "fmt": "1.08%"
+      },
+      "consecutiveYearsOfDividendGrowthCount": 20,
+      "totalSharesOutstanding": {
+       "raw": 7426194552.0,
+       "fmt": "7.426B",
+       "longFmt": "7,426,194,552"
+      },
+      "beta": {
+       "raw": 1.056852,
+       "fmt": "1.06"
+      },
+      "esgScore": {
+       "raw": 13.43,
+       "fmt": "13.43"
+      },
+      "priceBookRatioQuarterly": {
+       "raw": 7.227808,
+       "fmt": "7.23"
+      },
+      "ebitdaLtm": {
+       "raw": 205691000000.0,
+       "fmt": "205.691B",
+       "longFmt": "205,691,000,000"
+      },
+      "ticker": "MSFT",
+      "totalDebtEquityPercentLtm": {
+       "raw": 28.4651,
+       "fmt": "28.47%"
+      },
+      "grossProfitMarginPercentLtm": {
+       "raw": 67.6569,
+       "fmt": "67.66%"
+      },
+      "avgDailyVol3m": {
+       "raw": 24962336.507936507,
+       "fmt": "24.962M",
+       "longFmt": "24,962,336"
+      },
+      "regularMarketChange": {
+       "raw": -16.29,
+       "fmt": "-16.29"
+      },
+      "operatingIncomeLtm": {
+       "raw": 163191000000.0,
+       "fmt": "163.191B",
+       "longFmt": "163,191,000,000"
+      },
+      "lastClose52WeekLowLtm": {
+       "raw": 349.2,
+       "fmt": "349.20"
+      },
+      "lastClose52WeekHighLtm": {
+       "raw": 559.15,
+       "fmt": "559.15"
+      },
+      "fulldayPrice": {
+       "raw": 441.6,
+       "fmt": "441.60"
+      },
+      "ebitdaMarginPercentLtm": {
+       "raw": 59.3719,
+       "fmt": "59.37%"
+      },
+      "regularMarketPrice": {
+       "raw": 441.6,
+       "fmt": "441.60"
+      },
+      "dilutedEps1YrGrowthPercentLtm": {
+       "raw": 36.2126,
+       "fmt": "36.21%"
+      },
+      "lastCloseTevEbitLtm": {
+       "raw": 20.042989,
+       "fmt": "20.04"
+      },
+      "governanceScore": {
+       "raw": 3.18,
+       "fmt": "3.18"
+      },
+      "totalCurrentAssetsLtm": {
+       "raw": 186137000000.0,
+       "fmt": "186.137B",
+       "longFmt": "186,137,000,000"
+      },
+      "environmentalScore": {
+       "raw": 3.25,
+       "fmt": "3.25"
+      },
+      "quickRatioLtm": {
+       "raw": 1.067941,
+       "fmt": "1.07"
+      },
+      "peerGroup": "Software & Services",
+      "leveredFreeCashFlow1YrGrowthPercentLtm": {
+       "raw": -94.3854,
+       "fmt": "-94.39%"
+      }
+     },
+     {
+      "ebitdaInterestExpenseLtm": {
+       "raw": 942.216216,
+       "fmt": "942.22"
+      },
+      "eodPrice": {
+       "raw": 132.82,
+       "fmt": "132.82"
+      },
+      "peRatioLtm": {
+       "raw": 14.267718,
+       "fmt": "14.27"
+      },
+      "fulldayChangePercent": {
+       "raw": -5.458521,
+       "fmt": "-5.46%"
+      },
+      "totalRevenue1YrGrowthPercentLtm": {
+       "raw": 93.3334,
+       "fmt": "93.33%"
+      },
+      "shortInterest": {
+       "raw": 333748482.0,
+       "fmt": "333.748M",
+       "longFmt": "333,748,482"
+      },
+      "companyName": "NVIDIA Corporation",
+      "returnOnAssetsPercentLtm": {
+       "raw": 56.0364,
+       "fmt": "56.04%"
+      },
+      "lastClosePriceEarningsRatioLtm": {
+       "raw": 14.267718,
+       "fmt": "14.27"
+      },
+      "ebitda1YrGrowthPercentLtm": {
+       "raw": 115.8727,
+       "fmt": "115.87%"
+      },
+      "socialScore": {
+       "raw": 4.08,
+       "fmt": "4.08"
+      },
+      "capitalExpenditureLtm": {
+       "raw": -10140000000.0,
+       "fmt": "-10.14B",
+       "longFmt": "-10,140,000,000"
+      },
+      "totalCashAndShortTermInvestmentsLtm": {
+       "raw": 97731000000.0,
+       "fmt": "97.731B",
+       "longFmt": "97,731,000,000"
+      },
+      "epsGrowthPercentLtm": {
+       "raw": 130.415,
+       "fmt": "130.41%"
+      },
+      "totalDebtEbitdaLtm": {
+       "raw": 0.156322,
+       "fmt": "0.16"
+      },
+      "dilutedEpsContinuingOperationsLtm": {
+       "raw": 9.309127,
+       "fmt": "9.31"
+      },
+      "eodVolume": {
+       "raw": 269721500,
+       "fmt": "269.721M",
+       "longFmt": "269,721,500"
+      },
+      "totalDebtLtm": {
+       "raw": 38148000000.0,
+       "fmt": "38.148B",
+       "longFmt": "38,148,000,000"
+      },
+      "highestControversy": 2,
+      "revenueGrowthPercentYoYQuarterly": {
+       "raw": 103.2136,
+       "fmt": "103.21%"
+      },
+      "netDebtEbitdaLtm": {
+       "raw": -0.244158,
+       "fmt": "-0.24"
+      },
+      "totalCommonEquityLtm": {
+       "raw": 266666000000.0,
+       "fmt": "266.666B",
+       "longFmt": "266,666,000,000"
+      },
+      "lastCloseTevEbitdaLtm": {
+       "raw": 12.89829,
+       "fmt": "12.90"
+      },
+      "returnOnEquityPercentLtm": {
+       "raw": 117.3644,
+       "fmt": "117.36%"
+      },
+      "sector": "Technology",
+      "unleveredFreeCashFlowLtm": {
+       "raw": 99403250000.0,
+       "fmt": "99.403B",
+       "longFmt": "99,403,250,000"
+      },
+      "leveredFreeCashFlowLtm": {
+       "raw": 99241375000.0,
+       "fmt": "99.241B",
+       "longFmt": "99,241,375,000"
+      },
+      "marketCap": {
+       "raw": 3032138782630.9204,
+       "fmt": "3.032T",
+       "longFmt": "3,032,138,782,630"
+      },
+      "forwardDividendPerShare": {
+       "raw": 1.0,
+       "fmt": "1.00"
+      },
+      "netIncomeIsLtm": {
+       "raw": 226257000000.0,
+       "fmt": "226.257B",
+       "longFmt": "226,257,000,000"
+      },
+      "ebitInterestExpenseLtm": {
+       "raw": 923.127413,
+       "fmt": "923.13"
+      },
+      "forwardDividendYieldPercent": {
+       "raw": 0.77,
+       "fmt": "0.77%"
+      },
+      "totalAssetsLtm": {
+       "raw": 372188000000.0,
+       "fmt": "372.188B",
+       "longFmt": "372,188,000,000"
+      },
+      "operatingCashFlowToCurrentLiabilitiesLtm": {
+       "raw": 2.92237,
+       "fmt": "2.92"
+      },
+      "percentOfSharesOutHeldByInsider": {
+       "raw": 4.036498871369295,
+       "fmt": "4.04%"
+      },
+      "fiftyTwoWeekChangePercent": {
+       "raw": -26.590395,
+       "fmt": "-26.59%"
+      },
+      "logoUrl": "https://s.yimg.com/lb/brands/150x150_nvidia.png",
+      "pegRatio5Yr": {
+       "raw": 0.8899999856948853,
+       "fmt": "0.89"
+      },
+      "bookValueShareLtm": {
+       "raw": 11.062225,
+       "fmt": "11.06"
+      },
+      "regularMarketVolume": {
+       "raw": 255838584,
+       "fmt": "255.839M",
+       "longFmt": "255,838,584"
+      },
+      "ebitLtm": {
+       "raw": 239090000000.0,
+       "fmt": "239.09B",
+       "longFmt": "239,090,000,000"
+      },
+      "currentRatioLtm": {
+       "raw": 4.083699,
+       "fmt": "4.08"
+      },
+      "netIncome1YrGrowthPercentLtm": {
+       "raw": 128.0862,
+       "fmt": "128.09%"
+      },
+      "cashFromOperationsLtm": {
+       "raw": 158863000000.0,
+       "fmt": "158.863B",
+       "longFmt": "158,863,000,000"
+      },
+      "totalCommonSharesOutstandingLtm": {
+       "raw": 24106000000.0,
+       "fmt": "24.106B",
+       "longFmt": "24,106,000,000"
+      },
+      "totalEquityLtm": {
+       "raw": 266666000000.0,
+       "fmt": "266.666B",
+       "longFmt": "266,666,000,000"
+      },
+      "lastClosePriceTangibleBookValueLtm": {
+       "raw": 13.557641,
+       "fmt": "13.56"
+      },
+      "netEpsDilutedLtm": {
+       "raw": 9.309127,
+       "fmt": "9.31"
+      },
+      "totalRevenueLtm": {
+       "raw": 361808000000.0,
+       "fmt": "361.808B",
+       "longFmt": "361,808,000,000"
+      },
+      "totalCurrentLiabilitiesLtm": {
+       "raw": 54361000000.0,
+       "fmt": "54.361B",
+       "longFmt": "54,361,000,000"
+      },
+      "exchange": "NMS",
+      "shortPercentageOfSharesOutstanding": {
+       "raw": 1.38,
+       "fmt": "1.38%"
+      },
+      "region": "us",
+      "shortInterestPercentageChange": {
+       "raw": 9.31,
+       "fmt": "9.31%"
+      },
+      "basicEpsContinuingOperationsLtm": {
+       "raw": 9.341356,
+       "fmt": "9.34"
+      },
+      "netEpsBasicLtm": {
+       "raw": 9.341356,
+       "fmt": "9.34"
+      },
+      "netIncomeMarginPercentLtm": {
+       "raw": 62.5351,
+       "fmt": "62.54%"
+      },
+      "returnOnTotalCapitalLtm": {
+       "raw": 68.7778,
+       "fmt": "68.78"
+      },
+      "cashFromOperations1YrGrowthPercentLtm": {
+       "raw": 91.0352,
+       "fmt": "91.04%"
+      },
+      "grossProfitLtm": {
+       "raw": 271069000000.0,
+       "fmt": "271.069B",
+       "longFmt": "271,069,000,000"
+      },
+      "daysToCoverShort": {
+       "raw": 0.95,
+       "fmt": "0.95"
+      },
+      "industry": "Semiconductors",
+      "fulldayChange": {
+       "raw": -7.2500076,
+       "fmt": "-7.25"
+      },
+      "percentOfSharesOutHeldByInstitutions": {
+       "raw": 71.62944527385892,
+       "fmt": "71.63%"
+      },
+      "longTermDebtEquityPercentLtm": {
+       "raw": 14.3055,
+       "fmt": "14.31%"
+      },
+      "regularMarketChangePercent": {
+       "raw": -5.458521,
+       "fmt": "-5.46%"
+      },
+      "lastCloseTevTotalRevenueLtm": {
+       "raw": 8.699701,
+       "fmt": "8.70"
+      },
+      "lastCloseMarketCapLtm": {
+       "raw": 3207204540000.0,
+       "fmt": "3.207T",
+       "longFmt": "3,207,204,540,000"
+      },
+      "priceSalesRatioLtm": {
+       "raw": 8.864382,
+       "fmt": "8.86"
+      },
+      "shortPercentageOfFloat": {
+       "raw": 1.44,
+       "fmt": "1.44%"
+      },
+      "consecutiveYearsOfDividendGrowthCount": 2,
+      "totalSharesOutstanding": {
+       "raw": 24147000000.0,
+       "fmt": "24.147B",
+       "longFmt": "24,147,000,000"
+      },
+      "beta": {
+       "raw": 2.317766,
+       "fmt": "2.32"
+      },
+      "esgScore": {
+       "raw": 12.45,
+       "fmt": "12.45"
+      },
+      "priceBookRatioQuarterly": {
+       "raw": 12.006626,
+       "fmt": "12.01"
+      },
+      "ebitdaLtm": {
+       "raw": 243280000000.0,
+       "fmt": "243.28B",
+       "longFmt": "243,280,000,000"
+      },
+      "ticker": "NVDA",
+      "totalDebtEquityPercentLtm": {
+       "raw": 14.3055,
+       "fmt": "14.31%"
+      },
+      "grossProfitMarginPercentLtm": {
+       "raw": 74.9206,
+       "fmt": "74.92%"
+      },
+      "avgDailyVol3m": {
+       "raw": 204816547.6190476,
+       "fmt": "204.817M",
+       "longFmt": "204,816,547"
+      },
+      "regularMarketChange": {
+       "raw": -7.2500076,
+       "fmt": "-7.25"
+      },
+      "operatingIncomeLtm": {
+       "raw": 239090000000.0,
+       "fmt": "239.09B",
+       "longFmt": "239,090,000,000"
+      },
+      "lastClose52WeekLowLtm": {
+       "raw": 124.5,
+       "fmt": "124.50"
+      },
+      "lastClose52WeekHighLtm": {
+       "raw": 243.37,
+       "fmt": "243.37"
+      },
+      "fulldayPrice": {
+       "raw": 125.57,
+       "fmt": "125.57"
+      },
+      "ebitdaMarginPercentLtm": {
+       "raw": 67.24,
+       "fmt": "67.24%"
+      },
+      "regularMarketPrice": {
+       "raw": 125.57,
+       "fmt": "125.57"
+      },
+      "dilutedEps1YrGrowthPercentLtm": {
+       "raw": 130.415,
+       "fmt": "130.41%"
+      },
+      "lastCloseTevEbitLtm": {
+       "raw": 13.165007,
+       "fmt": "13.17"
+      },
+      "governanceScore": {
+       "raw": 4.87,
+       "fmt": "4.87"
+      },
+      "totalCurrentAssetsLtm": {
+       "raw": 221994000000.0,
+       "fmt": "221.994B",
+       "longFmt": "221,994,000,000"
+      },
+      "environmentalScore": {
+       "raw": 3.5,
+       "fmt": "3.50"
+      },
+      "quickRatioLtm": {
+       "raw": 3.28846,
+       "fmt": "3.29"
+      },
+      "peerGroup": "Semiconductors",
+      "leveredFreeCashFlow1YrGrowthPercentLtm": {
+       "raw": 86.2537,
+       "fmt": "86.25%"
+      }
+     }
+    ],
+    "userHasReadRecord": false,
+    "useRecords": true
+   }
+  ],
+  "error": null
+ }
+}

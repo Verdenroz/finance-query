@@ -6,11 +6,13 @@
 //!
 //! Offline behaviour (series-id resolution, string-encoded numbers, the
 //! `"null"` sentinel, pagination, API error mapping) is covered by the mock +
-//! unit tests in `src/adapters/fiscaldata/mod.rs`.
+//! unit tests in `crates/fiscaldata/src/adapters/fiscaldata/mod.rs`.
 
 #![cfg(feature = "fiscaldata")]
 
-use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery};
+use finance_query::{
+    Capability, Provider, Providers, SeriesFrequency, TreasuryAuctionQuery, TreasurySecurityType,
+};
 
 #[test]
 fn fiscaldata_provider_id_round_trips() {
@@ -44,7 +46,7 @@ async fn debt_to_penny_is_a_daily_dollar_series() {
     let series = providers.economic("DEBT_TO_PENNY").series().await.unwrap();
 
     assert_eq!(series.units.as_deref(), Some("US Dollars"));
-    assert_eq!(series.frequency.as_deref(), Some("Daily"));
+    assert_eq!(series.frequency, Some(SeriesFrequency::Daily));
     assert!(series.observations.len() > 1000);
     assert!(
         series
@@ -104,7 +106,9 @@ async fn recent_bill_auctions_carry_their_results() {
         .await
         .unwrap();
 
-    let query = TreasuryAuctionQuery::new().security_type("Bill").limit(20);
+    let query = TreasuryAuctionQuery::new()
+        .security_types([TreasurySecurityType::Bill])
+        .limit(20);
     let auctions = providers
         .economic_catalog()
         .treasury_auctions(&query)
@@ -112,7 +116,11 @@ async fn recent_bill_auctions_carry_their_results() {
         .unwrap();
 
     assert_eq!(auctions.len(), 20);
-    assert!(auctions.iter().all(|a| a.security_type == "Bill"));
+    assert!(
+        auctions
+            .iter()
+            .all(|a| a.security_type == TreasurySecurityType::Bill)
+    );
     assert!(
         auctions
             .windows(2)
@@ -124,7 +132,7 @@ async fn recent_bill_auctions_carry_their_results() {
         .iter()
         .find(|a| a.bid_to_cover_ratio.is_some())
         .expect("at least one of the last 20 bill auctions has settled");
-    assert!(settled.high_discnt_rate.is_some());
+    assert!(settled.high_discount_rate.is_some());
     assert!(settled.total_accepted.is_some_and(|v| v > 0.0));
     assert!(settled.cusip.len() == 9);
 }
@@ -138,7 +146,9 @@ async fn auction_query_window_bounds_the_results() {
         .await
         .unwrap();
 
-    let query = TreasuryAuctionQuery::new().dates(Some("2025-01-01"), Some("2025-03-31"));
+    let query = TreasuryAuctionQuery::new()
+        .from(crate::day("2025-01-01"))
+        .to(crate::day("2025-03-31"));
     let auctions = providers
         .economic_catalog()
         .treasury_auctions(&query)
@@ -149,8 +159,8 @@ async fn auction_query_window_bounds_the_results() {
     assert!(
         auctions
             .iter()
-            .all(|a| a.auction_date.as_str() >= "2025-01-01"
-                && a.auction_date.as_str() <= "2025-03-31"),
+            .all(|a| a.auction_date >= crate::day("2025-01-01")
+                && a.auction_date <= crate::day("2025-03-31")),
         "an auction fell outside the requested window"
     );
 }

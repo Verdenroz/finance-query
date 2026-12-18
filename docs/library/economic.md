@@ -1,17 +1,17 @@
-# Economic Indicators
+# Economic indicators
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — EconomicIndicator](https://docs.rs/finance-query/latest/finance_query/struct.EconomicIndicator.html)
+    [docs.rs/finance-query: EconomicIndicator](https://docs.rs/finance-query/latest/finance_query/struct.EconomicIndicator.html)
 
 !!! info "Feature flag required"
-    The `economic` domain requires at least one provider feature. FRED is the primary recommended provider:
+    The `economic` domain requires at least one provider feature. FRED is the recommended provider:
     ```toml
     finance-query = { version = "...", features = ["fred"] }
     ```
 
-The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), with optional Alpha Vantage and Polygon fallbacks, and is keyed by a series ID string.
+The `EconomicIndicator` domain handle fetches macro-economic time series data. It is backed by [FRED](providers/fred.md) (Federal Reserve Economic Data), and other providers such as Alpha Vantage, Massive, BLS and the World Bank can be routed as fallbacks. It is keyed by a series ID string.
 
-## Getting a Handle
+## Getting a handle
 
 Create an `EconomicIndicator` handle from a [`Providers`](getting-started.md) instance by routing the `ECONOMIC` capability to FRED, then call `.series()` to fetch the data:
 
@@ -33,7 +33,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The series ID is a FRED series identifier such as `"GDP"`, `"FEDFUNDS"`, or `"CPIAUCSL"`. See the [FRED series catalog](https://fred.stlouisfed.org/categories) for the full list of 800k+ available series.
 
-!!! note "FRED API Key"
+!!! note "FRED API key"
     FRED requires an API key. Initialise it once before building your `Providers` instance:
     ```rust no_run feature=fred
     use finance_query::fred;
@@ -46,10 +46,10 @@ The series ID is a FRED series identifier such as `"GDP"`, `"FEDFUNDS"`, or `"CP
     See [FRED Provider Reference](providers/fred.md) for setup details.
 
 <!-- soothfast:claim finance_query::de_fred_series.perfcnt.instructions < 1700000 -->
-- Deserializing a full FRED series response (`fred::series` →
-  `MacroSeries`) costs **under 1.7 million CPU instructions**.
+- Deserializing a full FRED series response (`fred::series` into
+  `MacroSeries`) costs under 1.7 million CPU instructions.
 
-## `EconomicSeries` Fields
+## `EconomicSeries` fields
 
 The returned [`EconomicSeries`](https://docs.rs/finance-query/latest/finance_query/struct.EconomicSeries.html) value contains:
 
@@ -60,43 +60,43 @@ The returned [`EconomicSeries`](https://docs.rs/finance-query/latest/finance_que
 | `series_id` | `String` | Series identifier (e.g., `"GDP"`, `"FEDFUNDS"`) |
 | `title` | `Option<String>` | Human-readable series title |
 | `units` | `Option<String>` | Unit of measurement (e.g., `"Billions of Dollars"`, `"Percent"`) |
-| `frequency` | `Option<String>` | Reporting frequency (e.g., `"Annual"`, `"Monthly"`) |
+| `frequency` | `Option<SeriesFrequency>` | Reporting frequency (e.g., `Annual`, `Monthly`) |
 | `observations` | `Vec<MacroObservation>` | Chronologically ordered observations |
 
 <!-- /soothfast:bind -->
 
 Each `MacroObservation` has:
 
-<!-- soothfast:bind finance_query::fred::MacroObservation -->
+<!-- soothfast:bind finance_query::MacroObservation -->
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `date` | `String` | Observation date as `YYYY-MM-DD` |
+| `date` | `NaiveDate` | Observation date |
 | `value` | `Option<f64>` | Observation value; `None` when FRED reports a missing value |
 
 <!-- /soothfast:bind -->
 
-Both tables are backed by a compiled, real value — `EconomicSeries` and
+Both tables are backed by a compiled value. `EconomicSeries` and
 `MacroObservation` are `#[non_exhaustive]`, so a fixture value is built from
 outside the crate with `init!`:
 
 ```rust capture-output feature=fred covers=finance_query::EconomicSeries
-use finance_query::fred::MacroObservation;
-use finance_query::{EconomicSeries, init};
+use finance_query::MacroObservation;
+use finance_query::{EconomicSeries, SeriesFrequency, init};
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let series = init!(EconomicSeries {
         series_id: "GDP".to_string(),
         title: Some("Gross Domestic Product".to_string()),
         units: Some("Billions of Dollars".to_string()),
-        frequency: Some("Quarterly".to_string()),
+        frequency: Some(SeriesFrequency::Quarterly),
         observations: vec![
             init!(MacroObservation {
-                date: "2024-01-01".to_string(),
+                date: "2024-01-01".parse()?,
                 value: Some(28624.1),
             }),
             init!(MacroObservation {
-                date: "2024-04-01".to_string(),
+                date: "2024-04-01".parse()?,
                 value: Some(29016.7),
             }),
         ],
@@ -106,6 +106,7 @@ fn main() {
     println!("series_id = {}", series.series_id);
     println!("title = {:?}", series.title);
     println!("first observation = {} -> {:?}", first.date, first.value);
+    Ok(())
 }
 ```
 
@@ -115,9 +116,9 @@ title = Some("Gross Domestic Product")
 first observation = 2024-01-01 -> Some(28624.1)
 ```
 
-## Example: Inspecting GDP Data
+## Example: inspecting GDP data
 
-```rust no_run feature=fred covers=finance_query::fred::MacroObservation
+```rust no_run feature=fred covers=finance_query::MacroObservation
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
@@ -153,7 +154,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## See Also
+## See also
 
-- [FRED Provider Reference](providers/fred.md) — low-level FRED API (`fred::series`, `fred::treasury_yields`, initialisation)
-- [Getting Started](getting-started.md) — building a `Providers` instance and routing capabilities
+- [FRED Provider Reference](providers/fred.md): low-level FRED API (`fred::series`, `fred::treasury_yields`, initialisation)
+- [Getting started](getting-started.md): building a `Providers` instance and routing capabilities

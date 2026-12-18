@@ -16,16 +16,16 @@ impl Strategy for EnterLongHold {
         "Enter Long Hold"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == 0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> finance_query::backtesting::Result<Signal> {
+        Ok(if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 

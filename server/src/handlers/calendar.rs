@@ -14,7 +14,7 @@ use finance_query_server::graphql::{
 use finance_query_server::params::CalendarQuery;
 use tracing::info;
 
-use super::gql_bridge::{build_rest_union_selection, execute_gql_rest, range_to_gql};
+use super::gql_bridge::{build_rest_union_selection, execute_gql_rest, gql_literal};
 
 /// Build the `calendar { ... }` selection set, expanding `event` with its
 /// full union inline-fragment selection (see `CALENDAR_EVENT_UNION_SELECTION`).
@@ -35,7 +35,7 @@ pub(crate) async fn get_calendar(
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
     let syms_literal = gql_string_list_literal(&symbols);
-    let gql_range = range_to_gql(params.range);
+    let gql_range = gql_literal!(time_range, params.range);
     let selection = build_rest_calendar_selection(params.fields.as_deref());
 
     let query = format!(
@@ -54,4 +54,33 @@ pub(crate) async fn get_calendar(
         Err(resp) => return *resp,
     };
     (StatusCode::OK, Json(unwrap_field(data, "calendar"))).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_support;
+    use axum::{Router, body::Body, http::Request, routing::get};
+    use finance_query_server::limits::MAX_BATCH;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn more_symbols_than_the_batch_limit_is_a_400() {
+        let schema = graphql::build_schema(test_support::empty_state().await);
+        let app = Router::new()
+            .route("/v2/calendar", get(get_calendar))
+            .layer(Extension(schema));
+        let symbols = vec!["A"; MAX_BATCH + 1].join(",");
+        let request = Request::get(format!("/v2/calendar?symbols={symbols}"))
+            .body(Body::empty())
+            .unwrap();
+
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body = String::from_utf8_lossy(&body);
+        assert!(body.contains(&MAX_BATCH.to_string()), "{body}");
+    }
 }

@@ -13,7 +13,7 @@
 //! // Fetch Federal Reserve press releases
 //! let fed_news = feeds::fetch(FeedSource::FederalReserve).await?;
 //! for entry in fed_news.iter().take(5) {
-//!     println!("{}: {}", entry.published.as_deref().unwrap_or("?"), entry.title);
+//!     println!("{:?}: {}", entry.published_at, entry.title);
 //! }
 //!
 //! // Aggregate multiple sources
@@ -39,7 +39,7 @@ pub(crate) mod parser;
 
 /// Cached User-Agent string, computed once from the environment.
 ///
-/// Only the configuration (UA string) is stored as a singleton — not the
+/// Only the configuration (UA string) is stored as a singleton, not the
 /// `reqwest::Client` itself. `reqwest::Client` internally spawns hyper
 /// connection-pool tasks on whichever tokio runtime first uses it; when that
 /// runtime is dropped (e.g. after a `#[tokio::test]`), those tasks die and
@@ -51,7 +51,7 @@ const FEED_TIMEOUT_SECONDS: u64 = 30;
 
 fn feed_user_agent() -> &'static str {
     FEED_UA.get_or_init(|| {
-        // SEC EDGAR requires "app/version (email)" — nothing else in the UA.
+        // SEC EDGAR requires "app/version (email)". Nothing else in the UA.
         // Other sites accept any reasonable UA. We use the email format when
         // EDGAR_EMAIL is set (same env var as the edgar module), falling back
         // to a github URL for environments without EDGAR configured.
@@ -89,7 +89,7 @@ pub enum FeedSource {
     FederalReserve,
     /// SEC press releases (enforcement actions, rule changes)
     SecPressReleases,
-    /// SEC EDGAR filing feed — specify form type (e.g., `"10-K"`, `"8-K"`)
+    /// SEC EDGAR filing feed: specify form type (e.g., `"10-K"`, `"8-K"`)
     SecFilings(String),
     /// MarketWatch top stories
     MarketWatch,
@@ -113,39 +113,39 @@ pub enum FeedSource {
     Cfpb,
     /// Wall Street Journal Markets top stories
     WsjMarkets,
-    /// Fortune — business and finance news
+    /// Fortune: business and finance news
     Fortune,
-    /// Business Wire — official corporate press releases (earnings, dividends, M&A)
+    /// Business Wire: official corporate press releases (earnings, dividends, M&A)
     BusinessWire,
-    /// CoinDesk — cryptocurrency and blockchain news
+    /// CoinDesk: cryptocurrency and blockchain news
     CoinDesk,
-    /// CoinTelegraph — cryptocurrency news and analysis
+    /// CoinTelegraph: cryptocurrency news and analysis
     CoinTelegraph,
-    /// TechCrunch — startup, VC, and tech industry news
+    /// TechCrunch: startup, VC, and tech industry news
     TechCrunch,
-    /// Hacker News — community-curated tech posts with 100+ points
+    /// Hacker News: community-curated tech posts with 100+ points
     HackerNews,
-    /// OilPrice.com — crude oil, natural gas, and energy geopolitics
+    /// OilPrice.com: crude oil, natural gas, and energy geopolitics
     OilPrice,
-    /// Calculated Risk — housing starts, mortgage rates, and macro data
+    /// Calculated Risk: housing starts, mortgage rates, and macro data
     CalculatedRisk,
-    /// South China Morning Post — China business, regulation, and trade
+    /// South China Morning Post: China business, regulation, and trade
     Scmp,
-    /// Nikkei Asia — Japanese and Asian business news
+    /// Nikkei Asia: Japanese and Asian business news
     NikkeiAsia,
-    /// Bank of England — UK monetary policy, rate decisions, and regulatory notices
+    /// Bank of England: UK monetary policy, rate decisions, and regulatory notices
     BankOfEngland,
-    /// VentureBeat — AI funding rounds and enterprise technology
+    /// VentureBeat: AI funding rounds and enterprise technology
     VentureBeat,
-    /// Y Combinator Blog — startup ecosystem announcements (low-frequency)
+    /// Y Combinator Blog: startup ecosystem announcements (low-frequency)
     YCombinator,
-    /// The Economist — global economics and market analysis
+    /// The Economist: global economics and market analysis
     TheEconomist,
-    /// Financial Post — Canadian market and business news
+    /// Financial Post: Canadian market and business news
     FinancialPost,
-    /// Financial Times Lex — short daily market commentary column
+    /// Financial Times Lex: short daily market commentary column
     FtLex,
-    /// The Big Picture (Ritholtz) — macro finance analysis and commentary
+    /// The Big Picture (Ritholtz): macro finance analysis and commentary
     RitholtzBigPicture,
     /// Custom feed URL
     Custom(String),
@@ -160,7 +160,8 @@ impl FeedSource {
             }
             Self::SecPressReleases => "https://www.sec.gov/news/pressreleases.rss".to_string(),
             Self::SecFilings(form_type) => format!(
-                "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type={form_type}&output=atom"
+                "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type={}&output=atom",
+                crate::kit::common::encode_path_segment(form_type)
             ),
             Self::MarketWatch => {
                 "https://feeds.content.dowjones.io/public/rss/mw_topstories".to_string()
@@ -243,6 +244,7 @@ impl FeedSource {
 
 /// A single entry from an RSS/Atom feed.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -250,10 +252,10 @@ pub struct FeedEntry {
     /// Article or item title
     pub title: String,
     /// Canonical link to the article
-    pub url: String,
-    /// Publication date/time as an RFC 3339 string (if available)
-    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
-    pub published: Option<String>,
+    pub link: String,
+    /// Publication time in epoch seconds (UTC), when the feed gives a parsable date
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub published_at: Option<i64>,
     /// Short summary or description
     pub summary: Option<String>,
     /// Name of the feed source
@@ -289,11 +291,11 @@ pub async fn fetch_all(sources: impl IntoIterator<Item = FeedSource>) -> Result<
     let mut entries: Vec<FeedEntry> = results
         .into_iter()
         .flat_map(|r| r.unwrap_or_default())
-        .filter(|e| seen_urls.insert(e.url.clone()))
+        .filter(|e| seen_urls.insert(e.link.clone()))
         .collect();
 
     // Sort newest-first where dates are present
-    entries.sort_by(|a, b| b.published.cmp(&a.published));
+    entries.sort_by_key(|e| std::cmp::Reverse(e.published_at));
 
     Ok(entries)
 }
@@ -328,6 +330,10 @@ mod tests {
             FeedSource::SecFilings("10-K".to_string())
                 .url()
                 .contains("10-K")
+        );
+        assert_eq!(
+            FeedSource::SecFilings("10-K&output=json".to_string()).url(),
+            "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=10-K%26output%3Djson&output=atom"
         );
         assert_eq!(
             FeedSource::Custom("https://example.com/feed.rss".to_string()).url(),
@@ -386,7 +392,7 @@ mod tests {
         assert!(!entries.is_empty());
         for e in entries.iter().take(3) {
             assert!(!e.title.is_empty());
-            assert!(!e.url.is_empty());
+            assert!(!e.link.is_empty());
         }
     }
 
@@ -399,7 +405,7 @@ mod tests {
         assert!(!entries.is_empty());
         for e in entries.iter().take(3) {
             assert!(!e.title.is_empty());
-            assert!(!e.url.is_empty());
+            assert!(!e.link.is_empty());
             assert_eq!(e.source, "Bloomberg");
         }
     }

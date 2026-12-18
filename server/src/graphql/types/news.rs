@@ -13,12 +13,14 @@ pub struct GqlSentiment {
 
 /// A scraped news article.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct GqlNews {
     pub title: String,
     pub link: String,
-    pub source: String,
-    pub img: String,
-    pub time: String,
+    pub source: Option<String>,
+    pub image: Option<String>,
+    /// Publication time in epoch seconds (UTC).
+    pub published_at: Option<i64>,
     /// Sentiment score for this article's title (VADER lexicon-based); `null`
     /// if the `sentiment` feature isn't compiled in.
     pub sentiment: Option<GqlSentiment>,

@@ -2,6 +2,7 @@
 //!
 //! Contains recent SEC filing information (10-K, 10-Q, 8-K, etc.).
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
@@ -31,9 +32,9 @@ pub struct SecFiling {
     pub max_age: Option<i64>,
 
     /// Filing date (string format)
-    #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
 
     /// Filing date (epoch timestamp)
     #[serde(default)]

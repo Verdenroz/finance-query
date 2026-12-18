@@ -1,233 +1,37 @@
 //! Core stock time series endpoints: intraday, daily, weekly, monthly, quotes, search, market status.
 
-use crate::adapters::common::percent::strip_percent;
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
-use crate::models::chart::{Candle, Chart};
-use crate::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
+use finance_query_base::models::quote::{FormattedValue, MarketState, Price, QuoteSummaryResponse};
+use finance_query_base::support::common::percent::strip_percent;
 
 use super::build_client;
 use super::models::*;
 
-/// Helper to parse OHLCV entries from an AV time series JSON response.
-fn parse_time_series(
-    json: &serde_json::Value,
-    series_key: &str,
-) -> Result<Vec<TimeSeriesEntryDTO>> {
-    let series = json
-        .as_object()
-        .and_then(|obj| {
-            obj.iter()
-                .find(|(k, _)| k.contains(series_key) || k.starts_with("Time Series"))
-                .map(|(_, v)| v)
-        })
-        .and_then(|v| v.as_object())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "Time Series".to_string(),
-            context: "Missing time series data in response".to_string(),
-        })?;
-
-    let mut entries: Vec<TimeSeriesEntryDTO> = series
-        .iter()
-        .filter_map(|(timestamp, values)| {
-            Some(TimeSeriesEntryDTO {
-                timestamp: timestamp.clone(),
-                open: values.get("1. open")?.as_str()?.parse().ok()?,
-                high: values.get("2. high")?.as_str()?.parse().ok()?,
-                low: values.get("3. low")?.as_str()?.parse().ok()?,
-                close: values.get("4. close")?.as_str()?.parse().ok()?,
-                volume: values.get("5. volume")?.as_str()?.parse().ok()?,
-            })
-        })
-        .collect();
-
-    entries.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
-    Ok(entries)
-}
-
-/// Helper to parse adjusted OHLCV entries.
-fn parse_adjusted_time_series(
-    json: &serde_json::Value,
-    series_key: &str,
-) -> Result<Vec<AdjustedTimeSeriesEntryDTO>> {
-    let series = json
-        .as_object()
-        .and_then(|obj| {
-            obj.iter()
-                .find(|(k, _)| k.contains(series_key) || k.starts_with("Time Series"))
-                .map(|(_, v)| v)
-        })
-        .and_then(|v| v.as_object())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "Time Series".to_string(),
-            context: "Missing adjusted time series data in response".to_string(),
-        })?;
-
-    let mut entries: Vec<AdjustedTimeSeriesEntryDTO> = series
-        .iter()
-        .filter_map(|(timestamp, values)| {
-            Some(AdjustedTimeSeriesEntryDTO {
-                timestamp: timestamp.clone(),
-                open: values.get("1. open")?.as_str()?.parse().ok()?,
-                high: values.get("2. high")?.as_str()?.parse().ok()?,
-                low: values.get("3. low")?.as_str()?.parse().ok()?,
-                close: values.get("4. close")?.as_str()?.parse().ok()?,
-                adjusted_close: values.get("5. adjusted close")?.as_str()?.parse().ok()?,
-                volume: values.get("6. volume")?.as_str()?.parse().ok()?,
-                dividend_amount: values
-                    .get("7. dividend amount")
-                    .and_then(|v| v.as_str()?.parse().ok())
-                    .unwrap_or(0.0),
-                split_coefficient: values
-                    .get("8. split coefficient")
-                    .and_then(|v| v.as_str()?.parse().ok()),
-            })
-        })
-        .collect();
-
-    entries.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
-    Ok(entries)
-}
-
-/// Extract symbol from AV Meta Data.
-fn extract_symbol(json: &serde_json::Value) -> String {
-    json.get("Meta Data")
-        .and_then(|m| m.get("2. Symbol"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("unknown")
-        .to_string()
-}
-
-/// Extract last refreshed from AV Meta Data.
-fn extract_last_refreshed(json: &serde_json::Value) -> String {
-    json.get("Meta Data")
-        .and_then(|m| m.get("3. Last Refreshed"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string()
-}
-
-/// Fetch intraday time series data.
-///
-/// Returns OHLCV data at the specified interval (1min, 5min, 15min, 30min, 60min).
-///
-/// # Arguments
-///
-/// * `symbol` - Ticker symbol (e.g., `"AAPL"`)
-/// * `interval` - Time interval
-/// * `output_size` - `None` for compact (100 points), or specify `OutputSize::Full`
-pub async fn time_series_intraday(
-    symbol: &str,
-    interval: AvInterval,
-    output_size: Option<OutputSize>,
-) -> Result<TimeSeriesDTO> {
-    let client = build_client()?;
-    let mut params = vec![("symbol", symbol), ("interval", interval.as_str())];
-    let os_str;
-    if let Some(os) = output_size {
-        os_str = os.as_str().to_string();
-        params.push(("outputsize", &os_str));
-    }
-    let json = client.get("TIME_SERIES_INTRADAY", &params).await?;
-    let entries = parse_time_series(&json, "Intraday")?;
-
-    Ok(TimeSeriesDTO {
-        symbol: extract_symbol(&json),
-        last_refreshed: extract_last_refreshed(&json),
-        entries,
-    })
-}
-
-/// Fetch daily time series (raw, unadjusted).
-pub async fn time_series_daily(
-    symbol: &str,
-    output_size: Option<OutputSize>,
-) -> Result<TimeSeriesDTO> {
-    let client = build_client()?;
-    let mut params = vec![("symbol", symbol)];
-    let os_str;
-    if let Some(os) = output_size {
-        os_str = os.as_str().to_string();
-        params.push(("outputsize", &os_str));
-    }
-    let json = client.get("TIME_SERIES_DAILY", &params).await?;
-    let entries = parse_time_series(&json, "Daily")?;
-
-    Ok(TimeSeriesDTO {
-        symbol: extract_symbol(&json),
-        last_refreshed: extract_last_refreshed(&json),
-        entries,
-    })
-}
-
-/// Fetch daily adjusted time series (includes dividends and splits).
-///
-/// Premium-only upstream. The chart path deliberately uses the unadjusted
-/// endpoint so a free-tier key still gets bars.
-#[allow(dead_code)] // premium-only; the chart path uses the unadjusted endpoint
-pub async fn time_series_daily_adjusted(
-    symbol: &str,
-    output_size: Option<OutputSize>,
-) -> Result<AdjustedTimeSeriesDTO> {
-    let client = build_client()?;
-    let mut params = vec![("symbol", symbol)];
-    let os_str;
-    if let Some(os) = output_size {
-        os_str = os.as_str().to_string();
-        params.push(("outputsize", &os_str));
-    }
-    let json = client.get("TIME_SERIES_DAILY_ADJUSTED", &params).await?;
-    let entries = parse_adjusted_time_series(&json, "Daily")?;
-
-    Ok(AdjustedTimeSeriesDTO {
-        symbol: extract_symbol(&json),
-        last_refreshed: extract_last_refreshed(&json),
-        entries,
-    })
-}
-
-/// Fetch weekly adjusted time series.
-pub async fn time_series_weekly_adjusted(symbol: &str) -> Result<AdjustedTimeSeriesDTO> {
-    let client = build_client()?;
-    let json = client
-        .get("TIME_SERIES_WEEKLY_ADJUSTED", &[("symbol", symbol)])
-        .await?;
-    let entries = parse_adjusted_time_series(&json, "Weekly")?;
-
-    Ok(AdjustedTimeSeriesDTO {
-        symbol: extract_symbol(&json),
-        last_refreshed: extract_last_refreshed(&json),
-        entries,
-    })
-}
-
-/// Fetch monthly adjusted time series.
-pub async fn time_series_monthly_adjusted(symbol: &str) -> Result<AdjustedTimeSeriesDTO> {
-    let client = build_client()?;
-    let json = client
-        .get("TIME_SERIES_MONTHLY_ADJUSTED", &[("symbol", symbol)])
-        .await?;
-    let entries = parse_adjusted_time_series(&json, "Monthly")?;
-
-    Ok(AdjustedTimeSeriesDTO {
-        symbol: extract_symbol(&json),
-        last_refreshed: extract_last_refreshed(&json),
-        entries,
-    })
-}
+mod chart;
+mod series;
+pub use chart::{fetch_chart_range_response, fetch_chart_response};
+pub use series::{
+    time_series_daily, time_series_intraday, time_series_monthly_adjusted,
+    time_series_weekly_adjusted,
+};
 
 /// Fetch the latest price and volume for a single ticker.
 pub async fn global_quote(symbol: &str) -> Result<GlobalQuoteDTO> {
     let client = build_client()?;
     let json = client.get("GLOBAL_QUOTE", &[("symbol", symbol)]).await?;
 
-    let q = json
-        .get("Global Quote")
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "Global Quote".to_string(),
-            context: "Missing Global Quote in response".to_string(),
-        })?;
+    let q = json.get("Global Quote").ok_or_else(|| {
+        FinanceError::response_structure("Global Quote", "Missing Global Quote in response")
+    })?;
+    if q.as_object().is_some_and(|o| o.is_empty()) {
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            "Alpha Vantage returned an empty Global Quote",
+        )
+        .with_provider(finance_query_base::Provider::AlphaVantage));
+    }
 
     Ok(GlobalQuoteDTO {
         symbol: q
@@ -235,44 +39,23 @@ pub async fn global_quote(symbol: &str) -> Result<GlobalQuoteDTO> {
             .and_then(|v| v.as_str())
             .unwrap_or(symbol)
             .to_string(),
-        open: q
-            .get("02. open")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        high: q
-            .get("03. high")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        low: q
-            .get("04. low")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        price: q
-            .get("05. price")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        volume: q
-            .get("06. volume")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
+        open: q.get("02. open").and_then(|v| v.as_str()?.parse().ok()),
+        high: q.get("03. high").and_then(|v| v.as_str()?.parse().ok()),
+        low: q.get("04. low").and_then(|v| v.as_str()?.parse().ok()),
+        price: q.get("05. price").and_then(|v| v.as_str()?.parse().ok()),
+        volume: q.get("06. volume").and_then(|v| v.as_str()?.parse().ok()),
         latest_trading_day: q
             .get("07. latest trading day")
             .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string(),
+            .map(String::from),
         previous_close: q
             .get("08. previous close")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
-        change: q
-            .get("09. change")
-            .and_then(|v| v.as_str()?.parse().ok())
-            .unwrap_or(0.0),
+            .and_then(|v| v.as_str()?.parse().ok()),
+        change: q.get("09. change").and_then(|v| v.as_str()?.parse().ok()),
         change_percent: q
             .get("10. change percent")
             .and_then(|v| v.as_str())
-            .unwrap_or("0%")
-            .to_string(),
+            .map(String::from),
     })
 }
 
@@ -288,10 +71,7 @@ pub async fn realtime_bulk_quotes(symbols: &str) -> Result<Vec<BulkQuoteDTO>> {
         .await?;
 
     let data = json.get("data").and_then(|v| v.as_array()).ok_or_else(|| {
-        FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Missing data array in bulk quotes response".to_string(),
-        }
+        FinanceError::response_structure("data", "Missing data array in bulk quotes response")
     })?;
 
     Ok(data
@@ -331,9 +111,11 @@ pub async fn symbol_search(keywords: &str) -> Result<Vec<SymbolMatchDTO>> {
     let matches = json
         .get("bestMatches")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "bestMatches".to_string(),
-            context: "Missing bestMatches in search response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "bestMatches",
+                "Missing bestMatches in search response",
+            )
         })?;
 
     Ok(matches
@@ -356,8 +138,8 @@ pub async fn symbol_search(keywords: &str) -> Result<Vec<SymbolMatchDTO>> {
 
 /// Convert one market status DTO into a canonical calendar entry.
 ///
-/// Reuses [`CalendarDetail::MarketHoliday`] — the closest existing shape for
-/// "is this exchange open right now" — rather than adding a bespoke variant
+/// Reuses [`CalendarDetail::MarketHoliday`]: the closest existing shape for
+/// "is this exchange open right now", rather than adding a bespoke variant
 /// for a single provider's live-status snapshot. `name` carries the
 /// region/market-type label Alpha Vantage reports since the entry has no
 /// dedicated fields for them; `symbol`/`date` are `None` since this is a
@@ -370,13 +152,20 @@ fn market_status_to_canonical(m: MarketStatusDTO) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         None,
         None,
-        CalendarDetail::MarketHoliday {
+        init!(<CalendarDetail>::MarketHoliday {
             name: Some(format!("{} ({})", m.region, m.market_type)),
             exchange: non_empty(m.primary_exchanges),
-            status: non_empty(m.current_status),
+            status: None,
+            market_state: non_empty(m.current_status).map(|s| {
+                if s.eq_ignore_ascii_case("open") {
+                    MarketState::Regular
+                } else {
+                    s.parse().unwrap_or_default()
+                }
+            }),
             open: non_empty(m.local_open),
             close: non_empty(m.local_close),
-        },
+        }),
     )
 }
 
@@ -398,9 +187,8 @@ pub async fn market_status() -> Result<Vec<MarketStatusDTO>> {
     let markets = json
         .get("markets")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "markets".to_string(),
-            context: "Missing markets array in response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure("markets", "Missing markets array in response")
         })?;
 
     Ok(markets
@@ -431,46 +219,18 @@ pub async fn market_status() -> Result<Vec<MarketStatusDTO>> {
 pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> {
     let gq = global_quote(symbol).await?;
     let price = init!(Price {
-        regular_market_price: Some(FormattedValue {
-            raw: Some(gq.price),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_change: Some(FormattedValue {
-            raw: Some(gq.change),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_change_percent: strip_percent(&gq.change_percent).map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_volume: Some(FormattedValue {
-            raw: Some(gq.volume),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_previous_close: Some(FormattedValue {
-            raw: Some(gq.previous_close),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_open: Some(FormattedValue {
-            raw: Some(gq.open),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_high: Some(FormattedValue {
-            raw: Some(gq.high),
-            fmt: None,
-            long_fmt: None,
-        }),
-        regular_market_day_low: Some(FormattedValue {
-            raw: Some(gq.low),
-            fmt: None,
-            long_fmt: None,
-        }),
+        regular_market_price: gq.price.map(FormattedValue::new),
+        regular_market_change: gq.change.map(FormattedValue::new),
+        regular_market_change_percent: gq
+            .change_percent
+            .as_deref()
+            .and_then(strip_percent)
+            .map(FormattedValue::new),
+        regular_market_volume: gq.volume.map(FormattedValue::new),
+        regular_market_previous_close: gq.previous_close.map(FormattedValue::new),
+        regular_market_open: gq.open.map(FormattedValue::new),
+        regular_market_day_high: gq.high.map(FormattedValue::new),
+        regular_market_day_low: gq.low.map(FormattedValue::new),
         ..Default::default()
     });
     Ok(init!(QuoteSummaryResponse {
@@ -482,22 +242,12 @@ pub async fn fetch_quote_response(symbol: &str) -> Result<QuoteSummaryResponse> 
 
 /// Build a canonical quote response from one bulk-quote entry.
 fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
-    let raw = |v: Option<f64>| {
-        v.map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        })
-    };
+    let raw = |v: Option<f64>| v.map(FormattedValue::new);
     let price = init!(Price {
         regular_market_price: raw(q.price),
         regular_market_change: raw(q.change),
         regular_market_change_percent: raw(q.change_percent.as_deref().and_then(strip_percent)),
-        regular_market_volume: q.volume.map(|v| FormattedValue {
-            raw: Some(v),
-            fmt: None,
-            long_fmt: None,
-        }),
+        regular_market_volume: q.volume.map(FormattedValue::new),
         regular_market_previous_close: raw(q.previous_close),
         regular_market_open: raw(q.open),
         regular_market_day_high: raw(q.high),
@@ -514,7 +264,7 @@ fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
 /// Fetch canonical quote summaries for many symbols in one request.
 ///
 /// Alpha Vantage's `REALTIME_BULK_QUOTES` takes up to 100 comma-separated
-/// symbols, so an N-symbol batch costs one request instead of N — material on
+/// symbols, so an N-symbol batch costs one request instead of N, which matters on
 /// the 25 req/day free tier. Note this endpoint is premium-only; on a free key
 /// it errors and `ProviderSet` falls back to per-symbol fetches.
 pub async fn fetch_quotes_batch_response(
@@ -526,164 +276,6 @@ pub async fn fetch_quotes_batch_response(
         .iter()
         .map(|q| (q.symbol.clone(), bulk_quote_to_canonical(q)))
         .collect())
-}
-
-/// Fetch canonical Chart from a symbol with interval/range.
-pub async fn fetch_chart_response(
-    symbol: &str,
-    interval: crate::Interval,
-    _range: crate::TimeRange,
-) -> Result<Chart> {
-    let ts = match interval {
-        crate::Interval::OneMinute => {
-            time_series_intraday(symbol, AvInterval::OneMin, None).await?
-        }
-        crate::Interval::FiveMinutes => {
-            time_series_intraday(symbol, AvInterval::FiveMin, None).await?
-        }
-        crate::Interval::FifteenMinutes => {
-            time_series_intraday(symbol, AvInterval::FifteenMin, None).await?
-        }
-        crate::Interval::ThirtyMinutes => {
-            time_series_intraday(symbol, AvInterval::ThirtyMin, None).await?
-        }
-        crate::Interval::OneHour => {
-            time_series_intraday(symbol, AvInterval::SixtyMin, None).await?
-        }
-        // Intraday has no adjusted variant upstream; the daily and longer bars
-        // do, and `Candle::adj_close` has nowhere to come from without them.
-        crate::Interval::OneWeek => {
-            return Ok(adjusted_chart(
-                symbol,
-                time_series_weekly_adjusted(symbol).await?,
-            ));
-        }
-        crate::Interval::OneMonth => {
-            return Ok(adjusted_chart(
-                symbol,
-                time_series_monthly_adjusted(symbol).await?,
-            ));
-        }
-        // TIME_SERIES_DAILY_ADJUSTED is premium-only, and the free tier is the
-        // expected configuration here, so daily bars carry no adj_close.
-        _ => time_series_daily(symbol, None).await?,
-    };
-
-    Ok(init!(Chart {
-        symbol: symbol.to_string(),
-        meta: Default::default(),
-        candles: entries_to_candles(ts.entries),
-        interval: None,
-        range: None,
-        provider_id: Some(crate::Provider::AlphaVantage),
-    }))
-}
-
-/// Fetch canonical Chart from a symbol with explicit date range.
-pub async fn fetch_chart_range_response(
-    symbol: &str,
-    _interval: crate::Interval,
-    start: i64,
-    end: i64,
-) -> Result<Chart> {
-    let from_date = timestamp_to_date_string(start);
-    let to_date = timestamp_to_date_string(end);
-
-    let ts = time_series_daily(symbol, Some(super::models::OutputSize::Full)).await?;
-
-    let in_range: Vec<_> = ts
-        .entries
-        .into_iter()
-        .filter(|bar| bar.timestamp >= from_date && bar.timestamp <= to_date)
-        .collect();
-
-    Ok(init!(Chart {
-        symbol: symbol.to_string(),
-        meta: Default::default(),
-        candles: entries_to_candles(in_range),
-        interval: None,
-        range: None,
-        provider_id: Some(crate::Provider::AlphaVantage),
-    }))
-}
-
-fn adjusted_chart(symbol: &str, ts: AdjustedTimeSeriesDTO) -> Chart {
-    init!(Chart {
-        symbol: symbol.to_string(),
-        meta: Default::default(),
-        candles: adjusted_entries_to_candles(ts.entries),
-        interval: None,
-        range: None,
-        provider_id: Some(crate::Provider::AlphaVantage),
-    })
-}
-
-fn adjusted_entries_to_candles(entries: Vec<AdjustedTimeSeriesEntryDTO>) -> Vec<Candle> {
-    let mut candles: Vec<Candle> = entries
-        .into_iter()
-        .map(|bar| {
-            Candle::__new(
-                parse_entry_timestamp(&bar.timestamp),
-                bar.open,
-                bar.high,
-                bar.low,
-                bar.close,
-                bar.volume,
-                Some(bar.adjusted_close),
-                Some(crate::Provider::AlphaVantage),
-            )
-        })
-        .collect();
-    candles.sort_unstable_by_key(|c| c.timestamp);
-    candles
-}
-
-/// Convert time series entries into canonical candles, ascending by timestamp.
-///
-/// The DTO layer sorts entries newest-first, but `BacktestEngine::run` rejects
-/// candles that are not ascending, so the chart bridge normalises here.
-fn entries_to_candles(entries: Vec<TimeSeriesEntryDTO>) -> Vec<Candle> {
-    let mut candles: Vec<Candle> = entries
-        .into_iter()
-        .map(|bar| {
-            Candle::__new(
-                parse_entry_timestamp(&bar.timestamp),
-                bar.open,
-                bar.high,
-                bar.low,
-                bar.close,
-                bar.volume,
-                None,
-                Some(crate::Provider::AlphaVantage),
-            )
-        })
-        .collect();
-    candles.sort_unstable_by_key(|c| c.timestamp);
-    candles
-}
-
-/// Parse an Alpha Vantage time series key into a Unix timestamp.
-///
-/// Daily series are keyed `YYYY-MM-DD`; intraday series carry a time component.
-/// An unparseable key yields 0 rather than dropping the bar, matching the
-/// previous behaviour.
-fn parse_entry_timestamp(key: &str) -> i64 {
-    chrono::NaiveDateTime::parse_from_str(key, "%Y-%m-%d %H:%M:%S")
-        .ok()
-        .or_else(|| {
-            chrono::NaiveDate::parse_from_str(key, "%Y-%m-%d")
-                .ok()
-                .and_then(|d| d.and_hms_opt(0, 0, 0))
-        })
-        .map(|dt| dt.and_utc().timestamp())
-        .unwrap_or(0)
-}
-
-/// Convert a Unix timestamp to a YYYY-MM-DD date string.
-fn timestamp_to_date_string(ts: i64) -> String {
-    chrono::DateTime::from_timestamp(ts, 0)
-        .map(|dt| dt.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| "1970-01-01".to_string())
 }
 
 #[cfg(test)]
@@ -709,12 +301,15 @@ mod tests {
                 name,
                 exchange,
                 status,
+                market_state,
                 open,
                 close,
+                ..
             } => {
                 assert_eq!(name.as_deref(), Some("United States (Equity)"));
                 assert_eq!(exchange.as_deref(), Some("NASDAQ, NYSE"));
-                assert_eq!(status.as_deref(), Some("open"));
+                assert_eq!(status, None);
+                assert_eq!(market_state, Some(MarketState::Regular));
                 assert_eq!(open.as_deref(), Some("09:30"));
                 assert_eq!(close.as_deref(), Some("16:00"));
             }
@@ -747,131 +342,6 @@ mod tests {
             }
             _ => panic!("expected MarketHoliday detail"),
         }
-    }
-
-    fn entry(timestamp: &str, close: f64) -> TimeSeriesEntryDTO {
-        TimeSeriesEntryDTO {
-            timestamp: timestamp.to_string(),
-            open: close,
-            high: close,
-            low: close,
-            close,
-            volume: 1.0,
-        }
-    }
-
-    #[test]
-    fn entries_to_candles_sorts_newest_first_entries_ascending() {
-        // parse_time_series sorts descending; BacktestEngine::run rejects that order.
-        let candles = entries_to_candles(vec![
-            entry("2024-01-04", 3.0),
-            entry("2024-01-03", 2.0),
-            entry("2024-01-02", 1.0),
-        ]);
-        assert!(
-            candles.windows(2).all(|w| w[0].timestamp <= w[1].timestamp),
-            "candles must be ascending"
-        );
-        assert_eq!(candles[0].close, 1.0);
-        assert_eq!(candles[2].close, 3.0);
-    }
-
-    #[test]
-    fn entries_to_candles_keeps_intraday_time_of_day() {
-        // Intraday keys carry a time component; collapsing them to midnight
-        // would flatten every bar of a session onto one timestamp.
-        let candles = entries_to_candles(vec![
-            entry("2024-01-02 09:35:00", 2.0),
-            entry("2024-01-02 09:30:00", 1.0),
-        ]);
-        assert_eq!(candles[0].timestamp, 1_704_187_800);
-        assert_eq!(candles[1].timestamp, 1_704_188_100);
-        assert_ne!(
-            candles[0].timestamp, candles[1].timestamp,
-            "intraday bars must keep distinct timestamps"
-        );
-    }
-
-    #[test]
-    fn parse_entry_timestamp_falls_back_to_zero_on_garbage() {
-        assert_eq!(parse_entry_timestamp("not-a-date"), 0);
-        assert_eq!(parse_entry_timestamp("2024-01-02"), 1_704_153_600);
-    }
-
-    #[test]
-    fn test_parse_time_series_daily() {
-        let json: serde_json::Value = serde_json::json!({
-            "Meta Data": {
-                "1. Information": "Daily Prices",
-                "2. Symbol": "AAPL",
-                "3. Last Refreshed": "2024-01-15"
-            },
-            "Time Series (Daily)": {
-                "2024-01-15": {
-                    "1. open": "185.0900",
-                    "2. high": "187.0100",
-                    "3. low": "184.3500",
-                    "4. close": "186.1900",
-                    "5. volume": "65076600"
-                },
-                "2024-01-12": {
-                    "1. open": "186.0600",
-                    "2. high": "186.7400",
-                    "3. low": "185.1900",
-                    "4. close": "185.5900",
-                    "5. volume": "40434100"
-                }
-            }
-        });
-
-        let entries = parse_time_series(&json, "Daily").unwrap();
-        assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].timestamp, "2024-01-15");
-        assert!((entries[0].open - 185.09).abs() < 0.01);
-        assert!((entries[0].close - 186.19).abs() < 0.01);
-        assert!((entries[0].volume - 65076600.0).abs() < 1.0);
-    }
-
-    #[test]
-    fn test_parse_adjusted_time_series() {
-        let json: serde_json::Value = serde_json::json!({
-            "Meta Data": {
-                "2. Symbol": "AAPL",
-                "3. Last Refreshed": "2024-01-15"
-            },
-            "Time Series (Daily)": {
-                "2024-01-15": {
-                    "1. open": "185.09",
-                    "2. high": "187.01",
-                    "3. low": "184.35",
-                    "4. close": "186.19",
-                    "5. adjusted close": "186.19",
-                    "6. volume": "65076600",
-                    "7. dividend amount": "0.24",
-                    "8. split coefficient": "1.0"
-                }
-            }
-        });
-
-        let entries = parse_adjusted_time_series(&json, "Daily").unwrap();
-        assert_eq!(entries.len(), 1);
-        assert!((entries[0].adjusted_close - 186.19).abs() < 0.01);
-        assert!((entries[0].dividend_amount - 0.24).abs() < 0.01);
-        assert_eq!(entries[0].split_coefficient, Some(1.0));
-    }
-
-    #[test]
-    fn test_extract_symbol() {
-        let json = serde_json::json!({
-            "Meta Data": { "2. Symbol": "MSFT" }
-        });
-        assert_eq!(extract_symbol(&json), "MSFT");
-    }
-
-    #[test]
-    fn test_parse_time_series_missing_data() {
-        let json = serde_json::json!({"Meta Data": {}});
-        assert!(parse_time_series(&json, "Daily").is_err());
     }
 
     #[tokio::test]
@@ -915,6 +385,83 @@ mod tests {
         assert_eq!(q.get("01. symbol").unwrap().as_str().unwrap(), "AAPL");
         assert_eq!(q.get("05. price").unwrap().as_str().unwrap(), "186.1900");
         mock.assert_async().await;
+    }
+
+    async fn global_quote_mock(server: &mut mockito::Server, body: &str) -> mockito::Mock {
+        server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "GLOBAL_QUOTE".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(body)
+            .create_async()
+            .await
+    }
+
+    #[tokio::test]
+    async fn quote_maps_the_global_quote_fields() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = global_quote_mock(
+            &mut server,
+            r#"{
+                "Global Quote": {
+                    "01. symbol": "IBM",
+                    "02. open": "275.0000",
+                    "03. high": "276.6700",
+                    "04. low": "270.0100",
+                    "05. price": "270.7500",
+                    "06. volume": "4958708",
+                    "07. latest trading day": "2026-12-14",
+                    "08. previous close": "275.3000",
+                    "09. change": "-4.5500",
+                    "10. change percent": "-1.6527%"
+                }
+            }"#,
+        )
+        .await;
+
+        let quote = super::super::with_mock_server(&server.url(), fetch_quote_response("IBM"))
+            .await
+            .unwrap();
+        let price = quote.price.unwrap();
+        assert_eq!(price.regular_market_price.unwrap().raw, Some(270.75));
+        assert_eq!(
+            price.regular_market_change_percent.unwrap().raw,
+            Some(-1.6527)
+        );
+    }
+
+    #[tokio::test]
+    async fn quote_fields_the_response_lacks_stay_unset() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = global_quote_mock(
+            &mut server,
+            r#"{"Global Quote": {"01. symbol": "IBM", "05. price": "270.7500"}}"#,
+        )
+        .await;
+
+        let quote = super::super::with_mock_server(&server.url(), fetch_quote_response("IBM"))
+            .await
+            .unwrap();
+        let price = quote.price.unwrap();
+        assert_eq!(price.regular_market_price.unwrap().raw, Some(270.75));
+        assert!(price.regular_market_open.is_none());
+        assert!(price.regular_market_volume.is_none());
+        assert!(price.regular_market_change_percent.is_none());
+    }
+
+    #[tokio::test]
+    async fn an_empty_global_quote_is_symbol_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = global_quote_mock(&mut server, r#"{"Global Quote": {}}"#).await;
+
+        let err = super::super::with_mock_server(&server.url(), fetch_quote_response("NOPE"))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::SymbolNotFound { .. }), "{err}");
     }
 
     #[tokio::test]
@@ -982,7 +529,7 @@ mod tests {
         let result = client.get("GLOBAL_QUOTE", &[("symbol", "AAPL")]).await;
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::RateLimited { .. })
+            Err(finance_query_base::error::FinanceError::RateLimited { .. })
         ));
     }
 
@@ -1006,7 +553,7 @@ mod tests {
         let result = client.get("INVALID_FUNC", &[]).await;
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::InvalidParameter { .. })
+            Err(finance_query_base::error::FinanceError::InvalidParameter { .. })
         ));
     }
 
@@ -1023,7 +570,7 @@ mod tests {
         let result = client.get("GLOBAL_QUOTE", &[("symbol", "AAPL")]).await;
         assert!(matches!(
             result,
-            Err(crate::error::FinanceError::AuthenticationFailed { .. })
+            Err(finance_query_base::error::FinanceError::AuthenticationFailed { .. })
         ));
     }
 
@@ -1048,146 +595,5 @@ mod tests {
             msg.contains("premium endpoint"),
             "expected error to include AV info text, got: {msg}"
         );
-    }
-
-    #[tokio::test]
-    async fn test_daily_time_series_mock() {
-        let mut server = mockito::Server::new_async().await;
-        let _mock = server
-            .mock("GET", "/")
-            .match_query(mockito::Matcher::AllOf(vec![mockito::Matcher::UrlEncoded(
-                "function".into(),
-                "TIME_SERIES_DAILY".into(),
-            )]))
-            .with_status(200)
-            .with_header("content-type", "application/json")
-            .with_body(
-                serde_json::json!({
-                    "Meta Data": {
-                        "1. Information": "Daily Prices (open, high, low, close) for AAPL",
-                        "2. Symbol": "AAPL",
-                        "3. Last Refreshed": "2024-01-15",
-                        "4. Output Size": "Compact",
-                        "5. Time Zone": "US/Eastern"
-                    },
-                    "Time Series (Daily)": {
-                        "2024-01-15": {
-                            "1. open": "185.09",
-                            "2. high": "187.01",
-                            "3. low": "184.35",
-                            "4. close": "186.19",
-                            "5. volume": "65076600"
-                        },
-                        "2024-01-12": {
-                            "1. open": "186.06",
-                            "2. high": "186.74",
-                            "3. low": "185.19",
-                            "4. close": "185.59",
-                            "5. volume": "40434100"
-                        }
-                    }
-                })
-                .to_string(),
-            )
-            .create_async()
-            .await;
-
-        let client = super::super::build_test_client(&server.url()).unwrap();
-        let json = client
-            .get("TIME_SERIES_DAILY", &[("symbol", "AAPL")])
-            .await
-            .unwrap();
-
-        let entries = parse_time_series(&json, "Daily").unwrap();
-        assert_eq!(entries.len(), 2);
-
-        let symbol = extract_symbol(&json);
-        assert_eq!(symbol, "AAPL");
-    }
-
-    #[tokio::test]
-    async fn test_weekly_time_series_mock() {
-        let mut server = mockito::Server::new_async().await;
-        let _mock = server
-            .mock("GET", "/")
-            .match_query(mockito::Matcher::AllOf(vec![mockito::Matcher::UrlEncoded(
-                "function".into(),
-                "TIME_SERIES_WEEKLY".into(),
-            )]))
-            .with_status(200)
-            .with_header("content-type", "application/json")
-            .with_body(
-                serde_json::json!({
-                    "Meta Data": {
-                        "2. Symbol": "AAPL",
-                        "3. Last Refreshed": "2024-01-12"
-                    },
-                    "Weekly Time Series": {
-                        "2024-01-12": {
-                            "1. open": "186.06",
-                            "2. high": "187.01",
-                            "3. low": "184.35",
-                            "4. close": "185.59",
-                            "5. volume": "180000000"
-                        }
-                    }
-                })
-                .to_string(),
-            )
-            .create_async()
-            .await;
-
-        let client = super::super::build_test_client(&server.url()).unwrap();
-        let json = client
-            .get("TIME_SERIES_WEEKLY", &[("symbol", "AAPL")])
-            .await
-            .unwrap();
-
-        let entries = parse_time_series(&json, "Weekly").unwrap();
-        assert_eq!(entries.len(), 1);
-        assert!((entries[0].close - 185.59).abs() < 1e-9);
-    }
-
-    #[tokio::test]
-    async fn test_monthly_time_series_mock() {
-        let mut server = mockito::Server::new_async().await;
-        let _mock = server
-            .mock("GET", "/")
-            .match_query(mockito::Matcher::AllOf(vec![mockito::Matcher::UrlEncoded(
-                "function".into(),
-                "TIME_SERIES_MONTHLY".into(),
-            )]))
-            .with_status(200)
-            .with_header("content-type", "application/json")
-            .with_body(
-                serde_json::json!({
-                    "Meta Data": {
-                        "2. Symbol": "AAPL",
-                        "3. Last Refreshed": "2024-01-31"
-                    },
-                    "Monthly Time Series": {
-                        "2024-01-31": {
-                            "1. open": "185.09",
-                            "2. high": "195.00",
-                            "3. low": "180.00",
-                            "4. close": "192.42",
-                            "5. volume": "800000000"
-                        }
-                    }
-                })
-                .to_string(),
-            )
-            .create_async()
-            .await;
-
-        let client = super::super::build_test_client(&server.url()).unwrap();
-        let json = client
-            .get("TIME_SERIES_MONTHLY", &[("symbol", "AAPL")])
-            .await
-            .unwrap();
-
-        let entries = parse_time_series(&json, "Monthly").unwrap();
-        assert_eq!(entries.len(), 1);
-        assert!((entries[0].close - 192.42).abs() < 1e-9);
     }
 }

@@ -1,6 +1,6 @@
 use super::filing_index::EdgarFilingIndexDirectory;
 use super::*;
-use crate::models::dataframe_test_util::columns;
+use crate::models::dataframe_test_util::{columns, columns_exempt};
 use serde_json::json;
 
 #[test]
@@ -23,21 +23,10 @@ fn filing_index_frame() {
 }
 
 #[test]
-fn cik_entry_columns() {
-    let rows: Vec<CikEntry> =
-        serde_json::from_value(json!([{"cik": 320193, "ticker": "AAPL", "title": "Apple"}]))
-            .unwrap();
-    assert_eq!(
-        columns(&CikEntry::vec_to_dataframe(&rows).unwrap()),
-        ["cik:u64", "ticker:str", "title:str"]
-    );
-}
-
-#[test]
 fn provider_filings_frame() {
     let filings: ProviderFilings = serde_json::from_value(json!({
         "symbol": "AAPL",
-        "filings": [{"accession_number": "0001", "filing_type": "10-K"}]
+        "filings": [{"accessionNumber": "0001", "filingType": "10-K"}]
     }))
     .unwrap();
     let df = filings.to_dataframe().unwrap();
@@ -48,7 +37,7 @@ fn provider_filings_frame() {
         "filing_type:str",
         "filing_url:str",
         "company_name:str",
-        "cik:str",
+        "cik:u64",
     ];
     assert_eq!(columns(&df), expected);
     assert_eq!(df.height(), 1);
@@ -80,14 +69,15 @@ fn section_and_risk_factor_columns() {
 #[test]
 fn insider_trade_columns() {
     let rows: Vec<InsiderTrade> = serde_json::from_value(json!([{
-        "is_director": true, "is_officer": false, "is_ten_percent_owner": false,
-        "is_derivative": false, "shares": 5.0
+        "isDirector": true, "isOfficer": false, "isTenPercentOwner": false,
+        "isDerivative": false, "shares": 5.0
     }]))
     .unwrap();
     let cols = columns(&InsiderTrade::vec_to_dataframe(&rows).unwrap());
 
-    assert_eq!(cols.len(), 19);
+    assert_eq!(cols.len(), 20);
     assert!(cols.contains(&"is_director:bool".to_string()));
+    assert!(cols.contains(&"filing_date:date".to_string()));
     assert!(cols.contains(&"shares:f64".to_string()));
     assert!(cols.contains(&"transaction_date:date".to_string()));
 }
@@ -104,7 +94,7 @@ fn holding_trade_and_ftd_columns() {
     let trades: Vec<CongressionalTrade> =
         serde_json::from_value(json!([{"symbol": "AAPL", "office": "House"}])).unwrap();
     let cols = columns(&CongressionalTrade::vec_to_dataframe(&trades).unwrap());
-    assert_eq!(cols.len(), 13);
+    assert_eq!(cols.len(), 14);
     assert_eq!(cols[0], "symbol:str");
     assert!(cols.contains(&"transaction_date:date".to_string()));
     assert!(cols.contains(&"disclosure_date:date".to_string()));
@@ -129,7 +119,7 @@ fn holding_trade_and_ftd_columns() {
 #[test]
 fn search_hit_and_file_columns() {
     let hits: Vec<FilingSearchHit> =
-        serde_json::from_value(json!([{"company_names": ["Apple"], "ciks": [], "score": 1.0}]))
+        serde_json::from_value(json!([{"companyNames": ["Apple"], "ciks": [], "score": 1.0}]))
             .unwrap();
     assert_eq!(
         columns(&FilingSearchHit::vec_to_dataframe(&hits).unwrap()),
@@ -149,70 +139,51 @@ fn search_hit_and_file_columns() {
         serde_json::from_value(json!([{"name": "CIK-submissions-001.json", "filingCount": 3}]))
             .unwrap();
     assert_eq!(
-        columns(&EdgarFilingFile::vec_to_dataframe(&files).unwrap()),
+        columns_exempt(
+            &EdgarFilingFile::vec_to_dataframe(&files).unwrap(),
+            &["filing_from", "filing_to"]
+        ),
         [
             "name:str",
             "filing_count:u32",
-            "filing_from:str",
-            "filing_to:str",
+            "filing_from:date",
+            "filing_to:date",
         ]
     );
 }
 
 #[test]
-fn edgar_search_total_columns() {
-    let row: EdgarSearchTotal = serde_json::from_value(json!({})).unwrap();
-    let expected = ["value:u64", "relation:str"];
-    let df = row.to_dataframe().unwrap();
-    assert_eq!(columns(&df), expected);
+fn search_results_frame_has_the_hit_schema() {
+    use crate::ToDataFrame;
+
+    let results: FilingSearchResults = serde_json::from_value(json!({
+        "hits": [{"form": "10-K", "companyNames": [], "ciks": []}],
+        "total": 1
+    }))
+    .unwrap();
+    let df = results.to_dataframe().unwrap();
+    let empty = FilingSearchHit::vec_to_dataframe(&[]).unwrap();
     assert_eq!(df.height(), 1);
-
-    let empty = <EdgarSearchTotal>::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(columns(&empty), expected);
-    assert_eq!(empty.height(), 0);
-}
-
-#[test]
-fn edgar_search_source_columns() {
-    let row: EdgarSearchSource = serde_json::from_value(json!({})).unwrap();
-    let expected = [
-        "file_date:date",
-        "form:str",
-        "adsh:str",
-        "period_ending:date",
-        "ciks:list[str]",
-        "display_names:list[str]",
-        "root_forms:list[str]",
-        "sics:list[str]",
-    ];
-    let df = row.to_dataframe().unwrap();
-    assert_eq!(columns(&df), expected);
-    assert_eq!(df.height(), 1);
-
-    let empty = <EdgarSearchSource>::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(columns(&empty), expected);
-    assert_eq!(empty.height(), 0);
+    assert_eq!(columns(&df), columns(&empty));
+    assert_eq!(
+        columns(&<FilingSearchResults as ToDataFrame>::vec_to_dataframe(&[]).unwrap()),
+        columns(&empty)
+    );
 }
 
 #[test]
 fn submissions_nest_the_filing_history() {
     let submissions: EdgarSubmissions = serde_json::from_value(json!({
-        "cik": "320193",
+        "cik": 320193,
         "name": "Apple",
         "tickers": ["AAPL"],
         "filings": {
-            "recent": {
-                "accessionNumber": ["0001", "0002"],
-                "filingDate": ["2024-01-01", "2024-02-01"],
-                "reportDate": ["2024-01-01", "2024-02-01"],
-                "acceptanceDateTime": ["a", "b"],
-                "form": ["10-K", "8-K"],
-                "size": [1, 2],
-                "isXBRL": [1, 0],
-                "isInlineXBRL": [1, 0],
-                "primaryDocument": ["a.htm", "b.htm"],
-                "primaryDocDescription": ["x", "y"]
-            },
+            "recent": [
+                {"accessionNumber": "0001", "filingDate": "2024-01-01", "form": "10-K",
+                 "size": 1, "isXbrl": true, "isInlineXbrl": true, "primaryDocument": "a.htm"},
+                {"accessionNumber": "0002", "filingDate": "2024-02-01", "form": "8-K",
+                 "size": 2, "isXbrl": false, "isInlineXbrl": false}
+            ],
             "files": [{"name": "older.json", "filingCount": 3}]
         }
     }))
@@ -240,7 +211,8 @@ fn submissions_nest_the_filing_history() {
 #[test]
 fn filings_without_recent_keep_a_consistent_nested_dtype() {
     let with: EdgarFilings = serde_json::from_value(json!({
-        "recent": {"accessionNumber": ["0001"], "form": ["10-K"]},
+        "recent": [{"accessionNumber": "0001", "form": "10-K", "size": 1,
+                    "isXbrl": false, "isInlineXbrl": false}],
         "files": []
     }))
     .unwrap();
@@ -271,7 +243,8 @@ fn filing_index_directory_exposes_its_items() {
 #[test]
 fn submissions_with_and_without_recent_filings_stack() {
     let with: EdgarSubmissions = serde_json::from_value(json!({
-        "filings": {"recent": {"accessionNumber": ["0001"], "form": ["10-K"]}, "files": []}
+        "filings": {"recent": [{"accessionNumber": "0001", "form": "10-K", "size": 1,
+                                "isXbrl": false, "isInlineXbrl": false}], "files": []}
     }))
     .unwrap();
     let without: EdgarSubmissions =

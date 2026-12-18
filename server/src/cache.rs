@@ -2,6 +2,8 @@
 //!
 //! Provides time-based caching with market-hours awareness.
 //! Cache keys are prefixed with "v2:" to avoid conflicts with v1 Python server.
+//! The segment after it versions the cached JSON, so entries written with
+//! other key names are never read.
 
 use serde::{Serialize, de::DeserializeOwned};
 #[cfg(feature = "redis-cache")]
@@ -10,8 +12,9 @@ use std::sync::Arc;
 #[cfg(feature = "redis-cache")]
 use redis::aio::ConnectionManager;
 
-/// Cache key prefix to avoid conflicts with v1 Python server
-const CACHE_PREFIX: &str = "v2:";
+/// Cache key prefix. Bump the format segment when a cached model's
+/// serialized key names or value shapes change.
+const CACHE_PREFIX: &str = "v2:f10:";
 
 /// Cache TTL configuration based on data type
 #[derive(Debug, Clone, Copy)]
@@ -116,7 +119,7 @@ impl Cache {
             match redis::Client::open(url) {
                 Ok(client) => match ConnectionManager::new(client).await {
                     Ok(manager) => {
-                        tracing::info!("Redis cache connected: {}", url);
+                        tracing::info!("Redis cache connected");
                         Some(Arc::new(manager))
                     }
                     Err(e) => {
@@ -148,19 +151,6 @@ impl Cache {
         Self {}
     }
 
-    /// Check if caching is enabled
-    #[allow(dead_code)]
-    #[cfg(feature = "redis-cache")]
-    pub fn is_enabled(&self) -> bool {
-        self.conn.is_some()
-    }
-
-    #[allow(dead_code)]
-    #[cfg(not(feature = "redis-cache"))]
-    pub fn is_enabled(&self) -> bool {
-        false
-    }
-
     /// Build a cache key with the v2 prefix
     pub fn key(endpoint: &str, params: &[&str]) -> String {
         if params.is_empty() {
@@ -168,6 +158,16 @@ impl Cache {
         } else {
             format!("{}{}:{}", CACHE_PREFIX, endpoint, params.join(":"))
         }
+    }
+
+    /// Key for a batch fetch under `endpoint`. Batch responses have their own
+    /// shape, so they never share an entry with the single-symbol key.
+    pub fn batch_key(endpoint: &str, symbols: &[impl AsRef<str>], params: &[&str]) -> String {
+        let symbols_key = Self::symbols_key(symbols);
+        let parts: Vec<&str> = std::iter::once(symbols_key.as_str())
+            .chain(params.iter().copied())
+            .collect();
+        Self::key(&format!("batch-{endpoint}"), &parts)
     }
 
     /// Cache-key segment for a symbol list: case-folded before sorting, so
@@ -339,15 +339,29 @@ mod tests {
 
     #[test]
     fn test_cache_key_generation() {
-        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:quotes:AAPL");
+        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:f10:quotes:AAPL");
         assert_eq!(
             Cache::key("quotes", &["AAPL", "NVDA"]),
-            "v2:quotes:AAPL:NVDA"
+            "v2:f10:quotes:AAPL:NVDA"
         );
-        assert_eq!(Cache::key("indices", &[]), "v2:indices");
+        assert_eq!(Cache::key("indices", &[]), "v2:f10:indices");
         assert_eq!(
             Cache::key("chart", &["AAPL", "1d", "1mo"]),
-            "v2:chart:AAPL:1d:1mo"
+            "v2:f10:chart:AAPL:1d:1mo"
+        );
+    }
+
+    #[test]
+    fn a_one_symbol_batch_never_shares_the_single_symbol_entry() {
+        for endpoint in ["dividends", "splits", "capital-gains", "options"] {
+            assert_ne!(
+                Cache::batch_key(endpoint, &["aapl"], &["1y"]),
+                Cache::key(endpoint, &["AAPL", "1y"])
+            );
+        }
+        assert_eq!(
+            Cache::batch_key("indicators", &["msft", "AAPL"], &["1d", "1y"]),
+            "v2:f10:batch-indicators:AAPL,MSFT:1d:1y"
         );
     }
 
@@ -362,7 +376,7 @@ mod tests {
     fn batch_with_errors_is_not_cached() {
         let value = serde_json::json!({
             "quotes": { "AAPL": {} },
-            "errors": { "BADSYM": "not found" },
+            "errors": { "BADSYM": { "category": "not_found", "message": "not found" } },
         });
         assert_eq!(write_ttl(&value, ttl::QUOTES, true), None);
         assert_eq!(write_ttl(&value, ttl::QUOTES, false), None);

@@ -1,14 +1,14 @@
 //! Binance public market-data provider implementation (keyless).
 
-use super::{ChartProvider, CryptoProvider, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_base::providers::{ChartProvider, CryptoProvider, ProviderAdapter, ProviderCore};
 
 #[doc(hidden)]
 pub struct BinanceProvider;
 
 impl ProviderCore for BinanceProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Binance
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Binance
     }
 }
 
@@ -18,7 +18,7 @@ impl CryptoProvider for BinanceProvider {
         &self,
         id: &str,
         vs_currency: &str,
-    ) -> Result<crate::models::crypto::CryptoQuote> {
+    ) -> Result<finance_query_base::models::crypto::CryptoQuote> {
         crate::adapters::binance::fetch_crypto_quote_response(id, vs_currency).await
     }
 }
@@ -28,19 +28,19 @@ impl ChartProvider for BinanceProvider {
     async fn fetch_chart(
         &self,
         symbol: &str,
-        interval: crate::Interval,
-        range: crate::TimeRange,
-    ) -> Result<crate::models::chart::Chart> {
+        interval: finance_query_base::Interval,
+        range: finance_query_base::TimeRange,
+    ) -> Result<finance_query_base::models::chart::Chart> {
         crate::adapters::binance::fetch_chart_response(symbol, interval, range).await
     }
 
     async fn fetch_chart_range(
         &self,
         symbol: &str,
-        interval: crate::Interval,
+        interval: finance_query_base::Interval,
         start: i64,
         end: i64,
-    ) -> Result<crate::models::chart::Chart> {
+    ) -> Result<finance_query_base::models::chart::Chart> {
         crate::adapters::binance::fetch_chart_range_response(symbol, interval, start, end).await
     }
 }

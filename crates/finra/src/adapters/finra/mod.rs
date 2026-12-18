@@ -1,15 +1,14 @@
-//! FINRA — free daily short-sale volume from the primary source.
+//! FINRA: free daily short-sale volume from the primary source.
 //!
-//! Requires the **`finra`** feature flag.
+//! Requires the `finra` feature flag.
 //!
-//! `Ticker::short_volume()` previously needed Polygon. FINRA publishes the
-//! same daily aggregated short volume itself, free and without credentials,
-//! through the `otcMarket/regShoDaily` dataset — so routing `FUNDAMENTALS`
-//! here gives the method a keyless provider.
+//! FINRA publishes daily aggregated short volume, free and without
+//! credentials, through the `otcMarket/regShoDaily` dataset. Routing
+//! `FUNDAMENTALS` here gives `Ticker::short_volume()` a keyless provider.
 //!
 //! # Licence
 //!
-//! FINRA's Query API is free for **non-commercial** use. Commercial use needs
+//! FINRA's Query API is free for non-commercial use. Commercial use needs
 //! an agreement with FINRA; that is a licensing question, not a technical one,
 //! and this adapter does not change it.
 
@@ -19,9 +18,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::FinraClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. FINRA's anonymous tier is metered per day rather than
 /// per second; this only keeps a burst from looking abusive.
@@ -42,8 +41,9 @@ pub(crate) use fundamentals::fetch_short_volume_response;
 mod tests {
     use super::fundamentals::consolidate;
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use chrono::NaiveDate;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> FinraClient {
@@ -102,14 +102,14 @@ mod tests {
             .reg_sho_daily("AAPL", "2026-07-28".into(), "2026-07-29".into())
             .await
             .unwrap();
-        let series = consolidate(rows);
+        let series = consolidate(rows).unwrap();
 
         // Four raw rows across two dates collapse to two daily figures.
         assert_eq!(series.len(), 2);
-        // Chronological despite the payload being out of order — FINRA rejects
+        // Chronological despite the payload being out of order. FINRA rejects
         // server-side sorting on a date-range query.
-        assert_eq!(series[0].date.as_deref(), Some("2026-07-28"));
-        assert_eq!(series[1].date.as_deref(), Some("2026-07-29"));
+        assert_eq!(series[0].date, NaiveDate::from_ymd_opt(2026, 7, 28));
+        assert_eq!(series[1].date, NaiveDate::from_ymd_opt(2026, 7, 29));
 
         let day = &series[0];
         let expected_short = 71287.391347 + 8101622.503547 + 1433075.91414;
@@ -128,7 +128,7 @@ mod tests {
             ]))
             .unwrap();
 
-        let series = consolidate(rows);
+        let series = consolidate(rows).unwrap();
         assert_eq!(series.len(), 1);
         assert_eq!(series[0].short_volume, Some(15.0));
         // Nothing reported a total, so it must not become 0.0.
@@ -137,7 +137,7 @@ mod tests {
 
     #[tokio::test]
     async fn no_content_means_an_empty_series_not_an_error() {
-        // FINRA answers "matched nothing" with 204 and an empty body — a
+        // FINRA answers "matched nothing" with 204 and an empty body, a
         // symbol with no reportable short volume, not a failure.
         let mut server = mockito::Server::new_async().await;
         let _m = server
@@ -175,10 +175,10 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Api(msg) => {
+            FinanceError::Provider { context: msg, .. } => {
                 assert!(msg.contains("not available in this dataset"), "got {msg}");
             }
-            other => panic!("expected Api, got {other:?}"),
+            other => panic!("expected Provider, got {other:?}"),
         }
     }
 

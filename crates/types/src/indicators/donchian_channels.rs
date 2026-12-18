@@ -2,11 +2,13 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 use serde::{Deserialize, Serialize};
 
 /// Result of Donchian Channels calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct DonchianChannelsResult {
     /// Upper channel
     pub upper: Vec<Option<f64>>,
@@ -42,16 +44,10 @@ pub fn donchian_channels(
     lows: &[f64],
     period: usize,
 ) -> Result<DonchianChannelsResult> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {

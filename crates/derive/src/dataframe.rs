@@ -445,10 +445,25 @@ fn time_columns(
             )]
         });
     }
+    if is_naive_date(element) {
+        if time.unit.is_some() || !matches!(time.kind, TimeKind::Date) {
+            return fail("a `NaiveDate` field takes a plain `date` without a unit");
+        }
+        return Ok(if is_vec {
+            quote! {
+                [#helpers::naive_date_list(
+                    #name,
+                    #values.map(|v| v.map(|list| list.as_slice())),
+                )]
+            }
+        } else {
+            quote! { [#helpers::naive_date(#name, #values)] }
+        });
+    }
     let Some(epoch) = epoch_source(element, format_param) else {
         if is_vec || !is_string(element) {
             return fail(
-                "`datetime` and `date` support `i64`, `FormattedValue<i64>` and `String`, or a `Vec` of the integer types with `list`",
+                "`datetime` and `date` support `i64`, `FormattedValue<i64>`, `String` and `NaiveDate`, or a `Vec` of the integer types with `list`",
             );
         }
         if let Some(unit) = &time.unit {
@@ -845,6 +860,10 @@ fn first_generic(arguments: &PathArguments) -> Option<&Type> {
 
 fn is_chrono_datetime(ty: &Type) -> bool {
     matches!(ty, Type::Path(tp) if tp.path.segments.last().is_some_and(|s| s.ident == "DateTime"))
+}
+
+fn is_naive_date(ty: &Type) -> bool {
+    matches!(ty, Type::Path(tp) if tp.path.segments.last().is_some_and(|s| s.ident == "NaiveDate"))
 }
 
 fn is_string(ty: &Type) -> bool {

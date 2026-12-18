@@ -1,7 +1,8 @@
 //! Historical stock-directory requests.
 
+use chrono::NaiveDate;
+
 use crate::{FinanceError, Result};
-use serde::Serialize;
 
 pub fn date(value: &str) -> Result<()> {
     if chrono::NaiveDate::parse_from_str(value, "%Y-%m-%d")
@@ -9,39 +10,43 @@ pub fn date(value: &str) -> Result<()> {
     {
         Ok(())
     } else {
-        Err(FinanceError::InvalidParameter {
-            param: "date".into(),
-            reason: "expected a valid YYYY-MM-DD date".into(),
-        })
+        Err(FinanceError::invalid_parameter(
+            "date",
+            "expected a valid YYYY-MM-DD date",
+        ))
     }
 }
 
+/// Whether a stock directory request asks for active or delisted stocks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ListingStatus {
+    /// Stocks listed on the snapshot date.
+    Active,
+    /// Stocks no longer listed on the snapshot date.
+    Delisted,
+}
+
 /// A stock directory snapshot; independent of free-text search.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct StockListingRequest {
-    #[doc(hidden)]
-    pub date: String,
-    #[doc(hidden)]
-    pub active: bool,
-    #[doc(hidden)]
-    pub stock_type: Option<String>,
-    #[doc(hidden)]
-    pub locale: String,
-    #[doc(hidden)]
-    pub limit: u32,
+    as_of: NaiveDate,
+    status: ListingStatus,
+    stock_type: Option<String>,
+    locale: String,
+    page_size: u32,
 }
 
 impl StockListingRequest {
-    /// Request active or inactive stocks on an inclusive calendar date.
-    pub fn new(as_of: &str, active: bool) -> Result<Self> {
-        date(as_of)?;
-        Ok(Self {
-            date: as_of.into(),
-            active,
+    /// Request active or delisted stocks on an inclusive calendar date.
+    pub fn new(as_of: NaiveDate, status: ListingStatus) -> Self {
+        Self {
+            as_of,
+            status,
             stock_type: None,
             locale: "us".into(),
-            limit: 1000,
-        })
+            page_size: 1000,
+        }
     }
 
     /// Filter by a provider stock-type code, such as CS or ADRC.
@@ -56,14 +61,26 @@ impl StockListingRequest {
         self
     }
 
-    /// Snapshot date (`YYYY-MM-DD`).
-    pub fn as_of(&self) -> &str {
-        &self.date
+    /// Limit a page to 1 to 1000 directory entries.
+    pub fn with_page_size(mut self, page_size: u32) -> Result<Self> {
+        if !(1..=1000).contains(&page_size) {
+            return Err(FinanceError::invalid_parameter(
+                "page_size",
+                "expected 1..=1000",
+            ));
+        }
+        self.page_size = page_size;
+        Ok(self)
     }
 
-    /// Whether active or inactive stocks are requested.
-    pub fn active(&self) -> bool {
-        self.active
+    /// Snapshot date.
+    pub fn as_of(&self) -> NaiveDate {
+        self.as_of
+    }
+
+    /// Whether active or delisted stocks are requested.
+    pub fn status(&self) -> ListingStatus {
+        self.status
     }
 
     /// Stock-type filter, if any.
@@ -78,31 +95,19 @@ impl StockListingRequest {
 
     /// Maximum entries per provider page.
     pub fn page_size(&self) -> u32 {
-        self.limit
+        self.page_size
     }
 
     /// The fields a continuation must match. Changing them requires a new cursor version.
     pub(crate) fn cursor_identity(&self) -> String {
         serde_json::json!([
-            self.date,
-            self.active,
+            self.as_of,
+            self.status == ListingStatus::Active,
             self.stock_type,
             self.locale,
-            self.limit
+            self.page_size
         ])
         .to_string()
-    }
-
-    /// Limit a page to 1–1000 directory entries.
-    pub fn with_page_size(mut self, limit: u32) -> Result<Self> {
-        if !(1..=1000).contains(&limit) {
-            return Err(FinanceError::InvalidParameter {
-                param: "page_size".into(),
-                reason: "expected 1..=1000".into(),
-            });
-        }
-        self.limit = limit;
-        Ok(self)
     }
 }
 
@@ -112,14 +117,26 @@ mod tests {
 
     #[test]
     fn cursor_identity_is_pinned_to_the_query_fields() {
-        let request = StockListingRequest::new("2020-01-02", false)
-            .unwrap()
-            .with_stock_type("CS")
-            .with_page_size(2)
-            .unwrap();
+        let request = StockListingRequest::new(
+            NaiveDate::from_ymd_opt(2020, 1, 2).unwrap(),
+            ListingStatus::Delisted,
+        )
+        .with_stock_type("CS")
+        .with_page_size(2)
+        .unwrap();
         assert_eq!(
             request.cursor_identity(),
             r#"["2020-01-02",false,"CS","us",2]"#
         );
+    }
+
+    #[test]
+    fn page_size_outside_the_provider_range_is_rejected() {
+        let request = StockListingRequest::new(
+            NaiveDate::from_ymd_opt(2020, 1, 2).unwrap(),
+            ListingStatus::Active,
+        );
+        assert!(request.clone().with_page_size(0).is_err());
+        assert!(request.with_page_size(1001).is_err());
     }
 }

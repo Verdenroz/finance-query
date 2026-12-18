@@ -1,7 +1,9 @@
 use anyhow::Result;
 use clap::Parser;
 use finance_query_mcp::{metrics, tools::FinanceTools};
+use finance_query_server::rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware};
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
+use std::net::SocketAddr;
 use tracing::info;
 
 #[derive(Parser)]
@@ -55,7 +57,7 @@ async fn main() -> Result<()> {
         }
     });
 
-    // MCP is stateless — never connect to Redis, always fetch fresh.
+    // MCP is stateless: never connect to Redis, always fetch fresh.
     let cache = Cache::new(None).await;
     let providers = finance_query_server::build_providers().await?;
     let state = AppState {
@@ -88,11 +90,6 @@ async fn start_http(
     extra_allowed_hosts: Vec<String>,
     handler: FinanceTools,
 ) -> Result<()> {
-    use axum::{Router, routing::get};
-    use rmcp::transport::streamable_http_server::{
-        StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
-    };
-
     info!("Starting MCP server (HTTP transport) on {addr}");
 
     // rmcp defaults `allowed_hosts` to loopback only, rejecting any other
@@ -109,6 +106,37 @@ async fn start_http(
         info!(hosts = ?allowed_hosts, "HTTP transport allowed hosts configured");
     }
 
+    let rate_limit = RateLimitConfig::from_env();
+    info!(
+        "Rate limiting enabled: {} requests/minute per IP",
+        rate_limit.requests_per_minute
+    );
+    let router = http_router(handler, allowed_hosts, RateLimiterState::new(rate_limit));
+    let listener = tokio::net::TcpListener::bind(&addr).await?;
+    info!("Listening on http://{addr}/");
+
+    axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(async {
+        tokio::signal::ctrl_c().await.unwrap_or_default();
+    })
+    .await?;
+
+    Ok(())
+}
+
+fn http_router(
+    handler: FinanceTools,
+    allowed_hosts: Vec<String>,
+    rate_limiter: RateLimiterState,
+) -> axum::Router {
+    use axum::{Router, middleware, routing::get};
+    use rmcp::transport::streamable_http_server::{
+        StreamableHttpServerConfig, StreamableHttpService, session::local::LocalSessionManager,
+    };
+
     let service = StreamableHttpService::new(
         move || Ok(handler.clone()),
         LocalSessionManager::default().into(),
@@ -118,30 +146,24 @@ async fn start_http(
             .with_allowed_hosts(allowed_hosts),
     );
 
-    let router = Router::new()
+    let tools = Router::new()
+        .fallback_service(service)
+        .layer(middleware::from_fn_with_state(
+            rate_limiter,
+            rate_limit_middleware,
+        ));
+    Router::new()
         .route("/health", get(|| async { "ok" }))
         // Unauthenticated by design: Caddy blocks /mcp/metrics at the edge,
         // so this route is only reachable from inside the docker network.
         .route("/metrics", get(|| async { metrics::gather() }))
-        .fallback_service(service);
-    let listener = tokio::net::TcpListener::bind(&addr).await?;
-    info!("Listening on http://{addr}/");
-
-    axum::serve(listener, router)
-        .with_graceful_shutdown(async {
-            tokio::signal::ctrl_c().await.unwrap_or_default();
-        })
-        .await?;
-
-    Ok(())
+        .merge(tools)
 }
 
 fn init_edgar() {
     if let Ok(email) = std::env::var("EDGAR_EMAIL") {
-        match finance_query::edgar::init_with_config(
-            email,
-            "finance-query-mcp",
-            std::time::Duration::from_secs(30),
+        match finance_query::edgar::init_with(
+            finance_query::edgar::EdgarOptions::new(email).app_name("finance-query-mcp"),
         ) {
             Ok(_) => info!("EDGAR client initialized"),
             Err(e) => tracing::warn!("Failed to initialize EDGAR client: {e}"),
@@ -159,5 +181,62 @@ fn init_fred() {
         }
     } else {
         info!("FRED client not configured (set FRED_API_KEY to enable)");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::extract::ConnectInfo;
+    use axum::http::{Request, StatusCode};
+    use finance_query::Providers;
+    use std::sync::Arc;
+    use tower::ServiceExt;
+
+    async fn router(requests_per_minute: u32) -> axum::Router {
+        let state = AppState {
+            cache: Cache::new(None).await,
+            stream_hub: StreamHub::new(),
+            feed_hub: FeedHub::new(),
+            providers: Arc::new(Providers::builder().providers([]).build().await.unwrap()),
+        };
+        let limiter = RateLimiterState::new(RateLimitConfig {
+            requests_per_minute,
+            trust_forwarded_for: false,
+        });
+        http_router(
+            FinanceTools::new(graphql::build_schema(state)),
+            vec!["localhost".to_string()],
+            limiter,
+        )
+    }
+
+    fn get(path: &str) -> Request<Body> {
+        let mut request = Request::get(path)
+            .header("host", "localhost")
+            .body(Body::empty())
+            .unwrap();
+        let peer: SocketAddr = "203.0.113.1:4000".parse().unwrap();
+        request.extensions_mut().insert(ConnectInfo(peer));
+        request
+    }
+
+    #[tokio::test]
+    async fn mcp_requests_past_the_rate_limit_are_refused() {
+        let router = router(1).await;
+        let first = router.clone().oneshot(get("/mcp")).await.unwrap();
+        assert_ne!(first.status(), StatusCode::TOO_MANY_REQUESTS);
+        let second = router.oneshot(get("/mcp")).await.unwrap();
+        assert_eq!(second.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn health_and_metrics_are_not_rate_limited() {
+        let router = router(1).await;
+        for path in ["/health", "/health", "/metrics", "/metrics"] {
+            let response = router.clone().oneshot(get(path)).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK, "{path}");
+        }
     }
 }

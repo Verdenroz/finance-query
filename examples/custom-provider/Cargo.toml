@@ -1,0 +1,14 @@
+[package]
+name = "custom-provider"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "A finance-query provider written outside the finance-query workspace"
+
+[dependencies]
+finance-query = { path = "../.." }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[workspace]

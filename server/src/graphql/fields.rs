@@ -1,13 +1,13 @@
 //! GraphQL field-selection primitives shared by REST (`main.rs`) and MCP
-//! (`mcp/src/tools/gql.rs`) — the single source of truth for
+//! (`mcp/src/tools/gql.rs`), the single source of truth for
 //! valid GraphQL field names, composite (nested-object) sub-selections, and
 //! the escaping/selection-building helpers both transports need to safely
 //! splice caller-requested field names into query text.
 //!
-//! Each consumer still owns its own "default fields when omitted" policy —
+//! Each consumer still owns its own "default fields when omitted" policy:
 //! REST defaults to the full `*_VALID_FIELDS` set (backward-compatible, no
 //! curation), MCP defaults to a smaller curated set to keep responses small
-//! for an LLM context window — so `*_DEFAULT_FIELDS` constants stay local to
+//! for an LLM context window, so `*_DEFAULT_FIELDS` constants stay local to
 //! each consumer, built from the shared `*_VALID_FIELDS` here.
 
 // ── Safe string-literal interpolation ────────────────────────────────────────
@@ -53,8 +53,8 @@ pub fn unwrap_field(mut data: serde_json::Value, field: &str) -> serde_json::Val
 // `mcp/src/tools/gql.rs`) since REST and MCP take field lists in
 // different shapes (raw CSV `&str` vs. pre-split `Vec<String>`) and have
 // different "fields omitted" defaults (REST: everything; MCP: a curated
-// subset). Only the field-name/composite-sub-selection *data* below —
-// objective facts about the GraphQL schema — is shared.
+// subset). Only the field-name/composite-sub-selection *data* below,
+// objective facts about the GraphQL schema, is shared.
 
 /// Valid GraphQL field names for `GqlQuote`.
 ///
@@ -184,10 +184,10 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     // Company profile
     "sector",
     "sectorKey",
-    "sectorDisp",
+    "sectorDisplay",
     "industry",
     "industryKey",
-    "industryDisp",
+    "industryDisplay",
     "longBusinessSummary",
     "website",
     "irWebsite",
@@ -212,8 +212,8 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     // Exchange metadata
     "timeZoneFullName",
     "timeZoneShortName",
-    "gmtOffSetMilliseconds",
-    "firstTradeDateEpochUtc",
+    "gmtOffsetMs",
+    "firstTradeDate",
     "exchangeDataDelayedBy",
     "financialCurrency",
     "tradeable",
@@ -238,12 +238,6 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     "majorHoldersBreakdown",
     "netSharePurchaseActivity",
     "secFilings",
-    "balanceSheetHistory",
-    "balanceSheetHistoryQuarterly",
-    "cashflowStatementHistory",
-    "cashflowStatementHistoryQuarterly",
-    "incomeStatementHistory",
-    "incomeStatementHistoryQuarterly",
     "equityPerformance",
     "indexTrend",
     "industryTrend",
@@ -305,7 +299,14 @@ pub const GQL_SPARK_VALID_FIELDS: &[&str] = &[
 ];
 
 /// Valid GraphQL field names for `GqlNews`.
-pub const GQL_NEWS_VALID_FIELDS: &[&str] = &["title", "link", "source", "img", "time", "sentiment"];
+pub const GQL_NEWS_VALID_FIELDS: &[&str] = &[
+    "title",
+    "link",
+    "source",
+    "image",
+    "publishedAt",
+    "sentiment",
+];
 
 /// `sentiment` is composite (`GqlSentiment`) and needs its own nested sub-selection.
 pub const NEWS_COMPOSITE_FIELDS: &[(&str, &str)] = &[("sentiment", "{ label score confidence }")];
@@ -330,7 +331,7 @@ pub const COT_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
 )];
 
 /// Valid GraphQL field names for `GqlFeedEntry` (top-level `feeds` root field).
-pub const GQL_FEEDS_VALID_FIELDS: &[&str] = &["title", "url", "published", "summary", "source"];
+pub const GQL_FEEDS_VALID_FIELDS: &[&str] = &["title", "link", "publishedAt", "summary", "source"];
 
 /// Valid GraphQL field names for `GqlTrendingQuote` (top-level `trending` root field).
 pub const GQL_TRENDING_VALID_FIELDS: &[&str] = &[
@@ -344,7 +345,7 @@ pub const GQL_TRENDING_VALID_FIELDS: &[&str] = &[
 pub const GQL_DIVIDENDS_VALID_FIELDS: &[&str] = &["dividends", "analytics"];
 
 /// `dividends`/`analytics` are both composite (`GqlDividend`/`GqlDividendAnalytics`)
-/// and require a nested sub-selection — bare field names are invalid GraphQL.
+/// and require a nested sub-selection: bare field names are invalid GraphQL.
 /// `analytics.lastPayment`/`firstPayment` are themselves `GqlDividend`, hence
 /// the doubly-nested selection.
 pub const DIVIDENDS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
@@ -366,24 +367,24 @@ pub const GQL_OPTIONS_VALID_FIELDS: &[&str] = &["expirationDates", "strikes", "c
 pub const OPTIONS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     (
         "calls",
-        "{ contractSymbol strike currency lastPrice change percentChange volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
+        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask expiration lastTradeDate impliedVolatility inTheMoney }",
     ),
     (
         "puts",
-        "{ contractSymbol strike currency lastPrice change percentChange volume openInterest bid ask contractSize expiration lastTradeDate impliedVolatility inTheMoney }",
+        "{ contractSymbol strike currency lastPrice change changePercent volume openInterest bid ask expiration lastTradeDate impliedVolatility inTheMoney }",
     ),
 ];
 
 // ── Calendar ─────────────────────────────────────────────────────────────────
 
 /// Valid top-level fields for `GqlCalendarEvent`. `event` is a GraphQL union
-/// and — unlike every other composite field in this file — is always
+/// and, unlike every other composite field in this file, is always
 /// expanded with inline fragments for all 6 variants rather than a flat
 /// nested-object sub-selection (`build_rest_calendar_selection` in
 /// `handlers/calendar.rs` / MCP's calendar tool own that expansion).
 pub const GQL_CALENDAR_VALID_FIELDS: &[&str] = &["timestamp", "date", "symbol", "event"];
 
-/// Full inline-fragment selection for the `GqlEventKind` union — spliced in
+/// Full inline-fragment selection for the `GqlEventKind` union, spliced in
 /// whenever `event` is selected.
 pub const CALENDAR_EVENT_UNION_SELECTION: &str = "{ \
     __typename \
@@ -391,16 +392,16 @@ pub const CALENDAR_EVENT_UNION_SELECTION: &str = "{ \
     ... on GqlExDividendEvent { amount } \
     ... on GqlDividendPaymentEvent { amount } \
     ... on GqlOptionsExpirationEvent { contractCount } \
-    ... on GqlEconomicReleaseEvent { name seriesId } \
+    ... on GqlEconomicReleaseEvent { name releaseId } \
     ... on GqlUnknownEvent { raw } \
 }";
 
-/// `marketCalendar` (`GqlMarketCalendarEntry`) — `detail` is a union
+/// `marketCalendar` (`GqlMarketCalendarEntry`): `detail` is a union
 /// (`GqlMarketCalendarDetail`), always expanded with inline fragments for
 /// all 6 variants, mirroring `GQL_CALENDAR_VALID_FIELDS` above.
-pub const GQL_MARKET_CALENDAR_VALID_FIELDS: &[&str] = &["symbol", "date", "detail"];
+pub const GQL_MARKET_CALENDAR_VALID_FIELDS: &[&str] = &["symbol", "date", "time", "detail"];
 
-/// Full inline-fragment selection for the `GqlMarketCalendarDetail` union —
+/// Full inline-fragment selection for the `GqlMarketCalendarDetail` union,
 /// spliced in whenever `detail` is selected.
 pub const MARKET_CALENDAR_DETAIL_UNION_SELECTION: &str = "{ \
     __typename \
@@ -408,12 +409,12 @@ pub const MARKET_CALENDAR_DETAIL_UNION_SELECTION: &str = "{ \
     ... on GqlMarketIpoDetail { company exchange actions shares priceRange marketCap } \
     ... on GqlMarketDividendDetail { dividend adjDividend recordDate paymentDate declarationDate } \
     ... on GqlMarketSplitDetail { numerator denominator } \
-    ... on GqlMarketHolidayDetail { name exchange status open close } \
-    ... on GqlMarketEconomicDetail { event country actual previous estimate change changePercentage impact } \
+    ... on GqlMarketHolidayDetail { name exchange status marketState open close } \
+    ... on GqlMarketEconomicDetail { event country actual previous estimate change changePercent impact } \
     ... on GqlMarketUnknownDetail { raw } \
 }";
 
-/// `commodity` (`GqlCommodityQuote`) — flat, no composite fields.
+/// `commodity` (`GqlCommodityQuote`): flat, no composite fields.
 pub const GQL_COMMODITY_QUOTE_VALID_FIELDS: &[&str] = &[
     "symbol",
     "name",
@@ -424,7 +425,7 @@ pub const GQL_COMMODITY_QUOTE_VALID_FIELDS: &[&str] = &[
     "timestamp",
 ];
 
-/// `forex` (`GqlForexQuote`) — flat, no composite fields.
+/// `forex` (`GqlForexQuote`): flat, no composite fields.
 pub const GQL_FOREX_QUOTE_VALID_FIELDS: &[&str] = &[
     "symbol",
     "baseCurrency",
@@ -437,7 +438,7 @@ pub const GQL_FOREX_QUOTE_VALID_FIELDS: &[&str] = &[
     "timestamp",
 ];
 
-/// `futures` (`GqlFuturesQuote`) — flat, no composite fields.
+/// `futures` (`GqlFuturesQuote`): flat, no composite fields.
 pub const GQL_FUTURES_QUOTE_VALID_FIELDS: &[&str] = &[
     "symbol",
     "name",
@@ -452,7 +453,7 @@ pub const GQL_FUTURES_QUOTE_VALID_FIELDS: &[&str] = &[
     "timestamp",
 ];
 
-/// `indexConstituents` (`GqlIndexConstituent`) — flat, no composite fields.
+/// `indexConstituents` (`GqlIndexConstituent`): flat, no composite fields.
 pub const GQL_INDEX_CONSTITUENT_VALID_FIELDS: &[&str] = &[
     "symbol",
     "name",
@@ -464,11 +465,11 @@ pub const GQL_INDEX_CONSTITUENT_VALID_FIELDS: &[&str] = &[
     "founded",
 ];
 
-/// `sectorPerformance` (`GqlMarketSectorPerformance`) — flat, no composite fields.
+/// `sectorPerformance` (`GqlMarketSectorPerformance`): flat, no composite fields.
 pub const GQL_MARKET_SECTOR_PERFORMANCE_VALID_FIELDS: &[&str] =
     &["sector", "exchange", "changePercent"];
 
-/// `sectorPe` (`GqlMarketSectorPe`) — flat, no composite fields.
+/// `sectorPe` (`GqlMarketSectorPe`): flat, no composite fields.
 pub const GQL_MARKET_SECTOR_PE_VALID_FIELDS: &[&str] = &["sector", "exchange", "pe", "date"];
 
 // ── Market-wide (indices reuse GQL_QUOTE_VALID_FIELDS) ──────────────────────
@@ -486,7 +487,6 @@ pub const GQL_MARKET_SUMMARY_VALID_FIELDS: &[&str] = &[
     "regularMarketChangePercent",
     "regularMarketPreviousClose",
     "regularMarketTime",
-    "spark",
 ];
 
 /// Valid fields for `GqlFearAndGreed`.
@@ -498,10 +498,10 @@ pub const GQL_COIN_VALID_FIELDS: &[&str] = &[
     "id",
     "symbol",
     "name",
-    "currentPrice",
+    "price",
     "marketCap",
-    "priceChangePercentage24H",
-    "totalVolume",
+    "changePercent24h",
+    "volume24h",
     "circulatingSupply",
     "image",
     "marketCapRank",
@@ -530,7 +530,7 @@ pub const GQL_GLOBAL_CRYPTO_STATS_VALID_FIELDS: &[&str] = &[
     "totalVolumeUsd",
     "btcDominance",
     "ethDominance",
-    "marketCapChangePercentage24HUsd",
+    "marketCapChangePercent24hUsd",
 ];
 
 // ── FRED (economic series + Treasury yields) ────────────────────────────────
@@ -554,21 +554,21 @@ pub const GQL_TREASURY_AUCTION_VALID_FIELDS: &[&str] = &[
     "maturityDate",
     "reopening",
     "auctionFormat",
-    "intRate",
-    "offeringAmt",
+    "interestRate",
+    "offeringAmount",
     "totalTendered",
     "totalAccepted",
     "bidToCoverRatio",
     "highYield",
-    "highDiscntRate",
+    "highDiscountRate",
     "highInvestmentRate",
     "highPrice",
     "primaryDealerAccepted",
     "directBidderAccepted",
     "indirectBidderAccepted",
-    "compAccepted",
-    "noncompAccepted",
-    "somaAccepted",
+    "competitiveAccepted",
+    "noncompetitiveAccepted",
+    "federalReserveAccepted",
 ];
 
 pub const GQL_UPCOMING_AUCTION_VALID_FIELDS: &[&str] = &[
@@ -577,7 +577,7 @@ pub const GQL_UPCOMING_AUCTION_VALID_FIELDS: &[&str] = &[
     "securityTerm",
     "cusip",
     "reopening",
-    "offeringAmt",
+    "offeringAmount",
     "announcementDate",
     "auctionDate",
     "issueDate",
@@ -593,8 +593,8 @@ pub const MARKET_HOURS_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
 
 pub const GQL_QUOTE_TYPE_VALID_FIELDS: &[&str] = &[
     "exchange",
-    "firstTradeDateEpochUtc",
-    "gmtOffSetMilliseconds",
+    "firstTradeDate",
+    "gmtOffsetMs",
     "longName",
     "maxAge",
     "messageBoardId",
@@ -615,23 +615,26 @@ pub const GQL_EXCHANGE_VALID_FIELDS: &[&str] =
 
 // ── Screeners (predefined + custom) ─────────────────────────────────────────
 
-pub const GQL_SCREENER_RESULTS_VALID_FIELDS: &[&str] = &[
-    "quotes",
-    "type",
-    "description",
-    "lastUpdated",
-    "total",
-    "pageInfo",
-];
+pub const GQL_SCREENER_RESULTS_VALID_FIELDS: &[&str] =
+    &["quotes", "type", "description", "lastUpdated", "total"];
 
-/// Full field set for a single `GqlScreenerQuote` — always expanded whole
+/// Result fields of a custom screener page.
+pub const GQL_CUSTOM_SCREENER_VALID_FIELDS: &[&str] =
+    &["rows", "total", "offset", "size", "skipped"];
+
+pub const CUSTOM_SCREENER_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
+    "rows",
+    "{ quote { symbol shortName longName displayName quoteType exchange regularMarketPrice regularMarketChange regularMarketChangePercent regularMarketVolume averageDailyVolume3m marketCap trailingPE fiftyTwoWeekChangePercent currency } values categories }",
+)];
+
+/// Full field set for a single `GqlScreenerQuote`, always expanded whole
 /// when `quotes` is selected (consistent with sector/industry/search: no
 /// deep configurability below the first composite boundary).
 pub const GQL_SCREENER_QUOTE_FIELDS: &str = "{ \
     symbol shortName longName displayName quoteType exchange \
     regularMarketPrice regularMarketChange regularMarketChangePercent \
     regularMarketOpen regularMarketDayHigh regularMarketDayLow regularMarketPreviousClose regularMarketTime \
-    regularMarketVolume averageDailyVolume3Month averageDailyVolume10Day marketCap sharesOutstanding \
+    regularMarketVolume averageDailyVolume3m averageDailyVolume10d marketCap sharesOutstanding \
     fiftyTwoWeekHigh fiftyTwoWeekLow fiftyTwoWeekChange fiftyTwoWeekChangePercent \
     fiftyDayAverage fiftyDayAverageChange fiftyDayAverageChangePercent \
     twoHundredDayAverage twoHundredDayAverageChange twoHundredDayAverageChangePercent \
@@ -644,13 +647,8 @@ pub const GQL_SCREENER_QUOTE_FIELDS: &str = "{ \
     earningsTimestamp earningsTimestampStart earningsTimestampEnd currency \
 }";
 
-pub const SCREENER_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
-    ("quotes", GQL_SCREENER_QUOTE_FIELDS),
-    (
-        "pageInfo",
-        "{ hasNextPage hasPreviousPage startCursor endCursor }",
-    ),
-];
+pub const SCREENER_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] =
+    &[("quotes", GQL_SCREENER_QUOTE_FIELDS)];
 
 // ── Search / Lookup ──────────────────────────────────────────────────────────
 
@@ -660,7 +658,7 @@ pub const GQL_SEARCH_RESULTS_VALID_FIELDS: &[&str] =
 pub const SEARCH_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     (
         "quotes",
-        "{ symbol shortName longName quoteType exchange exchDisp typeDisp industry industryDisp sector sectorDisp isYahooFinance dispSecIndFlag logoUrl score }",
+        "{ symbol shortName longName quoteType exchange exchangeDisplay typeDisplay industry industryDisplay sector sectorDisplay logoUrl }",
     ),
     (
         "news",
@@ -676,7 +674,7 @@ pub const GQL_LOOKUP_RESULTS_VALID_FIELDS: &[&str] = &["quotes", "start", "count
 
 pub const LOOKUP_RESULTS_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
     "quotes",
-    "{ symbol shortName longName quoteType exchange exchDisp typeDisp industry sector regularMarketPrice regularMarketChange regularMarketChangePercent regularMarketPreviousClose logoUrl companyLogoUrl }",
+    "{ symbol shortName longName quoteType exchange exchangeDisplay typeDisplay industry sector regularMarketPrice regularMarketChange regularMarketChangePercent regularMarketPreviousClose logoUrl companyLogoUrl }",
 )];
 
 // ── Recommendations ──────────────────────────────────────────────────────────
@@ -695,7 +693,7 @@ pub const FINANCIAL_LINE_ITEM_COMPOSITE_FIELDS: &[(&str, &str)] = &[("values", "
 
 // ── Holders (6 GraphQL fields, each a structurally distinct type) ───────────
 
-/// `majorHolders` (`GqlMajorHoldersBreakdown`) — all scalar, no nesting needed.
+/// `majorHolders` (`GqlMajorHoldersBreakdown`): all scalar, no nesting needed.
 pub const GQL_MAJOR_HOLDERS_VALID_FIELDS: &[&str] = &[
     "insidersPercentHeld",
     "institutionsCount",
@@ -706,22 +704,22 @@ pub const GQL_MAJOR_HOLDERS_VALID_FIELDS: &[&str] = &[
 
 /// Shared sub-selection for `GqlInstitutionOwner`/`GqlFundOwner` (same shape).
 pub const GQL_OWNER_FIELDS: &str =
-    "{ maxAge organization pctHeld position value pctChange reportDate }";
+    "{ maxAge organization heldPercent position value changePercent reportDate }";
 
-/// `institutionalHolders` (`GqlInstitutionOwnership`) — `ownershipList` is
+/// `institutionalHolders` (`GqlInstitutionOwnership`): `ownershipList` is
 /// `[GqlInstitutionOwner]` (composite).
 pub const GQL_INSTITUTIONAL_HOLDERS_VALID_FIELDS: &[&str] = &["maxAge", "ownershipList"];
 
-/// `mutualFundHolders` (`GqlFundOwnership`) — `ownershipList` is
+/// `mutualFundHolders` (`GqlFundOwnership`): `ownershipList` is
 /// `[GqlFundOwner]` (composite, same shape as `GqlInstitutionOwner`).
 pub const GQL_MUTUAL_FUND_HOLDERS_VALID_FIELDS: &[&str] = &["maxAge", "ownershipList"];
 
-/// `insiderTransactions` (`GqlInsiderTransactions`) — `transactions` is
+/// `insiderTransactions` (`GqlInsiderTransactions`): `transactions` is
 /// `[GqlInsiderTransaction]` (composite).
 pub const GQL_INSIDER_TRANSACTIONS_VALID_FIELDS: &[&str] = &["maxAge", "transactions"];
 pub const GQL_INSIDER_TRANSACTIONS_COMPOSITE: &str = "{ maxAge shares value filerName filerRelation filerUrl moneyText startDate ownership transactionText }";
 
-/// `insiderPurchases` (`GqlNetSharePurchaseActivity`) — all scalar.
+/// `insiderPurchases` (`GqlNetSharePurchaseActivity`): all scalar.
 pub const GQL_INSIDER_PURCHASES_VALID_FIELDS: &[&str] = &[
     "period",
     "buyInfoCount",
@@ -737,37 +735,37 @@ pub const GQL_INSIDER_PURCHASES_VALID_FIELDS: &[&str] = &[
     "maxAge",
 ];
 
-/// `insiderRoster` (`GqlInsiderHolders`) — `holders` is `[GqlInsiderHolder]`
+/// `insiderRoster` (`GqlInsiderHolders`): `holders` is `[GqlInsiderHolder]`
 /// (composite).
 pub const GQL_INSIDER_ROSTER_VALID_FIELDS: &[&str] = &["holders"];
 pub const GQL_INSIDER_ROSTER_COMPOSITE: &str = "{ maxAge name relation url transactionDescription latestTransDate positionDirect positionDirectDate positionIndirect positionIndirectDate }";
 
 // ── Analysis (4 GraphQL fields, each a structurally distinct type) ─────────
 
-/// `recommendationTrend` (`GqlRecommendationTrend`) — `trend` is
+/// `recommendationTrend` (`GqlRecommendationTrend`): `trend` is
 /// `[GqlRecommendationPeriod]` (composite).
 pub const GQL_RECOMMENDATION_TREND_VALID_FIELDS: &[&str] = &["trend", "maxAge"];
 pub const GQL_RECOMMENDATION_TREND_COMPOSITE: &str =
     "{ period strongBuy buy hold sell strongSell }";
 
-/// `gradingHistory` (`GqlUpgradeDowngradeHistory`) — `history` is
+/// `gradingHistory` (`GqlUpgradeDowngradeHistory`): `history` is
 /// `[GqlGradeChange]` (composite).
 pub const GQL_GRADING_HISTORY_VALID_FIELDS: &[&str] = &["history", "maxAge"];
-pub const GQL_GRADING_HISTORY_COMPOSITE: &str = "{ epochGradeDate firm fromGrade toGrade action priorPriceTarget currentPriceTarget priceTargetAction }";
+pub const GQL_GRADING_HISTORY_COMPOSITE: &str = "{ gradeDate firm fromGrade toGrade action priorPriceTarget currentPriceTarget priceTargetAction }";
 
-/// `earningsEstimate` (`GqlEarningsTrend`) — `trend` is
+/// `earningsEstimate` (`GqlEarningsTrend`): `trend` is
 /// `[GqlEarningsTrendPeriod]` (composite, itself containing further nested
 /// composites: earningsEstimate/revenueEstimate/epsTrend/epsRevisions).
 pub const GQL_EARNINGS_ESTIMATE_VALID_FIELDS: &[&str] = &["defaultMethodology", "maxAge", "trend"];
-pub const GQL_EARNINGS_ESTIMATE_COMPOSITE: &str = "{ endDate earningsEstimate { avg low high yearAgoEps numberOfAnalysts growth earningsCurrency } revenueEstimate { avg low high numberOfAnalysts yearAgoRevenue growth } epsTrend { current sevenDaysAgo thirtyDaysAgo sixtyDaysAgo ninetyDaysAgo } epsRevisions { upLast7Days upLast30Days downLast7Days downLast30Days downLast90Days epsRevisionsCurrency } }";
+pub const GQL_EARNINGS_ESTIMATE_COMPOSITE: &str = "{ period endDate growth earningsEstimate { avg low high yearAgoEps numberOfAnalysts growth earningsCurrency } revenueEstimate { avg low high numberOfAnalysts yearAgoRevenue growth } epsTrend { current sevenDaysAgo thirtyDaysAgo sixtyDaysAgo ninetyDaysAgo } epsRevisions { upLast7d upLast30d downLast7d downLast30d downLast90d epsRevisionsCurrency } }";
 
-/// `earningsHistory` (`GqlEarningsHistory`) — `history` is
+/// `earningsHistory` (`GqlEarningsHistory`): `history` is
 /// `[GqlEarningsHistoryEntry]` (composite).
 pub const GQL_EARNINGS_HISTORY_VALID_FIELDS: &[&str] = &["defaultMethodology", "history"];
 pub const GQL_EARNINGS_HISTORY_COMPOSITE: &str =
     "{ maxAge quarter period currency epsActual epsEstimate epsDifference surprisePercent }";
 
-/// `companyProfile` (`GqlCompanyProfile`) — flat, no composite fields.
+/// `companyProfile` (`GqlCompanyProfile`): flat, no composite fields.
 pub const GQL_COMPANY_PROFILE_VALID_FIELDS: &[&str] = &[
     "symbol",
     "name",
@@ -790,13 +788,13 @@ pub const GQL_COMPANY_PROFILE_VALID_FIELDS: &[&str] = &[
     "providerId",
 ];
 
-/// `earningsSurprises` (`GqlEarningsSurpriseHistory`) — `surprises` is
+/// `earningsSurprises` (`GqlEarningsSurpriseHistory`): `surprises` is
 /// `[GqlEarningsSurprise]` (composite).
 pub const GQL_EARNINGS_SURPRISES_VALID_FIELDS: &[&str] = &["surprises"];
 pub const GQL_EARNINGS_SURPRISES_COMPOSITE: &str =
     "{ symbol date actualEps estimatedEps surprise surprisePercent }";
 
-/// `ratingConsensus` (`GqlRatingConsensus`) — flat, no composite fields.
+/// `ratingConsensus` (`GqlRatingConsensus`): flat, no composite fields.
 pub const GQL_RATING_CONSENSUS_VALID_FIELDS: &[&str] = &[
     "symbol",
     "strongBuy",
@@ -807,7 +805,7 @@ pub const GQL_RATING_CONSENSUS_VALID_FIELDS: &[&str] = &[
     "consensus",
 ];
 
-/// `priceTargetConsensus` (`GqlPriceTargetConsensus`) — flat, no composite fields.
+/// `priceTargetConsensus` (`GqlPriceTargetConsensus`): flat, no composite fields.
 pub const GQL_PRICE_TARGET_CONSENSUS_VALID_FIELDS: &[&str] = &[
     "symbol",
     "targetHigh",
@@ -816,7 +814,7 @@ pub const GQL_PRICE_TARGET_CONSENSUS_VALID_FIELDS: &[&str] = &[
     "targetMedian",
 ];
 
-/// `etfProfile` (`GqlEtfProfile`) — `holdings`/`sectorWeightings`/
+/// `etfProfile` (`GqlEtfProfile`): `holdings`/`sectorWeightings`/
 /// `countryWeightings` are composites.
 pub const GQL_ETF_PROFILE_VALID_FIELDS: &[&str] = &[
     "symbol",
@@ -835,25 +833,27 @@ pub const GQL_ETF_HOLDING_COMPOSITE: &str = "{ symbol description weight }";
 pub const GQL_ETF_SECTOR_WEIGHTING_COMPOSITE: &str = "{ sector weight }";
 pub const GQL_ETF_COUNTRY_WEIGHTING_COMPOSITE: &str = "{ country weight }";
 
-/// `filingSections` (`[GqlFilingSection]`) — flat, no composite fields.
+/// `filingSections` (`[GqlFilingSection]`): flat, no composite fields.
 pub const GQL_FILING_SECTION_VALID_FIELDS: &[&str] = &["section", "content"];
 
-/// `riskFactors` (`[GqlRiskFactor]`) — flat, no composite fields.
+/// `riskFactors` (`[GqlRiskFactor]`): flat, no composite fields.
 pub const GQL_RISK_FACTOR_VALID_FIELDS: &[&str] = &["title", "text", "category", "filingDate"];
 
-/// `pressReleases` (`[GqlPressRelease]`) — flat, no composite fields.
-pub const GQL_PRESS_RELEASE_VALID_FIELDS: &[&str] = &["symbol", "date", "title", "text"];
+/// `pressReleases` (`[GqlPressRelease]`): flat, no composite fields.
+pub const GQL_PRESS_RELEASE_VALID_FIELDS: &[&str] = &["symbol", "publishedAt", "title", "text"];
 
-/// `earningsTranscript` (`GqlEarningsTranscript`) — flat, no composite fields.
+/// `earningsTranscript`, `transcript` and `transcripts` (`GqlEarningsTranscript`)
+/// without its paginated `paragraphs` connection.
 pub const GQL_EARNINGS_TRANSCRIPT_VALID_FIELDS: &[&str] =
-    &["symbol", "quarter", "year", "date", "text"];
+    &["symbol", "quarter", "year", "date", "title", "url", "text"];
 
-/// `congressionalTrades` (`GqlCongressionalTrade`) — flat, no composite fields.
+/// `congressionalTrades` (`GqlCongressionalTrade`): flat, no composite fields.
 pub const GQL_CONGRESSIONAL_TRADE_VALID_FIELDS: &[&str] = &[
     "symbol",
     "firstName",
     "lastName",
     "office",
+    "chamber",
     "district",
     "tradeType",
     "amount",
@@ -865,16 +865,16 @@ pub const GQL_CONGRESSIONAL_TRADE_VALID_FIELDS: &[&str] = &[
     "link",
 ];
 
-/// `failsToDeliver` (`GqlFailToDeliver`) — flat, no composite fields.
+/// `failsToDeliver` (`GqlFailToDeliver`): flat, no composite fields.
 pub const GQL_FAIL_TO_DELIVER_VALID_FIELDS: &[&str] =
     &["symbol", "date", "quantity", "price", "name", "description"];
 
 // ── Technical indicators ─────────────────────────────────────────────────────
 
-/// Valid fields for `GqlIndicatorsSummary` — camelCase GraphQL field names
+/// Valid fields for `GqlIndicatorsSummary`: camelCase GraphQL field names
 /// (matching `#[graphql(rename_fields = "camelCase")]`, NOT the Rust/serde
 /// snake_case names). A handful of these are composite types (stochastic,
-/// macd, aroon, etc.) and require their own nested sub-selection — see
+/// macd, aroon, etc.) and require their own nested sub-selection. See
 /// `INDICATOR_COMPOSITE_FIELDS`.
 pub const GQL_INDICATORS_VALID_FIELDS: &[&str] = &[
     "sma10",
@@ -914,8 +914,7 @@ pub const GQL_INDICATORS_VALID_FIELDS: &[&str] = &[
     "supertrend",
     "ichimoku",
     "parabolicSar",
-    "bullBearPower",
-    "elderRayIndex",
+    "elderRay",
     "bollingerBands",
     "atr14",
     "keltnerChannels",
@@ -943,9 +942,9 @@ pub const GQL_INDICATORS_VALID_FIELDS: &[&str] = &[
 pub const INDICATOR_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     ("stochastic", "{ k d }"),
     ("stochasticRsi", "{ k d }"),
-    ("macd", "{ macd signal histogram }"),
-    ("aroon", "{ aroonUp aroonDown }"),
-    ("supertrend", "{ value trend }"),
+    ("macd", "{ line signal histogram }"),
+    ("aroon", "{ up down }"),
+    ("supertrend", "{ value isUptrend }"),
     (
         "ichimoku",
         "{ conversionLine baseLine leadingSpanA leadingSpanB laggingSpan }",
@@ -953,8 +952,7 @@ pub const INDICATOR_COMPOSITE_FIELDS: &[(&str, &str)] = &[
     ("bollingerBands", "{ upper middle lower }"),
     ("keltnerChannels", "{ upper middle lower }"),
     ("donchianChannels", "{ upper middle lower }"),
-    ("bullBearPower", "{ bullPower bearPower }"),
-    ("elderRayIndex", "{ bullPower bearPower }"),
+    ("elderRay", "{ bullPower bearPower }"),
     ("pivotPoints", "{ pivot r1 r2 r3 s1 s2 s3 }"),
     ("fibonacciPivotPoints", "{ pivot r1 r2 r3 s1 s2 s3 }"),
     (
@@ -1005,32 +1003,6 @@ pub const EDGAR_SUBMISSIONS_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
     "filings",
     "{ accessionNumber filingDate reportDate form size primaryDocument primaryDocDescription }",
 )];
-
-// ── Transcripts ──────────────────────────────────────────────────────────────
-
-/// Valid fields for `GqlTranscriptWithMeta` (the `transcripts` list field).
-pub const GQL_TRANSCRIPT_VALID_FIELDS: &[&str] =
-    &["eventId", "quarter", "year", "title", "url", "transcript"];
-
-const TRANSCRIPT_CONTENT_FIELDS: &str = "{ companyId eventId version speakerMapping { speaker speakerData { company name role } } transcript { numberOfSpeakers text } }";
-const TRANSCRIPT_METADATA_FIELDS: &str = "{ date eventId eventType fiscalPeriod fiscalYear isLatest s3Url title transcriptId transcriptType updated }";
-
-/// `transcript` (`GqlTranscript`) is composite and needs its own nested
-/// sub-selection; stops at whole-transcript `text`, excluding
-/// `paragraphs`/`sentences`/`words` (word-level timing data would be huge).
-pub const TRANSCRIPT_COMPOSITE_FIELDS: &[(&str, &str)] = &[(
-    "transcript",
-    "{ transcriptContent { companyId eventId version speakerMapping { speaker speakerData { company name role } } transcript { numberOfSpeakers text } } transcriptMetadata { date eventId eventType fiscalPeriod fiscalYear isLatest s3Url title transcriptId transcriptType updated } }",
-)];
-
-/// Valid fields for the singular `transcript` field (`GqlTranscript` — the
-/// service returns a bare `Transcript`, no list-entry metadata wrapper).
-pub const GQL_TRANSCRIPT_SINGLE_VALID_FIELDS: &[&str] =
-    &["transcriptContent", "transcriptMetadata"];
-pub const TRANSCRIPT_SINGLE_COMPOSITE_FIELDS: &[(&str, &str)] = &[
-    ("transcriptContent", TRANSCRIPT_CONTENT_FIELDS),
-    ("transcriptMetadata", TRANSCRIPT_METADATA_FIELDS),
-];
 
 // ── Sector / Industry (market-wide, top-level QueryRoot fields) ────────────
 //
@@ -1149,16 +1121,16 @@ pub const GQL_BACKTEST_VALID_FIELDS: &[&str] = &[
     "trades",
 ];
 
-/// Full field set for `GqlBacktestMetrics` — expanded whole when `metrics`
+/// Full field set for `GqlBacktestMetrics`, expanded whole when `metrics`
 /// is selected, matching every other composite boundary here.
 pub const GQL_BACKTEST_METRICS_FIELDS: &str = "{ \
     totalReturn annualizedReturn sharpeRatio sortinoRatio \
-    maxDrawdown maxDrawdownDuration winRate profitFactor \
-    avgTradeReturn avgWinReturn avgLossReturn avgTradeDuration totalTrades \
+    maxDrawdown maxDrawdownBars winRate profitFactor \
+    avgTradeReturn avgWinReturn avgLossReturn avgTradeDurationSecs totalTrades \
     winningTrades losingTrades largestWin largestLoss maxConsecutiveWins \
     maxConsecutiveLosses calmarRatio totalCommission totalFinancingCost \
-    longTrades shortTrades totalSignals executedSignals avgWinDuration \
-    avgLossDuration timeInMarket maxIdlePeriod totalDividendIncome \
+    longTrades shortTrades totalSignals executedSignals avgWinDurationSecs \
+    avgLossDurationSecs timeInMarket maxIdleSecs totalDividendIncome \
     kellyCriterion sqn expectancy omegaRatio tailRatio recoveryFactor \
     ulcerIndex serenityRatio \
 }";
@@ -1353,8 +1325,8 @@ pub const GQL_PROTOCOL_TVL_VALID_FIELDS: &[&str] = &[
     "chains",
     "tvl",
     "tvlByChain",
-    "change1DPercent",
-    "change7DPercent",
+    "changePercent1d",
+    "changePercent7d",
     "marketCap",
 ];
 
@@ -1379,16 +1351,16 @@ pub const GQL_SYMBOL_DETAILS_VALID_FIELDS: &[&str] = &[
     "compositeFigi",
     "shareClassFigi",
     "active",
-    "delistedUtc",
+    "delistedAt",
     "providerId",
 ];
 
 /// Valid GraphQL field names for `GqlIndexConstituentChange`.
 pub const GQL_INDEX_CONSTITUENT_CHANGE_VALID_FIELDS: &[&str] = &[
     "date",
-    "symbol",
+    "addedSymbol",
     "addedSecurity",
-    "removedTicker",
+    "removedSymbol",
     "removedSecurity",
     "reason",
 ];
@@ -1405,8 +1377,7 @@ pub const SECTOR_PERFORMANCE_HISTORY_COMPOSITE_FIELDS: &[(&str, &str)] =
 #[cfg(test)]
 mod valid_field_tests {
     /// async-graphql's camelCase rename is not the same transform as splitting
-    /// on `_` and capitalising, so a hand-derived name can be subtly wrong:
-    /// `change_1d_percent` becomes `change1DPercent`, not `change1dPercent`.
+    /// on `_` and capitalising, so a hand-derived name can be subtly wrong.
     /// The schema is the authority, so compare against it.
     #[test]
     fn every_valid_field_name_exists_in_the_schema() {

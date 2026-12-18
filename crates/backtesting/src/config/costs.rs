@@ -7,8 +7,8 @@ use super::BacktestConfig;
 
 /// A custom commission function: `f(size, price) -> commission_amount`.
 ///
-/// When set on [`BacktestConfig`] via [`BacktestConfigBuilder::commission_fn`],
-/// it **replaces** the flat `commission` + fractional `commission_rate` fields.
+/// When set on [`BacktestConfig`] via [`BacktestConfigBuilder::commission_fn`](super::BacktestConfigBuilder::commission_fn),
+/// it replaces the flat `commission` + fractional `commission_rate` fields.
 /// Use it to model broker-specific fee schedules such as per-share fees with
 /// a minimum, tiered rates, or Robinhood-style zero-commission structures.
 ///
@@ -38,7 +38,7 @@ impl CommissionFn {
 
     /// Call the underlying function with `(size, price)`.
     #[inline]
-    pub(crate) fn call(&self, size: f64, price: f64) -> f64 {
+    pub fn call(&self, size: f64, price: f64) -> f64 {
         (self.0)(size, price)
     }
 }
@@ -58,7 +58,7 @@ impl BacktestConfig {
     /// [`commission_fn`]: Self::commission_fn
     /// [`commission`]: Self::commission
     /// [`commission_rate`]: Self::commission_rate
-    pub fn calculate_commission(&self, size: f64, price: f64) -> f64 {
+    pub(crate) fn calculate_commission(&self, size: f64, price: f64) -> f64 {
         if let Some(ref f) = self.commission_fn {
             f.call(size, price)
         } else {
@@ -67,7 +67,7 @@ impl BacktestConfig {
     }
 
     /// Apply slippage to a price (for entry).
-    pub fn apply_entry_slippage(&self, price: f64, is_long: bool) -> f64 {
+    pub(crate) fn apply_entry_slippage(&self, price: f64, is_long: bool) -> f64 {
         if is_long {
             price * (1.0 + self.slippage_rate)
         } else {
@@ -76,7 +76,7 @@ impl BacktestConfig {
     }
 
     /// Apply slippage to a price (for exit).
-    pub fn apply_exit_slippage(&self, price: f64, is_long: bool) -> f64 {
+    pub(crate) fn apply_exit_slippage(&self, price: f64, is_long: bool) -> f64 {
         if is_long {
             price * (1.0 - self.slippage_rate)
         } else {
@@ -88,7 +88,7 @@ impl BacktestConfig {
     ///
     /// Long entries pay the ask (price rises by `spread_rate / 2`);
     /// short entries receive the bid (price falls by `spread_rate / 2`).
-    pub fn apply_entry_spread(&self, price: f64, is_long: bool) -> f64 {
+    pub(crate) fn apply_entry_spread(&self, price: f64, is_long: bool) -> f64 {
         let half = self.spread_rate / 2.0;
         if is_long {
             price * (1.0 + half)
@@ -101,7 +101,7 @@ impl BacktestConfig {
     ///
     /// Long exits receive the bid (price falls by `spread_rate / 2`);
     /// short exits pay the ask (price rises by `spread_rate / 2`).
-    pub fn apply_exit_spread(&self, price: f64, is_long: bool) -> f64 {
+    pub(crate) fn apply_exit_spread(&self, price: f64, is_long: bool) -> f64 {
         let half = self.spread_rate / 2.0;
         if is_long {
             price * (1.0 - half)
@@ -112,12 +112,12 @@ impl BacktestConfig {
 
     /// Calculate the transaction tax on a fill.
     ///
-    /// Tax applies only to **buy** orders (`is_buy = true`):
+    /// Tax applies only to buy orders (`is_buy = true`):
     /// - Long entries (opening a long position)
     /// - Short exits (covering a short position)
     ///
     /// Returns `0.0` for all sell orders.
-    pub fn calculate_transaction_tax(&self, trade_value: f64, is_buy: bool) -> f64 {
+    pub(crate) fn calculate_transaction_tax(&self, trade_value: f64, is_buy: bool) -> f64 {
         if is_buy {
             trade_value * self.transaction_tax_rate
         } else {

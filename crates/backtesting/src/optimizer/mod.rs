@@ -1,12 +1,14 @@
 //! Parameter optimisation for backtesting strategies.
 //!
 //! Two optimisers are available, both returning the same [`OptimizationReport`]
-//! so they are drop-in interchangeable and both work with [`WalkForwardConfig`]:
+//! so they are drop-in interchangeable:
 //!
 //! | Optimiser | Evaluations | When to use |
 //! |-----------|-------------|-------------|
-//! | [`GridSearch`] | O(nᵏ) — all combinations | ≤ 3 parameters, small step counts |
+//! | [`GridSearch`] | O(nᵏ), all combinations | ≤ 3 parameters, small step counts |
 //! | [`BayesianSearch`] | configurable (default 100) | 4+ parameters or continuous float ranges |
+//!
+//! [`WalkForwardConfig`] optimises each in-sample window with a [`GridSearch`].
 //!
 //! [`WalkForwardConfig`]: super::walk_forward::WalkForwardConfig
 
@@ -18,7 +20,7 @@ pub use bayesian::BayesianSearch;
 pub use grid::GridSearch;
 pub use pareto::{ParetoPoint, ParetoReport};
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -26,13 +28,18 @@ use super::result::BacktestResult;
 
 // ── Parameter types ───────────────────────────────────────────────────────────
 
-/// A single parameter value — either an integer period or a float multiplier.
+/// A single parameter value: either an integer period or a float multiplier.
+///
+/// Serialized untagged, so a whole-number float written as `5` by another
+/// producer reads as `Int(5)`. Compare through [`as_float`](Self::as_float)
+/// rather than matching on the variant.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
 pub enum ParamValue {
     /// Integer parameter (e.g. a period length)
     Int(i64),
-    /// Floating-point parameter (e.g. a multiplier or percentage)
+    /// Floating-point parameter (e.g. a multiplier or rate)
     Float(f64),
 }
 
@@ -72,7 +79,7 @@ impl std::fmt::Display for ParamValue {
 /// | [`int_range(start, end, step)`] | GridSearch + BayesianSearch | Integer period with explicit grid step |
 /// | [`float_range(start, end, step)`] | GridSearch + BayesianSearch | Float multiplier with explicit grid step |
 /// | [`int_bounds(start, end)`] | GridSearch (step=1) + BayesianSearch | Integer period, let Bayesian sample freely |
-/// | [`float_bounds(start, end)`] | **BayesianSearch only** | Continuous float range |
+/// | [`float_bounds(start, end)`] | BayesianSearch only | Continuous float range |
 /// | [`Values(vec)`] | GridSearch + BayesianSearch | Explicit list of values |
 ///
 /// [`int_range(start, end, step)`]: ParamRange::int_range
@@ -106,12 +113,12 @@ pub enum ParamRange {
 }
 
 impl ParamRange {
-    /// Stepped integer range — compatible with both [`GridSearch`] and [`BayesianSearch`].
+    /// Stepped integer range: compatible with both [`GridSearch`] and [`BayesianSearch`].
     pub fn int_range(start: i64, end: i64, step: i64) -> Self {
         Self::IntRange { start, end, step }
     }
 
-    /// Stepped float range — compatible with both [`GridSearch`] and [`BayesianSearch`].
+    /// Stepped float range: compatible with both [`GridSearch`] and [`BayesianSearch`].
     pub fn float_range(start: f64, end: f64, step: f64) -> Self {
         Self::FloatRange { start, end, step }
     }
@@ -129,7 +136,7 @@ impl ParamRange {
         }
     }
 
-    /// Continuous float bounds — **[`BayesianSearch`] only**.
+    /// Continuous float bounds: [`BayesianSearch`] only.
     ///
     /// A step of `0.0` intentionally makes [`GridSearch`] return an error, giving
     /// a clear signal when the wrong optimiser is used with this range type.
@@ -216,13 +223,21 @@ impl ParamRange {
 /// Which performance metric to optimise for.
 ///
 /// All metrics are maximised internally; [`MinDrawdown`] is negated so that
-/// a smaller drawdown produces a higher score.
+/// a smaller drawdown produces a higher score. A ratio with no finite value
+/// ranks above every finite score when it is unbounded in its favour (a
+/// profit factor with wins and no losses, a Sharpe or Sortino with a positive
+/// mean excess return and no deviation, a Calmar with a positive return and no
+/// drawdown, or with a positive return whose annualised rate overflows `f64`
+/// over a very short span, an Omega with gains and no losing bar) and below
+/// every finite
+/// score otherwise (no trades, a flat equity curve).
 ///
 /// [`MinDrawdown`]: OptimizeMetric::MinDrawdown
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum OptimizeMetric {
-    /// Maximise total return percentage
+    /// Maximise total return
     TotalReturn,
     /// Maximise Sharpe ratio (risk-adjusted, uses `risk_free_rate` from config)
     SharpeRatio,
@@ -234,7 +249,7 @@ pub enum OptimizeMetric {
     ProfitFactor,
     /// Maximise win rate
     WinRate,
-    /// Minimise maximum drawdown (negated internally — lower drawdown = higher score)
+    /// Minimise maximum drawdown (negated internally: lower drawdown = higher score)
     MinDrawdown,
     /// Maximise Omega ratio (probability-weighted gains over losses)
     OmegaRatio,
@@ -255,18 +270,47 @@ finance_query_types::impl_frame_enum!(OptimizeMetric {
 });
 
 impl OptimizeMetric {
-    /// Extract the target score from a [`BacktestResult`]. Higher is always better.
-    pub(crate) fn score(&self, result: &BacktestResult) -> f64 {
+    /// The metric's value on a [`BacktestResult`], `None` when it has no
+    /// finite value. Higher is always better.
+    pub(crate) fn value(&self, result: &BacktestResult) -> Option<f64> {
+        let m = &result.metrics;
         match self {
-            OptimizeMetric::TotalReturn => result.metrics.total_return,
-            OptimizeMetric::SharpeRatio => result.metrics.sharpe_ratio,
-            OptimizeMetric::SortinoRatio => result.metrics.sortino_ratio,
-            OptimizeMetric::CalmarRatio => result.metrics.calmar_ratio,
-            OptimizeMetric::ProfitFactor => result.metrics.profit_factor,
-            OptimizeMetric::WinRate => result.metrics.win_rate,
-            OptimizeMetric::MinDrawdown => -result.metrics.max_drawdown,
-            OptimizeMetric::OmegaRatio => result.metrics.omega_ratio,
-            OptimizeMetric::Expectancy => result.metrics.expectancy,
+            OptimizeMetric::TotalReturn => Some(m.total_return),
+            OptimizeMetric::SharpeRatio => m.sharpe_ratio,
+            OptimizeMetric::SortinoRatio => m.sortino_ratio,
+            OptimizeMetric::CalmarRatio => m.calmar_ratio,
+            OptimizeMetric::ProfitFactor => m.profit_factor,
+            OptimizeMetric::WinRate => m.win_rate,
+            OptimizeMetric::MinDrawdown => Some(-m.max_drawdown),
+            OptimizeMetric::OmegaRatio => m.omega_ratio,
+            OptimizeMetric::Expectancy => m.expectancy,
+        }
+    }
+
+    /// Ranking score: [`value`](Self::value), with a missing value as
+    /// `f64::INFINITY` when it is unbounded in its favour and
+    /// `f64::NEG_INFINITY` otherwise.
+    pub(crate) fn score(&self, result: &BacktestResult) -> f64 {
+        match self.value(result) {
+            Some(value) => value,
+            None if self.is_unbounded_favourably(result) => f64::INFINITY,
+            None => f64::NEG_INFINITY,
+        }
+    }
+
+    fn is_unbounded_favourably(&self, result: &BacktestResult) -> bool {
+        let m = &result.metrics;
+        match self {
+            OptimizeMetric::SharpeRatio | OptimizeMetric::SortinoRatio => {
+                result.mean_excess_return().is_some_and(|r| r > 0.0)
+            }
+            OptimizeMetric::CalmarRatio => match m.annualized_return {
+                Some(r) => m.max_drawdown == 0.0 && r > 0.0,
+                None => m.total_return > 0.0 && result.years_spanned() > 0.0,
+            },
+            OptimizeMetric::ProfitFactor => m.winning_trades > 0,
+            OptimizeMetric::OmegaRatio => m.total_return > 0.0,
+            _ => false,
         }
     }
 }
@@ -276,9 +320,10 @@ impl OptimizeMetric {
 /// Result of a single parameter set evaluation.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OptimizationResult {
     /// Parameter values used for this run
-    pub params: HashMap<String, ParamValue>,
+    pub params: BTreeMap<String, ParamValue>,
     /// The backtest result for these parameter values
     pub result: BacktestResult,
 }
@@ -287,16 +332,17 @@ pub struct OptimizationResult {
 ///
 /// # Overfitting Warning
 ///
-/// All metrics are **in-sample** — the same candle data used to optimise the
+/// All metrics are in-sample: the same candle data used to optimise the
 /// parameters is used to score them. In-sample results almost always overstate
 /// real-world performance.
 ///
-/// **Always validate best parameters on unseen data** — use [`WalkForwardConfig`]
+/// Always validate best parameters on unseen data: use [`WalkForwardConfig`]
 /// for an unbiased out-of-sample estimate, or reserve a held-out test period.
 ///
 /// [`WalkForwardConfig`]: super::walk_forward::WalkForwardConfig
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OptimizationReport {
     /// Name of the strategy being optimised
     pub strategy_name: String,
@@ -305,21 +351,21 @@ pub struct OptimizationReport {
     /// All results sorted best-first by the target metric.
     ///
     /// Sets that fail due to insufficient data are silently skipped.
-    /// **In-sample only** — see struct-level docs.
+    /// In-sample only: see struct-level docs.
     pub results: Vec<OptimizationResult>,
     /// The single best result (same object as `results[0]`).
     ///
-    /// **In-sample only** — see struct-level docs.
+    /// In-sample only: see struct-level docs.
     pub best: OptimizationResult,
     /// Number of combinations skipped due to unexpected errors (not insufficient
     /// data). A non-zero value indicates a configuration problem.
     pub skipped_errors: usize,
-    /// Running best metric value after each **successful** evaluation, in order.
+    /// Running best metric value after each successful evaluation, in order.
     ///
     /// [`BayesianSearch`] populates this as a non-decreasing convergence trace.
-    /// [`GridSearch`] leaves it empty — parallel execution has no sequential order.
+    /// [`GridSearch`] leaves it empty: parallel execution has no sequential order.
     pub convergence_curve: Vec<f64>,
-    /// Total strategy evaluations **attempted** (including those skipped for
+    /// Total strategy evaluations attempted (including those skipped for
     /// insufficient data).
     ///
     /// For [`GridSearch`]: equals `total_combinations`.
@@ -342,4 +388,50 @@ pub(crate) fn sort_results_best_first(results: &mut [OptimizationResult], metric
             (false, false) => sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal),
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn param_value_serializes_as_a_bare_number_and_round_trips() {
+        assert_eq!(serde_json::to_string(&ParamValue::Int(5)).unwrap(), "5");
+        assert_eq!(
+            serde_json::to_string(&ParamValue::Float(5.0)).unwrap(),
+            "5.0"
+        );
+        for value in [
+            ParamValue::Int(-3),
+            ParamValue::Float(2.5),
+            ParamValue::Float(5.0),
+        ] {
+            let json = serde_json::to_string(&value).unwrap();
+            assert_eq!(serde_json::from_str::<ParamValue>(&json).unwrap(), value);
+        }
+    }
+
+    #[test]
+    fn a_whole_number_written_as_an_integer_reads_as_a_float() {
+        let value: ParamValue = serde_json::from_str("5").unwrap();
+        assert_eq!(value, ParamValue::Int(5));
+        assert_eq!(value.as_float(), 5.0);
+        assert_eq!(value.as_int(), 5);
+    }
+
+    #[test]
+    fn optimize_metric_serializes_snake_case_and_round_trips() {
+        for (metric, name) in [
+            (OptimizeMetric::TotalReturn, "total_return"),
+            (OptimizeMetric::SharpeRatio, "sharpe_ratio"),
+            (OptimizeMetric::MinDrawdown, "min_drawdown"),
+            (OptimizeMetric::OmegaRatio, "omega_ratio"),
+        ] {
+            assert_eq!(serde_json::to_value(metric).unwrap(), name);
+            assert_eq!(
+                serde_json::from_value::<OptimizeMetric>(name.into()).unwrap(),
+                metric
+            );
+        }
+    }
 }

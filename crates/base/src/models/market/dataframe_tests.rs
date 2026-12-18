@@ -90,7 +90,7 @@ fn sector_data_nests_its_row_lists() {
         "topEtfs": [],
         "topMutualFunds": [],
         "industries": [{"name": "Software"}],
-        "researchReports": [{"id": "r1", "reportDate": "2026-06-12T22:40:58Z"}]
+        "researchReports": [{"id": "r1", "reportDate": 1_781_304_058}]
     }))
     .unwrap();
     let flat = columns(&sector.to_dataframe().unwrap());
@@ -122,7 +122,7 @@ fn industry_data_nests_its_row_lists() {
         "key": "software",
         "topCompanies": [{"symbol": "MSFT"}],
         "topGrowthCompanies": [{"symbol": "NOW"}, {"symbol": "CRM"}],
-        "researchReports": [{"reportDate": "2026-06-12T10:33:03Z"}]
+        "researchReports": [{"reportDate": 1_781_260_383}]
     }))
     .unwrap();
     let reports = columns(&industry.research_reports_dataframe().unwrap());
@@ -145,7 +145,7 @@ fn industry_data_nests_its_row_lists() {
 fn sector_performance_history_nests_the_day() {
     let day: SectorPerformanceHistory = serde_json::from_value(json!({
         "date": "2024-01-02",
-        "sectors": [{"sector": "Tech", "change_percent": 1.5}]
+        "sectors": [{"sector": "Tech", "changePercent": 1.5}]
     }))
     .unwrap();
     assert_eq!(columns(&day.to_dataframe().unwrap()), ["date:date"]);
@@ -183,54 +183,6 @@ fn trend_wrappers_nest_their_estimates() {
 }
 
 #[test]
-fn market_summary_spark_columns() {
-    use crate::{MarketSummaryQuote, SparkData};
-
-    let expected = ["close:f64", "timestamp:datetime[μs, UTC]", "symbol:str"];
-    let row: SparkData = serde_json::from_value(
-        json!({"symbol": "^GSPC", "timestamp": [1, 2], "close": [1.5, null]}),
-    )
-    .unwrap();
-    let df = row.to_dataframe().unwrap();
-    assert_eq!(columns(&df), expected);
-    assert_eq!(df.height(), 2);
-    assert_eq!(df.column("close").unwrap().null_count(), 1);
-    assert_eq!(df.column("symbol").unwrap().null_count(), 0);
-
-    let empty = SparkData::vec_to_dataframe(&[]).unwrap();
-    assert_eq!(columns(&empty), expected);
-    assert_eq!(empty.height(), 0);
-
-    let quote: MarketSummaryQuote = serde_json::from_value(json!({
-        "symbol": "^GSPC",
-        "spark": {"timestamp": [1, 2], "close": [1.5, 2.5]}
-    }))
-    .unwrap();
-    let flat = columns(&quote.to_dataframe().unwrap());
-    assert!(!flat.iter().any(|c| c.starts_with("spark")));
-    let nested = quote.to_nested_dataframe().unwrap();
-    assert_eq!(nested.height(), 1);
-    assert!(columns(&nested).iter().any(|c| c.starts_with("spark:list")));
-    assert_eq!(quote.spark_dataframe().unwrap().height(), 2);
-}
-
-#[test]
-fn market_summary_spark_pads_the_shorter_series() {
-    use crate::SparkData;
-
-    let row: SparkData =
-        serde_json::from_value(json!({"timestamp": [1, 2, 3], "close": [1.5]})).unwrap();
-    let df = row.to_dataframe().unwrap();
-    assert_eq!(df.height(), 3);
-    assert_eq!(df.column("close").unwrap().null_count(), 2);
-    assert_eq!(df.column("timestamp").unwrap().null_count(), 0);
-    assert_eq!(df.column("symbol").unwrap().null_count(), 3);
-
-    let none: SparkData = serde_json::from_value(json!({})).unwrap();
-    assert_eq!(none.to_dataframe().unwrap().height(), 0);
-}
-
-#[test]
 fn market_summary_quote_time_is_a_datetime() {
     use crate::MarketSummaryQuote;
 
@@ -249,12 +201,12 @@ fn market_summary_quote_time_is_a_datetime() {
 }
 
 #[test]
-fn market_time_parses_the_rfc3339_time() {
+fn market_time_is_a_datetime_column() {
     use crate::models::market::hours::MarketTime;
 
     let rows: Vec<MarketTime> = serde_json::from_value(json!([
-        {"id": "us", "name": "U.S. markets", "status": "closed", "time": "2026-03-22T22:07:54Z"},
-        {"id": "jp", "name": "Japan", "status": "open", "time": "not a time"}
+        {"id": "us", "name": "U.S. markets", "status": "closed", "time": 1_774_217_274},
+        {"id": "jp", "name": "Japan", "status": "open"}
     ]))
     .unwrap();
     let df = MarketTime::vec_to_dataframe(&rows).unwrap();

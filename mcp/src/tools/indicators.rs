@@ -9,16 +9,7 @@ use crate::tools::gql::{
     escape_gql_string, execute_query, gql_string_list_literal, parse_fields, unwrap_field,
     unwrap_ticker_field, wrap_nested_connection,
 };
-use crate::tools::helpers::{interval_to_gql, range_to_gql};
-
-/// Split a comma-separated `symbols` param into trimmed, non-empty symbols.
-fn split_symbols(symbols: &str) -> Vec<String> {
-    symbols
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect()
-}
+use crate::tools::helpers::{interval_to_gql, range_to_gql, split_symbols};
 
 /// Whether the `indicators` composite sub-field should be expanded for the
 /// batch item selection: true when the caller didn't restrict `fields` at
@@ -69,7 +60,7 @@ pub async fn get_indicators(
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let syms = split_symbols(&symbols);
+    let syms = split_symbols(&symbols)?;
     if syms.len() == 1 {
         get_one_indicators(
             schema,
@@ -91,8 +82,8 @@ async fn get_one_indicators(
     range: Option<TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear))?;
     let field_list = parse_fields(fields);
     let selection = build_type_spec_selection(
         field_list.as_deref(),
@@ -121,8 +112,8 @@ async fn get_many_indicators(
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneYear))?;
     let syms_literal = gql_string_list_literal(&syms);
     let field_list = parse_fields(fields);
     // "indicators" (`GqlIndicatorsSummary`) is composite and needs its own
@@ -146,32 +137,6 @@ async fn get_many_indicators(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn split_symbols_returns_single_symbol_for_one_input() {
-        assert_eq!(split_symbols("AAPL"), vec!["AAPL".to_string()]);
-    }
-
-    #[test]
-    fn split_symbols_trims_whitespace_around_each_symbol() {
-        assert_eq!(
-            split_symbols("AAPL, MSFT , GOOG"),
-            vec!["AAPL".to_string(), "MSFT".to_string(), "GOOG".to_string()]
-        );
-    }
-
-    #[test]
-    fn split_symbols_drops_empty_entries_from_repeated_commas() {
-        assert_eq!(
-            split_symbols("AAPL,,MSFT,"),
-            vec!["AAPL".to_string(), "MSFT".to_string()]
-        );
-    }
-
-    #[test]
-    fn split_symbols_returns_empty_vec_for_empty_string() {
-        assert_eq!(split_symbols(""), Vec::<String>::new());
-    }
 
     #[test]
     fn wants_indicators_field_defaults_true_when_fields_is_none() {

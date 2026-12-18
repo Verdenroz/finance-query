@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (symbol normalisation, kline parsing, millisecond
 //! conversion, error mapping) is covered by the mock + unit tests in
-//! `src/adapters/binance/`.
+//! `crates/binance/src/adapters/binance/`.
 //!
 //! The network tests are additionally skipped by CI runners in a region
 //! Binance geo-blocks — they will fail with an HTTP 451 there, which is the
@@ -35,7 +35,7 @@ async fn keyless_quote_by_coin_id() {
 
     assert_eq!(quote.id, "bitcoin");
     assert_eq!(quote.symbol, "BTC");
-    assert_eq!(quote.name, "Bitcoin");
+    assert_eq!(quote.name.as_deref(), Some("Bitcoin"));
     assert!(quote.price.is_some_and(|p| p > 0.0));
     // An exchange reports flow, not supply.
     assert_eq!(quote.market_cap, None);

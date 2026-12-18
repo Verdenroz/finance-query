@@ -5,19 +5,22 @@
 //! asks for one window small enough to come back whole and the cursor carries
 //! the next window.
 
-use crate::init;
 use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, TimeZone, Weekday};
 use chrono_tz::America::New_York;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
 use crate::adapters::fmp::models::{HistoricalPriceDTO, IntradayPriceDTO};
-use crate::error::FinanceError;
-use crate::{PageCursor, Provider, ProviderPage, Result, SortType, StockBar, StockBarsRequest};
+use finance_query_base::error::FinanceError;
+use finance_query_base::{
+    Interval, PageCursor, PageMetadata, Provider, ProviderPage, Result, SortOrder, StockBar,
+    StockBarsRequest,
+};
 
-const MINUTE_WINDOW_DAYS: i64 = 3;
+pub(crate) const MINUTE_WINDOW_DAYS: i64 = 3;
 /// About 4,800 trading days, inside the 5,000-row cap on daily history.
 const DAILY_WINDOW_DAYS: i64 = 7_000;
-const DAILY_ROW_CAP: usize = 5_000;
+pub(crate) const DAILY_ROW_CAP: usize = 5_000;
 
 #[derive(Serialize, Deserialize)]
 struct WindowCursor {
@@ -26,23 +29,16 @@ struct WindowCursor {
 }
 
 fn invalid_cursor() -> FinanceError {
-    FinanceError::InvalidParameter {
-        param: "cursor".into(),
-        reason: "invalid FMP stock-bar continuation".into(),
-    }
+    FinanceError::invalid_parameter("cursor", "invalid FMP stock-bar continuation")
 }
 
 fn invalid_row(context: &str) -> FinanceError {
-    FinanceError::ResponseStructure {
-        field: "bars".into(),
-        context: format!("FMP returned {context}"),
-    }
+    FinanceError::response_structure("bars", format!("FMP returned {context}"))
 }
 
 fn parse_day(value: &str) -> Result<NaiveDate> {
-    NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| FinanceError::InvalidParameter {
-        param: "date".into(),
-        reason: format!("expected YYYY-MM-DD, got {value}"),
+    NaiveDate::parse_from_str(value, "%Y-%m-%d").map_err(|_| {
+        FinanceError::invalid_parameter("date", format!("expected YYYY-MM-DD, got {value}"))
     })
 }
 
@@ -93,15 +89,15 @@ fn window(
 }
 
 /// FMP reports minute bars in New York local time.
-fn new_york_ms(local: NaiveDateTime) -> Option<i64> {
+pub(crate) fn new_york_seconds(local: NaiveDateTime) -> Option<i64> {
     New_York
         .from_local_datetime(&local)
         .earliest()
-        .map(|t| t.timestamp_millis())
+        .map(|t| t.timestamp())
 }
 
 fn bar(
-    timestamp_ms: i64,
+    timestamp: i64,
     open: Option<f64>,
     high: Option<f64>,
     low: Option<f64>,
@@ -120,7 +116,7 @@ fn bar(
         return Err(invalid_row("a bar with non-finite values"));
     }
     Ok(init!(StockBar {
-        timestamp_ms,
+        timestamp,
         open,
         high,
         low,
@@ -145,7 +141,7 @@ fn minute_bars(
                 .filter(|d| (first..=last).contains(&d.date()))
                 .ok_or_else(|| invalid_row("a minute outside the requested window"))?;
             let timestamp =
-                new_york_ms(local).ok_or_else(|| invalid_row("an invalid local time"))?;
+                new_york_seconds(local).ok_or_else(|| invalid_row("an invalid local time"))?;
             bar(
                 timestamp, row.open, row.high, row.low, row.close, row.volume,
             )
@@ -153,7 +149,7 @@ fn minute_bars(
         .collect()
 }
 
-/// Daily bars are stamped at midnight New York time, as Polygon stamps them.
+/// Daily bars are stamped at midnight New York time, as Massive stamps them.
 fn daily_bars(
     rows: Vec<HistoricalPriceDTO>,
     first: NaiveDate,
@@ -173,7 +169,8 @@ fn daily_bars(
             let midnight = day
                 .and_hms_opt(0, 0, 0)
                 .ok_or_else(|| invalid_row("an invalid day"))?;
-            let timestamp = new_york_ms(midnight).ok_or_else(|| invalid_row("an invalid day"))?;
+            let timestamp =
+                new_york_seconds(midnight).ok_or_else(|| invalid_row("an invalid day"))?;
             bar(
                 timestamp, row.open, row.high, row.low, row.close, row.volume,
             )
@@ -186,14 +183,13 @@ pub(crate) async fn fetch_stock_bars_page(
     cursor: Option<&PageCursor>,
 ) -> Result<ProviderPage<StockBar>> {
     if !request.split_adjusted() {
-        return Err(FinanceError::InvalidParameter {
-            param: "adjustment".into(),
-            reason: "FMP serves only split-adjusted stock bars".into(),
-        });
+        return Err(FinanceError::invalid_parameter(
+            "adjustment",
+            "FMP serves only split-adjusted stock bars",
+        ));
     }
-    let from = parse_day(&request.from)?;
-    let to = parse_day(&request.to)?;
-    let ascending = request.sort == SortType::Asc;
+    let (from, to) = (request.from(), request.to());
+    let ascending = request.sort() == SortOrder::Ascending;
     let edge = match cursor {
         Some(cursor) => {
             let state: WindowCursor =
@@ -207,20 +203,20 @@ pub(crate) async fn fetch_stock_bars_page(
         None if ascending => from,
         None => to,
     };
-    let minute = request.timespan == "minute";
+    let minute = request.interval() == Interval::OneMinute;
     let days = if minute {
         MINUTE_WINDOW_DAYS
     } else {
         DAILY_WINDOW_DAYS
     };
     let Some(window) = window(edge, from, to, days, minute, ascending) else {
-        return Ok(page(Vec::new(), None, &request.symbol));
+        return Ok(page(Vec::new(), None, request.symbol()));
     };
     let client = crate::adapters::fmp::build_client()?;
     let first = window.first.to_string();
     let last = window.last.to_string();
     let params = [
-        ("symbol", request.symbol.as_str()),
+        ("symbol", request.symbol()),
         ("from", first.as_str()),
         ("to", last.as_str()),
     ];
@@ -234,7 +230,7 @@ pub(crate) async fn fetch_stock_bars_page(
             .await?;
         daily_bars(rows, window.first, window.last)?
     };
-    items.sort_by_key(|b| b.timestamp_ms);
+    items.sort_by_key(|b| b.timestamp);
     if !ascending {
         items.reverse();
     }
@@ -247,15 +243,18 @@ pub(crate) async fn fetch_stock_bars_page(
             .map(|target| PageCursor::continuation(Provider::Fmp, target))
         })
         .transpose()?;
-    Ok(page(items, next, &request.symbol))
+    Ok(page(items, next, request.symbol()))
 }
 
 fn page(items: Vec<StockBar>, next: Option<PageCursor>, symbol: &str) -> ProviderPage<StockBar> {
     let results_count = Some(items.len());
     init!(ProviderPage {
         results_count,
-        reported_symbol: Some(symbol.to_string()),
-        adjusted: Some(true),
+        metadata: Some(init!(PageMetadata {
+            reported_symbol: Some(symbol.to_string()),
+            adjusted: Some(true),
+            ..PageMetadata::default()
+        })),
         ..ProviderPage::new(items, Provider::Fmp, next)
     })
 }
@@ -326,7 +325,7 @@ mod tests {
             NaiveDateTime::parse_from_str("2025-06-02 09:30:00", "%Y-%m-%d %H:%M:%S").unwrap();
         let winter =
             NaiveDateTime::parse_from_str("2025-01-02 09:30:00", "%Y-%m-%d %H:%M:%S").unwrap();
-        assert_eq!(new_york_ms(summer), Some(1_748_871_000_000));
-        assert_eq!(new_york_ms(winter), Some(1_735_828_200_000));
+        assert_eq!(new_york_seconds(summer), Some(1_748_871_000));
+        assert_eq!(new_york_seconds(winter), Some(1_735_828_200));
     }
 }

@@ -23,15 +23,16 @@ PORT=8000
 RUST_LOG=info
 REDIS_URL=redis://localhost:6379  # Optional
 RATE_LIMIT_PER_MINUTE=60         # Optional, default 60
+BACKTEST_MAX_CONCURRENT=4        # Optional, default half the CPU cores (min 1)
 RATE_LIMIT_TRUST_FORWARDED_FOR=true  # Optional, default false; set behind a reverse proxy
 EDGAR_EMAIL=you@example.com      # Required for EDGAR endpoints
 ```
 
 ## Endpoints
 
-All endpoints are prefixed with `/v2`.
+REST and WebSocket endpoints are prefixed with `/v2`. GraphQL is served at `/graphql`.
 
-### Single Symbol
+### Single symbol
 
 | Route | Description |
 |-------|-------------|
@@ -51,7 +52,7 @@ All endpoints are prefixed with `/v2`.
 | `GET /v2/transcripts/{symbol}` | Latest earnings call transcript |
 | `GET /v2/transcripts/{symbol}/all` | All earnings call transcripts |
 
-### Batch (Multiple Symbols)
+### Batch (multiple symbols)
 
 | Route | Description |
 |-------|-------------|
@@ -66,14 +67,15 @@ All endpoints are prefixed with `/v2`.
 | `GET /v2/options` | Options chains for multiple symbols |
 | `GET /v2/indicators` | Technical indicators for multiple symbols |
 
-### Market-Wide
+### Market-wide
 
 | Route | Description |
 |-------|-------------|
 | `GET /v2/search` | Search stocks, news, and research reports |
 | `GET /v2/lookup` | Type-filtered ticker discovery |
-| `GET /v2/screeners/{screener_type}` | Pre-built screeners (gainers, losers, etc.) |
-| `POST /v2/screeners/custom` | Custom screener query |
+| `GET /v2/screeners/{screener}` | Pre-built screeners (gainers, losers, etc.) |
+| `GET /v2/screeners/fields` | Fields, operators and values the custom screener accepts |
+| `POST /v2/screeners/custom` | Custom screener query with a boolean filter tree |
 | `GET /v2/trending` | Trending tickers |
 | `GET /v2/market-summary` | Market overview with sparklines |
 | `GET /v2/news` | General financial news |
@@ -81,10 +83,10 @@ All endpoints are prefixed with `/v2`.
 | `GET /v2/exchanges` | Supported exchanges |
 | `GET /v2/hours` | Market hours and status |
 | `GET /v2/indices` | World market indices |
-| `GET /v2/sectors/{sector_type}` | Sector data (11 GICS sectors) |
-| `GET /v2/industries/{industry_key}` | Industry data by slug |
+| `GET /v2/sectors/{sector}` | Sector data (11 GICS sectors) |
+| `GET /v2/industries/{industry}` | Industry data by slug |
 
-### EDGAR (SEC Filings)
+### EDGAR (SEC filings)
 
 Requires `EDGAR_EMAIL` environment variable.
 
@@ -119,11 +121,11 @@ Requires `EDGAR_EMAIL` environment variable.
 
 ## Features
 
-- **Redis caching** (enabled by default with market-hours-aware TTLs) - Disable with `--no-default-features`
-- **Rate limiting** - Global token-bucket rate limiting (60 requests/minute by default, configurable via `RATE_LIMIT_PER_MINUTE`; per client IP, using the rightmost `X-Forwarded-For` entry when `RATE_LIMIT_TRUST_FORWARDED_FOR=true`)
-- **Graceful shutdown** - Handles SIGTERM/SIGINT for clean WebSocket closure
-- **CORS** - Configured for cross-origin requests
-- **Compression** - gzip/brotli response compression
+- Redis caching with market-hours-aware TTLs. Support is compiled in by default and used when `REDIS_URL` is set. Build with `--no-default-features` to leave it out.
+- Rate limiting with a token bucket per client IP: 60 requests/minute by default, configurable via `RATE_LIMIT_PER_MINUTE`. The client is the TCP peer, or the rightmost `X-Forwarded-For` entry when `RATE_LIMIT_TRUST_FORWARDED_FOR=true`.
+- Graceful shutdown on SIGTERM/SIGINT, closing WebSockets cleanly.
+- CORS configured for cross-origin requests.
+- Response compression is left to the reverse proxy. The bundled Caddy configuration enables it.
 
 ## Docker
 

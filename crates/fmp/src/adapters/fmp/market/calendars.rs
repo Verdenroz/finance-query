@@ -1,10 +1,11 @@
 //! Calendar endpoints: earnings, IPO, stock split, dividend, and economic calendars.
 
-use crate::init;
+use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::providers::Operation;
+use finance_query_base::error::Result;
+use finance_query_base::providers::Operation;
 
 use crate::adapters::fmp::build_client;
 
@@ -49,7 +50,7 @@ pub struct IpoCalendarEntryDTO {
     pub symbol: Option<String>,
     /// Exchange.
     pub exchange: Option<String>,
-    /// Number of actions (shares offered).
+    /// Deal status (e.g. `"Expected"`, `"Priced"`).
     pub actions: Option<String>,
     /// Shares offered.
     pub shares: Option<f64>,
@@ -105,7 +106,7 @@ pub struct DividendCalendarEntryDTO {
 pub struct EconomicCalendarEntryDTO {
     /// Event name.
     pub event: Option<String>,
-    /// Date (YYYY-MM-DD).
+    /// Release time (`YYYY-MM-DD HH:MM:SS`, UTC).
     pub date: Option<String>,
     /// Country.
     pub country: Option<String>,
@@ -173,18 +174,22 @@ pub async fn economic_calendar(from: &str, to: &str) -> Result<Vec<EconomicCalen
 
 /// Fetch a market-wide calendar and map it to provider-neutral entries.
 pub async fn fetch_market_calendar_response(
-    kind: crate::models::calendar::market::CalendarKind,
-    from: &str,
-    to: &str,
-) -> Result<Vec<crate::models::calendar::market::MarketCalendarEntry>> {
-    use crate::models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarEntry};
+    kind: finance_query_base::models::calendar::market::CalendarKind,
+    from: chrono::NaiveDate,
+    to: chrono::NaiveDate,
+) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
+    use finance_query_base::models::calendar::market::{
+        CalendarDetail, CalendarKind, MarketCalendarEntry,
+    };
+
+    let (from, to) = (from.to_string(), to.to_string());
 
     let entry = |symbol: Option<String>, date: Option<String>, detail: CalendarDetail| {
-        MarketCalendarEntry::new(symbol, date, detail)
+        MarketCalendarEntry::new(symbol, date.as_deref().and_then(parse_date), detail)
     };
 
     Ok(match kind {
-        CalendarKind::Earnings => earnings_calendar(from, to)
+        CalendarKind::Earnings => earnings_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
@@ -203,87 +208,98 @@ pub async fn fetch_market_calendar_response(
                 )
             })
             .collect(),
-        CalendarKind::Ipo => ipo_calendar(from, to)
+        CalendarKind::Ipo => ipo_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
                 entry(
                     e.symbol,
                     e.date,
-                    CalendarDetail::Ipo {
+                    init!(<CalendarDetail>::Ipo {
                         company: e.company,
                         exchange: e.exchange,
-                        actions: e.actions,
+                        actions: e.actions.and_then(|a| a.parse().ok()),
                         shares: e.shares,
                         price_range: e.price_range,
                         market_cap: e.market_cap,
-                    },
+                    }),
                 )
             })
             .collect(),
-        CalendarKind::Dividend => dividend_calendar(from, to)
+        CalendarKind::Dividend => dividend_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
                 entry(
                     e.symbol,
                     e.date,
-                    CalendarDetail::Dividend {
+                    init!(<CalendarDetail>::Dividend {
                         dividend: e.dividend,
                         adj_dividend: e.adj_dividend,
-                        record_date: e.record_date,
-                        payment_date: e.payment_date,
-                        declaration_date: e.declaration_date,
-                    },
+                        record_date: e.record_date.as_deref().and_then(parse_date),
+                        payment_date: e.payment_date.as_deref().and_then(parse_date),
+                        declaration_date: e.declaration_date.as_deref().and_then(parse_date),
+                    }),
                 )
             })
             .collect(),
-        CalendarKind::Split => stock_split_calendar(from, to)
+        CalendarKind::Split => stock_split_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
                 entry(
                     e.symbol,
                     e.date,
-                    CalendarDetail::Split {
+                    init!(<CalendarDetail>::Split {
                         numerator: e.numerator,
                         denominator: e.denominator,
-                    },
+                    }),
                 )
             })
             .collect(),
         // Economic releases are market-wide, so they carry no symbol.
-        CalendarKind::Economic => economic_calendar(from, to)
+        CalendarKind::Economic => economic_calendar(&from, &to)
             .await?
             .into_iter()
             .map(|e| {
-                entry(
-                    None,
-                    e.date,
-                    CalendarDetail::Economic {
-                        event: e.event,
-                        country: e.country,
-                        actual: e.actual,
-                        previous: e.previous,
-                        estimate: e.estimate,
-                        change: e.change,
-                        change_percentage: e.change_percentage,
-                        impact: e.impact,
-                    },
-                )
+                let time = e.date.as_deref().and_then(release_time);
+                init!(MarketCalendarEntry {
+                    time,
+                    ..entry(
+                        None,
+                        e.date,
+                        init!(<CalendarDetail>::Economic {
+                            event: e.event,
+                            country: e.country,
+                            actual: e.actual,
+                            previous: e.previous,
+                            estimate: e.estimate,
+                            change: e.change,
+                            change_percent: e.change_percentage,
+                            impact: e.impact,
+                        }),
+                    )
+                })
             })
             .collect(),
         // FMP serves neither; dispatch falls through to a provider that does
-        // (Polygon for holidays, Alpha Vantage for live status).
+        // (Massive for holidays, Alpha Vantage for live status).
         _ => {
             let operation = Operation::from_calendar(kind);
-            return Err(crate::error::FinanceError::NotSupported {
-                provider: crate::Provider::Fmp,
+            return Err(finance_query_base::error::FinanceError::not_supported(
+                finance_query_base::Provider::Fmp,
                 operation,
-                candidates: operation.capability().candidate_providers(),
-            });
+                operation.capability().candidate_providers(),
+            ));
         }
     })
+}
+
+/// FMP's economic calendar stamps releases as `YYYY-MM-DD HH:MM:SS` with no zone, read as UTC.
+fn release_time(value: &str) -> Option<i64> {
+    chrono::NaiveDateTime::parse_from_str(value, "%Y-%m-%d %H:%M:%S")
+        .ok()
+        .map(|t| t.and_utc().timestamp())
 }
 
 #[cfg(test)]

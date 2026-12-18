@@ -6,7 +6,7 @@
 //!
 //! Offline behaviour (positional pairing, the capitalised `compositeFIGI`
 //! keys, batch limits, error mapping) is covered by the mock + unit tests in
-//! `src/adapters/openfigi/mod.rs`.
+//! `crates/openfigi/src/adapters/openfigi/mod.rs`.
 
 #![cfg(feature = "openfigi")]
 
@@ -29,6 +29,38 @@ fn _verify_security_mapping_fields(m: SecurityMapping) {
 fn id_kinds_expose_openfigis_type_names() {
     assert_eq!(SecurityIdKind::Cusip.to_string(), "ID_CUSIP");
     assert_eq!(SecurityIdKind::Isin.to_string(), "ID_ISIN");
+}
+
+#[test]
+fn id_kinds_serialize_as_their_display_spelling() {
+    for kind in [
+        SecurityIdKind::Cusip,
+        SecurityIdKind::Isin,
+        SecurityIdKind::Sedol,
+        SecurityIdKind::Figi,
+        SecurityIdKind::Ticker,
+    ] {
+        let json = serde_json::to_value(kind).unwrap();
+        assert_eq!(json, kind.to_string());
+        assert_eq!(
+            serde_json::from_value::<SecurityIdKind>(json).unwrap(),
+            kind
+        );
+    }
+}
+
+#[test]
+fn id_kinds_read_their_variant_name_spelling() {
+    for (name, kind) in [
+        ("Cusip", SecurityIdKind::Cusip),
+        ("Isin", SecurityIdKind::Isin),
+        ("Sedol", SecurityIdKind::Sedol),
+        ("Figi", SecurityIdKind::Figi),
+        ("Ticker", SecurityIdKind::Ticker),
+    ] {
+        let read: SecurityIdKind = serde_json::from_value(serde_json::json!(name)).unwrap();
+        assert_eq!(read, kind);
+    }
 }
 
 #[tokio::test]

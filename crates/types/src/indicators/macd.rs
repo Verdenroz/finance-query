@@ -1,16 +1,18 @@
 //! Moving Average Convergence Divergence (MACD) indicator.
 
-use super::{IndicatorError, Result, ema::ema_raw};
+use super::{IndicatorError, Result, ema::ema_raw, ensure_period, invalid_parameter};
 use serde::{Deserialize, Serialize};
 
 /// MACD calculation result containing the MACD line, signal line, and histogram.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct MacdResult {
     /// MACD line (fast EMA - slow EMA)
-    pub macd_line: Vec<Option<f64>>,
+    pub line: Vec<Option<f64>>,
 
     /// Signal line (EMA of MACD line)
-    pub signal_line: Vec<Option<f64>>,
+    pub signal: Vec<Option<f64>>,
 
     /// Histogram (MACD line - signal line)
     pub histogram: Vec<Option<f64>>,
@@ -21,12 +23,15 @@ pub struct MacdResult {
 /// MACD shows the relationship between two moving averages and helps identify trend changes.
 /// Standard parameters are (12, 26, 9).
 ///
+/// Needs `slow + signal` bars. The line starts at index `slow - 1`, and the
+/// signal and histogram at index `slow + signal - 2`.
+///
 /// # Arguments
 ///
 /// * `data` - Price data (typically close prices)
-/// * `fast_period` - Fast EMA period (typically 12)
-/// * `slow_period` - Slow EMA period (typically 26)
-/// * `signal_period` - Signal line EMA period (typically 9)
+/// * `fast` - Fast EMA period (typically 12)
+/// * `slow` - Slow EMA period (typically 26)
+/// * `signal` - Signal line EMA period (typically 9)
 ///
 /// # Formula
 ///
@@ -42,29 +47,23 @@ pub struct MacdResult {
 /// let prices: Vec<f64> = (1..=50).map(|x| x as f64).collect();
 /// let result = macd(&prices, 12, 26, 9).unwrap();
 ///
-/// assert_eq!(result.macd_line.len(), prices.len());
-/// assert_eq!(result.signal_line.len(), prices.len());
+/// assert_eq!(result.line.len(), prices.len());
+/// assert_eq!(result.signal.len(), prices.len());
 /// assert_eq!(result.histogram.len(), prices.len());
 /// ```
-pub fn macd(
-    data: &[f64],
-    fast_period: usize,
-    slow_period: usize,
-    signal_period: usize,
-) -> Result<MacdResult> {
-    if fast_period == 0 || slow_period == 0 || signal_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "All periods must be greater than 0".to_string(),
+pub fn macd(data: &[f64], fast: usize, slow: usize, signal: usize) -> Result<MacdResult> {
+    ensure_period("fast", fast)?;
+    ensure_period("slow", slow)?;
+    ensure_period("signal", signal)?;
+
+    if fast >= slow {
+        return Err(invalid_parameter(
+            "fast",
+            format_args!("must be less than slow ({slow}), got {fast}"),
         ));
     }
 
-    if fast_period >= slow_period {
-        return Err(IndicatorError::InvalidPeriod(
-            "Fast period must be less than slow period".to_string(),
-        ));
-    }
-
-    let min_data_points = slow_period + signal_period;
+    let min_data_points = slow + signal;
     if data.len() < min_data_points {
         return Err(IndicatorError::InsufficientData {
             need: min_data_points,
@@ -73,12 +72,12 @@ pub fn macd(
     }
 
     // Compute EMAs using raw variant (no Option/None padding)
-    let fast_raw = ema_raw(data, fast_period); // len = N - (fast_period-1)
-    let slow_raw = ema_raw(data, slow_period); // len = N - (slow_period-1)
+    let fast_raw = ema_raw(data, fast); // len = N - (fast-1)
+    let slow_raw = ema_raw(data, slow); // len = N - (slow-1)
 
-    // MACD line: fast - slow, valid from original index slow_period - 1
-    // fast_raw[k + (slow_period - fast_period)] aligns with slow_raw[k]
-    let shift = slow_period - fast_period;
+    // MACD line: fast - slow, valid from original index slow - 1
+    // fast_raw[k + (slow - fast)] aligns with slow_raw[k]
+    let shift = slow - fast;
     let macd_values: Vec<f64> = slow_raw
         .iter()
         .enumerate()
@@ -86,11 +85,11 @@ pub fn macd(
         .collect();
 
     // Signal line: EMA of MACD values
-    let signal_raw = ema_raw(&macd_values, signal_period);
+    let signal_raw = ema_raw(&macd_values, signal);
 
     // Build full-length output vectors
-    let macd_start = slow_period - 1;
-    let signal_start = macd_start + signal_period - 1;
+    let macd_start = slow - 1;
+    let signal_start = macd_start + signal - 1;
     let n = data.len();
 
     let mut macd_line = vec![None; n];
@@ -110,8 +109,8 @@ pub fn macd(
     }
 
     Ok(MacdResult {
-        macd_line,
-        signal_line,
+        line: macd_line,
+        signal: signal_line,
         histogram,
     })
 }
@@ -125,17 +124,17 @@ mod tests {
         let data: Vec<f64> = (1..=50).map(|x| x as f64).collect();
         let result = macd(&data, 12, 26, 9).unwrap();
 
-        assert_eq!(result.macd_line.len(), 50);
-        assert_eq!(result.signal_line.len(), 50);
+        assert_eq!(result.line.len(), 50);
+        assert_eq!(result.signal.len(), 50);
         assert_eq!(result.histogram.len(), 50);
 
         // Early values should be None
-        assert!(result.macd_line[0].is_none());
-        assert!(result.signal_line[0].is_none());
+        assert!(result.line[0].is_none());
+        assert!(result.signal[0].is_none());
         assert!(result.histogram[0].is_none());
 
         // Later values should have data
-        assert!(result.macd_line[40].is_some());
+        assert!(result.line[40].is_some());
     }
 
     #[test]
@@ -157,5 +156,21 @@ mod tests {
         let result = macd(&data, 12, 26, 9);
 
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn invalid_periods_name_the_parameter() {
+        let prices: Vec<f64> = (1..=40).map(f64::from).collect();
+        for (fast, slow, signal, name) in [
+            (0, 26, 9, "fast"),
+            (12, 0, 9, "slow"),
+            (12, 26, 0, "signal"),
+            (26, 12, 9, "fast"),
+        ] {
+            assert!(matches!(
+                macd(&prices, fast, slow, signal),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == name
+            ));
+        }
     }
 }

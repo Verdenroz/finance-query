@@ -76,11 +76,7 @@ pub fn find_all<'a>(scope: &'a str, tag: &str) -> Vec<Element<'a>> {
 }
 
 /// Find the first `<tag>` in `scope` whose opening tag carries `attr`.
-pub(crate) fn find_first_with_attr<'a>(
-    scope: &'a str,
-    tag: &str,
-    attr: &str,
-) -> Option<Element<'a>> {
+pub fn find_first_with_attr<'a>(scope: &'a str, tag: &str, attr: &str) -> Option<Element<'a>> {
     find_all(scope, tag)
         .into_iter()
         .find(|el| el.attr(attr).is_some())

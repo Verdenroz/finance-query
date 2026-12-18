@@ -1,6 +1,6 @@
-//! DefiLlama — keyless DeFi TVL, chain rankings, and stablecoin supplies.
+//! DefiLlama: keyless DeFi TVL, chain rankings, and stablecoin supplies.
 //!
-//! Requires the **`defi`** feature flag.
+//! Requires the `defillama` feature flag.
 //!
 //! The library covered CeFi crypto (exchange quotes, aggregated market caps)
 //! but nothing on-chain. DefiLlama is the FOSS standard here: keyless, no
@@ -8,8 +8,8 @@
 //!
 //! Two surfaces, split by what the data is *about*:
 //! - Protocol-shaped data routes through `Capability::CRYPTO` and appears on
-//!   [`CryptoCoin::tvl`](crate::CryptoCoin::tvl) and
-//!   [`tvl_history`](crate::CryptoCoin::tvl_history).
+//!   [`CryptoCoin::tvl`](finance_query_base::CryptoCoin::tvl) and
+//!   [`tvl_history`](finance_query_base::CryptoCoin::tvl_history).
 //! - Market-wide views have no symbol to hang off, so they are crate-level
 //!   functions in [`api`].
 
@@ -18,13 +18,13 @@ pub(crate) mod client;
 pub(crate) mod crypto;
 pub(crate) mod models;
 
-use crate::init;
+use finance_query_base::init;
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
-use crate::models::crypto::defi::{ChainTvl, StablecoinSupply};
 use client::DefiLlamaClient;
+use finance_query_base::error::Result;
+use finance_query_base::models::crypto::defi::{ChainTvl, StablecoinSupply};
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. DefiLlama publishes no quota for the free API but
 /// throttles abusive clients.
@@ -39,14 +39,15 @@ keyless_limiter!(rate = DEFILLAMA_RATE_PER_SEC);
 /// Build a client against the live API, reusing the shared token bucket. A
 /// scoped endpoint replaces both origins.
 fn client() -> Result<DefiLlamaClient> {
-    let (base, stablecoins) =
-        match crate::adapters::keys::scoped_key("defillama").and_then(|scoped| scoped.base_url) {
-            Some(origin) => (origin.clone(), origin),
-            None => (
-                client::LLAMA_BASE.to_string(),
-                client::STABLECOINS_BASE.to_string(),
-            ),
-        };
+    let (base, stablecoins) = match finance_query_base::support::keys::scoped_key("defillama")
+        .and_then(|scoped| scoped.base_url)
+    {
+        Some(origin) => (origin.clone(), origin),
+        None => (
+            client::LLAMA_BASE.to_string(),
+            client::STABLECOINS_BASE.to_string(),
+        ),
+    };
     DefiLlamaClient::new(DEFAULT_TIMEOUT, shared_limiter(), base, stablecoins)
 }
 
@@ -120,8 +121,8 @@ mod tests {
     use super::crypto::{chain_allocations, change_percent, slug, to_history, to_protocol_tvl};
     use super::models::{LiteChainTvl, LiteResponse};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -133,6 +134,18 @@ mod tests {
             base_url,
         )
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_failed_request_names_defillama() {
+        let error = test_client("http://127.0.0.1:1")
+            .chains()
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.provider(),
+            Some(finance_query_base::Provider::DefiLlama)
+        );
     }
 
     /// Shape from api.llama.fi/protocol/{slug}, trimmed to a few snapshots.
@@ -343,7 +356,7 @@ mod tests {
         assert_eq!(summary.tvl_by_chain[0].chain, "Ethereum");
         assert_eq!(summary.tvl_by_chain[0].tvl, 5.0e9);
         // Net of the excluded share: 6 -> 6.
-        assert_eq!(summary.change_1d_percent, Some(0.0));
+        assert_eq!(summary.change_percent_1d, Some(0.0));
 
         let standalone = to_protocol_tvl("aave-v3", &list).unwrap();
         assert_eq!(standalone.tvl, Some(10.0e9));
@@ -379,9 +392,9 @@ mod tests {
 
         assert_eq!(summary.tvl, Some(11.0e9));
         // V3 alone: 9 -> 10.
-        assert!((summary.change_1d_percent.unwrap() - (10.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
+        assert!((summary.change_percent_1d.unwrap() - (10.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
         // Both children report a prior week: 9 -> 11.
-        assert!((summary.change_7d_percent.unwrap() - (11.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
+        assert!((summary.change_percent_7d.unwrap() - (11.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
     }
 
     #[test]
@@ -390,7 +403,7 @@ mod tests {
         list.protocols[0].tvl_prev_day = None;
         let summary = to_protocol_tvl("aave", &list).unwrap();
 
-        assert_eq!(summary.change_1d_percent, None);
+        assert_eq!(summary.change_percent_1d, None);
     }
 
     #[test]
@@ -429,12 +442,12 @@ mod tests {
         let list = lite_list();
 
         let aave = to_protocol_tvl("aave", &list).unwrap();
-        assert!((aave.change_1d_percent.unwrap() - (10.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
-        assert!((aave.change_7d_percent.unwrap() - 25.0).abs() < 1e-9);
+        assert!((aave.change_percent_1d.unwrap() - (10.0 - 9.0) / 9.0 * 100.0).abs() < 1e-9);
+        assert!((aave.change_percent_7d.unwrap() - 25.0).abs() < 1e-9);
 
         let curve = to_protocol_tvl("curve-dex", &list).unwrap();
-        assert!((curve.change_1d_percent.unwrap() - -20.0).abs() < 1e-9);
-        assert_eq!(curve.change_7d_percent, Some(0.0));
+        assert!((curve.change_percent_1d.unwrap() - -20.0).abs() < 1e-9);
+        assert_eq!(curve.change_percent_7d, Some(0.0));
     }
 
     #[test]

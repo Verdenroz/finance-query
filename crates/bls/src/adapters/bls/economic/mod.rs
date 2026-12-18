@@ -1,19 +1,20 @@
 //! `ECONOMIC` capability for the BLS Public Data API.
 
-use crate::adapters::common::numbers::parse_number;
-use crate::adapters::common::periods;
-use crate::error::Result;
-use crate::init;
-use crate::models::economic::{EconomicSeries, MacroObservation};
+use chrono::NaiveDate;
+use finance_query_base::error::Result;
+use finance_query_base::init;
+use finance_query_base::models::economic::{EconomicSeries, MacroObservation, SeriesFrequency};
+use finance_query_base::support::common::numbers::parse_number;
+use finance_query_base::support::common::periods;
 
 use super::models::BlsSeries;
 
 /// A BLS period label resolved to a date and a reporting frequency.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Period {
-    /// `YYYY-MM-DD` start of the period.
-    pub date: String,
-    pub frequency: &'static str,
+    /// Start of the period.
+    pub date: NaiveDate,
+    pub frequency: SeriesFrequency,
 }
 
 /// Resolve a `(year, period)` pair to the start date of that period.
@@ -26,20 +27,20 @@ pub(super) fn resolve_period(year: &str, period: &str) -> Option<Period> {
     let n: u32 = n.parse().ok()?;
     match kind {
         "M" if (1..=12).contains(&n) => Some(Period {
-            date: periods::month_start(year, n),
-            frequency: "Monthly",
+            date: periods::month_start(year, n)?,
+            frequency: SeriesFrequency::Monthly,
         }),
         "Q" if (1..=4).contains(&n) => Some(Period {
-            date: periods::quarter_start(year, n),
-            frequency: "Quarterly",
+            date: periods::quarter_start(year, n)?,
+            frequency: SeriesFrequency::Quarterly,
         }),
         "S" if (1..=2).contains(&n) => Some(Period {
-            date: half_start(year, n),
-            frequency: "Semiannual",
+            date: half_start(year, n)?,
+            frequency: SeriesFrequency::Semiannual,
         }),
         "A" => Some(Period {
-            date: periods::year_start(year),
-            frequency: "Annual",
+            date: periods::year_start(year)?,
+            frequency: SeriesFrequency::Annual,
         }),
         // M13 / Q05 / S03 are annual aggregates, and anything else is a period
         // code this adapter does not know how to date.
@@ -47,7 +48,7 @@ pub(super) fn resolve_period(year: &str, period: &str) -> Option<Period> {
     }
 }
 
-fn half_start(year: &str, half: u32) -> String {
+fn half_start(year: &str, half: u32) -> Option<NaiveDate> {
     periods::month_start(year, (half - 1) * 6 + 1)
 }
 
@@ -63,7 +64,7 @@ pub(super) fn parse_value(raw: &str) -> Option<f64> {
 pub(super) fn to_canonical(series_id: &str, series: BlsSeries) -> EconomicSeries {
     let title = series.catalog.and_then(|c| c.series_title);
 
-    let mut frequency: Option<&'static str> = None;
+    let mut frequency: Option<SeriesFrequency> = None;
     let mut observations: Vec<MacroObservation> = series
         .data
         .into_iter()
@@ -78,7 +79,7 @@ pub(super) fn to_canonical(series_id: &str, series: BlsSeries) -> EconomicSeries
             }))
         })
         .collect();
-    observations.sort_by(|a, b| a.date.cmp(&b.date));
+    observations.sort_by_key(|o| o.date);
 
     init!(EconomicSeries {
         series_id: series_id.to_string(),
@@ -86,13 +87,13 @@ pub(super) fn to_canonical(series_id: &str, series: BlsSeries) -> EconomicSeries
         // BLS reports no unit field; the unit is implied by the series id and
         // stated in its title, so claiming one here would be a guess.
         units: None,
-        frequency: frequency.map(str::to_string),
+        frequency,
         observations,
     })
 }
 
 /// Fetch a BLS series as the canonical
-/// [`EconomicSeries`](crate::models::economic::EconomicSeries).
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries).
 pub(crate) async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
     let series = super::client()?.series(series_id).await?;
     Ok(to_canonical(series_id, series))
@@ -104,7 +105,7 @@ mod tests {
 
     #[test]
     fn halves_start_in_january_and_july() {
-        assert_eq!(half_start("2026", 1), "2026-01-01");
-        assert_eq!(half_start("2026", 2), "2026-07-01");
+        assert_eq!(half_start("2026", 1), NaiveDate::from_ymd_opt(2026, 1, 1));
+        assert_eq!(half_start("2026", 2), NaiveDate::from_ymd_opt(2026, 7, 1));
     }
 }

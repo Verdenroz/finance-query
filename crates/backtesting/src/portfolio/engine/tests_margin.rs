@@ -17,18 +17,18 @@ impl Strategy for ShortThenScaleIn {
         "Short Then Scale In"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == 0 {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 {
             Signal::short(ctx.timestamp(), ctx.close())
         } else if ctx.has_position() {
-            Signal::scale_in(1.0, ctx.timestamp(), ctx.close())
+            Signal::scale_in(ctx.timestamp(), ctx.close(), 1.0).unwrap()
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -69,16 +69,16 @@ impl Strategy for LongAtBar {
         "Long At Bar"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == self.bar && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == self.bar && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -90,15 +90,15 @@ impl Strategy for FirstBarLongWithBracketStop {
         "First Bar Long With Bracket Stop"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).stop_loss(0.05)
         } else {
-            Signal::hold()
+            Ok(Signal::hold())
         }
     }
 }
@@ -130,6 +130,32 @@ fn test_per_trade_bracket_stop_fires_in_portfolio() {
         "the signal-level stop_loss bracket must produce a stop exit"
     );
     assert!((sym.trades[0].exit_price - 95.0).abs() < 1e-9);
+}
+
+#[test]
+fn a_levered_entry_stopped_out_on_its_fill_bar_reports_its_leverage() {
+    let mut candles = make_candles(&[100.0, 100.0, 100.0]);
+    candles[1].low = 90.0;
+    let data = vec![SymbolData::new("A", candles)];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .max_leverage(2.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .close_at_end(false)
+            .build()
+            .unwrap(),
+    );
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| FirstBarLongWithBracketStop)
+        .unwrap();
+
+    let sym = &result.symbols["A"];
+    assert_eq!(sym.trades.len(), 1);
+    assert_eq!(sym.trades[0].exit_timestamp, 86_400);
+    assert_eq!(sym.max_leverage_used, 2.0);
 }
 
 #[test]

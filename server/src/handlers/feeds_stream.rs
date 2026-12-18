@@ -1,29 +1,29 @@
-//! WebSocket /v2/feeds/stream — continuous RSS/Atom feed entries.
+//! WebSocket /v2/feeds/stream: continuous RSS/Atom feed entries.
 //!
 //! RSS/Atom itself has no push transport (see `finance_query::streaming::NewsStream`),
 //! so "streaming" here means: the server polls the configured sources on an
 //! interval and pushes newly-seen entries (deduplicated by URL) to every
 //! connected client, same as the WebSocket does for real-time prices in
-//! `stream.rs` — just with a poll-based upstream instead of a push-based one.
+//! `stream.rs`: just with a poll-based upstream instead of a push-based one.
 //!
 //! # Protocol
 //!
-//! **Subscribe to sources:**
+//! Subscribe to sources:
 //! ```json
 //! {"subscribe": ["bloomberg", "marketwatch"], "formType": "10-K"}
 //! ```
 //!
-//! **Unsubscribe from sources:**
+//! Unsubscribe from sources:
 //! ```json
 //! {"unsubscribe": ["bloomberg"]}
 //! ```
 //!
-//! **Receive feed entries:**
+//! Receive feed entries:
 //! ```json
 //! {
 //!   "title": "...",
-//!   "url": "https://...",
-//!   "published": "2026-07-03T12:00:00Z",
+//!   "link": "https://...",
+//!   "publishedAt": 1783080000,
 //!   "summary": "...",
 //!   "source": "Bloomberg"
 //! }
@@ -32,20 +32,22 @@
 //! Source slugs are the same ones accepted by `GET /v2/feeds?sources=...`.
 //! `formType` applies only to `sec-filings`.
 //!
-//! **Errors** (unknown slug, `formType` without `sec-filings`, malformed or
+//! Errors (unknown slug, `formType` without `sec-filings`, malformed or
 //! unrecognized commands) arrive as `{"error": "..."}`; the connection stays
-//! open.
+//! open. A failure of the upstream poll loop is sent the same way, and the
+//! server then closes the connection.
 
 use axum::{
     extract::{
         Extension, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
-    response::IntoResponse,
+    response::{IntoResponse, Response},
 };
 use finance_query::feeds::FeedSource;
 use finance_query_server::params::FeedStreamCommand;
-use finance_query_server::{AppState, metrics};
+use finance_query_server::rate_limit::{ClientQuota, charge_command};
+use finance_query_server::{AppState, limits, metrics};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -63,15 +65,33 @@ impl Drop for ConnectionGuard {
 /// WebSocket /v2/feeds/stream
 pub(crate) async fn ws_feeds_stream_handler(
     Extension(state): Extension<AppState>,
+    quota: Option<Extension<ClientQuota>>,
     ws: WebSocketUpgrade,
-) -> impl IntoResponse {
+) -> Response {
+    let quota = quota.map(|Extension(q)| q);
+    let permit = match limits::admit_socket(quota.as_ref()) {
+        Ok(permit) => permit,
+        Err(refused) => return refused.into_response(),
+    };
     metrics::WEBSOCKET_CONNECTIONS.inc();
-    ws.on_upgrade(move |socket| handle_feeds_stream_socket(state, socket))
+    limits::limit_messages(ws).on_upgrade(move |socket| async move {
+        let _permit = permit;
+        handle_feeds_stream_socket(state, quota, socket).await;
+    })
 }
 
 /// Parse requested source slugs into `FeedSource`s.
 fn parse_slugs(slugs: &[String], form_type: Option<&str>) -> Result<Vec<FeedSource>, String> {
     finance_query_server::services::feeds::parse_sources(Some(slugs), form_type)
+}
+
+/// The sources in `sources` not already in `names`, each listed once.
+fn not_subscribed(sources: Vec<FeedSource>, names: &HashSet<String>) -> Vec<FeedSource> {
+    let mut seen = names.clone();
+    sources
+        .into_iter()
+        .filter(|source| seen.insert(source.name()))
+        .collect()
 }
 
 fn parse_command(text: &str) -> Result<FeedStreamCommand, String> {
@@ -83,28 +103,43 @@ fn parse_command(text: &str) -> Result<FeedStreamCommand, String> {
     Ok(cmd)
 }
 
+/// Parse a client command and charge it to the client's rate limit.
+fn read_command(text: &str, quota: Option<&ClientQuota>) -> Result<FeedStreamCommand, String> {
+    let cmd = parse_command(text)?;
+    charge_command(quota)?;
+    Ok(cmd)
+}
+
 fn error_message(msg: &str) -> Message {
     Message::Text(serde_json::json!({"error": msg}).to_string().into())
 }
 
-async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
+async fn handle_feeds_stream_socket(
+    state: AppState,
+    quota: Option<ClientQuota>,
+    mut socket: WebSocket,
+) {
     let _guard = ConnectionGuard;
     info!("New feeds streaming WebSocket connection");
 
     let (out_tx, mut out_rx) = tokio::sync::mpsc::channel::<Message>(32);
 
     // Wait for initial subscription message.
-    let (initial_sources, initial_names) = match wait_for_subscription(&mut socket).await {
-        Some(v) => v,
-        None => {
-            warn!("Feeds WebSocket closed before subscription");
-            return;
-        }
-    };
+    let (initial_sources, initial_names) =
+        match wait_for_subscription(&mut socket, quota.as_ref()).await {
+            Some(v) => v,
+            None => {
+                warn!("Feeds WebSocket closed before subscription");
+                return;
+            }
+        };
 
     info!("Starting feeds stream for sources: {:?}", initial_names);
 
-    state.feed_hub.subscribe_sources(&initial_sources).await;
+    if let Err(e) = state.feed_hub.subscribe_sources(&initial_sources).await {
+        let _ = socket.send(error_message(&e.to_string())).await;
+        return;
+    }
 
     let mut hub_stream = match state.feed_hub.resubscribe().await {
         Some(s) => s,
@@ -128,8 +163,15 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
     // Forward filtered feed entries + outbound messages to the client.
     let names_for_send = Arc::clone(&subscribed_names);
     let mut send_task = tokio::spawn(async move {
+        let mut ping = limits::ping_interval();
         loop {
             tokio::select! {
+                _ = ping.tick() => {
+                    if sender.send(Message::Ping(Default::default())).await.is_err() {
+                        break;
+                    }
+                }
+
                 msg = out_rx.recv() => {
                     match msg {
                         Some(msg) => {
@@ -143,7 +185,7 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
 
                 maybe_entry = hub_stream.next() => {
                     match maybe_entry {
-                        Some(entry) => {
+                        Some(Ok(entry)) => {
                             let should_send = {
                                 let names = names_for_send.read().await;
                                 names.contains(&entry.source)
@@ -157,6 +199,15 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
                                 metrics::WEBSOCKET_MESSAGES_SENT.inc();
                             }
                         }
+                        Some(Err(e)) if finance_query_server::is_lag(&e) => {
+                            warn!("Feed client fell behind: {}", e);
+                        }
+                        Some(Err(e)) => {
+                            warn!("Feed stream ended: {}", e);
+                            let _ = sender.send(error_message(&e.to_string())).await;
+                            let _ = sender.close().await;
+                            break;
+                        }
                         None => break,
                     }
                 }
@@ -169,9 +220,9 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
     let sources_for_recv = Arc::clone(&subscribed_sources);
     let feed_hub = state.feed_hub.clone();
     let mut recv_task = tokio::spawn(async move {
-        while let Some(Ok(msg)) = receiver.next().await {
+        while let Some(msg) = limits::next_message(&mut receiver).await {
             match msg {
-                Message::Text(text) => match parse_command(&text) {
+                Message::Text(text) => match read_command(&text, quota.as_ref()) {
                     Err(msg) => {
                         let _ = out_tx.send(error_message(&msg)).await;
                     }
@@ -182,12 +233,21 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
                         if let Some(slugs) = cmd.subscribe {
                             match parse_slugs(&slugs, cmd.form_type.as_deref()) {
                                 Ok(sources) => {
-                                    feed_hub.subscribe_sources(&sources).await;
-                                    let mut names = names_for_recv.write().await;
-                                    let mut all = sources_for_recv.lock().await;
-                                    for source in sources {
-                                        names.insert(source.name());
-                                        all.push(source);
+                                    let sources =
+                                        not_subscribed(sources, &*names_for_recv.read().await);
+                                    match feed_hub.subscribe_sources(&sources).await {
+                                        Ok(()) => {
+                                            let mut names = names_for_recv.write().await;
+                                            let mut all = sources_for_recv.lock().await;
+                                            for source in sources {
+                                                names.insert(source.name());
+                                                all.push(source);
+                                            }
+                                        }
+                                        Err(e) => {
+                                            let _ =
+                                                out_tx.send(error_message(&e.to_string())).await;
+                                        }
                                     }
                                 }
                                 Err(msg) => {
@@ -249,10 +309,11 @@ async fn handle_feeds_stream_socket(state: AppState, mut socket: WebSocket) {
 /// on the socket and continuing to wait rather than closing on a bad message.
 async fn wait_for_subscription(
     socket: &mut WebSocket,
+    quota: Option<&ClientQuota>,
 ) -> Option<(Vec<FeedSource>, HashSet<String>)> {
-    while let Some(Ok(msg)) = socket.next().await {
+    while let Some(msg) = limits::next_message(socket).await {
         let Message::Text(text) = msg else { continue };
-        let cmd = match parse_command(&text) {
+        let cmd = match read_command(&text, quota) {
             Ok(cmd) => cmd,
             Err(msg) => {
                 let _ = socket.send(error_message(&msg)).await;
@@ -272,6 +333,7 @@ async fn wait_for_subscription(
                 continue;
             }
         };
+        let sources = not_subscribed(sources, &HashSet::new());
         let names: HashSet<String> = sources.iter().map(FeedSource::name).collect();
         return Some((sources, names));
     }
@@ -281,6 +343,7 @@ async fn wait_for_subscription(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::handlers::test_support;
 
     #[test]
     fn subscribe_and_unsubscribe_commands_parse() {
@@ -298,5 +361,48 @@ mod tests {
     fn commands_without_subscribe_or_unsubscribe_are_rejected() {
         let err = parse_command(r#"{"action":"subscribe","sources":["sec"]}"#).unwrap_err();
         assert!(err.contains("subscribe"), "{err}");
+    }
+
+    #[test]
+    fn repeated_sources_are_subscribed_once() {
+        let names = HashSet::from([FeedSource::Bloomberg.name()]);
+        let sources = vec![
+            FeedSource::Bloomberg,
+            FeedSource::Cnbc,
+            FeedSource::Cnbc,
+            FeedSource::Ecb,
+        ];
+        let fresh: Vec<String> = not_subscribed(sources, &names)
+            .iter()
+            .map(FeedSource::name)
+            .collect();
+        assert_eq!(fresh, [FeedSource::Cnbc.name(), FeedSource::Ecb.name()]);
+    }
+
+    #[tokio::test]
+    async fn commands_over_the_rate_limit_get_an_error_reply() {
+        let router = axum::Router::new().route(
+            "/v2/feeds/stream",
+            axum::routing::get(ws_feeds_stream_handler),
+        );
+        let mut socket = test_support::connect_limited(router, "/v2/feeds/stream", 2).await;
+        let unsubscribe = r#"{"unsubscribe":["sec"]}"#.to_string();
+        let first = test_support::round_trip(&mut socket, unsubscribe.clone()).await;
+        assert!(first.unwrap().contains("subscribe"));
+        for _ in 0..2 {
+            let reply = test_support::round_trip(&mut socket, unsubscribe.clone()).await;
+            assert!(reply.unwrap().contains("Rate limit exceeded"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_message_over_the_size_limit_ends_the_connection() {
+        let router = axum::Router::new().route(
+            "/v2/feeds/stream",
+            axum::routing::get(ws_feeds_stream_handler),
+        );
+        let mut socket = test_support::connect(router, "/v2/feeds/stream").await;
+        let reply = test_support::round_trip(&mut socket, test_support::oversized_command()).await;
+        assert_eq!(reply, None);
     }
 }

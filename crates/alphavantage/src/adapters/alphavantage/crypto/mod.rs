@@ -1,7 +1,7 @@
 //! Cryptocurrency endpoints: exchange rates and crypto time series.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
 
 use super::build_client;
 use super::models::*;
@@ -30,9 +30,11 @@ fn parse_crypto_series(
                 .map(|(_, v)| v)
         })
         .and_then(|v| v.as_object())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "Time Series Crypto".to_string(),
-            context: "Missing crypto time series data".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "Time Series Crypto",
+                "Missing crypto time series data",
+            )
         })?;
 
     let market_lower = market.to_lowercase();
@@ -63,8 +65,7 @@ fn parse_crypto_series(
                 .and_then(|v| v.as_str()?.parse().ok())?;
             let volume = values
                 .get("5. volume")
-                .and_then(|v| v.as_str()?.parse().ok())
-                .unwrap_or(0.0);
+                .and_then(|v| v.as_str()?.parse().ok());
 
             Some(CryptoEntryDTO {
                 timestamp: timestamp.clone(),
@@ -107,55 +108,50 @@ pub async fn crypto_daily(symbol: &str, market: &str) -> Result<CryptoTimeSeries
 pub async fn fetch_crypto_quote_response(
     symbol: &str,
     market: &str,
-) -> Result<crate::models::crypto::CryptoQuote> {
+) -> Result<finance_query_base::models::crypto::CryptoQuote> {
     let series = crypto_daily(symbol, market).await?;
     Ok(series_to_quote(series))
 }
 
-/// Map a daily time series to the canonical [`CryptoQuote`](crate::models::crypto::CryptoQuote),
+/// Map a daily time series to the canonical [`CryptoQuote`](finance_query_base::models::crypto::CryptoQuote),
 /// deriving 24h change from the two most recent entries.
-fn series_to_quote(series: CryptoTimeSeriesDTO) -> crate::models::crypto::CryptoQuote {
-    let (price, change_24h, change_percent_24h, high_24h, low_24h, volume_24h) =
-        if series.entries.len() >= 2 {
-            let latest = &series.entries[0];
-            let prev = &series.entries[1];
-            let chg = latest.close - prev.close;
-            let pct = if prev.close != 0.0 {
-                (chg / prev.close) * 100.0
-            } else {
-                0.0
-            };
-            (
-                Some(latest.close),
-                Some(chg),
-                Some(pct),
-                Some(latest.high),
-                Some(latest.low),
-                Some(latest.volume),
-            )
-        } else if series.entries.len() == 1 {
-            let latest = &series.entries[0];
-            (
-                Some(latest.close),
-                None,
-                None,
-                Some(latest.high),
-                Some(latest.low),
-                Some(latest.volume),
-            )
-        } else {
-            (None, None, None, None, None, None)
-        };
+///
+/// `volume_24h` is `None`: the daily series reports volume only in the base asset.
+fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::crypto::CryptoQuote {
+    let (price, change, change_percent, high_24h, low_24h) = if series.entries.len() >= 2 {
+        let latest = &series.entries[0];
+        let prev = &series.entries[1];
+        let chg = latest.close - prev.close;
+        let pct = (prev.close != 0.0).then(|| (chg / prev.close) * 100.0);
+        (
+            Some(latest.close),
+            Some(chg),
+            pct,
+            Some(latest.high),
+            Some(latest.low),
+        )
+    } else if series.entries.len() == 1 {
+        let latest = &series.entries[0];
+        (
+            Some(latest.close),
+            None,
+            None,
+            Some(latest.high),
+            Some(latest.low),
+        )
+    } else {
+        (None, None, None, None, None)
+    };
 
-    init!(crate::models::crypto::CryptoQuote {
+    init!(finance_query_base::models::crypto::CryptoQuote {
         id: series.symbol.clone(),
         symbol: series.symbol,
-        name: String::new(),
+        name: None,
         price,
         market_cap: None,
-        volume_24h,
-        change_24h,
-        change_percent_24h,
+        volume_24h: None,
+        change,
+        change_percent,
         high_24h,
         low_24h,
         circulating_supply: None,
@@ -186,22 +182,21 @@ mod tests {
         assert_eq!(quote.id, "BTC");
         assert_eq!(quote.symbol, "BTC");
         assert_eq!(quote.price, Some(43200.0));
-        assert_eq!(quote.change_24h, Some(1200.0));
-        let pct = quote.change_percent_24h.unwrap();
+        assert_eq!(quote.change, Some(1200.0));
+        let pct = quote.change_percent.unwrap();
         assert!((pct - (1200.0 / 42000.0 * 100.0)).abs() < 1e-9);
         assert_eq!(quote.high_24h, Some(43500.0));
         assert_eq!(quote.low_24h, Some(41800.0));
-        assert_eq!(quote.volume_24h, Some(12345.67));
     }
 
     #[test]
-    fn series_to_quote_zero_prev_close_yields_zero_percent() {
+    fn series_to_quote_zero_prev_close_yields_no_percent() {
         let quote = series_to_quote(series(serde_json::json!([
             {"timestamp": "2024-01-15", "open": 1.0, "high": 1.0, "low": 1.0, "close": 5.0, "volume": 1.0},
             {"timestamp": "2024-01-14", "open": 0.0, "high": 0.0, "low": 0.0, "close": 0.0, "volume": 1.0}
         ])));
-        assert_eq!(quote.change_24h, Some(5.0));
-        assert_eq!(quote.change_percent_24h, Some(0.0));
+        assert_eq!(quote.change, Some(5.0));
+        assert_eq!(quote.change_percent, None);
     }
 
     #[test]
@@ -210,9 +205,8 @@ mod tests {
             {"timestamp": "2024-01-15", "open": 42500.0, "high": 43500.0, "low": 41800.0, "close": 43200.0, "volume": 12345.67}
         ])));
         assert_eq!(quote.price, Some(43200.0));
-        assert!(quote.change_24h.is_none());
-        assert!(quote.change_percent_24h.is_none());
-        assert_eq!(quote.volume_24h, Some(12345.67));
+        assert!(quote.change.is_none());
+        assert!(quote.change_percent.is_none());
     }
 
     #[test]
@@ -220,7 +214,7 @@ mod tests {
         let quote = series_to_quote(series(serde_json::json!([])));
         assert_eq!(quote.id, "BTC");
         assert!(quote.price.is_none());
-        assert!(quote.change_24h.is_none());
+        assert!(quote.change.is_none());
         assert!(quote.volume_24h.is_none());
     }
 
@@ -234,7 +228,7 @@ mod tests {
             .match_query(mockito::Matcher::AllOf(vec![
                 mockito::Matcher::UrlEncoded("function".into(), "DIGITAL_CURRENCY_DAILY".into()),
                 mockito::Matcher::UrlEncoded("symbol".into(), "BTC".into()),
-                mockito::Matcher::UrlEncoded("market".into(), "USD".into()),
+                mockito::Matcher::UrlEncoded("market".into(), "EUR".into()),
             ]))
             .with_status(200)
             .with_header("content-type", "application/json")
@@ -243,18 +237,22 @@ mod tests {
                     "Meta Data": {
                         "1. Information": "Daily Prices and Volumes for Digital Currency",
                         "2. Digital Currency Code": "BTC",
-                        "6. Last Refreshed": "2024-01-15 00:00:00"
+                        "3. Digital Currency Name": "Bitcoin",
+                        "4. Market Code": "EUR",
+                        "5. Market Name": "Euro",
+                        "6. Last Refreshed": "2026-12-18 00:00:00",
+                        "7. Time Zone": "UTC"
                     },
                     "Time Series (Digital Currency Daily)": {
-                        "2024-01-15": {
-                            "1. open": "42500.00", "2. high": "43500.00",
-                            "3. low": "41800.00", "4. close": "43200.00",
-                            "5. volume": "12345.67"
+                        "2026-12-18": {
+                            "1. open": "41732.23000000", "2. high": "42331.04000000",
+                            "3. low": "41713.61000000", "4. close": "42253.84000000",
+                            "5. volume": "10.61840395"
                         },
-                        "2024-01-14": {
-                            "1. open": "41800.00", "2. high": "42600.00",
-                            "3. low": "41500.00", "4. close": "42000.00",
-                            "5. volume": "11000.00"
+                        "2026-12-17": {
+                            "1. open": "41226.38000000", "2. high": "43369.99000000",
+                            "3. low": "41065.54000000", "4. close": "41735.69000000",
+                            "5. volume": "367.47130537"
                         }
                     }
                 })
@@ -267,22 +265,25 @@ mod tests {
         let json = client
             .get(
                 "DIGITAL_CURRENCY_DAILY",
-                &[("symbol", "BTC"), ("market", "USD")],
+                &[("symbol", "BTC"), ("market", "EUR")],
             )
             .await
             .unwrap();
 
-        let series = parse_crypto_series(&json, "BTC", "USD").unwrap();
+        let series = parse_crypto_series(&json, "BTC", "EUR").unwrap();
         assert_eq!(series.entries.len(), 2);
         assert_eq!(
-            series.entries[0].timestamp, "2024-01-15",
+            series.entries[0].timestamp, "2026-12-18",
             "sorted newest first"
         );
 
         let quote = series_to_quote(series);
         assert_eq!(quote.symbol, "BTC");
-        assert_eq!(quote.price, Some(43200.0));
-        assert_eq!(quote.change_24h, Some(1200.0));
-        assert_eq!(quote.volume_24h, Some(12345.67));
+        assert_eq!(quote.price, Some(42253.84));
+        assert_eq!(quote.high_24h, Some(42331.04));
+        assert_eq!(
+            quote.volume_24h, None,
+            "the series volume is in BTC, not EUR"
+        );
     }
 }

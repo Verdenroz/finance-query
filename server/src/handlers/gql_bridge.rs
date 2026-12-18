@@ -1,7 +1,7 @@
 //! REST → GraphQL execution bridge: shared by every `handlers/*` module that
 //! delegates field selection/execution to the in-process `FinanceSchema`.
 //!
-//! Mirrors the MCP bridge in `mcp/src/tools/gql.rs` — REST and
+//! Mirrors the MCP bridge in `mcp/src/tools/gql.rs`. REST and
 //! MCP both splice a validated selection set into a query string, execute
 //! against the same shared schema, and map GraphQL errors back to their
 //! respective transport's error shape.
@@ -10,6 +10,7 @@ use axum::{Json, http::StatusCode, response::IntoResponse};
 use tracing::error;
 
 use finance_query_server::graphql;
+use finance_query_server::graphql::literals::UnmappedVariant;
 use finance_query_server::graphql::pagination::{connection_nodes, connection_page_info};
 
 /// (REST path key, GraphQL field name, VALID fields, composite sub-field map).
@@ -37,7 +38,7 @@ pub(crate) fn build_rest_composite_selection(
             .collect(),
         _ => valid_fields.to_vec(),
     };
-    // Every requested name was unknown — fall back to the full set rather
+    // Every requested name was unknown: fall back to the full set rather
     // than emitting an empty (syntactically invalid) GraphQL selection.
     if chosen.is_empty() {
         chosen = valid_fields.to_vec();
@@ -57,7 +58,7 @@ pub(crate) fn build_rest_composite_selection(
 
 // Build a GraphQL selection set from an optional comma-separated `fields` param.
 // When `fields` is None, empty, or matches no `valid_fields` entry, selects
-// all `valid_fields` — an empty selection set is invalid GraphQL syntax, so a
+// all `valid_fields`: an empty selection set is invalid GraphQL syntax, so a
 // caller typo must fall back rather than produce a hard parse error.
 pub(crate) fn build_rest_selection(fields: Option<&str>, valid_fields: &[&str]) -> String {
     let requested: Vec<&str> = match fields {
@@ -156,6 +157,18 @@ pub(crate) async fn execute_gql_rest(
     Ok(response.data.into_json().unwrap_or(serde_json::Value::Null))
 }
 
+/// Deserialize a request body by hand so a bad field answers 400, not the 422
+/// the `Json` extractor gives a body that fails to deserialize.
+pub(crate) fn parse_body<T: serde::de::DeserializeOwned>(
+    body: serde_json::Value,
+) -> Result<T, Box<axum::response::Response>> {
+    serde_json::from_value(body).map_err(|e| {
+        let status = StatusCode::BAD_REQUEST;
+        let body = serde_json::json!({ "error": e.to_string(), "status": status.as_u16() });
+        Box::new((status, Json(body)).into_response())
+    })
+}
+
 /// Reshape a GraphQL Connection JSON value (`{edges:[{node,...}], pageInfo}`)
 /// into REST's legacy bare-array shape when the caller didn't opt into
 /// pagination (`paginated = false`), or the new `{items, pageInfo}` envelope
@@ -172,7 +185,7 @@ pub(crate) fn unwrap_connection(data: serde_json::Value, paginated: bool) -> ser
 }
 
 /// Render REST's `limit`/`cursor` params as GraphQL `first`/`after` arguments.
-/// Empty when the caller opted out of pagination — callers decide whether to
+/// Empty when the caller opted out of pagination. Callers decide whether to
 /// wrap the result in parens or append it to an existing argument list.
 pub(crate) fn connection_args(limit: Option<u32>, cursor: Option<&str>) -> Vec<String> {
     let mut args = Vec::new();
@@ -188,41 +201,25 @@ pub(crate) fn connection_args(limit: Option<u32>, cursor: Option<&str>) -> Vec<S
     args
 }
 
-// Map an `Interval` to its GqlInterval enum literal for GraphQL query building.
-pub(crate) fn interval_to_gql(interval: finance_query::Interval) -> &'static str {
-    use finance_query::Interval;
-    match interval {
-        Interval::OneMinute => "ONE_MINUTE",
-        Interval::TwoMinutes => "TWO_MINUTES",
-        Interval::FiveMinutes => "FIVE_MINUTES",
-        Interval::FifteenMinutes => "FIFTEEN_MINUTES",
-        Interval::ThirtyMinutes => "THIRTY_MINUTES",
-        Interval::OneHour => "ONE_HOUR",
-        Interval::NinetyMinutes => "NINETY_MINUTES",
-        Interval::OneDay => "ONE_DAY",
-        Interval::FiveDays => "FIVE_DAYS",
-        Interval::OneWeek => "ONE_WEEK",
-        Interval::OneMonth => "ONE_MONTH",
-        Interval::ThreeMonths => "THREE_MONTHS",
-    }
+/// 500 response for a library enum variant the server has no GraphQL literal for.
+pub(crate) fn unmapped_variant_response(e: UnmappedVariant) -> axum::response::Response {
+    let status = StatusCode::INTERNAL_SERVER_ERROR;
+    error!("{e}");
+    let body = serde_json::json!({ "error": e.to_string(), "status": status.as_u16() });
+    (status, Json(body)).into_response()
 }
 
-pub(crate) fn range_to_gql(range: finance_query::TimeRange) -> &'static str {
-    use finance_query::TimeRange;
-    match range {
-        TimeRange::OneDay => "ONE_DAY",
-        TimeRange::FiveDays => "FIVE_DAYS",
-        TimeRange::OneMonth => "ONE_MONTH",
-        TimeRange::ThreeMonths => "THREE_MONTHS",
-        TimeRange::SixMonths => "SIX_MONTHS",
-        TimeRange::OneYear => "ONE_YEAR",
-        TimeRange::TwoYears => "TWO_YEARS",
-        TimeRange::FiveYears => "FIVE_YEARS",
-        TimeRange::TenYears => "TEN_YEARS",
-        TimeRange::YearToDate => "YEAR_TO_DATE",
-        TimeRange::Max => "MAX",
-    }
+/// Unwraps a `graphql::literals` mapping, returning the 500 response from the
+/// enclosing handler when the variant is unmapped.
+macro_rules! gql_literal {
+    ($literal:ident, $variant:expr) => {
+        match finance_query_server::graphql::literals::$literal($variant) {
+            Ok(literal) => literal,
+            Err(e) => return super::gql_bridge::unmapped_variant_response(e),
+        }
+    };
 }
+pub(crate) use gql_literal;
 
 #[cfg(test)]
 mod tests {

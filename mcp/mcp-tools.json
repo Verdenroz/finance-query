@@ -1,6 +1,48 @@
 {
   "tools": [
     {
+      "name": "custom_screener",
+      "description": "Run a custom stock or mutual fund screener with a boolean filter tree, sorting and extra columns. Call screener_fields first to list the valid fields, operators and values.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "columns": {
+            "description": "Extra field names to return per row in `values` (e.g. [\"returnOnEquity\"])",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fields": {
+            "description": "Comma-separated result fields to include: rows, total, offset, size, skipped",
+            "type": "string"
+          },
+          "filter": {
+            "description": "Filter tree. A leaf is {\"field\": \"peRatio\", \"op\": \"between\", \"value\": [10, 25]}; combine leaves\nwith {\"and\": [...]} and {\"or\": [...]}. Numeric fields take op gt|gte|lt|lte|eq|between with\nnumbers (percent fields in percent points, so 3 means 3%). Categorical fields (region, sector,\nindustry, exchange, peerGroup; fund: category, exchange) take op is (one value) or anyOf (array).\nCall screener_fields for every valid field, unit and value. Omitted = match all."
+          },
+          "offset": {
+            "description": "Pagination offset (default: 0)",
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "quote_type": {
+            "description": "Quote type: equity | mutualfund (default: equity)",
+            "type": "string"
+          },
+          "size": {
+            "description": "Number of results to return (default: 25, max: 250)",
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "sort": {
+            "description": "Sort as {\"field\": \"marketCap\", \"order\": \"desc\"}; default is the quote type's default field, descending"
+          }
+        }
+      }
+    },
+    {
       "name": "get_analysis",
       "description": "Get analyst data for a stock: recommendation trends, upgrades/downgrades, earnings estimates, or earnings history.",
       "inputSchema": {
@@ -39,7 +81,7 @@
     },
     {
       "name": "get_calendar",
-      "description": "Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and — when FRED is configured — market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call.",
+      "description": "Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and, when FRED is configured, market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -237,12 +279,12 @@
     },
     {
       "name": "get_crypto",
-      "description": "Get top cryptocurrency coins by market cap from CoinGecko (no API key required).",
+      "description": "Get top cryptocurrency coins by market cap from CoinGecko (no API key required); `count` takes 1 to 250.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "count": {
-            "description": "Number of top coins to return (default: 50, max: 250)",
+            "description": "Number of top coins to return, 1 to 250 (default: 50)",
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -382,7 +424,7 @@
           },
           "quarter": {
             "description": "Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for providers\nwith no \"latest\" shortcut (Alpha Vantage); Yahoo defaults to latest when omitted",
-            "$ref": "#/$defs/Quarter"
+            "$ref": "#/$defs/FiscalQuarter"
           },
           "symbol": {
             "description": "Stock ticker symbol",
@@ -398,8 +440,8 @@
           "symbol"
         ],
         "$defs": {
-          "Quarter": {
-            "description": "Fiscal quarter for `GET /v2/transcripts/{symbol}`.",
+          "FiscalQuarter": {
+            "description": "A fiscal quarter, as used to select an earnings call.",
             "type": "string",
             "enum": [
               "Q1",
@@ -601,7 +643,7 @@
     },
     {
       "name": "get_fear_and_greed",
-      "description": "Get the CNN Fear & Greed Index — market sentiment from extreme fear (0) to extreme greed (100).",
+      "description": "Get the crypto Fear & Greed Index: market sentiment from extreme fear (0) to extreme greed (100).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -641,7 +683,7 @@
     },
     {
       "name": "get_filing_sections",
-      "description": "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Polygon when configured.",
+      "description": "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Massive when configured.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -970,7 +1012,7 @@
     },
     {
       "name": "get_indicators",
-      "description": "Get all 42 technical analysis indicators (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors.",
+      "description": "Get all 56 technical analysis indicator values (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1102,10 +1144,8 @@
             "enum": [
               "agricultural-inputs",
               "aluminum",
-              "coal",
               "copper",
               "farm-products",
-              "forest-products",
               "gold",
               "lumber-wood-production",
               "other-industrial-metals-mining",
@@ -1114,6 +1154,7 @@
               "steel",
               "thermal-coal",
               "uranium",
+              "coking-coal",
               "apparel-manufacturing",
               "apparel-retail",
               "auto-truck-dealerships",
@@ -1146,8 +1187,11 @@
               "textile-manufacturing",
               "tobacco",
               "travel-services",
+              "education-training-services",
+              "packaging-containers",
+              "recreational-vehicles",
               "oil-gas-drilling",
-              "oil-gas-ep",
+              "oil-gas-e-p",
               "oil-gas-equipment-services",
               "oil-gas-integrated",
               "oil-gas-midstream",
@@ -1167,6 +1211,7 @@
               "insurance-specialty",
               "mortgage-finance",
               "shell-companies",
+              "financial-conglomerates",
               "biotechnology",
               "diagnostics-research",
               "drug-manufacturers-general",
@@ -1182,7 +1227,6 @@
               "building-materials",
               "building-products-equipment",
               "business-equipment-supplies",
-              "chemical-manufacturing",
               "chemicals",
               "conglomerates",
               "consulting-services",
@@ -1192,8 +1236,6 @@
               "industrial-distribution",
               "infrastructure-operations",
               "integrated-freight-logistics",
-              "manufacturing-diversified",
-              "marine-ports-services",
               "marine-shipping",
               "metal-fabrication",
               "paper-paper-products",
@@ -1208,6 +1250,8 @@
               "tools-accessories",
               "trucking",
               "waste-management",
+              "airlines",
+              "airports-air-services",
               "real-estate-development",
               "real-estate-diversified",
               "real-estate-services",
@@ -1223,10 +1267,8 @@
               "communication-equipment",
               "computer-hardware",
               "consumer-electronics",
-              "data-analytics",
               "electronic-components",
               "electronics-computer-distribution",
-              "hardware-software-distribution",
               "information-technology-services",
               "internet-content-information",
               "scientific-technical-instruments",
@@ -1238,16 +1280,13 @@
               "entertainment",
               "publishing",
               "telecom-services",
+              "advertising-agencies",
               "utilities-diversified",
               "utilities-independent-power-producers",
               "utilities-regulated-electric",
               "utilities-regulated-gas",
               "utilities-regulated-water",
-              "utilities-renewable",
-              "closed-end-fund-debt",
-              "closed-end-fund-equity",
-              "closed-end-fund-foreign",
-              "exchange-traded-fund"
+              "utilities-renewable"
             ]
           }
         }
@@ -1467,7 +1506,7 @@
     },
     {
       "name": "get_options",
-      "description": "Get the options chain for a symbol. Provide an expiration timestamp to get a specific expiry, or omit for the nearest expiration.",
+      "description": "Get the options chain for a symbol. Provide an expiration date (YYYY-MM-DD) to get a specific expiry, or omit for the nearest expiration.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1476,9 +1515,8 @@
             "type": "string"
           },
           "expiration": {
-            "description": "Expiration date as Unix timestamp in seconds (optional; defaults to nearest expiration)",
-            "type": "integer",
-            "format": "int64"
+            "description": "Expiration date as YYYY-MM-DD, as listed in expirationDates (optional; defaults to nearest expiration)",
+            "type": "string"
           },
           "fields": {
             "description": "Comma-separated list of GraphQL field names to include; omitted = curated default set",
@@ -1787,7 +1825,7 @@
     },
     {
       "name": "get_risk_factors",
-      "description": "Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Polygon when configured.",
+      "description": "Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Massive when configured.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1925,7 +1963,7 @@
     },
     {
       "name": "get_spark",
-      "description": "Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_charts — use when you only need price direction/trend across many symbols.",
+      "description": "Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_chart; use it when you only need price direction/trend across many symbols.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2053,7 +2091,7 @@
     },
     {
       "name": "get_transcripts",
-      "description": "Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker, timestamp, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens.",
+      "description": "Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker name, role, company, start, end, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2126,7 +2164,7 @@
             "type": "string"
           },
           "security_type": {
-            "description": "Security class filter (\"Bill\", \"Note\", \"Bond\"); ignored when `upcoming` is true",
+            "description": "Security class filter (\"Bill\", \"Note\", \"Bond\", \"CMB\", \"TIPS\", \"FRN\"); ignored when `upcoming` is true",
             "type": "string"
           },
           "to": {
@@ -2276,12 +2314,12 @@
     },
     {
       "name": "run_backtest",
-      "description": "Run a backtest of a prebuilt trading strategy against a symbol's historical data.",
+      "description": "Run a backtest of a prebuilt or custom JSON-spec trading strategy against a symbol's historical data.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "allow_short": {
-            "description": "Allow short selling (default: false)",
+            "description": "Allow short selling (default: false, or true when a `spec` defines a `short` leg)",
             "type": "boolean"
           },
           "commission_rate": {
@@ -2385,6 +2423,9 @@
             "format": "int32",
             "minimum": 0
           },
+          "spec": {
+            "description": "Custom strategy as a JSON object; give exactly one of `strategy` or `spec`. Shape: {\"name\"?, \"entry\", \"exit\", \"short\"?: {\"entry\",\"exit\"}, \"regimeFilter\"?, \"warmup\"?}. A condition is one-key object: {\"and\": [..]}, {\"or\": [..]}, {\"not\": c}, {\"above\"|\"below\"|\"crossesAbove\"|\"crossesBelow\": [ref, ref]}, {\"stopLoss\": 0.05}. A ref is a number, \"close\", or an indicator like {\"sma\": 20}, {\"rsi\": 14}. Strategy-specific parameters below are rejected with a spec. Full grammar: docs/library/backtesting.md, \"Strategies from JSON\""
+          },
           "std_dev": {
             "description": "Bollinger Bands standard-deviation multiplier (bollinger_mean_reversion only, default: 2.0)",
             "type": "number",
@@ -2396,7 +2437,7 @@
             "format": "double"
           },
           "strategy": {
-            "description": "Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout",
+            "description": "Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout. Give exactly one of `strategy` or `spec`",
             "type": "string"
           },
           "symbol": {
@@ -2420,7 +2461,6 @@
           }
         },
         "required": [
-          "strategy",
           "symbol"
         ]
       }
@@ -2441,13 +2481,19 @@
             "description": "Comma-separated list of GraphQL field names to include; omitted = curated default set",
             "type": "string"
           },
-          "screener_type": {
+          "offset": {
+            "description": "Index of the first result (default: 0)",
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "screener": {
             "description": "Screener type: most-actives | day-gainers | day-losers | growth-technology-stocks |\nundervalued-growth-stocks | undervalued-large-caps | aggressive-small-caps |\nsmall-cap-gainers | most-shorted-stocks | high-yield-bond | top-mutual-funds |\nconservative-foreign-funds | portfolio-anchors | solid-large-growth-funds |\nsolid-midcap-growth-funds",
             "$ref": "#/$defs/Screener"
           }
         },
         "required": [
-          "screener_type"
+          "screener"
         ],
         "$defs": {
           "Screener": {
@@ -2470,6 +2516,19 @@
               "solid-midcap-growth-funds",
               "top-mutual-funds"
             ]
+          }
+        }
+      }
+    },
+    {
+      "name": "screener_fields",
+      "description": "List the fields, units, operators and allowed values the custom_screener tool accepts for a quote type.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "quote_type": {
+            "description": "Quote type: equity | mutualfund (default: equity)",
+            "type": "string"
           }
         }
       }

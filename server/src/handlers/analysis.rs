@@ -181,7 +181,7 @@ pub(crate) async fn get_analysis(
 
 /// GET /v2/company-profile/{symbol}
 ///
-/// Company identity/classification profile. Currently Alpha Vantage only —
+/// Company identity/classification profile. Currently Alpha Vantage only,
 /// requires `ALPHAVANTAGE_API_KEY` to be configured.
 pub(crate) async fn get_company_profile(
     Extension(schema): Extension<graphql::FinanceSchema>,
@@ -344,10 +344,10 @@ pub(crate) async fn get_etf_profile(
 
 /// GET /v2/earnings-transcript/{symbol}
 ///
-/// Earnings call transcript, provider-neutral shape (Yahoo or Alpha
-/// Vantage), distinct from `/v2/transcripts/{symbol}`'s richer Yahoo-only
-/// shape. Query: `quarter`, `year` (both required for Alpha Vantage; Yahoo
-/// defaults to latest when omitted).
+/// Earnings call transcript from the routed corporate provider (Yahoo or
+/// Alpha Vantage). Query: `quarter`, `year` (both required for Alpha
+/// Vantage; Yahoo defaults to latest when omitted). Returns whole-call text,
+/// the same type as the Yahoo-pinned `/v2/transcripts/{symbol}`.
 pub(crate) async fn get_earnings_transcript(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,

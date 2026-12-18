@@ -40,7 +40,7 @@ pub struct GqlUpgradeDowngradeHistory {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlGradeChange {
-    pub epoch_grade_date: Option<i64>,
+    pub grade_date: Option<i64>,
     pub firm: Option<String>,
     pub from_grade: Option<String>,
     pub to_grade: Option<String>,
@@ -65,7 +65,9 @@ pub struct GqlEarningsTrend {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlEarningsTrendPeriod {
+    pub period: Option<String>,
     pub end_date: Option<String>,
+    pub growth: Option<Json<GqlFormattedValue>>,
     pub earnings_estimate: Option<GqlEarningsEstimate>,
     pub revenue_estimate: Option<GqlRevenueEstimate>,
     pub eps_trend: Option<GqlEpsTrend>,
@@ -116,12 +118,16 @@ pub struct GqlEpsTrend {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlEpsRevisions {
-    pub up_last7days: Option<Json<GqlFormattedValue>>,
-    pub up_last30days: Option<Json<GqlFormattedValue>>,
-    #[serde(rename = "downLast7Days")]
-    pub down_last7_days: Option<Json<GqlFormattedValue>>,
-    pub down_last30days: Option<Json<GqlFormattedValue>>,
-    pub down_last90days: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "upLast7d")]
+    pub up_last_7d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "upLast30d")]
+    pub up_last_30d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "downLast7d")]
+    pub down_last_7d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "downLast30d")]
+    pub down_last_30d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "downLast90d")]
+    pub down_last_90d: Option<Json<GqlFormattedValue>>,
     pub eps_revisions_currency: Option<String>,
 }
 
@@ -151,18 +157,17 @@ pub struct GqlEarningsHistoryEntry {
 
 // ── Earnings-Surprise History ───────────────────────────────────────────────
 // Wrapped like `gradingHistory` since the list is bounded, not paginated.
-// `EarningsSurprise` has no serde rename, so fields stay snake_case here.
 
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlEarningsSurpriseHistory {
     pub surprises: Vec<GqlEarningsSurprise>,
 }
 
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-#[serde(default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GqlEarningsSurprise {
     pub symbol: Option<String>,
     pub date: Option<String>,
@@ -170,19 +175,4 @@ pub struct GqlEarningsSurprise {
     pub estimated_eps: Option<f64>,
     pub surprise: Option<f64>,
     pub surprise_percent: Option<f64>,
-}
-
-// ── Earnings Call Transcript ────────────────────────────────────────────────
-// Provider-neutral, distinct from the richer Yahoo-only `GqlTranscript`.
-// `EarningsTranscript` has no serde rename, so fields stay snake_case here.
-
-#[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
-#[graphql(rename_fields = "camelCase")]
-#[serde(default)]
-pub struct GqlEarningsTranscript {
-    pub symbol: Option<String>,
-    pub quarter: Option<String>,
-    pub year: Option<i32>,
-    pub date: Option<String>,
-    pub text: String,
 }

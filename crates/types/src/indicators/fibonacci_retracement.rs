@@ -5,11 +5,12 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 use serde::{Deserialize, Serialize};
 
 /// Fibonacci retracement levels between a swing high and swing low.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(crate::ToDataFrame),
@@ -37,14 +38,14 @@ pub struct FibonacciLevels {
 ///
 /// For each bar, the swing high/low are the highest high and lowest low over
 /// the trailing `period` bars (inclusive), and the standard retracement
-/// levels are interpolated between them (0% = swing high, 100% = swing low —
+/// levels are interpolated between them (0% = swing high, 100% = swing low,
 /// the conventional orientation for retracing a preceding up-move).
 ///
 /// # Arguments
 ///
 /// * `highs` - High prices
 /// * `lows` - Low prices
-/// * `period` - Lookback window size (typically 50–100)
+/// * `period` - Lookback window size (typically 50 to 100)
 ///
 /// # Example
 ///
@@ -63,16 +64,10 @@ pub fn fibonacci_retracement(
     lows: &[f64],
     period: usize,
 ) -> Result<Vec<Option<FibonacciLevels>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "highs and lows must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {

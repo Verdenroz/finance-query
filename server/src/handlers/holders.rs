@@ -124,3 +124,38 @@ pub(crate) async fn get_holders(
     }
     (StatusCode::OK, Json(result)).into_response()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graphql::{query::QueryRoot, subscription::SubscriptionRoot};
+    use async_graphql::{EmptyMutation, Schema};
+
+    #[tokio::test]
+    async fn every_holder_type_selects_fields_the_schema_has() {
+        let schema = Schema::build(QueryRoot::default(), EmptyMutation, SubscriptionRoot).finish();
+        for (kind, gql_field, valid_fields, composite_fields) in HOLDER_TYPE_REST_SPECS {
+            let selection = match composite_fields.first() {
+                Some((list, items)) => build_paginated_composite_selection(
+                    None,
+                    valid_fields,
+                    valid_fields,
+                    composite_fields,
+                    list,
+                    items,
+                    None,
+                    None,
+                ),
+                None => build_rest_composite_selection(None, valid_fields, composite_fields),
+            };
+            let query = format!("{{ ticker(symbol: \"AAPL\") {{ {gql_field} {selection} }} }}");
+            let response = schema.execute(query).await;
+            let unknown: Vec<_> = response
+                .errors
+                .iter()
+                .filter(|e| e.message.contains("Unknown field"))
+                .collect();
+            assert!(unknown.is_empty(), "{kind}: {unknown:?}");
+        }
+    }
+}

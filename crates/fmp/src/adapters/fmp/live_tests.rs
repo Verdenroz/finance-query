@@ -16,14 +16,14 @@ use super::{
     Period, client::FmpClientBuilder, corporate, discovery, forex, fundamentals, indices, market,
     quote,
 };
-use crate::{
+use finance_query_base::{
     StatementType,
     error::{FinanceError, Result},
     models::{
-        calendar::market::CalendarKind, discovery::reference::ScreenerFilters, indices::MajorIndex,
+        calendar::market::CalendarKind, discovery::reference::ScreenCriteria, indices::MajorIndex,
         market::performance::MoverDirection,
     },
-    rate_limiter::RateLimiter,
+    support::rate_limiter::RateLimiter,
 };
 
 type Check = std::result::Result<(), String>;
@@ -171,8 +171,11 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         eprintln!("skipping: FMP_API_KEY not set");
         return;
     };
-    super::init_with_timeout(api_key, std::time::Duration::from_secs(120))
-        .expect("FMP client must initialize");
+    super::init_with(
+        api_key,
+        super::InitOptions::new().timeout(std::time::Duration::from_secs(120)),
+    )
+    .expect("FMP client must initialize");
 
     let today = Utc::now().date_naive();
     let from = today.checked_sub_days(Days::new(365)).unwrap().to_string();
@@ -182,7 +185,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         from: Some(recent_from.clone()),
         to: Some(to.clone()),
     };
-    let screener = ScreenerFilters::new()
+    let screener = ScreenCriteria::new()
         .market_cap(Some(100_000_000_000.0), None)
         .limit(5);
 
@@ -246,18 +249,6 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
 
     // ---- CHART -------------------------------------------------------------
     m.check(
-        "historical_price_daily",
-        quote::prices::historical_price_daily("AAPL", Some(history.clone())),
-        |resp| {
-            let bar = first(&resp.historical, "daily price")?;
-            text(bar.date.as_deref(), "date")?;
-            number(bar.close, "close")?;
-            number(bar.volume, "volume")
-        },
-    )
-    .await;
-
-    m.check(
         "historical_price_intraday",
         quote::prices::historical_price_intraday("AAPL", "1hour", Some(history.clone())),
         |rows| {
@@ -270,7 +261,11 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
 
     m.check(
         "fetch_daily_chart_candles",
-        quote::prices::fetch_daily_chart_candles("AAPL", Some(history.clone())),
+        quote::prices::fetch_daily_chart_candles(
+            "AAPL",
+            today.checked_sub_days(Days::new(30)).unwrap(),
+            today,
+        ),
         |candles| {
             non_empty(candles, "daily candles")?;
             let c = &candles[0];
@@ -436,10 +431,10 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         "fetch_share_float_response",
         fundamentals::float::fetch_share_float_response("AAPL"),
         |f| {
-            number(f.float_shares, "float_shares")?;
-            number(f.outstanding_shares, "outstanding_shares")?;
+            number(f.float_shares.map(|v| v as f64), "float_shares")?;
+            number(f.shares_outstanding.map(|v| v as f64), "shares_outstanding")?;
             number(f.float_percent, "float_percent")?;
-            text(f.date.as_deref(), "date")
+            text(f.date.map(|d| d.to_string()).as_deref(), "date")
         },
     )
     .await;
@@ -459,7 +454,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             number(e.estimated_eps_low, "epsLow")?;
             number(e.estimated_eps_high, "epsHigh")?;
             count(
-                e.number_analyst_estimated_revenue.map(i64::from),
+                e.number_analysts_estimated_revenue.map(i64::from),
                 "numAnalystsRevenue",
             )?;
             count(
@@ -587,7 +582,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         "fetch_canonical_events",
         corporate::dividends_splits::fetch_canonical_events("AAPL"),
         |events| {
-            if events.dividends.is_empty() && events.splits.is_empty() {
+            if events.to_dividends().is_empty() && events.to_splits().is_empty() {
                 return Err("no dividends and no splits".to_string());
             }
             Ok(())
@@ -616,8 +611,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             let a = &rows[0];
             text(Some(a.title.as_str()), "title")?;
             text(Some(a.link.as_str()), "link")?;
-            text(Some(a.time.as_str()), "time")?;
-            text(Some(a.img.as_str()), "img")
+            present(a.published_at, "published_at")?;
+            text(a.image.as_deref(), "image")
         },
     )
     .await;
@@ -639,7 +634,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         corporate::news::fetch_press_releases_response("AAPL", 5),
         |rows| {
             let p = first(rows, "press release")?;
-            text(p.date.as_deref(), "date")?;
+            present(p.published_at, "published_at")?;
             text(p.title.as_deref(), "title")
         },
     )
@@ -705,7 +700,9 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         |rows| {
             let e = first(rows, "employee count")?;
             count(e.employee_count, "employee_count")?;
-            text(e.period_of_report.as_deref(), "period_of_report")
+            e.period_of_report
+                .map(|_| ())
+                .ok_or_else(|| "period_of_report is null".to_string())
         },
     )
     .await;
@@ -771,8 +768,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
     m.check(
         "fetch_screener_response",
         discovery::screener::fetch_screener_response(&screener),
-        |rows| {
-            let r = first(rows, "screener match")?;
+        |page| {
+            let r = first(&page.rows, "screener match")?;
             text(Some(r.symbol.as_str()), "symbol")?;
             number(r.market_cap, "market_cap")?;
             text(r.exchange.as_deref(), "exchange")
@@ -858,10 +855,14 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
     ] {
         m.check(
             "fetch_market_calendar_response",
-            market::calendars::fetch_market_calendar_response(kind, &from, &to),
+            market::calendars::fetch_market_calendar_response(
+                kind,
+                from.parse().unwrap(),
+                to.parse().unwrap(),
+            ),
             |rows| {
                 non_empty(rows, "calendar entries")?;
-                text(rows[0].date.as_deref(), "date")
+                present(rows[0].date, "date")
             },
         )
         .await;
@@ -945,7 +946,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         |days| {
             non_empty(days, "sector performance history")?;
             let day = &days[0];
-            text(day.date.as_deref(), "date")?;
+            text(day.date.map(|d| d.to_string()).as_deref(), "date")?;
             // Upstream reports one row per (sector, exchange), so a date must
             // carry more rows than it has distinct sectors.
             let sectors: std::collections::HashSet<_> =
@@ -1049,8 +1050,8 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         indices::fetch_index_constituent_changes_response(MajorIndex::Sp500),
         |rows| {
             let c = first(rows, "constituent change")?;
-            text(c.date.as_deref(), "date")?;
-            text(c.symbol.as_deref(), "symbol")
+            text(c.date.map(|d| d.to_string()).as_deref(), "date")?;
+            text(c.added_symbol.as_deref(), "added_symbol")
         },
     )
     .await;

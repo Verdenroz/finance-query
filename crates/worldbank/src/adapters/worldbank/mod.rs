@@ -1,6 +1,6 @@
-//! World Bank Open Data — keyless global development and macro indicators.
+//! World Bank Open Data: keyless global development and macro indicators.
 //!
-//! Requires the **`worldbank`** feature flag.
+//! Requires the `worldbank` feature flag.
 //!
 //! Complements FRED (US-centric, keyed) with ~1,600 indicators across 200+
 //! economies. No API key and no registration; the client paces itself since
@@ -9,7 +9,7 @@
 //! # Series identifiers
 //!
 //! The `ECONOMIC` capability takes a single string, so a World Bank series is
-//! addressed as `"<COUNTRY>/<INDICATOR>"` — for example
+//! addressed as `"<COUNTRY>/<INDICATOR>"`, for example
 //! `"USA/NY.GDP.MKTP.CD"` (US GDP in current US$). A bare indicator resolves
 //! against the world aggregate `WLD`.
 
@@ -19,9 +19,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::WorldBankClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. The World Bank documents no quota but does throttle
 /// abusive clients, so stay well under a burst.
@@ -41,10 +41,15 @@ pub(crate) use economic::fetch_economic_series_response;
 #[cfg(test)]
 mod tests {
     use super::economic::{normalize_date, split_series_id, to_canonical};
+
+    fn day(value: &str) -> finance_query_base::NaiveDate {
+        value.parse().unwrap()
+    }
     use super::*;
-    use crate::error::FinanceError;
-    use crate::providers::Provider;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::models::economic::SeriesFrequency;
+    use finance_query_base::providers::Provider;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> WorldBankClient {
@@ -107,6 +112,16 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn several_countries_in_one_series_are_rejected() {
+        for series_id in ["all/NY.GDP.MKTP.CD", "USA;CHN/NY.GDP.MKTP.CD"] {
+            assert!(matches!(
+                fetch_economic_series_response(series_id).await,
+                Err(FinanceError::InvalidParameter { .. })
+            ));
+        }
+    }
+
     #[test]
     fn bare_indicator_defaults_to_world_aggregate() {
         assert_eq!(
@@ -117,12 +132,11 @@ mod tests {
 
     #[test]
     fn periods_normalize_to_period_start_dates() {
-        assert_eq!(normalize_date("2023"), "2023-01-01");
-        assert_eq!(normalize_date("2023Q1"), "2023-01-01");
-        assert_eq!(normalize_date("2023Q4"), "2023-10-01");
-        assert_eq!(normalize_date("2023M04"), "2023-04-01");
-        // Unrecognised labels survive rather than being silently dropped.
-        assert_eq!(normalize_date("FY2023"), "FY2023");
+        assert_eq!(normalize_date("2023"), Some(day("2023-01-01")));
+        assert_eq!(normalize_date("2023Q1"), Some(day("2023-01-01")));
+        assert_eq!(normalize_date("2023Q4"), Some(day("2023-10-01")));
+        assert_eq!(normalize_date("2023M04"), Some(day("2023-04-01")));
+        assert_eq!(normalize_date("FY2023"), None);
     }
 
     #[tokio::test]
@@ -141,21 +155,21 @@ mod tests {
             .indicator("USA", "NY.GDP.MKTP.CD")
             .await
             .unwrap();
-        let series = to_canonical("USA/NY.GDP.MKTP.CD", raw);
+        let series = to_canonical("USA/NY.GDP.MKTP.CD", raw).unwrap();
 
         assert_eq!(series.series_id, "USA/NY.GDP.MKTP.CD");
         assert_eq!(
             series.title.as_deref(),
             Some("GDP (current US$) — United States")
         );
-        assert_eq!(series.frequency.as_deref(), Some("Annual"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         // Empty `unit` strings must not become an empty-string unit.
         assert_eq!(series.units, None);
         assert_eq!(series.observations.len(), 3);
         // Reversed into chronological order.
-        assert_eq!(series.observations[0].date, "2021-01-01");
+        assert_eq!(series.observations[0].date, day("2021-01-01"));
         assert_eq!(series.observations[0].value, None);
-        assert_eq!(series.observations[2].date, "2023-01-01");
+        assert_eq!(series.observations[2].date, day("2023-01-01"));
         assert_eq!(series.observations[2].value, Some(27_720_700_000_000.0));
     }
 
@@ -185,7 +199,9 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Provider { provider, context } => {
+            FinanceError::Provider {
+                provider, context, ..
+            } => {
                 assert_eq!(provider, Provider::WorldBank);
                 assert!(context.contains("Invalid value"), "got {context}");
             }

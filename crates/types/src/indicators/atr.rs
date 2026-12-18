@@ -1,6 +1,6 @@
 //! Average True Range (ATR) indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Internal ATR returning only valid values as plain `f64` (no `Option` wrapping, no padding).
 /// Length = `highs.len() - (period - 1)`. Index `k` corresponds to original index `k + period - 1`.
@@ -10,19 +10,13 @@ pub(crate) fn atr_raw(
     closes: &[f64],
     period: usize,
 ) -> Result<Vec<f64>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     if highs.len() != lows.len() || highs.len() != closes.len() {
-        return Err(IndicatorError::InvalidPeriod(
-            "All arrays must have the same length".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
-    if highs.len() <= period {
+    if highs.len() < period {
         return Err(IndicatorError::InsufficientData {
-            need: period + 1,
+            need: period,
             got: highs.len(),
         });
     }
@@ -67,7 +61,7 @@ pub(crate) fn atr_raw(
 ///
 /// # Returns
 ///
-/// Vector of ATR values. First `period` values will be None.
+/// Vector of ATR values. The first `period - 1` values are None.
 ///
 /// # Example
 ///
@@ -124,6 +118,22 @@ mod tests {
 
         let result = atr(&highs, &lows, &closes, 14);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn series_of_exactly_period_bars_has_one_value() {
+        let highs = [50.0, 51.0, 52.0];
+        let lows = [48.0, 49.0, 50.0];
+        let closes = [49.0, 50.5, 51.0];
+
+        let result = atr(&highs, &lows, &closes, 3).unwrap();
+
+        // TR = [2, 2, 2] (H-L each bar; |H-Cprev| = 1.5, 1.5)
+        assert_eq!(result, vec![None, None, Some(2.0)]);
+        assert!(matches!(
+            atr(&highs[..2], &lows[..2], &closes[..2], 3),
+            Err(IndicatorError::InsufficientData { need: 3, got: 2 })
+        ));
     }
 
     #[test]

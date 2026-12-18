@@ -8,6 +8,7 @@ use crate::result::{BacktestResult, EquityPoint, PerformanceMetrics};
 /// Snapshot of capital allocation at a single point in time.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AllocationSnapshot {
     /// Timestamp (Unix seconds)
     pub timestamp: i64,
@@ -29,6 +30,7 @@ impl AllocationSnapshot {
 /// Results of a multi-symbol portfolio backtest.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PortfolioResult {
     /// Per-symbol backtest results.
     ///

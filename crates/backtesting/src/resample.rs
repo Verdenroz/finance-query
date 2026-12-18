@@ -26,7 +26,7 @@ use finance_query_types::constants::Interval;
 ///   `utc_offset_secs`. Weekly bars start on the local Monday.
 /// - Sub-daily intervals use fixed-second buckets relative to local midnight.
 ///
-/// [`Region::utc_offset_secs`]: finance_query_types::constants::Region::utc_offset_secs
+/// [`Region::utc_offset_secs`]: https://docs.rs/finance-query/latest/finance_query/enum.Region.html#method.utc_offset_secs
 pub fn resample(candles: &[Candle], interval: Interval, utc_offset_secs: i64) -> Vec<Candle> {
     if candles.is_empty() {
         return vec![];
@@ -73,7 +73,7 @@ pub fn base_to_htf_index(base_candles: &[Candle], htf_candles: &[Candle]) -> Vec
     for base in base_candles {
         // Advance past any HTF bars whose period has fully closed by this bar.
         // `<=` includes the bar where htf.timestamp == base.timestamp, i.e. the
-        // last constituent bar of the HTF period — that bar IS completed at this
+        // last constituent bar of the HTF period: that bar IS completed at this
         // point, so it should be visible.
         while htf_idx < htf_candles.len() && htf_candles[htf_idx].timestamp <= base.timestamp {
             last_completed = Some(htf_idx);
@@ -218,7 +218,7 @@ mod tests {
             .collect();
         let htf = resample(&base, Interval::OneWeek, 0);
         // htf[0].timestamp = Friday's timestamp.
-        // Mon–Thu: htf[0].timestamp > their timestamps → None.
+        // Mon to Thu: htf[0].timestamp > their timestamps → None.
         // Fri: htf[0].timestamp == Friday.timestamp, so <= passes → Some(0).
         let mapping = base_to_htf_index(&base, &htf);
         for (i, val) in mapping.iter().enumerate().take(4) {
@@ -249,7 +249,7 @@ mod tests {
         assert_eq!(htf.len(), 2);
 
         let mapping = base_to_htf_index(&base, &htf);
-        // Week 1: Mon–Thu have no completed HTF bar; Fri sees its own completed weekly bar.
+        // Week 1: Mon to Thu have no completed HTF bar; Fri sees its own completed weekly bar.
         for (i, val) in mapping.iter().enumerate().take(4) {
             assert_eq!(
                 *val, None,
@@ -261,7 +261,7 @@ mod tests {
             Some(0),
             "bar 4 (Fri wk1) should see wk1 bar as completed"
         );
-        // Week 2: Mon–Thu see wk1 as the last completed bar; Fri sees its own wk2 bar completed.
+        // Week 2: Mon to Thu see wk1 as the last completed bar; Fri sees its own wk2 bar completed.
         for (i, val) in mapping.iter().enumerate().take(9).skip(5) {
             assert_eq!(
                 *val,
@@ -280,7 +280,7 @@ mod tests {
     fn test_utc_offset_bucketing() {
         // UTC midnight on 2024-01-08 (Mon) = 1_704_672_000.
         // For a UTC+8 exchange (e.g. Tokyo/HK), that UTC midnight IS already
-        // Monday 08:00 local time — still Monday, so offset makes no difference here.
+        // Monday 08:00 local time: still Monday, so offset makes no difference here.
         //
         // The key case: a bar whose UTC timestamp is Sunday 22:00 (= Monday 06:00 JST).
         // With offset=0  it falls in Sunday's bucket  → prior week.

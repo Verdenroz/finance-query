@@ -1,8 +1,9 @@
 //! Alpha Intelligence endpoints: news sentiment, earnings call transcripts, top movers.
 
-use crate::adapters::common::percent::strip_percent;
-use crate::error::{FinanceError, Result};
-use crate::init;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::support::common::dates::{midnight_epoch, parse_date};
+use finance_query_base::support::common::percent::strip_percent;
 
 use super::build_client;
 use super::models::*;
@@ -42,10 +43,7 @@ pub async fn news_sentiment(
     let json = client.get("NEWS_SENTIMENT", &params).await?;
 
     let feed = json.get("feed").and_then(|v| v.as_array()).ok_or_else(|| {
-        FinanceError::ResponseStructure {
-            field: "feed".to_string(),
-            context: "Missing feed array in news sentiment response".to_string(),
-        }
+        FinanceError::response_structure("feed", "Missing feed array in news sentiment response")
     })?;
 
     Ok(feed
@@ -143,27 +141,30 @@ pub async fn earnings_call_transcript(
 /// omitted for providers that do support one.
 pub(crate) async fn fetch_earnings_transcript_response(
     symbol: &str,
-    quarter: Option<&str>,
+    quarter: Option<finance_query_base::FiscalQuarter>,
     year: Option<i32>,
-) -> Result<crate::models::corporate::earnings_transcript::EarningsTranscript> {
+) -> Result<finance_query_base::models::corporate::earnings_transcript::EarningsTranscript> {
     let (quarter, year) = match (quarter, year) {
         (Some(q), Some(y)) => (q, y),
         _ => {
-            return Err(FinanceError::InvalidParameter {
-                param: "quarter/year".to_string(),
-                reason: "Alpha Vantage requires both quarter and year".to_string(),
-            });
+            return Err(FinanceError::invalid_parameter(
+                "quarter/year",
+                "Alpha Vantage requires both quarter and year",
+            ));
         }
     };
-    let av_quarter = format!("{year}Q{}", quarter.trim_start_matches(['Q', 'q']));
+    let av_quarter = format!("{year}{quarter}");
     let dto = earnings_call_transcript(symbol, &av_quarter).await?;
     Ok(init!(
-        crate::models::corporate::earnings_transcript::EarningsTranscript {
+        finance_query_base::models::corporate::earnings_transcript::EarningsTranscript {
             symbol: Some(dto.symbol),
-            quarter: Some(quarter.to_string()),
+            quarter: Some(quarter),
             year: Some(year),
             date: None,
+            title: None,
+            url: None,
             text: dto.transcript,
+            paragraphs: Vec::new(),
         }
     ))
 }
@@ -181,26 +182,16 @@ pub async fn top_gainers_losers() -> Result<TopMoversDTO> {
                     .filter_map(|t| {
                         Some(TopMoverTickerDTO {
                             ticker: t.get("ticker")?.as_str()?.to_string(),
-                            price: t
-                                .get("price")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("0")
-                                .to_string(),
+                            price: t.get("price").and_then(|v| v.as_str()).map(String::from),
                             change_amount: t
                                 .get("change_amount")
                                 .and_then(|v| v.as_str())
-                                .unwrap_or("0")
-                                .to_string(),
+                                .map(String::from),
                             change_percentage: t
                                 .get("change_percentage")
                                 .and_then(|v| v.as_str())
-                                .unwrap_or("0%")
-                                .to_string(),
-                            volume: t
-                                .get("volume")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("0")
-                                .to_string(),
+                                .map(String::from),
+                            volume: t.get("volume").and_then(|v| v.as_str()).map(String::from),
                         })
                     })
                     .collect()
@@ -227,23 +218,22 @@ pub async fn top_gainers_losers() -> Result<TopMoversDTO> {
 /// Fetch canonical news articles for a symbol.
 pub async fn fetch_news_response(
     symbol: &str,
-) -> Result<Vec<crate::models::corporate::news::News>> {
+) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
     let articles = news_sentiment(Some(&[symbol]), None, Some(50)).await?;
     let now = chrono::Utc::now();
     Ok(articles
         .into_iter()
         .map(|a| {
-            init!(crate::models::corporate::news::News {
+            init!(finance_query_base::models::corporate::news::News {
                 title: a.title,
                 link: a.url,
-                source: a.source,
-                img: String::new(),
-                published_at: crate::models::corporate::news::News::parse_published_at(
+                source: Some(a.source).filter(|s| !s.is_empty()),
+                image: None,
+                published_at: finance_query_base::models::corporate::news::News::parse_published_at(
                     &a.time_published,
                     now,
                 ),
-                time: a.time_published,
-                provider_id: Some(crate::Provider::AlphaVantage),
+                provider_id: Some(finance_query_base::Provider::AlphaVantage),
             })
         })
         .collect())
@@ -252,64 +242,43 @@ pub async fn fetch_news_response(
 /// Fetch canonical chart events (dividends + splits) for a symbol.
 pub async fn fetch_events_response(
     symbol: &str,
-) -> Result<crate::models::chart::events::ChartEvents> {
+) -> Result<finance_query_base::models::chart::events::ChartEvents> {
     let divs = super::fundamentals::dividends(symbol).await?;
     let splits = super::fundamentals::splits(symbol).await?;
+    Ok(events_to_canonical(divs, splits))
+}
 
-    let mut chart_events = crate::models::chart::events::ChartEvents::default();
-    chart_events.dividends = divs
+fn events_to_canonical(
+    divs: Vec<DividendEventDTO>,
+    splits: Vec<SplitEventDTO>,
+) -> finance_query_base::models::chart::events::ChartEvents {
+    use finance_query_base::models::chart::events::{ChartEvents, Dividend, Split};
+    let dividends = divs
         .into_iter()
         .filter_map(|d| {
             let ts = parse_av_date(d.ex_dividend_date.as_deref()?)?;
-            Some((
-                ts.to_string(),
-                crate::models::chart::events::DividendEvent {
-                    date: ts,
-                    amount: d.amount.unwrap_or(0.0),
-                },
-            ))
+            Some(Dividend::__new(ts, d.amount?, None))
         })
         .collect();
-    chart_events.splits = splits
+    let splits = splits
         .into_iter()
         .filter_map(|s| {
             let ts = parse_av_date(s.effective_date.as_deref()?)?;
-            let (num, den) = parse_split_ratio(s.split_ratio.as_deref().unwrap_or("1:1"));
-            Some((
-                ts.to_string(),
-                crate::models::chart::events::SplitEvent {
-                    date: ts,
-                    numerator: num as f64,
-                    denominator: den as f64,
-                    split_ratio: format!("{}:{}", num, den),
-                },
-            ))
+            let factor = s.split_factor?;
+            Some(init!(Split {
+                timestamp: ts,
+                numerator: factor,
+                denominator: 1.0,
+                ratio: format!("{factor}:1"),
+                provider_id: None,
+            }))
         })
         .collect();
-    Ok(chart_events)
+    ChartEvents::from_parts(dividends, splits, Vec::new())
 }
 
-/// Parse an Alpha Vantage date string (YYYY-MM-DD) to a Unix timestamp.
 fn parse_av_date(date_str: &str) -> Option<i64> {
-    if date_str.is_empty() {
-        return None;
-    }
-    chrono::NaiveDate::parse_from_str(date_str, "%Y-%m-%d")
-        .ok()
-        .and_then(|d| d.and_hms_opt(0, 0, 0))
-        .map(|dt| dt.and_utc().timestamp())
-}
-
-/// Parse a split ratio string like "4:1" into (numerator, denominator).
-fn parse_split_ratio(ratio: &str) -> (u32, u32) {
-    let parts: Vec<&str> = ratio.split(':').collect();
-    if parts.len() == 2 {
-        let num = parts[0].parse::<u32>().unwrap_or(1);
-        let den = parts[1].parse::<u32>().unwrap_or(1);
-        (num, den)
-    } else {
-        (1, 1)
-    }
+    parse_date(date_str).map(midnight_epoch)
 }
 
 /// Fetch the canonical movers list for `direction`.
@@ -317,17 +286,17 @@ fn parse_split_ratio(ratio: &str) -> (u32, u32) {
 /// Alpha Vantage returns gainers, losers, and most-active in one response;
 /// the numbers arrive as strings (`"12.34"`, `"5.67%"`) and are parsed here.
 pub async fn fetch_market_movers_response(
-    direction: crate::models::market::performance::MoverDirection,
-) -> Result<Vec<crate::models::market::performance::MoverQuote>> {
+    direction: finance_query_base::models::market::performance::MoverDirection,
+) -> Result<Vec<finance_query_base::models::market::performance::MoverQuote>> {
     Ok(movers_to_canonical(top_gainers_losers().await?, direction))
 }
 
 /// Select `direction`'s list and parse AV's stringly-typed numbers.
 fn movers_to_canonical(
     movers: crate::adapters::alphavantage::models::TopMoversDTO,
-    direction: crate::models::market::performance::MoverDirection,
-) -> Vec<crate::models::market::performance::MoverQuote> {
-    use crate::models::market::performance::{MoverDirection, MoverQuote};
+    direction: finance_query_base::models::market::performance::MoverDirection,
+) -> Vec<finance_query_base::models::market::performance::MoverQuote> {
+    use finance_query_base::models::market::performance::{MoverDirection, MoverQuote};
 
     let list = match direction {
         MoverDirection::Gainers => movers.top_gainers,
@@ -340,9 +309,9 @@ fn movers_to_canonical(
             init!(MoverQuote {
                 symbol: t.ticker,
                 name: None,
-                price: strip_percent(&t.price),
-                change: strip_percent(&t.change_amount),
-                change_percent: strip_percent(&t.change_percentage),
+                price: t.price.as_deref().and_then(strip_percent),
+                change: t.change_amount.as_deref().and_then(strip_percent),
+                change_percent: t.change_percentage.as_deref().and_then(strip_percent),
                 exchange: None,
             })
         })
@@ -353,24 +322,24 @@ fn movers_to_canonical(
 mod tests {
     use super::*;
     use crate::adapters::alphavantage::models::{TopMoverTickerDTO, TopMoversDTO};
-    use crate::models::market::performance::MoverDirection;
+    use finance_query_base::models::market::performance::MoverDirection;
 
     fn movers() -> TopMoversDTO {
         TopMoversDTO {
             last_updated: "2026-08-01 16:00:00 US/Eastern".into(),
             top_gainers: vec![TopMoverTickerDTO {
                 ticker: "AAA".into(),
-                price: "12.34".into(),
-                change_amount: "1.50".into(),
-                change_percentage: "13.85%".into(),
-                volume: "1000000".into(),
+                price: Some("12.34".into()),
+                change_amount: Some("1.50".into()),
+                change_percentage: Some("13.85%".into()),
+                volume: Some("1000000".into()),
             }],
             top_losers: vec![TopMoverTickerDTO {
                 ticker: "BBB".into(),
-                price: "5.00".into(),
-                change_amount: "-0.55".into(),
-                change_percentage: "-9.91%".into(),
-                volume: "5".into(),
+                price: Some("5.00".into()),
+                change_amount: Some("-0.55".into()),
+                change_percentage: None,
+                volume: Some("5".into()),
             }],
             most_actively_traded: vec![],
         }
@@ -386,8 +355,45 @@ mod tests {
         assert_eq!(g[0].change_percent, Some(13.85));
 
         let l = movers_to_canonical(movers(), MoverDirection::Losers);
-        assert_eq!(l[0].change_percent, Some(-9.91));
+        assert_eq!(l[0].change, Some(-0.55));
+        assert_eq!(l[0].change_percent, None);
 
         assert!(movers_to_canonical(movers(), MoverDirection::MostActive).is_empty());
+    }
+
+    #[test]
+    fn split_factor_becomes_a_ratio_over_one() {
+        let splits = vec![
+            SplitEventDTO {
+                effective_date: Some("2021-11-04".into()),
+                split_factor: Some(1.046),
+            },
+            SplitEventDTO {
+                effective_date: Some("1999-05-27".into()),
+                split_factor: Some(2.0),
+            },
+        ];
+        let splits = events_to_canonical(Vec::new(), splits).to_splits();
+        assert_eq!(splits[0].timestamp, 927_763_200);
+        assert_eq!(splits[0].numerator, 2.0);
+        assert_eq!(splits[0].denominator, 1.0);
+        assert_eq!(splits[0].ratio, "2:1");
+        assert_eq!(splits[1].ratio, "1.046:1");
+    }
+
+    #[test]
+    fn a_dividend_without_an_amount_is_dropped() {
+        let divs = vec![DividendEventDTO {
+            ex_dividend_date: Some("2026-11-10".into()),
+            declaration_date: None,
+            record_date: None,
+            payment_date: None,
+            amount: None,
+        }];
+        assert!(
+            events_to_canonical(divs, Vec::new())
+                .to_dividends()
+                .is_empty()
+        );
     }
 }

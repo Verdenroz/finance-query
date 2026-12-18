@@ -32,9 +32,7 @@ pub fn chaikin_oscillator(
 ) -> Result<Vec<Option<f64>>> {
     let len = highs.len();
     if lows.len() != len || closes.len() != len || volumes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < 10 {
         return Err(IndicatorError::InsufficientData { need: 10, got: len });
@@ -56,7 +54,7 @@ pub fn chaikin_oscillator(
         })
         .collect();
 
-    // ema_raw returns only valid values — no Option overhead
+    // ema_raw returns only valid values, with no Option overhead
     let ema3_raw = ema_raw(&ad_series, 3); // len = N-2, index k → orig k+2
     let ema10_raw = ema_raw(&ad_series, 10); // len = N-9, index k → orig k+9
 

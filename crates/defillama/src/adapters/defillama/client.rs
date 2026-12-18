@@ -10,10 +10,10 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{ChainResponse, LiteResponse, ProtocolResponse, StablecoinsResponse};
-use crate::adapters::common::{keyless_http_client, status_error};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{keyless_http_client, status_error};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const LLAMA_BASE: &str = "https://api.llama.fi";
 pub(super) const STABLECOINS_BASE: &str = "https://stablecoins.llama.fi";
@@ -45,7 +45,7 @@ impl DefiLlamaClient {
         let url = format!(
             "{}/protocol/{}",
             self.base_url,
-            crate::adapters::common::encode_path_segment(slug)
+            finance_query_base::support::common::encode_path_segment(slug)
         );
         self.get(&url, Some(slug)).await
     }
@@ -73,31 +73,37 @@ impl DefiLlamaClient {
         url: &str,
         subject: Option<&str>,
     ) -> Result<T> {
-        self.limiter.acquire().await;
-        debug!(target: log_target!(), "DefiLlama request: {url}");
+        async {
+            self.limiter.acquire().await;
+            debug!(target: log_target!(), "DefiLlama request: {url}");
 
-        let resp = self.http.get(url).send().await?;
-        let status = resp.status();
-        let bytes = resp.bytes().await?;
+            let resp = self.http.get(url).send().await?;
+            let status = resp.status();
+            let bytes = resp.bytes().await?;
 
-        if !status.is_success() {
-            return Err(match status {
-                // DefiLlama answers an unknown protocol slug with a 400 and a
-                // plain-text body, not a structured error.
-                StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND => match subject {
-                    Some(slug) => FinanceError::SymbolNotFound {
-                        symbol: Some(slug.to_string()),
-                        context: "DefiLlama knows no protocol by this slug".to_string(),
+            if !status.is_success() {
+                return Err(match status {
+                    // DefiLlama answers an unknown protocol slug with a 400 and a
+                    // plain-text body, not a structured error.
+                    StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND => match subject {
+                        Some(slug) => FinanceError::symbol_not_found(
+                            slug,
+                            "DefiLlama knows no protocol by this slug",
+                        ),
+                        None => status_error(Provider::DefiLlama, status),
                     },
-                    None => status_error(Provider::DefiLlama, status),
-                },
-                s => status_error(Provider::DefiLlama, s),
-            });
-        }
+                    s => status_error(Provider::DefiLlama, s),
+                });
+            }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-            field: "defillama.response".to_string(),
-            context: format!("unrecognised DefiLlama payload: {e}"),
-        })
+            serde_json::from_slice(&bytes).map_err(|e| {
+                FinanceError::response_structure(
+                    "defillama.response",
+                    format!("unrecognised DefiLlama payload: {e}"),
+                )
+            })
+        }
+        .await
+        .map_err(|error| error.with_provider(Provider::DefiLlama))
     }
 }

@@ -75,53 +75,63 @@ pub(super) fn analyze_trades(trades: &[Trade]) -> TradeStats {
 
 /// Kelly Criterion: `W - (1 - W) / R` where R = avg_win / abs(avg_loss).
 ///
-/// Returns `f64::MAX` when there are no losing trades and wins are positive
-/// (unbounded edge). Returns `0.0` when inputs are degenerate.
+/// `None` unless there is both an average win and an average loss: without
+/// a loss the ratio is unbounded, without a win it is unbounded below.
 ///
-/// Delegates to `finance_query_types::perf_metrics::kelly_criterion`, shared with the
-/// standalone `risk` module so both compute the same formula without either
+/// Delegates to the shared `perf_metrics::kelly_criterion`, which the standalone
+/// `risk` module also uses, so both compute the same formula without either
 /// feature depending on the other (see that module's doc comment).
-pub(super) fn calculate_kelly(win_rate: f64, avg_win_return: f64, avg_loss_return: f64) -> f64 {
+pub(super) fn calculate_kelly(
+    win_rate: f64,
+    avg_win_return: f64,
+    avg_loss_return: f64,
+) -> Option<f64> {
+    if avg_win_return == 0.0 || avg_loss_return == 0.0 {
+        return None;
+    }
     finance_query_types::perf_metrics::kelly_criterion(win_rate, avg_win_return, avg_loss_return)
 }
 
 /// Van Tharp's System Quality Number.
 ///
 /// `(mean_R / std_R) * sqrt(n)` over per-trade returns as fractions.
-/// Uses sample standard deviation (n-1). Returns `0.0` for fewer than 2 trades.
-pub(super) fn calculate_sqn(returns: &[f64]) -> f64 {
+/// Uses sample standard deviation (n-1). `None` for fewer than 2 trades or zero
+/// deviation.
+pub(super) fn calculate_sqn(returns: &[f64]) -> Option<f64> {
     let n = returns.len();
     if n < 2 {
-        return 0.0;
+        return None;
     }
     let mean = returns.iter().sum::<f64>() / n as f64;
     let variance = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
     let std_dev = variance.sqrt();
     if std_dev == 0.0 {
-        return 0.0;
+        return None;
     }
-    (mean / std_dev) * (n as f64).sqrt()
+    Some((mean / std_dev) * (n as f64).sqrt())
 }
 
 /// Omega Ratio using a threshold of 0.0.
 ///
-/// `Σ max(r, 0) / Σ max(-r, 0)`. Returns `f64::MAX` when the denominator
-/// is zero (no negative returns), `0.0` when the numerator is also zero.
+/// `Σ max(r, 0) / Σ max(-r, 0)`. `None` when no return is negative.
 ///
-/// Delegates to `finance_query_types::perf_metrics::omega_ratio` (see that module's doc
+/// Delegates to the shared `perf_metrics::omega_ratio` (see that module's doc
 /// comment for why the shared formula lives outside both `risk` and
 /// `backtesting`).
-pub(super) fn calculate_omega_ratio(returns: &[f64]) -> f64 {
+pub(super) fn calculate_omega_ratio(returns: &[f64]) -> Option<f64> {
+    if !returns.iter().any(|&r| r < 0.0) {
+        return None;
+    }
     finance_query_types::perf_metrics::omega_ratio(returns)
 }
 
 /// Tail Ratio: `abs(p95) / abs(p5)` of trade returns.
 ///
-/// Returns `0.0` for fewer than 2 trades, `f64::MAX` when `p5 == 0`.
-pub(super) fn calculate_tail_ratio(returns: &[f64]) -> f64 {
+/// `None` for fewer than 2 trades, or when `p5 == 0`.
+pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
     let n = returns.len();
     if n < 2 {
-        return 0.0;
+        return None;
     }
     let mut sorted = returns.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
@@ -132,17 +142,13 @@ pub(super) fn calculate_tail_ratio(returns: &[f64]) -> f64 {
     let p5 = sorted[p5_idx].abs();
     let p95 = sorted[p95_idx].abs();
 
-    if p5 == 0.0 {
-        if p95 > 0.0 { f64::MAX } else { 0.0 }
-    } else {
-        p95 / p5
-    }
+    (p5 > 0.0).then(|| p95 / p5)
 }
 
 /// Ulcer Index: `sqrt(mean(drawdown²))` across all equity curve points,
-/// returned in **percentage** units (0–100) to match standard tool output.
+/// returned in percentage units (0 to 100) to match standard tool output.
 ///
-/// Delegates to `finance_query_types::perf_metrics::ulcer_index`, which takes plain
+/// Delegates to the shared `perf_metrics::ulcer_index`, which takes plain
 /// drawdown fractions rather than `EquityPoint` so it stays usable from the
 /// standalone `risk` module too.
 pub(super) fn calculate_ulcer_index(equity_curve: &[EquityPoint]) -> f64 {
@@ -177,7 +183,7 @@ pub(super) fn calculate_consecutive(trades: &[Trade]) -> (usize, usize) {
 }
 
 /// Calculate maximum drawdown duration in bars
-pub(super) fn calculate_max_drawdown_duration(equity_curve: &[EquityPoint]) -> i64 {
+pub(super) fn calculate_max_drawdown_bars(equity_curve: &[EquityPoint]) -> usize {
     if equity_curve.is_empty() {
         return 0;
     }
@@ -197,6 +203,17 @@ pub(super) fn calculate_max_drawdown_duration(equity_curve: &[EquityPoint]) -> i
     }
 
     max_duration.max(current_duration)
+}
+
+const SECONDS_PER_YEAR: f64 = 365.25 * 24.0 * 3600.0;
+
+/// Calendar years between the first and last equity points, `0.0` for a curve
+/// with fewer than two points.
+pub(crate) fn years_spanned(equity_curve: &[EquityPoint]) -> f64 {
+    match equity_curve {
+        [first, .., last] => (last.timestamp - first.timestamp) as f64 / SECONDS_PER_YEAR,
+        _ => 0.0,
+    }
 }
 
 /// Calculate periodic returns from equity curve
@@ -228,19 +245,32 @@ fn annual_to_periodic_rf(annual_rate: f64, bars_per_year: f64) -> f64 {
     (1.0 + annual_rate).powf(1.0 / bars_per_year) - 1.0
 }
 
+pub(super) fn mean_excess_return(
+    equity_curve: &[EquityPoint],
+    annual_risk_free_rate: f64,
+    bars_per_year: f64,
+) -> Option<f64> {
+    let returns = calculate_periodic_returns(equity_curve);
+    if returns.len() < 2 {
+        return None;
+    }
+    let periodic_rf = annual_to_periodic_rf(annual_risk_free_rate, bars_per_year);
+    Some(returns.iter().map(|r| r - periodic_rf).sum::<f64>() / returns.len() as f64)
+}
+
 /// Calculate Sharpe and Sortino ratios in a single pass over excess returns.
 ///
 /// Computes the shared `excess` vec and `mean` once, then derives both ratios.
 /// Uses sample standard deviation (n-1) and annualises by `sqrt(bars_per_year)`.
-/// Returns `f64::MAX` for the positive-mean / zero-deviation edge case so the
-/// value survives JSON round-trips (avoids `INFINITY`).
+/// Each ratio is `None` when it has no finite value: fewer than two returns or
+/// a zero deviation.
 pub(super) fn calculate_risk_ratios(
     returns: &[f64],
     annual_risk_free_rate: f64,
     bars_per_year: f64,
-) -> (f64, f64) {
+) -> (Option<f64>, Option<f64>) {
     if returns.len() < 2 {
-        return (0.0, 0.0);
+        return (None, None);
     }
 
     let periodic_rf = annual_to_periodic_rf(annual_risk_free_rate, bars_per_year);
@@ -258,30 +288,18 @@ pub(super) fn calculate_risk_ratios(
 
     // Sharpe: sample variance (n-1) for unbiased estimation
     let std_dev = (var_sum / (n - 1.0)).sqrt();
-    let sharpe = if std_dev > 0.0 {
-        (mean / std_dev) * bars_per_year.sqrt()
-    } else if mean > 0.0 {
-        f64::MAX
-    } else {
-        0.0
-    };
+    let sharpe = (std_dev > 0.0).then(|| (mean / std_dev) * bars_per_year.sqrt());
 
     // Sortino: downside deviation (only negative excess; denominator is n-1,
     // per Sortino's original definition and the `risk` module convention)
     let downside_dev = (downside_sq_sum / (n - 1.0)).sqrt();
-    let sortino = if downside_dev > 0.0 {
-        (mean / downside_dev) * bars_per_year.sqrt()
-    } else if mean > 0.0 {
-        f64::MAX
-    } else {
-        0.0
-    };
+    let sortino = (downside_dev > 0.0).then(|| (mean / downside_dev) * bars_per_year.sqrt());
 
     (sharpe, sortino)
 }
 
 /// Calculate average duration (in seconds) for winning and losing trades separately.
-pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (f64, f64) {
+pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (Option<f64>, Option<f64>) {
     let (win_sum, win_count, loss_sum, loss_count) =
         trades
             .iter()
@@ -295,18 +313,10 @@ pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (f64, f64) {
                 }
             });
 
-    let avg_win = if win_count == 0 {
-        0.0
-    } else {
-        win_sum as f64 / win_count as f64
-    };
-    let avg_loss = if loss_count == 0 {
-        0.0
-    } else {
-        loss_sum as f64 / loss_count as f64
-    };
-
-    (avg_win, avg_loss)
+    (
+        (win_count > 0).then(|| win_sum as f64 / win_count as f64),
+        (loss_count > 0).then(|| loss_sum as f64 / loss_count as f64),
+    )
 }
 
 /// Calculate fraction of backtest time spent in a position.
@@ -350,7 +360,7 @@ pub(super) fn calculate_time_in_market(trades: &[Trade], equity_curve: &[EquityP
 /// Calculate the longest idle period (seconds) between consecutive trades.
 ///
 /// Returns 0 if there are fewer than 2 trades.
-pub(super) fn calculate_max_idle_period(trades: &[Trade]) -> i64 {
+pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
     if trades.len() < 2 {
         return 0;
     }
@@ -375,13 +385,7 @@ pub(super) fn calculate_max_idle_period(trades: &[Trade]) -> i64 {
 /// Falls back to `fallback_bpy` when the slice has fewer than two points or
 /// its timestamp span is non-positive.
 pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f64) -> f64 {
-    if equity_slice.len() < 2 {
-        return fallback_bpy;
-    }
-    let first_ts = equity_slice.first().unwrap().timestamp as f64;
-    let last_ts = equity_slice.last().unwrap().timestamp as f64;
-    let seconds_per_year = 365.25 * 24.0 * 3600.0;
-    let years = (last_ts - first_ts) / seconds_per_year;
+    let years = years_spanned(equity_slice);
     if years <= 0.0 {
         return fallback_bpy;
     }
@@ -390,25 +394,21 @@ pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f6
     ((equity_slice.len() - 1) as f64 / years).max(1.0)
 }
 
-/// Zero out time-scaled ratios when a period slice covers less than half a
-/// year of bars.
+/// Drop time-scaled ratios when a period slice spans less than half a year.
 ///
 /// Geometric annualisation of a sub-half-year return magnifies the result
 /// by raising `growth` to a power > 2, making `annualized_return`,
 /// `calmar_ratio`, and `serenity_ratio` misleadingly large for short slices
-/// (e.g. partial first/last years, individual monthly buckets).  Setting
-/// them to `0.0` signals to callers that no reliable annual rate is available
-/// for this period without requiring a new return type.
+/// (e.g. partial first/last years, individual monthly buckets), so they are
+/// `None` for such a slice.
 pub(super) fn partial_period_adjust(
     mut metrics: PerformanceMetrics,
-    slice_len: usize,
-    bpy: f64,
+    slice: &[EquityPoint],
 ) -> PerformanceMetrics {
-    let periods = slice_len.saturating_sub(1) as f64;
-    if periods / bpy < 0.5 {
-        metrics.annualized_return = 0.0;
-        metrics.calmar_ratio = 0.0;
-        metrics.serenity_ratio = 0.0;
+    if years_spanned(slice) < 0.5 {
+        metrics.annualized_return = None;
+        metrics.calmar_ratio = None;
+        metrics.serenity_ratio = None;
     }
     metrics
 }
@@ -480,7 +480,7 @@ mod tests {
             },
         ];
 
-        let duration = calculate_max_drawdown_duration(&equity);
+        let duration = calculate_max_drawdown_bars(&equity);
         assert_eq!(duration, 3); // 3 bars in drawdown (indices 1, 2, 3) before recovery at index 4
     }
 
@@ -493,7 +493,7 @@ mod tests {
         //   std_dev = sqrt(0.001/3) ≈ 0.018257
         //   Sharpe = (0.0 / 0.018257) * sqrt(252) = 0.0
         let returns = vec![0.01, -0.01, 0.02, -0.02];
-        let (sharpe, _) = calculate_risk_ratios(&returns, 0.0, 252.0);
+        let sharpe = calculate_risk_ratios(&returns, 0.0, 252.0).0.unwrap();
         // Mean is exactly 0 so Sharpe must be 0 regardless of std_dev
         assert!(
             (sharpe).abs() < 1e-10,
@@ -505,19 +505,21 @@ mod tests {
     #[test]
     fn test_kelly_criterion() {
         // W=0.6, avg_win=10%, avg_loss=5% => R=2.0 => Kelly=0.6 - 0.4/2 = 0.4
-        let kelly = calculate_kelly(0.6, 10.0, -5.0);
+        let kelly = calculate_kelly(0.6, 10.0, -5.0).unwrap();
         assert!(
             (kelly - 0.4).abs() < 1e-9,
             "Kelly should be 0.4, got {kelly}"
         );
 
-        // No losses with positive wins => f64::MAX (unbounded edge)
-        assert_eq!(calculate_kelly(1.0, 10.0, 0.0), f64::MAX);
-        // No losses, no wins => 0.0
-        assert_eq!(calculate_kelly(0.0, 0.0, 0.0), 0.0);
+        // No losses with positive wins => unbounded
+        assert_eq!(calculate_kelly(1.0, 10.0, 0.0), None);
+        // No losses, no wins => undefined
+        assert_eq!(calculate_kelly(0.0, 0.0, 0.0), None);
+        // No wins => unbounded below
+        assert_eq!(calculate_kelly(0.0, 0.0, -5.0), None);
 
         // Negative edge: W=0.3, R=1.0 => Kelly=0.3-0.7=-0.4
-        let kelly_neg = calculate_kelly(0.3, 5.0, -5.0);
+        let kelly_neg = calculate_kelly(0.3, 5.0, -5.0).unwrap();
         assert!(
             (kelly_neg - (-0.4)).abs() < 1e-9,
             "Kelly should be -0.4, got {kelly_neg}"
@@ -526,19 +528,19 @@ mod tests {
 
     #[test]
     fn test_sqn() {
-        // 10 trades all returning 1.0% -> std_dev=0 -> SQN=0
+        // 10 trades all returning 1.0% -> std_dev=0 -> SQN undefined
         let returns = vec![1.0; 10];
-        assert_eq!(calculate_sqn(&returns), 0.0);
+        assert_eq!(calculate_sqn(&returns), None);
 
-        // Fewer than 2 trades -> 0
-        assert_eq!(calculate_sqn(&[1.0]), 0.0);
-        assert_eq!(calculate_sqn(&[]), 0.0);
+        // Fewer than 2 trades -> None
+        assert_eq!(calculate_sqn(&[1.0]), None);
+        assert_eq!(calculate_sqn(&[]), None);
 
         // Known values: returns = [2, -1, 3, -1, 2], n=5
         // mean = 1.0, sample_std = sqrt(((1+4+4+4+1)/4)) = sqrt(14/4) = sqrt(3.5) ≈ 1.8708
         // SQN = (1.0 / 1.8708) * sqrt(5) ≈ 0.5345 * 2.2361 ≈ 1.1952
         let returns2 = vec![2.0, -1.0, 3.0, -1.0, 2.0];
-        let sqn = calculate_sqn(&returns2);
+        let sqn = calculate_sqn(&returns2).unwrap();
         assert!(
             (sqn - 1.1952).abs() < 0.001,
             "SQN should be ~1.195, got {sqn}"
@@ -547,14 +549,17 @@ mod tests {
 
     #[test]
     fn test_omega_ratio() {
-        // All positive: gains=6, losses=0 -> f64::MAX
-        assert_eq!(calculate_omega_ratio(&[1.0, 2.0, 3.0]), f64::MAX);
+        // All positive: gains=6, losses=0 -> unbounded
+        assert_eq!(calculate_omega_ratio(&[1.0, 2.0, 3.0]), None);
 
         // All negative: gains=0, losses=6 -> 0.0
-        assert_eq!(calculate_omega_ratio(&[-1.0, -2.0, -3.0]), 0.0);
+        assert_eq!(calculate_omega_ratio(&[-1.0, -2.0, -3.0]), Some(0.0));
+
+        // Flat: no gains, no losses -> undefined
+        assert_eq!(calculate_omega_ratio(&[0.0, 0.0]), None);
 
         // Mixed: [2, -1, 3, -2] -> gains=5, losses=3 -> omega=5/3
-        let omega = calculate_omega_ratio(&[2.0, -1.0, 3.0, -2.0]);
+        let omega = calculate_omega_ratio(&[2.0, -1.0, 3.0, -2.0]).unwrap();
         assert!(
             (omega - 5.0 / 3.0).abs() < 1e-9,
             "Omega should be 5/3, got {omega}"
@@ -563,8 +568,8 @@ mod tests {
 
     #[test]
     fn test_tail_ratio() {
-        // Fewer than 2 -> 0
-        assert_eq!(calculate_tail_ratio(&[1.0]), 0.0);
+        // Fewer than 2 -> undefined
+        assert_eq!(calculate_tail_ratio(&[1.0]), None);
 
         // 20 values: p5 at idx 1, p95 at idx 19
         // sorted: -10, -5, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 10
@@ -574,18 +579,18 @@ mod tests {
         // n=20, p5_idx=floor(0.05*20)=1 -> sorted[1]=-5 -> abs=5
         //        p95_idx=floor(0.95*20)=19 -> sorted[19]=10 -> abs=10
         // tail_ratio = 10/5 = 2.0
-        let tr = calculate_tail_ratio(&vals);
+        let tr = calculate_tail_ratio(&vals).unwrap();
         assert!(
             (tr - 2.0).abs() < 1e-9,
             "Tail ratio should be 2.0, got {tr}"
         );
 
-        // p5 = 0 -> f64::MAX when p95 > 0
+        // p5 = 0 -> unbounded when p95 > 0
         let zeros_with_win = vec![
             0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
             0.0, 0.0, 5.0,
         ];
-        assert_eq!(calculate_tail_ratio(&zeros_with_win), f64::MAX);
+        assert_eq!(calculate_tail_ratio(&zeros_with_win), None);
     }
 
     #[test]
@@ -630,30 +635,36 @@ mod tests {
     // ── partial_period_adjust ─────────────────────────────────────────────────
 
     #[test]
-    fn partial_period_adjust_zeroes_annualised_fields_for_short_slice() {
-        // C-2: a 10-bar slice with bpy=252 → years ≈ 0.036 < 0.5 → zero out
-        let dummy_metrics = PerformanceMetrics::calculate(
+    fn partial_period_adjust_drops_annualised_fields_for_short_slice() {
+        // Ten daily points span 9 days, under half a year.
+        let slice: Vec<EquityPoint> = (0..10)
+            .map(|i| equity_point(ts("2023-01-02") + i * 86_400, 10_000.0 + i as f64, 0.0))
+            .collect();
+        let metrics = PerformanceMetrics::calculate(
             &[make_trade(100.0, 10.0, true)],
-            &[equity_point(0, 10000.0, 0.0), equity_point(1, 11000.0, 0.0)],
+            &slice,
             10000.0,
             0,
             0,
             0.0,
             252.0,
         );
-        assert!(dummy_metrics.annualized_return != 0.0);
-        let adjusted = partial_period_adjust(dummy_metrics, 10, 252.0);
-        assert_eq!(adjusted.annualized_return, 0.0);
-        assert_eq!(adjusted.calmar_ratio, 0.0);
-        assert_eq!(adjusted.serenity_ratio, 0.0);
+        assert!(metrics.annualized_return.is_some());
+        let adjusted = partial_period_adjust(metrics, &slice);
+        assert_eq!(adjusted.annualized_return, None);
+        assert_eq!(adjusted.calmar_ratio, None);
+        assert_eq!(adjusted.serenity_ratio, None);
     }
 
     #[test]
     fn partial_period_adjust_preserves_full_year_metrics() {
-        // A 252-bar slice with bpy=252 → years ≈ 1.0 ≥ 0.5 → no change
+        let slice = [
+            equity_point(ts("2023-01-02"), 10000.0, 0.0),
+            equity_point(ts("2024-01-02"), 11000.0, 0.0),
+        ];
         let metrics = PerformanceMetrics::calculate(
             &[make_trade(100.0, 10.0, true)],
-            &[equity_point(0, 10000.0, 0.0), equity_point(1, 11000.0, 0.0)],
+            &slice,
             10000.0,
             0,
             0,
@@ -661,7 +672,8 @@ mod tests {
             252.0,
         );
         let ann_before = metrics.annualized_return;
-        let adjusted = partial_period_adjust(metrics, 252, 252.0);
+        assert!(ann_before.is_some());
+        let adjusted = partial_period_adjust(metrics, &slice);
         assert_eq!(adjusted.annualized_return, ann_before);
     }
 
@@ -675,7 +687,7 @@ mod tests {
             .map(|i| equity_point(base + i * week_secs, 10000.0, 0.0))
             .collect();
         let bpy = infer_bars_per_year(&pts, 252.0);
-        // 103 return periods over ~2 years ≈ 51.5; accept 48–56 as reasonable
+        // 103 return periods over ~2 years ≈ 51.5; accept 48 to 56 as reasonable
         assert!(bpy > 48.0 && bpy < 56.0, "expected ~52, got {bpy}");
     }
 

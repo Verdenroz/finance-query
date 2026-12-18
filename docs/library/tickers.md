@@ -1,16 +1,16 @@
-# Tickers API Reference
+# Tickers API reference
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Tickers](https://docs.rs/finance-query/latest/finance_query/struct.Tickers.html)
+    [docs.rs/finance-query: Tickers](https://docs.rs/finance-query/latest/finance_query/struct.Tickers.html)
 
-The `Tickers` struct provides efficient batch operations for multiple symbols. It optimizes network usage by grouping requests where possible and executing concurrent fetches where necessary.
+The `Tickers` struct runs batch operations over multiple symbols. It groups requests into one call where it can and fetches concurrently where it cannot.
 
-!!! info "Single Symbol"
+!!! info "Single symbol"
     For detailed operations on a single symbol (financials, options, detailed analysis), see the [`Ticker`](ticker.md) struct.
 
 ## Creation
 
-### Simple Construction
+### Simple construction
 
 ```rust capture-output
 use finance_query::Tickers;
@@ -27,7 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 3 tickers
 ```
 
-### Builder Pattern
+### Builder pattern
 
 For advanced configuration (region, timeout, proxy), use the builder:
 
@@ -51,23 +51,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 2 tickers
 ```
 
-### Builder Options
+### Builder options
 
 <!-- soothfast:bind finance_query::TickersBuilder -->
 
 | Method | Description |
 |--------|-------------|
 | `.region(Region)` | Set region (automatically sets lang + region code) |
-| `.lang(str)` | Set language code (e.g., `"en-US"`, `"ja-JP"`) |
+| `.lang(str)` | Set the language code sent to the provider (e.g., `"en-US"`, `"ja-JP"`); never translates text |
 | `.region_code(str)` | Set region code directly (e.g., `"US"`, `"JP"`) |
 | `.timeout(Duration)` | Set HTTP request timeout |
 | `.proxy(str)` | Set proxy URL |
-| `.max_concurrency(n)` | Max concurrent requests for per-symbol batch ops (default: 10) |
+| `.max_concurrency(n)` | Max concurrent requests for per-symbol batch ops (default: 10); `build()` rejects 0 with `InvalidParameter` |
 | `.logo()` | Include company logo URLs in quote responses |
-| `.cache(Duration)` | Bound response caching to a TTL (default: cached for the handle's lifetime) |
-| `.no_cache()` | Disable caching — every call fetches fresh data |
+| `.cache(Duration)` | Set how long a cached response is reused (default: 60 seconds) |
+| `.cache_forever()` | Keep cached responses for the handle's lifetime |
+| `.no_cache()` | Disable caching, so every call fetches fresh data |
+| `.client(ClientHandle)` | Share an existing authenticated session instead of creating a new one |
+| `.translate_to(Lang)` | Translate quote and news text fields into `Lang` (`translation` feature) |
 
 <!-- /soothfast:bind -->
+
+`.region()`, `.lang()`, `.region_code()`, `.timeout()` and `.proxy()` configure the session the builder opens. A builder from `providers.tickers()` or one given `.client()` opens none, so `.build()` returns `FinanceError::InvalidParameter` naming the setter. Set them on `ProvidersBuilder`, or on the handle the session came from.
 
 #### `max_concurrency`
 
@@ -92,7 +97,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 4 tickers
 ```
 
-## Provider Configuration
+## Provider configuration
 
 `Tickers` supports the same multi-provider configuration as [`Ticker`](ticker.md). Provider routing is configured through `Providers::builder()` (see [Multi-Provider Architecture](providers/index.md)), then passed to `Tickers` via `providers.tickers()`:
 
@@ -117,15 +122,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 quotes fetched: 2
 ```
 
-With multiple providers enabled (e.g. `polygon` feature), route capabilities to specific providers:
+With multiple providers enabled (e.g. `massive` feature), route capabilities to specific providers:
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
         .await?;
@@ -135,13 +140,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 !!! note "Spark is Yahoo-only"
-    `spark()` uses a Yahoo-specific batch endpoint with no equivalent in other providers. It will always use the Yahoo client regardless of the configured provider set.
+    `sparks()` is dispatched under the `CHART` capability, and Yahoo is the only built-in provider with a batch spark endpoint. Providers without one are skipped, so keep Yahoo in the `CHART` route if you call `sparks()`.
 
 See [Multi-Provider Architecture](providers/index.md) for full details on providers and fetch strategies.
 
-## Batch Quotes
+## Batch quotes
 
-Fetch quotes for all symbols in a single API call. This is significantly more efficient than fetching quotes individually.
+Fetch quotes for all symbols in a single API call. This is more efficient than fetching quotes one at a time.
 
 ```rust capture-output
 use finance_query::Tickers;
@@ -183,18 +188,18 @@ MSFT Price: $393.82
   Logo: https://s.yimg.com/lb/brands/50x50_microsoft.png
 ```
 
-### Response Structure
+### Response structure
 
 `BatchQuotesResponse` contains:
 
-- `quotes`: `SymbolMap<Quote>` - Successfully fetched quotes grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `quotes` (`SymbolMap<Quote>`): Successfully fetched quotes grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
 Every batch response uses `finance_query::SymbolMap`, an insertion-ordered map ordered like the symbols passed to `Tickers`, with repeated symbols keeping their first position. The REST server serializes these maps as JSON objects, which are unordered; GraphQL batch fields return lists in input order.
 
-## Batch Charts
+## Batch charts
 
-Fetch historical data for all symbols concurrently. While Yahoo Finance doesn't support batch chart requests, `Tickers` handles concurrent fetching automatically.
+Fetch historical data for all symbols. Yahoo Finance doesn't support batch chart requests, so `Tickers` fetches each symbol's chart concurrently.
 
 ```rust capture-output
 use finance_query::{Interval, Tickers, TimeRange};
@@ -231,16 +236,16 @@ AAPL: 20 candles
   Last Close: $333.74
 ```
 
-### Response Structure
+### Response structure
 
 `BatchChartsResponse` contains:
 
-- `charts`: `SymbolMap<Chart>` - Successfully fetched charts grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `charts` (`SymbolMap<Chart>`): Successfully fetched charts grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Spark Data
+## Spark data
 
-Fetch lightweight sparkline data for all symbols in a single batch request. Spark provides only timestamps and close prices, optimized for rendering sparklines in dashboards and watchlists.
+Fetch lightweight sparkline data for all symbols in batch requests of up to 20 symbols each, Yahoo's per-request limit, whichever chart provider is routed. Spark provides only timestamps and close prices, optimized for rendering sparklines in dashboards and watchlists.
 
 ```rust capture-output covers=finance_query::Spark
 use finance_query::{Interval, Tickers, TimeRange};
@@ -250,7 +255,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT"]).await?;
 
     // Fetch spark data for all symbols
-    let response = tickers.spark(Interval::OneDay, TimeRange::FiveDays).await?;
+    let response = tickers.sparks(Interval::OneDay, TimeRange::FiveDays).await?;
 
     // Process successful sparks
     for (symbol, spark) in &response.sparks {
@@ -288,7 +293,7 @@ AAPL: 5 data points
   High: $333.74
 ```
 
-### Spark Structure
+### Spark structure
 
 <!-- soothfast:bind finance_query::Spark -->
 
@@ -298,10 +303,10 @@ Each `Spark` contains:
 - `meta`: Chart metadata (currency, exchange, timezone)
 - `timestamps`: Vec of Unix timestamps
 - `closes`: Vec of close prices
-- `interval`: Time interval (e.g., `"1d"`, `"1h"`)
-- `range`: Time range (e.g., `"5d"`, `"1mo"`)
+- `interval`: `Option<Interval>`, the candle interval (e.g., `Interval::OneDay`)
+- `range`: `Option<TimeRange>`, the requested range (e.g., `TimeRange::FiveDays`)
 
-### Available Methods
+### Available methods
 
 - `.len()` - Number of data points
 - `.is_empty()` - Check if empty
@@ -312,14 +317,14 @@ Each `Spark` contains:
 
 <!-- /soothfast:bind -->
 
-### Response Structure
+### Response structure
 
 `BatchSparksResponse` contains:
 
-- `sparks`: `SymbolMap<Spark>` - Successfully fetched sparks grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `sparks` (`SymbolMap<Spark>`): Successfully fetched sparks grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch Dividends
+## Batch dividends
 
 Fetch dividend history for all symbols. Dividends are filtered by the specified time range.
 
@@ -362,16 +367,16 @@ MSFT: 4 dividends
   Timestamp: 1779370200, Amount: $0.91
 ```
 
-### Response Structure
+### Response structure
 
 `BatchDividendsResponse` contains:
 
-- `dividends`: `SymbolMap<Vec<Dividend>>` - Dividend history grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `dividends` (`SymbolMap<Vec<Dividend>>`): Dividend history grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch Splits
+## Batch splits
 
-Fetch stock split history for all symbols. Particularly useful for tracking symbols like NVDA, TSLA, and AAPL which have had recent splits.
+Fetch stock split history for all symbols. The example uses NVDA, TSLA and AAPL, which have had recent splits.
 
 ```rust capture-output
 use finance_query::{Tickers, TimeRange};
@@ -403,14 +408,14 @@ NVDA: 2 splits
   Timestamp: 1718026200, Ratio: 10:1
 ```
 
-### Response Structure
+### Response structure
 
 `BatchSplitsResponse` contains:
 
-- `splits`: `SymbolMap<Vec<Split>>` - Split history grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `splits` (`SymbolMap<Vec<Split>>`): Split history grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch Capital Gains
+## Batch capital gains
 
 Fetch capital gains distribution history for all symbols. This is primarily used for mutual funds and ETFs.
 
@@ -442,14 +447,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text soothfast-output
 ```
 
-### Response Structure
+### Response structure
 
 `BatchCapitalGainsResponse` contains:
 
-- `capital_gains`: `SymbolMap<Vec<CapitalGain>>` - Capital gains grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `capital_gains` (`SymbolMap<Vec<CapitalGain>>`): Capital gains grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch Financials
+## Batch financials
 
 Fetch financial statements for all symbols concurrently.
 
@@ -500,20 +505,20 @@ MSFT: 30 metrics
   Latest Net Income (2025-12-31): $38458000000
 ```
 
-### Statement Types
+### Statement types
 
-- `StatementType::Income` - Income statements (revenue, expenses, net income)
-- `StatementType::Balance` - Balance sheets (assets, liabilities, equity)
-- `StatementType::CashFlow` - Cash flow statements (operating, investing, financing)
+- `StatementType::Income`: Income statements (revenue, expenses, net income)
+- `StatementType::Balance`: Balance sheets (assets, liabilities, equity)
+- `StatementType::CashFlow`: Cash flow statements (operating, investing, financing)
 
-### Response Structure
+### Response structure
 
 `BatchFinancialsResponse` contains:
 
-- `financials`: `SymbolMap<FinancialStatement>` - Financial statements grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `financials` (`SymbolMap<FinancialStatement>`): Financial statements grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch News
+## Batch news
 
 Fetch recent news articles for all symbols concurrently.
 
@@ -532,7 +537,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}: {} news articles", symbol, articles.len());
         for article in articles.iter().take(3) {
             println!("  Title: {}", article.title);
-            println!("  Source: {}", article.source);
+            println!("  Source: {}", article.source.as_deref().unwrap_or("-"));
             println!("  Link: {}", article.link);
         }
     }
@@ -563,16 +568,16 @@ AAPL: 20 news articles
   Link: https://www.barrons.com/articles/berkshire-hathaway-apple-stock-portfolio-240a36cc
 ```
 
-### Response Structure
+### Response structure
 
 `BatchNewsResponse` contains:
 
-- `news`: `SymbolMap<Vec<News>>` - News articles grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `news` (`SymbolMap<Vec<News>>`): News articles grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch Recommendations
+## Batch similar symbols
 
-Fetch similar stock recommendations for all symbols concurrently.
+Fetch similar symbols for all symbols concurrently, the batch form of `Ticker::similar_symbols`.
 
 ```rust capture-output
 use finance_query::Tickers;
@@ -582,7 +587,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT"]).await?;
 
     // Fetch recommendations with limit
-    let response = tickers.recommendations(5).await?;
+    let response = tickers.similar_symbols(5).await?;
 
     // Process recommendations
     for (symbol, rec) in &response.recommendations {
@@ -610,19 +615,19 @@ AAPL: 5 recommendations
   MSFT (0.147947)
 ```
 
-### Response Structure
+### Response structure
 
 `BatchRecommendationsResponse` contains:
 
-- `recommendations`: `SymbolMap<Recommendation>` - Recommendations grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `recommendations` (`SymbolMap<Recommendation>`): Recommendations grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch Options
+## Batch options
 
 Fetch options chains for all symbols concurrently.
 
 ```rust capture-output
-use finance_query::Tickers;
+use finance_query::{Ticker, Tickers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -643,9 +648,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("  Puts: {} contracts", puts.len());
     }
 
-    // Fetch for specific expiration date (Unix timestamp)
-    let specific_date = 1735689600; // 2025-01-01
-    let response = tickers.options(Some(specific_date)).await?;
+    // Fetch for a specific expiration date
+    let later = response
+        .options
+        .get("AAPL")
+        .and_then(|options| options.expiration_dates().get(1).copied());
+    let response = tickers.options(later).await?;
     println!("Fetched options for {} symbols", response.options.len());
     Ok(())
 }
@@ -660,17 +668,17 @@ AAPL: 23 expirations
   Puts: 39 contracts
 ```
 
-### Response Structure
+### Response structure
 
 `BatchOptionsResponse` contains:
 
-- `options`: `SymbolMap<Options>` - Options chains grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `options` (`SymbolMap<Options>`): Options chains grouped by symbol, in input order. Each `Options` serializes as `underlyingSymbol`, `expirationDates`, `strikes` and `chains`
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch Indicators
+## Batch indicators
 
-!!! note "Feature Flag Required"
-    This feature requires the `indicators` feature flag to be enabled:
+!!! note "Feature flag required"
+    Batch indicators require the `indicators` feature:
 
     ```toml
     [dependencies]
@@ -704,7 +712,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         if let Some(macd) = &indicators.macd
-            && let Some(line) = macd.macd
+            && let Some(line) = macd.line
         {
             println!("  MACD: {:.2}", line);
         }
@@ -722,45 +730,51 @@ MSFT Indicators:
   SMA(20): 381.16
 ```
 
-### Response Structure
+### Response structure
 
 `BatchIndicatorsResponse` contains:
 
-- `indicators`: `SymbolMap<IndicatorsSummary>` - Indicators grouped by symbol, in input order
-- `errors`: `SymbolMap<String>` - Error messages grouped by symbol, in input order
+- `indicators` (`SymbolMap<IndicatorsSummary>`): Indicators grouped by symbol, in input order
+- `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Event Calendar
+## Event calendar
 
-`calendar(range)` merges every symbol's upcoming events — earnings, dividends,
-and standard monthly options expirations — into one list sorted ascending by
-timestamp, fetched concurrently (bounded by `max_concurrency`). With the `fred`
-feature, market-wide economic releases are appended once. It is best-effort per
-symbol: a symbol whose fetch fails contributes no events rather than failing the
-whole call. See the [Ticker Event Calendar](ticker.md#event-calendar) section
-for the `CalendarEvent` / `EventKind` shapes.
+`calendar(until)` collects every symbol's upcoming events (earnings, dividends,
+and standard monthly options expirations) from today through `until` inclusive,
+fetched concurrently (bounded by `max_concurrency`). It returns a
+`BatchCalendarResponse`: `events` maps each symbol to its events sorted
+ascending by timestamp, and `errors` holds the symbols whose quote fetch failed
+(such a symbol keeps its options expirations in `events`). When an `ECONOMIC` provider serves release dates, market-wide economic releases
+in the same window are in `economic`, once. The window is the same UTC window
+as `Ticker::calendar`, and a date more than a day before the current UTC day
+returns `FinanceError::InvalidParameter`. See the [Ticker event calendar](ticker.md#event-calendar)
+section for the `CalendarEvent` / `EventKind` shapes.
 
 ```rust capture-output
-use finance_query::{Tickers, TimeRange};
+use finance_query::Tickers;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(["AAPL", "MSFT", "TSLA"]).await?;
-    let events = tickers.calendar(TimeRange::OneMonth).await?;
+    let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+    let calendar = tickers.calendar(until).await?;
 
-    for event in &events {
-        println!("{} {:?} {:?}", event.date, event.symbol, event.event);
+    for events in calendar.events.values() {
+        for event in events {
+            println!("{} {:?} {:?}", event.date, event.symbol, event.event);
+        }
     }
     Ok(())
 }
 ```
 
 ```text soothfast-output
-2026-07-22 Some("TSLA") Earnings { eps_estimate_low: Some(0.31), eps_estimate_avg: Some(0.53673), eps_estimate_high: Some(0.74), revenue_estimate_avg: Some(26364265520), is_estimate: true }
-2026-07-29 Some("MSFT") Earnings { eps_estimate_low: Some(4.07), eps_estimate_avg: Some(4.23972), eps_estimate_high: Some(4.89), revenue_estimate_avg: Some(87672487440), is_estimate: true }
-2026-07-30 Some("AAPL") Earnings { eps_estimate_low: Some(1.83), eps_estimate_avg: Some(1.89396), eps_estimate_high: Some(1.99), revenue_estimate_avg: Some(108881511420), is_estimate: true }
+2026-07-30 Some("AAPL") Earnings { eps_estimate_low: Some(1.83), eps_estimate_avg: Some(1.89396), eps_estimate_high: Some(1.99), revenue_estimate_avg: Some(108881511420), is_estimate: Some(true) }
+2026-07-29 Some("MSFT") Earnings { eps_estimate_low: Some(4.07), eps_estimate_avg: Some(4.23972), eps_estimate_high: Some(4.89), revenue_estimate_avg: Some(87672487440), is_estimate: Some(true) }
+2026-07-22 Some("TSLA") Earnings { eps_estimate_low: Some(0.31), eps_estimate_avg: Some(0.53673), eps_estimate_high: Some(0.74), revenue_estimate_avg: Some(26364265520), is_estimate: Some(true) }
 ```
 
-## Batch Response Utility Methods
+## Batch response utility methods
 
 All batch response types expose three convenience methods:
 
@@ -799,9 +813,9 @@ Failed:     0
 
 <!-- /soothfast:bind -->
 
-## Dynamic Symbol Management
+## Dynamic symbol management
 
-Add or remove symbols from a `Tickers` instance after creation. This is useful for managing watchlists or portfolios dynamically.
+Add or remove symbols from a `Tickers` instance after creation. Use it to manage watchlists or portfolios.
 
 ```rust capture-output
 use finance_query::Tickers;
@@ -817,7 +831,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("After adding: {:?}", tickers.symbols());
 
     // Remove symbols (also clears their cached data)
-    tickers.remove_symbols(["MSFT", "TSLA"]).await;
+    tickers.remove_symbols(["MSFT", "TSLA"]);
     println!("After removing: {:?}", tickers.symbols());
 
     // Fetch quotes for current symbols
@@ -834,12 +848,12 @@ After adding: ["AAPL", "MSFT", "GOOGL", "TSLA", "NVDA"]
 After removing: ["AAPL", "GOOGL", "NVDA"]
 ```
 
-!!! warning "Cache Clearing"
+!!! warning "Cache clearing"
     When you remove symbols using `remove_symbols()`, all cached data for those symbols is also cleared.
 
-## Individual Access
+## Individual access
 
-You can also access individual symbols from the `Tickers` instance. If the data is already cached from a batch operation, it returns immediately. If not, it triggers a batch fetch (for quotes) or single fetch (for charts).
+You can also access individual symbols from the `Tickers` instance. If the data is already cached from a batch operation, it returns immediately. If not, `quote()` and `chart()` each run the matching batch fetch for every symbol and return the requested one.
 
 ```rust capture-output
 use finance_query::format::Raw;
@@ -874,7 +888,7 @@ MSFT: candles=20
 
 ## Caching
 
-`Tickers` caching is **on by default** and lasts as long as the handle lives. Use `.cache(Duration)` to bound how long a response is reused, or `.no_cache()` to fetch fresh on every call.
+`Tickers` caching is on by default with a 60-second TTL. Use `.cache(Duration)` to change how long a response is reused, `.cache_forever()` to keep it for the handle's lifetime, or `.no_cache()` to fetch fresh on every call.
 
 ```rust capture-output
 use finance_query::Tickers;
@@ -900,7 +914,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Or clear selectively:
     tickers.clear_quote_cache().await; // Quotes only
-    tickers.clear_chart_cache().await; // Charts, sparks, and events
+    tickers.clear_chart_cache().await; // Charts, sparks, events and indicator summaries
 
     println!(
         "response1={} response2={} response3={}",
@@ -920,14 +934,14 @@ response1=2 response2=2 response3=2
 |--------|--------|
 | `clear_cache()` | All cached data (quotes, charts, financials, news, etc.) |
 | `clear_quote_cache()` | Quote data only |
-| `clear_chart_cache()` | Charts, spark data, and events (dividends/splits/capital gains) |
+| `clear_chart_cache()` | Charts, spark data, events (dividends/splits/capital gains) and, with the `indicators` feature, indicator summaries |
 
-## Best Practices
+## Best practices
 
-!!! tip "Optimize Batch Operations"
-    - **Group symbols** - Use `Tickers` whenever you need data for multiple symbols (e.g., a portfolio or watchlist)
-    - **Handle partial failures** - Always check the `errors` map in responses. One invalid symbol shouldn't fail the entire batch
-    - **Reuse instances** - Keep the `Tickers` instance alive to benefit from caching across multiple operations
+!!! tip "Optimize batch operations"
+    - Group symbols. Use `Tickers` whenever you need data for multiple symbols (e.g., a portfolio or watchlist).
+    - Handle partial failures. Check the `errors` map in every response. An invalid symbol is reported there and does not fail the batch.
+    - Reuse instances. Keep the `Tickers` instance alive to benefit from caching across multiple operations.
 
     ```rust no_run
     use finance_query::{Interval, Tickers, TimeRange};
@@ -951,15 +965,15 @@ response1=2 response2=2 response3=2
             println!("{}: ${:.2}", symbol, price);
         }
 
-        // Second operation - uses cached data (no network request)
+        // Second operation: charts are cached separately from quotes, so this fetches
         let charts_response = tickers.charts(Interval::OneDay, TimeRange::OneMonth).await?;
         Ok(())
     }
     ```
 
-## Next Steps
+## Next steps
 
-- [Ticker API](ticker.md) - Detailed operations for single symbols (financials, options, news)
-- [Backtesting](backtesting.md) - Portfolio backtesting across multiple symbols with `Tickers::backtest()`
-- [DataFrame Support](dataframe.md) - Convert batch responses to Polars DataFrames for analysis
-- [Configuration](configuration.md) - Customize regional settings and network options
+- [Ticker API](ticker.md): Detailed operations for single symbols (financials, options, news)
+- [Backtesting](backtesting.md): Portfolio backtesting across multiple symbols with `Tickers::backtest()`
+- [DataFrame Support](dataframe.md): Convert batch responses to Polars DataFrames for analysis
+- [Configuration](configuration.md): Customize regional settings and network options

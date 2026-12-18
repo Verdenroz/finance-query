@@ -105,7 +105,7 @@ pub mod derive {
         ChunkedArray, Column, DataFrame, DataType, FrozenCategories, Int32Type, Int64Chunked,
         Int64Type, IntoColumn, IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom,
         NewChunkedArray, PlSmallStr, PolarsNumericType, PolarsResult, Scalar, Series, TimeUnit,
-        TimeZone,
+        TimeZone, UInt8Type,
     };
 
     use super::ToDataFrame;
@@ -358,6 +358,34 @@ pub mod derive {
         Some(chrono::Datelike::num_days_from_ce(&day) - UNIX_EPOCH_FROM_CE_DAYS)
     }
 
+    fn naive_day(value: &NaiveDate) -> i32 {
+        chrono::Datelike::num_days_from_ce(value) - UNIX_EPOCH_FROM_CE_DAYS
+    }
+
+    /// A `Date` column from calendar dates.
+    pub fn naive_date<'a>(
+        name: String,
+        values: impl Iterator<Item = Option<&'a NaiveDate>>,
+    ) -> Column {
+        date_column(name, values.map(|value| value.map(naive_day)))
+    }
+
+    /// A `List(Date)` column from lists of calendar dates.
+    pub fn naive_date_list<'a>(
+        name: String,
+        values: impl Iterator<Item = Option<&'a [NaiveDate]>>,
+    ) -> Column {
+        let mut builder =
+            ListPrimitiveChunkedBuilder::<Int32Type>::new(name.into(), 0, 0, DataType::Date);
+        for list in values {
+            match list {
+                Some(list) => builder.append_iter(list.iter().map(|day| Some(naive_day(day)))),
+                None => builder.append_null(),
+            }
+        }
+        Column::from(builder.finish().into_series())
+    }
+
     fn parse_rfc3339(value: &str) -> Option<i64> {
         DateTime::parse_from_rfc3339(value)
             .or_else(|_| DateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f%#z"))
@@ -536,8 +564,25 @@ pub mod derive {
             CategoricalChunked::<Categorical32Type>::from_str_iter(name.into(), dtype, values)?
                 .into_series()
         } else {
-            CategoricalChunked::<Categorical8Type>::from_str_iter(name.into(), dtype, values)?
-                .into_series()
+            // A category's id is its position in `VARIANTS`; a run of one value looks it up once.
+            // A closed set has at most 255 values, so id 255 is never valid and reads as null.
+            let mut last: Option<(&'static str, u8)> = None;
+            let codes: Vec<u8> = values
+                .map(|value| {
+                    let Some(value) = value else { return u8::MAX };
+                    if let Some((seen, code)) = last
+                        && std::ptr::eq(seen, value)
+                    {
+                        return code;
+                    }
+                    let position = T::VARIANTS.iter().position(|variant| *variant == value);
+                    let code = position.map_or(u8::MAX, |position| position as u8);
+                    last = Some((value, code));
+                    code
+                })
+                .collect();
+            let codes = ChunkedArray::<UInt8Type>::from_vec(name.into(), codes);
+            CategoricalChunked::<Categorical8Type>::from_cats_and_dtype(codes, dtype).into_series()
         };
         Ok(series.into())
     }

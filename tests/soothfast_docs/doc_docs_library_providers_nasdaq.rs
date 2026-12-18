@@ -16,14 +16,15 @@ fn doc_block_line_12() {
             .build()
             .await?;
 
+        let day: chrono::NaiveDate = "2026-08-24".parse()?;
         let calendar = providers.calendar();
-        for entry in calendar.earnings("2026-08-24", "2026-08-24").await? {
+        for entry in calendar.earnings(day, day).await? {
             if let CalendarDetail::Earnings { eps_estimated, time, .. } = entry.detail {
                 println!(
                     "{}: est. EPS {:?} ({})",
                     entry.symbol.as_deref().unwrap_or("?"),
                     eps_estimated,
-                    time.as_deref().unwrap_or("?")
+                    time.map_or("?", |t| t.as_str())
                 );
             }
         }

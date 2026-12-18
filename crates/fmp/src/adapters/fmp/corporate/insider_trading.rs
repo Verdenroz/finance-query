@@ -1,10 +1,13 @@
 //! Insider trading, congressional trading, and fail-to-deliver endpoints.
 
-use crate::init;
+use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::models::filings::{CongressionalTrade, FailToDeliver, InsiderTrade};
+use finance_query_base::error::Result;
+use finance_query_base::models::filings::{
+    Chamber, CongressionalTrade, FailToDeliver, InsiderTrade,
+};
 
 use crate::adapters::fmp::build_client;
 
@@ -134,51 +137,22 @@ pub async fn congressional_trading(symbol: &str) -> Result<Vec<CongressionalTrad
         .await
 }
 
-impl From<InsiderTradeDTO> for crate::finance::InsiderTransaction {
-    fn from(d: InsiderTradeDTO) -> Self {
-        let InsiderTradeDTO {
-            symbol,
-            filing_date,
-            transaction_date,
-            reporting_name,
-            transaction_type,
-            securities_transacted,
-            price,
-            securities_owned,
-            type_of_owner,
-            link,
-            ..
-        } = d;
-        init!(Self {
-            symbol,
-            filing_date,
-            transaction_date,
-            reporting_name,
-            transaction_type,
-            securities_transacted,
-            price,
-            securities_owned,
-            type_of_owner,
-            link,
-        })
-    }
-}
-
 /// FMP has no form type, accession number, or ownership flags, so those
 /// default; `transaction_code` is `transaction_type`'s letter prefix.
 fn to_insider_trade(dto: InsiderTradeDTO) -> InsiderTrade {
     init!(InsiderTrade {
         symbol: dto.symbol,
         insider_name: dto.reporting_name,
-        insider_cik: dto.reporting_cik,
+        insider_cik: dto.reporting_cik.and_then(|cik| cik.parse().ok()),
         officer_title: dto.type_of_owner,
         transaction_code: dto
             .transaction_type
             .as_deref()
             .and_then(|t| t.split('-').next())
-            .map(str::to_string),
+            .and_then(|c| c.parse().ok()),
         url: dto.link,
-        transaction_date: dto.transaction_date,
+        filing_date: dto.filing_date.as_deref().and_then(parse_date),
+        transaction_date: dto.transaction_date.as_deref().and_then(parse_date),
         shares: dto.securities_transacted,
         price_per_share: dto.price,
         shares_owned_after: dto.securities_owned,
@@ -206,14 +180,15 @@ fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
         first_name: dto.first_name,
         last_name: dto.last_name,
         office: dto.office,
+        chamber: Some(Chamber::Senate),
         district: dto.district,
-        trade_type: dto.trade_type,
+        trade_type: dto.trade_type.and_then(|t| t.parse().ok()),
         amount_low,
         amount_high,
         amount: dto.amount,
         asset_description: dto.asset_description,
-        transaction_date: dto.transaction_date,
-        disclosure_date: dto.disclosure_date,
+        transaction_date: dto.transaction_date.as_deref().and_then(parse_date),
+        disclosure_date: dto.disclosure_date.as_deref().and_then(parse_date),
         link: dto.link,
     })
 }
@@ -230,7 +205,7 @@ pub async fn fetch_congressional_trades_response(symbol: &str) -> Result<Vec<Con
 fn to_fail_to_deliver(dto: FailToDeliverDTO) -> FailToDeliver {
     init!(FailToDeliver {
         symbol: dto.symbol,
-        date: dto.date,
+        date: dto.date.as_deref().and_then(parse_date),
         quantity: dto.quantity,
         price: dto.price,
         name: dto.name,
@@ -250,11 +225,13 @@ pub async fn fetch_fails_to_deliver_response(symbol: &str) -> Result<Vec<FailToD
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::models::filings::{TradeType, TransactionCode};
 
     #[test]
     fn maps_insider_trade_fields() {
         let dto: InsiderTradeDTO = serde_json::from_value(serde_json::json!({
             "symbol": "AAPL",
+            "filingDate": "2024-01-16",
             "transactionDate": "2024-01-12",
             "reportingCik": "0001234567",
             "reportingName": "Cook Timothy D",
@@ -270,7 +247,11 @@ mod tests {
         let out = to_insider_trade(dto);
         assert_eq!(out.symbol.as_deref(), Some("AAPL"));
         assert_eq!(out.insider_name.as_deref(), Some("Cook Timothy D"));
-        assert_eq!(out.transaction_code.as_deref(), Some("S"));
+        assert_eq!(
+            out.filing_date,
+            chrono::NaiveDate::from_ymd_opt(2024, 1, 16)
+        );
+        assert_eq!(out.transaction_code, Some(TransactionCode::Sale));
         assert_eq!(out.shares, Some(50000.0));
         assert_eq!(out.shares_owned_after, Some(3200000.0));
         assert_eq!(out.officer_title.as_deref(), Some("officer"));
@@ -294,7 +275,7 @@ mod tests {
 
         let out = to_congressional_trade(dto);
         assert_eq!(out.last_name.as_deref(), Some("Doe"));
-        assert_eq!(out.trade_type.as_deref(), Some("Purchase"));
+        assert_eq!(out.trade_type, Some(TradeType::Purchase));
         assert_eq!(out.amount.as_deref(), Some("$1,001 - $15,000"));
     }
 

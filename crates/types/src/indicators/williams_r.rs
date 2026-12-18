@@ -2,7 +2,7 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period};
 
 /// Calculate Williams %R.
 ///
@@ -33,16 +33,10 @@ pub fn williams_r(
     closes: &[f64],
     period: usize,
 ) -> Result<Vec<Option<f64>>> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("period", period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {

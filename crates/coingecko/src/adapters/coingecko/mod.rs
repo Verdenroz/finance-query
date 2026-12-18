@@ -1,6 +1,6 @@
 //! CoinGecko cryptocurrency data.
 //!
-//! Requires the **`crypto`** feature flag.
+//! Requires the `coingecko` feature flag.
 //!
 //! Uses the CoinGecko public API (no key required, 30 req/min free tier).
 //! Rate limiting is handled automatically via a process-global client.
@@ -8,18 +8,18 @@
 //! # Quick Start
 //!
 //! ```text
-//! use finance_query::crypto;
+//! use finance_query::coingecko;
 //!
 //! # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 //! // Top 10 coins by market cap in USD
-//! let top = crypto::coins("usd", 10).await?;
+//! let top = coingecko::coins("usd", 10).await?;
 //! for coin in &top {
-//!     println!("{}: ${:.2}", coin.symbol, coin.current_price.unwrap_or(0.0));
+//!     println!("{}: ${:.2}", coin.symbol, coin.price.unwrap_or(0.0));
 //! }
 //!
 //! // Single coin by CoinGecko ID
-//! let btc = crypto::coin("bitcoin", "usd").await?;
-//! println!("BTC: ${:.2}", btc.current_price.unwrap_or(0.0));
+//! let btc = coingecko::coin("bitcoin", "usd").await?;
+//! println!("BTC: ${:.2}", btc.price.unwrap_or(0.0));
 //! # Ok(())
 //! # }
 //! ```
@@ -29,16 +29,16 @@ mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod models;
 
-use crate::init;
 use client::CoinGeckoClient;
+use finance_query_base::init;
 use std::borrow::Cow;
 use std::sync::OnceLock;
 
-use crate::adapters::singleton::keyless_limiter;
+use finance_query_base::support::singleton::keyless_limiter;
 
-use crate::error::Result;
-pub use crate::models::crypto::CoinQuote;
 pub use discovery::fetch_symbol_search_response;
+use finance_query_base::error::Result;
+pub use finance_query_base::models::crypto::CoinQuote;
 
 /// Process-global CoinGecko client (initialized lazily on first use).
 static COINGECKO_CLIENT: OnceLock<CoinGeckoClient> = OnceLock::new();
@@ -48,8 +48,8 @@ keyless_limiter!(rate = client::COINGECKO_RATE_PER_SEC);
 /// The shared client, or a fresh one against the scoped endpoint. The scoped
 /// client is not cached: each `Providers` owns its own origin.
 fn client() -> Result<Cow<'static, CoinGeckoClient>> {
-    if let Some(origin) =
-        crate::adapters::keys::scoped_key("coingecko").and_then(|scoped| scoped.base_url)
+    if let Some(origin) = finance_query_base::support::keys::scoped_key("coingecko")
+        .and_then(|scoped| scoped.base_url)
     {
         return Ok(Cow::Owned(CoinGeckoClient::new(&origin, shared_limiter())?));
     }
@@ -64,18 +64,20 @@ fn client() -> Result<Cow<'static, CoinGeckoClient>> {
     ))
 }
 
-/// Fetch the top `count` cryptocurrencies by market cap.
+/// Fetch the top `limit` cryptocurrencies by market cap.
 ///
 /// # Arguments
 ///
 /// * `vs_currency` - Quote currency (e.g., `"usd"`, `"eur"`, `"btc"`)
-/// * `count` - Number of coins to return (max 250)
+/// * `limit` - Number of coins to return, 1 to 250
 ///
 /// # Errors
 ///
-/// Returns an error on network failure or if the CoinGecko API rate limit is exceeded.
-pub async fn coins(vs_currency: &str, count: usize) -> Result<Vec<CoinQuote>> {
-    client()?.coins(vs_currency, count).await
+/// Returns [`FinanceError::InvalidParameter`](finance_query_base::error::FinanceError::InvalidParameter)
+/// when `limit` is 0 or above 250, and an error on network failure or if the
+/// CoinGecko API rate limit is exceeded.
+pub async fn coins(vs_currency: &str, limit: u32) -> Result<Vec<CoinQuote>> {
+    attributed(async { client()?.coins(vs_currency, limit).await }).await
 }
 
 /// Fetch a single coin by its CoinGecko ID (e.g., `"bitcoin"`, `"ethereum"`).
@@ -87,7 +89,7 @@ pub async fn coins(vs_currency: &str, count: usize) -> Result<Vec<CoinQuote>> {
 /// * `id` - CoinGecko coin ID
 /// * `vs_currency` - Quote currency (e.g., `"usd"`)
 pub async fn coin(id: &str, vs_currency: &str) -> Result<CoinQuote> {
-    client()?.coin(id, vs_currency).await
+    attributed(async { client()?.coin(id, vs_currency).await }).await
 }
 
 // ============================================================================
@@ -98,26 +100,28 @@ pub async fn coin(id: &str, vs_currency: &str) -> Result<CoinQuote> {
 pub async fn fetch_crypto_quote_response(
     id: &str,
     vs_currency: &str,
-) -> Result<crate::models::crypto::CryptoQuote> {
+) -> Result<finance_query_base::models::crypto::CryptoQuote> {
     let quote = coin(id, vs_currency).await?;
-    Ok(init!(crate::models::crypto::CryptoQuote {
+    Ok(init!(finance_query_base::models::crypto::CryptoQuote {
         id: quote.id,
         symbol: quote.symbol,
-        name: quote.name,
-        price: quote.current_price,
+        name: Some(quote.name),
+        price: quote.price,
         market_cap: quote.market_cap,
-        volume_24h: quote.total_volume,
-        change_24h: None,
-        change_percent_24h: quote.price_change_percentage_24h,
+        volume_24h: quote.volume_24h,
+        change: None,
+        change_percent: quote.change_percent_24h,
         high_24h: None,
         low_24h: None,
         circulating_supply: quote.circulating_supply,
     }))
 }
 
-/// Convert one trending-coin wrapper into the canonical [`TrendingCoin`](crate::models::crypto::TrendingCoin).
-fn to_trending_coin(w: models::TrendingCoinWrapperDTO) -> crate::models::crypto::TrendingCoin {
-    init!(crate::models::crypto::TrendingCoin {
+/// Convert one trending-coin wrapper into the canonical [`TrendingCoin`](finance_query_base::models::crypto::TrendingCoin).
+fn to_trending_coin(
+    w: models::TrendingCoinWrapperDTO,
+) -> finance_query_base::models::crypto::TrendingCoin {
+    init!(finance_query_base::models::crypto::TrendingCoin {
         id: Some(w.item.id),
         symbol: Some(w.item.symbol.to_ascii_uppercase()),
         name: Some(w.item.name),
@@ -127,34 +131,66 @@ fn to_trending_coin(w: models::TrendingCoinWrapperDTO) -> crate::models::crypto:
     })
 }
 
-/// Fetch coins trending in the last 24h as canonical [`TrendingCoin`](crate::models::crypto::TrendingCoin)s.
-pub async fn fetch_crypto_trending_response() -> Result<Vec<crate::models::crypto::TrendingCoin>> {
-    let resp = client()?.trending().await?;
-    Ok(resp.coins.into_iter().map(to_trending_coin).collect())
+/// Fetch coins trending in the last 24h as canonical [`TrendingCoin`](finance_query_base::models::crypto::TrendingCoin)s.
+pub async fn fetch_crypto_trending_response()
+-> Result<Vec<finance_query_base::models::crypto::TrendingCoin>> {
+    attributed(async {
+        let resp = client()?.trending().await?;
+        Ok(resp.coins.into_iter().map(to_trending_coin).collect())
+    })
+    .await
 }
 
-/// Convert the raw `/global` payload into canonical [`GlobalCryptoStats`](crate::models::crypto::GlobalCryptoStats).
-fn to_global_crypto_stats(data: models::GlobalDataDTO) -> crate::models::crypto::GlobalCryptoStats {
-    init!(crate::models::crypto::GlobalCryptoStats {
+/// Convert the raw `/global` payload into canonical [`GlobalCryptoStats`](finance_query_base::models::crypto::GlobalCryptoStats).
+fn to_global_crypto_stats(
+    data: models::GlobalDataDTO,
+) -> finance_query_base::models::crypto::GlobalCryptoStats {
+    init!(finance_query_base::models::crypto::GlobalCryptoStats {
         active_cryptocurrencies: data.active_cryptocurrencies,
         markets: data.markets,
         total_market_cap_usd: data.total_market_cap.get("usd").copied(),
         total_volume_usd: data.total_volume.get("usd").copied(),
         btc_dominance: data.market_cap_percentage.get("btc").copied(),
         eth_dominance: data.market_cap_percentage.get("eth").copied(),
-        market_cap_change_percentage_24h_usd: data.market_cap_change_percentage_24h_usd,
+        market_cap_change_percent_24h_usd: data.market_cap_change_percentage_24h_usd,
     })
 }
 
 /// Fetch aggregate global cryptocurrency market statistics.
-pub async fn fetch_crypto_global_response() -> Result<crate::models::crypto::GlobalCryptoStats> {
-    let resp = client()?.global().await?;
-    Ok(to_global_crypto_stats(resp.data))
+pub async fn fetch_crypto_global_response()
+-> Result<finance_query_base::models::crypto::GlobalCryptoStats> {
+    attributed(async {
+        let resp = client()?.global().await?;
+        Ok(to_global_crypto_stats(resp.data))
+    })
+    .await
+}
+
+async fn attributed<T>(call: impl std::future::Future<Output = Result<T>>) -> Result<T> {
+    call.await
+        .map_err(|error| error.with_provider(finance_query_base::Provider::CoinGecko))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_failed_request_names_coingecko() {
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            String::new(),
+            std::time::Duration::from_secs(5),
+        );
+        key.base_url = Some("http://127.0.0.1:1".into());
+        let keys = std::sync::Arc::new([("coingecko", key)].into_iter().collect());
+        let error = finance_query_base::support::keys::scope(keys, coins("usd", 10))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            error.provider(),
+            Some(finance_query_base::Provider::CoinGecko)
+        );
+    }
 
     #[test]
     fn maps_trending_wrapper_and_uppercases_symbol() {
@@ -200,7 +236,7 @@ mod tests {
         assert_eq!(stats.total_volume_usd, Some(100_000_000_000.0));
         assert_eq!(stats.btc_dominance, Some(45.2));
         assert_eq!(stats.eth_dominance, Some(18.1));
-        assert_eq!(stats.market_cap_change_percentage_24h_usd, Some(0.64));
+        assert_eq!(stats.market_cap_change_percent_24h_usd, Some(0.64));
     }
 
     #[test]

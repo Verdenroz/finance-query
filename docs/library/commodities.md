@@ -1,13 +1,13 @@
 # Commodities
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Commodity](https://docs.rs/finance-query/latest/finance_query/struct.Commodity.html)
+    [docs.rs/finance-query: Commodity](https://docs.rs/finance-query/latest/finance_query/struct.Commodity.html)
 
-The `Commodity` handle lets you fetch price quotes, OHLCV charts, and historical data for commodity symbols (gold, oil, natural gas, etc.). Commodity quotes are served by Yahoo Finance (keyless — no feature flag, no API key) on the default route, the same way Yahoo resolves equity quotes. FMP and Alpha Vantage remain available as alternate quote providers.
+The `Commodity` handle fetches price quotes, OHLCV charts, and historical data for commodity symbols (gold, oil, natural gas, etc.). Yahoo Finance serves commodity quotes on the default route, the same way it resolves equity quotes, and needs no feature flag or API key. FMP and Alpha Vantage are available as alternate quote providers.
 
 ## Setup
 
-`Providers::builder().build()` with no `.route()` call already serves commodity quotes — Yahoo is the default for every capability. Yahoo resolves commodity futures symbols the same way it resolves equities (e.g. `"GC=F"` for gold):
+`Providers::builder().build()` with no `.route()` call already serves commodity quotes, because Yahoo is the default for unrouted capabilities. Yahoo resolves commodity futures symbols the same way it resolves equities (e.g. `"GC=F"` for gold):
 
 ```rust no_run
 use finance_query::{Interval, Providers, TimeRange};
@@ -24,7 +24,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Yahoo Commodity Symbols
+## Yahoo commodity symbols
 
 Yahoo commodity futures use a root plus `=F` suffix:
 
@@ -60,7 +60,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Set `FMP_API_KEY` (or `ALPHAVANTAGE_API_KEY`) in your environment before calling `build()`. FMP's own commodity symbols don't use the `=F` suffix (e.g. `GCUSD` for gold, `CLUSD` for crude oil), and Alpha Vantage takes its function name directly as the symbol (e.g. `"WTI"`, `"NATURAL_GAS"`, `"COPPER"` — no precious-metals functions) — the symbol format is provider-specific, so switch it along with the route.
+Set `FMP_API_KEY` (or `ALPHAVANTAGE_API_KEY`) in your environment before calling `build()`. FMP's own commodity symbols don't use the `=F` suffix (e.g. `GCUSD` for gold, `CLUSD` for crude oil), and Alpha Vantage takes its function name directly as the symbol (e.g. `"WTI"`, `"NATURAL_GAS"`, `"COPPER"`; it has no precious-metals functions). The symbol format is provider-specific, so switch it along with the route.
 
 ## Methods
 
@@ -117,7 +117,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ### `history(range)`
 
 Fetches candles over a range using the default interval for that range
-(determined by [`TimeRange::default_interval`]):
+(determined by `TimeRange::default_interval`):
 
 ```rust no_run
 use finance_query::{Providers, TimeRange};
@@ -154,20 +154,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let rsi_21 = gold
-        .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+        .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
         .await?;
 
     let risk = gold.risk(Interval::OneDay, TimeRange::OneYear).await?;
-    println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+    if let Some(var_95) = risk.var_95 {
+        println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+    }
     println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
     Ok(())
 }
 ```
 
-`risk` takes no benchmark parameter — `beta` is always `None`, since
+`risk` takes no benchmark parameter. `beta` is always `None`, since
 commodities have no natural benchmark to compare against.
 
-## `CommodityQuote` Fields
+## `CommodityQuote` fields
 
 <!-- soothfast:bind finance_query::CommodityQuote -->
 
@@ -223,22 +225,22 @@ name = Some("Gold")
 price = Some(2387.5)
 ```
 
-## Common Commodity Symbols
+## Common commodity symbols
 
 | Yahoo (`=F`) | FMP | Alpha Vantage | Commodity |
 |--------------|-----|----------------|-----------|
-| `GC=F` | `GCUSD` | — | Gold |
-| `SI=F` | `SIUSD` | — | Silver |
+| `GC=F` | `GCUSD` | n/a | Gold |
+| `SI=F` | `SIUSD` | n/a | Silver |
 | `CL=F` | `CLUSD` | `WTI` (or `BRENT`) | Crude Oil |
 | `NG=F` | `NGUSD` | `NATURAL_GAS` | Natural Gas |
 | `HG=F` | `HGUSD` | `COPPER` | Copper |
-| `PL=F` | `PLUSD` | — | Platinum |
+| `PL=F` | `PLUSD` | n/a | Platinum |
 
 Alpha Vantage has no precious-metals (gold/silver/platinum) commodity functions; route those to Yahoo or FMP instead.
 
-## See Also
+## See also
 
-- [Provider Configuration](providers/index.md) — Routing capabilities to providers
-- [FMP Provider](providers/fmp.md) — FMP setup and capabilities
-- [Alpha Vantage Provider](providers/alphavantage.md) — Alpha Vantage setup and capabilities
-- [Chart & History](ticker.md) — `Chart` and `Candle` type reference
+- [Providers overview](providers/index.md): routing capabilities to providers
+- [FMP Provider](providers/fmp.md): FMP setup and capabilities
+- [Alpha Vantage Provider](providers/alphavantage.md): Alpha Vantage setup and capabilities
+- [Chart & History](ticker.md): `Chart` and `Candle` type reference

@@ -5,7 +5,7 @@ use serde_json::json;
 #[test]
 fn symbol_sentiment_columns() {
     let row: SymbolSentiment = serde_json::from_value(json!({})).unwrap();
-    let expected = ["score:f64", "label:str"];
+    let expected = ["score:f64", "label:enum"];
     let df = row.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);
     assert_eq!(df.height(), 1);

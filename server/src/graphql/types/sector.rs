@@ -104,7 +104,7 @@ pub struct GqlSectorResearchReport {
     pub id: String,
     pub headline: Option<String>,
     pub provider: Option<String>,
-    pub report_date: Option<String>,
+    pub report_date: Option<i64>,
     pub report_title: Option<String>,
     pub report_type: Option<String>,
     pub target_price: Option<f64>,
@@ -115,6 +115,7 @@ pub struct GqlSectorResearchReport {
 /// Sector performance for one date.
 #[derive(SimpleObject, Deserialize, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 pub struct GqlSectorPerformanceHistory {
     pub date: Option<String>,
     pub sectors: Vec<GqlMarketSectorPerformance>,

@@ -11,10 +11,10 @@ use reqwest::{Client, StatusCode};
 use tracing::{debug, warn};
 
 use super::models::GdeltDocResponse;
-use crate::adapters::common::keyless_http_client;
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyless_http_client;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const GDELT_BASE: &str = "https://api.gdeltproject.org/api/v2/doc/doc";
 
@@ -45,48 +45,52 @@ impl GdeltClient {
         timespan: &str,
         max_records: u32,
     ) -> Result<GdeltDocResponse> {
-        self.limiter.acquire().await;
+        async {
+            self.limiter.acquire().await;
 
-        debug!(target: log_target!(), "GDELT request: {query}");
+            debug!(target: log_target!(), "GDELT request: {query}");
 
-        let resp = self
-            .http
-            .get(&self.base_url)
-            .query(&[
-                ("query", query),
-                ("mode", "artlist"),
-                ("format", "json"),
-                ("timespan", timespan),
-                ("maxrecords", &max_records.to_string()),
-            ])
-            .send()
-            .await?;
-        let status = resp.status();
-        let bytes = resp.bytes().await?;
+            let resp = self
+                .http
+                .get(&self.base_url)
+                .query(&[
+                    ("query", query),
+                    ("mode", "artlist"),
+                    ("format", "json"),
+                    ("timespan", timespan),
+                    ("maxrecords", &max_records.to_string()),
+                ])
+                .send()
+                .await?;
+            let status = resp.status();
+            let bytes = resp.bytes().await?;
 
-        if !status.is_success() {
-            return Err(Self::map_error(status, &bytes));
-        }
-
-        // GDELT answers throttled/malformed requests with a plain-text
-        // message rather than JSON (no content-type negotiation on error),
-        // so a parse failure surfaces that text instead of a raw serde error.
-        serde_json::from_slice(&bytes).map_err(|_| {
-            let text = String::from_utf8_lossy(&bytes).trim().to_string();
-            FinanceError::ResponseStructure {
-                field: "gdelt.articles".to_string(),
-                context: if text.is_empty() {
-                    "unrecognised GDELT response".to_string()
-                } else {
-                    text
-                },
+            if !status.is_success() {
+                return Err(Self::map_error(status, &bytes));
             }
-        })
+
+            // GDELT answers throttled/malformed requests with a plain-text
+            // message rather than JSON (no content-type negotiation on error),
+            // so a parse failure surfaces that text instead of a raw serde error.
+            serde_json::from_slice(&bytes).map_err(|_| {
+                let text = String::from_utf8_lossy(&bytes).trim().to_string();
+                FinanceError::response_structure(
+                    "gdelt.articles",
+                    if text.is_empty() {
+                        "unrecognised GDELT response".to_string()
+                    } else {
+                        text
+                    },
+                )
+            })
+        }
+        .await
+        .map_err(|error| error.with_provider(Provider::Gdelt))
     }
 
     /// GDELT states its throttle in a plain-text body ("Please limit requests
     /// to one every 5 seconds…") rather than a `Retry-After` header, so the
-    /// interval is recovered from the text and the body logged — staying
+    /// interval is recovered from the text and the body logged. Staying
     /// `RateLimited` keeps `is_retriable` and any retry policy working.
     fn map_error(status: StatusCode, body: &[u8]) -> FinanceError {
         match status {
@@ -96,15 +100,10 @@ impl GdeltClient {
                 if !text.is_empty() {
                     warn!(target: log_target!(), "GDELT throttled the request: {text}");
                 }
-                FinanceError::RateLimited {
-                    retry_after: parse_throttle_interval(text),
-                }
+                FinanceError::rate_limited(parse_throttle_interval(text))
+                    .with_provider(Provider::Gdelt)
             }
-            s => FinanceError::ExternalApi {
-                provider: Some(Provider::Gdelt),
-                service: None,
-                status: s.as_u16(),
-            },
+            s => FinanceError::external_api(s.as_u16()).with_provider(Provider::Gdelt),
         }
     }
 }
@@ -143,7 +142,7 @@ mod tests {
         );
         assert!(matches!(
             err,
-            FinanceError::RateLimited { retry_after: Some(d) } if d == Duration::from_secs(5)
+            FinanceError::RateLimited { retry_after: Some(d), .. } if d == Duration::from_secs(5)
         ));
     }
 }

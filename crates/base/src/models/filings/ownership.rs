@@ -3,20 +3,25 @@
 //! through the same [`Capability::FILINGS`](finance_query_types::Capability::FILINGS)
 //! route. Unlike the aggregated holder summaries on
 //! `Ticker`, [`InsiderTrade`] and [`InstitutionalHolding`]
-//! come straight from the filed XML — Forms 3/4/5 for insider activity and
+//! come straight from the filed XML, Forms 3/4/5 for insider activity and
 //! 13F-HR information tables for institutional positions. EDGAR is the only
 //! source for [`InstitutionalHolding`]; [`InsiderTrade`] also has Alpha
 //! Vantage and FMP fallbacks. Congressional trades has a keyless House +
 //! Senate fallback (features `housetrades` and `senatetrades`, merged into
-//! one combined provider — each row's `office` field says which chamber it
+//! one combined provider. Each row's `office` field says which chamber it
 //! came from); fails-to-deliver also has a keyless EDGAR fallback (feature
 //! `secftd`).
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
+use super::enums::{AcquiredDisposed, Chamber, ShareType, TradeType, TransactionCode};
+use crate::OptionType;
+
 /// One transaction line from a Form 3, 4, or 5.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -28,7 +33,7 @@ pub struct InsiderTrade {
     /// Reporting insider's name.
     pub insider_name: Option<String>,
     /// Reporting insider's CIK.
-    pub insider_cik: Option<String>,
+    pub insider_cik: Option<u64>,
     /// Whether the insider is a director of the issuer.
     pub is_director: bool,
     /// Whether the insider is an officer of the issuer.
@@ -45,13 +50,19 @@ pub struct InsiderTrade {
     pub url: Option<String>,
     /// Security traded (e.g. `"Common Stock"`).
     pub security_title: Option<String>,
+    /// Date the reporting filing was made (`YYYY-MM-DD`), when the provider
+    /// supplies it. FMP fills it; EDGAR and Alpha Vantage leave it `None`.
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
     /// Transaction date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub transaction_date: Option<String>,
-    /// SEC transaction code (`"P"` purchase, `"S"` sale, `"M"` option exercise…).
-    pub transaction_code: Option<String>,
-    /// `"A"` if shares were acquired, `"D"` if disposed.
-    pub acquired_disposed: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub transaction_date: Option<NaiveDate>,
+    /// SEC transaction code (purchase, sale, option exercise…).
+    pub transaction_code: Option<TransactionCode>,
+    /// Whether shares were acquired or disposed.
+    pub acquired_disposed: Option<AcquiredDisposed>,
     /// Number of shares (or derivative units) transacted.
     pub shares: Option<f64>,
     /// Price per share, when reported.
@@ -64,6 +75,7 @@ pub struct InsiderTrade {
 
 /// One position from a 13F-HR information table.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -74,15 +86,16 @@ pub struct InstitutionalHolding {
     pub title_of_class: Option<String>,
     /// CUSIP of the security.
     pub cusip: Option<String>,
-    /// Market value as filed. Filings before 2023 report thousands of dollars;
-    /// later ones report whole dollars. The value is passed through unscaled.
+    /// Market value in dollars. Filings made before 2023-01-03 report
+    /// thousands of dollars and are scaled up; `None` when the filing date is
+    /// unknown, since the unit then is too.
     pub value: Option<f64>,
     /// Share or principal amount held.
     pub shares: Option<f64>,
-    /// Whether `shares` is a share count (`"SH"`) or principal amount (`"PRN"`).
-    pub share_type: Option<String>,
-    /// `"CALL"` or `"PUT"` when the position is an option.
-    pub put_call: Option<String>,
+    /// Whether `shares` is a share count or a principal amount.
+    pub share_type: Option<ShareType>,
+    /// Call or put when the position is an option.
+    pub put_call: Option<OptionType>,
     /// Investment discretion (`"SOLE"`, `"DFND"`, `"OTR"`).
     pub investment_discretion: Option<String>,
     /// Shares over which the filer has sole voting authority.
@@ -95,11 +108,13 @@ pub struct InstitutionalHolding {
     pub accession_number: Option<String>,
     /// Period the holdings are reported as of (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub report_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub report_date: Option<NaiveDate>,
 }
 
 /// One legislator stock-trade disclosure filed under the STOCK Act.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -110,12 +125,15 @@ pub struct CongressionalTrade {
     pub first_name: Option<String>,
     /// Legislator's last name.
     pub last_name: Option<String>,
-    /// Office held (e.g. a House seat's office name).
+    /// Office as the source reports it: `"House"` or `"Senate"` from the
+    /// chamber disclosure sites, the filer's office text from other providers.
     pub office: Option<String>,
+    /// Chamber the legislator sits in, when the source says.
+    pub chamber: Option<Chamber>,
     /// District, for House members.
     pub district: Option<String>,
-    /// Transaction type (e.g. `"Purchase"`, `"Sale"`).
-    pub trade_type: Option<String>,
+    /// Transaction type.
+    pub trade_type: Option<TradeType>,
     /// Reported transaction amount range (e.g. `"$1,001 - $15,000"`).
     pub amount: Option<String>,
     /// Lower bound of `amount` in dollars.
@@ -126,10 +144,12 @@ pub struct CongressionalTrade {
     pub asset_description: Option<String>,
     /// Date the transaction occurred (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub transaction_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub transaction_date: Option<NaiveDate>,
     /// Date the transaction was publicly disclosed (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub disclosure_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub disclosure_date: Option<NaiveDate>,
     /// Link to the source disclosure filing.
     pub link: Option<String>,
 }
@@ -160,6 +180,7 @@ impl CongressionalTrade {
 
 /// One SEC fails-to-deliver record for a settlement date.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -168,14 +189,17 @@ pub struct FailToDeliver {
     pub symbol: Option<String>,
     /// Settlement date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub date: Option<NaiveDate>,
     /// Number of shares that failed to deliver.
     pub quantity: Option<f64>,
     /// Closing price on the settlement date.
     pub price: Option<f64>,
-    /// Security name.
+    /// Security name, when the provider reports one apart from `description`.
+    /// SEC data has none.
     pub name: Option<String>,
-    /// Additional description, when reported.
+    /// Security description as reported. SEC data gives the issuer and class
+    /// here (e.g. `"APPLE INC;COM NPV"`).
     pub description: Option<String>,
 }
 

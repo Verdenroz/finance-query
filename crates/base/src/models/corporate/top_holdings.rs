@@ -1,44 +1,7 @@
 use finance_query_derive::Init;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 use crate::models::quote::FormattedValue;
-
-/// Flattens Yahoo's array of single-sector objects into one struct. Also accepts the
-/// flattened map form that `Serialize` writes, so serialized quotes read back.
-fn deserialize_sector_weightings<'de, D>(
-    deserializer: D,
-) -> Result<Option<SectorWeighting>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    struct Visitor;
-
-    impl<'de> serde::de::Visitor<'de> for Visitor {
-        type Value = Option<SectorWeighting>;
-
-        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-            f.write_str("a sector weighting array or object")
-        }
-
-        fn visit_unit<E>(self) -> Result<Self::Value, E> {
-            Ok(None)
-        }
-
-        fn visit_seq<A: serde::de::SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-            let weightings = Vec::<SectorWeighting>::deserialize(
-                serde::de::value::SeqAccessDeserializer::new(seq),
-            )?;
-            Ok(Some(SectorWeighting::flatten(&weightings)))
-        }
-
-        fn visit_map<A: serde::de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-            SectorWeighting::deserialize(serde::de::value::MapAccessDeserializer::new(map))
-                .map(Some)
-        }
-    }
-
-    deserializer.deserialize_any(Visitor)
-}
 
 /// Fund holdings including asset allocation, top holdings, and sector weightings
 #[derive(Default, Debug, Clone, Serialize, Deserialize, Init)]
@@ -51,27 +14,27 @@ pub struct TopHoldings {
     #[serde(default)]
     pub max_age: Option<i64>,
 
-    /// Cash position as a percentage of portfolio
+    /// Cash share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub cash_position: Option<FormattedValue<f64>>,
 
-    /// Stock position as a percentage of portfolio
+    /// Stock share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub stock_position: Option<FormattedValue<f64>>,
 
-    /// Bond position as a percentage of portfolio
+    /// Bond share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub bond_position: Option<FormattedValue<f64>>,
 
-    /// Other assets position as a percentage of portfolio
+    /// Other assets share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub other_position: Option<FormattedValue<f64>>,
 
-    /// Preferred stock position as a percentage of portfolio
+    /// Preferred stock share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub preferred_position: Option<FormattedValue<f64>>,
 
-    /// Convertible securities position as a percentage of portfolio
+    /// Convertible securities share of the portfolio, as a fraction (0.05 = 5%)
     #[serde(default)]
     pub convertible_position: Option<FormattedValue<f64>>,
 
@@ -87,23 +50,24 @@ pub struct TopHoldings {
 
     /// Bond holdings metrics
     #[serde(default)]
-    pub bond_holdings: Option<serde_json::Value>,
+    #[cfg_attr(feature = "dataframe", dataframe(flatten))]
+    pub bond_holdings: Option<BondHoldings>,
 
     /// Bond credit ratings distribution
     #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
     pub bond_ratings: Option<Vec<BondRating>>,
 
-    /// Sector weightings distribution (flattened from Yahoo's array format)
-    #[serde(default, deserialize_with = "deserialize_sector_weightings")]
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// Sector weightings distribution
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
     pub sector_weightings: Option<SectorWeighting>,
 }
 
 impl TopHoldings {
     /// Rescales each holding's percent from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             holdings: self.holdings.map(|holdings| {
                 holdings
@@ -163,10 +127,43 @@ pub struct EquityHoldings {
     pub price_to_cashflow: Option<FormattedValue<f64>>,
 }
 
+/// Bond holdings metrics
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
+#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct BondHoldings {
+    /// Average credit quality
+    #[serde(default)]
+    pub credit_quality: Option<FormattedValue<f64>>,
+
+    /// Category average credit quality
+    #[serde(default)]
+    pub credit_quality_cat: Option<FormattedValue<f64>>,
+
+    /// Average duration in years
+    #[serde(default)]
+    pub duration: Option<FormattedValue<f64>>,
+
+    /// Category average duration in years
+    #[serde(default)]
+    pub duration_cat: Option<FormattedValue<f64>>,
+
+    /// Average maturity in years
+    #[serde(default)]
+    pub maturity: Option<FormattedValue<f64>>,
+
+    /// Category average maturity in years
+    #[serde(default)]
+    pub maturity_cat: Option<FormattedValue<f64>>,
+}
+
 /// Bond rating distribution
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct BondRating {
     /// US Government bonds percentage
@@ -211,52 +208,55 @@ pub struct BondRating {
 }
 
 /// Sector weighting distribution (single sector from Yahoo's array format)
+///
+/// Each weighting is a fraction of the portfolio (0.05 = 5%).
 #[derive(Debug, Clone, Serialize, Deserialize, Default, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SectorWeighting {
-    /// Real estate sector percentage
+    /// Real estate sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub realestate: Option<FormattedValue<f64>>,
 
-    /// Consumer cyclical sector percentage
+    /// Consumer cyclical sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consumer_cyclical: Option<FormattedValue<f64>>,
 
-    /// Basic materials sector percentage
+    /// Basic materials sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub basic_materials: Option<FormattedValue<f64>>,
 
-    /// Consumer defensive sector percentage
+    /// Consumer defensive sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consumer_defensive: Option<FormattedValue<f64>>,
 
-    /// Technology sector percentage
+    /// Technology sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub technology: Option<FormattedValue<f64>>,
 
-    /// Communication services sector percentage
+    /// Communication services sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub communication_services: Option<FormattedValue<f64>>,
 
-    /// Financial services sector percentage
+    /// Financial services sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub financial_services: Option<FormattedValue<f64>>,
 
-    /// Utilities sector percentage
+    /// Utilities sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub utilities: Option<FormattedValue<f64>>,
 
-    /// Industrials sector percentage
+    /// Industrials sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub industrials: Option<FormattedValue<f64>>,
 
-    /// Energy sector percentage
+    /// Energy sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub energy: Option<FormattedValue<f64>>,
 
-    /// Healthcare sector percentage
+    /// Healthcare sector weighting
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub healthcare: Option<FormattedValue<f64>>,
 }

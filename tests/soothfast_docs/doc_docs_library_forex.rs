@@ -135,21 +135,23 @@ fn doc_block_line_209() {
         }
 
         let rsi_21 = pair
-            .indicator(Indicator::Rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
+            .indicator(Indicator::rsi(21), Interval::OneDay, TimeRange::ThreeMonths)
             .await?;
 
         let risk = pair.risk(Interval::OneDay, TimeRange::OneYear).await?;
-        println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+        if let Some(var_95) = risk.var_95 {
+            println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+        }
         println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
         Ok(())
     }
 }
 
-// line 249: compile-only (no_run)
+// line 251: compile-only (no_run)
 #[cfg(feature = "alphavantage")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_249() {
+fn doc_block_line_251() {
     use finance_query::{Capability, Provider, Providers};
     use std::time::Duration;
 
@@ -160,8 +162,8 @@ fn doc_block_line_249() {
             .build()
             .await?;
 
-        // Default: the first call hits the network, every later call is served
-        // from cache for as long as this handle is alive.
+        // Default: the first call hits the network, later calls within 60 seconds
+        // are served from cache.
         let pair = providers.forex("EUR", "USD");
         let _q1 = pair.quote().await?;
         let _q2 = pair.quote().await?; // served from cache
@@ -171,7 +173,7 @@ fn doc_block_line_249() {
             .forex("EUR", "USD")
             .cache(Duration::from_secs(60));
 
-        // Or opt out entirely — every call fetches fresh.
+        // Or opt out entirely: every call fetches fresh.
         let pair = providers.forex("EUR", "USD").no_cache();
         let _fresh = pair.quote().await?;
         Ok(())

@@ -2,11 +2,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::signal::Signal;
+use super::error::Result;
+use super::signal::{Signal, validated_fraction};
 
 /// Position direction
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PositionSide {
     /// Long position (profit when price rises)
     Long,
@@ -17,8 +19,8 @@ pub enum PositionSide {
 impl PositionSide {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
-            Self::Long => "LONG",
-            Self::Short => "SHORT",
+            Self::Long => "long",
+            Self::Short => "short",
         }
     }
 }
@@ -37,6 +39,7 @@ finance_query_types::impl_frame_enum!(PositionSide {
 /// An open position
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Position {
     /// Position direction
     pub side: PositionSide,
@@ -187,13 +190,13 @@ impl Position {
 
     /// Net contribution of this position to portfolio equity at `current_price`.
     ///
-    /// **Sign convention (important):** returns a *positive* value for long
+    /// Sign convention (important): returns a *positive* value for long
     /// positions and a *negative* value for short positions.  The negative
     /// short value is deliberate: when the engine opens a short it credits
     /// `cash` with the sale proceeds (`cash += entry_price × quantity`), so
     /// the correct running equity is `cash + current_value(price)`.  As the
     /// price falls the negative value grows less negative, and the net equity
-    /// rises — exactly the expected profit behaviour for a short.
+    /// rises, which is exactly the expected profit behaviour for a short.
     ///
     /// If you need the raw notional exposure (always positive), use
     /// `self.quantity * current_price` directly.
@@ -256,7 +259,7 @@ impl Position {
 
     /// Credit dividend cashflow to this position.
     ///
-    /// `income` **must be pre-signed by the caller**:
+    /// `income` must be pre-signed by the caller:
     /// - Long positions *receive* dividends → pass `+per_share × quantity`
     /// - Short positions *owe* dividends to the stock lender → pass
     ///   `-(per_share × quantity)`
@@ -266,7 +269,7 @@ impl Position {
     /// position would incorrectly record dividend *income* instead of a
     /// *liability*.
     ///
-    /// When `reinvest` is `true`, only **positive** `income` is reinvested
+    /// When `reinvest` is `true`, only positive `income` is reinvested
     /// into additional units (long-side reinvestment only).
     pub fn credit_dividend(&mut self, income: f64, close_price: f64, reinvest: bool) {
         if reinvest && income > 0.0 && close_price > 0.0 {
@@ -286,10 +289,10 @@ impl Position {
     ///
     /// # Arguments
     ///
-    /// * `fill_price`      – Adjusted entry price for the new shares.
-    /// * `additional_qty`  – Number of shares to add. No-op if `<= 0.0`.
-    /// * `commission`      – Commission paid for this add (already applied to cash).
-    /// * `entry_tax`       – Transaction tax for this add (already applied to cash).
+    /// * `fill_price`: Adjusted entry price for the new shares.
+    /// * `additional_qty`: Number of shares to add. No-op if `<= 0.0`.
+    /// * `commission`: Commission paid for this add (already applied to cash).
+    /// * `entry_tax`: Transaction tax for this add (already applied to cash).
     pub fn scale_in(
         &mut self,
         fill_price: f64,
@@ -334,12 +337,15 @@ impl Position {
     ///
     /// # Arguments
     ///
-    /// * `fraction`   – Portion of current quantity to close (`0.0..=1.0`).
-    /// * `exit_ts`    – Timestamp of the fill.
-    /// * `exit_price` – Adjusted exit price (after slippage/spread).
-    /// * `commission` – Exit-side commission for this close.
-    /// * `exit_tax`   – Exit-side transaction tax for this close.
-    /// * `signal`     – Signal that triggered the partial exit.
+    /// * `fraction`: Portion of current quantity to close (`0.0..=1.0`).
+    /// * `exit_ts`: Timestamp of the fill.
+    /// * `exit_price`: Adjusted exit price (after slippage/spread).
+    /// * `commission`: Exit-side commission for this close.
+    /// * `exit_tax`: Exit-side transaction tax for this close.
+    /// * `signal`: Signal that triggered the partial exit.
+    ///
+    /// # Errors
+    /// Returns an error if `fraction` is not in `0.0..=1.0`.
     #[must_use = "the returned Trade must be used to update cash and record the partial close"]
     pub fn partial_close(
         &mut self,
@@ -349,8 +355,20 @@ impl Position {
         commission: f64,
         exit_tax: f64,
         signal: Signal,
+    ) -> Result<Trade> {
+        let fraction = validated_fraction(fraction)?;
+        Ok(self.close_fraction(fraction, exit_ts, exit_price, commission, exit_tax, signal))
+    }
+
+    pub(crate) fn close_fraction(
+        &mut self,
+        fraction: f64,
+        exit_ts: i64,
+        exit_price: f64,
+        commission: f64,
+        exit_tax: f64,
+        signal: Signal,
     ) -> Trade {
-        let fraction = fraction.clamp(0.0, 1.0);
         let qty_closed = self.quantity * fraction;
         let qty_remaining = self.quantity - qty_closed;
         let entry_qty_closed = self.entry_quantity * fraction;
@@ -490,6 +508,7 @@ impl Position {
 /// A completed trade (closed position)
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Trade {
     /// Trade direction
     pub side: PositionSide,
@@ -560,7 +579,7 @@ pub struct Trade {
     #[serde(default)]
     pub tags: Vec<String>,
 
-    /// `true` when this trade represents a **partial** close of a position
+    /// `true` when this trade represents a partial close of a position
     /// (generated by [`Position::partial_close`] / a `ScaleOut` signal).
     ///
     /// `false` for full position closes and for the final close of a scaled
@@ -851,6 +870,25 @@ mod tests {
     // ── partial_close ─────────────────────────────────────────────────────────
 
     #[test]
+    fn test_partial_close_rejects_fractions_outside_unit_range() {
+        let mut pos = Position::new(
+            PositionSide::Long,
+            1000,
+            100.0,
+            10.0,
+            0.0,
+            make_entry_signal(),
+        );
+        for fraction in [-0.5, 1.5, f64::NAN] {
+            assert!(
+                pos.partial_close(fraction, 2000, 110.0, 0.0, 0.0, make_exit_signal())
+                    .is_err()
+            );
+        }
+        assert!((pos.quantity - 10.0).abs() < 1e-10);
+    }
+
+    #[test]
     fn test_partial_close_reduces_quantity() {
         let mut pos = Position::new(
             PositionSide::Long,
@@ -861,7 +899,9 @@ mod tests {
             make_entry_signal(),
         );
 
-        let trade = pos.partial_close(0.5, 2000, 110.0, 0.0, 0.0, make_exit_signal());
+        let trade = pos
+            .partial_close(0.5, 2000, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
 
         // 50% of 10 shares closed = 5 shares remaining
         assert!((pos.quantity - 5.0).abs() < 1e-10);
@@ -885,7 +925,9 @@ mod tests {
 
         // Close 50% at $120 → closed 5 shares, gross PnL = (120-100)*5 = $100
         // net_return = pnl / (entry_price * qty_closed) = 100 / 500 = 0.20
-        let trade = pos.partial_close(0.5, 2000, 120.0, 0.0, 0.0, make_exit_signal());
+        let trade = pos
+            .partial_close(0.5, 2000, 120.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
 
         assert!((trade.pnl - 100.0).abs() < 1e-10);
         assert!((trade.net_return - 0.20).abs() < 1e-4);
@@ -902,8 +944,12 @@ mod tests {
             make_entry_signal(),
         );
 
-        let t1 = pos.partial_close(0.25, 1000, 110.0, 0.0, 0.0, make_exit_signal());
-        let t2 = pos.partial_close(0.25, 2000, 115.0, 0.0, 0.0, make_exit_signal());
+        let t1 = pos
+            .partial_close(0.25, 1000, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
+        let t2 = pos
+            .partial_close(0.25, 2000, 115.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
 
         assert_eq!(t1.scale_sequence, 0);
         assert_eq!(t2.scale_sequence, 1);
@@ -925,7 +971,9 @@ mod tests {
         );
 
         // fraction = 1.0 → qty_remaining = 0
-        let trade = pos.partial_close(1.0, 2000, 110.0, 0.0, 0.0, make_exit_signal());
+        let trade = pos
+            .partial_close(1.0, 2000, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
 
         assert!((pos.quantity - 0.0).abs() < 1e-10);
         assert!((trade.quantity - 10.0).abs() < 1e-10);
@@ -982,7 +1030,9 @@ mod tests {
             make_entry_signal(),
         );
 
-        let _partial = pos.partial_close(0.5, 1500, 110.0, 0.0, 0.0, make_exit_signal());
+        let _partial = pos
+            .partial_close(0.5, 1500, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
         assert!((pos.entry_quantity - 10.0).abs() < 1e-10);
 
         let trade = pos.close(2000, 120.0, 0.0, make_exit_signal());
@@ -1011,7 +1061,9 @@ mod tests {
         // Entry price = (100*10 + 120*10) / 20 = 110, qty = 20
 
         // Scale out 50% at $130
-        let partial_trade = pos.partial_close(0.5, 2000, 130.0, 0.0, 0.0, make_exit_signal());
+        let partial_trade = pos
+            .partial_close(0.5, 2000, 130.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
         // closed 10 shares; gross PnL = (130 - 110) * 10 = $200
         assert!((partial_trade.pnl - 200.0).abs() < 1e-10);
         assert!((pos.quantity - 10.0).abs() < 1e-10);
@@ -1061,10 +1113,21 @@ mod tests {
 
         pos.credit_dividend(100.0, 110.0, true);
 
-        let partial = pos.partial_close(0.5, 1500, 110.0, 0.0, 0.0, make_exit_signal());
+        let partial = pos
+            .partial_close(0.5, 1500, 110.0, 0.0, 0.0, make_exit_signal())
+            .unwrap();
         let final_trade = pos.close(2000, 110.0, 0.0, make_exit_signal());
         let proceeds = partial.exit_value() + final_trade.exit_value();
 
         assert!(((partial.pnl + final_trade.pnl) - (proceeds - outlay)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn side_serializes_snake_case() {
+        assert_eq!(
+            serde_json::to_value(PositionSide::Short).unwrap(),
+            serde_json::json!("short")
+        );
+        assert_eq!(PositionSide::Long.to_string(), "long");
     }
 }

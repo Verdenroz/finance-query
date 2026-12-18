@@ -185,9 +185,9 @@ mod tests {
     fn signals_dataframe_maps_direction_and_nullable_reason() {
         let mut result = make_result(vec![], vec![]);
         result.signals = serde_json::from_value(serde_json::json!([
-            {"timestamp": 1, "price": 10.0, "direction": "Long", "strength": 0.8,
+            {"timestamp": 1, "price": 10.0, "direction": "long", "strength": 0.8,
              "reason": "cross", "executed": true},
-            {"timestamp": 2, "price": 11.0, "direction": "Exit", "strength": 0.5,
+            {"timestamp": 2, "price": 11.0, "direction": "exit", "strength": 0.5,
              "reason": null, "executed": false}
         ]))
         .unwrap();
@@ -242,8 +242,8 @@ mod tests {
             &DataType::UInt64
         );
         assert_eq!(
-            df.column("max_drawdown_duration").unwrap().dtype(),
-            &DataType::Int64
+            df.column("max_drawdown_bars").unwrap().dtype(),
+            &DataType::UInt64
         );
         assert_eq!(df.column("win_rate").unwrap().dtype(), &DataType::Float64);
         assert_eq!(
@@ -272,8 +272,18 @@ mod tests {
             .as_object()
             .unwrap()
             .keys()
+            .map(|k| {
+                k.chars()
+                    .flat_map(|c| {
+                        if c.is_ascii_uppercase() {
+                            vec!['_', c.to_ascii_lowercase()]
+                        } else {
+                            vec![c]
+                        }
+                    })
+                    .collect::<String>()
+            })
             .filter(|k| !skipped.contains(&k.as_str()))
-            .cloned()
             .collect();
         fields.sort();
         let mut columns = names(frame);
@@ -303,7 +313,7 @@ mod tests {
     fn signals_frame_covers_every_scalar_field() {
         let mut result = make_result(vec![], vec![]);
         result.signals = serde_json::from_value(serde_json::json!([
-            {"timestamp": 1, "price": 10.0, "direction": "Long", "strength": 0.8,
+            {"timestamp": 1, "price": 10.0, "direction": "long", "strength": 0.8,
              "reason": null, "executed": true}
         ]))
         .unwrap();

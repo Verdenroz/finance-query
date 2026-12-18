@@ -12,13 +12,14 @@ from ._runtime import Tagged as _Tagged
 class BacktestRequest:
     """Request body for `POST /v2/backtest/{symbol}`."""
 
-    strategy: str
+    config: GqlBacktestConfig | None = None
     equity_cursor: str | None = None
     equity_limit: int | None = None
     fields: str | None = None
     interval: Interval | None = None
-    params: GqlBacktestParams | None = None
     range: TimeRange | None = None
+    spec: typing.Any | None = None
+    strategy: BacktestStrategy | None = None
     trades_cursor: str | None = None
     trades_limit: int | None = None
 
@@ -31,42 +32,80 @@ class BacktestRequest:
 
 
 @dataclasses.dataclass(frozen=True)
+class BacktestStrategy:
+    """A prebuilt strategy named in a backtest request."""
+
+    id: str
+    params: GqlStrategyParams | None = None
+
+
+@dataclasses.dataclass(frozen=True)
 class CustomScreenerRequest:
     """Request body for `POST /v2/screeners/custom`."""
 
+    columns: list[str] | None = None
     fields: str | None = None
-    filters: list[FilterCondition] | None = None
+    filter: typing.Any | None = None
     format: ValueFormat | None = None
     offset: int | None = None
-    quote_type: QuoteType | None = None
+    quote_type: str | None = None
     size: int | None = None
-    sort_field: str | None = None
-    sort_type: SortType | None = None
+    sort: typing.Any | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "quote_type": "quoteType",
-        "sort_field": "sortField",
-        "sort_type": "sortType",
     }
 
 
 @dataclasses.dataclass(frozen=True)
-class FilterCondition:
-    """A single custom-screener filter condition."""
+class EarningsTranscriptResponse:
+    """Body of the REST transcript routes: one earnings call as whole-call text.
+REST omits the per-paragraph speaker list that GraphQL and MCP page through."""
 
-    field: str
-    operator: str
-    value: typing.Any
+    text: str
+    date: str | None = None
+    quarter: str | None = None
+    symbol: str | None = None
+    title: str | None = None
+    url: str | None = None
+    year: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
 class GqlAroonData:
-    aroon_down: float | None = None
-    aroon_up: float | None = None
+    down: float | None = None
+    up: float | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlBacktestConfig:
+    """Execution settings shared by every strategy. Each falls back to the
+library default."""
+
+    allow_short: bool | None = None
+    commission_rate: float | None = None
+    initial_capital: float | None = None
+    maintenance_margin_rate: float | None = None
+    margin_interest_rate: float | None = None
+    max_leverage: float | None = None
+    position_size_fraction: float | None = None
+    short_borrow_rate: float | None = None
+    slippage_rate: float | None = None
+    stop_loss_rate: float | None = None
+    take_profit_rate: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "aroon_down": "aroonDown",
-        "aroon_up": "aroonUp",
+        "allow_short": "allowShort",
+        "commission_rate": "commissionRate",
+        "initial_capital": "initialCapital",
+        "maintenance_margin_rate": "maintenanceMarginRate",
+        "margin_interest_rate": "marginInterestRate",
+        "max_leverage": "maxLeverage",
+        "position_size_fraction": "positionSizeFraction",
+        "short_borrow_rate": "shortBorrowRate",
+        "slippage_rate": "slippageRate",
+        "stop_loss_rate": "stopLossRate",
+        "take_profit_rate": "takeProfitRate",
     }
 
 
@@ -74,35 +113,15 @@ class GqlAroonData:
 class GqlBacktestMetrics:
     """Performance summary over the whole run."""
 
-    annualized_return: float
-    avg_loss_duration: float
-    avg_loss_return: float
-    avg_trade_duration: float
-    avg_trade_return: float
-    avg_win_duration: float
-    avg_win_return: float
-    calmar_ratio: float
     executed_signals: int
-    expectancy: float
-    kelly_criterion: float
-    largest_loss: float
-    largest_win: float
     long_trades: int
     losing_trades: int
     max_consecutive_losses: int
     max_consecutive_wins: int
     max_drawdown: float
-    max_drawdown_duration: int
-    max_idle_period: int
-    omega_ratio: float
-    profit_factor: float
-    recovery_factor: float
-    serenity_ratio: float
-    sharpe_ratio: float
+    max_drawdown_bars: int
+    max_idle_secs: int
     short_trades: int
-    sortino_ratio: float
-    sqn: float
-    tail_ratio: float
     time_in_market: float
     total_commission: float
     total_dividend_income: float
@@ -111,16 +130,36 @@ class GqlBacktestMetrics:
     total_signals: int
     total_trades: int
     ulcer_index: float
-    win_rate: float
     winning_trades: int
+    annualized_return: float | None = None
+    avg_loss_duration_secs: float | None = None
+    avg_loss_return: float | None = None
+    avg_trade_duration_secs: float | None = None
+    avg_trade_return: float | None = None
+    avg_win_duration_secs: float | None = None
+    avg_win_return: float | None = None
+    calmar_ratio: float | None = None
+    expectancy: float | None = None
+    kelly_criterion: float | None = None
+    largest_loss: float | None = None
+    largest_win: float | None = None
+    omega_ratio: float | None = None
+    profit_factor: float | None = None
+    recovery_factor: float | None = None
+    serenity_ratio: float | None = None
+    sharpe_ratio: float | None = None
+    sortino_ratio: float | None = None
+    sqn: float | None = None
+    tail_ratio: float | None = None
+    win_rate: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "annualized_return": "annualizedReturn",
-        "avg_loss_duration": "avgLossDuration",
+        "avg_loss_duration_secs": "avgLossDurationSecs",
         "avg_loss_return": "avgLossReturn",
-        "avg_trade_duration": "avgTradeDuration",
+        "avg_trade_duration_secs": "avgTradeDurationSecs",
         "avg_trade_return": "avgTradeReturn",
-        "avg_win_duration": "avgWinDuration",
+        "avg_win_duration_secs": "avgWinDurationSecs",
         "avg_win_return": "avgWinReturn",
         "calmar_ratio": "calmarRatio",
         "executed_signals": "executedSignals",
@@ -132,8 +171,8 @@ class GqlBacktestMetrics:
         "max_consecutive_losses": "maxConsecutiveLosses",
         "max_consecutive_wins": "maxConsecutiveWins",
         "max_drawdown": "maxDrawdown",
-        "max_drawdown_duration": "maxDrawdownDuration",
-        "max_idle_period": "maxIdlePeriod",
+        "max_drawdown_bars": "maxDrawdownBars",
+        "max_idle_secs": "maxIdleSecs",
         "omega_ratio": "omegaRatio",
         "profit_factor": "profitFactor",
         "recovery_factor": "recoveryFactor",
@@ -152,51 +191,6 @@ class GqlBacktestMetrics:
         "ulcer_index": "ulcerIndex",
         "win_rate": "winRate",
         "winning_trades": "winningTrades",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlBacktestParams:
-    """Strategy and execution knobs. Every field falls back to the library default."""
-
-    allow_short: bool | None = None
-    commission_rate: float | None = None
-    exit_at_middle: bool | None = None
-    fast_period: int | None = None
-    initial_capital: float | None = None
-    maintenance_margin_rate: float | None = None
-    margin_interest_rate: float | None = None
-    max_leverage: float | None = None
-    multiplier: float | None = None
-    overbought: float | None = None
-    oversold: float | None = None
-    period: int | None = None
-    position_size_fraction: float | None = None
-    short_borrow_rate: float | None = None
-    signal_period: int | None = None
-    slippage_rate: float | None = None
-    slow_period: int | None = None
-    std_dev: float | None = None
-    stop_loss_rate: float | None = None
-    take_profit_rate: float | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "allow_short": "allowShort",
-        "commission_rate": "commissionRate",
-        "exit_at_middle": "exitAtMiddle",
-        "fast_period": "fastPeriod",
-        "initial_capital": "initialCapital",
-        "maintenance_margin_rate": "maintenanceMarginRate",
-        "margin_interest_rate": "marginInterestRate",
-        "max_leverage": "maxLeverage",
-        "position_size_fraction": "positionSizeFraction",
-        "short_borrow_rate": "shortBorrowRate",
-        "signal_period": "signalPeriod",
-        "slippage_rate": "slippageRate",
-        "slow_period": "slowPeriod",
-        "std_dev": "stdDev",
-        "stop_loss_rate": "stopLossRate",
-        "take_profit_rate": "takeProfitRate",
     }
 
 
@@ -258,17 +252,6 @@ class GqlBollingerBandsData:
     lower: float | None = None
     middle: float | None = None
     upper: float | None = None
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlBullBearPowerData:
-    bear_power: float | None = None
-    bull_power: float | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "bear_power": "bearPower",
-        "bull_power": "bullPower",
-    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -398,40 +381,35 @@ any per-symbol fetch errors."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlCoinQuote:
-    """A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,
-which has no serde rename of its own (plain snake_case JSON keys) — must
-not rename for deserialization either, even though GraphQL field names
-are camelCase."""
+    """A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`."""
 
     id: str
     name: str
     symbol: str
+    change_percent24h: float | None = None
     circulating_supply: float | None = None
-    current_price: float | None = None
     image: str | None = None
     market_cap: float | None = None
     market_cap_rank: int | None = None
-    price_change_percentage24_h: float | None = None
-    total_volume: float | None = None
+    price: float | None = None
+    volume24h: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
+        "change_percent24h": "changePercent24h",
         "circulating_supply": "circulatingSupply",
-        "current_price": "currentPrice",
         "market_cap": "marketCap",
         "market_cap_rank": "marketCapRank",
-        "price_change_percentage24_h": "priceChangePercentage24H",
-        "total_volume": "totalVolume",
     }
 
 
 @dataclasses.dataclass(frozen=True)
 class GqlCommitmentsOfTraders:
-    """Mirrors `finance_query::cftc::CommitmentsOfTraders`."""
+    """Mirrors `finance_query::CommitmentsOfTraders`."""
 
-    cftc_contract_market_code: str
-    market_and_exchange_name: str
     observations: Page_GqlCotObservation
     symbol: str
+    cftc_contract_market_code: str | None = None
+    market_and_exchange_name: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "cftc_contract_market_code": "cftcContractMarketCode",
@@ -458,9 +436,7 @@ class GqlCommodityQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlCompanyProfile:
-    """Mirrors `finance_query::CompanyProfile`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase."""
+    """Mirrors `finance_query::CompanyProfile`."""
 
     active: bool | None = None
     asset_type: str | None = None
@@ -495,14 +471,13 @@ camelCase."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlCongressionalTrade:
-    """Mirrors `finance_query::CongressionalTrade`, which has no serde rename of
-its own — this deserializes snake_case keys while its GraphQL name stays
-camelCase."""
+    """Mirrors `finance_query::CongressionalTrade`."""
 
     amount: str | None = None
     amount_high: float | None = None
     amount_low: float | None = None
     asset_description: str | None = None
+    chamber: str | None = None
     disclosure_date: str | None = None
     district: str | None = None
     first_name: str | None = None
@@ -527,8 +502,7 @@ camelCase."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlCotObservation:
-    """Mirrors `finance_query::cftc::CotObservation` — one weekly report row,
-broken down by trader category."""
+    """Mirrors `finance_query::CotObservation`: one weekly report row by trader category."""
 
     report_date: str
     managed_money_long: float | None = None
@@ -586,6 +560,17 @@ class GqlCurrency:
 
 
 @dataclasses.dataclass(frozen=True)
+class GqlCustomScreenerResults:
+    """One page of custom screener results."""
+
+    offset: int
+    rows: list[GqlScreenerRow]
+    size: int
+    skipped: int
+    total: int | None = None
+
+
+@dataclasses.dataclass(frozen=True)
 class GqlDividend:
     """A single dividend payment."""
 
@@ -615,7 +600,7 @@ class GqlDividendAnalytics:
 
 @dataclasses.dataclass(frozen=True)
 class GqlDividendPaymentEvent:
-    """Dividend payment date — cash arrives in the account."""
+    """Dividend payment date: cash arrives in the account."""
 
     amount: float | None = None
 
@@ -685,15 +670,6 @@ class GqlEarningsSurpriseHistory:
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlEarningsTranscript:
-    text: str
-    date: str | None = None
-    quarter: str | None = None
-    symbol: str | None = None
-    year: int | None = None
-
-
-@dataclasses.dataclass(frozen=True)
 class GqlEconomicReleaseEvent:
     """Economic data release (requires the `fred` feature)."""
 
@@ -716,12 +692,12 @@ class GqlEdgarCik:
 @dataclasses.dataclass(frozen=True)
 class GqlEdgarFiling:
     accession_number: str
-    filing_date: str
     form: str
-    primary_doc_description: str
-    primary_document: str
-    report_date: str
-    size: int
+    filing_date: str | None = None
+    primary_doc_description: str | None = None
+    primary_document: str | None = None
+    report_date: str | None = None
+    size: int | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "accession_number": "accessionNumber",
@@ -764,12 +740,12 @@ class GqlEdgarSubmissions:
     filings: Page_GqlEdgarFiling
     tickers: list[str]
     category: str | None = None
-    cik: str | None = None
+    cik: int | None = None
     ein: str | None = None
     entity_type: str | None = None
     fiscal_year_end: str | None = None
-    insider_transaction_for_issuer_exists: int | None = None
-    insider_transaction_for_owner_exists: int | None = None
+    insider_transaction_for_issuer_exists: bool | None = None
+    insider_transaction_for_owner_exists: bool | None = None
     name: str | None = None
     sic: str | None = None
     sic_description: str | None = None
@@ -861,7 +837,7 @@ class GqlEtfSectorWeighting:
 
 @dataclasses.dataclass(frozen=True)
 class GqlExDividendEvent:
-    """Ex-dividend date — shares must be held before this date to receive the dividend."""
+    """Ex-dividend date: shares must be held before this date to receive the dividend."""
 
     amount: float | None = None
 
@@ -874,7 +850,7 @@ class GqlExchange:
     data_provider: str
     delay: str
     market: str
-    suffix: str
+    suffix: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "data_provider": "dataProvider",
@@ -886,7 +862,7 @@ class GqlExecutiveCompensation:
     """One executive's disclosed compensation for a year."""
 
     bonus: float | None = None
-    cik: str | None = None
+    cik: int | None = None
     company_name: str | None = None
     filing_date: str | None = None
     incentive_plan_compensation: float | None = None
@@ -942,9 +918,7 @@ class GqlFactDataPoint:
 
 @dataclasses.dataclass(frozen=True)
 class GqlFailToDeliver:
-    """Mirrors `finance_query::FailToDeliver`, which has no serde rename of its
-own — this deserializes snake_case keys while its GraphQL name stays
-camelCase."""
+    """Mirrors `finance_query::FailToDeliver`."""
 
     date: str | None = None
     description: str | None = None
@@ -967,17 +941,20 @@ class GqlFearAndGreed:
 class GqlFeedEntry:
     """A single entry from an RSS/Atom feed."""
 
+    link: str
     source: str
     title: str
-    url: str
-    published: str | None = None
+    published_at: int | None = None
     summary: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "published_at": "publishedAt",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
 class GqlFibonacciLevels:
-    """Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde
-rename of its own (plain snake_case keys)."""
+    """Mirrors `finance_query::indicators::FibonacciLevels`."""
 
     level236: float | None = None
     level382: float | None = None
@@ -1217,12 +1194,12 @@ class GqlFuturesQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlGlobalCryptoStats:
-    """Mirrors `finance_query::crypto::GlobalCryptoStats`."""
+    """Mirrors `finance_query::GlobalCryptoStats`."""
 
     active_cryptocurrencies: int | None = None
     btc_dominance: float | None = None
     eth_dominance: float | None = None
-    market_cap_change_percentage24_husd: float | None = None
+    market_cap_change_percent24h_usd: float | None = None
     markets: int | None = None
     total_market_cap_usd: float | None = None
     total_volume_usd: float | None = None
@@ -1231,7 +1208,7 @@ class GqlGlobalCryptoStats:
         "active_cryptocurrencies": "activeCryptocurrencies",
         "btc_dominance": "btcDominance",
         "eth_dominance": "ethDominance",
-        "market_cap_change_percentage24_husd": "marketCapChangePercentage24HUsd",
+        "market_cap_change_percent24h_usd": "marketCapChangePercent24hUsd",
         "total_market_cap_usd": "totalMarketCapUsd",
         "total_volume_usd": "totalVolumeUsd",
     }
@@ -1327,16 +1304,17 @@ class GqlIndexConstituentChange:
     """One addition or removal from an index's constituent list."""
 
     added_security: str | None = None
+    added_symbol: str | None = None
     date: str | None = None
     reason: str | None = None
     removed_security: str | None = None
-    removed_ticker: str | None = None
-    symbol: str | None = None
+    removed_symbol: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "added_security": "addedSecurity",
+        "added_symbol": "addedSymbol",
         "removed_security": "removedSecurity",
-        "removed_ticker": "removedTicker",
+        "removed_symbol": "removedSymbol",
     }
 
 
@@ -1361,7 +1339,6 @@ class GqlIndicatorsSummary:
     awesome_oscillator: float | None = None
     balance_of_power: float | None = None
     bollinger_bands: GqlBollingerBandsData | None = None
-    bull_bear_power: GqlBullBearPowerData | None = None
     cci20: float | None = None
     chaikin_oscillator: float | None = None
     choppiness_index14: float | None = None
@@ -1370,7 +1347,7 @@ class GqlIndicatorsSummary:
     coppock_curve: float | None = None
     dema20: float | None = None
     donchian_channels: GqlDonchianChannelsData | None = None
-    elder_ray_index: GqlElderRayData | None = None
+    elder_ray: GqlElderRayData | None = None
     ema10: float | None = None
     ema100: float | None = None
     ema20: float | None = None
@@ -1398,7 +1375,7 @@ class GqlIndicatorsSummary:
     sma50: float | None = None
     stochastic: GqlStochasticData | None = None
     stochastic_rsi: GqlStochasticData | None = None
-    supertrend: GqlSuperTrendData | None = None
+    supertrend: GqlSupertrendData | None = None
     tema20: float | None = None
     true_range: float | None = None
     vwap: float | None = None
@@ -1416,12 +1393,11 @@ class GqlIndicatorsSummary:
         "awesome_oscillator": "awesomeOscillator",
         "balance_of_power": "balanceOfPower",
         "bollinger_bands": "bollingerBands",
-        "bull_bear_power": "bullBearPower",
         "chaikin_oscillator": "chaikinOscillator",
         "choppiness_index14": "choppinessIndex14",
         "coppock_curve": "coppockCurve",
         "donchian_channels": "donchianChannels",
-        "elder_ray_index": "elderRayIndex",
+        "elder_ray": "elderRay",
         "fibonacci_pivot_points": "fibonacciPivotPoints",
         "fibonacci_retracement50": "fibonacciRetracement50",
         "heikin_ashi": "heikinAshi",
@@ -1521,7 +1497,7 @@ class GqlIndustryResearchReport:
     id: str | None = None
     investment_rating: str | None = None
     provider: str | None = None
-    report_date: str | None = None
+    report_date: int | None = None
     report_type: str | None = None
     target_price: float | None = None
     target_price_status: str | None = None
@@ -1643,8 +1619,8 @@ class GqlLookupQuote:
 
     symbol: str
     company_logo_url: str | None = None
-    exch_disp: str | None = None
     exchange: str | None = None
+    exchange_display: str | None = None
     industry: str | None = None
     logo_url: str | None = None
     long_name: str | None = None
@@ -1655,11 +1631,11 @@ class GqlLookupQuote:
     regular_market_price: float | None = None
     sector: str | None = None
     short_name: str | None = None
-    type_disp: str | None = None
+    type_display: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "company_logo_url": "companyLogoUrl",
-        "exch_disp": "exchDisp",
+        "exchange_display": "exchangeDisplay",
         "logo_url": "logoUrl",
         "long_name": "longName",
         "quote_type": "quoteType",
@@ -1668,7 +1644,7 @@ class GqlLookupQuote:
         "regular_market_previous_close": "regularMarketPreviousClose",
         "regular_market_price": "regularMarketPrice",
         "short_name": "shortName",
-        "type_disp": "typeDisp",
+        "type_display": "typeDisplay",
     }
 
 
@@ -1684,7 +1660,7 @@ class GqlLookupResults:
 @dataclasses.dataclass(frozen=True)
 class GqlMacdData:
     histogram: float | None = None
-    macd: float | None = None
+    line: float | None = None
     signal: float | None = None
 
 
@@ -1711,6 +1687,7 @@ class GqlMarketCalendarEntry:
     detail: GqlMarketCalendarDetail
     date: str | None = None
     symbol: str | None = None
+    time: int | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1760,7 +1737,7 @@ class GqlMarketEarningsDetail:
 class GqlMarketEconomicDetail:
     actual: float | None = None
     change: float | None = None
-    change_percentage: float | None = None
+    change_percent: float | None = None
     country: str | None = None
     estimate: float | None = None
     event: str | None = None
@@ -1768,20 +1745,24 @@ class GqlMarketEconomicDetail:
     previous: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "change_percentage": "changePercentage",
+        "change_percent": "changePercent",
     }
 
 
 @dataclasses.dataclass(frozen=True)
 class GqlMarketHolidayDetail:
-    """Also used for `MarketStatus` entries — providers report exchange
-open/closed status through this same shape (`status` carries "open"/"closed")."""
+    """Also used for `MarketStatus` entries, which set `marketState` instead of `status`."""
 
     close: str | None = None
     exchange: str | None = None
+    market_state: str | None = None
     name: str | None = None
     open: str | None = None
     status: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "market_state": "marketState",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1850,9 +1831,8 @@ class GqlMarketSummaryQuote:
     regular_market_change_percent: GqlFormattedValue | None = None
     regular_market_previous_close: GqlFormattedValue | None = None
     regular_market_price: GqlFormattedValue | None = None
-    regular_market_time: GqlFormattedValue | None = None
+    regular_market_time: int | None = None
     short_name: str | None = None
-    spark: typing.Any | None = None
     symbol: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
@@ -1875,12 +1855,12 @@ class GqlMarketTime:
     id: str
     name: str
     status: str
-    close: str | None = None
+    close: int | None = None
     dst: bool | None = None
     gmt_offset: int | None = None
     message: str | None = None
-    open: str | None = None
-    time: str | None = None
+    open: int | None = None
+    time: int | None = None
     timezone: str | None = None
     timezone_short: str | None = None
 
@@ -1893,7 +1873,7 @@ class GqlMarketTime:
 @dataclasses.dataclass(frozen=True)
 class GqlMarketUnknownDetail:
     """Fallback for `CalendarDetail` variants added to the library after this
-schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this
+schema was written: `CalendarDetail` is `#[non_exhaustive]`, so this
 keeps the conversion total instead of panicking on a future variant."""
 
     raw: typing.Any
@@ -1903,12 +1883,16 @@ keeps the conversion total instead of panicking on a future variant."""
 class GqlNews:
     """A scraped news article."""
 
-    img: str
     link: str
-    source: str
-    time: str
     title: str
+    image: str | None = None
+    published_at: int | None = None
     sentiment: GqlSentiment | None = None
+    source: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "published_at": "publishedAt",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -1920,26 +1904,24 @@ class GqlOptionContract:
     ask: float | None = None
     bid: float | None = None
     change: float | None = None
-    contract_size: str | None = None
+    change_percent: float | None = None
     currency: str | None = None
-    expiration: int | None = None
+    expiration: str | None = None
     implied_volatility: float | None = None
     in_the_money: bool | None = None
     last_price: float | None = None
     last_trade_date: int | None = None
     open_interest: float | None = None
-    percent_change: float | None = None
     volume: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "contract_size": "contractSize",
+        "change_percent": "changePercent",
         "contract_symbol": "contractSymbol",
         "implied_volatility": "impliedVolatility",
         "in_the_money": "inTheMoney",
         "last_price": "lastPrice",
         "last_trade_date": "lastTradeDate",
         "open_interest": "openInterest",
-        "percent_change": "percentChange",
     }
 
 
@@ -1948,7 +1930,7 @@ class GqlOptions:
     """Options chain data for a symbol."""
 
     calls: Page_GqlOptionContract
-    expiration_dates: list[int]
+    expiration_dates: list[str]
     puts: Page_GqlOptionContract
     strikes: list[float]
 
@@ -1981,10 +1963,10 @@ class GqlOptionsExpirationEvent:
 class GqlPageInfo:
     """Pagination metadata for fields whose pagination genuinely happens at the
 *input* level (an `offset`/`size`-style arg the upstream API already
-consumes to fetch the requested slice directly — screener's `customScreener`,
+consumes to fetch the requested slice directly, as in screener's `customScreener`,
 EDGAR's `edgarSearch`) rather than by fetching everything and slicing in
 Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`
-wrapping — that would just be redundant pagination vocabulary layered on
+wrapping: that would just be redundant pagination vocabulary layered on
 top of the offset/size that already did the real work) and add this as a
 `pageInfo` sibling field alongside their existing `total`/`totalHits`."""
 
@@ -1999,15 +1981,6 @@ top of the offset/size that already did the real work) and add this as a
         "has_previous_page": "hasPreviousPage",
         "start_cursor": "startCursor",
     }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlParagraph:
-    end: float
-    sentences: list[GqlSentence]
-    speaker: int
-    start: float
-    text: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2040,10 +2013,14 @@ class GqlPivotPointsData:
 class GqlPressRelease:
     """Mirrors `finance_query::PressRelease`."""
 
-    date: str | None = None
+    published_at: int | None = None
     symbol: str | None = None
     text: str | None = None
     title: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "published_at": "publishedAt",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2097,8 +2074,8 @@ class GqlProtocolTvl:
     chains: list[str]
     slug: str
     tvl_by_chain: list[GqlChainAllocation]
-    change1_dpercent: float | None = None
-    change7_dpercent: float | None = None
+    change_percent1d: float | None = None
+    change_percent7d: float | None = None
     market_cap: float | None = None
     name: str | None = None
     symbol: str | None = None
@@ -2106,8 +2083,8 @@ class GqlProtocolTvl:
     url: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "change1_dpercent": "change1DPercent",
-        "change7_dpercent": "change7DPercent",
+        "change_percent1d": "changePercent1d",
+        "change_percent7d": "changePercent7d",
         "market_cap": "marketCap",
         "tvl_by_chain": "tvlByChain",
     }
@@ -2123,16 +2100,12 @@ class GqlQuote:
     ask_size: GqlFormattedValue | None = None
     audit_risk: int | None = None
     average_volume: GqlFormattedValue | None = None
-    balance_sheet_history: typing.Any | None = None
-    balance_sheet_history_quarterly: typing.Any | None = None
     beta: GqlFormattedValue | None = None
     bid: GqlFormattedValue | None = None
     bid_size: GqlFormattedValue | None = None
     board_risk: int | None = None
     book_value: GqlFormattedValue | None = None
     calendar_events: typing.Any | None = None
-    cashflow_statement_history: typing.Any | None = None
-    cashflow_statement_history_quarterly: typing.Any | None = None
     category: str | None = None
     city: str | None = None
     company_logo_url: str | None = None
@@ -2168,7 +2141,7 @@ class GqlQuote:
     fifty_two_week_high: GqlFormattedValue | None = None
     fifty_two_week_low: GqlFormattedValue | None = None
     financial_currency: str | None = None
-    first_trade_date_epoch_utc: int | None = None
+    first_trade_date: int | None = None
     five_year_avg_dividend_yield: GqlFormattedValue | None = None
     float_shares: GqlFormattedValue | None = None
     forward_eps: GqlFormattedValue | None = None
@@ -2180,17 +2153,15 @@ class GqlQuote:
     fund_ownership: typing.Any | None = None
     fund_performance: typing.Any | None = None
     fund_profile: typing.Any | None = None
-    gmt_off_set_milliseconds: int | None = None
+    gmt_offset_ms: int | None = None
     gross_margins: GqlFormattedValue | None = None
     gross_profits: GqlFormattedValue | None = None
     held_percent_insiders: GqlFormattedValue | None = None
     held_percent_institutions: GqlFormattedValue | None = None
     implied_shares_outstanding: GqlFormattedValue | None = None
-    income_statement_history: typing.Any | None = None
-    income_statement_history_quarterly: typing.Any | None = None
     index_trend: typing.Any | None = None
     industry: str | None = None
-    industry_disp: str | None = None
+    industry_display: str | None = None
     industry_key: str | None = None
     industry_trend: typing.Any | None = None
     insider_holders: typing.Any | None = None
@@ -2252,7 +2223,7 @@ class GqlQuote:
     revenue_per_share: GqlFormattedValue | None = None
     sec_filings: typing.Any | None = None
     sector: str | None = None
-    sector_disp: str | None = None
+    sector_display: str | None = None
     sector_key: str | None = None
     sector_trend: typing.Any | None = None
     shareholder_rights_risk: int | None = None
@@ -2296,14 +2267,10 @@ class GqlQuote:
         "ask_size": "askSize",
         "audit_risk": "auditRisk",
         "average_volume": "averageVolume",
-        "balance_sheet_history": "balanceSheetHistory",
-        "balance_sheet_history_quarterly": "balanceSheetHistoryQuarterly",
         "bid_size": "bidSize",
         "board_risk": "boardRisk",
         "book_value": "bookValue",
         "calendar_events": "calendarEvents",
-        "cashflow_statement_history": "cashflowStatementHistory",
-        "cashflow_statement_history_quarterly": "cashflowStatementHistoryQuarterly",
         "company_logo_url": "companyLogoUrl",
         "company_officers": "companyOfficers",
         "compensation_risk": "compensationRisk",
@@ -2333,7 +2300,7 @@ class GqlQuote:
         "fifty_two_week_high": "fiftyTwoWeekHigh",
         "fifty_two_week_low": "fiftyTwoWeekLow",
         "financial_currency": "financialCurrency",
-        "first_trade_date_epoch_utc": "firstTradeDateEpochUtc",
+        "first_trade_date": "firstTradeDate",
         "five_year_avg_dividend_yield": "fiveYearAvgDividendYield",
         "float_shares": "floatShares",
         "forward_eps": "forwardEps",
@@ -2345,16 +2312,14 @@ class GqlQuote:
         "fund_ownership": "fundOwnership",
         "fund_performance": "fundPerformance",
         "fund_profile": "fundProfile",
-        "gmt_off_set_milliseconds": "gmtOffSetMilliseconds",
+        "gmt_offset_ms": "gmtOffsetMs",
         "gross_margins": "grossMargins",
         "gross_profits": "grossProfits",
         "held_percent_insiders": "heldPercentInsiders",
         "held_percent_institutions": "heldPercentInstitutions",
         "implied_shares_outstanding": "impliedSharesOutstanding",
-        "income_statement_history": "incomeStatementHistory",
-        "income_statement_history_quarterly": "incomeStatementHistoryQuarterly",
         "index_trend": "indexTrend",
-        "industry_disp": "industryDisp",
+        "industry_display": "industryDisplay",
         "industry_key": "industryKey",
         "industry_trend": "industryTrend",
         "insider_holders": "insiderHolders",
@@ -2413,7 +2378,7 @@ class GqlQuote:
         "revenue_growth": "revenueGrowth",
         "revenue_per_share": "revenuePerShare",
         "sec_filings": "secFilings",
-        "sector_disp": "sectorDisp",
+        "sector_display": "sectorDisplay",
         "sector_key": "sectorKey",
         "sector_trend": "sectorTrend",
         "shareholder_rights_risk": "shareholderRightsRisk",
@@ -2452,8 +2417,8 @@ class GqlQuoteTypeData:
     """Quote type metadata for a symbol (exchange, timezone, identifiers)."""
 
     exchange: str | None = None
-    first_trade_date_epoch_utc: int | None = None
-    gmt_off_set_milliseconds: int | None = None
+    first_trade_date: int | None = None
+    gmt_offset_ms: int | None = None
     long_name: str | None = None
     max_age: int | None = None
     message_board_id: str | None = None
@@ -2466,8 +2431,8 @@ class GqlQuoteTypeData:
     uuid: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "first_trade_date_epoch_utc": "firstTradeDateEpochUtc",
-        "gmt_off_set_milliseconds": "gmtOffSetMilliseconds",
+        "first_trade_date": "firstTradeDate",
+        "gmt_offset_ms": "gmtOffsetMs",
         "long_name": "longName",
         "max_age": "maxAge",
         "message_board_id": "messageBoardId",
@@ -2509,10 +2474,7 @@ class GqlRatingConsensus:
 @dataclasses.dataclass(frozen=True)
 class GqlRecommendation:
     """Similar-stock recommendations for one symbol, mirroring
-`finance_query::Recommendation`, which has no serde rename of its own
-(plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps
-deserialization accepting those keys while `rename_all` documents the
-camelCase names GraphQL actually puts on the wire."""
+`finance_query::Recommendation`."""
 
     recommendations: list[GqlSimilarSymbol]
     symbol: str
@@ -2566,32 +2528,63 @@ class GqlRiskFactor:
 class GqlRiskSummary:
     """Risk/performance summary for a symbol."""
 
-    cvar95: float
-    cvar99: float
-    kelly: float
     max_drawdown: float
-    omega: float
-    parametric_cvar95: float
-    parametric_var95: float
     ulcer_index: float
-    var95: float
-    var99: float
     beta: float | None = None
-    calmar: float | None = None
+    calmar_ratio: float | None = None
+    cvar95: float | None = None
+    cvar99: float | None = None
     information_ratio: float | None = None
+    kelly_criterion: float | None = None
     max_drawdown_recovery_periods: float | None = None
-    sharpe: float | None = None
-    sortino: float | None = None
+    omega_ratio: float | None = None
+    parametric_cvar95: float | None = None
+    parametric_var95: float | None = None
+    sharpe_ratio: float | None = None
+    sortino_ratio: float | None = None
     tracking_error: float | None = None
+    var95: float | None = None
+    var99: float | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
+        "calmar_ratio": "calmarRatio",
         "information_ratio": "informationRatio",
+        "kelly_criterion": "kellyCriterion",
         "max_drawdown": "maxDrawdown",
         "max_drawdown_recovery_periods": "maxDrawdownRecoveryPeriods",
+        "omega_ratio": "omegaRatio",
         "parametric_cvar95": "parametricCvar95",
         "parametric_var95": "parametricVar95",
+        "sharpe_ratio": "sharpeRatio",
+        "sortino_ratio": "sortinoRatio",
         "tracking_error": "trackingError",
         "ulcer_index": "ulcerIndex",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlScreenerField:
+    """A field a custom screener accepts."""
+
+    description: str
+    kind: GqlScreenerFieldKind
+    name: str
+    operators: list[str]
+    values: list[str]
+    unit: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlScreenerFields:
+    """The fields a custom screener accepts for one quote type."""
+
+    fields: list[GqlScreenerField]
+    max_size: int
+    quote_type: GqlScreenerQuoteType
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "max_size": "maxSize",
+        "quote_type": "quoteType",
     }
 
 
@@ -2599,18 +2592,16 @@ class GqlRiskSummary:
 class GqlScreenerQuote:
     """A single quote result from a predefined or custom screener."""
 
-    exchange: str
     quote_type: str
     regular_market_change: GqlFormattedValue
     regular_market_change_percent: GqlFormattedValue
     regular_market_price: GqlFormattedValue
-    short_name: str
     symbol: str
     ask: GqlFormattedValue | None = None
     ask_size: GqlFormattedValue | None = None
     average_analyst_rating: str | None = None
-    average_daily_volume10_day: GqlFormattedValue | None = None
-    average_daily_volume3_month: GqlFormattedValue | None = None
+    average_daily_volume10d: GqlFormattedValue | None = None
+    average_daily_volume3m: GqlFormattedValue | None = None
     bid: GqlFormattedValue | None = None
     bid_size: GqlFormattedValue | None = None
     book_value: GqlFormattedValue | None = None
@@ -2625,6 +2616,7 @@ class GqlScreenerQuote:
     eps_current_year: GqlFormattedValue | None = None
     eps_forward: GqlFormattedValue | None = None
     eps_trailing_twelve_months: GqlFormattedValue | None = None
+    exchange: str | None = None
     fifty_day_average: GqlFormattedValue | None = None
     fifty_day_average_change: GqlFormattedValue | None = None
     fifty_day_average_change_percent: GqlFormattedValue | None = None
@@ -2652,6 +2644,7 @@ class GqlScreenerQuote:
     regular_market_time: GqlFormattedValue | None = None
     regular_market_volume: GqlFormattedValue | None = None
     shares_outstanding: GqlFormattedValue | None = None
+    short_name: str | None = None
     trailing_annual_dividend_rate: GqlFormattedValue | None = None
     trailing_annual_dividend_yield: GqlFormattedValue | None = None
     trailing_pe: GqlFormattedValue | None = None
@@ -2662,8 +2655,8 @@ class GqlScreenerQuote:
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "ask_size": "askSize",
         "average_analyst_rating": "averageAnalystRating",
-        "average_daily_volume10_day": "averageDailyVolume10Day",
-        "average_daily_volume3_month": "averageDailyVolume3Month",
+        "average_daily_volume10d": "averageDailyVolume10d",
+        "average_daily_volume3m": "averageDailyVolume3m",
         "bid_size": "bidSize",
         "book_value": "bookValue",
         "display_name": "displayName",
@@ -2719,19 +2712,26 @@ class GqlScreenerQuote:
 
 @dataclasses.dataclass(frozen=True)
 class GqlScreenerResults:
-    """Results from a predefined or custom screener."""
+    """Results from a predefined screener."""
 
     quotes: list[GqlScreenerQuote]
     type: str
     description: str | None = None
     last_updated: int | None = None
-    page_info: GqlPageInfo | None = None
     total: int | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "last_updated": "lastUpdated",
-        "page_info": "pageInfo",
     }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlScreenerRow:
+    """One row of a custom screener page."""
+
+    quote: GqlScreenerQuote
+    values: typing.Any
+    categories: typing.Any | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2758,32 +2758,27 @@ class GqlSearchQuote:
     """A quote/symbol result from `search`."""
 
     symbol: str
-    disp_sec_ind_flag: bool | None = None
-    exch_disp: str | None = None
     exchange: str | None = None
+    exchange_display: str | None = None
     industry: str | None = None
-    industry_disp: str | None = None
-    is_yahoo_finance: bool | None = None
+    industry_display: str | None = None
     logo_url: str | None = None
     long_name: str | None = None
     quote_type: str | None = None
-    score: float | None = None
     sector: str | None = None
-    sector_disp: str | None = None
+    sector_display: str | None = None
     short_name: str | None = None
-    type_disp: str | None = None
+    type_display: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "disp_sec_ind_flag": "dispSecIndFlag",
-        "exch_disp": "exchDisp",
-        "industry_disp": "industryDisp",
-        "is_yahoo_finance": "isYahooFinance",
+        "exchange_display": "exchangeDisplay",
+        "industry_display": "industryDisplay",
         "logo_url": "logoUrl",
         "long_name": "longName",
         "quote_type": "quoteType",
-        "sector_disp": "sectorDisp",
+        "sector_display": "sectorDisplay",
         "short_name": "shortName",
-        "type_disp": "typeDisp",
+        "type_display": "typeDisplay",
     }
 
 
@@ -2948,7 +2943,7 @@ class GqlSectorResearchReport:
     headline: str | None = None
     investment_rating: str | None = None
     provider: str | None = None
-    report_date: str | None = None
+    report_date: int | None = None
     report_title: str | None = None
     report_type: str | None = None
     target_price: float | None = None
@@ -2962,14 +2957,6 @@ class GqlSectorResearchReport:
         "target_price": "targetPrice",
         "target_price_status": "targetPriceStatus",
     }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlSentence:
-    end: float
-    start: float
-    text: str
-    words: list[GqlWord]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3027,23 +3014,6 @@ plus any per-symbol fetch errors."""
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlSpeakerData:
-    name: str
-    company: str | None = None
-    role: str | None = None
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlSpeakerMapping:
-    speaker: int
-    speaker_data: GqlSpeakerData
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "speaker_data": "speakerData",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
 class GqlSplit:
     """A single stock split."""
 
@@ -3064,18 +3034,41 @@ histories plus any per-symbol fetch errors."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlStochasticData:
-    """Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d`
-fields serialize as `"%K"`/`"%D"` (a custom per-field rename, not plain
-camelCase) — must match exactly for deserialization to find them."""
-
     d: float | None = None
     k: float | None = None
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlSuperTrendData:
-    trend: str | None = None
+class GqlStrategyParams:
+    """Knobs of a prebuilt strategy. Each falls back to the strategy's own default."""
+
+    exit_at_middle: bool | None = None
+    fast_period: int | None = None
+    multiplier: float | None = None
+    overbought: float | None = None
+    oversold: float | None = None
+    period: int | None = None
+    signal_period: int | None = None
+    slow_period: int | None = None
+    std_dev: float | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "exit_at_middle": "exitAtMiddle",
+        "fast_period": "fastPeriod",
+        "signal_period": "signalPeriod",
+        "slow_period": "slowPeriod",
+        "std_dev": "stdDev",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlSupertrendData:
+    is_uptrend: bool | None = None
     value: float | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "is_uptrend": "isUptrend",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3107,7 +3100,7 @@ class GqlSymbolDetails:
     asset_type: str | None = None
     cik: str | None = None
     composite_figi: str | None = None
-    delisted_utc: str | None = None
+    delisted_at: int | None = None
     description: str | None = None
     employees: int | None = None
     exchange: str | None = None
@@ -3124,7 +3117,7 @@ class GqlSymbolDetails:
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "asset_type": "assetType",
         "composite_figi": "compositeFigi",
-        "delisted_utc": "delistedUtc",
+        "delisted_at": "delistedAt",
         "homepage_url": "homepageUrl",
         "list_date": "listDate",
         "market_cap": "marketCap",
@@ -3140,7 +3133,7 @@ class GqlSymbolDetails:
 class GqlSymbolDividends:
     """Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain
 payment list here (mirrors `BatchDividendsResponse.dividends:
-HashMap<String, Vec<Dividend>>`) — batch dividends has no per-symbol
+HashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol
 analytics, unlike the single-symbol `GqlDividends`."""
 
     dividends: list[GqlDividend]
@@ -3149,7 +3142,7 @@ analytics, unlike the single-symbol `GqlDividends`."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlSymbolFinancials:
-    """Wrapper for batch financials: `{symbol, statement}` — `statement` is every
+    """Wrapper for batch financials (`{symbol, statement}`), where `statement` is every
 line item in that symbol's statement, not a single one."""
 
     statement: list[GqlFinancialLineItem]
@@ -3166,8 +3159,7 @@ class GqlSymbolIndicators:
 
 @dataclasses.dataclass(frozen=True)
 class GqlSymbolMatch:
-    """Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral
-discovery shape, here populated from CoinGecko's coin universe."""
+    """Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe."""
 
     symbol: str
     active: bool | None = None
@@ -3226,7 +3218,7 @@ class GqlTrade:
     pnl: float
     quantity: float
     scale_sequence: int
-    side: str
+    side: GqlPositionSide
     tags: list[str]
     transaction_tax: float
     unreinvested_dividends: float
@@ -3253,7 +3245,7 @@ class GqlTrade:
 class GqlTradeSignal:
     """The signal that opened or closed a trade."""
 
-    direction: str
+    direction: GqlSignalDirection
     price: float
     strength: float
     timestamp: int
@@ -3262,87 +3254,10 @@ class GqlTradeSignal:
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlTranscript:
-    transcript_content: GqlTranscriptContent
-    transcript_metadata: GqlTranscriptMetadata
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "transcript_content": "transcriptContent",
-        "transcript_metadata": "transcriptMetadata",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlTranscriptContent:
-    company_id: int
-    event_id: int
-    speaker_mapping: list[GqlSpeakerMapping]
-    transcript: GqlTranscriptData | None = None
-    version: str | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "company_id": "companyId",
-        "event_id": "eventId",
-        "speaker_mapping": "speakerMapping",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlTranscriptData:
-    number_of_speakers: int
-    paragraphs: Page_GqlParagraph
-    text: str
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "number_of_speakers": "numberOfSpeakers",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlTranscriptMetadata:
-    date: int
-    event_id: int
-    event_type: str
-    fiscal_period: str
-    fiscal_year: int
-    is_latest: bool
-    s3_url: str
-    title: str
-    transcript_id: int
-    transcript_type: str
-    updated: int
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "event_id": "eventId",
-        "event_type": "eventType",
-        "fiscal_period": "fiscalPeriod",
-        "fiscal_year": "fiscalYear",
-        "is_latest": "isLatest",
-        "s3_url": "s3Url",
-        "transcript_id": "transcriptId",
-        "transcript_type": "transcriptType",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class GqlTranscriptWithMeta:
-    event_id: str
-    title: str
-    transcript: GqlTranscript
-    url: str
-    quarter: str | None = None
-    year: int | None = None
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "event_id": "eventId",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
 class GqlTreasuryAuction:
     """One US Treasury securities auction. Rows exist from announcement onwards,
 so an auction that has not been held yet carries its terms with every
-result field `null`. Bills report `highDiscntRate`/`highInvestmentRate`
+result field `null`. Bills report `highDiscountRate`/`highInvestmentRate`
 and leave `highYield` unset; notes and bonds do the reverse."""
 
     auction_date: str
@@ -3354,19 +3269,19 @@ and leave `highYield` unset; notes and bonds do the reverse."""
     security_type: str
     auction_format: str | None = None
     bid_to_cover_ratio: float | None = None
-    comp_accepted: float | None = None
+    competitive_accepted: float | None = None
     direct_bidder_accepted: float | None = None
-    high_discnt_rate: float | None = None
+    federal_reserve_accepted: float | None = None
+    high_discount_rate: float | None = None
     high_investment_rate: float | None = None
     high_price: float | None = None
     high_yield: float | None = None
     indirect_bidder_accepted: float | None = None
-    int_rate: float | None = None
-    noncomp_accepted: float | None = None
-    offering_amt: float | None = None
+    interest_rate: float | None = None
+    noncompetitive_accepted: float | None = None
+    offering_amount: float | None = None
     primary_dealer_accepted: float | None = None
     reopening: bool | None = None
-    soma_accepted: float | None = None
     total_accepted: float | None = None
     total_tendered: float | None = None
 
@@ -3374,23 +3289,23 @@ and leave `highYield` unset; notes and bonds do the reverse."""
         "auction_date": "auctionDate",
         "auction_format": "auctionFormat",
         "bid_to_cover_ratio": "bidToCoverRatio",
-        "comp_accepted": "compAccepted",
+        "competitive_accepted": "competitiveAccepted",
         "direct_bidder_accepted": "directBidderAccepted",
-        "high_discnt_rate": "highDiscntRate",
+        "federal_reserve_accepted": "federalReserveAccepted",
+        "high_discount_rate": "highDiscountRate",
         "high_investment_rate": "highInvestmentRate",
         "high_price": "highPrice",
         "high_yield": "highYield",
         "indirect_bidder_accepted": "indirectBidderAccepted",
-        "int_rate": "intRate",
+        "interest_rate": "interestRate",
         "issue_date": "issueDate",
         "maturity_date": "maturityDate",
-        "noncomp_accepted": "noncompAccepted",
-        "offering_amt": "offeringAmt",
+        "noncompetitive_accepted": "noncompetitiveAccepted",
+        "offering_amount": "offeringAmount",
         "primary_dealer_accepted": "primaryDealerAccepted",
         "record_date": "recordDate",
         "security_term": "securityTerm",
         "security_type": "securityType",
-        "soma_accepted": "somaAccepted",
         "total_accepted": "totalAccepted",
         "total_tendered": "totalTendered",
     }
@@ -3427,8 +3342,7 @@ rate on a given date are `null`."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlTrendingCoin:
-    """Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,
-same no-serde-rename rule as [`GqlCoinQuote`]."""
+    """Mirrors `finance_query::TrendingCoin`."""
 
     id: str | None = None
     market_cap_rank: int | None = None
@@ -3470,7 +3384,7 @@ class GqlTvlPoint:
 @dataclasses.dataclass(frozen=True)
 class GqlUnknownEvent:
     """Fallback for `EventKind` variants added to the library after this schema
-was written — `EventKind` is `#[non_exhaustive]`, so this keeps the
+was written: `EventKind` is `#[non_exhaustive]`, so this keeps the
 conversion total instead of panicking on a future variant."""
 
     raw: typing.Any
@@ -3478,7 +3392,7 @@ conversion total instead of panicking on a future variant."""
 
 @dataclasses.dataclass(frozen=True)
 class GqlUpcomingAuction:
-    """A US Treasury auction scheduled but not yet held. `offeringAmt` stays
+    """A US Treasury auction scheduled but not yet held. `offeringAmount` stays
 `null` until Treasury formally announces the auction's terms."""
 
     announcement_date: str
@@ -3488,14 +3402,14 @@ class GqlUpcomingAuction:
     record_date: str
     security_term: str
     security_type: str
-    offering_amt: float | None = None
+    offering_amount: float | None = None
     reopening: bool | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "announcement_date": "announcementDate",
         "auction_date": "auctionDate",
         "issue_date": "issueDate",
-        "offering_amt": "offeringAmt",
+        "offering_amount": "offeringAmount",
         "record_date": "recordDate",
         "security_term": "securityTerm",
         "security_type": "securityType",
@@ -3503,22 +3417,8 @@ class GqlUpcomingAuction:
 
 
 @dataclasses.dataclass(frozen=True)
-class GqlWord:
-    confidence: float
-    end: float
-    punctuated_word: str
-    start: float
-    word: str
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "punctuated_word": "punctuatedWord",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
 class GqlZigZagPoint:
-    """Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde
-rename of its own (plain snake_case keys)."""
+    """Mirrors `finance_query::indicators::ZigZagPoint`."""
 
     index: int | None = None
     is_high: bool | None = None
@@ -3628,17 +3528,6 @@ class Page_GqlOptionContract:
 
 
 @dataclasses.dataclass(frozen=True)
-class Page_GqlParagraph:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlParagraph]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
 class Page_GqlQuote:
     edges: list[dict[str, typing.Any]]
     nodes: list[GqlQuote]
@@ -3739,6 +3628,8 @@ AnalysisType = typing.Literal["recommendations", "upgrades-downgrades", "earning
 
 FilingSectionFormParam = typing.Literal["ten-k", "eight-k"]
 
+FiscalQuarter = typing.Literal["Q1", "Q2", "Q3", "Q4"]
+
 Frequency = typing.Literal["annual", "quarterly"]
 
 GqlEventKind = typing.Annotated[GqlEarningsEvent | GqlExDividendEvent | GqlDividendPaymentEvent | GqlOptionsExpirationEvent | GqlEconomicReleaseEvent | GqlUnknownEvent, _Tagged("__typename", ("GqlEarningsEvent", GqlEarningsEvent), ("GqlExDividendEvent", GqlExDividendEvent), ("GqlDividendPaymentEvent", GqlDividendPaymentEvent), ("GqlOptionsExpirationEvent", GqlOptionsExpirationEvent), ("GqlEconomicReleaseEvent", GqlEconomicReleaseEvent), ("GqlUnknownEvent", GqlUnknownEvent))]
@@ -3747,11 +3638,19 @@ GqlFormattedValue = int | float | str | GqlFormattedObject | typing.Any
 
 GqlMarketCalendarDetail = typing.Annotated[GqlMarketEarningsDetail | GqlMarketIpoDetail | GqlMarketDividendDetail | GqlMarketSplitDetail | GqlMarketHolidayDetail | GqlMarketEconomicDetail | GqlMarketUnknownDetail, _Tagged("__typename", ("GqlMarketEarningsDetail", GqlMarketEarningsDetail), ("GqlMarketIpoDetail", GqlMarketIpoDetail), ("GqlMarketDividendDetail", GqlMarketDividendDetail), ("GqlMarketSplitDetail", GqlMarketSplitDetail), ("GqlMarketHolidayDetail", GqlMarketHolidayDetail), ("GqlMarketEconomicDetail", GqlMarketEconomicDetail), ("GqlMarketUnknownDetail", GqlMarketUnknownDetail))]
 
+GqlPositionSide = typing.Literal["long", "short"]
+
+GqlScreenerFieldKind = typing.Literal["numeric", "categorical"]
+
+GqlScreenerQuoteType = typing.Literal["equity", "mutualfund"]
+
+GqlSignalDirection = typing.Literal["long", "short", "exit", "hold", "scale_in", "scale_out"]
+
 HolderType = typing.Literal["major", "institutional", "mutualfund", "insider-transactions", "insider-purchases", "insider-roster"]
 
 HoldersResponse = typing.Any
 
-Industry = typing.Literal["agricultural-inputs", "aluminum", "coal", "copper", "farm-products", "forest-products", "gold", "lumber-wood-production", "other-industrial-metals-mining", "other-precious-metals-mining", "silver", "steel", "thermal-coal", "uranium", "apparel-manufacturing", "apparel-retail", "auto-truck-dealerships", "auto-manufacturers", "auto-parts", "beverages-brewers", "beverages-non-alcoholic", "beverages-wineries-distilleries", "confectioners", "department-stores", "discount-stores", "electronic-gaming-multimedia", "food-distribution", "footwear-accessories", "furnishings-fixtures-appliances", "gambling", "grocery-stores", "home-improvement-retail", "household-personal-products", "internet-retail", "leisure", "lodging", "luxury-goods", "packaged-foods", "personal-services", "residential-construction", "resorts-casinos", "restaurants", "specialty-retail", "textile-manufacturing", "tobacco", "travel-services", "oil-gas-drilling", "oil-gas-ep", "oil-gas-equipment-services", "oil-gas-integrated", "oil-gas-midstream", "oil-gas-refining-marketing", "solar", "asset-management", "banks-diversified", "banks-regional", "capital-markets", "credit-services", "financial-data-stock-exchanges", "insurance-brokers", "insurance-diversified", "insurance-life", "insurance-property-casualty", "insurance-reinsurance", "insurance-specialty", "mortgage-finance", "shell-companies", "biotechnology", "diagnostics-research", "drug-manufacturers-general", "drug-manufacturers-specialty-generic", "health-information-services", "healthcare-plans", "medical-care-facilities", "medical-devices", "medical-distribution", "medical-instruments-supplies", "pharmaceutical-retailers", "aerospace-defense", "building-materials", "building-products-equipment", "business-equipment-supplies", "chemical-manufacturing", "chemicals", "conglomerates", "consulting-services", "electrical-equipment-parts", "engineering-construction", "farm-heavy-construction-machinery", "industrial-distribution", "infrastructure-operations", "integrated-freight-logistics", "manufacturing-diversified", "marine-ports-services", "marine-shipping", "metal-fabrication", "paper-paper-products", "pollution-treatment-controls", "railroads", "rental-leasing-services", "security-protection-services", "specialty-business-services", "specialty-chemicals", "specialty-industrial-machinery", "staffing-employment-services", "tools-accessories", "trucking", "waste-management", "real-estate-development", "real-estate-diversified", "real-estate-services", "reit-diversified", "reit-healthcare-facilities", "reit-hotel-motel", "reit-industrial", "reit-mortgage", "reit-office", "reit-residential", "reit-retail", "reit-specialty", "communication-equipment", "computer-hardware", "consumer-electronics", "data-analytics", "electronic-components", "electronics-computer-distribution", "hardware-software-distribution", "information-technology-services", "internet-content-information", "scientific-technical-instruments", "semiconductor-equipment-materials", "semiconductors", "software-application", "software-infrastructure", "broadcasting", "entertainment", "publishing", "telecom-services", "utilities-diversified", "utilities-independent-power-producers", "utilities-regulated-electric", "utilities-regulated-gas", "utilities-regulated-water", "utilities-renewable", "closed-end-fund-debt", "closed-end-fund-equity", "closed-end-fund-foreign", "exchange-traded-fund"]
+Industry = typing.Literal["agricultural-inputs", "aluminum", "copper", "farm-products", "gold", "lumber-wood-production", "other-industrial-metals-mining", "other-precious-metals-mining", "silver", "steel", "thermal-coal", "uranium", "coking-coal", "apparel-manufacturing", "apparel-retail", "auto-truck-dealerships", "auto-manufacturers", "auto-parts", "beverages-brewers", "beverages-non-alcoholic", "beverages-wineries-distilleries", "confectioners", "department-stores", "discount-stores", "electronic-gaming-multimedia", "food-distribution", "footwear-accessories", "furnishings-fixtures-appliances", "gambling", "grocery-stores", "home-improvement-retail", "household-personal-products", "internet-retail", "leisure", "lodging", "luxury-goods", "packaged-foods", "personal-services", "residential-construction", "resorts-casinos", "restaurants", "specialty-retail", "textile-manufacturing", "tobacco", "travel-services", "education-training-services", "packaging-containers", "recreational-vehicles", "oil-gas-drilling", "oil-gas-e-p", "oil-gas-equipment-services", "oil-gas-integrated", "oil-gas-midstream", "oil-gas-refining-marketing", "solar", "asset-management", "banks-diversified", "banks-regional", "capital-markets", "credit-services", "financial-data-stock-exchanges", "insurance-brokers", "insurance-diversified", "insurance-life", "insurance-property-casualty", "insurance-reinsurance", "insurance-specialty", "mortgage-finance", "shell-companies", "financial-conglomerates", "biotechnology", "diagnostics-research", "drug-manufacturers-general", "drug-manufacturers-specialty-generic", "health-information-services", "healthcare-plans", "medical-care-facilities", "medical-devices", "medical-distribution", "medical-instruments-supplies", "pharmaceutical-retailers", "aerospace-defense", "building-materials", "building-products-equipment", "business-equipment-supplies", "chemicals", "conglomerates", "consulting-services", "electrical-equipment-parts", "engineering-construction", "farm-heavy-construction-machinery", "industrial-distribution", "infrastructure-operations", "integrated-freight-logistics", "marine-shipping", "metal-fabrication", "paper-paper-products", "pollution-treatment-controls", "railroads", "rental-leasing-services", "security-protection-services", "specialty-business-services", "specialty-chemicals", "specialty-industrial-machinery", "staffing-employment-services", "tools-accessories", "trucking", "waste-management", "airlines", "airports-air-services", "real-estate-development", "real-estate-diversified", "real-estate-services", "reit-diversified", "reit-healthcare-facilities", "reit-hotel-motel", "reit-industrial", "reit-mortgage", "reit-office", "reit-residential", "reit-retail", "reit-specialty", "communication-equipment", "computer-hardware", "consumer-electronics", "electronic-components", "electronics-computer-distribution", "information-technology-services", "internet-content-information", "scientific-technical-instruments", "semiconductor-equipment-materials", "semiconductors", "software-application", "software-infrastructure", "broadcasting", "entertainment", "publishing", "telecom-services", "advertising-agencies", "utilities-diversified", "utilities-independent-power-producers", "utilities-regulated-electric", "utilities-regulated-gas", "utilities-regulated-water", "utilities-renewable"]
 
 Interval = typing.Literal["1m", "2m", "5m", "15m", "30m", "1h", "90m", "1d", "5d", "1wk", "1mo", "3mo"]
 
@@ -3761,17 +3660,11 @@ MarketCalendarKindParam = typing.Literal["earnings", "ipo", "dividend", "split",
 
 MetricsText = str
 
-Quarter = typing.Literal["Q1", "Q2", "Q3", "Q4"]
-
-QuoteType = typing.Literal["EQUITY", "MUTUALFUND"]
-
 Region = typing.Literal["AR", "AU", "BR", "CA", "CN", "DK", "FI", "FR", "DE", "GR", "HK", "IN", "IL", "IT", "JP", "KR", "MY", "MX", "NZ", "NO", "PT", "QA", "RU", "SG", "ES", "SE", "TW", "TH", "TR", "GB", "US", "VN"]
 
 Screener = typing.Literal["aggressive-small-caps", "day-gainers", "day-losers", "growth-technology-stocks", "most-actives", "most-shorted-stocks", "small-cap-gainers", "undervalued-growth-stocks", "undervalued-large-caps", "conservative-foreign-funds", "high-yield-bond", "portfolio-anchors", "solid-large-growth-funds", "solid-midcap-growth-funds", "top-mutual-funds"]
 
 Sector = typing.Literal["technology", "financial-services", "consumer-cyclical", "communication-services", "healthcare", "industrials", "consumer-defensive", "energy", "basic-materials", "real-estate", "utilities"]
-
-SortType = typing.Literal["ASC", "DESC"]
 
 StatementType = typing.Literal["income", "balance", "cashflow"]
 

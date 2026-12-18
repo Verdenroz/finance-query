@@ -20,7 +20,7 @@ async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
     }
     async fn bucket(
         providers: &crate::Providers,
-    ) -> std::sync::Arc<crate::rate_limiter::RateLimiter> {
+    ) -> std::sync::Arc<finance_query_base::support::rate_limiter::RateLimiter> {
         providers
             .set
             .fetch(Capability::CHART, |_| async {
@@ -46,10 +46,12 @@ async fn the_latest_built_budget_wins_whichever_instance_calls_first() {
 
 fn adapter_capabilities(provider: Provider) -> Capability {
     match provider {
-        Provider::Yahoo => ProviderAdapter::capabilities(&yahoo::YahooProvider::unauthenticated()),
-        #[cfg(feature = "polygon")]
-        Provider::Polygon => ProviderAdapter::capabilities(
-            &finance_query_polygon::providers::polygon::PolygonProvider,
+        Provider::Yahoo => ProviderAdapter::capabilities(
+            &finance_query_yahoo::providers::yahoo::YahooProvider::unauthenticated(),
+        ),
+        #[cfg(feature = "massive")]
+        Provider::Massive => ProviderAdapter::capabilities(
+            &finance_query_massive::providers::massive::MassiveProvider,
         ),
         #[cfg(feature = "fmp")]
         Provider::Fmp => {
@@ -59,12 +61,14 @@ fn adapter_capabilities(provider: Provider) -> Capability {
         Provider::AlphaVantage => ProviderAdapter::capabilities(
             &finance_query_alphavantage::providers::alphavantage::AlphaVantageProvider,
         ),
-        #[cfg(feature = "crypto")]
+        #[cfg(feature = "coingecko")]
         Provider::CoinGecko => ProviderAdapter::capabilities(
             &finance_query_coingecko::providers::coingecko::CoinGeckoProvider,
         ),
         #[cfg(feature = "fred")]
-        Provider::Fred => ProviderAdapter::capabilities(&fred::FredProvider),
+        Provider::Fred => {
+            ProviderAdapter::capabilities(&finance_query_fred::providers::fred::FredProvider)
+        }
         #[cfg(feature = "worldbank")]
         Provider::WorldBank => ProviderAdapter::capabilities(
             &finance_query_worldbank::providers::worldbank::WorldBankProvider,
@@ -93,7 +97,7 @@ fn adapter_capabilities(provider: Provider) -> Capability {
         Provider::Finra => {
             ProviderAdapter::capabilities(&finance_query_finra::providers::finra::FinraProvider)
         }
-        #[cfg(feature = "defi")]
+        #[cfg(feature = "defillama")]
         Provider::DefiLlama => ProviderAdapter::capabilities(
             &finance_query_defillama::providers::defillama::DefiLlamaProvider,
         ),
@@ -117,7 +121,9 @@ fn adapter_capabilities(provider: Provider) -> Capability {
         Provider::CongressTrades => ProviderAdapter::capabilities(
             &finance_query_congress::providers::congresstrades::CongressTradesProvider,
         ),
-        Provider::Edgar => ProviderAdapter::capabilities(&edgar::EdgarProvider),
+        Provider::Edgar => {
+            ProviderAdapter::capabilities(&finance_query_edgar::providers::edgar::EdgarProvider)
+        }
         Provider::LocalMarketCalendar => {
             ProviderAdapter::capabilities(&market_calendar::LocalMarketCalendarProvider)
         }
@@ -172,10 +178,84 @@ async fn an_empty_api_key_is_rejected_at_build() {
     assert!(matches!(err, FinanceError::InvalidParameter { .. }));
 }
 
+#[tokio::test]
+async fn a_retry_policy_of_zero_attempts_is_rejected_at_build() {
+    let err = crate::Providers::builder()
+        .retry(crate::RetryPolicy::new(0))
+        .build()
+        .await
+        .expect_err("zero attempts is refused");
+    assert!(matches!(err, FinanceError::InvalidParameter { .. }));
+}
+
 #[test]
 fn debug_names_keyed_providers_without_their_keys() {
     let builder = crate::Providers::builder().api_key(Provider::Yahoo, "super-secret");
     let rendered = format!("{builder:?}");
     assert!(rendered.contains("yahoo"));
     assert!(!rendered.contains("super-secret"));
+}
+
+#[tokio::test]
+async fn unrouted_holidays_fall_back_to_the_local_calendar() {
+    let providers = crate::Providers::builder().build().await.unwrap();
+
+    let holidays = providers.calendar().holidays().await.unwrap();
+
+    assert!(!holidays.is_empty());
+    assert!(
+        holidays
+            .iter()
+            .all(|entry| matches!(entry.detail, crate::CalendarDetail::MarketHoliday { .. }))
+    );
+}
+
+#[tokio::test]
+async fn a_calendar_route_does_not_reach_the_local_calendar() {
+    let providers = crate::Providers::builder()
+        .route(Capability::CALENDAR, [Provider::Yahoo])
+        .build()
+        .await
+        .unwrap();
+
+    let err = providers.calendar().holidays().await.unwrap_err();
+
+    assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+}
+
+#[tokio::test]
+async fn a_selection_without_yahoo_gets_no_calendar_fallback() {
+    let providers = crate::Providers::builder()
+        .providers([Provider::Edgar])
+        .build()
+        .await
+        .unwrap();
+    let calendar = providers.calendar();
+    let day = chrono::NaiveDate::from_ymd_opt(2026, 1, 2).unwrap();
+
+    let holidays = calendar.holidays().await.unwrap_err();
+    let earnings = calendar.earnings(day, day).await.unwrap_err();
+
+    assert!(
+        matches!(holidays, FinanceError::NoProviderAvailable { .. }),
+        "{holidays:?}"
+    );
+    assert!(
+        matches!(earnings, FinanceError::NoProviderAvailable { .. }),
+        "{earnings:?}"
+    );
+}
+
+#[tokio::test]
+async fn health_reports_the_local_calendar_after_it_serves_holidays() {
+    let providers = crate::Providers::builder().build().await.unwrap();
+
+    providers.calendar().holidays().await.unwrap();
+
+    let local = providers
+        .health()
+        .into_iter()
+        .find(|h| h.provider == Provider::LocalMarketCalendar)
+        .expect("local calendar is in the set");
+    assert_eq!(local.recent_successes, 1);
 }

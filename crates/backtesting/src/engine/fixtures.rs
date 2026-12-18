@@ -11,16 +11,16 @@ impl Strategy for EnterLongHold {
         "Enter Long Hold"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == 0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -32,16 +32,16 @@ impl Strategy for EnterShortHold {
         "Enter Short Hold"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == 0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 && !ctx.has_position() {
             Signal::short(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -53,16 +53,16 @@ impl Strategy for EnterLongAt {
         "Enter Long At"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == self.0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == self.0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -74,16 +74,16 @@ impl Strategy for BuyStopAt {
         "Buy Stop At"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == self.0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == self.0 && !ctx.has_position() {
             Signal::buy_stop(ctx.timestamp(), ctx.close(), self.1)
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -99,12 +99,12 @@ impl Strategy for BuyLimitAt {
         "Buy Limit At"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == self.bar && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == self.bar && !ctx.has_position() {
             let signal = Signal::buy_limit(ctx.timestamp(), ctx.close(), self.limit_price);
             match self.expires_in_bars {
                 Some(n) => signal.expires_in_bars(n),
@@ -112,7 +112,7 @@ impl Strategy for BuyLimitAt {
             }
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -179,15 +179,15 @@ impl Strategy for EnterLongBar0 {
     fn name(&self) -> &str {
         "Enter Long Bar 0"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        if ctx.index == 0 && !ctx.has_position() {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close())
         } else {
             Signal::hold()
-        }
+        })
     }
 }
 
@@ -200,17 +200,17 @@ impl Strategy for EnterScaleInExit {
         "EnterScaleInExit"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        match ctx.index {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(match ctx.index {
             0 => Signal::long(ctx.timestamp(), ctx.close()),
-            1 if ctx.has_position() => Signal::scale_in(0.5, ctx.timestamp(), ctx.close()),
+            1 if ctx.has_position() => Signal::scale_in(ctx.timestamp(), ctx.close(), 0.5).unwrap(),
             2 if ctx.has_position() => Signal::exit(ctx.timestamp(), ctx.close()),
             _ => Signal::hold(),
-        }
+        })
     }
 }
 
@@ -223,16 +223,16 @@ impl Strategy for EnterShortScaleIn {
         "EnterShortScaleIn"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        match ctx.index {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(match ctx.index {
             0 => Signal::short(ctx.timestamp(), ctx.close()),
-            1 if ctx.has_position() => Signal::scale_in(0.5, ctx.timestamp(), ctx.close()),
+            1 if ctx.has_position() => Signal::scale_in(ctx.timestamp(), ctx.close(), 0.5).unwrap(),
             _ => Signal::hold(),
-        }
+        })
     }
 }
 
@@ -245,17 +245,19 @@ impl Strategy for EnterScaleOutExit {
         "EnterScaleOutExit"
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-        match ctx.index {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(match ctx.index {
             0 => Signal::long(ctx.timestamp(), ctx.close()),
-            1 if ctx.has_position() => Signal::scale_out(0.5, ctx.timestamp(), ctx.close()),
+            1 if ctx.has_position() => {
+                Signal::scale_out(ctx.timestamp(), ctx.close(), 0.5).unwrap()
+            }
             2 if ctx.has_position() => Signal::exit(ctx.timestamp(), ctx.close()),
             _ => Signal::hold(),
-        }
+        })
     }
 }
 
@@ -268,14 +270,14 @@ impl Strategy for BracketLongStopLossStrategy {
     fn name(&self) -> &str {
         "BracketLongStopLoss"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).stop_loss(self.stop_rate)
         } else {
-            Signal::hold()
+            Ok(Signal::hold())
         }
     }
 }
@@ -289,14 +291,14 @@ impl Strategy for BracketShortStopLossStrategy {
     fn name(&self) -> &str {
         "BracketShortStopLoss"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         if ctx.index == 0 && !ctx.has_position() {
             Signal::short(ctx.timestamp(), ctx.close()).stop_loss(self.stop_rate)
         } else {
-            Signal::hold()
+            Ok(Signal::hold())
         }
     }
 }
@@ -310,14 +312,14 @@ impl Strategy for BracketLongTakeProfitStrategy {
     fn name(&self) -> &str {
         "BracketLongTakeProfit"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).take_profit(self.tp_rate)
         } else {
-            Signal::hold()
+            Ok(Signal::hold())
         }
     }
 }
@@ -331,14 +333,14 @@ impl Strategy for BracketShortTakeProfitStrategy {
     fn name(&self) -> &str {
         "BracketShortTakeProfit"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         if ctx.index == 0 && !ctx.has_position() {
             Signal::short(ctx.timestamp(), ctx.close()).take_profit(self.tp_rate)
         } else {
-            Signal::hold()
+            Ok(Signal::hold())
         }
     }
 }
@@ -352,14 +354,14 @@ impl Strategy for BracketLongTrailingStopStrategy {
     fn name(&self) -> &str {
         "BracketLongTrailingStop"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         if ctx.index == 0 && !ctx.has_position() {
             Signal::long(ctx.timestamp(), ctx.close()).trailing_stop(self.trail_rate)
         } else {
-            Signal::hold()
+            Ok(Signal::hold())
         }
     }
 }
@@ -373,14 +375,14 @@ impl Strategy for BracketShortTrailingStopStrategy {
     fn name(&self) -> &str {
         "BracketShortTrailingStop"
     }
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         if ctx.index == 0 && !ctx.has_position() {
             Signal::short(ctx.timestamp(), ctx.close()).trailing_stop(self.trail_rate)
         } else {
-            Signal::hold()
+            Ok(Signal::hold())
         }
     }
 }

@@ -1,11 +1,13 @@
 //! SuperTrend indicator.
 
-use super::{IndicatorError, Result, atr::atr};
+use super::{IndicatorError, Result, atr::atr, ensure_period, ensure_positive};
 use serde::{Deserialize, Serialize};
 
 /// Result of SuperTrend calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SuperTrendResult {
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SupertrendResult {
     /// SuperTrend line
     pub value: Vec<Option<f64>>,
     /// Trend direction (true = up, false = down)
@@ -22,7 +24,7 @@ pub struct SuperTrendResult {
 /// * `lows` - Low prices
 /// * `closes` - Close prices
 /// * `period` - ATR period
-/// * `multiplier` - ATR multiplier
+/// * `multiplier` - ATR multiplier (finite and greater than 0)
 ///
 /// # Example
 ///
@@ -40,17 +42,12 @@ pub fn supertrend(
     closes: &[f64],
     period: usize,
     multiplier: f64,
-) -> Result<SuperTrendResult> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+) -> Result<SupertrendResult> {
+    ensure_period("period", period)?;
+    ensure_positive("multiplier", multiplier)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     if len < period {
         return Err(IndicatorError::InsufficientData {
@@ -118,7 +115,7 @@ pub fn supertrend(
         }
     }
 
-    Ok(SuperTrendResult {
+    Ok(SupertrendResult {
         value: supertrend,
         is_uptrend,
     })
@@ -133,12 +130,10 @@ pub(crate) fn supertrend_with_atr_dense(
     atr_dense: &[f64],
     atr_period: usize,
     multiplier: f64,
-) -> Result<SuperTrendResult> {
+) -> Result<SupertrendResult> {
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
     let start_idx = atr_period - 1;
     let atr_off = start_idx;
@@ -181,7 +176,7 @@ pub(crate) fn supertrend_with_atr_dense(
         prev_final_lower = final_lower;
         prev_trend = trend;
     }
-    Ok(SuperTrendResult {
+    Ok(SupertrendResult {
         value: supertrend,
         is_uptrend,
     })
@@ -201,5 +196,16 @@ mod tests {
         assert_eq!(result.value.len(), 20);
         assert!(result.value[8].is_none());
         assert!(result.value[9].is_some());
+    }
+
+    #[test]
+    fn rejects_non_positive_multiplier() {
+        let (highs, lows, closes) = (vec![10.0; 20], vec![8.0; 20], vec![9.0; 20]);
+        for value in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(matches!(
+                supertrend(&highs, &lows, &closes, 10, value),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "multiplier"
+            ));
+        }
     }
 }

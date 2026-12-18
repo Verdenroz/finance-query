@@ -1,11 +1,14 @@
 //! Coppock Curve indicator.
 
-use super::{IndicatorError, Result, wma::wma_raw};
+use super::{IndicatorError, Result, ensure_period, wma::wma_raw};
 
 /// Calculate Coppock Curve.
 ///
 /// Combines two Rate-of-Change values with WMA smoothing:
 /// `Coppock = WMA(ROC(long_roc) + ROC(short_roc), wma_period)`
+///
+/// A ROC whose base price is 0 is undefined, as in [`roc`](super::roc), and
+/// every WMA window that includes it is `None`.
 ///
 /// # Arguments
 ///
@@ -28,13 +31,11 @@ pub fn coppock_curve(
     short_roc: usize,
     wma_period: usize,
 ) -> Result<Vec<Option<f64>>> {
-    if long_roc == 0 || short_roc == 0 || wma_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("long_roc", long_roc)?;
+    ensure_period("short_roc", short_roc)?;
+    ensure_period("wma_period", wma_period)?;
     let roc_period = long_roc.max(short_roc);
-    let min_len = roc_period + wma_period - 1;
+    let min_len = roc_period + wma_period;
     if data.len() < min_len {
         return Err(IndicatorError::InsufficientData {
             need: min_len,
@@ -42,20 +43,17 @@ pub fn coppock_curve(
         });
     }
 
-    // Build only the valid ROC sums (starting from index roc_period) — no leading zeros
+    // An undefined sum enters the WMA as 0.0, which adds and leaves exactly, and every
+    // window holding it is blanked below.
+    let mut undefined = Vec::new();
     let valid_roc_sums: Vec<f64> = (roc_period..data.len())
         .map(|i| {
-            let roc_long = if data[i - long_roc] != 0.0 {
-                (data[i] - data[i - long_roc]) / data[i - long_roc] * 100.0
-            } else {
-                0.0
-            };
-            let roc_short = if data[i - short_roc] != 0.0 {
-                (data[i] - data[i - short_roc]) / data[i - short_roc] * 100.0
-            } else {
-                0.0
-            };
-            roc_long + roc_short
+            let (past_long, past_short) = (data[i - long_roc], data[i - short_roc]);
+            if past_long == 0.0 || past_short == 0.0 {
+                undefined.push(i - roc_period);
+                return 0.0;
+            }
+            (data[i] - past_long) / past_long * 100.0 + (data[i] - past_short) / past_short * 100.0
         })
         .collect();
 
@@ -64,11 +62,11 @@ pub fn coppock_curve(
     let mut result = vec![None; data.len()];
     // wma_vals[j] → valid_roc_sums[j + wma_period - 1] → original index j + roc_period + wma_period - 1
     let base = roc_period + wma_period - 1;
-    for (j, &v) in wma_vals.iter().enumerate() {
-        let orig = j + base;
-        if orig < data.len() {
-            result[orig] = Some(v);
-        }
+    for (out, &v) in result[base..].iter_mut().zip(&wma_vals) {
+        *out = Some(v);
+    }
+    for u in undefined {
+        result[base + u.saturating_sub(wma_period - 1)..(base + u + 1).min(data.len())].fill(None);
     }
 
     Ok(result)
@@ -97,6 +95,26 @@ mod tests {
         // Valid from index max(5,3) + 4 - 1 = 8
         assert!(result[7].is_none());
         assert!(result[8].is_some());
+    }
+
+    #[test]
+    fn zero_base_price_leaves_its_windows_undefined() {
+        let prices = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0];
+
+        let result = coppock_curve(&prices, 3, 2, 2).unwrap();
+
+        // ROC sums: bar 4 = 300 + 100, bar 5 = 150 + 66.67; WMA(2) = (400 + 2 * 216.67) / 3.
+        assert_eq!(result[4], None);
+        assert!((result[5].unwrap() - 2500.0 / 9.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn one_bar_short_of_the_first_value_is_insufficient_data() {
+        let prices = vec![10.0; 23];
+        assert!(matches!(
+            coppock_curve(&prices, 14, 11, 10),
+            Err(IndicatorError::InsufficientData { need: 24, got: 23 })
+        ));
     }
 
     #[test]

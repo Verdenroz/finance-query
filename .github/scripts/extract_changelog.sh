@@ -15,11 +15,21 @@ fi
 # Remove 'v' prefix if present
 VERSION=${VERSION#v}
 
-# Extract the section for this version
-# Skip the header line, then print until the next ## [
-# Then unwrap hard-wrapped lines: GitHub renders newlines in release bodies
-# as hard breaks, so 80-column continuation lines come out jagged.
-awk "/## \[$VERSION\]/{found=1; next} found && /## \[/{exit} found" "$CHANGELOG_FILE" | awk '
+# GitHub rejects a release body over 125000 characters.
+MAX_BODY_CHARS=120000
+
+section() {
+    awk "/## \[$VERSION\]/{found=1; next} found && /## \[/{exit} found" "$CHANGELOG_FILE"
+}
+
+without_api_surface() {
+    awk '/^### .*API surface/{skip=1; next} skip && /^### /{skip=0} !skip'
+}
+
+# GitHub renders newlines in release bodies as hard breaks, so 80-column
+# continuation lines come out jagged unless unwrapped.
+unwrap() {
+    awk '
   function trim(s) { sub(/^[[:space:]]+/, "", s); return s }
   /^```/ { if (buf != "") { print buf; buf = "" }; print; fence = !fence; next }
   fence { print; next }
@@ -28,5 +38,15 @@ awk "/## \[$VERSION\]/{found=1; next} found && /## \[/{exit} found" "$CHANGELOG_
   { t = trim($0); buf = (buf == "" ? t : buf " " t) }
   END { if (buf != "") print buf }
 '
+}
+
+BODY=$(section | unwrap)
+if [ "${#BODY}" -gt "$MAX_BODY_CHARS" ]; then
+    BODY=$(section | without_api_surface | unwrap)
+    BODY="$BODY
+
+The API surface diff is in [CHANGELOG.md](https://github.com/Verdenroz/finance-query/blob/v$VERSION/CHANGELOG.md)."
+fi
+printf '%s\n' "$BODY"
 
 exit 0

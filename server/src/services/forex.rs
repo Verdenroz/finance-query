@@ -42,7 +42,7 @@ pub async fn get_news(cache: &Cache, providers: &Arc<Providers>, limit: u32) -> 
             cache::is_market_open(),
             || async move {
                 // The pair is unused: this call routes on Capability::FOREX alone.
-                let news = providers.forex("", "").news(limit).await?;
+                let news = providers.market().forex_news(limit).await?;
                 serde_json::to_value(&news).map_err(|e| Box::new(e) as ServiceError)
             },
         )

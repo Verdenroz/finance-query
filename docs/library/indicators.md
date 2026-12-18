@@ -1,11 +1,11 @@
 # Indicators
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — indicators](https://docs.rs/finance-query/latest/finance_query/indicators/index.html)
+    [docs.rs/finance-query: indicators](https://docs.rs/finance-query/latest/finance_query/indicators/index.html)
 
-Access 42 technical indicators and 20 candlestick patterns calculated from historical price data.
+Calculate technical indicators and 20 candlestick patterns from historical price data. The `Indicator` enum has 44 variants, and the summary reports 56 values, some of them composites such as MACD or Bollinger Bands.
 
-## Enable Feature
+## Enable feature
 
 Add the `indicators` feature to your `Cargo.toml`:
 
@@ -21,7 +21,7 @@ Or enable it alongside other features:
 finance-query = { version = "3", features = ["dataframe", "indicators"] }
 ```
 
-## Getting Started
+## Getting started
 
 Fetch indicators for a symbol:
 
@@ -40,17 +40,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Three Ways to Calculate Indicators
+## Four ways to calculate indicators
 
-Finance Query provides three approaches for calculating indicators, each suited for different use cases:
+Each approach suits a different use case:
 
-!!! tip "Decision Matrix"
+!!! tip "Decision matrix"
 
-    | Approach | Use Case | Custom Periods | Data Source | Caching |
+    | Approach | Use case | Custom periods | Data source | Caching |
     |----------|----------|----------------|-------------|---------|
-    | **Summary API** | Multiple indicators, dashboards | ✗ Fixed only | Automatic | ✓ Yes |
-    | **Chart Methods** | Few indicators, custom periods | ✓ Yes | Chart data | ✗ No |
-    | **Direct Functions** | Advanced, backtesting, custom data | ✓ Yes | Any Vec<f64> | ✗ No |
+    | Summary API | Multiple indicators, dashboards | No, fixed only | Automatic | Yes |
+    | Chart methods | Few indicators, custom periods | Yes | Chart data | No |
+    | `Ticker::indicator` | One indicator of any kind, custom parameters | Yes | Automatic | No |
+    | Direct functions | Advanced, backtesting, custom data | Yes | Any Vec<f64> | No |
 
 
 ### 1. Summary API
@@ -73,7 +74,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### 2. Chart Extension Methods
+### 2. Chart extension methods
 
 Call indicators directly on chart data with custom periods. Best when you need specific periods or a few indicators.
 
@@ -86,7 +87,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
     // Calculate indicators with custom periods
-    let sma_15 = chart.sma(15);           // Custom period: 15
+    let sma_15 = chart.sma(15)?;           // Custom period: 15
     let rsi_21 = chart.rsi(21)?;          // Custom period: 21
     let macd = chart.macd(12, 26, 9)?;    // Custom MACD parameters
 
@@ -101,11 +102,66 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### 3. Direct Indicator Functions
+`Chart` has a method for `sma`, `ema`, `rsi`, `macd`, `bollinger_bands` and `atr`, plus `patterns`, the pivot, Heikin-Ashi, ZigZag and Fibonacci helpers, and `custom` for your own `CustomIndicator`. Every indicator returns `IndicatorError::InsufficientData` when the series is too short for its first value, and `sma` and `ema` return an error for a zero period. Any other indicator goes through `Ticker::indicator`.
 
-Call raw indicator functions on price arrays. Best for custom data sources, backtesting, or advanced use cases. Because they run on plain `Vec<f64>` data, this example runs as a real test — no network needed:
+`Chart::custom` runs a `CustomIndicator` over the chart's candles. A single series comes back as `output.primary()`, and a multi-output indicator built with `IndicatorOutput::multi` exposes each series through `output.output("name")`:
 
-```rust capture-output feature=indicators covers=finance_query::MacdResult
+```rust no_run feature=indicators
+use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
+use finance_query::{Interval, Ticker, TimeRange};
+
+struct HighLowRange;
+
+impl CustomIndicator for HighLowRange {
+    fn key(&self) -> String {
+        "high_low_range".to_string()
+    }
+
+    fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+        let range = input.candles().iter().map(|c| Some(c.high - c.low)).collect::<Vec<_>>();
+        Ok(range.into())
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let ticker = Ticker::new("AAPL").await?;
+    let chart = ticker.chart(Interval::OneDay, TimeRange::ThreeMonths).await?;
+    let output = chart.custom(&HighLowRange)?;
+    println!("{:?}", output.primary().and_then(|series| series.last()));
+    Ok(())
+}
+```
+
+### 3. A single indicator with `Ticker::indicator`
+
+`Ticker::indicator` computes one `Indicator` over a chart it fetches itself and returns an `IndicatorResult`. Build the `Indicator` with its constructor, such as `Indicator::sma(20)` or `Indicator::macd(12, 26, 9)`:
+
+```rust no_run feature=indicators
+use finance_query::indicators::{Indicator, IndicatorResult};
+use finance_query::{Interval, Ticker, TimeRange};
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let ticker = Ticker::new("AAPL").await?;
+    let result = ticker
+        .indicator(Indicator::macd(12, 26, 9), Interval::OneDay, TimeRange::ThreeMonths)
+        .await?;
+
+    if let IndicatorResult::Macd(macd) = result {
+        println!("{:?}", macd.histogram.last());
+    }
+    Ok(())
+}
+```
+
+The result is not cached; the underlying chart is.
+
+### 4. Direct indicator functions
+
+Call raw indicator functions on price arrays. Best for custom data sources, backtesting, or advanced use cases. Because they run on plain `Vec<f64>` data, this example needs no network and runs as a real test:
+
+```rust capture-output feature=indicators covers=finance_query::indicators::MacdResult
 use finance_query::indicators::{macd, rsi, sma};
 
 // Any price series works; with live data use the Chart convenience
@@ -115,7 +171,7 @@ let closes: Vec<f64> = (0..300)
     .collect();
 
 // Calculate indicators directly
-let sma_25 = sma(&closes, 25); // Returns Vec<Option<f64>>
+let sma_25 = sma(&closes, 25).unwrap(); // Returns Result<Vec<Option<f64>>>
 let rsi_10 = rsi(&closes, 10).unwrap(); // Returns Result<Vec<Option<f64>>>
 let macd_result = macd(&closes, 12, 26, 9).unwrap(); // Returns Result<MacdResult>
 
@@ -128,7 +184,7 @@ if let Some(&last_rsi) = rsi_10.last().and_then(|v| v.as_ref()) {
 }
 
 // MACD returns a struct with three series
-if let Some(&last_macd) = macd_result.macd_line.last().and_then(|v| v.as_ref()) {
+if let Some(&last_macd) = macd_result.line.last().and_then(|v| v.as_ref()) {
     println!("MACD Line: {:.4}", last_macd);
 }
 ```
@@ -138,21 +194,21 @@ RSI(10): 41.41
 MACD Line: -2.1479
 ```
 
-### Working with Compound Indicators
+### Working with compound indicators
 
-Some indicators return multiple series in a result struct. Here's how to use them with direct functions (this example also runs as a real test):
+Some indicators return multiple series in a result struct. This example uses them with direct functions and also runs as a real test:
 
-```rust capture-output feature=indicators covers=finance_query::BollingerBands
+```rust capture-output feature=indicators covers=finance_query::indicators::BollingerBandsResult
 use finance_query::indicators::{bollinger_bands, macd, stochastic};
 
-// Synthetic OHLC series — with live data: chart.close_prices() etc.
+// Synthetic OHLC series; with live data: chart.close_prices() etc.
 let closes: Vec<f64> = (0..300)
     .map(|i| 100.0 + (i as f64 / 4.0).sin() * 8.0)
     .collect();
 let highs: Vec<f64> = closes.iter().map(|c| c + 1.0).collect();
 let lows: Vec<f64> = closes.iter().map(|c| c - 1.0).collect();
 
-// Bollinger Bands - returns BollingerBands struct
+// Bollinger Bands - returns BollingerBandsResult struct
 let bb = bollinger_bands(&closes, 20, 2.0).unwrap();
 assert_eq!(bb.upper.len(), closes.len());
 if let (Some(upper), Some(middle), Some(lower)) = (
@@ -179,8 +235,8 @@ if let (Some(k), Some(d)) = (
 // MACD - returns MacdResult struct
 let macd_data = macd(&closes, 12, 26, 9).unwrap();
 if let (Some(line), Some(signal), Some(hist)) = (
-    macd_data.macd_line.last().copied().flatten(),
-    macd_data.signal_line.last().copied().flatten(),
+    macd_data.line.last().copied().flatten(),
+    macd_data.signal.last().copied().flatten(),
     macd_data.histogram.last().copied().flatten(),
 ) {
     println!(
@@ -196,109 +252,130 @@ Stochastic: %K=26.80, %D=17.53
 MACD: Line=-2.1479, Signal=-1.4324, Histogram=-0.7155
 ```
 
-### Available Result Structs
+### Available result structs
 
 Direct indicator functions return these result types:
 
-<!-- soothfast:bind finance_query::MacdResult -->
-<!-- soothfast:bind finance_query::BollingerBands -->
+<!-- soothfast:bind finance_query::indicators::MacdResult -->
+<!-- soothfast:bind finance_query::indicators::BollingerBandsResult -->
 
-- **Simple indicators** (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
-- **MACD**: `MacdResult { macd_line, signal_line, histogram }`
-- **Bollinger Bands**: `BollingerBands { upper, middle, lower }`
-- **Stochastic**: `StochasticResult { k, d }`
-- **Aroon**: `AroonResult { aroon_up, aroon_down }`
-- **SuperTrend**: `SuperTrendResult { value, is_uptrend }`
-- **Ichimoku**: `IchimokuResult { conversion_line, base_line, leading_span_a, leading_span_b, lagging_span }`
-- **Keltner Channels**: `KeltnerChannelsResult { upper, middle, lower }`
-- **Donchian Channels**: `DonchianChannelsResult { upper, middle, lower }`
-- **Bull/Bear Power**: `BullBearPowerResult { bull_power, bear_power }`
-- **Elder Ray**: `ElderRayResult { bull_power, bear_power }`
+- Simple indicators (SMA, EMA, RSI, ATR): `Vec<Option<f64>>`
+- MACD: `MacdResult { line, signal, histogram }`
+- Bollinger Bands: `BollingerBandsResult { upper, middle, lower }`
+- Stochastic: `StochasticResult { k, d }`
+- Aroon: `AroonResult { up, down }`
+- SuperTrend: `SupertrendResult { value, is_uptrend }`
+- Ichimoku: `IchimokuResult { conversion_line, base_line, leading_span_a, leading_span_b, lagging_span }`
+- Keltner Channels: `KeltnerChannelsResult { upper, middle, lower }`
+- Donchian Channels: `DonchianChannelsResult { upper, middle, lower }`
+- Elder Ray: `ElderRayResult { bull_power, bear_power }`
 
 <!-- /soothfast:bind -->
 <!-- /soothfast:bind -->
 
-## Available Indicators
+## Available indicators
 
-All indicators return `Option<T>` — `None` when there is insufficient data to calculate.
+The summary reports each indicator as an `Option`, which is `None` when there is insufficient data to calculate. The direct functions, the chart methods and `Ticker::indicator` return a full series instead, with `None` in every slot before the indicator is defined.
 
-### Moving Averages
+### Moving averages
 
 Simple, exponential, and specialized moving averages for trend identification.
 
-**Simple Moving Averages (SMA):**
+Simple Moving Averages (SMA):
 `sma_10`, `sma_20`, `sma_50`, `sma_100`, `sma_200`
 
-**Exponential Moving Averages (EMA):**
+Exponential Moving Averages (EMA):
 `ema_10`, `ema_20`, `ema_50`, `ema_100`, `ema_200`
 
-**Weighted Moving Averages (WMA):**
+Weighted Moving Averages (WMA):
 `wma_10`, `wma_20`, `wma_50`, `wma_100`, `wma_200`
 
-**Advanced Moving Averages:**
+Other moving averages:
 
-- `dema_20` - Double Exponential Moving Average
-- `tema_20` - Triple Exponential Moving Average
-- `hma_20` - Hull Moving Average
-- `vwma_20` - Volume Weighted Moving Average
-- `alma_9` - Arnaud Legoux Moving Average
-- `mcginley_dynamic_20` - McGinley Dynamic
+- `dema_20`: Double Exponential Moving Average
+- `tema_20`: Triple Exponential Moving Average
+- `hma_20`: Hull Moving Average
+- `vwma_20`: Volume Weighted Moving Average
+- `alma_9`: Arnaud Legoux Moving Average
+- `mcginley_dynamic_20`: McGinley Dynamic
 
-### Momentum Oscillators
+### Momentum oscillators
 
 Measure rate of change and momentum for entry/exit signals.
 
-- `rsi_14` - Relative Strength Index
-- `stochastic` - Stochastic Oscillator (K and D lines)
-- `stochastic_rsi` - Stochastic RSI
-- `cci_20` - Commodity Channel Index
-- `williams_r_14` - Williams %R
-- `roc_12` - Rate of Change
-- `momentum_10` - Momentum
-- `cmo_14` - Chande Momentum Oscillator
-- `awesome_oscillator` - Bill Williams Awesome Oscillator
-- `coppock_curve` - Coppock Curve
+- `rsi_14`: Relative Strength Index
+- `stochastic`: Stochastic Oscillator (K and D lines)
+- `stochastic_rsi`: Stochastic RSI
+- `cci_20`: Commodity Channel Index
+- `williams_r_14`: Williams %R
+- `roc_12`: Rate of Change
+- `momentum_10`: Momentum
+- `cmo_14`: Chande Momentum Oscillator
+- `awesome_oscillator`: Bill Williams Awesome Oscillator
+- `coppock_curve`: Coppock Curve
 
 <!-- soothfast:claim finance_query::ind_momentum.perfcnt.instructions < 1700000 -->
-- **Measured cost:** the momentum-family regression bench (`benches/soothfast.rs`, group `indicators`) computes 11 momentum indicators over 1,000 candles in under **1.7 million CPU instructions** — a checked claim, re-verified against real measurements in CI.
+The momentum-family regression bench (`benches/soothfast.rs`, group `indicators`) computes 11 momentum indicators over 1,000 candles in under 1.7 million CPU instructions. CI checks this claim against measurements.
 
-### Trend Indicators
+### Trend indicators
 
 Identify trend direction and strength.
 
-- `macd` - MACD (line, signal, histogram)
-- `adx_14` - Average Directional Index
-- `aroon` - Aroon Up/Down
-- `supertrend` - Supertrend (value, trend direction)
-- `ichimoku` - Ichimoku Cloud (multiple components)
-- `parabolic_sar` - Parabolic SAR
-- `bull_bear_power` - Bull and Bear Power
-- `elder_ray_index` - Elder Ray Index (bull power, bear power)
+- `macd`: MACD (line, signal, histogram)
+- `adx_14`: Average Directional Index
+- `aroon`: Aroon Up/Down
+- `supertrend`: Supertrend (value, trend direction)
+- `ichimoku`: Ichimoku Cloud (multiple components)
+- `parabolic_sar`: Parabolic SAR
+- `elder_ray`: Elder Ray Index (bull power, bear power)
 
-### Volatility Indicators
+### Volatility indicators
 
 Measure price volatility and support/resistance levels.
 
-- `bollinger_bands` - Bollinger Bands (upper, middle, lower)
-- `keltner_channels` - Keltner Channels (upper, middle, lower)
-- `donchian_channels` - Donchian Channels (upper, lower)
-- `atr_14` - Average True Range
-- `true_range` - True Range (raw)
-- `choppiness_index_14` - Choppiness Index
+- `bollinger_bands`: Bollinger Bands (upper, middle, lower)
+- `keltner_channels`: Keltner Channels (upper, middle, lower)
+- `donchian_channels`: Donchian Channels (upper, middle, lower)
+- `atr_14`: Average True Range
+- `true_range`: True Range (raw)
+- `choppiness_index_14`: Choppiness Index
 
-### Volume Indicators
+### Volume indicators
 
 Analyze volume patterns and accumulation/distribution.
 
-- `obv` - On-Balance Volume
-- `mfi_14` - Money Flow Index
-- `cmf_20` - Chaikin Money Flow
-- `chaikin_oscillator` - Chaikin Oscillator
-- `accumulation_distribution` - Accumulation/Distribution Line
-- `vwap` - Volume Weighted Average Price
-- `balance_of_power` - Balance of Power
+- `obv`: On-Balance Volume
+- `mfi_14`: Money Flow Index
+- `cmf_20`: Chaikin Money Flow
+- `chaikin_oscillator`: Chaikin Oscillator
+- `accumulation_distribution`: Accumulation/Distribution Line
+- `vwap`: Volume Weighted Average Price
+- `balance_of_power`: Balance of Power
 
-## Candlestick Patterns
+### Price structure
+
+Support levels, swing points and transformed candles.
+
+- `pivot_points`: Classic pivot, resistance and support levels
+- `fibonacci_pivot_points`: Pivot points on Fibonacci ratios
+- `heikin_ashi`: The latest Heikin-Ashi candle
+- `zigzag_last_pivot`: The latest ZigZag point (5% reversal), the unconfirmed extreme of the swing in progress
+- `fibonacci_retracement_50`: Fibonacci retracement levels over a 50-bar window
+
+### Conventions
+
+- `Indicator::warmup_bars` is the index of the first bar where every output of the indicator is defined, plus one. MACD needs `slow + signal` bars although its signal line starts at index `slow + signal - 2`.
+- `sma` and `vwma` return `None` for a window that holds a NaN or infinite input, and compute later windows normally.
+- RSI and MFI read 100 for a window with no losses or no negative money flow, a flat window included. Stochastic %K reads 50 and Williams %R reads -50 when the window's highest high equals its lowest low.
+- ATR seeds with the mean true range of the first `period` bars, taking high minus low for the first bar, so its first value is at index `period - 1`. TA-Lib starts one bar later.
+- CMO sums gains and losses over the window without smoothing, as Chande defined it. TA-Lib applies Wilder smoothing.
+- Aroon looks back over the current bar and the `period` bars before it, so each line ranges from 0 to 100.
+- Parabolic SAR follows Wilder's rules as TA-Lib implements them. The trend starts long when the second close is above the first, the SAR never enters the two prior bars' range, and the trend reverses when a bar's low (long) or high (short) reaches the SAR.
+- VWAP accumulates from the first bar of the series with no session reset. Pass one session's bars for a session VWAP.
+- ZigZag's threshold is a fraction: 0.05 means 5%. Every point but the last is confirmed by a reversal of at least that size. The last point is the extreme of the swing still in progress and moves while that swing extends.
+- Ichimoku stores a leading span value computed at bar `i` at index `i + displacement`; TradingView plots it one bar earlier. The lagging span at index `j` holds `close[j + lagging]`, so its last `lagging` slots are `None` and the summary's `lagging_span` is the latest close.
+
+## Candlestick patterns
 
 Detect 20 classic candlestick patterns across an entire chart in one call. On a fetched chart use the extension method `chart.patterns()`; the underlying `patterns()` function works on any candle slice, so this example runs as a real test on synthetic data:
 
@@ -306,7 +383,7 @@ Detect 20 classic candlestick patterns across an entire chart in one call. On a 
 use finance_query::indicators::patterns;
 use finance_query::{Candle, init};
 
-// Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
+// Deterministic synthetic candles. `Candle` is #[non_exhaustive] outside
 // the crate, so build it with `init!`. With live data: chart.candles.
 fn synthetic_candles(n: usize) -> Vec<Candle> {
     let mut prev = 100.0_f64;
@@ -363,9 +440,9 @@ timestamp=1704579200: TweezerBottom (Bullish)
 
 <!-- soothfast:claim finance_query::ind_patterns.perfcnt.instructions < 1800000 -->
 <!-- soothfast:claim finance_query::ind_patterns.alloc.allocs <= 1 -->
-The scan makes exactly one allocation — the output vector — regardless of how many patterns fire.
+The scan makes exactly one allocation, the output vector, regardless of how many patterns fire.
 
-**Pattern catalogue:**
+Pattern catalogue:
 
 <!-- soothfast:bind finance_query::CandlePattern -->
 
@@ -394,12 +471,14 @@ The scan makes exactly one allocation — the output vector — regardless of ho
 
 <!-- /soothfast:bind -->
 
-**Key design notes:**
+Design notes:
 
-- **Priority chain:** three-bar wins over two-bar wins over one-bar. Each candle slot holds at most one pattern.
-- **Trend-aware:** `Hammer` / `HangingMan` and `InvertedHammer` / `ShootingStar` are the same physical shape — context (prior 3-bar trend) determines which label is assigned.
-- **Harami Cross:** A Doji inside a large body is classified as `BullishHarami` / `BearishHarami` — this is the stronger variant per Nison's definition; no separate variant needed.
-- **Alignment:** output is always `Vec<Option<CandlePattern>>` of the same length as the input candle slice.
+- A three-bar pattern wins over a two-bar pattern, which wins over a one-bar pattern. Each candle slot holds at most one pattern.
+- `Hammer` / `HangingMan` and `InvertedHammer` / `ShootingStar` are the same physical shape. The prior 3-bar trend determines which label is assigned.
+- A Harami Cross, a Doji inside a large body, is classified as `BullishHarami` / `BearishHarami`. It is the stronger variant by Nison's definition, so it has no separate variant.
+- A `Doji` has a body of at most 5% of its range, or no range at all. Wick placement is not checked.
+- `PiercingLine` opens below the prior close and closes above the prior body's midpoint but below the prior open. `DarkCloudCover` mirrors it. The classic definitions open beyond the prior low or high instead of the prior close.
+- The output is always a `Vec<Option<CandlePattern>>` of the same length as the input candle slice.
 
 ### Using PatternSentiment
 
@@ -432,7 +511,7 @@ let bearish = signals
     })
     .count();
 
-// Doji is Neutral — counted in neither bucket
+// Doji is Neutral: counted in neither bucket
 assert_eq!((bullish, bearish), (1, 1));
 println!("Bull/Bear ratio: {}/{}", bullish, bearish);
 ```
@@ -441,7 +520,7 @@ println!("Bull/Bear ratio: {}/{}", bullish, bearish);
 Bull/Bear ratio: 1/1
 ```
 
-### Combining Patterns with Indicators
+### Combining patterns with indicators
 
 ```rust no_run feature=indicators
 use finance_query::indicators::PatternSentiment;
@@ -474,9 +553,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Working with Indicator Results
+## Working with indicator results
 
-Different indicators return different types. Simple indicators return `Option<f64>`, while compound indicators return special struct types:
+Simple indicators return `Option<f64>`, and compound indicators return struct types:
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -503,7 +582,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // MACD (compound - MacdData struct)
     if let Some(macd) = indicators.macd {
-        if let Some(line) = macd.macd {
+        if let Some(line) = macd.line {
             println!("MACD Line: {:.4}", line);
         }
         if let Some(signal) = macd.signal {
@@ -539,10 +618,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Aroon (AroonData struct)
     if let Some(aroon) = indicators.aroon {
-        if let Some(up) = aroon.aroon_up {
+        if let Some(up) = aroon.up {
             println!("Aroon Up: {:.2}", up);
         }
-        if let Some(down) = aroon.aroon_down {
+        if let Some(down) = aroon.down {
             println!("Aroon Down: {:.2}", down);
         }
     }
@@ -581,7 +660,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Caching Behavior
+## Caching behavior
 
 Indicators are cached by (interval, range) combination:
 
@@ -604,9 +683,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Common Patterns
+## Common patterns
 
-### Trend Confirmation with Multiple MAs
+### Trend confirmation with multiple MAs
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -627,7 +706,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### RSI Extremes
+### RSI extremes
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -648,7 +727,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### MACD Crossover
+### MACD crossover
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
@@ -659,7 +738,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
     if let Some(macd) = indicators.macd
-        && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+        && let (Some(line), Some(signal)) = (macd.line, macd.signal)
     {
         if line > signal {
             println!("Bullish MACD crossover");
@@ -671,20 +750,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "Optimize Performance and Data Usage"
-    - **Store indicator results** - Indicators are calculated fresh each time, so store the result if accessing multiple values
-    - **Underlying chart data is cached** - Same `(interval, range)` avoids network requests but still recalculates indicators
-    - **Fetch appropriate ranges** - Use the minimum time range needed for your indicators to calculate
-    - **Check for None** - Always pattern match on `Option<T>` before using indicator values
-    - **Ensure sufficient data** - Indicators require minimum data points to calculate:
+!!! tip "Optimize performance and data usage"
+    - Indicators are cached per `(interval, range)`, so a repeated call within the cache TTL neither refetches nor recalculates
+    - Store the result in a variable when reading several values, since each call clones the summary
+    - Fetch the minimum time range your indicators need to calculate
+    - Pattern match on `Option<T>` before using indicator values
+    - Indicators need a minimum number of data points to calculate:
         - Most 14-period indicators need 14+ candles
-        - MACD needs ~26+ candles (slow EMA period)
-        - Ichimoku needs ~26+ candles
+        - MACD needs 35 candles (26 for the slow EMA, then 9 for the signal)
+        - Ichimoku needs 52 candles (the Senkou Span B period)
         - Short-period indicators (SMA/EMA 10) need at least 10 candles
         - Candlestick patterns need 3+ candles for three-bar patterns
-        - If insufficient data, the indicator returns `None`
+        - With insufficient data, the indicator returns `None`
 
     ```rust no_run feature=indicators
     use finance_query::{Interval, Ticker, TimeRange};
@@ -700,23 +779,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         {
             // Oversold - check other indicators from same result
             if let Some(macd) = &indicators.macd
-                && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+                && let (Some(line), Some(signal)) = (macd.line, macd.signal)
                 && line > signal
             {
                 println!("Potential buy: RSI oversold + MACD bullish");
             }
         }
 
-        // Less efficient: Multiple calls recalculate all indicators
+        // Repeated calls hit the cache, but each one clones the whole summary
         let rsi_result = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
         if let Some(rsi) = rsi_result.rsi_14 { /* ... */ }
         let macd_result = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
-        // Still wastes CPU recalculating all indicators
         Ok(())
     }
     ```
 
-## Next Steps
+## Next steps
 
 - [Backtesting](backtesting.md) - Use indicators in custom trading strategies
 - [Ticker API](ticker.md) - Complete reference for fetching indicators and other data

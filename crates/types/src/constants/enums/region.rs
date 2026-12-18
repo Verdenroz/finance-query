@@ -107,6 +107,44 @@ pub enum Region {
 }
 
 impl Region {
+    /// Every variant, in declaration order.
+    pub fn all() -> &'static [Region] {
+        &[
+            Region::Argentina,
+            Region::Australia,
+            Region::Brazil,
+            Region::Canada,
+            Region::China,
+            Region::Denmark,
+            Region::Finland,
+            Region::France,
+            Region::Germany,
+            Region::Greece,
+            Region::HongKong,
+            Region::India,
+            Region::Israel,
+            Region::Italy,
+            Region::Japan,
+            Region::Korea,
+            Region::Malaysia,
+            Region::Mexico,
+            Region::NewZealand,
+            Region::Norway,
+            Region::Portugal,
+            Region::Qatar,
+            Region::Russia,
+            Region::Singapore,
+            Region::Spain,
+            Region::Sweden,
+            Region::Taiwan,
+            Region::Thailand,
+            Region::Turkey,
+            Region::UnitedKingdom,
+            Region::UnitedStates,
+            Region::Vietnam,
+        ]
+    }
+
     /// Get the language code for this region
     ///
     /// # Example
@@ -213,13 +251,13 @@ impl Region {
     ///
     /// DST transitions are not modelled. For exchanges in regions with DST
     /// (e.g. NYSE, LSE) the boundary shift is at most ±1 hour and affects only
-    /// the transition candles. This is a deliberate simplification — exact DST
+    /// the transition candles. This is a deliberate simplification. Exact DST
     /// handling would require a timezone database dependency.
     pub const fn utc_offset_secs(&self) -> i64 {
         match self {
             // UTC-5 (NYSE/TSX winter)
             Region::UnitedStates | Region::Canada => -18_000,
-            // UTC-6 (BMV — Mexico abolished DST for most of the country in 2022)
+            // UTC-6 (BMV: Mexico abolished DST for most of the country in 2022)
             Region::Mexico => -21_600,
             // UTC-3 (BYMA / B3 winter)
             Region::Argentina | Region::Brazil => -10_800,
@@ -234,11 +272,11 @@ impl Region {
             | Region::Sweden
             | Region::Denmark
             | Region::Finland => 3_600,
-            // UTC+2 (Athens, Tel Aviv, Moscow — note Russia stays UTC+3 year-round)
+            // UTC+2 (Athens, Tel Aviv, Moscow, but Russia stays UTC+3 year-round)
             Region::Greece | Region::Israel => 7_200,
-            // UTC+3 (MOEX — no DST since 2014; Qatar/AST has no DST)
+            // UTC+3 (MOEX: no DST since 2014; Qatar/AST has no DST)
             Region::Turkey | Region::Russia | Region::Qatar => 10_800,
-            // UTC+5:30 (BSE/NSE — India has no DST)
+            // UTC+5:30 (BSE/NSE: India has no DST)
             Region::India => 19_800,
             // UTC+7 (SET Bangkok, HSX Hanoi)
             Region::Thailand | Region::Vietnam => 25_200,
@@ -248,18 +286,18 @@ impl Region {
             | Region::Singapore
             | Region::Malaysia
             | Region::Taiwan => 28_800,
-            // UTC+9 (TSE, KRX — neither observes DST)
+            // UTC+9 (TSE, KRX: neither observes DST)
             Region::Japan | Region::Korea => 32_400,
-            // UTC+10 (ASX — AEST winter)
+            // UTC+10 (ASX: AEST winter)
             Region::Australia => 36_000,
-            // UTC+12 (NZX — NZST winter)
+            // UTC+12 (NZX: NZST winter)
             Region::NewZealand => 43_200,
         }
     }
 }
 
 impl std::str::FromStr for Region {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_uppercase().as_str() {
@@ -295,7 +333,7 @@ impl std::str::FromStr for Region {
             "GB" | "UK" => Ok(Region::UnitedKingdom),
             "US" => Ok(Region::UnitedStates),
             "VN" => Ok(Region::Vietnam),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("Region", s)),
         }
     }
 }

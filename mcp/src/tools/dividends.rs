@@ -9,21 +9,16 @@ use crate::tools::gql::{
     gql_string_list_literal, parse_fields, unwrap_field, unwrap_ticker_field,
     wrap_nested_connection,
 };
+use crate::tools::helpers::split_symbols;
 
-/// Split a comma-separated symbols param into a trimmed, non-empty list.
-fn split_symbols(symbols: &str) -> Vec<String> {
-    symbols
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect()
-}
+/// Both paths default to every dividend on record.
+const DEFAULT_RANGE: TimeRange = TimeRange::Max;
 
 /// Accepts one or more comma-separated symbols: a single symbol returns the
 /// flat shape with dividend `analytics` (CAGR, average payment, etc.) and
 /// paginated dividend history; multiple symbols return the batch
 /// `{dividends, errors}` shape (dividend entries only, no per-symbol analytics
-/// — the underlying batch query doesn't compute it).
+/// since the underlying batch query doesn't compute it).
 pub async fn get_dividends(
     schema: &FinanceSchema,
     symbols: String,
@@ -32,7 +27,7 @@ pub async fn get_dividends(
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let syms = split_symbols(&symbols);
+    let syms = split_symbols(&symbols)?;
     if syms.len() == 1 {
         get_one_dividends(
             schema,
@@ -88,7 +83,7 @@ async fn get_one_dividends(
         limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE),
         cursor.as_deref(),
     );
-    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(TimeRange::Max));
+    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(DEFAULT_RANGE))?;
 
     let query = format!(
         "query GetDivs($symbol: String!) {{ ticker(symbol: $symbol) {{ dividends(range: {gql_range}) {selection} }} }}"
@@ -116,30 +111,37 @@ fn build_batch_dividends_selection(want_dividends: bool) -> String {
     selection
 }
 
-async fn get_many_dividends(
-    schema: &FinanceSchema,
-    syms: Vec<String>,
+fn batch_dividends_query(
+    syms: &[String],
     range: Option<TimeRange>,
     fields: Option<String>,
-) -> Result<CallToolResult, McpError> {
-    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(TimeRange::OneYear));
+) -> Result<String, McpError> {
+    let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(DEFAULT_RANGE))?;
 
     let field_list = parse_fields(fields);
     // "dividends" here is Vec<GqlDividend> (no per-symbol analytics, unlike
-    // single-symbol GqlDividends) — needs its own nested sub-selection.
+    // single-symbol GqlDividends), so it needs its own nested sub-selection.
     let want_dividends = field_list
         .as_ref()
         .map(|fs| fs.iter().any(|f| f == "dividends"))
         .unwrap_or(true);
     let selection = build_batch_dividends_selection(want_dividends);
 
-    let syms_literal = gql_string_list_literal(&syms);
+    let syms_literal = gql_string_list_literal(syms);
 
-    let query = format!(
+    Ok(format!(
         "query {{ dividendsBatch(symbols: [{}], range: {gql_range}) {{ dividends {} errors {{ symbol message }} }} }}",
         syms_literal, selection
-    );
+    ))
+}
 
+async fn get_many_dividends(
+    schema: &FinanceSchema,
+    syms: Vec<String>,
+    range: Option<TimeRange>,
+    fields: Option<String>,
+) -> Result<CallToolResult, McpError> {
+    let query = batch_dividends_query(&syms, range, fields)?;
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
     let data = unwrap_field(json, "dividendsBatch");
     let text = serde_json::to_string(&data).map_err(ser_err)?;
@@ -157,23 +159,9 @@ mod tests {
     }
 
     #[test]
-    fn split_symbols_trims_and_filters_empty_entries() {
-        assert_eq!(split_symbols("AAPL"), vec!["AAPL".to_string()]);
-        assert_eq!(
-            split_symbols("AAPL, MSFT ,GOOG"),
-            vec!["AAPL".to_string(), "MSFT".to_string(), "GOOG".to_string()]
-        );
-        assert_eq!(
-            split_symbols("AAPL,,MSFT,"),
-            vec!["AAPL".to_string(), "MSFT".to_string()]
-        );
-    }
-
-    #[test]
-    fn split_symbols_returns_empty_vec_for_blank_input() {
-        assert_eq!(split_symbols(""), Vec::<String>::new());
-        assert_eq!(split_symbols("   "), Vec::<String>::new());
-        assert_eq!(split_symbols(","), Vec::<String>::new());
+    fn batch_dividends_default_to_the_full_history() {
+        let query = batch_dividends_query(&fields(&["AAPL", "KO"]), None, None).unwrap();
+        assert!(query.contains("range: MAX"), "{query}");
     }
 
     #[test]

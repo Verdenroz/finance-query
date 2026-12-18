@@ -6,10 +6,11 @@
 //! produce no rows here rather than being specially detected, the same
 //! boundary the House adapter draws around non-text-layer PDFs.
 
-use crate::init;
 use chromiumoxide::element::Element;
+use chrono::NaiveDate;
+use finance_query_base::init;
 
-use crate::models::filings::CongressionalTrade;
+use finance_query_base::models::filings::{Chamber, CongressionalTrade};
 
 use super::super::client::{SENATE_BASE, SenateTradesClient, wait_for_elements};
 use super::super::models::SenateFilingEntry;
@@ -20,7 +21,7 @@ struct ParsedTransaction {
     symbol: Option<String>,
     asset_description: Option<String>,
     trade_type: Option<String>,
-    transaction_date: Option<String>,
+    transaction_date: Option<NaiveDate>,
     amount: Option<String>,
 }
 
@@ -85,7 +86,7 @@ fn transaction_from_cells(cells: &[Option<String>; 5]) -> Option<ParsedTransacti
         symbol: (!ticker.is_empty() && ticker != "--").then(|| ticker.to_uppercase()),
         asset_description: normalize_whitespace(asset_name),
         trade_type: normalize_whitespace(trade_type),
-        transaction_date: parse_us_date(transaction_date).map(|d| d.to_string()),
+        transaction_date: parse_us_date(transaction_date),
         amount: normalize_whitespace(amount),
     })
 }
@@ -106,14 +107,15 @@ fn to_congressional_trade(entry: &SenateFilingEntry, tx: ParsedTransaction) -> C
         first_name: Some(entry.first_name.clone()),
         last_name: Some(entry.last_name.clone()),
         office: Some("Senate".to_string()),
+        chamber: Some(Chamber::Senate),
         district: None,
-        trade_type: tx.trade_type,
+        trade_type: tx.trade_type.and_then(|t| t.parse().ok()),
         amount_low,
         amount_high,
         amount: tx.amount,
         asset_description: tx.asset_description,
         transaction_date: tx.transaction_date,
-        disclosure_date: parse_us_date(&entry.filed_date).map(|d| d.to_string()),
+        disclosure_date: parse_us_date(&entry.filed_date),
         link: Some(format!("{SENATE_BASE}{}", entry.path)),
     })
 }
@@ -149,7 +151,7 @@ mod tests {
             Some("Apple Inc. Common Stock")
         );
         assert_eq!(tx.trade_type.as_deref(), Some("Purchase"));
-        assert_eq!(tx.transaction_date.as_deref(), Some("2025-03-10"));
+        assert_eq!(tx.transaction_date, NaiveDate::from_ymd_opt(2025, 3, 10));
         assert_eq!(tx.amount.as_deref(), Some("$1,001 - $15,000"));
     }
 
@@ -200,14 +202,15 @@ mod tests {
             symbol: Some("AAPL".into()),
             asset_description: Some("Apple Inc.".into()),
             trade_type: Some("Purchase".into()),
-            transaction_date: Some("2025-03-10".into()),
+            transaction_date: NaiveDate::from_ymd_opt(2025, 3, 10),
             amount: Some("$1,001 - $15,000".into()),
         };
         let trade = to_congressional_trade(&entry(), tx);
         assert_eq!(trade.symbol.as_deref(), Some("AAPL"));
         assert_eq!(trade.office.as_deref(), Some("Senate"));
+        assert_eq!(trade.chamber, Some(Chamber::Senate));
         assert_eq!(trade.district, None);
-        assert_eq!(trade.disclosure_date.as_deref(), Some("2025-03-14"));
+        assert_eq!(trade.disclosure_date, NaiveDate::from_ymd_opt(2025, 3, 14));
         assert_eq!(
             trade.link.as_deref(),
             Some("https://efdsearch.senate.gov/search/view/ptr/abc/")

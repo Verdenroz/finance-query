@@ -1,3 +1,4 @@
+mod backtest_annualization;
 mod backtesting_margin_leverage;
 mod calendar_dispatch;
 mod custom_provider;
@@ -22,12 +23,18 @@ mod fmp_pages;
 mod init_macro;
 mod keyless_endpoints;
 mod log_targets;
+mod massive_filings;
 mod minute_bar_sources;
-mod polygon_filings;
 mod provider_handles;
 mod provider_introspection;
 mod provider_trait_types;
 mod provider_wire_format;
 mod quote_round_trip;
+mod screener_docs_tables;
+mod screener_live;
 mod stock_ingestion_api;
 mod yahoo_endpoint;
+
+fn day(value: &str) -> finance_query::NaiveDate {
+    value.parse().unwrap()
+}

@@ -2,16 +2,19 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{resolve_gql_lang, screener_error_to_gql};
+use super::resolve_gql_lang;
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{exec_gql, from_gql_json, optional_region, to_gql_error};
 use crate::graphql::types::crypto::GqlSymbolMatch as GqlListedSymbol;
 use crate::graphql::types::search::GqlSymbolDetails;
 use crate::graphql::types::{
-    enums::{GqlLookupType, GqlScreener, GqlValueFormat},
-    screener::{GqlCustomScreenerInput, GqlScreenerResults},
+    enums::{GqlLookupType, GqlScreener, GqlScreenerQuoteType, GqlValueFormat},
+    screener::{
+        GqlCustomScreenerInput, GqlCustomScreenerResults, GqlScreenerFields, GqlScreenerResults,
+    },
     search::{GqlLookupResults, GqlSearchResults},
 };
+use crate::limits::{AtMost, MAX_SEARCH_RESULTS, MaxLength};
 
 #[derive(Default)]
 pub(super) struct RootDiscoveryQuery;
@@ -23,24 +26,24 @@ impl RootDiscoveryQuery {
     async fn search(
         &self,
         ctx: &Context<'_>,
-        query: String,
-        #[graphql(default = 6)] quotes: u32,
-        #[graphql(default = 0)] news: u32,
+        #[graphql(validator(custom = "MaxLength"))] query: String,
+        #[graphql(default = 6, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] quotes: u32,
+        #[graphql(default = 0, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] news: u32,
         #[graphql(default)] fuzzy: bool,
         #[graphql(default = true)] logo: bool,
         #[graphql(default)] research: bool,
         #[graphql(default)] cultural: bool,
         #[graphql(desc = "Region code for localization (e.g. \"US\", \"JP\", \"GB\")")]
         region: Option<String>,
-        #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
-            String,
-        >,
+        #[graphql(
+            desc = "Target language for translated text fields (BCP 47)",
+            validator(custom = "MaxLength")
+        )]
+        lang: Option<String>,
     ) -> Result<GqlSearchResults> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         exec_gql(crate::services::search::search(
             &state.cache,
             &query,
@@ -63,21 +66,21 @@ impl RootDiscoveryQuery {
     async fn lookup(
         &self,
         ctx: &Context<'_>,
-        query: String,
+        #[graphql(validator(custom = "MaxLength"))] query: String,
         #[graphql(name = "type", default)] lookup_type: GqlLookupType,
-        #[graphql(default = 25)] count: u32,
+        #[graphql(default = 25, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] count: u32,
         #[graphql(default)] logo: bool,
         #[graphql(desc = "Region code for localization (e.g. \"US\", \"JP\", \"GB\")")]
         region: Option<String>,
-        #[graphql(desc = "Target language for translated text fields (BCP 47)")] lang: Option<
-            String,
-        >,
+        #[graphql(
+            desc = "Target language for translated text fields (BCP 47)",
+            validator(custom = "MaxLength")
+        )]
+        lang: Option<String>,
     ) -> Result<GqlLookupResults> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        let region = region
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::Region>().ok());
+        let region = optional_region(region.as_deref())?;
         exec_gql(crate::services::search::lookup(
             &state.cache,
             &query,
@@ -90,7 +93,6 @@ impl RootDiscoveryQuery {
         .await
     }
 
-    /// Predefined stock screener results.
     /// Reference detail for one symbol, provider-routed
     /// (Capability::DISCOVERY).
     async fn symbol_details(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlSymbolDetails> {
@@ -123,82 +125,66 @@ impl RootDiscoveryQuery {
         crate::graphql::pagination::paginate(&symbols, first, after).await
     }
 
+    /// Predefined stock screener results.
     async fn screener(
         &self,
         ctx: &Context<'_>,
-        #[graphql(name = "type")] r#type: GqlScreener,
+        screener: GqlScreener,
         #[graphql(default = 25)] count: u32,
+        #[graphql(default = 0)] offset: u32,
         #[graphql(default)] format: GqlValueFormat,
     ) -> Result<GqlScreenerResults> {
         let state = ctx.data::<AppState>()?;
-        let lib_screener: finance_query::Screener = r#type.into();
-        let json = crate::services::market::get_screener(
-            &state.cache,
-            lib_screener,
-            r#type.as_scr_id(),
-            count,
-        )
-        .await
-        .map_err(to_gql_error)?;
+        let options = finance_query::ScreenerOptions::new()
+            .count(count)
+            .map_err(|e| to_gql_error(Box::new(e)))?
+            .offset(offset);
+        let json = crate::services::market::get_screener(&state.cache, screener.into(), options)
+            .await
+            .map_err(to_gql_error)?;
         let json = finance_query::ValueFormat::from(format).transform(json);
         from_gql_json(json)
     }
 
-    /// Custom stock/fund screener with flexible filter conditions.
+    /// Custom stock/fund screener with a boolean filter tree.
     async fn custom_screener(
         &self,
-        _ctx: &Context<'_>,
+        ctx: &Context<'_>,
         input: GqlCustomScreenerInput,
         #[graphql(default)] format: GqlValueFormat,
-    ) -> Result<GqlScreenerResults> {
-        let quote_type = input
-            .quote_type
-            .as_deref()
-            .and_then(|s| s.parse::<finance_query::QuoteType>().ok())
-            .unwrap_or_default();
-        let filters: Vec<crate::services::screener::FilterInput> = input
-            .filters
-            .into_iter()
-            .map(|f| crate::services::screener::FilterInput {
-                field: f.field,
-                operator: f.operator,
-                value: f.value.0,
+    ) -> Result<GqlCustomScreenerResults> {
+        let state = ctx.data::<AppState>()?;
+        let sort = input.sort.map(|sort| {
+            serde_json::json!({
+                "field": sort.field,
+                "order": sort.order.map(|order| finance_query::SortOrder::from(order).as_str()),
             })
-            .collect();
-
-        let results = match quote_type {
-            finance_query::QuoteType::MutualFund => {
-                crate::services::screener::run_custom_fund_screener(
-                    input.size,
-                    input.offset,
-                    input.sort_field.as_deref(),
-                    input.sort_ascending,
-                    &filters,
-                )
-                .await
-            }
-            _ => {
-                crate::services::screener::run_custom_equity_screener(
-                    input.size,
-                    input.offset,
-                    input.sort_field.as_deref(),
-                    input.sort_ascending,
-                    &filters,
-                )
-                .await
-            }
-        }
-        .map_err(screener_error_to_gql)?;
-
-        let json =
-            serde_json::to_value(&results).map_err(|e| async_graphql::Error::new(e.to_string()))?;
+        });
+        let spec = crate::services::screener::CustomScreenerSpec {
+            quote_type: input.quote_type.map(|kind| {
+                finance_query::ScreenerQuoteType::from(kind)
+                    .as_str()
+                    .to_string()
+            }),
+            size: input.size,
+            offset: input.offset,
+            sort,
+            columns: input.columns,
+            filter: input.filter.map(|f| f.0),
+        };
+        let json = crate::services::screener::custom_screener(&state.cache, spec)
+            .await
+            .map_err(to_gql_error)?;
         let json = finance_query::ValueFormat::from(format).transform(json);
-        let mut gql_results: GqlScreenerResults = from_gql_json(json)?;
-        gql_results.page_info = Some(crate::graphql::pagination::offset_page_info(
-            input.offset as usize,
-            input.size as usize,
-            gql_results.total,
-        ));
-        Ok(gql_results)
+        from_gql_json(json)
+    }
+
+    /// Fields, operators and allowed values a custom screener accepts.
+    async fn screener_fields(
+        &self,
+        #[graphql(desc = "Default: equity")] quote_type: Option<GqlScreenerQuoteType>,
+    ) -> Result<GqlScreenerFields> {
+        let kind = quote_type.map(|kind| finance_query::ScreenerQuoteType::from(kind).as_str());
+        exec_gql(async { crate::services::screener::screener_fields(kind) }).await
     }
 }

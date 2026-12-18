@@ -7,11 +7,13 @@
 //! country breakdown or inception date) so gaps default rather than
 //! widening per-provider.
 
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 /// Profile and composition of an exchange-traded fund.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -32,7 +34,8 @@ pub struct EtfProfile {
     pub dividend_yield: Option<f64>,
     /// Inception date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub inception_date: Option<String>,
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub inception_date: Option<NaiveDate>,
     /// Portfolio holdings, heaviest first.
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
     pub holdings: Vec<EtfHolding>,
@@ -46,6 +49,7 @@ pub struct EtfProfile {
 
 /// One position inside an ETF's portfolio.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -60,6 +64,7 @@ pub struct EtfHolding {
 
 /// One sector's weight inside an ETF's portfolio.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
@@ -72,6 +77,7 @@ pub struct EtfSectorWeighting {
 
 /// One country's weight inside an ETF's portfolio.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]

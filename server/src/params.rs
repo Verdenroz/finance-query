@@ -9,36 +9,16 @@
 
 use finance_query::streaming::{AlertConditionKind, AlertRule};
 use finance_query::{
-    Frequency, IndicesRegion, Interval, LookupType, QuoteType, Region, SortType, StatementType,
+    FiscalQuarter, Frequency, IndicesRegion, Interval, LookupType, Region, StatementType,
     TimeRange, ValueFormat,
 };
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, de::Error as _};
 
 // -- REST-only routing enums -------------------------------------------------
 //
-// These have no equivalent in the base `finance_query` library — they exist
+// These have no equivalent in the base `finance_query` library. They exist
 // purely to route a REST path segment to a GraphQL field, so they live here
 // rather than as a library concept.
-
-/// Fiscal quarter for `GET /v2/transcripts/{symbol}`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
-pub enum Quarter {
-    Q1,
-    Q2,
-    Q3,
-    Q4,
-}
-
-impl Quarter {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Quarter::Q1 => "Q1",
-            Quarter::Q2 => "Q2",
-            Quarter::Q3 => "Q3",
-            Quarter::Q4 => "Q4",
-        }
-    }
-}
 
 /// Analysis type for `GET /v2/analysis/{symbol}/{type}`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
@@ -151,15 +131,21 @@ impl HolderType {
 ///
 /// Typing the field is what puts the enum in the generated spec, but `FromStr`
 /// is what the endpoint has always accepted: case-insensitive, with the `fmt`/
-/// `full` aliases, and an unrecognized value falling back to the default
-/// instead of rejecting the request. Going through it keeps that contract.
-fn lenient_value_format<'de, D>(de: D) -> Result<Option<ValueFormat>, D::Error>
+/// `full` aliases. An unrecognized value is a 400, an absent or empty one the default.
+fn value_format<'de, D>(de: D) -> Result<Option<ValueFormat>, D::Error>
 where
     D: Deserializer<'de>,
 {
-    Ok(Option::<String>::deserialize(de)?
-        .as_deref()
-        .and_then(ValueFormat::parse))
+    Option::<String>::deserialize(de)?
+        .filter(|raw| !raw.is_empty())
+        .map(|raw| {
+            ValueFormat::parse(&raw).ok_or_else(|| {
+                D::Error::custom(format!(
+                    "unrecognized value '{raw}', expected raw, pretty or both"
+                ))
+            })
+        })
+        .transpose()
 }
 
 fn default_recommendations_env_limit() -> u32 {
@@ -197,7 +183,7 @@ pub fn default_range() -> TimeRange {
 ///
 /// Longer than [`default_range`], and deliberately not tied to
 /// `DEFAULT_RANGE`: the 200-period indicators need about 200 candles, and a
-/// month of daily candles is 21, so a shorter window leaves 20 of the 57
+/// month of daily candles is 21, so a shorter window leaves 20 of the 56
 /// indicators null.
 pub fn default_indicators_range() -> TimeRange {
     TimeRange::OneYear
@@ -207,7 +193,7 @@ fn default_vs_currency() -> String {
     "usd".to_string()
 }
 
-fn default_crypto_count() -> usize {
+fn default_crypto_count() -> u32 {
     50
 }
 
@@ -391,9 +377,9 @@ pub struct CryptoCoinsQuery {
     /// Currency to compare against (default: "usd")
     #[serde(default = "default_vs_currency", alias = "vs_currency")]
     pub vs_currency: String,
-    /// Number of coins to return (default: 50)
+    /// Number of coins to return, 1 to 250 (default: 50)
     #[serde(default = "default_crypto_count")]
-    pub count: usize,
+    pub count: u32,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max coins per page; omitted (with cursor also omitted) = every fetched
@@ -556,6 +542,7 @@ pub struct CryptoSearchQuery {
 #[serde(rename_all = "camelCase")]
 pub struct EdgarSearchQuery {
     /// Search query string (required)
+    #[serde(alias = "query")]
     pub q: String,
     /// Comma-separated form types (e.g., "10-K,10-Q")
     pub forms: Option<String>,
@@ -772,7 +759,7 @@ pub struct TreasuryYieldsQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TreasuryAuctionsQuery {
-    /// Security class filter (`Bill`, `Note`, `Bond`, ...)
+    /// Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`)
     pub security_type: Option<String>,
     /// Security term filter, spelled as Treasury spells it (e.g. `13-Week`)
     pub security_term: Option<String>,
@@ -876,6 +863,11 @@ pub struct GdeltNewsQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CotQuery {
+    /// First report date to include (YYYY-MM-DD); requires `to`. Omitted with
+    /// `to` = the latest 104 weekly reports
+    pub from: Option<String>,
+    /// Last report date to include (YYYY-MM-DD); requires `from`
+    pub to: Option<String>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max weekly observations per page; omitted (with cursor also omitted) =
@@ -894,7 +886,7 @@ pub struct IndicesQuery {
     /// Region filter: americas, europe, asia-pacific, middle-east-africa, currencies
     pub region: Option<IndicesRegion>,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -907,7 +899,7 @@ pub struct MarketSummaryQuery {
     /// Region code for localization (e.g., "US", "JP", "GB")
     pub region: Option<Region>,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1029,8 +1021,8 @@ fn default_market_news_limit() -> u32 {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OptionsQuery {
-    /// Optional expiration date (Unix timestamp)
-    pub date: Option<i64>,
+    /// Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+    pub date: Option<String>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max contracts per side per page; omitted (with cursor also omitted) =
@@ -1047,8 +1039,8 @@ pub struct OptionsQuery {
 pub struct BatchOptionsQuery {
     /// Comma-separated symbols (required)
     pub symbols: String,
-    /// Expiration date (Unix timestamp, optional)
-    pub date: Option<i64>,
+    /// Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+    pub date: Option<String>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max symbols per page; omitted (with cursor also omitted) = every requested
@@ -1068,7 +1060,7 @@ pub struct QuoteQuery {
     #[serde(default)]
     pub logo: bool,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1087,7 +1079,7 @@ pub struct QuotesQuery {
     #[serde(default)]
     pub logo: bool,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1128,8 +1120,11 @@ pub struct ScreenersQuery {
     /// Number of results (default: 25, max: 250)
     #[serde(default = "default_screeners_count")]
     pub count: u32,
+    /// Index of the first result (default: 0)
+    #[serde(default)]
+    pub offset: u32,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response. Accepts result
     /// fields (`quotes`, `total`) or per-quote fields (`symbol`, `marketCap`)
@@ -1137,43 +1132,38 @@ pub struct ScreenersQuery {
 }
 
 /// Request body for `POST /v2/screeners/custom`.
+///
+/// `filter` is a boolean tree: `{"and": [...]}`, `{"or": [...]}`, or a leaf
+/// `{"field", "op", "value"}`. `GET /v2/screeners/fields` lists the valid fields.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CustomScreenerRequest {
+    /// Quote type: equity or mutualfund (default: equity)
+    pub quote_type: Option<String>,
     /// Number of results (default: 25, max: 250)
-    #[serde(default = "default_screeners_count")]
-    pub size: u32,
+    #[serde(alias = "count")]
+    pub size: Option<u32>,
     /// Pagination offset (default: 0)
-    #[serde(default)]
-    pub offset: u32,
-    /// Sort direction: "ASC" or "DESC" (default: DESC)
-    #[serde(default)]
-    pub sort_type: Option<SortType>,
-    /// Field to sort by (default: intradaymarketcap)
-    pub sort_field: Option<String>,
-    /// Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY)
-    pub quote_type: Option<QuoteType>,
-    /// Filter conditions
-    #[serde(default)]
-    pub filters: Vec<FilterCondition>,
+    pub offset: Option<u32>,
+    /// Sort as `{"field": "marketCap", "order": "desc"}` (default: the quote type's default field, descending)
+    pub sort: Option<serde_json::Value>,
+    /// Extra fields to return per row in `values`
+    pub columns: Option<Vec<String>>,
+    /// Filter tree (default: match all)
+    pub filter: Option<serde_json::Value>,
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
-    /// Comma-separated list of fields to include in response. Accepts result
-    /// fields (`quotes`, `total`) or per-quote fields (`symbol`, `marketCap`)
+    /// Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`)
     pub fields: Option<String>,
 }
 
-/// A single custom-screener filter condition.
+/// Query parameters for `GET /v2/screeners/fields`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct FilterCondition {
-    /// Field name (e.g., "region", "avgdailyvol3m", "intradaymarketcap")
-    pub field: String,
-    /// Operator: eq, gt, gte, lt, lte, btwn
-    pub operator: String,
-    /// Value(s) for the condition
-    pub value: serde_json::Value,
+pub struct ScreenerFieldsQuery {
+    /// Quote type: equity or mutualfund (default: equity)
+    pub quote_type: Option<String>,
 }
 
 // -- search ----------------------------------------------------------------
@@ -1183,8 +1173,9 @@ pub struct FilterCondition {
 #[serde(rename_all = "camelCase")]
 pub struct SearchQuery {
     /// Search query string (required)
+    #[serde(alias = "query")]
     pub q: String,
-    /// Maximum number of quote results (default: 6)
+    /// Maximum number of quote results (default: 10, set by `SEARCH_HITS`)
     #[serde(default = "default_hits")]
     pub quotes: u32,
     /// Maximum number of news results (default: 0 = disabled)
@@ -1221,6 +1212,7 @@ pub struct SearchQuery {
 #[serde(rename_all = "camelCase")]
 pub struct LookupQuery {
     /// Lookup query string (required)
+    #[serde(alias = "query")]
     pub q: String,
     /// Asset type filter: all, equity, mutualfund, etf, index, future, currency, cryptocurrency
     #[serde(default = "default_lookup_type")]
@@ -1248,7 +1240,7 @@ pub struct LookupQuery {
 #[serde(rename_all = "camelCase")]
 pub struct SectorQuery {
     /// Value format: raw, pretty, or both (default: raw)
-    #[serde(default, deserialize_with = "lenient_value_format")]
+    #[serde(default, deserialize_with = "value_format")]
     pub format: Option<ValueFormat>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1317,7 +1309,7 @@ pub struct FeedStreamCommand {
 #[serde(rename_all = "camelCase")]
 pub struct EarningsTranscriptQuery {
     /// Fiscal quarter (Q1, Q2, Q3, Q4). If not provided, returns latest.
-    pub quarter: Option<Quarter>,
+    pub quarter: Option<FiscalQuarter>,
     /// Fiscal year. If not provided with quarter, returns latest.
     pub year: Option<i32>,
     /// Target language for translated text fields (BCP 47, e.g. "ja", "zh-Hant");
@@ -1332,7 +1324,7 @@ pub struct EarningsTranscriptV2Query {
     /// Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for
     /// providers with no "latest" shortcut (Alpha Vantage); Yahoo defaults
     /// to latest when omitted.
-    pub quarter: Option<Quarter>,
+    pub quarter: Option<FiscalQuarter>,
     /// Fiscal year. See `quarter`.
     pub year: Option<i32>,
     /// Comma-separated list of fields to include in response
@@ -1358,22 +1350,36 @@ fn default_backtest_range() -> TimeRange {
     crate::graphql::types::backtest::BACKTEST_DEFAULT_RANGE.into()
 }
 
+/// A prebuilt strategy named in a backtest request.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct BacktestStrategy {
+    /// sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion,
+    /// supertrend_follow or donchian_breakout
+    pub id: String,
+    /// Strategy knobs; each falls back to the strategy's default
+    #[serde(default)]
+    pub params: crate::graphql::types::backtest::GqlStrategyParams,
+}
+
 /// Request body for `POST /v2/backtest/{symbol}`.
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BacktestRequest {
-    /// Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal,
-    /// bollinger_mean_reversion, supertrend_follow, donchian_breakout
-    pub strategy: String,
+    /// Prebuilt strategy and its params. Give exactly one of `strategy` or `spec`
+    pub strategy: Option<BacktestStrategy>,
+    /// JSON strategy spec (entry/exit conditions over indicators); see the
+    /// backtesting guide. Give exactly one of `strategy` or `spec`
+    pub spec: Option<serde_json::Value>,
     /// Candle interval (default: 1d)
     #[serde(default = "default_backtest_interval")]
     pub interval: Interval,
     /// History window (default: 1y)
     #[serde(default = "default_backtest_range")]
     pub range: TimeRange,
-    /// Strategy and execution knobs; each falls back to the library default
+    /// Execution settings; each falls back to the library default
     #[serde(default)]
-    pub params: crate::graphql::types::backtest::GqlBacktestParams,
+    pub config: crate::graphql::types::backtest::GqlBacktestConfig,
     /// Equity-curve page size
     pub equity_limit: Option<i32>,
     /// Equity-curve cursor

@@ -11,10 +11,10 @@ use reqwest::Client;
 use tracing::debug;
 
 use super::models::{WorldBankObservation, WorldBankResponse};
-use crate::adapters::common::{check_status, keyless_http_client};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{check_status, keyless_http_client};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const WORLDBANK_BASE: &str = "https://api.worldbank.org/v2";
 
@@ -56,8 +56,8 @@ impl WorldBankClient {
         let url = format!(
             "{}/country/{}/indicator/{}",
             self.base_url,
-            crate::adapters::common::encode_path_segment(country),
-            crate::adapters::common::encode_path_segment(indicator),
+            finance_query_base::support::common::encode_path_segment(country),
+            finance_query_base::support::common::encode_path_segment(indicator),
         );
         debug!(target: log_target!(), "World Bank request: {url}");
 
@@ -74,11 +74,12 @@ impl WorldBankClient {
         check_status(Provider::WorldBank, resp.status())?;
 
         let bytes = resp.bytes().await?;
-        let parsed: WorldBankResponse =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: "worldbank.response".to_string(),
-                context: format!("unrecognised World Bank envelope: {e}"),
-            })?;
+        let parsed: WorldBankResponse = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "worldbank.response",
+                format!("unrecognised World Bank envelope: {e}"),
+            )
+        })?;
 
         if let Some(messages) = parsed.0.message {
             let detail = messages
@@ -86,19 +87,18 @@ impl WorldBankClient {
                 .map(|m| m.describe())
                 .collect::<Vec<_>>()
                 .join("; ");
-            return Err(FinanceError::Provider {
-                provider: Provider::WorldBank,
-                context: format!("{country}/{indicator}: {detail}"),
-            });
+            return Err(FinanceError::provider_error(
+                Provider::WorldBank,
+                format!("{country}/{indicator}: {detail}"),
+            ));
         }
 
         let observations = parsed.1.unwrap_or_default();
         if observations.is_empty() {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: Some(format!("{country}/{indicator}")),
-                context: "World Bank returned no observations for this country/indicator pair"
-                    .to_string(),
-            });
+            return Err(FinanceError::symbol_not_found(
+                format!("{country}/{indicator}"),
+                "World Bank returned no observations for this country/indicator pair",
+            ));
         }
         Ok(observations)
     }

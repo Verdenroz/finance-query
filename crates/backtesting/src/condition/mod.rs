@@ -14,7 +14,7 @@
 //!
 //! // Compound conditions
 //! let entry = rsi(14).crosses_below(30.0)
-//!     .and(price().above_ref(sma(200)));
+//!     .and(price().above(sma(200)));
 //!
 //! let exit = rsi(14).crosses_above(70.0)
 //!     .or(stop_loss(0.05));
@@ -31,13 +31,27 @@ pub use threshold::*;
 use finance_query_types::constants::Interval;
 use finance_query_types::indicators::Indicator;
 
+use super::error::Result;
+use super::indicator::CustomSeries;
 use super::strategy::StrategyContext;
+
+/// Drop repeated indicators, keeping the first occurrence of each.
+pub(crate) fn dedup_indicators(indicators: Vec<Indicator>) -> Vec<Indicator> {
+    let mut unique: Vec<Indicator> = Vec::with_capacity(indicators.len());
+    for indicator in indicators {
+        if !unique.contains(&indicator) {
+            unique.push(indicator);
+        }
+    }
+    unique
+}
 
 /// Describes an indicator that must be pre-computed on a resampled (HTF) candle series.
 ///
 /// Returned by [`Condition::htf_requirements`] and processed by the engine to build
-/// stretched arrays stored in `StrategyContext::indicators` under `htf_key`.
+/// stretched arrays stored under `htf_key`, read with `ctx.indicator(key)`.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct HtfIndicatorSpec {
     /// Target higher timeframe interval.
     pub interval: Interval,
@@ -54,7 +68,7 @@ pub struct HtfIndicatorSpec {
     /// [`Region::utc_offset_secs`] to obtain the correct value, or `0` for UTC.
     ///
     /// [`resample`]: crate::resample::resample
-    /// [`Region::utc_offset_secs`]: finance_query_types::constants::Region::utc_offset_secs
+    /// [`Region::utc_offset_secs`]: https://docs.rs/finance-query/latest/finance_query/enum.Region.html#method.utc_offset_secs
     pub utc_offset_secs: i64,
 }
 
@@ -83,17 +97,34 @@ pub trait Condition: Clone + Send + Sync + 'static {
     ///
     /// The backtest engine will pre-compute these indicators
     /// before running the strategy.
-    fn required_indicators(&self) -> Vec<(String, Indicator)>;
+    fn required_indicators(&self) -> Vec<Indicator>;
+
+    /// Calls `visit` with each key this condition reads from the engine's
+    /// series map.
+    ///
+    /// The engine checks each one exists before the run, so a reference whose
+    /// key no required indicator produces fails loudly instead of reading
+    /// `None` on every bar. Defaults to none.
+    fn series_keys(&self, _visit: &mut dyn FnMut(&str)) {}
 
     /// Get any higher-timeframe indicators required by this condition.
     ///
     /// The engine resamples candles to each unique interval, computes the
     /// listed indicators on the resampled data, and stores stretched
-    /// (base-timeframe-length) arrays in `StrategyContext::indicators`
-    /// under the `htf_key` names.  [`HtfCondition`](crate::refs::HtfCondition)
+    /// (base-timeframe-length) arrays under the `htf_key` names, read with
+    /// `ctx.indicator(key)`.  [`HtfCondition`](crate::refs::HtfCondition)
     /// implements this automatically; all other conditions return `vec![]`.
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
         vec![]
+    }
+
+    /// Get the custom indicator series required by this condition.
+    ///
+    /// The engine computes each series once before the simulation loop and
+    /// stores it under [`CustomSeries::key`]. Series must be listed after any
+    /// series they are derived from.
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        Vec::new()
     }
 
     /// Whether this condition reads [`StrategyContext::extremes`].
@@ -101,12 +132,24 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// The engine folds the running peak/trough per bar only when some condition
     /// says it needs it, so a strategy without a trailing condition pays nothing.
     /// A condition that returns `false` but reads `ctx.extremes` anyway still
-    /// gets a correct answer — the read falls back to scanning from the entry
-    /// bar — but pays the O(bars²) cost this flag exists to avoid.
+    /// gets a correct answer. The read falls back to scanning from the entry
+    /// bar, but pays the O(bars²) cost this flag exists to avoid.
     ///
     /// [`StrategyContext::extremes`]: crate::StrategyContext::extremes
     fn tracks_position_extremes(&self) -> bool {
         false
+    }
+
+    /// Check this condition's parameters before a run.
+    ///
+    /// The engine calls this once, before the first bar, for every condition
+    /// in a [`StrategyBuilder`](crate::StrategyBuilder) strategy. Defaults to
+    /// accepting any parameters.
+    ///
+    /// # Errors
+    /// An invalid parameter stops the run and is returned from the engine.
+    fn validate(&self) -> Result<()> {
+        Ok(())
     }
 
     /// Get a human-readable description of this condition.
@@ -121,7 +164,7 @@ pub trait Condition: Clone + Send + Sync + 'static {
     /// # Example
     ///
     /// ```ignore
-    /// let entry = rsi(14).below(30.0).and(price().above_ref(sma(200)));
+    /// let entry = rsi(14).below(30.0).and(price().above(sma(200)));
     /// ```
     fn and<C: Condition>(self, other: C) -> And<Self, C>
     where
@@ -186,7 +229,7 @@ impl Condition for ConstantCondition {
         self.0
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         vec![]
     }
 

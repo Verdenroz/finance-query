@@ -6,7 +6,7 @@ use finance_query::{Providers, Ticker};
 use super::{ServiceError, ServiceResult};
 
 /// Each analysis type gets its own straight-line async fn (rather than one fn
-/// with a match over all 4 awaiting different `Ticker` accessors) — a single
+/// with a match over all 4 awaiting different `Ticker` accessors), because a single
 /// multi-branch async closure must size its generator state for the union of
 /// every branch's locals/await-points at once, which under this workspace's
 /// `opt-level=0` (un-inlined) dev profile risks overflowing the worker stack.
@@ -39,7 +39,7 @@ pub async fn get_grading_history(cache: &Cache, symbol: &str) -> ServiceResult {
             cache::is_market_open(),
             || async move {
                 let ticker = Ticker::new(&symbol).await?;
-                let data = ticker.grading_history().await?;
+                let data = ticker.upgrade_downgrade_history().await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -94,7 +94,7 @@ pub async fn get_recommendations(cache: &Cache, symbol: &str, limit: u32) -> Ser
             cache::is_market_open(),
             || async move {
                 let ticker = Ticker::new(&symbol).await?;
-                let recommendation = ticker.recommendations(limit).await?;
+                let recommendation = ticker.similar_symbols(limit).await?;
                 serde_json::to_value(&recommendation).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -108,13 +108,12 @@ pub async fn get_batch_recommendations(
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
-    let cache_key = Cache::key("recommendations", &[&symbols_key, &limit.to_string()]);
+    let cache_key = Cache::batch_key("recommendations", &symbols, &[&limit.to_string()]);
 
     cache
         .get_or_fetch(&cache_key, cache::ttl::ANALYSIS, false, || async move {
             let tickers = finance_query::Tickers::new(symbols).await?;
-            let batch_response = tickers.recommendations(limit).await?;
+            let batch_response = tickers.similar_symbols(limit).await?;
             tracing::info!(
                 "Recommendations fetch complete: {} success, {} errors",
                 batch_response.success_count(),
@@ -243,10 +242,10 @@ pub async fn get_earnings_transcript(
     cache: &Cache,
     providers: &Arc<Providers>,
     symbol: &str,
-    quarter: Option<&str>,
+    quarter: Option<finance_query::FiscalQuarter>,
     year: Option<i32>,
 ) -> ServiceResult {
-    let quarter_key = quarter.unwrap_or("latest").to_string();
+    let quarter_key = quarter.map_or("latest", |q| q.as_str());
     let year_key = year
         .map(|y| y.to_string())
         .unwrap_or_else(|| "latest".to_string());
@@ -255,13 +254,12 @@ pub async fn get_earnings_transcript(
         &[
             &symbol.to_uppercase(),
             "earnings-transcript",
-            &quarter_key,
+            quarter_key,
             &year_key,
         ],
     );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
-    let quarter = quarter.map(str::to_string);
     cache
         .get_or_fetch(
             &cache_key,
@@ -269,7 +267,7 @@ pub async fn get_earnings_transcript(
             cache::is_market_open(),
             || async move {
                 let ticker = providers.ticker(&symbol).build().await?;
-                let data = ticker.earnings_transcript(quarter.as_deref(), year).await?;
+                let data = ticker.earnings_transcript(quarter, year).await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },
         )

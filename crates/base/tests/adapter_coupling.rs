@@ -1,6 +1,6 @@
-//! The core crate's `adapters` and `providers` stay provider-neutral, and
-//! `adapters/common` must not gate on a provider feature. The crate graph
-//! already stops core from naming a provider crate.
+//! The core crate holds no provider adapter: `kit` and `providers` stay
+//! provider-neutral, `kit/common` must not gate on a provider feature, and
+//! no source or manifest entry names a provider crate.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -10,24 +10,29 @@ use syn::meta::ParseNestedMeta;
 use syn::visit::Visit;
 use syn::{Attribute, Expr, Item, LitStr, Macro, Token};
 
-/// Modules of `crates/base/src/adapters` that are not provider adapters.
-/// Edgar, FRED and Yahoo stay in core by design.
-const ADAPTERS_NEUTRAL: &[&str] = &["common", "keys", "singleton", "edgar", "fred", "yahoo"];
+/// Modules of `crates/base/src/kit`: the shared provider kit. No provider
+/// adapter lives in core.
+const KIT_NEUTRAL: &[&str] = &["common", "keys", "singleton"];
 
-/// Modules of `crates/base/src/providers` that are not provider bridges. Edgar,
-/// FRED and Yahoo stay in core by design; the helper functions re-exported at the root are not
-/// modules, so they never count.
+/// Workspace crates under `crates/` that core may depend on or name; every
+/// other one is a provider.
+const NON_PROVIDER_CRATES: &[&str] = &["base", "types", "derive", "backtesting"];
+
+/// Modules of `crates/base/src/providers` that are not provider bridges. The two
+/// offline local providers stay in core by design; the helper functions
+/// re-exported at the root are not modules, so they never count.
 const PROVIDERS_NEUTRAL: &[&str] = &[
     "adapter",
     "build",
     "convert",
-    "edgar",
-    "fred",
+    "custom_adapter_tests",
+    "extensions",
     "health",
     "local_exchanges",
     "market_calendar",
     "mock",
     "operation",
+    "options",
     "page",
     "retry",
     "routes",
@@ -37,9 +42,36 @@ const PROVIDERS_NEUTRAL: &[&str] = &[
     "stock_listing",
     "tests",
     "types",
-    "yahoo",
-    "yahoo_ttm",
 ];
+
+fn provider_crates() -> Vec<String> {
+    let mut crates = Vec::new();
+    for entry in std::fs::read_dir(manifest("..")).expect("crates dir is readable") {
+        let name = entry
+            .expect("dir entry is readable")
+            .file_name()
+            .to_string_lossy()
+            .into_owned();
+        if !NON_PROVIDER_CRATES.contains(&name.as_str()) {
+            crates.push(name);
+        }
+    }
+    crates.sort();
+    crates
+}
+
+fn entry_names(relative_dir: &str) -> BTreeSet<String> {
+    std::fs::read_dir(manifest(relative_dir))
+        .expect("source dir is readable")
+        .map(|entry| {
+            entry
+                .expect("dir entry is readable")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect()
+}
 
 fn manifest(relative: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(relative)
@@ -171,7 +203,7 @@ fn derived_mods(relative: &str) -> Vec<String> {
 fn core_module_lists_name_only_neutral_modules() {
     let mut offenders = Vec::new();
     for (relative, neutral) in [
-        ("src/adapters/mod.rs", ADAPTERS_NEUTRAL),
+        ("src/kit/mod.rs", KIT_NEUTRAL),
         ("src/providers/mod.rs", PROVIDERS_NEUTRAL),
     ] {
         for name in derived_mods(relative) {
@@ -188,9 +220,9 @@ fn core_module_lists_name_only_neutral_modules() {
 }
 
 #[test]
-fn adapters_common_is_provider_neutral() {
+fn kit_common_is_provider_neutral() {
     let mut offenders = Vec::new();
-    for path in files_under("src/adapters/common") {
+    for path in files_under("src/kit/common") {
         let source = std::fs::read_to_string(&path).expect("source file is readable");
         let found = provider_features_in(&source);
         if !found.is_empty() {
@@ -199,7 +231,7 @@ fn adapters_common_is_provider_neutral() {
     }
     assert!(
         offenders.is_empty(),
-        "adapters/common gates on a provider feature:\n{}",
+        "kit/common gates on a provider feature:\n{}",
         offenders.join("\n")
     );
 }
@@ -218,8 +250,8 @@ fn scanner_flags_provider_features() {
         ["fmp"]
     );
     assert_eq!(
-        provider_features_in("#[cfg(any(test, not(feature = \"crypto\")))]\nfn f() {}"),
-        ["crypto"]
+        provider_features_in("#[cfg(any(test, not(feature = \"coingecko\")))]\nfn f() {}"),
+        ["coingecko"]
     );
     assert_eq!(
         provider_features_in("#[cfg_attr(feature = \"fmp\", derive(Debug))]\nstruct S;"),
@@ -230,4 +262,194 @@ fn scanner_flags_provider_features() {
         ["fmp"]
     );
     assert!(provider_features_in("#[cfg(feature = \"dataframe\")]\nfn f() {}").is_empty());
+}
+
+struct CrateNames {
+    banned: BTreeSet<String>,
+    found: BTreeSet<String>,
+}
+
+impl CrateNames {
+    fn check(&mut self, name: &str) {
+        if self.banned.contains(name) {
+            self.found.insert(name.to_string());
+        }
+    }
+}
+
+impl<'ast> Visit<'ast> for CrateNames {
+    fn visit_ident(&mut self, ident: &'ast syn::Ident) {
+        self.check(&ident.to_string());
+    }
+
+    fn visit_macro(&mut self, mac: &'ast Macro) {
+        let tokens = mac.tokens.to_string();
+        for word in tokens.split(|c: char| !c.is_alphanumeric() && c != '_') {
+            self.check(word);
+        }
+        syn::visit::visit_macro(self, mac);
+    }
+}
+
+fn provider_crate_names_in(source: &str) -> Vec<String> {
+    let mut names = CrateNames {
+        banned: provider_crates()
+            .iter()
+            .map(|name| format!("finance_query_{name}"))
+            .collect(),
+        found: BTreeSet::new(),
+    };
+    names.visit_file(&parse(source));
+    names.found.into_iter().collect()
+}
+
+#[test]
+fn kit_holds_only_the_shared_modules() {
+    let expected: BTreeSet<String> = KIT_NEUTRAL
+        .iter()
+        .flat_map(|name| [name.to_string(), format!("{name}.rs")])
+        .chain(["mod.rs".to_string()])
+        .collect();
+    let extra: Vec<String> = entry_names("src/kit")
+        .into_iter()
+        .filter(|name| !expected.contains(name))
+        .collect();
+    assert!(
+        extra.is_empty(),
+        "crates/base/src/kit holds only the shared provider kit ({}). A data source belongs in \
+         its own crate under crates/, registered in src/providers/registry.rs, not in base:\n{}",
+        KIT_NEUTRAL.join(", "),
+        extra.join("\n")
+    );
+    assert!(
+        !manifest("src/adapters").exists(),
+        "crates/base/src/adapters must not exist: shared plumbing lives in src/kit and data \
+         sources live in their own crates under crates/"
+    );
+}
+
+#[test]
+fn providers_dir_holds_no_provider_bridge() {
+    let extra: Vec<String> = entry_names("src/providers")
+        .into_iter()
+        .filter(|name| {
+            let stem = name.strip_suffix(".rs").unwrap_or(name);
+            stem != "mod" && !PROVIDERS_NEUTRAL.contains(&stem)
+        })
+        .collect();
+    assert!(
+        extra.is_empty(),
+        "crates/base/src/providers holds dispatch machinery and the two offline local providers \
+         (local_exchanges, market_calendar) only. A provider bridge belongs in its crate under \
+         crates/<name>/, registered in src/providers/registry.rs:\n{}",
+        extra.join("\n")
+    );
+}
+
+#[test]
+fn manifest_depends_on_no_provider_crate() {
+    let manifest_text =
+        std::fs::read_to_string(manifest("Cargo.toml")).expect("manifest is readable");
+    let providers = provider_crates();
+    let offenders: Vec<&str> = manifest_text
+        .lines()
+        .filter(|line| {
+            providers.iter().any(|name| {
+                line.trim_start()
+                    .starts_with(&format!("finance-query-{name}"))
+            })
+        })
+        .collect();
+    assert!(
+        offenders.is_empty(),
+        "crates/base must not depend on a provider crate; the dependency points from the \
+         provider crate to base, and the facade wires them together:\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
+fn provider_crates_depend_on_no_other_provider_crate() {
+    let providers = provider_crates();
+    let mut offenders = Vec::new();
+    for name in &providers {
+        let text = std::fs::read_to_string(manifest(&format!("../{name}/Cargo.toml")))
+            .expect("provider manifest is readable");
+        let mut in_dependencies = false;
+        for line in text.lines().map(str::trim) {
+            if line.starts_with('[') {
+                in_dependencies = line.contains("dependencies");
+            }
+            if !in_dependencies {
+                continue;
+            }
+            let entry = line.trim_start_matches('[');
+            for other in providers.iter().filter(|other| *other != name) {
+                if entry.starts_with(&format!("finance-query-{other}"))
+                    || entry.starts_with(&format!("dependencies.finance-query-{other}"))
+                {
+                    offenders.push(format!("crates/{name}/Cargo.toml: {other}"));
+                }
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "a provider crate depends on base and never on another provider; the facade wires \
+         providers together, so compose them in src/providers (or hand the crate a hook):\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
+fn sources_name_no_provider_crate() {
+    let mut offenders = Vec::new();
+    for path in files_under("src") {
+        let source = std::fs::read_to_string(&path).expect("source file is readable");
+        let found = provider_crate_names_in(&source);
+        if !found.is_empty() {
+            offenders.push(format!("{}: {}", relative(&path), found.join(", ")));
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "base must not name a provider crate. Move the code that needs it into that crate or \
+         the facade (src/), and keep base's side a capability trait:\n{}",
+        offenders.join("\n")
+    );
+}
+
+#[test]
+fn provider_crates_cover_every_data_source() {
+    let crates = provider_crates();
+    for name in ["yahoo", "edgar", "fred"] {
+        assert!(crates.iter().any(|found| found == name));
+    }
+    assert!(
+        !crates
+            .iter()
+            .any(|name| NON_PROVIDER_CRATES.contains(&name.as_str()))
+    );
+}
+
+#[test]
+fn crate_name_scanner_flags_code_not_prose() {
+    assert_eq!(
+        provider_crate_names_in("use finance_query_yahoo::Client;"),
+        ["finance_query_yahoo"]
+    );
+    assert_eq!(
+        provider_crate_names_in("fn f() { finance_query_fred::init(); }"),
+        ["finance_query_fred"]
+    );
+    assert_eq!(
+        provider_crate_names_in("fn f() { m!(finance_query_edgar::x); }"),
+        ["finance_query_edgar"]
+    );
+    assert!(
+        provider_crate_names_in(
+            "//! finance_query_yahoo\n/// finance_query_fred\nfn f() { let _ = \"finance_query_edgar\"; }"
+        )
+        .is_empty()
+    );
 }

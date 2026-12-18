@@ -63,7 +63,8 @@ pub struct NetSharePurchaseActivity {
 
 impl NetSharePurchaseActivity {
     /// Rescales the insider share percents from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
             buy_percent_insider_shares: self
                 .buy_percent_insider_shares

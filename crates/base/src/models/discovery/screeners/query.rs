@@ -1,484 +1,391 @@
-use super::condition::{
-    LogicalOperator, QueryCondition, QueryGroup, QueryOperand, ScreenerField, ScreenerFieldExt,
-};
-use super::fields::{EquityField, FundField};
-use serde::{Deserialize, Serialize};
+//! Custom screener queries.
 
-// ============================================================================
-// QuoteType
-// ============================================================================
+use super::fields::{EquityField, FundField, ScreenerField};
+use super::filter::ScreenerFilter;
+use crate::error::FinanceError;
+use finance_query_types::constants::Region;
+use serde::{Deserialize, Serialize};
 
 /// Quote type for custom screener queries.
 ///
-/// Yahoo Finance only supports `EQUITY` and `MUTUALFUND` for custom screener queries.
+/// The custom screener serves equities and mutual funds. The `Fund*` types of this module
+/// screen mutual funds.
 ///
-/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing a request body takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
-pub enum QuoteType {
-    /// Equity (stocks) — use [`EquityScreenerQuery`] with [`EquityField`] conditions.
+/// Serializes as the lowercase [`as_str`](Self::as_str) name and deserializes whatever
+/// [`FromStr`](std::str::FromStr) accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum ScreenerQuoteType {
+    /// Equity (stocks), screened with [`EquityScreenerQuery`].
     #[default]
-    #[serde(rename = "EQUITY", alias = "equity", alias = "stock", alias = "stocks")]
     Equity,
-    /// Mutual funds — use [`FundScreenerQuery`] with [`FundField`] conditions.
-    #[serde(
-        rename = "MUTUALFUND",
-        alias = "mutualfund",
-        alias = "mutual-fund",
-        alias = "mutual_fund",
-        alias = "fund",
-        alias = "funds"
-    )]
+    /// Mutual funds, screened with [`FundScreenerQuery`].
     MutualFund,
 }
 
-impl std::str::FromStr for QuoteType {
-    type Err = ();
+impl ScreenerQuoteType {
+    /// The lowercase name used in request bodies.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Equity => "equity",
+            Self::MutualFund => "mutualfund",
+        }
+    }
+}
+
+impl std::str::FromStr for ScreenerQuoteType {
+    type Err = finance_query_types::ParseEnumError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().replace(['-', '_'], "").as_str() {
-            "equity" | "stock" | "stocks" => Ok(QuoteType::Equity),
-            "mutualfund" | "fund" | "funds" => Ok(QuoteType::MutualFund),
-            _ => Err(()),
+            "equity" | "stock" | "stocks" => Ok(ScreenerQuoteType::Equity),
+            "mutualfund" => Ok(ScreenerQuoteType::MutualFund),
+            _ => Err(finance_query_types::ParseEnumError::new(
+                "ScreenerQuoteType",
+                s,
+            )),
         }
     }
 }
 
-// ============================================================================
-// SortType
-// ============================================================================
+impl Serialize for ScreenerQuoteType {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for ScreenerQuoteType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(serde::de::Error::custom)
+    }
+}
 
 /// Sort direction for screener results.
 ///
-/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing a request body takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(rename_all = "UPPERCASE")]
-pub enum SortType {
-    /// Sort ascending (smallest first) — `"ASC"`
-    #[serde(rename = "ASC", alias = "asc", alias = "ascending")]
-    Asc,
-    /// Sort descending (largest first) — `"DESC"`
+/// Parses `asc`, `ascending`, `desc` and `descending` in any case. Serializes as the
+/// lowercase [`as_str`](Self::as_str) name and deserializes whatever
+/// [`FromStr`](std::str::FromStr) accepts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum SortOrder {
+    /// Smallest first.
+    Ascending,
+    /// Largest first.
     #[default]
-    #[serde(rename = "DESC", alias = "desc", alias = "descending")]
-    Desc,
+    Descending,
 }
 
-impl std::str::FromStr for SortType {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.to_lowercase().as_str() {
-            "asc" | "ascending" => Ok(SortType::Asc),
-            "desc" | "descending" => Ok(SortType::Desc),
-            _ => Err(()),
+impl SortOrder {
+    /// The lowercase name used in request bodies.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ascending => "asc",
+            Self::Descending => "desc",
         }
     }
 }
 
-// ============================================================================
-// ScreenerQuery<F>
-// ============================================================================
+impl std::fmt::Display for SortOrder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
 
-/// A typed custom screener query for Yahoo Finance.
+impl std::str::FromStr for SortOrder {
+    type Err = finance_query_types::ParseEnumError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.to_ascii_lowercase().as_str() {
+            "asc" | "ascending" => Ok(Self::Ascending),
+            "desc" | "descending" => Ok(Self::Descending),
+            _ => Err(finance_query_types::ParseEnumError::new("SortOrder", s)),
+        }
+    }
+}
+
+impl Serialize for SortOrder {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for SortOrder {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(serde::de::Error::custom)
+    }
+}
+
+/// A custom screener query.
 ///
-/// The type parameter `F` determines which field set is valid for this query.
-/// Use the type aliases for the common cases:
-/// - [`EquityScreenerQuery`] — for stock screeners
-/// - [`FundScreenerQuery`] — for mutual fund screeners
-///
-/// # Example
+/// `F` selects the screener: [`EquityField`] or [`FundField`], usually through the
+/// [`EquityScreenerQuery`] and [`FundScreenerQuery`] aliases.
 ///
 /// ```
 /// # use finance_query_base as finance_query;
-/// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
+/// use finance_query::Region;
+/// use finance_query::Sector;
+/// use finance_query::{
+///     EquityField, EquityRegion, EquityScreenerQuery, EquitySector, SortOrder,
+/// };
 ///
-/// // Find US large-cap value stocks
 /// let query = EquityScreenerQuery::new()
-///     .size(25)
-///     .sort_by(EquityField::IntradayMarketCap, false)
-///     .add_condition(EquityField::Region.eq_str("us"))
-///     .add_condition(EquityField::AvgDailyVol3M.gt(200_000.0))
-///     .add_condition(EquityField::PeRatio.between(10.0, 25.0))
-///     .add_condition(EquityField::IntradayMarketCap.gt(10_000_000_000.0))
-///     .include_fields(vec![
-///         EquityField::Ticker,
-///         EquityField::CompanyShortName,
-///         EquityField::IntradayPrice,
-///         EquityField::PeRatio,
-///         EquityField::IntradayMarketCap,
-///     ]);
+///     .sort_by(EquityField::MarketCap, SortOrder::Descending)
+///     .filter(EquityRegion.is(Region::UnitedStates))
+///     .filter(
+///         EquityField::PeRatio
+///             .between(10.0, 25.0)
+///             .or(EquitySector.any_of([Sector::Technology, Sector::Healthcare])),
+///     )
+///     .columns([EquityField::ReturnOnEquity]);
 /// ```
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ScreenerQuery<F: ScreenerField = EquityField> {
-    /// Number of results to return (default: 25, max: 250).
-    pub size: u32,
-
-    /// Starting offset for pagination (default: 0).
-    pub offset: u32,
-
-    /// Sort direction.
-    pub sort_type: SortType,
-
-    /// Field to sort by.
-    pub sort_field: F,
-
-    /// Fields to include in the response.
-    pub include_fields: Vec<F>,
-
-    /// Top-level logical operator combining all conditions.
-    pub top_operator: LogicalOperator,
-
-    /// The nested condition tree.
-    pub query: QueryGroup<F>,
-
-    /// Quote type — determines which Yahoo Finance screener endpoint is used.
-    pub quote_type: QuoteType,
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct ScreenerQuery<F: ScreenerField> {
+    count: u32,
+    offset: u32,
+    sort_field: F,
+    sort_order: SortOrder,
+    columns: Vec<F>,
+    filter: Option<ScreenerFilter<F>>,
 }
 
-/// Type alias for equity (stock) screener queries.
-///
-/// Use [`EquityField`] variants to build conditions.
+/// A custom equity screener query.
 pub type EquityScreenerQuery = ScreenerQuery<EquityField>;
 
-/// Type alias for mutual fund screener queries.
-///
-/// Use [`FundField`] variants to build conditions.
+/// A custom mutual fund screener query.
 pub type FundScreenerQuery = ScreenerQuery<FundField>;
 
-// ============================================================================
-// Default impls
-// ============================================================================
-
-impl Default for ScreenerQuery<EquityField> {
-    fn default() -> Self {
-        Self {
-            size: 25,
-            offset: 0,
-            sort_type: SortType::Desc,
-            sort_field: EquityField::IntradayMarketCap,
-            include_fields: vec![
-                EquityField::Ticker,
-                EquityField::CompanyShortName,
-                EquityField::IntradayPrice,
-                EquityField::IntradayPriceChange,
-                EquityField::PercentChange,
-                EquityField::IntradayMarketCap,
-                EquityField::DayVolume,
-                EquityField::AvgDailyVol3M,
-                EquityField::PeRatio,
-                EquityField::FiftyTwoWkPctChange,
-            ],
-            top_operator: LogicalOperator::And,
-            query: QueryGroup::new(LogicalOperator::And),
-            quote_type: QuoteType::Equity,
-        }
-    }
-}
-
-impl Default for ScreenerQuery<FundField> {
-    fn default() -> Self {
-        Self {
-            size: 25,
-            offset: 0,
-            sort_type: SortType::Desc,
-            sort_field: FundField::IntradayPrice,
-            include_fields: vec![
-                FundField::Ticker,
-                FundField::CompanyShortName,
-                FundField::IntradayPrice,
-                FundField::IntradayPriceChange,
-                FundField::CategoryName,
-                FundField::PerformanceRating,
-                FundField::RiskRating,
-            ],
-            top_operator: LogicalOperator::And,
-            query: QueryGroup::new(LogicalOperator::And),
-            quote_type: QuoteType::MutualFund,
-        }
-    }
-}
-
-// ============================================================================
-// Shared builder methods
-// ============================================================================
-
 impl<F: ScreenerField> ScreenerQuery<F> {
-    /// Create a new screener query with default settings.
-    pub fn new() -> Self
-    where
-        Self: Default,
-    {
-        Self::default()
-    }
+    /// Largest page the screener serves.
+    pub const MAX_COUNT: u32 = 250;
 
-    /// Set the number of results to return (capped at 250).
-    pub fn size(mut self, size: u32) -> Self {
-        self.size = size.min(250);
-        self
-    }
-
-    /// Set the pagination offset.
-    pub fn offset(mut self, offset: u32) -> Self {
-        self.offset = offset;
-        self
-    }
-
-    /// Set the field to sort by and the sort direction.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use finance_query_base as finance_query;
-    /// use finance_query::{EquityField, EquityScreenerQuery};
-    ///
-    /// let query = EquityScreenerQuery::new()
-    ///     .sort_by(EquityField::PeRatio, true);  // ascending P/E
-    /// ```
-    pub fn sort_by(mut self, field: F, ascending: bool) -> Self {
-        self.sort_field = field;
-        self.sort_type = if ascending {
-            SortType::Asc
-        } else {
-            SortType::Desc
-        };
-        self
-    }
-
-    /// Set the top-level logical operator (AND or OR).
-    pub fn top_operator(mut self, op: LogicalOperator) -> Self {
-        self.top_operator = op;
-        self
-    }
-
-    /// Set which fields to include in the response.
-    pub fn include_fields(mut self, fields: Vec<F>) -> Self {
-        self.include_fields = fields;
-        self
-    }
-
-    /// Add a field to include in the response.
-    pub fn add_include_field(mut self, field: F) -> Self {
-        self.include_fields.push(field);
-        self
-    }
-
-    /// Add a typed filter condition to this query (ANDed with all others).
-    ///
-    /// Conditions are added directly as operands of the top-level AND group,
-    /// matching the format Yahoo Finance's screener API expects. Use
-    /// [`add_or_conditions`](Self::add_or_conditions) when you need to match
-    /// any of several values for the same field.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use finance_query_base as finance_query;
-    /// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
-    ///
-    /// let query = EquityScreenerQuery::new()
-    ///     .add_condition(EquityField::Region.eq_str("us"))
-    ///     .add_condition(EquityField::PeRatio.between(10.0, 25.0))
-    ///     .add_condition(EquityField::AvgDailyVol3M.gt(200_000.0));
-    /// ```
-    pub fn add_condition(mut self, condition: QueryCondition<F>) -> Self {
-        self.query.add_operand(QueryOperand::Condition(condition));
-        self
-    }
-
-    /// Add multiple conditions that are OR'd together.
-    ///
-    /// # Example
-    ///
-    /// ```
-    /// # use finance_query_base as finance_query;
-    /// use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt};
-    ///
-    /// // Accept US or GB region
-    /// let query = EquityScreenerQuery::new()
-    ///     .add_or_conditions(vec![
-    ///         EquityField::Region.eq_str("us"),
-    ///         EquityField::Region.eq_str("gb"),
-    ///     ]);
-    /// ```
-    pub fn add_or_conditions(mut self, conditions: Vec<QueryCondition<F>>) -> Self {
-        let mut or_group = QueryGroup::new(LogicalOperator::Or);
-        for condition in conditions {
-            or_group.add_operand(QueryOperand::Condition(condition));
+    /// Starts a query sorted by the default field, 25 rows from the top, with no filter.
+    pub fn new() -> Self {
+        Self {
+            count: 25,
+            offset: 0,
+            sort_field: F::DEFAULT_SORT,
+            sort_order: SortOrder::Descending,
+            columns: Vec::new(),
+            filter: None,
         }
-        self.query.add_operand(QueryOperand::Group(or_group));
-        self
+    }
+
+    /// Sets the number of rows per page.
+    ///
+    /// Fails with [`FinanceError::InvalidParameter`] above [`MAX_COUNT`](Self::MAX_COUNT).
+    pub fn count(self, count: u32) -> crate::error::Result<Self> {
+        if count > Self::MAX_COUNT {
+            return Err(FinanceError::invalid_parameter(
+                "count",
+                format!("must be at most {}", Self::MAX_COUNT),
+            ));
+        }
+        Ok(Self { count, ..self })
+    }
+
+    /// Sets the index of the first row.
+    pub fn offset(self, offset: u32) -> Self {
+        Self { offset, ..self }
+    }
+
+    /// Sorts rows by `field`.
+    pub fn sort_by(self, field: F, order: SortOrder) -> Self {
+        Self {
+            sort_field: field,
+            sort_order: order,
+            ..self
+        }
+    }
+
+    /// Sets the fields returned for every row, beyond the quote.
+    pub fn columns(self, columns: impl IntoIterator<Item = F>) -> Self {
+        Self {
+            columns: columns.into_iter().collect(),
+            ..self
+        }
+    }
+
+    /// Adds a condition that must hold together with every earlier filter.
+    pub fn filter(self, filter: ScreenerFilter<F>) -> Self {
+        let filter = match self.filter {
+            Some(existing) => existing.and(filter),
+            None => filter,
+        };
+        Self {
+            filter: Some(filter),
+            ..self
+        }
+    }
+
+    /// Rows per page.
+    pub fn get_count(&self) -> u32 {
+        self.count
+    }
+
+    /// Index of the first row.
+    pub fn get_offset(&self) -> u32 {
+        self.offset
+    }
+
+    /// Field rows are sorted by.
+    pub fn get_sort_field(&self) -> F {
+        self.sort_field
+    }
+
+    /// Direction rows are sorted in.
+    pub fn get_sort_order(&self) -> SortOrder {
+        self.sort_order
+    }
+
+    /// Fields returned for every row, beyond the quote.
+    pub fn get_columns(&self) -> &[F] {
+        &self.columns
+    }
+
+    /// Conditions every row must satisfy.
+    pub fn get_filter(&self) -> Option<&ScreenerFilter<F>> {
+        self.filter.as_ref()
     }
 }
 
-// ============================================================================
-// Equity preset constructors
-// ============================================================================
+impl<F: ScreenerField> Default for ScreenerQuery<F> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl ScreenerQuery<EquityField> {
-    /// Preset: US stocks sorted by short interest percentage of float.
+    /// US stocks sorted by short interest as a share of float.
     ///
-    /// Filters: US region, average daily volume > 200K.
-    ///
-    /// ```no_run
-    /// # use finance_query_base as finance_query;
-    /// use finance_query::{EquityScreenerQuery, finance};
-    ///
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// let results = finance::custom_screener(EquityScreenerQuery::most_shorted()).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
+    /// Filters: US region, average daily volume above 200K.
     pub fn most_shorted() -> Self {
         Self::new()
-            .sort_by(EquityField::ShortPctFloat, false)
-            .add_condition(EquityField::Region.eq_str("us"))
-            .add_condition(EquityField::AvgDailyVol3M.gt(200_000.0))
+            .sort_by(EquityField::ShortPercentOfFloat, SortOrder::Descending)
+            .filter(super::categories::EquityRegion.is(Region::UnitedStates))
+            .filter(EquityField::AvgVolume3M.gt(200_000.0))
     }
 
-    /// Preset: US stocks with forward dividend yield > 3%, sorted by yield descending.
+    /// US stocks yielding more than 3%, sorted by forward dividend yield.
     ///
-    /// Filters: US region, forward dividend yield > 3%, average daily volume > 100K.
-    ///
-    /// ```no_run
-    /// # use finance_query_base as finance_query;
-    /// use finance_query::{EquityScreenerQuery, finance};
-    ///
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// let results = finance::custom_screener(EquityScreenerQuery::high_dividend()).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
+    /// Filters: US region, forward dividend yield above 3%, average daily volume above 100K.
     pub fn high_dividend() -> Self {
         Self::new()
-            .sort_by(EquityField::ForwardDivYield, false)
-            .add_condition(EquityField::Region.eq_str("us"))
-            .add_condition(EquityField::ForwardDivYield.gt(3.0))
-            .add_condition(EquityField::AvgDailyVol3M.gt(100_000.0))
+            .sort_by(EquityField::ForwardDividendYield, SortOrder::Descending)
+            .filter(super::categories::EquityRegion.is(Region::UnitedStates))
+            .filter(EquityField::ForwardDividendYield.gt(3.0))
+            .filter(EquityField::AvgVolume3M.gt(100_000.0))
     }
 
-    /// Preset: US large-cap stocks with positive EPS growth, sorted by market cap.
+    /// US large caps with positive EPS growth, sorted by market cap.
     ///
-    /// Filters: US region, market cap > $10B, positive EPS growth.
-    ///
-    /// ```no_run
-    /// # use finance_query_base as finance_query;
-    /// use finance_query::{EquityScreenerQuery, finance};
-    ///
-    /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-    /// let results = finance::custom_screener(EquityScreenerQuery::large_cap_growth()).await?;
-    /// # Ok(())
-    /// # }
-    /// ```
+    /// Filters: US region, market cap above $10B, positive EPS growth.
     pub fn large_cap_growth() -> Self {
         Self::new()
-            .sort_by(EquityField::IntradayMarketCap, false)
-            .add_condition(EquityField::Region.eq_str("us"))
-            .add_condition(EquityField::IntradayMarketCap.gt(10_000_000_000.0))
-            .add_condition(EquityField::EpsGrowth.gt(0.0))
+            .sort_by(EquityField::MarketCap, SortOrder::Descending)
+            .filter(super::categories::EquityRegion.is(Region::UnitedStates))
+            .filter(EquityField::MarketCap.gt(10_000_000_000.0))
+            .filter(EquityField::EpsGrowth.gt(0.0))
     }
 }
 
-// ============================================================================
-// Tests
-// ============================================================================
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SortWire<F> {
+    field: F,
+    order: SortOrder,
+}
 
-#[cfg(test)]
-mod tests {
-    use super::super::condition::ScreenerFieldExt;
-    use super::*;
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct QueryOut<'a, F: ScreenerField> {
+    quote_type: &'static str,
+    count: u32,
+    offset: u32,
+    sort: SortWire<F>,
+    columns: &'a [F],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    filter: &'a Option<ScreenerFilter<F>>,
+}
 
-    #[test]
-    fn test_default_equity_query() {
-        let query = EquityScreenerQuery::new();
-        assert_eq!(query.size, 25);
-        assert_eq!(query.offset, 0);
-        assert_eq!(query.quote_type, QuoteType::Equity);
-        assert_eq!(query.sort_field, EquityField::IntradayMarketCap);
+impl<F: ScreenerField> Serialize for ScreenerQuery<F> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        QueryOut {
+            quote_type: F::QUOTE_TYPE.as_str(),
+            count: self.count,
+            offset: self.offset,
+            sort: SortWire {
+                field: self.sort_field,
+                order: self.sort_order,
+            },
+            columns: &self.columns,
+            filter: &self.filter,
+        }
+        .serialize(serializer)
     }
+}
 
-    #[test]
-    fn test_default_fund_query() {
-        let query = FundScreenerQuery::new();
-        assert_eq!(query.size, 25);
-        assert_eq!(query.quote_type, QuoteType::MutualFund);
-        assert_eq!(query.sort_field, FundField::IntradayPrice);
-    }
+#[derive(Deserialize)]
+#[serde(
+    rename_all = "camelCase",
+    deny_unknown_fields,
+    bound(deserialize = "F: ScreenerField")
+)]
+struct SortIn<F: ScreenerField> {
+    field: Option<F>,
+    order: Option<SortOrder>,
+}
 
-    #[test]
-    fn test_most_shorted_preset() {
-        let query = EquityScreenerQuery::most_shorted();
-        assert_eq!(query.sort_field, EquityField::ShortPctFloat);
-        assert_eq!(query.sort_type, SortType::Desc);
-    }
+#[derive(Deserialize)]
+#[serde(
+    rename_all = "camelCase",
+    deny_unknown_fields,
+    bound(deserialize = "F: ScreenerField")
+)]
+struct QueryIn<F: ScreenerField> {
+    quote_type: Option<ScreenerQuoteType>,
+    #[serde(alias = "size")]
+    count: Option<u32>,
+    offset: Option<u32>,
+    sort: Option<SortIn<F>>,
+    #[serde(default)]
+    columns: Vec<F>,
+    filter: Option<ScreenerFilter<F>>,
+}
 
-    #[test]
-    fn test_high_dividend_preset() {
-        let query = EquityScreenerQuery::high_dividend();
-        assert_eq!(query.sort_field, EquityField::ForwardDivYield);
-    }
-
-    #[test]
-    fn test_large_cap_growth_preset() {
-        let query = EquityScreenerQuery::large_cap_growth();
-        assert_eq!(query.sort_field, EquityField::IntradayMarketCap);
-    }
-
-    #[test]
-    fn test_sort_by_typed_field() {
-        let query = EquityScreenerQuery::new().sort_by(EquityField::PeRatio, true);
-        assert_eq!(query.sort_field, EquityField::PeRatio);
-        assert_eq!(query.sort_type, SortType::Asc);
-    }
-
-    #[test]
-    fn test_size_capped_at_250() {
-        let query = EquityScreenerQuery::new().size(9999);
-        assert_eq!(query.size, 250);
-    }
-
-    #[test]
-    fn test_query_serializes_sort_field_as_string() {
-        let query = EquityScreenerQuery::new().sort_by(EquityField::PeRatio, false);
-        let json = serde_json::to_value(&query).unwrap();
-        assert_eq!(json["sortField"], "peratio.lasttwelvemonths");
-        assert_eq!(json["sortType"], "DESC");
-    }
-
-    #[test]
-    fn test_query_serializes_include_fields_as_strings() {
-        let query = EquityScreenerQuery::new()
-            .include_fields(vec![EquityField::Ticker, EquityField::PeRatio]);
-        let json = serde_json::to_value(&query).unwrap();
-        let fields = json["includeFields"].as_array().unwrap();
-        assert_eq!(fields[0], "ticker");
-        assert_eq!(fields[1], "peratio.lasttwelvemonths");
-    }
-
-    #[test]
-    fn test_add_condition_adds_directly_to_and_group() {
-        let query = EquityScreenerQuery::new().add_condition(EquityField::Region.eq_str("us"));
-        let json = serde_json::to_value(&query).unwrap();
-        // condition is a direct operand of the AND group (no OR wrapper)
-        let outer_operands = json["query"]["operands"].as_array().unwrap();
-        assert_eq!(outer_operands.len(), 1);
-        assert_eq!(outer_operands[0]["operator"], "eq");
-        assert_eq!(outer_operands[0]["operands"][0], "region");
-    }
-
-    #[test]
-    fn test_full_query_serialization() {
-        let query = EquityScreenerQuery::new()
-            .size(10)
-            .add_condition(EquityField::Region.eq_str("us"))
-            .add_condition(EquityField::AvgDailyVol3M.gt(200_000.0));
-
-        let json = serde_json::to_string(&query).unwrap();
-        assert!(json.contains("\"size\":10"));
-        assert!(json.contains("\"region\""));
-        assert!(json.contains("\"avgdailyvol3m\""));
-        assert!(json.contains("\"EQUITY\""));
+impl<'de, F: ScreenerField> Deserialize<'de> for ScreenerQuery<F> {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let wire = QueryIn::<F>::deserialize(deserializer)?;
+        if wire.quote_type.is_some_and(|q| q != F::QUOTE_TYPE) {
+            return Err(serde::de::Error::custom(format!(
+                "quoteType does not match a {} screener",
+                F::QUOTE_TYPE.as_str()
+            )));
+        }
+        if wire.count.is_some_and(|count| count > Self::MAX_COUNT) {
+            return Err(serde::de::Error::custom(format!(
+                "page size must be at most {}",
+                Self::MAX_COUNT
+            )));
+        }
+        let query = Self::new();
+        let (sort_field, sort_order) =
+            wire.sort.map_or((query.sort_field, query.sort_order), |s| {
+                (
+                    s.field.unwrap_or(query.sort_field),
+                    s.order.unwrap_or(query.sort_order),
+                )
+            });
+        Ok(Self {
+            count: wire.count.unwrap_or(query.count),
+            offset: wire.offset.unwrap_or(query.offset),
+            sort_field,
+            sort_order,
+            columns: wire.columns,
+            filter: wire.filter,
+        })
     }
 }

@@ -40,12 +40,11 @@ pub use finance_query_server::graphql::fields::{
     GQL_RECOMMENDATION_TREND_VALID_FIELDS, GQL_RECOMMENDATION_VALID_FIELDS,
     GQL_RISK_FACTOR_VALID_FIELDS, GQL_SCREENER_RESULTS_VALID_FIELDS,
     GQL_SEARCH_RESULTS_VALID_FIELDS, GQL_SECTOR_VALID_FIELDS, GQL_SPARK_VALID_FIELDS,
-    GQL_SPLIT_VALID_FIELDS, GQL_TRANSCRIPT_VALID_FIELDS, GQL_TREASURY_AUCTION_VALID_FIELDS,
-    GQL_TREASURY_YIELD_VALID_FIELDS, GQL_TRENDING_VALID_FIELDS, GQL_UPCOMING_AUCTION_VALID_FIELDS,
-    INDICATOR_COMPOSITE_FIELDS, INDUSTRY_COMPOSITE_FIELDS, LOOKUP_RESULTS_COMPOSITE_FIELDS,
-    MACRO_SERIES_COMPOSITE_FIELDS, MARKET_CALENDAR_DETAIL_UNION_SELECTION,
-    MARKET_HOURS_COMPOSITE_FIELDS, NEWS_COMPOSITE_FIELDS, OPTIONS_COMPOSITE_FIELDS,
-    RECOMMENDATION_COMPOSITE_FIELDS, SCREENER_RESULTS_COMPOSITE_FIELDS,
+    GQL_SPLIT_VALID_FIELDS, GQL_TREASURY_AUCTION_VALID_FIELDS, GQL_TREASURY_YIELD_VALID_FIELDS,
+    GQL_TRENDING_VALID_FIELDS, GQL_UPCOMING_AUCTION_VALID_FIELDS, INDICATOR_COMPOSITE_FIELDS,
+    INDUSTRY_COMPOSITE_FIELDS, LOOKUP_RESULTS_COMPOSITE_FIELDS, MACRO_SERIES_COMPOSITE_FIELDS,
+    MARKET_CALENDAR_DETAIL_UNION_SELECTION, MARKET_HOURS_COMPOSITE_FIELDS, NEWS_COMPOSITE_FIELDS,
+    OPTIONS_COMPOSITE_FIELDS, RECOMMENDATION_COMPOSITE_FIELDS, SCREENER_RESULTS_COMPOSITE_FIELDS,
     SEARCH_RESULTS_COMPOSITE_FIELDS, SECTOR_COMPOSITE_FIELDS, escape_gql_string,
     gql_string_list_literal, unwrap_field, unwrap_ticker_field,
 };
@@ -68,7 +67,7 @@ use crate::error::invalid_params;
 /// Default page size applied when a tool's `limit` param is omitted.
 pub const DEFAULT_MCP_PAGE_SIZE: u32 = 25;
 
-/// Always wrap a Connection JSON value as `{ items, pageInfo }` for MCP —
+/// Always wrap a Connection JSON value as `{ items, pageInfo }` for MCP,
 /// unlike REST's `unwrap_connection`, there's no "unpaginated" mode since
 /// pagination is on by default for this transport.
 pub fn wrap_connection(data: serde_json::Value) -> serde_json::Value {
@@ -78,7 +77,7 @@ pub fn wrap_connection(data: serde_json::Value) -> serde_json::Value {
     })
 }
 
-/// Always wrap one nested field within an object as `{items, pageInfo}` — for
+/// Always wrap one nested field within an object as `{items, pageInfo}`, for
 /// wrapper types where only one nested list is paginated (dividends, chart
 /// candles, search quotes, holders ownership/transaction/roster lists).
 pub fn wrap_nested_connection(mut data: serde_json::Value, field: &str) -> serde_json::Value {
@@ -96,10 +95,10 @@ pub fn wrap_nested_connection(mut data: serde_json::Value, field: &str) -> serde
 // `escape_gql_string`/`gql_string_list_literal`/`unwrap_ticker_field`/
 // `unwrap_field`) live in `finance_query_server::graphql::fields`, shared with
 // the REST layer (`server/src/main.rs`) so the two transports can't drift on
-// what a GraphQL type's valid field names are. Only `*_DEFAULT_FIELDS` below —
+// what a GraphQL type's valid field names are. Only `*_DEFAULT_FIELDS` below stay local to this file:
 // MCP's curated "when `fields` is omitted" policy, deliberately smaller than
 // REST's (which defaults to everything) to keep responses small for an LLM
-// context window — stays local to this file.
+// context window.
 
 /// Curated default field set for MCP `get_chart` when `fields` is omitted.
 pub const GQL_CHART_DEFAULT_FIELDS: &[&str] = &["symbol", "meta", "candles"];
@@ -125,35 +124,39 @@ pub const GQL_CANDLE_DEFAULT_FIELDS: &[&str] =
     &["timestamp", "open", "high", "low", "close", "volume"];
 
 /// Curated default field set for MCP `get_news` when `fields` is omitted.
-pub const GQL_NEWS_DEFAULT_FIELDS: &[&str] = &["title", "link", "source", "time", "sentiment"];
+pub const GQL_NEWS_DEFAULT_FIELDS: &[&str] =
+    &["title", "link", "source", "publishedAt", "sentiment"];
 
 /// Curated default field set for MCP `get_feeds` when `fields` is omitted.
-pub const GQL_FEEDS_DEFAULT_FIELDS: &[&str] = &["title", "url", "published", "source"];
+pub const GQL_FEEDS_DEFAULT_FIELDS: &[&str] = &["title", "link", "publishedAt", "source"];
 
-/// Default field set for MCP `get_trending` — all 4 fields, since the type is
+/// Default field set for MCP `get_trending`. All 4 fields, since the type is
 /// already tiny (unlike quote/chart there's no bloat to curate away).
 pub const GQL_TRENDING_DEFAULT_FIELDS: &[&str] = GQL_TRENDING_VALID_FIELDS;
 
-/// Curated default field set for MCP `get_spark` — close prices + timestamps
+/// Curated default field set for MCP `get_spark`, close prices + timestamps
 /// only; `meta` is the whole non-sparkline payload, dropped by default.
 pub const GQL_SPARK_DEFAULT_FIELDS: &[&str] = &["symbol", "timestamps", "closes"];
 
-/// Default fields for MCP `get_market_summary`/`get_fear_and_greed` — both
-/// tiny types, no bloat to curate away.
+/// Default fields for MCP `get_market_summary`/`get_fear_and_greed`, both
+/// tiny types with no bloat to curate away.
 pub const GQL_MARKET_SUMMARY_DEFAULT_FIELDS: &[&str] = GQL_MARKET_SUMMARY_VALID_FIELDS;
 pub const GQL_FEAR_AND_GREED_DEFAULT_FIELDS: &[&str] = GQL_FEAR_AND_GREED_VALID_FIELDS;
 
-/// Default fields for MCP `search` — quotes/news are the primary payload;
+/// Default fields for MCP `search`: quotes/news are the primary payload;
 /// count/totalTime metadata is dropped by default to keep responses small.
 pub const GQL_SEARCH_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes", "news"];
 
-/// Default fields for MCP `lookup` — the quote list is the whole point.
+/// Default fields for MCP `lookup`: the quote list is the whole point.
 pub const GQL_LOOKUP_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes"];
 
-/// Default fields for MCP `screener` — the quote list; per-quote-item
+/// Default fields for MCP `screener`: the quote list; per-quote-item
 /// fields are always fully expanded (no sub-selection below `quotes`, same
 /// as REST) since `ScreenerQuote` items are the whole point of the call.
 pub const GQL_SCREENER_RESULTS_DEFAULT_FIELDS: &[&str] = &["quotes"];
+
+/// Default fields for MCP `custom_screener`: the rows and the paging counters.
+pub const GQL_CUSTOM_SCREENER_DEFAULT_FIELDS: &[&str] = &["rows", "total", "offset", "size"];
 
 /// Default fields for MCP `get_dividends`.
 pub const GQL_DIVIDENDS_DEFAULT_FIELDS: &[&str] = &["dividends", "analytics"];
@@ -169,11 +172,11 @@ pub const GQL_RISK_VALID_FIELDS: &[&str] = &[
     "cvar95",
     "cvar99",
     "parametricCvar95",
-    "omega",
-    "kelly",
-    "sharpe",
-    "sortino",
-    "calmar",
+    "omegaRatio",
+    "kellyCriterion",
+    "sharpeRatio",
+    "sortinoRatio",
+    "calmarRatio",
     "beta",
     "maxDrawdown",
     "maxDrawdownRecoveryPeriods",
@@ -188,7 +191,7 @@ pub const GQL_RISK_DEFAULT_FIELDS: &[&str] = GQL_RISK_VALID_FIELDS;
 // ── Holders (6 GraphQL fields, each a structurally distinct type) ───────────
 //
 // Every holders type's top-level VALID_FIELDS, plus (where a top-level field
-// is itself composite — a list of objects) its required nested sub-selection.
+// is itself composite, a list of objects) its required nested sub-selection.
 // `holder_type` (analysis.rs) selects WHICH of these 6 to query; `fields`
 // selects among that type's own top-level fields.
 
@@ -326,7 +329,7 @@ pub fn build_type_spec_selection(
             .collect(),
         _ => default_fields.to_vec(),
     };
-    // Every requested name was unknown — fall back to the curated defaults
+    // Every requested name was unknown: fall back to the curated defaults
     // rather than emitting an empty (syntactically invalid) GraphQL selection.
     if chosen.is_empty() {
         chosen = default_fields.to_vec();
@@ -412,10 +415,30 @@ pub const GQL_EDGAR_FACTS_DEFAULT_FIELDS: &[&str] = &["concept", "unit", "dataPo
 
 // ── Transcripts ──────────────────────────────────────────────────────────────
 
-/// Default fields: excludes nothing at the top level (the bloat-avoidance
-/// happens inside the `transcript` composite sub-selection, which stops at
-/// paragraph-text level and excludes sentence/word-level timing data).
-pub const GQL_TRANSCRIPT_DEFAULT_FIELDS: &[&str] = GQL_TRANSCRIPT_VALID_FIELDS;
+/// Fields selectable on `get_transcripts`: the flat transcript fields plus the
+/// paginated `paragraphs` connection.
+pub const GQL_TRANSCRIPT_VALID_FIELDS: &[&str] = &[
+    "symbol",
+    "quarter",
+    "year",
+    "date",
+    "title",
+    "url",
+    "text",
+    "paragraphs",
+];
+
+/// Default fields: paragraphs stand in for the whole-call `text` blob, which
+/// can run tens of thousands of tokens.
+pub const GQL_TRANSCRIPT_DEFAULT_FIELDS: &[&str] = &[
+    "symbol",
+    "quarter",
+    "year",
+    "date",
+    "title",
+    "url",
+    "paragraphs",
+];
 
 // ── Sector / Industry (market-wide, top-level QueryRoot fields) ────────────
 //
@@ -433,7 +456,7 @@ pub const GQL_INDUSTRY_DEFAULT_FIELDS: &[&str] = GQL_INDUSTRY_VALID_FIELDS;
 // ── `fields`/`metrics`/`concepts` CSV param parsing ──────────────────────────
 
 /// Parse a comma-separated tool param (`fields`, `metrics`, `concepts`, ...)
-/// into a trimmed, non-empty list — `None` stays `None` (caller didn't ask).
+/// into a trimmed, non-empty list. `None` stays `None` (caller didn't ask).
 pub fn parse_fields(csv: Option<String>) -> Option<Vec<String>> {
     csv.map(|f| {
         f.split(',')
@@ -534,38 +557,33 @@ pub fn build_union_selection(
 
 /// Map `async_graphql::Response::errors` to an `McpError`.
 ///
-/// When *any* error in the list carries a `status` extension (set by
-/// `finance_error_to_gql`), we map it to `McpError::internal_error`
-/// (message passthrough), matching today's `finance_err` behaviour.
+/// An error with a `status` extension (set by `to_gql_error` and the resolver
+/// helpers) is a caller mistake only when its `code` is `BAD_REQUEST`: the
+/// status alone can't tell, since an upstream HTTP 400 arrives as
+/// `SERVER_ERROR` with status 400. Everything else with a status is an
+/// internal error, message passthrough either way.
 ///
 /// Errors without a `status` extension (pure GraphQL-layer: parse failure,
 /// unknown field, depth/complexity limit exceeded) are mapped to
 /// `McpError::invalid_params`.
 pub fn gql_errors_to_mcp(errors: &[async_graphql::ServerError]) -> McpError {
-    // Check if any error has a `status` extension (library-level error).
-    let has_status = errors.iter().any(|e| {
-        e.extensions
-            .as_ref()
-            .and_then(|ext| ext.get("status"))
-            .is_some()
+    let extension = |e: &async_graphql::ServerError, key: &str| {
+        e.extensions.as_ref().and_then(|ext| ext.get(key).cloned())
+    };
+    let caller_fault = errors.iter().all(|e| {
+        extension(e, "status").is_none()
+            || extension(e, "code") == Some(async_graphql::Value::from("BAD_REQUEST"))
     });
+    let msg: String = errors
+        .iter()
+        .map(|e| e.message.as_str())
+        .collect::<Vec<_>>()
+        .join("; ");
 
-    if has_status {
-        // Passthrough: join all error messages.
-        let msg: String = errors
-            .iter()
-            .map(|e| e.message.as_str())
-            .collect::<Vec<_>>()
-            .join("; ");
-        McpError::internal_error(msg, None)
-    } else {
-        // Pure GraphQL-layer error (parse / validation / limits).
-        let msg: String = errors
-            .iter()
-            .map(|e| e.message.as_str())
-            .collect::<Vec<_>>()
-            .join("; ");
+    if caller_fault {
         invalid_params(msg)
+    } else {
+        McpError::internal_error(msg, None)
     }
 }
 
@@ -661,6 +679,42 @@ pub const GQL_RATIOS_TTM_DEFAULT_FIELDS: &[&str] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rmcp::model::ErrorCode;
+
+    fn server_error(message: &str, code_status: Option<(&str, i32)>) -> async_graphql::ServerError {
+        let mut err = async_graphql::ServerError::new(message, None);
+        if let Some((code, status)) = code_status {
+            let mut ext = async_graphql::ErrorExtensionValues::default();
+            ext.set("code", code);
+            ext.set("status", status);
+            err.extensions = Some(ext);
+        }
+        err
+    }
+
+    #[test]
+    fn a_validation_error_is_invalid_params() {
+        let err = gql_errors_to_mcp(&[server_error("Invalid sector", Some(("BAD_REQUEST", 400)))]);
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn an_upstream_400_is_an_internal_error() {
+        let err = gql_errors_to_mcp(&[server_error("upstream", Some(("SERVER_ERROR", 400)))]);
+        assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
+    }
+
+    #[test]
+    fn a_non_validation_status_is_an_internal_error() {
+        let err = gql_errors_to_mcp(&[server_error("upstream down", Some(("BAD_GATEWAY", 502)))]);
+        assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
+    }
+
+    #[test]
+    fn an_error_without_status_is_invalid_params() {
+        let err = gql_errors_to_mcp(&[server_error("parse error", None)]);
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
 
     fn fields(names: &[&str]) -> Vec<String> {
         names.iter().map(|s| s.to_string()).collect()

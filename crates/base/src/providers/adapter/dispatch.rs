@@ -13,15 +13,22 @@ use super::markets::*;
 ///
 /// [`capabilities`](Self::capabilities) is derived from which accessors are
 /// overridden, so a provider cannot advertise a capability it does not serve.
+///
+/// # Stability
+///
+/// A provider outside this crate implements this trait, [`ProviderCore`] and
+/// the capability traits it serves. Within a major version their documented
+/// methods keep their names and signatures; a minor release may add a method,
+/// always with a default body. Methods hidden from these docs serve specific
+/// built-in providers and may change in any release.
 #[async_trait::async_trait]
-#[doc(hidden)]
 pub trait ProviderAdapter: ProviderCore {
     /// Initialize this provider. Called once during construction.
     async fn initialize(&self) -> Result<()> {
         Ok(())
     }
 
-    /// Best-effort estimate of remaining rate-limit budget — tokens
+    /// Best-effort estimate of remaining rate-limit budget: tokens
     /// currently available in this provider's own token bucket, for
     /// `Providers::health`. Peeking never consumes a
     /// token.
@@ -112,7 +119,7 @@ pub trait ProviderAdapter: ProviderCore {
         None
     }
 
-    /// Derived from the accessors — a provider supports a capability iff the
+    /// Derived from the accessors: a provider supports a capability iff the
     /// matching `as_*` accessor returns `Some`. Never override.
     fn capabilities(&self) -> Capability {
         let mut caps = Capability::NONE;
@@ -143,37 +150,12 @@ pub trait ProviderAdapter: ProviderCore {
         if self.as_calendar().is_some() {
             caps = caps | Capability::CALENDAR;
         }
-        #[cfg(any(
-            feature = "alphavantage",
-            feature = "binance",
-            feature = "crypto",
-            feature = "defi",
-            feature = "fmp",
-            feature = "gdelt",
-            feature = "kraken",
-            feature = "polygon"
-        ))]
         if self.as_crypto().is_some() {
             caps = caps | Capability::CRYPTO;
         }
-        #[cfg(any(
-            feature = "alphavantage",
-            feature = "bls",
-            feature = "fiscaldata",
-            feature = "fred",
-            feature = "polygon",
-            feature = "worldbank"
-        ))]
         if self.as_economic().is_some() {
             caps = caps | Capability::ECONOMIC;
         }
-        #[cfg(any(
-            feature = "alphavantage",
-            feature = "fmp",
-            feature = "frankfurter",
-            feature = "gdelt",
-            feature = "polygon"
-        ))]
         if self.as_forex().is_some() {
             caps = caps | Capability::FOREX;
         }

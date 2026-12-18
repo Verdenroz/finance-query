@@ -12,10 +12,10 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{CompareFilter, DataRequest, DateRangeFilter, FinraError, RegShoDailyRow};
-use crate::adapters::common::{keyless_http_client, status_error};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{keyless_http_client, status_error};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const FINRA_BASE: &str = "https://api.finra.org/data/group";
 
@@ -79,7 +79,7 @@ impl FinraClient {
         let status = resp.status();
 
         // FINRA signals "matched nothing" with 204 and an empty body, which is
-        // not an error — the symbol simply had no reportable short volume.
+        // not an error: the symbol simply had no reportable short volume.
         if status == StatusCode::NO_CONTENT {
             return Ok(Vec::new());
         }
@@ -89,9 +89,11 @@ impl FinraClient {
             return Err(Self::map_error(status, &bytes, symbol));
         }
 
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-            field: "finra.regShoDaily".to_string(),
-            context: format!("unrecognised FINRA payload: {e}"),
+        serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "finra.regShoDaily",
+                format!("unrecognised FINRA payload: {e}"),
+            )
         })
     }
 
@@ -105,7 +107,7 @@ impl FinraClient {
         if let Ok(err) = serde_json::from_slice::<FinraError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::Api(format!("FINRA ({symbol}): {message}"));
+            return FinanceError::provider_error(Provider::Finra, format!("{symbol}: {message}"));
         }
         status_error(Provider::Finra, status)
     }

@@ -60,6 +60,11 @@ class ServerEnv(typing.TypedDict, total=False):
     # Defaults to "false".
     RATE_LIMIT_TRUST_FORWARDED_FOR: str
 
+    # Backtesting
+    # Simulations run at once (default: half the CPU cores, minimum 1)
+    # Unset unless you set it.
+    BACKTEST_MAX_CONCURRENT: str
+
     # API Defaults
     # Options: 1m, 5m, 15m, 30m, 1h, 1d, 1wk, 1mo, 3mo
     # Defaults to "1d".
@@ -93,9 +98,9 @@ class ServerEnv(typing.TypedDict, total=False):
     # Unset unless you set it.
     FRED_API_KEY: str
 
-    # Polygon.io - https://polygon.io/dashboard/api-keys
+    # Massive (formerly Polygon.io) - https://massive.com/dashboard/api-keys
     # Unset unless you set it.
-    POLYGON_API_KEY: str
+    MASSIVE_API_KEY: str
 
     # Financial Modeling Prep - https://site.financialmodelingprep.com/developer/docs
     # Unset unless you set it.
@@ -313,7 +318,7 @@ class Client:
     def get_batch_options(
         self,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         symbols: str,
     ) -> models.GqlOptionsBatch:
@@ -328,7 +333,7 @@ class Client:
     def iter_batch_options(
         self,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         symbols: str,
         limit: int = 50,
@@ -460,13 +465,15 @@ class Client:
         *,
         cursor: str | None = None,
         fields: str | None = None,
+        from_: str | None = None,
         limit: int | None = None,
+        to: str | None = None,
     ) -> models.GqlCommitmentsOfTraders:
         """Weekly CFTC Commitments of Traders positioning (keyless)"""
         return self._transport.request(
             "GET",
             f"/v2/cftc/cot/{path_seg(symbol)}",
-            query=query_of({"cursor": cursor, "fields": fields, "limit": limit}),
+            query=query_of({"cursor": cursor, "fields": fields, "from": from_, "limit": limit, "to": to}),
             into=models.GqlCommitmentsOfTraders,
         )
 
@@ -536,7 +543,7 @@ class Client:
         fields: str | None = None,
         vs_currency: str | None = None,
     ) -> list[models.GqlCoinQuote]:
-        """Top coins by market cap"""
+        """Top coins by market cap; `count` takes 1 to 250"""
         return self._transport.request(
             "GET",
             "/v2/crypto/coins",
@@ -552,7 +559,7 @@ class Client:
         vs_currency: str | None = None,
         limit: int = 50,
     ) -> SyncPager[models.GqlCoinQuote]:
-        """Top coins by market cap
+        """Top coins by market cap; `count` takes 1 to 250
 
         Auto-paginates; iterate items or call `.pages()`.
         """
@@ -694,15 +701,15 @@ class Client:
         symbol: str,
         *,
         fields: str | None = None,
-        quarter: models.Quarter | None = None,
+        quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlEarningsTranscript:
+    ) -> models.EarningsTranscriptResponse:
         """Get earnings call transcript"""
         return self._transport.request(
             "GET",
             f"/v2/earnings-transcript/{path_seg(symbol)}",
             query=query_of({"fields": fields, "quarter": quarter, "year": year}),
-            into=models.GqlEarningsTranscript,
+            into=models.EarningsTranscriptResponse,
         )
 
     def get_edgar_cik(
@@ -1357,7 +1364,7 @@ class Client:
         self,
         symbol: str,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
     ) -> models.GqlOptions:
         """Get options chain"""
@@ -1372,7 +1379,7 @@ class Client:
         self,
         symbol: str,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         limit: int = 50,
     ) -> SyncPager[typing.Any]:
@@ -1607,6 +1614,19 @@ class Client:
             into=list[models.GqlRiskFactor],
         )
 
+    def get_screener_fields(
+        self,
+        *,
+        quote_type: str | None = None,
+    ) -> models.GqlScreenerFields:
+        """List the fields a custom screener accepts"""
+        return self._transport.request(
+            "GET",
+            "/v2/screeners/fields",
+            query=query_of({"quoteType": quote_type}),
+            into=models.GqlScreenerFields,
+        )
+
     def get_screeners(
         self,
         screener: models.Screener,
@@ -1614,12 +1634,13 @@ class Client:
         count: int | None = None,
         fields: str | None = None,
         format: models.ValueFormat | None = None,
+        offset: int | None = None,
     ) -> models.GqlScreenerResults:
         """Get screener results"""
         return self._transport.request(
             "GET",
             f"/v2/screeners/{path_seg(screener)}",
-            query=query_of({"count": count, "fields": fields, "format": format}),
+            query=query_of({"count": count, "fields": fields, "format": format, "offset": offset}),
             into=models.GqlScreenerResults,
         )
 
@@ -1746,15 +1767,15 @@ class Client:
         symbol: str,
         *,
         lang: str | None = None,
-        quarter: models.Quarter | None = None,
+        quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlTranscript:
+    ) -> models.EarningsTranscriptResponse:
         """Get earnings transcript"""
         return self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}",
             query=query_of({"lang": lang, "quarter": quarter, "year": year}),
-            into=models.GqlTranscript,
+            into=models.EarningsTranscriptResponse,
         )
 
     def get_transcripts(
@@ -1763,13 +1784,13 @@ class Client:
         *,
         lang: str | None = None,
         limit: int | None = None,
-    ) -> list[models.GqlTranscriptWithMeta]:
+    ) -> list[models.EarningsTranscriptResponse]:
         """Get all earnings transcripts"""
         return self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}/all",
             query=query_of({"lang": lang, "limit": limit}),
-            into=list[models.GqlTranscriptWithMeta],
+            into=list[models.EarningsTranscriptResponse],
         )
 
     def get_treasury_auctions(
@@ -1876,13 +1897,13 @@ class Client:
     def post_custom_screener(
         self,
         body: models.CustomScreenerRequest,
-    ) -> models.GqlScreenerResults:
+    ) -> models.GqlCustomScreenerResults:
         """Custom screener query"""
         return self._transport.request(
             "POST",
             "/v2/screeners/custom",
             json_body=to_wire(body),
-            into=models.GqlScreenerResults,
+            into=models.GqlCustomScreenerResults,
         )
 
     def search(
@@ -2133,7 +2154,7 @@ class AsyncClient:
     async def get_batch_options(
         self,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         symbols: str,
     ) -> models.GqlOptionsBatch:
@@ -2148,7 +2169,7 @@ class AsyncClient:
     def iter_batch_options(
         self,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         symbols: str,
         limit: int = 50,
@@ -2280,13 +2301,15 @@ class AsyncClient:
         *,
         cursor: str | None = None,
         fields: str | None = None,
+        from_: str | None = None,
         limit: int | None = None,
+        to: str | None = None,
     ) -> models.GqlCommitmentsOfTraders:
         """Weekly CFTC Commitments of Traders positioning (keyless)"""
         return await self._transport.request(
             "GET",
             f"/v2/cftc/cot/{path_seg(symbol)}",
-            query=query_of({"cursor": cursor, "fields": fields, "limit": limit}),
+            query=query_of({"cursor": cursor, "fields": fields, "from": from_, "limit": limit, "to": to}),
             into=models.GqlCommitmentsOfTraders,
         )
 
@@ -2356,7 +2379,7 @@ class AsyncClient:
         fields: str | None = None,
         vs_currency: str | None = None,
     ) -> list[models.GqlCoinQuote]:
-        """Top coins by market cap"""
+        """Top coins by market cap; `count` takes 1 to 250"""
         return await self._transport.request(
             "GET",
             "/v2/crypto/coins",
@@ -2372,7 +2395,7 @@ class AsyncClient:
         vs_currency: str | None = None,
         limit: int = 50,
     ) -> AsyncPager[models.GqlCoinQuote]:
-        """Top coins by market cap
+        """Top coins by market cap; `count` takes 1 to 250
 
         Auto-paginates; iterate items or call `.pages()`.
         """
@@ -2514,15 +2537,15 @@ class AsyncClient:
         symbol: str,
         *,
         fields: str | None = None,
-        quarter: models.Quarter | None = None,
+        quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlEarningsTranscript:
+    ) -> models.EarningsTranscriptResponse:
         """Get earnings call transcript"""
         return await self._transport.request(
             "GET",
             f"/v2/earnings-transcript/{path_seg(symbol)}",
             query=query_of({"fields": fields, "quarter": quarter, "year": year}),
-            into=models.GqlEarningsTranscript,
+            into=models.EarningsTranscriptResponse,
         )
 
     async def get_edgar_cik(
@@ -3177,7 +3200,7 @@ class AsyncClient:
         self,
         symbol: str,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
     ) -> models.GqlOptions:
         """Get options chain"""
@@ -3192,7 +3215,7 @@ class AsyncClient:
         self,
         symbol: str,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         limit: int = 50,
     ) -> AsyncPager[typing.Any]:
@@ -3427,6 +3450,19 @@ class AsyncClient:
             into=list[models.GqlRiskFactor],
         )
 
+    async def get_screener_fields(
+        self,
+        *,
+        quote_type: str | None = None,
+    ) -> models.GqlScreenerFields:
+        """List the fields a custom screener accepts"""
+        return await self._transport.request(
+            "GET",
+            "/v2/screeners/fields",
+            query=query_of({"quoteType": quote_type}),
+            into=models.GqlScreenerFields,
+        )
+
     async def get_screeners(
         self,
         screener: models.Screener,
@@ -3434,12 +3470,13 @@ class AsyncClient:
         count: int | None = None,
         fields: str | None = None,
         format: models.ValueFormat | None = None,
+        offset: int | None = None,
     ) -> models.GqlScreenerResults:
         """Get screener results"""
         return await self._transport.request(
             "GET",
             f"/v2/screeners/{path_seg(screener)}",
-            query=query_of({"count": count, "fields": fields, "format": format}),
+            query=query_of({"count": count, "fields": fields, "format": format, "offset": offset}),
             into=models.GqlScreenerResults,
         )
 
@@ -3566,15 +3603,15 @@ class AsyncClient:
         symbol: str,
         *,
         lang: str | None = None,
-        quarter: models.Quarter | None = None,
+        quarter: models.FiscalQuarter | None = None,
         year: int | None = None,
-    ) -> models.GqlTranscript:
+    ) -> models.EarningsTranscriptResponse:
         """Get earnings transcript"""
         return await self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}",
             query=query_of({"lang": lang, "quarter": quarter, "year": year}),
-            into=models.GqlTranscript,
+            into=models.EarningsTranscriptResponse,
         )
 
     async def get_transcripts(
@@ -3583,13 +3620,13 @@ class AsyncClient:
         *,
         lang: str | None = None,
         limit: int | None = None,
-    ) -> list[models.GqlTranscriptWithMeta]:
+    ) -> list[models.EarningsTranscriptResponse]:
         """Get all earnings transcripts"""
         return await self._transport.request(
             "GET",
             f"/v2/transcripts/{path_seg(symbol)}/all",
             query=query_of({"lang": lang, "limit": limit}),
-            into=list[models.GqlTranscriptWithMeta],
+            into=list[models.EarningsTranscriptResponse],
         )
 
     async def get_treasury_auctions(
@@ -3696,13 +3733,13 @@ class AsyncClient:
     async def post_custom_screener(
         self,
         body: models.CustomScreenerRequest,
-    ) -> models.GqlScreenerResults:
+    ) -> models.GqlCustomScreenerResults:
         """Custom screener query"""
         return await self._transport.request(
             "POST",
             "/v2/screeners/custom",
             json_body=to_wire(body),
-            into=models.GqlScreenerResults,
+            into=models.GqlCustomScreenerResults,
         )
 
     async def search(

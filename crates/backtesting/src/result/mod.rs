@@ -23,6 +23,7 @@ use super::signal::SignalDirection;
 /// Point on the equity curve
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(
     feature = "dataframe",
     derive(finance_query_types::ToDataFrame),
@@ -34,7 +35,7 @@ pub struct EquityPoint {
     pub timestamp: i64,
     /// Portfolio equity at this point
     pub equity: f64,
-    /// Current drawdown from peak as a fraction (0.0–1.0).
+    /// Current drawdown from peak as a fraction (0.0 to 1.0).
     ///
     /// `0.0` = equity is at its running all-time high; `0.2` = 20% below peak.
     pub drawdown: f64,
@@ -43,6 +44,7 @@ pub struct EquityPoint {
 /// Record of a generated signal (for analysis)
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SignalRecord {
     /// Timestamp when signal was generated
     pub timestamp: i64,
@@ -67,6 +69,7 @@ pub struct SignalRecord {
 /// Complete backtest result
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BacktestResult {
     /// Symbol that was backtested
     pub symbol: String,
@@ -132,19 +135,25 @@ impl BacktestResult {
             "Backtest: {} on {}\n\
              Period: {} bars\n\
              Initial: ${:.2} -> Final: ${:.2}\n\
-             Return: {:.2}% | Sharpe: {:.2} | Max DD: {:.2}%\n\
-             Trades: {} | Win Rate: {:.1}% | Profit Factor: {:.2}",
+             Return: {:.2}% | Sharpe: {} | Max DD: {:.2}%\n\
+             Trades: {} | Win Rate: {} | Profit Factor: {}",
             self.strategy_name,
             self.symbol,
             self.equity_curve.len(),
             self.initial_capital,
             self.final_equity,
             self.metrics.total_return * 100.0,
-            self.metrics.sharpe_ratio,
+            self.metrics
+                .sharpe_ratio
+                .map_or_else(|| "n/a".to_string(), |sharpe| format!("{sharpe:.2}")),
             self.metrics.max_drawdown * 100.0,
             self.metrics.total_trades,
-            self.metrics.win_rate * 100.0,
-            self.metrics.profit_factor,
+            self.metrics
+                .win_rate
+                .map_or_else(|| "n/a".to_string(), |rate| format!("{:.1}%", rate * 100.0)),
+            self.metrics
+                .profit_factor
+                .map_or_else(|| "n/a".to_string(), |pf| format!("{pf:.2}")),
         )
     }
 
@@ -161,5 +170,20 @@ impl BacktestResult {
     /// Get the number of bars in the backtest
     pub fn num_bars(&self) -> usize {
         self.equity_curve.len()
+    }
+
+    /// Calendar years between the first and last equity points.
+    pub(crate) fn years_spanned(&self) -> f64 {
+        stats::years_spanned(&self.equity_curve)
+    }
+
+    /// Mean per-bar return over the per-bar risk-free rate, `None` with fewer
+    /// than two returns.
+    pub(crate) fn mean_excess_return(&self) -> Option<f64> {
+        stats::mean_excess_return(
+            &self.equity_curve,
+            self.config.risk_free_rate,
+            self.config.bars_per_year,
+        )
     }
 }

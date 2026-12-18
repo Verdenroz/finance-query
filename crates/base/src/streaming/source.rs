@@ -1,8 +1,8 @@
 //! Pluggable streaming-source abstraction.
 //!
 //! Separates the provider-specific transport + wire protocol (connect,
-//! subscribe, decode) from the generic machinery — reconnection, the
-//! subscription set, and the public stream handles. The trait is generic over
+//! subscribe, decode) from the generic machinery (reconnection, the
+//! subscription set, and the public stream handles). The trait is generic over
 //! the item type so price ticks, trade prints, order books and options
 //! contracts all reuse one reconnect loop.
 
@@ -13,13 +13,12 @@ use std::time::Duration;
 use tokio::sync::{RwLock, broadcast, mpsc, oneshot, watch};
 use tracing::{error, info};
 
-use super::client::StreamResult;
-use crate::error::FinanceError;
+use crate::error::{FinanceError, Result, StreamErrorKind};
 
 /// Tells the caller starting a stream that its first session connected.
 #[doc(hidden)]
 pub struct Ready {
-    first: Option<oneshot::Sender<StreamResult<()>>>,
+    first: Option<oneshot::Sender<Result<()>>>,
     permanent: bool,
     last_error: watch::Sender<Option<String>>,
 }
@@ -33,7 +32,8 @@ impl Ready {
     }
 
     /// Mark the failure being returned as one a retry cannot fix (bad
-    /// certificate, rejected credentials), so a pending start fails at once.
+    /// certificate, rejected credentials). A pending start fails at once; a
+    /// started stream ends with it.
     pub fn permanent(&mut self) {
         self.permanent = true;
     }
@@ -47,6 +47,7 @@ impl Ready {
 
 /// Commands sent to a running streaming session.
 #[doc(hidden)]
+#[non_exhaustive]
 pub enum StreamCommand {
     /// Add symbols to the subscription.
     Subscribe(Vec<String>),
@@ -72,28 +73,28 @@ where
 
     /// Run one connected session until it ends.
     ///
-    /// Returns `Ok(())` for a graceful shutdown (a [`StreamCommand::Close`] or a
-    /// server close frame) — the loop stops. Returns `Err(..)` for a recoverable
-    /// disconnect, and the loop reconnects after a backoff. Until `ready` is
-    /// signalled the retries are the stream's start, bounded by
-    /// [`ReconnectConfig`]'s start limits, and the last `Err` goes to the
-    /// caller once they run out. The session should honor `command_rx` for
-    /// live (un)subscribe and reflect changes into the shared `subscriptions`
-    /// set.
+    /// Returns `Ok(())` for a graceful shutdown (a [`StreamCommand::Close`]) and
+    /// the loop stops. Returns `Err(..)` for a recoverable disconnect, and the
+    /// loop reconnects after a backoff, unless [`Ready::permanent`] was called:
+    /// then the error ends the stream. Until `ready` is signalled the retries
+    /// are the stream's start, bounded by [`ReconnectConfig`]'s start limits,
+    /// and the last `Err` goes to the caller once they run out. The session
+    /// should honor `command_rx` for live (un)subscribe and reflect changes
+    /// into the shared `subscriptions` set.
     async fn run_session(
         &self,
         subscriptions: &Arc<RwLock<HashSet<String>>>,
         broadcast_tx: &broadcast::Sender<T>,
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
-    ) -> StreamResult<()>;
+    ) -> Result<()>;
 }
 
 /// Exponential-backoff-with-jitter configuration for [`run_stream_loop`]'s
 /// reconnect delay.
 ///
 /// `base_delay` is the same knob every builder's `.retry(Duration)` method has
-/// always exposed — the delay before the first reconnect attempt. Later
+/// always exposed, the delay before the first reconnect attempt. Later
 /// attempts grow by `multiplier` each time (capped at `max_delay`), with
 /// jitter applied so many concurrently-reconnecting streams don't retry in
 /// lockstep. `max_attempts` optionally stops the loop from reconnecting
@@ -157,7 +158,7 @@ impl ReconnectConfig {
     }
 
     /// How long a session must stay up before its failure resets the attempt
-    /// counter. Test hook — production uses the 60s default.
+    /// counter. Test hook: production uses the 60s default.
     #[cfg(test)]
     pub fn healthy_after(mut self, healthy_after: Duration) -> Self {
         self.healthy_after = healthy_after;
@@ -178,14 +179,19 @@ impl ReconnectConfig {
 
 /// Drive a [`StreamSource`] with automatic reconnection until it shuts down.
 ///
+/// Returns the error that ended a started stream: a permanent session failure
+/// as the source returned it, or a [`StreamErrorKind::Connect`] error once
+/// `max_attempts` reconnects have failed. A close, or every handle dropping,
+/// returns `Ok(())`.
+///
 /// `reconnect` is supplied by the caller rather than hard-coded so builders
 /// can tune the base delay and attempt cap without touching sources. A session
-/// that stays connected for `healthy_after` is treated as healthy — its
+/// that stays connected for `healthy_after` is treated as healthy. Its
 /// disconnect resets the backoff, so a single brief blip doesn't inherit a
 /// long delay accumulated from an earlier outage. That threshold is
 /// deliberately independent of `base_delay`: keying it to the (short) base
 /// delay would let a source that accepts the connection and then fails a few
-/// seconds in — auth rejection, subscription error, idle kill — reset the
+/// seconds in (auth rejection, subscription error, idle kill) reset the
 /// counter every cycle and reconnect forever despite `max_attempts`.
 #[doc(hidden)]
 pub async fn run_stream_loop<T>(
@@ -194,9 +200,9 @@ pub async fn run_stream_loop<T>(
     broadcast_tx: broadcast::Sender<T>,
     mut command_rx: mpsc::Receiver<StreamCommand>,
     reconnect: ReconnectConfig,
-    first_session: oneshot::Sender<StreamResult<()>>,
+    first_session: oneshot::Sender<Result<()>>,
     last_error: watch::Sender<Option<String>>,
-) -> StreamResult<()>
+) -> Result<()>
 where
     T: Clone + Send + 'static,
 {
@@ -225,8 +231,11 @@ where
                     ready.last_error.send_replace(Some(e.to_string()));
                 }
                 let abandoned = ready.first.as_ref().is_some_and(|tx| tx.is_closed());
-                if starting && (ready.permanent || abandoned) {
+                if ready.permanent || abandoned {
                     error!(target: log_target!(), "{} stream error: {}, not retrying", source.id(), e);
+                    if ready.first.is_none() {
+                        return Err(e);
+                    }
                     ready.fail(e);
                     break;
                 }
@@ -258,7 +267,10 @@ where
                         e,
                         max
                     );
-                    break;
+                    return Err(FinanceError::stream(
+                        StreamErrorKind::Connect,
+                        format!("gave up after {max} reconnect attempts: {e}"),
+                    ));
                 }
                 let delay = reconnect.delay_for(attempt, &mut seed);
                 error!(target: log_target!(),
@@ -314,11 +326,28 @@ pub async fn apply_command(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::StreamErrorKind;
-    use crate::streaming::client::PriceStream;
-    use crate::streaming::pricing::{PriceUpdate, PricingData};
+    use crate::streaming::handle::SourceStream;
+    use crate::streaming::update::PriceUpdate;
     use futures::StreamExt;
     use std::sync::atomic::{AtomicU32, Ordering};
+
+    async fn subscribe<S, I>(
+        source: Arc<dyn StreamSource<PriceUpdate>>,
+        symbols: I,
+        reconnect: ReconnectConfig,
+    ) -> Result<SourceStream<PriceUpdate>>
+    where
+        S: Into<String>,
+        I: IntoIterator<Item = S>,
+    {
+        SourceStream::start(
+            source,
+            symbols.into_iter().map(Into::into).collect(),
+            reconnect,
+            1024,
+        )
+        .await
+    }
 
     /// A network-free source that emits one synthetic update per subscribed
     /// symbol, then stays alive until a Close command.
@@ -336,16 +365,16 @@ mod tests {
             broadcast_tx: &broadcast::Sender<PriceUpdate>,
             command_rx: &mut mpsc::Receiver<StreamCommand>,
             ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             ready.signal();
             let subs: Vec<String> = subscriptions.read().await.iter().cloned().collect();
             for sym in subs {
-                let data = PricingData {
-                    id: sym,
-                    price: 42.0,
+                let update = PriceUpdate {
+                    symbol: sym,
+                    price: Some(42.0),
                     ..Default::default()
                 };
-                let _ = broadcast_tx.send(data.into());
+                let _ = broadcast_tx.send(update);
             }
             while let Some(cmd) = command_rx.recv().await {
                 if matches!(cmd, StreamCommand::Close) {
@@ -358,7 +387,7 @@ mod tests {
 
     #[tokio::test]
     async fn pluggable_source_delivers_updates() {
-        let mut stream = PriceStream::subscribe_with_source(
+        let mut stream = subscribe(
             Arc::new(MockSource),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(50)),
@@ -369,10 +398,11 @@ mod tests {
         let update = tokio::time::timeout(Duration::from_secs(2), stream.next())
             .await
             .expect("timed out waiting for update")
-            .expect("stream ended without an update");
+            .expect("stream ended without an update")
+            .unwrap();
 
         assert_eq!(update.symbol, "AAPL");
-        assert_eq!(update.price, 42.0);
+        assert_eq!(update.price, Some(42.0));
         stream.close().await;
     }
 
@@ -397,7 +427,7 @@ mod tests {
         assert!(apply_command(&StreamCommand::Close, &subs).await.is_none());
     }
 
-    /// A source whose session always fails immediately — for exercising the
+    /// A source whose session always fails immediately, for exercising the
     /// reconnect loop's `max_attempts` cap without waiting on real timeouts.
     struct AlwaysFailSource;
 
@@ -413,16 +443,13 @@ mod tests {
             _broadcast_tx: &broadcast::Sender<PriceUpdate>,
             _command_rx: &mut mpsc::Receiver<StreamCommand>,
             ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             ready.signal();
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "boom".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "boom"))
         }
     }
 
-    /// A source whose session survives briefly, then fails — the shape that
+    /// A source whose session survives briefly, then fails: the shape that
     /// used to defeat `max_attempts` by resetting the counter every cycle.
     struct BrieflyUpThenFailSource;
 
@@ -438,13 +465,10 @@ mod tests {
             _broadcast_tx: &broadcast::Sender<PriceUpdate>,
             _command_rx: &mut mpsc::Receiver<StreamCommand>,
             ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             ready.signal();
             tokio::time::sleep(Duration::from_millis(20)).await;
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "dropped".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "dropped"))
         }
     }
 
@@ -476,7 +500,7 @@ mod tests {
             _broadcast_tx: &broadcast::Sender<PriceUpdate>,
             command_rx: &mut mpsc::Receiver<StreamCommand>,
             ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             if self.attempts.fetch_add(1, Ordering::SeqCst) + 1 >= self.connects_on {
                 ready.signal();
                 command_rx.recv().await;
@@ -485,17 +509,14 @@ mod tests {
             if self.permanent {
                 ready.permanent();
             }
-            Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "refused".to_string(),
-            })
+            Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
         }
     }
 
     #[tokio::test]
     async fn exhausted_first_connect_attempts_return_the_error() {
         let source = NeverConnectsSource::new(false, u32::MAX);
-        let result = PriceStream::subscribe_with_source(
+        let result = subscribe(
             source.clone(),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).start_bound(2, Duration::from_secs(30)),
@@ -511,7 +532,7 @@ mod tests {
 
     #[tokio::test]
     async fn one_reconnect_allows_a_second_start_session() {
-        let stream = PriceStream::subscribe_with_source(
+        let stream = subscribe(
             NeverConnectsSource::new(false, 2),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(1)),
@@ -523,7 +544,7 @@ mod tests {
 
     #[tokio::test]
     async fn zero_reconnect_cap_fails_the_first_connect() {
-        let result = PriceStream::subscribe_with_source(
+        let result = subscribe(
             NeverConnectsSource::new(false, u32::MAX),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(0)),
@@ -536,7 +557,7 @@ mod tests {
     #[tokio::test]
     async fn cancelled_start_stops_retrying() {
         let source = NeverConnectsSource::new(false, u32::MAX);
-        let start = PriceStream::subscribe_with_source(
+        let start = subscribe(
             source.clone(),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(5))
@@ -568,14 +589,14 @@ mod tests {
             _broadcast_tx: &broadcast::Sender<PriceUpdate>,
             _command_rx: &mut mpsc::Receiver<StreamCommand>,
             _ready: &mut Ready,
-        ) -> StreamResult<()> {
+        ) -> Result<()> {
             std::future::pending().await
         }
     }
 
     #[tokio::test]
     async fn start_is_bounded_when_the_source_never_answers() {
-        let result = PriceStream::subscribe_with_source(
+        let result = subscribe(
             Arc::new(HangingSource),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1))
@@ -595,7 +616,7 @@ mod tests {
     #[tokio::test]
     async fn first_connect_retries_until_a_session_connects() {
         let source = NeverConnectsSource::new(false, 2);
-        let stream = PriceStream::subscribe_with_source(
+        let stream = subscribe(
             source.clone(),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(3)),
@@ -609,7 +630,7 @@ mod tests {
     #[tokio::test]
     async fn permanent_first_connect_failure_is_not_retried() {
         let source = NeverConnectsSource::new(true, u32::MAX);
-        let result = PriceStream::subscribe_with_source(
+        let result = subscribe(
             source.clone(),
             ["AAPL"],
             ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(5)),
@@ -622,12 +643,12 @@ mod tests {
 
     #[tokio::test]
     async fn a_session_shorter_than_healthy_after_still_counts_toward_max_attempts() {
-        // Sessions last ~20ms — longer than base_delay but well short of
+        // Sessions last ~20ms: longer than base_delay but well short of
         // healthy_after, so the attempt counter must keep climbing.
         let reconnect = ReconnectConfig::new(Duration::from_millis(1))
             .max_attempts(Some(2))
             .healthy_after(Duration::from_secs(60));
-        let mut stream = PriceStream::subscribe_with_source(
+        let mut stream = subscribe(
             Arc::new(BrieflyUpThenFailSource),
             Vec::<String>::new(),
             reconnect,
@@ -637,26 +658,96 @@ mod tests {
 
         let ended = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
         assert!(
-            matches!(ended, Ok(None)),
+            matches!(
+                ended,
+                Ok(Some(Err(FinanceError::Stream {
+                    kind: StreamErrorKind::Connect,
+                    ..
+                })))
+            ),
             "stream should have given up, not reconnected forever"
         );
+        assert!(stream.next().await.is_none());
     }
 
     #[tokio::test]
     async fn reconnect_loop_gives_up_after_max_attempts() {
         let reconnect = ReconnectConfig::new(Duration::from_millis(1)).max_attempts(Some(2));
-        let mut stream = PriceStream::subscribe_with_source(
-            Arc::new(AlwaysFailSource),
-            Vec::<String>::new(),
-            reconnect,
+        let mut stream = subscribe(Arc::new(AlwaysFailSource), Vec::<String>::new(), reconnect)
+            .await
+            .unwrap();
+
+        let ended = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
+        assert!(
+            matches!(&ended, Ok(Some(Err(FinanceError::Stream { kind: StreamErrorKind::Connect, context })))
+                if context == "gave up after 2 reconnect attempts: Stream connection failed: boom"),
+            "stream should have ended with the spent budget, got {ended:?}"
+        );
+        assert!(stream.next().await.is_none());
+    }
+
+    struct RevokedSource;
+
+    #[async_trait::async_trait]
+    impl StreamSource<PriceUpdate> for RevokedSource {
+        fn id(&self) -> &'static str {
+            "revoked"
+        }
+
+        async fn run_session(
+            &self,
+            _subscriptions: &Arc<RwLock<HashSet<String>>>,
+            broadcast_tx: &broadcast::Sender<PriceUpdate>,
+            _command_rx: &mut mpsc::Receiver<StreamCommand>,
+            ready: &mut Ready,
+        ) -> Result<()> {
+            ready.signal();
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            let _ = broadcast_tx.send(PriceUpdate::default());
+            ready.permanent();
+            Err(FinanceError::authentication_failed("key revoked"))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_permanent_failure_after_start_ends_every_receiver_with_it() {
+        let mut stream = subscribe(
+            Arc::new(RevokedSource),
+            ["AAPL"],
+            ReconnectConfig::new(Duration::from_millis(1)),
         )
         .await
         .unwrap();
+        let mut other = stream.resubscribe();
 
-        // The loop must stop retrying and end the stream rather than
-        // reconnecting forever.
-        let ended = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
-        assert!(matches!(ended, Ok(None)), "stream should have ended");
+        for receiver in [&mut stream, &mut other] {
+            let items: Vec<_> = tokio::time::timeout(Duration::from_secs(5), receiver.collect())
+                .await
+                .expect("stream did not end");
+            assert_eq!(items.len(), 2);
+            assert!(items[0].is_ok());
+            assert!(matches!(
+                &items[1],
+                Err(FinanceError::AuthenticationFailed { context, .. }) if context == "key revoked"
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn close_ends_the_stream_without_an_error() {
+        let stream = subscribe(
+            Arc::new(MockSource),
+            ["AAPL"],
+            ReconnectConfig::new(Duration::from_millis(1)),
+        )
+        .await
+        .unwrap();
+        stream.close().await;
+
+        let items: Vec<_> = tokio::time::timeout(Duration::from_secs(5), stream.collect())
+            .await
+            .expect("stream did not end");
+        assert!(items.iter().all(Result::is_ok), "{items:?}");
     }
 
     #[test]

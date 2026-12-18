@@ -1,17 +1,17 @@
 # Configuration
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — TickerBuilder](https://docs.rs/finance-query/latest/finance_query/struct.TickerBuilder.html)
+    [docs.rs/finance-query: TickerBuilder](https://docs.rs/finance-query/latest/finance_query/struct.TickerBuilder.html)
 
-This guide explains how to configure `Ticker` and `Tickers` for different regions, languages, network settings, and more.
+This guide covers configuring `Ticker` and `Tickers`: regions, languages, network settings, intervals and providers.
 
-## Regional Settings
+## Regional settings
 
-Yahoo Finance provides different data based on regional settings. Finance Query makes it easy to configure the correct language and region for your use case.
+Yahoo Finance returns different data depending on the language and region a request carries.
 
-### Using Regions (Recommended)
+### Using regions (recommended)
 
-The easiest way to set regional settings is using the `Region` enum, which automatically pairs the correct language and region codes:
+The `Region` enum sets the language and region codes as a matching pair:
 
 ```rust no_run covers=finance_query::Region
 use finance_query::{Ticker, Region};
@@ -39,7 +39,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**Supported Regions:**
+Supported regions:
 
 <!-- soothfast:bind finance_query::Region -->
 
@@ -80,7 +80,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
-### Manual Language and Region
+### Manual language and region
 
 For custom configurations, set language and region separately:
 
@@ -98,13 +98,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**Important**: Language and region should match. Using mismatched pairs (e.g., `de-DE` with `US` region) may produce inconsistent results.
+Language and region should match. A mismatched pair (e.g., `de-DE` with `US` region) may produce inconsistent results.
 
-## Network Settings
+The language is a hint sent to the provider and never translates response text, with or without the `translation` feature. To translate text fields, call `.translate_to(Lang)` on the builder; see [Translations](translation.md).
+
+## Network settings
 
 ### Timeout
 
-Set HTTP request timeout (default: 30 seconds):
+Set the HTTP request timeout (default: 10 seconds):
 
 ```rust no_run
 use finance_query::Ticker;
@@ -143,13 +145,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Supports:
+Proxy schemes:
 
 - HTTP proxies: `http://proxy.example.com:8080`
 - HTTPS proxies: `https://proxy.example.com:8080`
-- SOCKS5 proxies: `socks5://proxy.example.com:1080`
+- SOCKS proxies are not supported: the HTTP client is built without SOCKS support
 
-## Batch Operations (`Tickers`)
+## Batch operations (`Tickers`)
 
 Configure `Tickers` for batch operations:
 
@@ -175,14 +177,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `.region_code(String)`
 - `.timeout(Duration)`
 - `.proxy(String)`
+- `.translate_to(Lang)` (`translation` feature)
 
-## Intervals and Time Ranges
+## Intervals and time ranges
 
-### Chart Intervals
+### Chart intervals
 
 <!-- soothfast:bind finance_query::Interval -->
-When fetching chart data, choose an appropriate interval. This block runs as a
-real test — every variant below exists on `Interval`:
+When fetching chart data, choose an interval. This block runs as a
+real test, so every variant below exists on `Interval`:
 <!-- /soothfast:bind -->
 
 ```rust capture-output covers=finance_query::Interval
@@ -210,10 +213,10 @@ OneMinute.as_str() = "1m"
 OneDay.as_str()    = "1d"
 ```
 
-### Time Ranges
+### Time ranges
 
 <!-- soothfast:bind finance_query::TimeRange -->
-Time ranges span from a single day to the full available history — this block
+Time ranges span from a single day to the full available history. This block
 also runs as a real test against the `TimeRange` enum:
 <!-- /soothfast:bind -->
 
@@ -244,18 +247,18 @@ OneMonth.as_str() = "1mo"
 Max.as_str()      = "max"
 ```
 
-### Interval and Range Compatibility
+### Interval and range compatibility
 
 Not all interval/range combinations are valid. Yahoo Finance enforces these restrictions:
 
-| Interval | Valid Ranges |
+| Interval | Valid ranges |
 |----------|--------------|
 | 1m, 5m | 1d, 5d (max 7 days of intraday data) |
 | 15m, 30m | 1d, 5d, 1mo (max ~60 days) |
 | 1h | 1d, 5d, 1mo, 3mo, 6mo, 1y, 2y (max ~2 years) |
 | 1d, 1wk, 1mo, 3mo | All ranges |
 
-**Example:**
+Example:
 
 ```rust no_run
 use finance_query::{Ticker, Interval, TimeRange};
@@ -274,9 +277,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Financial Statement Frequencies
+## Financial statement frequencies
 
-When fetching financial statements:
+Financial statements take a frequency:
 
 ```rust no_run
 use finance_query::{Frequency, StatementType, Ticker};
@@ -300,7 +303,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Value Formatting
+## Dates and timestamps
+
+Dates are `YYYY-MM-DD` strings, such as the `from` and `to` bounds of a stock bar request. Instants are epoch integers: seconds for chart, stock bar and option expiration timestamps, and milliseconds on streaming ticks, as in `timestamp_ms`.
+
+## Value formatting
 
 `quote()` is generic over the output format, so you can choose the representation you want at call sites.
 
@@ -319,35 +326,37 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-For quote sub-modules (like `financial_data()` or `key_stats()`), the return type is still the Both format, so use `.raw` to access the numeric values.
+For quote sub-modules (like `financial_data()` or `default_key_statistics()`), the return type is still the Both format, so use `.raw` to access the numeric values.
 
-## Provider Configuration
+## Provider configuration
 
 Configure which data providers to use and how they're initialized.
 
-### Provider API Keys
+### Provider API keys
 
 API keys for each provider are read from environment variables:
 
 | Provider | Env var | Feature flag |
 |----------|---------|-------------|
-| Polygon.io | `POLYGON_API_KEY` | `polygon` |
+| Massive | `MASSIVE_API_KEY` (or `POLYGON_API_KEY`) | `massive` |
 | FMP | `FMP_API_KEY` | `fmp` |
 | Alpha Vantage | `ALPHAVANTAGE_API_KEY` | `alphavantage` |
 | FRED | `FRED_API_KEY` | `fred` |
-| CoinGecko | *(keyless)* | `crypto` |
+| BLS | `BLS_API_KEY` *(optional)* | `bls` |
+| SEC EDGAR | `EDGAR_EMAIL` *(contact email)* | *(always available)* |
+| CoinGecko | *(keyless)* | `coingecko` |
 | Yahoo Finance | *(keyless, automatic)* | *(always available)* |
 
-No manual init calls are needed — `TickerBuilder::build()` reads keys automatically.
+`TickerBuilder::build()` reads the keys itself, so no manual init call is needed.
 
 ```bash
-export POLYGON_API_KEY="your-polygon-key"
+export MASSIVE_API_KEY="your-massive-key"
 export FMP_API_KEY="your-fmp-key"
 ```
 
-### Provider Selection
+### Provider selection
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers, Ticker};
 
 #[tokio::main]
@@ -356,9 +365,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
 
     // Route specific capabilities to preferred providers (routing lives on Providers::builder)
-    // (requires the `polygon` and `fmp` features)
+    // (requires the `massive` and `fmp` features)
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
@@ -372,14 +381,14 @@ To skip the default Yahoo session, name the providers to initialize with `provid
 
 See [Multi-Provider Architecture](providers/index.md) for the complete provider reference.
 
-### Keyed Provider Options
+### Keyed provider options
 
 `api_key(provider, key)` scopes a key to one `Providers` instance. Two options apply to that key:
 
 - `requests_per_minute(provider, limit)` sets the key's request budget. Instances using the same key share one budget: the most recently built instance that sets it wins, and instances that leave it unset keep the current rate.
 - `endpoint(provider, origin)` sends the provider's requests to a compatible HTTPS service or a local HTTP fixture without changing process-wide settings. Credentials, query strings, paths and non-loopback HTTP origins are rejected, and page continuations cannot leave the origin.
 
-Both need an explicit key, and `build()` rejects them for a provider that is not configured or does not support them. Polygon, FMP and Alpha Vantage support both. FRED supports `endpoint` and keeps the key requirement. The keyless FiscalData, DefiLlama, CoinGecko and Nasdaq support `endpoint` alone and need no key; Alpha Vantage's mock serves `/query` and Nasdaq's serves `/api/...`; DefiLlama's protocol and stablecoin requests both go to the one origin.
+Both need an explicit key, and `build()` rejects them for a provider that is not configured or does not support them. Massive, FMP and Alpha Vantage support both. FRED supports `endpoint` and keeps the key requirement. The keyless FiscalData, DefiLlama, CoinGecko and Nasdaq support `endpoint` alone and need no key; Alpha Vantage's mock serves `/query` and Nasdaq's serves `/api/...`; DefiLlama's protocol and stablecoin requests both go to the one origin.
 
 Yahoo is keyless too, and its one origin serves every Yahoo host, so a mock must also serve `/v1/test/getcrumb`. EDGAR is keyless as well, and its one origin serves `www.sec.gov`, `data.sec.gov` and `efts.sec.gov` (their paths do not overlap). It still needs the contact email from `edgar::init` or `EDGAR_EMAIL`. Under an endpoint EDGAR does not share its CIK cache, follows no redirects and refuses other SEC hosts such as `xbrl.sec.gov`. Requests to an unknown Yahoo host fail rather than reach live Yahoo, and a redirect is never followed. `finance::fear_and_greed` reads alternative.me, which `endpoint` does not cover.
 
@@ -399,27 +408,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .providers([Provider::Polygon])
-        .api_key(Provider::Polygon, std::env::var("POLYGON_API_KEY")?)
-        .requests_per_minute(Provider::Polygon, 300)
-        .route(Capability::CHART, [Provider::Polygon])
+        .providers([Provider::Massive])
+        .api_key(Provider::Massive, std::env::var("MASSIVE_API_KEY")?)
+        .requests_per_minute(Provider::Massive, 300)
+        .route(Capability::CHART, [Provider::Massive])
         .build()
         .await?;
     Ok(())
 }
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "Match Symbols to Regions"
-    - **Use `Region` enum when possible** - Ensures correct lang/region pairing
-    - **Match symbols to regions** - Use appropriate regional settings for each symbol:
+!!! tip "Match symbols to regions"
+    - Use the `Region` enum when possible. It pairs the lang and region codes correctly.
+    - Match symbols to regions. Use the regional settings that fit each symbol:
         - US stocks (`AAPL`, `MSFT`): `Region::UnitedStates`
         - Taiwan stocks (`2330.TW`): `Region::Taiwan`
         - UK stocks (`HSBA.L`): `Region::UnitedKingdom`
@@ -461,10 +470,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     ```
 
-!!! tip "Configure Timeouts and Proxies"
-    - **Set reasonable timeouts** - Default is 30s, increase for slow connections
-    - **Share configuration** - Create one config and reuse it across tickers
-    - **Choose appropriate intervals**:
+!!! tip "Configure timeouts and proxies"
+    - Set timeouts to fit the network. The default is 10s; increase it for slow connections.
+    - Share configuration. Create one config and reuse it across tickers.
+    - Choose an interval that fits the analysis:
         - Intraday analysis: 1m, 5m, 15m
         - Daily charts: 1d
         - Long-term trends: 1wk, 1mo
@@ -485,8 +494,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     ```
 
-## Next Steps
+## Next steps
 
-- [Getting Started](getting-started.md) - Feature flags and initial setup
-- [Ticker API](ticker.md) - Full single-symbol API reference
-- [Batch Tickers](tickers.md) - Batch operations with shared configuration
+- [Getting started](getting-started.md): Feature flags and initial setup
+- [Ticker API](ticker.md): Full single-symbol API reference
+- [Batch Tickers](tickers.md): Batch operations with shared configuration

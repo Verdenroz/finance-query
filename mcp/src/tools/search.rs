@@ -1,15 +1,21 @@
 use finance_query::{LookupType, Screener};
-use finance_query_server::graphql::FinanceSchema;
+use finance_query_server::graphql::{
+    FinanceSchema,
+    fields::{CUSTOM_SCREENER_COMPOSITE_FIELDS, GQL_CUSTOM_SCREENER_VALID_FIELDS},
+};
+use finance_query_server::services;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
+use serde_json::{Value, json};
 
 use crate::error::ser_err;
 use crate::tools::gql::{
-    DEFAULT_MCP_PAGE_SIZE, GQL_LOOKUP_RESULTS_DEFAULT_FIELDS, GQL_LOOKUP_RESULTS_VALID_FIELDS,
-    GQL_SCREENER_RESULTS_DEFAULT_FIELDS, GQL_SCREENER_RESULTS_VALID_FIELDS,
-    GQL_SEARCH_RESULTS_DEFAULT_FIELDS, GQL_SEARCH_RESULTS_VALID_FIELDS,
-    LOOKUP_RESULTS_COMPOSITE_FIELDS, SCREENER_RESULTS_COMPOSITE_FIELDS,
-    SEARCH_RESULTS_COMPOSITE_FIELDS, build_paginated_composite_selection,
-    build_type_spec_selection, execute_query, parse_fields, unwrap_field, wrap_nested_connection,
+    DEFAULT_MCP_PAGE_SIZE, GQL_CUSTOM_SCREENER_DEFAULT_FIELDS, GQL_LOOKUP_RESULTS_DEFAULT_FIELDS,
+    GQL_LOOKUP_RESULTS_VALID_FIELDS, GQL_SCREENER_RESULTS_DEFAULT_FIELDS,
+    GQL_SCREENER_RESULTS_VALID_FIELDS, GQL_SEARCH_RESULTS_DEFAULT_FIELDS,
+    GQL_SEARCH_RESULTS_VALID_FIELDS, LOOKUP_RESULTS_COMPOSITE_FIELDS,
+    SCREENER_RESULTS_COMPOSITE_FIELDS, SEARCH_RESULTS_COMPOSITE_FIELDS,
+    build_paginated_composite_selection, build_type_spec_selection, execute_query, parse_fields,
+    unwrap_field, wrap_nested_connection,
 };
 
 fn lookup_type_to_gql(lookup_type: LookupType) -> &'static str {
@@ -22,6 +28,7 @@ fn lookup_type_to_gql(lookup_type: LookupType) -> &'static str {
         LookupType::Future => "FUTURE",
         LookupType::Currency => "CURRENCY",
         LookupType::Cryptocurrency => "CRYPTOCURRENCY",
+        _ => "ALL",
     }
 }
 
@@ -67,12 +74,14 @@ pub async fn search(
 
 pub async fn screener(
     schema: &FinanceSchema,
-    screener_type: Screener,
+    screener: Screener,
     count: Option<u32>,
+    offset: Option<u32>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_type = screener_type.as_scr_id().to_uppercase();
+    let gql_type = screener.as_scr_id().to_uppercase();
     let n = count.unwrap_or(25);
+    let start = offset.unwrap_or(0);
     let field_list = parse_fields(fields);
     let selection = build_type_spec_selection(
         field_list.as_deref(),
@@ -80,9 +89,56 @@ pub async fn screener(
         GQL_SCREENER_RESULTS_DEFAULT_FIELDS,
         SCREENER_RESULTS_COMPOSITE_FIELDS,
     );
-    let query = format!("query {{ screener(type: {gql_type}, count: {n}) {selection} }}");
+    let query = format!(
+        "query {{ screener(screener: {gql_type}, count: {n}, offset: {start}) {selection} }}"
+    );
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
     let data = unwrap_field(json, "screener");
+    Ok(CallToolResult::success(vec![
+        rmcp::model::ContentBlock::text(serde_json::to_string(&data).map_err(ser_err)?),
+    ]))
+}
+
+pub async fn custom_screener(
+    schema: &FinanceSchema,
+    p: crate::tools::CustomScreenerParams,
+) -> Result<CallToolResult, McpError> {
+    let variables = async_graphql::Variables::from_json(json!({
+        "input": {
+            "quoteType": services::screener::gql_quote_type(p.quote_type),
+            "size": p.size,
+            "offset": p.offset,
+            "sort": services::screener::gql_sort(p.sort),
+            "columns": p.columns,
+            "filter": p.filter,
+        }
+    }));
+    let field_list = parse_fields(p.fields);
+    let selection = build_type_spec_selection(
+        field_list.as_deref(),
+        GQL_CUSTOM_SCREENER_VALID_FIELDS,
+        GQL_CUSTOM_SCREENER_DEFAULT_FIELDS,
+        CUSTOM_SCREENER_COMPOSITE_FIELDS,
+    );
+    let query = format!(
+        "query($input: GqlCustomScreenerInput!) {{ customScreener(input: $input) {selection} }}"
+    );
+    let json = execute_query(schema, &query, variables).await?;
+    let data: Value = unwrap_field(json, "customScreener");
+    Ok(CallToolResult::success(vec![
+        rmcp::model::ContentBlock::text(serde_json::to_string(&data).map_err(ser_err)?),
+    ]))
+}
+
+pub async fn screener_fields(
+    schema: &FinanceSchema,
+    quote_type: Option<String>,
+) -> Result<CallToolResult, McpError> {
+    let quote_type = services::screener::gql_quote_type(quote_type);
+    let query = "query($quoteType: GqlScreenerQuoteType) { screenerFields(quoteType: $quoteType) { quoteType maxSize fields { name kind description unit operators values } } }";
+    let variables = async_graphql::Variables::from_json(json!({ "quoteType": quote_type }));
+    let json = execute_query(schema, query, variables).await?;
+    let data = unwrap_field(json, "screenerFields");
     Ok(CallToolResult::success(vec![
         rmcp::model::ContentBlock::text(serde_json::to_string(&data).map_err(ser_err)?),
     ]))

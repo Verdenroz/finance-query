@@ -47,7 +47,7 @@ pub struct EdgarFilingIndexItem {
     pub name: String,
 
     /// File-icon class from the directory listing (e.g. "text.gif"), not the
-    /// exhibit or form type — SEC EDGAR doesn't expose that here.
+    /// exhibit or form type. SEC EDGAR doesn't expose that here.
     #[serde(default, rename = "type")]
     pub item_type: String,
 

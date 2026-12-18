@@ -1,14 +1,14 @@
 # Backtesting
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — backtesting](https://docs.rs/finance-query/latest/finance_query/backtesting/index.html)
+    [docs.rs/finance-query: backtesting](https://docs.rs/finance-query/latest/finance_query/backtesting/index.html)
 
-!!! tip "Data Source"
-    Backtesting fetches chart data through your configured [providers](providers/index.md). By default this is Yahoo Finance; build the ticker from a configured `Providers` (`providers.ticker(symbol)`) to use Polygon, FMP, or other data sources for backtesting.
+!!! tip "Data source"
+    Backtesting fetches chart data through your configured [providers](providers/index.md). By default this is Yahoo Finance; build the ticker from a configured `Providers` (`providers.ticker(symbol)`) to use Massive, FMP, or other data sources for backtesting.
 
 Test trading strategies against historical data. The backtesting engine provides pre-built strategies, a custom strategy builder, ensemble composition, parameter optimization, walk-forward validation, Monte Carlo simulation, and portfolio-level backtesting.
 
-## Enable Feature
+## Enable feature
 
 Backtesting requires the `backtesting` feature (which depends on `indicators`):
 
@@ -17,9 +17,9 @@ Backtesting requires the `backtesting` feature (which depends on `indicators`):
 finance-query = { version = "3", features = ["backtesting"] }
 ```
 
-## Pre-built Strategies
+## Pre-built strategies
 
-### SMA Crossover
+### SMA crossover
 
 <!-- soothfast:bind finance_query::backtesting::strategy::prebuilt::SmaCrossover -->
 Dual Simple Moving Average crossover: long when the fast SMA crosses above the slow SMA, flat (or short) when it crosses back below.
@@ -40,13 +40,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ).await?;
 
     println!("Total Return: {:.2}%", result.metrics.total_return * 100.0);
-    println!("Sharpe Ratio: {:.2}", result.metrics.sharpe_ratio);
+    println!("Sharpe Ratio: {:.2?}", result.metrics.sharpe_ratio);
     println!("Max Drawdown: {:.2}%", result.metrics.max_drawdown * 100.0);
     Ok(())
 }
 ```
 
-### RSI Mean Reversion
+### RSI mean reversion
 
 Reversal strategy using Relative Strength Index:
 
@@ -76,7 +76,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### MACD Signal Crossover
+### MACD signal crossover
 
 MACD line crosses signal line:
 
@@ -97,7 +97,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Bollinger Band Mean Reversion
+### Bollinger band mean reversion
 
 Buy at lower band, sell at upper band:
 
@@ -118,19 +118,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### SuperTrend Trend Following
+### SuperTrend trend following
 
 Follow trends using ATR-based SuperTrend:
 
 ```rust no_run feature=backtesting
-use finance_query::backtesting::SuperTrendFollow;
+use finance_query::backtesting::SupertrendFollow;
 use finance_query::{Interval, Ticker, TimeRange};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
     let result = ticker.backtest(
-        SuperTrendFollow::new(10, 3.0),  // period, multiplier
+        SupertrendFollow::new(10, 3.0),  // period, multiplier
         Interval::OneDay,
         TimeRange::OneYear,
         None,
@@ -139,7 +139,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Donchian Breakout
+### Donchian breakout
 
 Channel breakout strategy:
 
@@ -160,9 +160,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Custom Strategies
+## Custom strategies
 
-Build custom strategies with `StrategyBuilder`. Entry conditions are combined with AND; exit conditions with OR (any exit triggers):
+Build custom strategies with `StrategyBuilder`. `entry` and `exit` each take one condition; combine several with `and`, `or` and `not`:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::StrategyBuilder;
@@ -178,7 +178,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .entry(
             rsi(14)
                 .crosses_below(30.0)
-                .and(price().above_ref(sma(200)))
+                .and(price().above(sma(200)))
         )
         .exit(
             rsi(14)
@@ -197,9 +197,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Regime Filter
+### Regime filter
 
-Suppress entry signals unless a regime condition passes (e.g., only trade in uptrends). Strategy construction is pure — this example runs as a real test:
+Suppress entry signals unless a regime condition passes (e.g., only trade in uptrends). Strategy construction is pure, so this example runs as a real test:
 
 ```rust feature=backtesting
 use finance_query::backtesting::StrategyBuilder;
@@ -209,11 +209,11 @@ use finance_query::backtesting::condition::*;
 let strategy = StrategyBuilder::new("Trend-Filtered RSI")
     .entry(rsi(14).crosses_below(30.0))
     .exit(rsi(14).crosses_above(70.0))
-    .regime_filter(price().above_ref(sma(200)))  // only enter if price > SMA(200)
+    .regime_filter(price().above(sma(200)))  // only enter if price > SMA(200)
     .build();
 ```
 
-### Separate Short Leg
+### Separate short leg
 
 Define independent entry/exit conditions for short positions:
 
@@ -232,7 +232,7 @@ let strategy = StrategyBuilder::new("Long-Short RSI")
     .build();
 ```
 
-### Warmup Period
+### Warmup period
 
 Skip the first N bars before generating signals (useful when indicators need time to stabilize):
 
@@ -242,15 +242,15 @@ use finance_query::backtesting::refs::*;
 use finance_query::backtesting::condition::*;
 
 let strategy = StrategyBuilder::new("SMA with Warmup")
-    .entry(price().crosses_above_ref(sma(200)))
-    .exit(price().crosses_below_ref(sma(200)))
+    .entry(price().crosses_above(sma(200)))
+    .exit(price().crosses_below(sma(200)))
     .warmup(200)  // skip first 200 bars
     .build();
 ```
 
 ## Configuration
 
-Customize backtesting behavior with `BacktestConfig`:
+Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`). A config you pass keeps its `bars_per_year` as given, so set it to match the interval when you build one. `bars_per_year` annualises Sharpe, Sortino and the benchmark metrics and turns the annual risk-free, borrow and margin rates into per-bar rates; the interval default assumes a US equity session, so for an asset that trades around the clock, such as crypto, pass `365.0` for daily bars or `8760.0` for hourly. `annualized_return` does not use it: it compounds the total return over the calendar time between the first and last bars.
 
 <!-- soothfast:bind finance_query::backtesting::BacktestConfig -->
 
@@ -272,8 +272,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .trailing_stop_rate(0.03)        // 3% trailing stop
         .allow_short(true)
         .position_size_fraction(0.5)         // use 50% of capital per trade
-        .max_positions(3)               // at most 3 concurrent positions
-        .bars_per_year(252.0)           // for annualized metric calculations
+        .bars_per_year(252.0)           // Sharpe/Sortino annualisation; 365.0 for 24/7 daily bars
         .risk_free_rate(0.04)           // 4% annual risk-free rate
         .reinvest_dividends(true)
         .close_at_end(true)             // close open positions at final bar
@@ -297,9 +296,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
-### Zero-Cost Config
+### Zero-cost config
 
-Convenience constructor with all friction zeroed — useful for theoretical comparisons:
+`BacktestConfig::zero_cost()` sets commission, slippage, spread and transaction tax to zero, for frictionless comparisons:
 
 ```rust feature=backtesting
 use finance_query::backtesting::BacktestConfig;
@@ -307,7 +306,7 @@ use finance_query::backtesting::BacktestConfig;
 let config = BacktestConfig::zero_cost();
 ```
 
-### Custom Commission Function
+### Custom commission function
 
 Replace flat + percentage commission with a custom function:
 
@@ -325,13 +324,13 @@ let config = BacktestConfig::builder()
     .unwrap();
 ```
 
-### Margin and Leverage
+### Margin and leverage
 
 `max_leverage` raises the ceiling on gross exposure from the default `1.0` (a cash
-account) to a multiple of equity. The shortfall is a margin loan, and it is not
-free: `margin_interest_rate` accrues on the debit cash balance and
+account) to a multiple of equity. The shortfall is a margin loan with its own
+costs: `margin_interest_rate` accrues on the debit cash balance and
 `short_borrow_rate` accrues on the value of borrowed shares, both prorated by
-`bars_per_year`. Leave those at `0.0` and every leveraged result is flattered.
+`bars_per_year`. With both left at `0.0`, every leveraged result is overstated.
 
 When equity falls below `maintenance_margin_rate` of gross exposure the engine
 liquidates the position at that bar's close and tags the exit `"Margin call"`.
@@ -341,7 +340,7 @@ leverage, `1.0` included: a short's exposure grows as price rises while its
 equity falls, so it can breach the floor without a margin loan. An unlevered
 long cannot, and is not checked.
 
-`max_leverage` above `1.0 / maintenance_margin_rate` is rejected: a full-size
+`max_leverage` at or above `1.0 / maintenance_margin_rate` is rejected: a full-size
 entry at that ratio is liquidated on the bar after it opens. With
 `allow_short` enabled the same rejection applies at any leverage, `1.0`
 included, since shorts are always maintenance-checked.
@@ -365,35 +364,35 @@ Each trade carries its share of the bill on `Trade::financing_cost`, already
 subtracted from `Trade::pnl`, and the run totals it as
 `PerformanceMetrics::total_financing_cost`, including what a position left open
 at the end has accrued. Doubling leverage doubles gross P&L
-but pays borrowing costs out of it, so a thin edge can turn negative on the way
-to net.
+but pays borrowing costs out of it, so a thin edge can turn negative after
+costs.
 
-`BacktestResult::max_leverage_used` reports what a run actually borrowed rather
-than what it was allowed to: the peak gross-exposure-to-equity ratio across the
-run, which is the ratio a margin call is measured against. A strategy configured
-for 3x that never exceeds 1.4x is paying for headroom it does not use. Per-symbol
+`BacktestResult::max_leverage_used` reports the leverage a run reached, which
+can be below what it was allowed. It is the peak gross-exposure-to-equity ratio
+across the run, the ratio a margin call is measured against. A strategy configured
+for 3x that never exceeds 1.4x has headroom it does not use. Per-symbol
 results from a portfolio backtest measure the same ratio against portfolio
 equity, since their entries draw on the shared cash pool.
 
-### Position Sizing Schemes
+### Position sizing schemes
 
-`position_size_fraction` is the **risk budget** (`position_size_fraction * max_leverage`
-when levered): every scheme sizes at or below it, so switching schemes can only
-reduce exposure, never exceed what you authorized. Leverage raises that ceiling
-rather than multiplying what a scheme asked for, so `risk_fraction: 0.02` still risks
-2% of equity at the stop at 3x. A scheme that cannot compute its input falls back
+`position_size_fraction` is the risk budget (`position_size_fraction * max_leverage`
+when levered): every scheme sizes at or below it, so switching schemes can
+reduce exposure but cannot exceed what you authorized. Leverage raises that
+ceiling and does not multiply what a scheme asked for, so `risk_fraction: 0.02`
+still risks 2% of equity at the stop at 3x. A scheme that cannot compute its input falls back
 to the budget itself.
 
 | Scheme | Sizes by | Needs |
 |--------|----------|-------|
 | `FixedFraction` (default) | `position_size_fraction` of equity | nothing |
-| `Atr` | risk over an ATR-derived stop distance | `atr_period` bars |
-| `VolatilityTarget` | inverse of realized volatility | `lookback` bars |
-| `FractionalKelly` | a fraction of the Kelly bet from recent trades | closed trades |
+| `atr(risk_fraction, atr_period, atr_multiple)` | risk over an ATR-derived stop distance | `atr_period` bars |
+| `volatility_target(target_vol, lookback)` | inverse of realized volatility | `lookback` bars |
+| `fractional_kelly(kelly_fraction, lookback_trades)` | a fraction of the Kelly bet from recent trades | closed trades |
 
 `Atr` and `VolatilityTarget` extend the run's warmup so an early entry cannot
-silently fall back to the budget. `FractionalKelly` measures closed trades rather
-than bars, so it cannot; it falls back until its window holds both a win and a
+silently fall back to the budget. `FractionalKelly` measures closed trades
+instead of bars, so it cannot; it falls back until its window holds both a win and a
 loss. Partial closes from `Signal::scale_out` count once with their entry, not as
 separate observations.
 
@@ -402,11 +401,11 @@ use finance_query::backtesting::{BacktestConfig, PositionSizing};
 
 let config = BacktestConfig::builder()
     .position_size_fraction(0.5)         // never commit more than 50% of equity
-    .position_sizing(PositionSizing::Atr {
-        risk_fraction: 0.02,             // risk 2% of equity per trade
-        atr_period: 14,
-        atr_multiple: 2.0,          // stop sits 2 ATRs from entry
-    })
+    .position_sizing(PositionSizing::atr(
+        0.02,                            // risk_fraction: 2% of equity per trade
+        14,                              // atr_period
+        2.0,                             // atr_multiple: stop sits 2 ATRs from entry
+    ))
     .build()
     .unwrap();
 ```
@@ -414,17 +413,17 @@ let config = BacktestConfig::builder()
 Scale-in signals carry an explicit fraction of their own and are not resized by
 the active scheme, though they do draw on leveraged buying power.
 
-## Offline Backtesting
+## Offline backtesting
 
 <!-- soothfast:bind finance_query::backtesting::BacktestEngine -->
-`Ticker::backtest` is a thin wrapper: it fetches chart data (and dividends), then hands the candles to `BacktestEngine`. You can drive the engine directly on any candle slice — your own database, another provider, or a synthetic series — with no network at all. This example runs as a real test:
+`Ticker::backtest` is a thin wrapper: it fetches chart data (and dividends), then hands the candles to `BacktestEngine`. You can drive the engine directly on any candle slice, such as your own database, another provider, or a synthetic series, with no network at all. This example runs as a real test:
 <!-- /soothfast:bind -->
 
 ```rust capture-output feature=backtesting covers=finance_query::backtesting::BacktestEngine,finance_query::bt_sma_crossover
 use finance_query::backtesting::{BacktestConfig, BacktestEngine, SmaCrossover};
 use finance_query::{Candle, init};
 
-// Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
+// Deterministic synthetic candles. `Candle` is #[non_exhaustive] outside
 // the crate, so build it with `init!`. With live data: `chart.candles`.
 fn synthetic_candles(n: usize) -> Vec<Candle> {
     (0..n)
@@ -468,9 +467,9 @@ println!(
 ```
 
 <!-- soothfast:claim finance_query::bt_sma_crossover.perfcnt.instructions < 14000000 -->
-Cheap enough to grid-search thousands of parameter combinations in seconds.
+The engine is cheap enough to grid-search thousands of parameter combinations in seconds.
 
-## Performance Metrics
+## Performance metrics
 
 Access the full set of performance metrics from `result.metrics`:
 
@@ -485,26 +484,26 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Returns
     println!("Total Return:      {:.2}%", result.metrics.total_return * 100.0);
-    println!("Annualized Return: {:.2}%", result.metrics.annualized_return * 100.0);
+    println!("Annualized Return: {:.2?}", result.metrics.annualized_return);
     println!("Final Equity:      ${:.2}", result.final_equity);
 
     // Risk-adjusted
-    println!("Sharpe Ratio:    {:.2}", result.metrics.sharpe_ratio);
-    println!("Sortino Ratio:   {:.2}", result.metrics.sortino_ratio);
-    println!("Calmar Ratio:    {:.2}", result.metrics.calmar_ratio);
+    println!("Sharpe Ratio:    {:.2?}", result.metrics.sharpe_ratio);
+    println!("Sortino Ratio:   {:.2?}", result.metrics.sortino_ratio);
+    println!("Calmar Ratio:    {:.2?}", result.metrics.calmar_ratio);
     println!("Max Drawdown:    {:.2}%", result.metrics.max_drawdown * 100.0);
 
     // Trade statistics
     println!("Total Trades:    {}", result.metrics.total_trades);
     println!("Winning Trades:  {}", result.metrics.winning_trades);
     println!("Losing Trades:   {}", result.metrics.losing_trades);
-    println!("Win Rate:        {:.2}%", result.metrics.win_rate * 100.0);
-    println!("Profit Factor:   {:.2}", result.metrics.profit_factor);
-    println!("Avg Trade:       {:.2}%", result.metrics.avg_trade_return * 100.0);
-    println!("Avg Win:         {:.2}%", result.metrics.avg_win_return * 100.0);
-    println!("Avg Loss:        {:.2}%", result.metrics.avg_loss_return * 100.0);
-    println!("Largest Win:     ${:.2}", result.metrics.largest_win);
-    println!("Largest Loss:    ${:.2}", result.metrics.largest_loss);
+    println!("Win Rate:        {:.4?}", result.metrics.win_rate);
+    println!("Profit Factor:   {:.2?}", result.metrics.profit_factor);
+    println!("Avg Trade:       {:.4?}", result.metrics.avg_trade_return);
+    println!("Avg Win:         {:.4?}", result.metrics.avg_win_return);
+    println!("Avg Loss:        {:.4?}", result.metrics.avg_loss_return);
+    println!("Largest Win:     {:.2?}", result.metrics.largest_win);
+    println!("Largest Loss:    {:.2?}", result.metrics.largest_loss);
     println!("Max Consec. Wins:   {}", result.metrics.max_consecutive_wins);
     println!("Max Consec. Losses: {}", result.metrics.max_consecutive_losses);
 
@@ -521,21 +520,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Dividend Income:  ${:.2}", result.metrics.total_dividend_income);
 
     // Advanced statistics
-    println!("Kelly Criterion: {:.2}", result.metrics.kelly_criterion);
-    println!("SQN:             {:.2}", result.metrics.sqn);
-    println!("Expectancy:      {:.2}", result.metrics.expectancy);
-    println!("Omega Ratio:     {:.2}", result.metrics.omega_ratio);
-    println!("Tail Ratio:      {:.2}", result.metrics.tail_ratio);
-    println!("Recovery Factor: {:.2}", result.metrics.recovery_factor);
+    println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
+    println!("SQN:             {:.2?}", result.metrics.sqn);
+    println!("Expectancy:      {:.2?}", result.metrics.expectancy);
+    println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
+    println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
+    println!("Recovery Factor: {:.2?}", result.metrics.recovery_factor);
     println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index);
-    println!("Serenity Ratio:  {:.2}", result.metrics.serenity_ratio);
+    println!("Serenity Ratio:  {:.2?}", result.metrics.serenity_ratio);
     Ok(())
 }
 ```
 
-## Advanced Result Analysis
+`annualized_return`, `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `sqn`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when they have no finite value. That happens when a ratio's denominator is zero (no volatility, no downside, no drawdown, a zero Ulcer Index, no losing trade, no losing bar, a zero 5th-percentile trade return, identical trade returns), when there are too few points (fewer than 2 returns for Sharpe and Sortino, fewer than 2 trades for `sqn` and `tail_ratio`, fewer than 2 equity points for `annualized_return`), when `annualized_return` overflows `f64` (a large gain over a very short span, such as 20% in two hours), and when `kelly_criterion` has no winning or no losing trade. A run with no trades and a flat equity curve has every ratio `None`. `win_rate`, `avg_trade_return`, `avg_trade_duration_secs` and `expectancy` are `None` without trades; `avg_win_return`, `avg_win_duration_secs` and `largest_win` without a winning trade; `avg_loss_return`, `avg_loss_duration_secs` and `largest_loss` without a losing trade. When ranking by one of them, a `None` ranks above every finite value when the ratio is unbounded in its favour (a positive excess return with no deviation, a positive return with no drawdown or one whose annualised rate overflows, wins with no loss, gains with no losing bar) and below every finite value otherwise. In `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. A simulation whose Sharpe or profit factor is undefined (zero mean with no deviation, or no gain and no loss) is left out of that distribution and counted in `undefined_sharpe_paths` or `undefined_profit_factor_paths`; when every simulation is left out, every value is `None`. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
 
-### Rolling Analytics
+## Advanced result analysis
+
+### Rolling analytics
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;
@@ -553,7 +554,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Temporal Breakdown
+### Temporal breakdown
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;
@@ -576,7 +577,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Tag-Based Filtering
+`by_year` and `by_month` attribute each trade to the period it closed in, in UTC. A period's equity slice opens at the previous period's last bar, so the return into its first bar counts toward it, and its drawdown is measured from its own running peak. `by_day_of_week` attributes each trade to the UTC weekday it closed on, and its equity side compounds only the returns of bars falling on that weekday.
+
+### Tag-based filtering
 
 Tag signals and trades to analyze subsets of your strategy:
 
@@ -616,9 +619,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Order Types
+## Order types
 
-By default all signals fill at market. Use limit, stop, and stop-limit orders for more realistic fills (signal construction is pure — this example runs as a real test):
+By default all signals fill at market. Use limit, stop, and stop-limit orders for more realistic fills (signal construction is pure, so this example runs as a real test):
 
 ```rust feature=backtesting
 use finance_query::backtesting::Signal;
@@ -629,21 +632,21 @@ let px = 150.0;   // use actual candle close in practice
 // Market (default)
 let market_entry = Signal::long(ts, px);
 
-// Buy limit — fill only if price reaches limit_price (below current)
+// Buy limit: fill only if price reaches limit_price (below current)
 let limit_entry  = Signal::buy_limit(ts, px, 148.0);
 
-// Buy stop — fill when price breaks above stop_price
+// Buy stop: fill when price breaks above stop_price
 let stop_entry   = Signal::buy_stop(ts, px, 152.0);
 
-// Buy stop-limit — trigger at stop, fill at limit or better
+// Buy stop-limit: trigger at stop, fill at limit or better
 let stop_limit   = Signal::buy_stop_limit(ts, px, 152.0, 153.0);
 
-// Sell limit / stop for exits
-let limit_exit   = Signal::sell_limit(ts, px, 160.0);
-let stop_exit    = Signal::sell_stop(ts, px, 145.0);
+// Sell limit / stop: short entries (exits always fill at market)
+let limit_short  = Signal::sell_limit(ts, px, 160.0);
+let stop_short   = Signal::sell_stop(ts, px, 145.0);
 ```
 
-### Order Expiry
+### Order expiry
 
 Pending orders that haven't filled cancel after N bars:
 
@@ -655,33 +658,41 @@ let signal = Signal::buy_limit(ts, px, 148.0)
     .expires_in_bars(5);  // cancel if not filled within 5 bars
 ```
 
-### Per-Trade Bracket Orders
+### Per-trade bracket orders
 
-Override global stop-loss / take-profit / trailing-stop on a per-signal basis:
+Override global stop-loss / take-profit / trailing-stop on a per-signal basis. Stop-loss and trailing-stop rates must be greater than 0 and at most 1, and a take-profit rate must be finite and greater than 0, the same ranges `BacktestConfig` accepts; anything else is an error:
 
 ```rust feature=backtesting
 use finance_query::backtesting::Signal;
 
-let (ts, px) = (0i64, 150.0);
-let signal = Signal::long(ts, px)
-    .stop_loss(0.03)       // 3% stop for this trade
-    .take_profit(0.10)     // 10% take-profit for this trade
-    .trailing_stop(0.02);  // 2% trailing stop for this trade
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (ts, px) = (0i64, 150.0);
+    let signal = Signal::long(ts, px)
+        .stop_loss(0.03)?       // 3% stop for this trade
+        .take_profit(0.10)?     // 10% take-profit for this trade
+        .trailing_stop(0.02)?;  // 2% trailing stop for this trade
+    Ok(())
+}
 ```
 
-### Scale In / Out
+### Scale in / out
 
 Add to or partially exit an existing position:
 
 ```rust feature=backtesting
 use finance_query::backtesting::Signal;
 
-let (ts, px) = (0i64, 150.0);
-let add_to_position    = Signal::scale_in(0.25, ts, px);   // add 25% of position size
-let reduce_position    = Signal::scale_out(0.50, ts, px);  // exit 50% of position
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let (ts, px) = (0i64, 150.0);
+    let add_to_position = Signal::scale_in(ts, px, 0.25)?;   // add 25% of equity to the position
+    let reduce_position = Signal::scale_out(ts, px, 0.50)?;  // exit 50% of position
+    Ok(())
+}
 ```
 
-### Signal Tags
+Each scale-out records its own `Trade` with `is_partial` set, so one position can add several trades to `total_trades`, `win_rate`, `profit_factor` and the other per-trade statistics.
+
+### Signal tags
 
 Label signals for post-backtest filtering with `trades_by_tag` / `metrics_by_tag`:
 
@@ -694,7 +705,7 @@ let signal = Signal::long(ts, px)
     .tag("high-volume");
 ```
 
-## Ensemble Strategy
+## Ensemble strategy
 
 Combine multiple strategies and aggregate their signals with a voting rule:
 
@@ -707,26 +718,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
 
     let ensemble = EnsembleStrategy::new("Ensemble")
-        .add(SmaCrossover::new(10, 50), 0.6)
-        .add(RsiReversal::new(14), 0.4)
-        .mode(EnsembleMode::WeightedMajority)
-        .build();
+        .add(SmaCrossover::new(10, 50), 0.6)?
+        .add(RsiReversal::new(14), 0.4)?
+        .mode(EnsembleMode::WeightedMajority);
 
     let result = ticker.backtest(ensemble, Interval::OneDay, TimeRange::OneYear, None).await?;
     Ok(())
 }
 ```
 
-**Voting modes:**
+Voting modes:
 
 | Mode | Description |
 |------|-------------|
-| `WeightedMajority` | Entry if weighted vote share > 50% (default) |
-| `Unanimous` | Entry only if all members agree |
-| `AnySignal` | Entry if any member signals |
-| `StrongestSignal` | Entry from the member with the highest signal strength |
+| `WeightedMajority` | Each vote counts weight times signal strength, and the direction with the highest total wins (default) |
+| `Unanimous` | A signal only if every member that votes agrees; members that hold abstain |
+| `AnySignal` | The first member to signal wins, in the order added |
+| `StrongestSignal` | The signal with the highest strength wins |
 
-## Higher-Timeframe Conditions
+## Higher-timeframe conditions
 
 Evaluate a condition on a coarser timeframe within a lower-timeframe strategy using `htf()`:
 
@@ -747,11 +757,223 @@ let strategy = StrategyBuilder::new("HTF RSI Filter")
     .build();
 ```
 
-HTF scope applies to computed indicators (RSI, SMA, MACD, etc.). Price-action refs (`price()`, `volume()`, etc.) always stay on the base timeframe.
+HTF scope applies to computed indicators (RSI, SMA, MACD, etc.) and to [custom indicators](#custom-indicators). Price-action refs (`price()`, `volume()`, etc.) stay on the base timeframe, except under a windowed combinator such as `close().highest(4)`.
 
-## Benchmark Comparison
+## Custom indicators
 
-Compare your strategy against a benchmark symbol:
+A series the built-in indicators do not cover can be computed once per run instead of on every bar. `custom()` wraps a closure over the full candle history and returns one value per candle (`None` where the value is not defined yet):
+
+```rust feature=backtesting
+use finance_query::backtesting::StrategyBuilder;
+use finance_query::backtesting::condition::*;
+use finance_query::backtesting::refs::*;
+
+let spread = custom("spread", |candles| {
+    candles.iter().map(|c| Some(c.high - c.low)).collect()
+});
+
+let strategy = StrategyBuilder::new("Wide Bars")
+    .entry(price().above(sma(20)).and(spread.clone().above(2.0)))
+    .exit(price().below(sma(20)))
+    .build();
+```
+
+The name identifies the series: two refs with the same name are the same series, so the closure still runs once when entry and exit both build it. Reusing a name for a different closure is not detected and the first one built wins. Values that are NaN or infinite become `None`, and a series whose length differs from the candle count is an error with `BacktestError::InvalidParameter`.
+
+### Parameterized indicators
+
+Implement `CustomIndicator` when the series has parameters. `key()` identifies the series, so it must include them. The engine stores every custom series under `custom:{key}`, so a key cannot shadow a built-in indicator. `warmup_bars()` raises the warmup period of strategies built with `StrategyBuilder`; a hand-written `Strategy` keeps its own `warmup_period`, and a series used under `htf()` reports no warmup:
+
+```rust feature=backtesting
+use finance_query::backtesting::refs::*;
+use finance_query::backtesting::StrategyBuilder;
+use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
+
+struct Smoothed {
+    period: usize,
+}
+
+impl CustomIndicator for Smoothed {
+    fn key(&self) -> String {
+        format!("smoothed_{}", self.period)
+    }
+
+    fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+        let alpha = 2.0 / (self.period as f64 + 1.0);
+        let mut prev: Option<f64> = None;
+        let series: Vec<Option<f64>> = input
+            .candles()
+            .iter()
+            .map(|c| {
+                let next = prev.map_or(c.close, |p| p + alpha * (c.close - p));
+                prev = Some(next);
+                Some(next)
+            })
+            .collect();
+        Ok(series.into())
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.period
+    }
+}
+
+let strategy = StrategyBuilder::new("Smoothed Trend")
+    .entry(price().crosses_above(indicator(Smoothed { period: 10 })))
+    .exit(price().crosses_below(indicator(Smoothed { period: 10 })))
+    .build();
+```
+
+`indicator()` builds a fresh value per call, so a `GridSearch` factory can construct `indicator(Smoothed { period })` from each candidate's parameters.
+
+An indicator with several lines returns `IndicatorOutput::multi([("upper", upper), ("lower", lower)])` instead of a single series. Pick a line with `CustomRef::output`, as in `indicator(Channel { period: 20 }).output("upper")`; a ref over a multi-output indicator without `output` is an error. `Chart::custom` runs the same indicator outside a backtest, see [Indicators](indicators.md).
+
+An indicator that reads a built-in series lists it in `required_indicators()`. The engine computes those before the custom series, so returning `vec![Indicator::sma(20)]` makes `input.series("sma_20")` available in `compute`, under `htf()` as well. Outside a backtest `input.series` is always `None`. Built-in series keys are `{function}_{params}`, or `{function}_{output}_{params}` for multi-output indicators, such as `sma_20`, `macd_signal_12_26_9` and `bollinger_bands_upper_20_2`.
+
+A strategy written against the `Strategy` trait directly declares its series in `custom_indicators()` with `CustomSeries::new(Smoothed { period })` and reads them with `ctx.indicator("custom:smoothed_10")`.
+
+### Combining references
+
+Any reference can be combined with another reference or an `f64` using `add`, `sub`, `mul`, `div` and `abs`. These are evaluated per bar from the operands' values. A result that is not finite, including division by zero, is `None`. `lag(n)`, `highest(n)` and `lowest(n)` look back over the series and are computed once per run; `highest` and `lowest` are `None` until `n` values are available.
+
+```rust feature=backtesting
+use finance_query::backtesting::StrategyBuilder;
+use finance_query::backtesting::refs::*;
+
+let strategy = StrategyBuilder::new("Spread Breakout")
+    .entry(
+        sma(10)
+            .sub(sma(50))
+            .div(close())
+            .above(constant(0.02)),
+    )
+    .exit(close().below(close().lag(1).lowest(20)))
+    .build();
+```
+
+These combinators also work inside `htf()`, where `htf(Interval::OneWeek, close().highest(4))` is the highest weekly close of the last four weeks. A windowed combinator over a price ref is the one case where a price ref is read on the higher timeframe instead of the base timeframe.
+
+## Strategies from JSON
+
+A `StrategySpec` describes a strategy as JSON that mirrors `StrategyBuilder`, so config files and other callers can run their own strategies through one validation path. Closures are not part of the format; combinators are the way to extend it. Parsing checks every name, parameter and limit and reports the failing path, such as `entry.and[1].above[1].sma: period must be 1..=500`.
+
+```rust feature=backtesting covers=finance_query::backtesting::StrategySpec::from_json
+use finance_query::backtesting::{BacktestConfig, BacktestEngine, StrategySpec};
+use finance_query::{Candle, init};
+
+let spec = StrategySpec::from_json(
+    r#"{
+        "name": "Price vs SMA",
+        "entry": {"crossesAbove": ["close", {"sma": 20}]},
+        "exit": {"or": [{"crossesBelow": ["close", {"sma": 20}]}, {"stopLoss": 0.05}]}
+    }"#,
+)
+.unwrap();
+
+let candles: Vec<Candle> = (0..600)
+    .map(|i| {
+        let close = 100.0 + (i as f64 / 4.0).sin() * 8.0;
+        init!(Candle {
+            timestamp: 1_700_000_000_i64 + i as i64 * 86_400,
+            open: close,
+            high: close + 1.0,
+            low: close - 1.0,
+            close,
+            volume: 1_000_000.0,
+            adj_close: Some(close),
+            ..Default::default()
+        })
+    })
+    .collect();
+
+let engine = BacktestEngine::new(BacktestConfig::default());
+let result = engine.run("SYNTH", &candles, spec.build().unwrap()).unwrap();
+assert!(result.metrics.total_trades > 0);
+```
+
+Every node is a number, a string, or an object with one key that names the node. Field names are camelCase and unknown fields are rejected. The top level takes `version` (optional, `1` is the only value), `name` (default `"Custom Strategy"`), `entry` and `exit` (required), `short` (`{"entry": ..., "exit": ...}`), `regimeFilter` and `warmup`.
+
+### References
+
+A number is a constant. A bare string is a reference without parameters. An object names a reference and gives its parameters; a reference with a single period also accepts the period itself, so `{"sma": 20}` and `{"sma": {"period": 20}}` are the same.
+
+| Form | Names |
+|---|---|
+| Number | A constant, e.g. `30` |
+| Bare string | `close` (alias `price`), `open`, `high`, `low`, `volume`, `typicalPrice`, `medianPrice`, `priceChangeRate`, `gapRate`, `candleRange`, `candleBody`, `isBullish`, `isBearish`, `trueRange`, `obv`, `vwap`, `accumulationDistribution`, `chaikinOscillator` |
+| `{"name": period}` | `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `mcginleyDynamic`, `rsi`, `cci`, `williamsR`, `cmo`, `momentum`, `roc`, `mfi`, `adx`, `choppinessIndex`, `atr`, `cmf`, `relativeVolume` |
+| Parameters | `alma {period, offset, sigma}`, `awesomeOscillator {fast, slow}`, `coppockCurve {longRoc, shortRoc, wmaPeriod}`, `parabolicSar {step, max}`, `balanceOfPower {period?}` (a bare `"balanceOfPower"` also works) |
+| Parameters and `output` | `macd {fast, slow, signal}`: `line`, `signal`, `histogram`. `bollingerBands {period, stdDev}`, `keltnerChannels {period, atrPeriod, multiplier}`, `donchianChannels {period}`: `upper`, `middle`, `lower`. `stochastic {kPeriod, kSlow, dPeriod}`, `stochasticRsi {rsiPeriod, stochPeriod, kPeriod, dPeriod}`: `k`, `d`. `supertrend {period, multiplier}`: `value`, `isUptrend` (1.0 or 0.0). `aroon {period}`: `up`, `down`. `elderRay {period}`: `bullPower`, `bearPower`. `ichimoku {conversion, base, spanB, lagging, displacement}` (defaults 9, 26, 52, 26, 26): `conversionLine`, `baseLine`, `leadingSpanA`, `leadingSpanB`, `laggingSpan` |
+| Combinators | `{"add" \| "sub" \| "mul" \| "div": [ref, ref]}`, `{"abs": ref}`, `{"lag" \| "highest" \| "lowest": {"of": ref, "bars": n}}` |
+
+`macd` and `awesomeOscillator` require `fast` below `slow`, and `hma` needs a period of at least 2.
+
+For example, `{"macd": {"fast": 12, "slow": 26, "signal": 9, "output": "histogram"}}` is the MACD histogram.
+
+### Conditions
+
+| Form | Meaning |
+|---|---|
+| `{"above" \| "below" \| "crossesAbove" \| "crossesBelow": [ref, ref]}` | Comparison. A number on the right is a threshold. |
+| `{"between": {"ref": ref, "low": x, "high": y}}` | `low <= value <= high` |
+| `{"equals": {"ref": ref, "value": x, "tolerance": t}}` | Value within `t` of `x`; `tolerance` is required and not negative |
+| `{"and": [cond, ...]}`, `{"or": [cond, ...]}` | At least two operands, evaluated in order |
+| `{"not": cond}` | Negation |
+| `{"stopLoss" \| "takeProfit" \| "trailingStop" \| "trailingTakeProfit": rate}` | Position exits; `rate` is a fraction (`0.05` is 5%), greater than 0 and at most 1 for `stopLoss` and `trailingStop`, finite and greater than 0 for `takeProfit` and `trailingTakeProfit` |
+| `{"heldForBars": n}` | Position held for at least `n` bars |
+| `"hasPosition"`, `"noPosition"`, `"isLong"`, `"isShort"`, `"inProfit"`, `"inLoss"` | Position state |
+| `{"htf": {"interval": "1wk", "condition": cond, "region": "JP"}}` | Evaluate `cond` on a higher timeframe; `region` is optional and `htf` does not nest |
+
+### Limits
+
+`StrategySpec::from_json` and `from_value` apply `SpecLimits::default()`: nesting depth 12, 96 nodes, 16 computed series (distinct indicators, derived series and higher-timeframe series), periods, lags and windows from 1 to 500, 4 `htf` conditions and 8192 bytes of canonical JSON. `from_value_with` takes explicit limits. `Deserialize` always uses the defaults, so text written by a spec built with relaxed limits must be read back through `from_value_with` with the same limits.
+
+`to_value()` and `Serialize` produce the canonical form, in which `price` becomes `close`, whole numbers are integers, and defaulted parameters are written out. Two spellings of one strategy serialize identically.
+
+### Over REST, GraphQL and MCP
+
+The REST endpoint, GraphQL and the MCP `run_backtest` tool take a spec in place of a prebuilt strategy. Give exactly one of `strategy` or `spec`; both or neither is a 400 (MCP: invalid params). An invalid spec is a 400 whose message carries the failing path and reason. The server always applies `SpecLimits::default()`, and a request body over 2 MiB is refused before parsing, on `POST /v2/backtest/{symbol}` and `POST /graphql` alike.
+
+A prebuilt strategy is `strategy: {"id": ..., "params": {...}}`, where `params` holds the strategy's own knobs (`fastPeriod`, `period`, `exitAtMiddle` and the like). Execution settings (`initialCapital`, `commissionRate`, `stopLossRate` and so on) live in a separate `config` object that applies to both kinds. The MCP tool keeps flat arguments (`strategy`, `fast_period`, `initial_capital` and so on), and strategy knobs sent alongside a `spec` are rejected there with an error that names them. A spec with a `short` leg turns `allowShort` on unless the request sets it.
+
+The response has the same fields as for a prebuilt strategy, with `strategyName` set to the spec's `name`. The MCP tool also returns `openPosition`, which the REST and GraphQL results do not carry.
+
+```bash
+curl -X POST localhost:8000/v2/backtest/AAPL -H 'content-type: application/json' -d '{
+  "interval": "1d",
+  "range": "1y",
+  "spec": {
+    "name": "Price vs SMA",
+    "entry": {"crossesAbove": ["close", {"sma": 20}]},
+    "exit": {"or": [{"crossesBelow": ["close", {"sma": 20}]}, {"stopLoss": 0.05}]}
+  },
+  "config": {"initialCapital": 25000}
+}'
+```
+
+A prebuilt strategy over REST:
+
+```bash
+curl -X POST localhost:8000/v2/backtest/AAPL -H 'content-type: application/json' -d '{
+  "strategy": {"id": "sma_crossover", "params": {"fastPeriod": 5, "slowPeriod": 30}},
+  "config": {"commissionRate": 0.001}
+}'
+```
+
+GraphQL takes the same spec document as the `spec: JSON` argument of `backtest`, with `strategy` left out:
+
+```graphql
+query($spec: JSON) {
+  backtest(symbol: "AAPL", spec: $spec, interval: ONE_DAY, range: ONE_YEAR) {
+    strategyName
+    metrics { totalReturn totalTrades }
+  }
+}
+```
+
+## Benchmark comparison
+
+Compare your strategy against a benchmark symbol. The benchmark chart comes from the same providers as the ticker, so pick a symbol the routed `CHART` provider serves; a failed benchmark fetch returns `BacktestError::Chart` with the benchmark symbol in its message. Only the time span both series cover is compared, matched by bar period rather than exact timestamp. The period is the coarser of the two series', classified from each one's median bar spacing: daily, weekly, monthly and yearly bars are UTC calendar dates, ISO weeks, months and years, and intraday bars are fixed-width buckets from the Unix epoch. Daily bars stamped at different times of the same UTC day are the same bar, and a finer series compounds into the coarser one's bars. Daily bars stamped either side of 00:00 UTC fall on different dates and do not match. Buy-and-hold returns run from the first to the last shared bar, and beta, alpha, tracking error and information ratio pair returns over the same two bars. A benchmark that shares no span with the symbol is an `InvalidParameter` error:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;
@@ -772,17 +994,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("Strategy return:   {:.2}%", result.metrics.total_return * 100.0);
         println!("Benchmark return:  {:.2}%", bench.benchmark_return * 100.0);
         println!("Buy & hold return: {:.2}%", bench.buy_and_hold_return * 100.0);
-        println!("Alpha: {:.4}", bench.jensens_alpha);
-        println!("Beta:  {:.4}", bench.beta);
-        println!("Information Ratio: {:.4}", bench.information_ratio);
+        println!("Alpha: {:.4?}", bench.jensens_alpha);
+        println!("Beta:  {:.4?}", bench.beta);
+        println!("Information Ratio: {:.4?}", bench.information_ratio);
     }
     Ok(())
 }
 ```
 
-## Strategy Comparison
+## Strategy comparison
 
-Rank multiple strategy results by a chosen metric. Results can come from `ticker.backtest` or, as here, from the offline engine — this example runs as a real test:
+Rank multiple strategy results by a chosen metric. Results can come from `ticker.backtest` or, as here, from the offline engine. This example runs as a real test:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -791,7 +1013,7 @@ use finance_query::backtesting::{
 };
 use finance_query::{Candle, init};
 
-// Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
+// Deterministic synthetic candles. `Candle` is #[non_exhaustive] outside
 // the crate, so build it with `init!`. With live data: `chart.candles`.
 fn synthetic_candles(n: usize) -> Vec<Candle> {
     (0..n)
@@ -827,29 +1049,29 @@ let report = BacktestComparison::new()
     .add("MACD Signal", result_macd)
     .ranked_by(OptimizeMetric::SharpeRatio);
 
-println!("Winner: {}", report.winner());
+println!("Winner: {:?}", report.winner());
 
 assert_eq!(report.table().len(), 3);
 for row in report.table() {
     println!(
-        "#{} {} — Sharpe {:.2}, Return {:.2}%",
+        "#{} {} — Sharpe {:.2?}, Return {:.2}%",
         row.rank, row.label, row.sharpe_ratio, row.total_return * 100.0,
     );
 }
 ```
 
-## Parameter Optimization
+## Parameter optimization
 
-### Grid Search
+### Grid search
 
-Exhaustive parallel search over all parameter combinations. Optimization works on any candle slice, so this example runs as a real test on synthetic data:
+Exhaustive parallel search over all parameter combinations. The grid has no size cap: it runs one backtest per combination, the product of every range's length, so count it before a run. Every optimizer and walk-forward run simulates without dividends, so candidates are scored on price alone. Optimization works on any candle slice, so this example runs as a real test on synthetic data:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
     BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover,
 };
 
-// Deterministic synthetic candles — with live data: `chart.candles`.
+// Deterministic synthetic candles; with live data: `chart.candles`.
 fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
     (0..n)
         .map(|i| {
@@ -868,7 +1090,7 @@ let candles = synthetic_candles(1000);
 let config = BacktestConfig::zero_cost();
 
 let report = GridSearch::new()
-    .param("fast", ParamRange::int_range(5, 20, 5))
+    .param("fast", ParamRange::int_range(5, 15, 5))
     .param("slow", ParamRange::int_range(20, 60, 10))
     .optimize_for(OptimizeMetric::SharpeRatio)
     .run("SYNTH", &candles, &config, |params| {
@@ -879,7 +1101,7 @@ let report = GridSearch::new()
     }).unwrap();
 
 assert!(report.n_evaluations > 0);
-println!("Best Sharpe: {:.2}", report.best.result.metrics.sharpe_ratio);
+println!("Best Sharpe: {:.2?}", report.best.result.metrics.sharpe_ratio);
 println!("Best params: fast={}, slow={}",
     report.best.params["fast"].as_int(),
     report.best.params["slow"].as_int(),
@@ -887,16 +1109,16 @@ println!("Best params: fast={}, slow={}",
 println!("Evaluated {} combinations", report.n_evaluations);
 ```
 
-### Bayesian Search (SAMBO)
+### Bayesian search (SAMBO)
 
-Efficient adaptive search using a surrogate model — much faster for larger parameter spaces. Also fully offline (runs as a real test):
+Adaptive search using a surrogate model, which is much faster for larger parameter spaces. It is also fully offline and runs as a real test:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
     BacktestConfig, BayesianSearch, OptimizeMetric, ParamRange, SmaCrossover,
 };
 
-// Deterministic synthetic candles — with live data: `chart.candles`.
+// Deterministic synthetic candles; with live data: `chart.candles`.
 fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
     (0..n)
         .map(|i| {
@@ -915,7 +1137,7 @@ let candles = synthetic_candles(1000);
 let config = BacktestConfig::zero_cost();
 
 let report = BayesianSearch::new()
-    .param("fast", ParamRange::int_bounds(5, 50))
+    .param("fast", ParamRange::int_bounds(5, 19))
     .param("slow", ParamRange::int_bounds(20, 200))
     .max_evaluations(100)
     .initial_points(10)
@@ -934,7 +1156,7 @@ assert!(!report.convergence_curve.is_empty());
 println!("Convergence: {:?}", report.convergence_curve);
 ```
 
-**`ParamRange` constructors:**
+`ParamRange` constructors:
 
 | Constructor | Description |
 |-------------|-------------|
@@ -943,14 +1165,14 @@ println!("Convergence: {:?}", report.convergence_curve);
 | `int_bounds(s, e)` | Integer bounds, step=1 (BayesianSearch) |
 | `float_bounds(s, e)` | Continuous float (BayesianSearch) |
 
-**`OptimizeMetric` variants:** `TotalReturn`, `SharpeRatio`, `SortinoRatio`, `CalmarRatio`, `ProfitFactor`, `WinRate`, `MinDrawdown`, `OmegaRatio`, `Expectancy`
+`OptimizeMetric` variants: `TotalReturn`, `SharpeRatio`, `SortinoRatio`, `CalmarRatio`, `ProfitFactor`, `WinRate`, `MinDrawdown`, `OmegaRatio`, `Expectancy`
 
-### Multi-Objective (Pareto) Search
+### Multi-objective (Pareto) search
 
 Optimizing one metric hides its cost in the others: the best Sharpe in a sweep may
 also carry the worst drawdown. `run_pareto` takes two or more objectives and
-returns every parameter set that no other set beats outright, leaving the
-trade-off to you rather than collapsing it into one number.
+returns every parameter set that no other set beats outright, and leaves the
+trade-off to you.
 
 Both optimizers expose it. Grid evaluates the full grid; Bayesian steers its
 search by the first objective and scores the finished runs against the rest.
@@ -961,7 +1183,7 @@ use finance_query::backtesting::{
 };
 
 let report = GridSearch::new()
-    .param("fast", ParamRange::int_range(5, 20, 5))
+    .param("fast", ParamRange::int_range(5, 15, 5))
     .param("slow", ParamRange::int_range(20, 60, 10))
     .run_pareto(
         "AAPL",
@@ -982,16 +1204,16 @@ point holding its `params`, `result`, and per-objective `scores`) alongside thre
 counts that partition every evaluation: `front.len()`, `dominated_count`, and
 `non_finite_count`.
 
-## Walk-Forward Validation
+## Walk-forward validation
 
-Validate out-of-sample performance by rolling an in-sample optimization window across the data (runs as a real test — synthetic candles stand in for a fetched chart):
+Validate out-of-sample performance by rolling an in-sample optimization window across the data. Each out-of-sample run gets the `warmup - 1` bars before its window as indicator lookback and trades from the window's first bar, which has the same `StrategyContext::index` an in-sample run gives its first tradable bar. This example runs as a real test, with synthetic candles standing in for a fetched chart:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
     BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover, WalkForwardConfig,
 };
 
-// Deterministic synthetic candles — with live data: `chart.candles`.
+// Deterministic synthetic candles; with live data: `chart.candles`.
 fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
     (0..n)
         .map(|i| {
@@ -1009,7 +1231,7 @@ fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
 let candles = synthetic_candles(1000);
 
 let grid = GridSearch::new()
-    .param("fast", ParamRange::int_range(5, 20, 5))
+    .param("fast", ParamRange::int_range(5, 15, 5))
     .param("slow", ParamRange::int_range(20, 60, 10))
     .optimize_for(OptimizeMetric::SharpeRatio);
 
@@ -1044,16 +1266,16 @@ for w in &report.windows {
 }
 ```
 
-## Monte Carlo Simulation
+## Monte Carlo simulation
 
-Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test — the input result comes from the offline engine):
+Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine). `IidShuffle` reorders the same trades, so every simulation has the observed total return, Sharpe and profit factor and only max drawdown varies; use `Bootstrap` or a block bootstrap for a distribution of returns:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
     BacktestConfig, BacktestEngine, MonteCarloConfig, MonteCarloMethod, SmaCrossover,
 };
 
-// Deterministic synthetic candles — with live data: `chart.candles`.
+// Deterministic synthetic candles; with live data: `chart.candles`.
 fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
     (0..n)
         .map(|i| {
@@ -1075,7 +1297,7 @@ let result = BacktestEngine::new(BacktestConfig::zero_cost())
 let mc = MonteCarloConfig::new()
     .seed(42)
     .num_simulations(1_000)
-    .method(MonteCarloMethod::IidShuffle)
+    .method(MonteCarloMethod::Bootstrap)
     .run(&result);
 
 assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p95);
@@ -1083,31 +1305,32 @@ println!("Return p5:  {:.2}%", mc.total_return_dist.p5 * 100.0);
 println!("Return p50: {:.2}%", mc.total_return_dist.p50 * 100.0);
 println!("Return p95: {:.2}%", mc.total_return_dist.p95 * 100.0);
 println!("Drawdown p95: {:.2}%", mc.max_drawdown.p95 * 100.0);
-println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
+println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 ```
 
-**`MonteCarloMethod` variants:**
+`MonteCarloMethod` variants:
 
 | Method | Description |
 |--------|-------------|
-| `IidShuffle` (default) | Randomly shuffle trade returns (i.i.d. assumption) |
-| `BlockBootstrap { block_size }` | Resample contiguous blocks to preserve autocorrelation |
-| `StationaryBootstrap { mean_block_size }` | Random-length blocks (geometric distribution) |
+| `IidShuffle` (default) | Reorder the observed trade returns: only drawdown varies |
+| `Bootstrap` | Draw trade returns with replacement (i.i.d. assumption) |
+| `block_bootstrap(block_size)` | Resample contiguous blocks to preserve autocorrelation |
+| `stationary_bootstrap(mean_block_size)` | Random-length blocks (geometric distribution) |
 | `Parametric` | Fit normal distribution to trade returns and sample |
 
-## Portfolio Backtesting
+## Portfolio backtesting
 
 Run the same strategy across multiple symbols with a shared capital pool. `PortfolioEngine` works on plain candle data, so this example runs as a real test.
 
-Margin, financing, and the `position_sizing` schemes all carry over from the single-symbol engine, applied at the account level. Buying power is portfolio equity times `max_leverage` minus the gross exposure of every open position, so a short's sale proceeds never fund another symbol's entry. Short borrow accrues per short position on its own bars; margin interest on a debit cash balance accrues once per portfolio bar, split across open positions by gross exposure so it exits through their trades. The maintenance check compares portfolio equity against `maintenance_margin_rate` of total gross exposure (after the bar's stops, at the close) and liquidates positions largest exposure first, ties alphabetical, until the requirement holds; an unlevered long-only book is never checked. Sizing schemes read each symbol's own ATR/volatility series and closed-trade history, and scale the rebalance mode's allocation by the fraction of the risk budget they ask for.
+Margin, financing, and the `position_sizing` schemes all carry over from the single-symbol engine, applied at the account level. Buying power is portfolio equity times `max_leverage` minus the gross exposure of every open position, so a short's sale proceeds never fund another symbol's entry. Short borrow accrues per short position on its own bars; margin interest on a debit cash balance accrues once per portfolio bar, split across open positions by gross exposure so it exits through their trades. The maintenance check compares portfolio equity against `maintenance_margin_rate` of total gross exposure (after the bar's stops, at the close) and liquidates positions largest exposure first, ties alphabetical, until the requirement holds; an unlevered long-only book is never checked. Sizing schemes read each symbol's own ATR/volatility series and closed-trade history, and scale the allocation mode's share by the fraction of the risk budget they ask for.
 
 ```rust feature=backtesting
 use finance_query::backtesting::portfolio::{
-    PortfolioConfig, PortfolioEngine, RebalanceMode, SymbolData,
+    PortfolioConfig, PortfolioEngine, AllocationMode, SymbolData,
 };
 use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 
-// Deterministic synthetic candles — with live data: `chart.candles`.
+// Deterministic synthetic candles; with live data: `chart.candles`.
 fn synthetic_candles(n: usize, base: f64) -> Vec<finance_query::Candle> {
     (0..n)
         .map(|i| {
@@ -1129,7 +1352,7 @@ let config = PortfolioConfig::new(BacktestConfig::builder()
     .unwrap()
 )
 .max_total_positions(3)
-.rebalance(RebalanceMode::EqualWeight);
+.allocation(AllocationMode::EqualWeight);
 
 let symbol_data = vec![
     SymbolData::new("AAPL", synthetic_candles(500, 100.0)),
@@ -1150,18 +1373,20 @@ for (sym, sym_result) in &result.symbols {
 }
 ```
 
-**`RebalanceMode` variants:**
+`AllocationMode` variants:
 
 | Mode | Description |
 |------|-------------|
 | `AvailableCapital` (default) | Each symbol uses `position_size_fraction` of available cash |
-| `EqualWeight` | Split initial capital equally among symbols |
+| `EqualWeight` | Split initial capital equally among position slots (`max_total_positions` if set, otherwise the number of symbols) |
 | `CustomWeights(HashMap<String, f64>)` | Specify weight per symbol (fractions of initial capital) |
 
-Via `Tickers::backtest()` — fetches charts and dividends automatically, then runs `PortfolioEngine`:
+Every mode sizes a position once, at entry. An open position is never traded back toward its target weight as prices move or other positions close.
+
+`Tickers::backtest()` fetches charts and dividends automatically, then runs `PortfolioEngine`:
 
 ```rust no_run feature=backtesting
-use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
+use finance_query::backtesting::portfolio::{PortfolioConfig, AllocationMode};
 use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 use finance_query::{Interval, Tickers, TimeRange};
 
@@ -1170,7 +1395,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT", "GOOGL"]).await?;
     let config = PortfolioConfig::new(BacktestConfig::default())
         .max_total_positions(3)
-        .rebalance(RebalanceMode::EqualWeight);
+        .allocation(AllocationMode::EqualWeight);
 
     let result = tickers.backtest(
         Interval::OneDay,
@@ -1182,71 +1407,75 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Available Indicators
+## Available indicators
 
-Strategy conditions can reference these indicator families (the full library of 42 indicators is documented in [Indicators](indicators.md)):
+Strategy conditions can reference these indicator families (the full library of 44 `Indicator` variants is documented in [Indicators](indicators.md)):
 
-**Moving Averages:**
-`sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley`
+Moving averages:
+`sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley_dynamic`
 
-**Oscillators:**
-`rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `awesome_oscillator`
+Oscillators:
+`rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `momentum`, `roc`, `awesome_oscillator`, `coppock_curve`
 
-**Trend:**
-`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
+Trend:
+`macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`, `elder_ray`
 
-**Volatility:**
-`atr`, `bollinger`, `keltner`, `donchian`, `choppiness_index`
+Volatility:
+`atr`, `true_range`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
 
-**Volume:**
-`obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
+Volume:
+`obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`, `relative_volume`
 
-## Available Conditions
+## Available conditions
 
-**Comparisons:**
+Comparisons:
 
-- `above(threshold)` - Value above threshold
-- `below(threshold)` - Value below threshold
-- `crosses_above(threshold)` - Crosses from below to above
-- `crosses_below(threshold)` - Crosses from above to below
-- `above_ref(indicator)` - Value above another indicator
-- `crosses_above_ref(indicator)` - Crosses above another indicator
-- `between(lower, upper)` - Value between two thresholds
-- `equals(value)` - Value equals threshold
+- `above(other)`: Value above a threshold or another reference
+- `below(other)`: Value below a threshold or another reference
+- `crosses_above(other)`: Crosses from below to above a threshold or reference
+- `crosses_below(other)`: Crosses from above to below a threshold or reference
+- `between(lower, upper)`: Value between two thresholds, both included
+- `equals(value, tolerance)`: Value within `tolerance` of `value`
 
-**Composites:**
+Composites:
 
-- `and(condition)` - Both conditions must be true
-- `or(condition)` - Either condition must be true
-- `not()` - Negate condition
+- `and(condition)`: Both conditions must be true
+- `or(condition)`: Either condition must be true
+- `not()`: Negate condition
 
-**Position Management:**
+Position management:
 
-- `stop_loss(pct)` - Exit on loss percentage
-- `take_profit(pct)` - Exit on profit percentage
-- `trailing_stop(pct)` - Exit if price retraces by percentage
-- `trailing_take_profit(pct)` - Exit if profit retraces
+- `stop_loss(rate)`: Exit when the loss reaches `rate`, a fraction of the entry price (`0.05` is 5%)
+- `take_profit(rate)`: Exit when the profit reaches `rate`, a fraction (`0.10` is 10%)
+- `trailing_stop(rate)`: Exit if price retraces by `rate`, a fraction of its peak (`0.03` is 3%)
+- `trailing_take_profit(rate)`: Exit if profit retraces by `rate`, a fraction
 
-**Position State:**
+Position state:
 
-- `has_position()` - Currently holding position
-- `no_position()` - Not holding position
-- `is_long()` - Currently long
-- `is_short()` - Currently short
-- `in_profit()` - Position is profitable
-- `in_loss()` - Position is in loss
+- `has_position()`: Currently holding position
+- `no_position()`: Not holding position
+- `is_long()`: Currently long
+- `is_short()`: Currently short
+- `in_profit()`: Position is profitable
+- `in_loss()`: Position is in loss
 
-## Reference Signals
+## Reference signals
 
 Access price and indicator values in conditions:
 
-- `price()` - Close price
-- `open()` - Open price
-- `high()` - High price
-- `low()` - Low price
-- `volume()` - Volume
+- `price()` / `close()`: Close price
+- `open()`: Open price
+- `high()`: High price
+- `low()`: Low price
+- `volume()`: Volume
+- `relative_volume(period)`: Volume relative to its trailing average
+- `typical_price()`, `median_price()`: Derived bar prices
+- `price_change_rate()`, `gap_rate()`, `candle_range()`, `candle_body()`: Bar shape
+- `is_bullish()`, `is_bearish()`: Bar direction
+- `custom(name, closure)`, `indicator(CustomIndicator)`: Your own series, see [Custom indicators](#custom-indicators)
+- `constant(value)`: A fixed value
 
-## Example: Complete Strategy
+## Example: complete strategy
 
 ```rust no_run feature=backtesting
 use finance_query::{Ticker, Interval, TimeRange};
@@ -1263,20 +1492,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .entry(
             {
                 let m = macd(12, 26, 9);
-                m.line().crosses_above_ref(m.signal_line())
-                    .and(price().above_ref(ema(50)))
-                    .and(volume().above_ref(sma(20)))
+                m.line().crosses_above(m.signal())
+                    .and(price().above(ema(50)))
+                    .and(volume().above(sma(20)))
             }
         )
         .exit(
             {
                 let m = macd(12, 26, 9);
-                m.line().crosses_below_ref(m.signal_line())
+                m.line().crosses_below(m.signal())
                     .or(stop_loss(0.08))
                     .or(take_profit(0.15))
             }
         )
-        .regime_filter(price().above_ref(sma(200)))
+        .regime_filter(price().above(sma(200)))
         .warmup(200)
         .build();
 
@@ -1297,8 +1526,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Backtest Results for AAPL");
     println!("=========================");
     println!("Total Return: {:.2}%",  result.metrics.total_return * 100.0);
-    println!("Sharpe Ratio: {:.2}",   result.metrics.sharpe_ratio);
-    println!("Win Rate:     {:.2}%",  result.metrics.win_rate * 100.0);
+    println!("Sharpe Ratio: {:.2?}",   result.metrics.sharpe_ratio);
+    println!("Win Rate:     {:.4?}",   result.metrics.win_rate);
     println!("Total Trades: {}",      result.metrics.total_trades);
     println!("Max Drawdown: {:.2}%",  result.metrics.max_drawdown * 100.0);
 
@@ -1306,9 +1535,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-### Percent Units
+### Percent units
 
-Every backtest output is a fraction, so `0.1652` means 16.52%. Inputs are
+Every return and rate a backtest reports is a fraction, so `0.1652` means 16.52%. Inputs are
 fractions too, named `*_rate` or `*_fraction` (`stop_loss_rate(0.05)` is 5%). The one
 exception is `ulcer_index`, which is 0-100 by definition.
 
@@ -1317,6 +1546,7 @@ exception is `ulcer_index`, which is 0-100 by definition.
 | `total_return`, `annualized_return` | fraction |
 | `avg_trade_return`, `avg_win_return`, `avg_loss_return` | fraction |
 | `Trade::net_return` | fraction |
+| `price_change_rate()`, `gap_rate()` | fraction |
 | `BenchmarkMetrics::benchmark_return`, `buy_and_hold_return`, `jensens_alpha`, `tracking_error` | fraction |
 | `max_drawdown`, `EquityPoint::drawdown` | fraction |
 | `MonteCarloResult::total_return_dist`, `max_drawdown` | fraction |
@@ -1328,7 +1558,7 @@ exception is `ulcer_index`, which is 0-100 by definition.
 same name. `largest_win` and `largest_loss` are currency amounts. Sharpe,
 Sortino, Calmar, recovery factor and the other ratios are unit-free.
 
-## DataFrame Export
+## DataFrame export
 
 With the `dataframe` feature enabled, a `BacktestResult` converts to Polars DataFrames for analysis:
 
@@ -1339,7 +1569,7 @@ With the `dataframe` feature enabled, a `BacktestResult` converts to Polars Data
 | `signals_dataframe()` | One per signal | `timestamp`, `price`, `direction`, `strength`, `reason`, `executed` |
 | `metrics.to_dataframe()` | One | One column per `PerformanceMetrics` field |
 
-Timestamps become `Datetime(us, UTC)` columns, and enum fields such as `side` and `direction` become lowercase snake_case Polars `Enum` columns (see [Enum Columns](dataframe.md#enum-columns)).
+Timestamps become `Datetime(us, UTC)` columns, and enum fields such as `side` and `direction` become lowercase snake_case Polars `Enum` columns (see [Enum columns](dataframe.md#enum-columns)).
 
 ```rust no_run feature=backtesting,dataframe
 use finance_query::backtesting::SmaCrossover;
@@ -1366,14 +1596,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "Design Robust Strategies"
-    - **Test multiple timeframes** - Validate strategies on different intervals and date ranges to avoid overfitting
-    - **Use realistic assumptions** - Set appropriate commission, slippage, and position sizing
-    - **Avoid lookahead bias** - Only use data that would have been available at the time of each trade
-    - **Validate with walk-forward testing** - Test on out-of-sample data to ensure strategy generalizes
-    - **Combine indicators** - Use multiple confirming signals rather than single indicator strategies
+!!! tip "Strategy design"
+    - Validate strategies on different intervals and date ranges to avoid overfitting
+    - Set realistic commission, slippage, and position sizing
+    - Avoid lookahead bias: use only data that would have been available at the time of each trade
+    - Use walk-forward testing on out-of-sample data to check that the strategy generalizes
+    - Prefer several confirming signals over a single-indicator strategy
 
     ```rust no_run feature=backtesting
     use finance_query::backtesting::{BacktestConfig, StrategyBuilder};
@@ -1394,8 +1624,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let strategy = StrategyBuilder::new("Validated Strategy")
             .entry(
                 rsi(14).crosses_below(30.0)
-                    .and(price().above_ref(sma(200)))  // Trend filter
-                    .and(volume().above_ref(sma(20)))   // Volume confirmation
+                    .and(price().above(sma(200)))  // Trend filter
+                    .and(volume().above(sma(20)))   // Volume confirmation
             )
             .exit(
                 rsi(14).crosses_above(70.0)
@@ -1410,17 +1640,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     ```
 
-!!! warning "Common Pitfalls"
-    - **Overfitting** - Strategies that work perfectly on historical data often fail in live trading. Use simple rules and validate on multiple periods.
-    - **Ignoring costs** - Commission and slippage significantly impact returns, especially for high-frequency strategies.
-    - **Position sizing** - Default 100% capital allocation is aggressive. Consider using smaller position sizes.
-    - **Leverage** - Set `margin_interest_rate` and `short_borrow_rate` whenever `max_leverage` is above `1.0`. Free leverage makes any positive edge look twice as good, and a levered position can be liquidated by a margin call on a bar its own stop never reached.
-    - **Survivor bias** - Backtesting on current index constituents ignores delisted/bankrupt companies.
-    - **Data quality** - Yahoo Finance data may have gaps or inaccuracies. Validate important results.
+!!! warning "Common pitfalls"
+    - Overfitting: strategies that work perfectly on historical data often fail in live trading. Use simple rules and validate on multiple periods.
+    - Ignoring costs: commission and slippage reduce returns, especially for high-frequency strategies.
+    - Position sizing: the default 100% capital allocation is aggressive. Consider smaller position sizes.
+    - Leverage: set `margin_interest_rate` and `short_borrow_rate` whenever `max_leverage` is above `1.0`. Leverage with no financing cost overstates any positive edge, and a levered position can be liquidated by a margin call on a bar its own stop never reached.
+    - Survivor bias: backtesting on current index constituents ignores delisted and bankrupt companies.
+    - Data quality: Yahoo Finance data may have gaps or inaccuracies. Validate important results.
 
-## Next Steps
+## Next steps
 
-- [Technical Indicators](indicators.md) - Complete reference for all 42 available indicators
+- [Technical Indicators](indicators.md) - Complete reference for all 44 `Indicator` variants
 - [Ticker API](ticker.md) - Fetch historical data and run single-symbol backtests
 - [Batch Tickers](tickers.md) - Portfolio backtesting across multiple symbols
 - [Risk Analytics](risk.md) - Standalone VaR, Sharpe, and drawdown metrics

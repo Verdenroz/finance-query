@@ -2,10 +2,12 @@
 //!
 //! This module provides AND, OR, and NOT operations for combining conditions.
 
+use crate::error::Result;
+use crate::indicator::CustomSeries;
 use crate::strategy::StrategyContext;
 use finance_query_types::indicators::Indicator;
 
-use super::{Condition, HtfIndicatorSpec};
+use super::{Condition, HtfIndicatorSpec, dedup_indicators};
 
 /// Condition: both conditions must be true (AND logic).
 #[derive(Clone)]
@@ -26,13 +28,16 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
         self.left.evaluate(ctx) && self.right.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.left.required_indicators();
         indicators.extend(self.right.required_indicators());
-        // Deduplicate by key
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a.0 == b.0);
-        indicators
+        dedup_indicators(indicators)
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        let mut specs = self.left.custom_indicators();
+        specs.extend(self.right.custom_indicators());
+        specs
     }
 
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
@@ -45,6 +50,16 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
 
     fn tracks_position_extremes(&self) -> bool {
         self.left.tracks_position_extremes() || self.right.tracks_position_extremes()
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.left.validate()?;
+        self.right.validate()
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.left.series_keys(visit);
+        self.right.series_keys(visit);
     }
 
     fn description(&self) -> String {
@@ -75,13 +90,16 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
         self.left.evaluate(ctx) || self.right.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.left.required_indicators();
         indicators.extend(self.right.required_indicators());
-        // Deduplicate by key
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a.0 == b.0);
-        indicators
+        dedup_indicators(indicators)
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        let mut specs = self.left.custom_indicators();
+        specs.extend(self.right.custom_indicators());
+        specs
     }
 
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
@@ -94,6 +112,16 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
 
     fn tracks_position_extremes(&self) -> bool {
         self.left.tracks_position_extremes() || self.right.tracks_position_extremes()
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.left.validate()?;
+        self.right.validate()
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.left.series_keys(visit);
+        self.right.series_keys(visit);
     }
 
     fn description(&self) -> String {
@@ -123,8 +151,12 @@ impl<C: Condition> Condition for Not<C> {
         !self.inner.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         self.inner.required_indicators()
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        self.inner.custom_indicators()
     }
 
     fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
@@ -133,6 +165,14 @@ impl<C: Condition> Condition for Not<C> {
 
     fn tracks_position_extremes(&self) -> bool {
         self.inner.tracks_position_extremes()
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.inner.validate()
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.inner.series_keys(visit);
     }
 
     fn description(&self) -> String {
@@ -150,7 +190,7 @@ impl<C: Condition> Condition for Not<C> {
 ///
 /// let conditions = ConditionBuilder::new()
 ///     .with_condition(rsi(14).below(30.0))
-///     .with_condition(price().above_ref(sma(200)))
+///     .with_condition(price().above(sma(200)))
 ///     .with_condition(adx(14).above(25.0))
 ///     .all();  // All conditions must be true
 ///
@@ -197,15 +237,44 @@ impl<C: Condition> Condition for All<C> {
         self.conditions.iter().all(|c| c.evaluate(ctx))
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = Vec::new();
         for c in &self.conditions {
             indicators.extend(c.required_indicators());
         }
-        // Deduplicate by key
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a.0 == b.0);
-        indicators
+        dedup_indicators(indicators)
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        self.conditions
+            .iter()
+            .flat_map(|c| c.custom_indicators())
+            .collect()
+    }
+
+    fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
+        let mut reqs: Vec<HtfIndicatorSpec> = self
+            .conditions
+            .iter()
+            .flat_map(|c| c.htf_requirements())
+            .collect();
+        reqs.sort_by(|a, b| a.htf_key.cmp(&b.htf_key));
+        reqs.dedup_by(|a, b| a.htf_key == b.htf_key);
+        reqs
+    }
+
+    fn tracks_position_extremes(&self) -> bool {
+        self.conditions.iter().any(|c| c.tracks_position_extremes())
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.conditions.iter().try_for_each(Condition::validate)
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        for c in &self.conditions {
+            c.series_keys(visit);
+        }
     }
 
     fn description(&self) -> String {
@@ -225,15 +294,44 @@ impl<C: Condition> Condition for Any<C> {
         self.conditions.iter().any(|c| c.evaluate(ctx))
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = Vec::new();
         for c in &self.conditions {
             indicators.extend(c.required_indicators());
         }
-        // Deduplicate by key
-        indicators.sort_by(|a, b| a.0.cmp(&b.0));
-        indicators.dedup_by(|a, b| a.0 == b.0);
-        indicators
+        dedup_indicators(indicators)
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        self.conditions
+            .iter()
+            .flat_map(|c| c.custom_indicators())
+            .collect()
+    }
+
+    fn htf_requirements(&self) -> Vec<HtfIndicatorSpec> {
+        let mut reqs: Vec<HtfIndicatorSpec> = self
+            .conditions
+            .iter()
+            .flat_map(|c| c.htf_requirements())
+            .collect();
+        reqs.sort_by(|a, b| a.htf_key.cmp(&b.htf_key));
+        reqs.dedup_by(|a, b| a.htf_key == b.htf_key);
+        reqs
+    }
+
+    fn tracks_position_extremes(&self) -> bool {
+        self.conditions.iter().any(|c| c.tracks_position_extremes())
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.conditions.iter().try_for_each(Condition::validate)
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        for c in &self.conditions {
+            c.series_keys(visit);
+        }
     }
 
     fn description(&self) -> String {

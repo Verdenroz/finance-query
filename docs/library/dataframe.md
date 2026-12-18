@@ -1,11 +1,11 @@
-# DataFrame Support
+# DataFrame support
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — ToDataFrame](https://docs.rs/finance-query/latest/finance_query/derive.ToDataFrame.html)
+    [docs.rs/finance-query: ToDataFrame](https://docs.rs/finance-query/latest/finance_query/derive.ToDataFrame.html)
 
 Finance Query provides optional Polars DataFrame conversion for data analysis workflows.
 
-!!! warning "Feature Flag Required"
+!!! warning "Feature flag required"
     DataFrame support requires the `dataframe` feature flag. Add it to your `Cargo.toml`:
 
     ```toml
@@ -15,37 +15,38 @@ Finance Query provides optional Polars DataFrame conversion for data analysis wo
     ```
 
     The `finance_query::polars` re-export exists so type names in public
-    signatures resolve to the same version. It enables only `lazy`,
-    `polars-ops`, `fmt`, `dtype-struct` and `dtype-categorical`, so add `polars` yourself for the
-    features your code needs. Cargo unifies the two into one build. Drop
+    signatures resolve to the same version. It enables `lazy`, `polars-ops`,
+    `fmt`, `dtype-struct`, `dtype-datetime`, `dtype-date`, `dtype-categorical`,
+    `dtype-u8`, `timezones` and `streaming`, so add `polars` yourself for the
+    other features your code needs. Cargo unifies the two into one build. Drop
     `csv`, `parquet`, `json` and `rolling_window` from the line above if you
     don't use them.
 
 ## Overview
 
-The `dataframe` feature enables `.to_dataframe()` methods on many response types, converting them into Polars DataFrames for powerful data manipulation and analysis.
+The `dataframe` feature enables `.to_dataframe()` methods on many response types, which convert them into Polars DataFrames for data manipulation and analysis.
 
-**Supported Types:**
+Supported types:
 
-- **Charts** - `Chart`, `Candle`
-- **Quotes** - `Quote`, market summary quotes, trending quotes
-- **Corporate Events** - `Dividend`, `Split`, `CapitalGain`
-- **Screeners** - Screener results
-- **Search & Lookup** - Search results, lookup results
-- **Options** - Options contracts, options chains
-- **Recommendations** - Recommended symbols
-- **Sector & Industry** - Company lists, ETFs, performance data
-- **News** - News articles
-- **Indicators** - Technical indicators summary
-- **Market Data** - Exchanges, currencies, market hours
+- Charts: `Chart`, `Candle`
+- Quotes: `Quote`, market summary quotes, trending quotes
+- Corporate events: `Dividend`, `Split`, `CapitalGain`
+- Screeners: Screener results
+- Search and lookup: Search results, lookup results
+- Options: Options contracts, options chains
+- Recommendations: Recommended symbols
+- Sector and industry: Company lists, ETFs, performance data
+- News: News articles
+- Indicators: Technical indicators summary
+- Market data: Exchanges, currencies, market hours
 
-The Polars conversion path is deliberately **outside the measured performance
-gate** — DataFrame construction cost is dominated by Polars itself, not this
-crate.
+The Polars conversion path is deliberately outside the measured performance
+gate, because Polars itself accounts for most of the cost of building a
+DataFrame.
 
-## Basic Usage
+## Basic usage
 
-### Chart Data
+### Chart data
 
 Convert historical OHLCV data to DataFrame:
 
@@ -107,7 +108,7 @@ shape: (21, 8)
 └────────────┴────────────┴────────────┴────────────┴───────────┴──────────┴───────────┴───────────┘
 ```
 
-**Chart DataFrame Columns:**
+Chart DataFrame columns:
 
 <!-- soothfast:bind finance_query::Candle -->
 
@@ -121,9 +122,9 @@ shape: (21, 8)
 
 <!-- /soothfast:bind -->
 
-`Chart::to_dataframe()` leads with a `symbol` column, so frames of several charts stack and stay distinguishable. For daily-or-longer intervals (`1d`, `5d`, `1wk`, `1mo`, `3mo`) it also adds a `date` (Date) column after `timestamp`: the trading date in the exchange's own time zone (`exchange_timezone_name`, UTC when the provider gives none). The `timestamp` stays in UTC, so a Tokyo bar that opens at 09:00 JST has a `timestamp` on the previous UTC day and a `date` of the trading day. Intraday charts have no `date` column, so the schema depends on the interval, and a frame with no charts has the intraday columns.
+`Chart::to_dataframe()` leads with a `symbol` column, so frames of several charts stack and stay distinguishable. For daily-or-longer intervals (`1d`, `5d`, `1wk`, `1mo`, `3mo`) it also adds a `date` (Date) column after `timestamp`: the trading date in the exchange's own time zone (`exchange_timezone_name`, UTC when the provider gives none or the name is not recognised). The `timestamp` stays in UTC, so a Tokyo bar that opens at 09:00 JST has a `timestamp` on the previous UTC day and a `date` of the trading day. Intraday charts have no `date` column, so the schema depends on the interval, and a frame with no charts has the intraday columns.
 
-### Quote Data
+### Quote data
 
 Single quote to DataFrame:
 
@@ -155,16 +156,15 @@ shape: (1, 154)
 └────────┴──────────┴────────────┴────────────┴───┴────────────┴───────────┴───────────┴───────────┘
 ```
 
-**Quote DataFrame includes 30+ columns** like:
+A quote DataFrame has more than 150 columns, including:
 
 - `symbol`, `short_name`, `exchange`
 - `regular_market_price`, `regular_market_change`, `regular_market_change_percent`
 - `market_cap`, `volume`, `average_volume`
 - `fifty_two_week_high`, `fifty_two_week_low`
-- `pe_ratio`, `eps`, `dividend_yield`
-- And many more...
+- `trailing_pe`, `trailing_eps`, `dividend_yield`
 
-### Corporate Events
+### Corporate events
 
 Convert dividends, splits, or capital gains to DataFrame:
 
@@ -178,19 +178,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Dividends
     let dividends = ticker.dividends(TimeRange::OneYear).await?;
     let div_df = Dividend::vec_to_dataframe(&dividends)?;
-    // Columns: timestamp, amount
+    // Columns include timestamp and amount
     println!("dividends: {:?}", div_df.shape());
 
     // Splits
     let splits = ticker.splits(TimeRange::Max).await?;
     let split_df = Split::vec_to_dataframe(&splits)?;
-    // Columns: timestamp, ratio
+    // Columns include timestamp and ratio
     println!("splits: {:?}", split_df.shape());
 
     // Capital gains (AAPL is a stock, not a fund, so this is typically empty)
     let gains = ticker.capital_gains(TimeRange::FiveYears).await?;
     let gains_df = CapitalGain::vec_to_dataframe(&gains)?;
-    // Columns: timestamp, amount
+    // Columns include timestamp and amount
     println!("capital gains: {:?}", gains_df.shape());
     Ok(())
 }
@@ -202,16 +202,16 @@ splits: (5, 5)
 capital gains: (0, 3)
 ```
 
-### Screener Results
+### Screener results
 
 Convert screener results to DataFrame for analysis:
 
 ```rust capture-output feature=dataframe
-use finance_query::{Screener, finance};
+use finance_query::{Screener, ScreenerOptions, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let gainers = finance::screener(Screener::DayGainers, 50).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(50)?).await?;
 
     // Convert to DataFrame
     let df = gainers.to_dataframe()?;
@@ -275,7 +275,7 @@ shape: (50, 59)
 
 ### Indicators
 
-!!! note "Feature Flag Required"
+!!! note "Feature flag required"
     The `indicators()` method requires the `indicators` feature flag:
     ```toml
     finance-query = { version = "3", features = ["dataframe", "indicators"] }
@@ -323,7 +323,7 @@ The examples below use the Polars 0.55 lazy API (`finance-query`'s `dataframe`
 feature enables `polars/lazy`). For the full expression reference, see the
 [Polars Documentation](https://docs.pola.rs/).
 
-### Filtering Data
+### Filtering data
 
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -355,7 +355,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Total days: 127, high-volume days: 44
 ```
 
-### Computing Statistics
+### Computing statistics
 
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -391,7 +391,7 @@ Average close: $324.34
 Range: $273.75 - $360.83
 ```
 
-### Adding Calculated Columns
+### Adding calculated columns
 
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -436,7 +436,7 @@ Series: 'daily_return_pct' [f64]
 ], materialized_at: None })
 ```
 
-### Time-based Operations
+### Time-based operations
 
 Chart timestamps are `Datetime(us, UTC)` columns, so type the literal you
 compare against. The `dt()` namespace needs the Polars `temporal` feature.
@@ -472,15 +472,15 @@ Filtered to fewer rows: true
 Calendar operations such as `dt().date()`, `dt().year()` and `dt().month()`
 work on the column directly.
 
-### Sorting and Ranking
+### Sorting and ranking
 
 ```rust capture-output feature=dataframe
-use finance_query::{Screener, finance};
+use finance_query::{Screener, ScreenerOptions, finance};
 use polars::prelude::*;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let gainers = finance::screener(Screener::DayGainers, 100).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(100)?).await?;
 
     let mut df = gainers.to_dataframe()?;
 
@@ -601,7 +601,7 @@ shape: (13, 3)
 └──────┴───────┴────────────┘
 ```
 
-## Multiple Symbols
+## Multiple symbols
 
 The batch responses from `Tickers` convert directly. `to_dataframe()` stacks
 every symbol into one frame with a leading `symbol` column, in input order.
@@ -637,7 +637,7 @@ Combined data: 63 rows
 `BatchOptionsResponse`, `BatchRecommendationsResponse` and
 `BatchFinancialsResponse` have the same method.
 
-## Financial Statements
+## Financial statements
 
 `FinancialStatement::to_dataframe()` returns a long frame with one row per
 metric and date. `to_wide_dataframe()` returns one row per date and one
@@ -666,16 +666,16 @@ equivalent keeps the provider's own name in snake_case. Both frames use the
 `statement` keys verbatim: canonical for a fetched statement, while a
 hand-built or deserialized one keeps whatever keys it holds.
 
-## Units and Names
+## Units and names
 
-**Percent rule.** A field or column whose name contains `percent` or `pct`
+A field or column whose name contains `percent` or `pct`
 holds percent points: `6.34` is 6.34%. A fraction (`0.0634`) never carries
 `percent` or `pct` in its name. JSON and frames agree, because Yahoo's
 fractions are rescaled when the response is parsed. These fields are in
 percent points:
 
 - `surprise_percent` on earnings history and `EarningsSurprise`
-- `pct_held` and `pct_change` on institution and fund ownership
+- `held_percent` and `change_percent` on institution and fund ownership
 - `insiders_percent_held`, `institutions_percent_held` and
   `institutions_float_percent_held`
 - `held_percent_insiders`, `held_percent_institutions`,
@@ -683,10 +683,10 @@ percent points:
 - `buy_percent_insider_shares`, `sell_percent_insider_shares` and
   `net_percent_insider_shares`
 - `holding_percent` on fund holdings
-- `ytd_return_pct` and `five_yr_avg_return_pct` on fund and equity performance
+- `ytd_return_percent` and `five_yr_avg_return_percent` on fund and equity performance
 - `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`
   (formerly `week_52_change` and `sand_p_52_week_change`)
-- `QuarterlyEarnings::surprise_pct`
+- `QuarterlyEarnings::surprise_percent`
 
 Risk and backtest metrics (`max_drawdown`, `total_return`, `var_95`) are
 fractions, and `ulcer_index` is an index on a 0-100 scale. Other returns and
@@ -694,18 +694,20 @@ yields without `percent` in the name (`ytd_return`, `dividend_yield`,
 `one_year_total_return`) are fractions. An ETF holding's `weight` is a
 fraction of net assets.
 
-**Numbers and times.** Volume, open interest and bid/ask sizes are `f64`
+Volume, open interest and bid/ask sizes are `f64`
 everywhere, as in `Candle`. `SummaryDetail` carries `ytd_return`,
 `qtd_return`, `open_interest`, `strike_price`, `circulating_supply`,
 `max_supply`, `volume_24h` and `volume_all_currencies` as `f64` columns, and
-`QuarterlyEarnings` has numeric `difference` and `surprise_pct`.
+`QuarterlyEarnings` has numeric `difference` and `surprise_percent`.
 `CongressionalTrade` keeps the `amount` text and adds `amount_low` and
 `amount_high` in dollars; an open range such as "Over $50,000,000" has a null
-`amount_high`. `News` keeps the `time` text and adds a `published_at` datetime
-resolved when the article is fetched, null when the text is not understood.
+`amount_high`. `News` has a `published_at` datetime column, null when the
+provider's publication time is not understood.
 
-**Quote column names.** Frame columns use plain English; the JSON field names
-are unchanged unless noted.
+Quote frame columns use plain English, and the struct
+fields carry the same names, so the JSON keys are their camelCase forms
+(`averageDailyVolume10d`, `gmtOffsetMs`). This holds for every model: JSON
+field names are camelCase, frame columns are snake_case.
 
 | Before | After |
 |---|---|
@@ -713,25 +715,26 @@ are unchanged unless noted.
 | `average_daily_volume3_month` | `average_daily_volume_3m` |
 | `average_volume10days` | `average_volume_10d` |
 | `price_to_sales_trailing12_months` | `price_to_sales_ttm` |
-| `week_52_change` | `fifty_two_week_change_percent` (field renamed) |
-| `sand_p_52_week_change` | `sp500_fifty_two_week_change_percent` (field renamed) |
+| `week_52_change` | `fifty_two_week_change_percent` |
+| `sand_p_52_week_change` | `sp500_fifty_two_week_change_percent` |
 | `gmt_off_set_milliseconds` | `gmt_offset_ms` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
 | `address1`, `address2`, `address3` | `address_line1`, `address_line2`, `address_line3` |
 | `sector_disp`, `industry_disp` | `sector_display`, `industry_display` |
 | `volume24_hr` | `volume_24h` |
 
-**Raw statement histories.** `BalanceSheetHistory`, `CashflowStatementHistory`,
+`BalanceSheetHistory`, `CashflowStatementHistory`,
 `IncomeStatementHistory` and their quarterly forms return the same long shape
 as `FinancialStatement`: `date`, `metric` and `value`, with canonical metric
 names such as `total_revenue` and `pretax_income`, sorted by metric then date.
 
-## Exporting Data
+## Exporting data
 
 File writers live behind Polars' own feature flags, so exporting requires the
 matching features (`csv`, `parquet`, `json`) on the `polars` line from the top
 of this page.
 
-### CSV Export
+### CSV export
 
 ```rust ignore
 use polars::prelude::*;
@@ -746,9 +749,9 @@ CsvWriter::new(&mut file)
     .finish(&mut df)?;
 ```
 
-CSV has no list type, so `CsvWriter` returns an error for a frame with a `List(String)` column. Frames from `SearchNews`, `EdgarSearchSource`, `FilingSearchHit`, `ProtocolTvl` and `FundProfile` have such columns (for example `related_tickers`, `ciks`, `chains` and `brokerages`). Drop the column, or cast or join it to a `String`, before writing CSV. Parquet and JSON handle list columns as they are.
+CSV has no list type, so `CsvWriter` returns an error for a frame with a `List(String)` column. Frames from `SearchNews`, `FilingSearchHit`, `ProtocolTvl` and `FundProfile` have such columns (for example `related_tickers`, `ciks`, `chains` and `brokerages`). Drop the column, or cast or join it to a `String`, before writing CSV. Parquet and JSON handle list columns as they are.
 
-### Parquet Export
+### Parquet export
 
 ```rust ignore
 use polars::prelude::*;
@@ -762,7 +765,7 @@ ParquetWriter::new(file)
     .finish(&mut df)?;
 ```
 
-### JSON Export
+### JSON export
 
 ```rust ignore
 use polars::prelude::*;
@@ -776,9 +779,9 @@ JsonWriter::new(&mut file)
     .finish(&mut df)?;
 ```
 
-## Advanced Patterns
+## Advanced patterns
 
-### Rolling Windows
+### Rolling windows
 
 Rolling aggregations require the Polars `rolling_window` feature in addition
 to `lazy`:
@@ -829,7 +832,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 joined shape: (21, 10)
 ```
 
-### Custom Analysis
+### Custom analysis
 
 ```rust capture-output feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -884,7 +887,7 @@ shape: (10, 2)
 └─────────────────────────┴───────────┘
 ```
 
-## Type Conversions
+## Type conversions
 
 ### Vec to DataFrame
 
@@ -916,7 +919,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:bind finance_query::Dividend -->
 The conversion itself needs no network. Response types are `#[non_exhaustive]`.
-`Dividend` has no `Default`, so construct it via serde or `init!` with a `..base`.
+Build a `Dividend` with `Dividend::default()`, serde, or `init!` with a `..base`.
 This example runs as a real test on a fixture value:
 
 ```rust capture-output feature=dataframe covers=finance_query::Dividend
@@ -942,7 +945,7 @@ columns = ["timestamp", "amount", "provider_id"]
 ```
 <!-- /soothfast:bind -->
 
-### Vec and Slices
+### Vec and slices
 
 `Vec<T>` and `[T]` implement `ToDataFrame` for every `T` that does, so a list of rows converts with method syntax. Import the prelude to bring the trait into scope:
 
@@ -962,7 +965,7 @@ assert_eq!(dividends[..1].to_dataframe().unwrap().height(), 1);
 
 An empty list keeps the row type's schema for row types such as `Candle` or `Quote`; types that are already multi-row frames, such as `Chart` or `FinancialStatement`, give an empty frame with no columns. `Vec` and slice frames stack one row per item, so `candles.to_dataframe()` equals `Candle::vec_to_dataframe(&candles)`.
 
-### Single Item to DataFrame
+### Single item to DataFrame
 
 Individual structs create single-row DataFrames:
 
@@ -973,7 +976,7 @@ use finance_query::{Ticker, format::Both};
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
     let quote = ticker.quote::<Both>().await?;
-    let df = quote.to_dataframe()?; // 1 row, 30+ columns
+    let df = quote.to_dataframe()?; // 1 row, one column per quote field
     println!("{} columns", df.width());
     Ok(())
 }
@@ -983,7 +986,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 154 columns
 ```
 
-### Nested Rows
+### Nested rows
 
 Types that hold a list of rows, such as the holdings of a fund, keep the parent frame flat so it stays CSV-safe. Each list has its own child frame through a `{field}_dataframe()` method. `to_nested_dataframe()` (and `vec_to_nested_dataframe()` for a slice) instead keeps the rows inside the parent as a `List(Struct)` column.
 
@@ -1009,15 +1012,15 @@ println!("{:?}", nested.column("holdings").unwrap().dtype());
 
 Nested and list columns cannot be written to CSV. Write the flat parent frame or a child frame instead.
 
-### List Columns
+### List columns
 
 A `Vec<String>` field marked as a list becomes a `List(String)` column. EDGAR submissions and full-text search hits use this for `tickers`, `exchanges`, `ciks` and similar fields.
 
 ```rust feature=dataframe
-use finance_query::EdgarSearchSource;
+use finance_query::FilingSearchHit;
 
-let hit: EdgarSearchSource = serde_json::from_str(
-    r#"{"form": "10-K", "ciks": ["0000320193"], "display_names": ["Apple Inc. (AAPL)"]}"#,
+let hit: FilingSearchHit = serde_json::from_str(
+    r#"{"form": "10-K", "ciks": ["0000320193"], "companyNames": ["Apple Inc. (AAPL)"]}"#,
 )
 .unwrap();
 
@@ -1025,24 +1028,37 @@ let df = hit.to_dataframe().unwrap();
 println!("{:?}", df.column("ciks").unwrap().dtype());
 ```
 
-### Enum Columns
+### Enum columns
 
 A column that holds one of a small closed set is a Polars `Enum`, not a `String`. The values are lowercase snake_case, spelled the same in every frame, and the set of values is fixed in the schema, so filters and group-bys compare cheap category ids. An `Enum` column is `String`-compatible: `cast(&DataType::String)` gives the labels, and comparing with a string literal works in expressions.
 
-The dtype never depends on Cargo features. A frame has the same columns and dtypes whichever providers and features are compiled in, and a column whose data needs a feature is null without it: `name` and `series_id` of the `CalendarEvent` frame need `fred`, and the `sentiment_*` columns of the news and transcript frames need `sentiment`.
+The dtype never depends on Cargo features. A frame has the same columns and dtypes whichever providers and features are compiled in, and a column whose data needs a feature is null without it: `name` and `release_id` of the `CalendarEvent` frame need `fred`, and the `sentiment_*` columns of the news and transcript frames need `sentiment`.
 
 | Column | Frames | Values |
 |--------|--------|--------|
-| `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `polygon`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
+| `provider_id` | `Candle`, `Dividend`, `News` and every other model that records its provider | `yahoo`, `massive`, `fmp`, `alphavantage`, `coingecko`, `fred`, `worldbank`, `fiscaldata`, `bls`, `frankfurter`, `binance`, `kraken`, `finra`, `defillama`, `gdelt`, `cftc`, `nasdaq`, `wikipedia`, `congresstrades`, `edgar`, `local_market_calendar`, `local_exchange` |
 | `option_type` | `Options` contracts, `OptionContractUpdate`, `PriceUpdate` | `call`, `put` |
-| `quote_type` | `PriceUpdate` | `none`, `alt_symbol`, `heartbeat`, `equity`, `index`, `mutual_fund`, `money_market`, `option`, `currency`, `warrant`, `bond`, `future`, `etf`, `commodity`, `ecn_quote`, `cryptocurrency`, `indicator`, `industry` |
+| `quote_type` | `PriceUpdate`, `Quote`, `Price`, `QuoteTypeData`, `MarketSummaryQuote`, search, lookup and screener quotes | `none`, `alt_symbol`, `heartbeat`, `equity`, `index`, `mutual_fund`, `money_market`, `option`, `currency`, `warrant`, `bond`, `future`, `etf`, `commodity`, `ecn_quote`, `cryptocurrency`, `indicator`, `industry`, `unknown` |
+| `market_state` | `Quote`, `Price`, `MarketSummaryQuote`, `MarketSnapshot`, `MarketCalendarEntry` | `pre_pre`, `pre`, `regular`, `post`, `post_post`, `closed`, `unknown` |
+| `recommendation_key` | `Quote`, `FinancialData` | `strong_buy`, `buy`, `hold`, `underperform`, `sell`, `none`, `unknown` |
 | `market_hours` | `PriceUpdate` | `pre_market`, `regular_market`, `post_market`, `extended_hours_market` |
 | `condition_kind` | `AlertEvent` | `crosses_above`, `crosses_below`, `price_above`, `price_below`, `percent_change_above`, `percent_change_below`, `volume_above` |
-| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `fx`, `crypto`, `indices` |
+| `asset_class` | `MarketSnapshot` | `stocks`, `options`, `forex`, `crypto`, `futures`, `indices` |
 | `statement_type` | `FinancialStatement` | `income`, `balance`, `cashflow` |
 | `frequency` | `FinancialStatement` | `annual`, `quarterly` |
+| `frequency` | `EconomicSeries` | `daily`, `weekly`, `biweekly`, `monthly`, `quarterly`, `semiannual`, `annual`, `unknown` |
+| `security_type` | `TreasuryAuction`, `UpcomingAuction` | `bill`, `note`, `bond`, `cash_management_bill`, `tips`, `frn`, `unknown` |
+| `transaction_code` | `InsiderTrade` | `purchase`, `sale`, `voluntary_report`, `award`, `disposition_to_issuer`, `tax_withholding`, `discretionary`, `exercise`, `conversion`, `short_expiration`, `long_expiration`, `out_of_money_exercise`, `in_money_exercise`, `gift`, `small_acquisition`, `inheritance`, `voting_trust`, `other`, `equity_swap`, `tender`, `unknown` |
+| `acquired_disposed` | `InsiderTrade` | `acquired`, `disposed`, `unknown` |
+| `share_type` | `InstitutionalHolding` | `shares`, `principal`, `unknown` |
+| `put_call` | `InstitutionalHolding` | `call`, `put` |
+| `trade_type` | `CongressionalTrade` | `purchase`, `sale`, `sale_full`, `sale_partial`, `exchange`, `unknown` |
+| `chamber` | `CongressionalTrade` | `house`, `senate`, `unknown` |
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
 | `event_type` | `MarketCalendarEntry` | `earnings`, `ipo`, `dividend`, `split`, `market_holiday`, `economic` |
+| `status` | `MarketCalendarEntry` | `closed`, `early_close`, `unknown` |
+| `time_of_day` | `MarketCalendarEntry` | `before_open`, `after_close`, `during_market`, `unknown` |
+| `actions` | `MarketCalendarEntry` | `filed`, `expected`, `priced`, `withdrawn`, `unknown` |
 | `classification` | `FearAndGreed` | `extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed` |
 | `sentiment_label` | `News`, `SearchNews`, transcript paragraphs | `bullish`, `neutral`, `bearish` |
 | `side` | `BacktestResult::trades_dataframe()` | `long`, `short` |
@@ -1059,21 +1075,18 @@ Types that implement `finance_query::FrameEnum` get this treatment from `#[deriv
 
 Portfolio frames list symbols in the order the symbols were passed to the engine, like the other multi-symbol frames. `PortfolioResult::symbols` is an `IndexMap` in that order, and each `AllocationSnapshot` lists its positions in it too.
 
-## Series and Streaming Frames
+## Series and streaming frames
 
 Indicator results hold one series per field, so their frames have one row per bar. Series shorter than the longest are padded with trailing nulls. There is no timestamp column, so `hstack` the frame onto the candle frame it was computed from.
 
 ```rust feature=dataframe,indicators
-use finance_query::MacdResult;
+use finance_query::indicators::macd;
 
-let macd = MacdResult {
-    macd_line: vec![None, Some(1.0), Some(1.5)],
-    signal_line: vec![None, None, Some(1.2)],
-    histogram: vec![None, None, Some(0.3)],
-};
+let closes: Vec<f64> = (1..=40).map(f64::from).collect();
+let result = macd(&closes, 12, 26, 9).unwrap();
 
-let df = macd.to_dataframe().unwrap();
-assert_eq!(df.height(), 3);
+let df = result.to_dataframe().unwrap();
+assert_eq!(df.height(), 40);
 println!("{:?}", df.get_column_names());
 ```
 
@@ -1081,7 +1094,7 @@ Sparks are long format, one row per point. `Spark::meta_dataframe()` returns the
 
 Streaming events convert the same way. `PriceUpdate`, `OrderBookUpdate`, `TradeTick`, `OptionContractUpdate` and `AlertEvent` all have `vec_to_dataframe`, so collect a batch of events and convert it once. An `AlertEvent` frame leads with `symbol` and `previous_price`, carries the other columns of the triggering tick as `update_*`, and ends with a `condition_kind` column.
 
-Every stream frame has a `symbol` key and a `timestamp` column (the `timestamp_ms` field, in Unix milliseconds), and names the option underlying `underlying_symbol` and the expiry `expiration`. Sizes, volumes and open interest are `f64` columns. A `PriceUpdate` frame holds null, not the protobuf zero default, for the fields that do not apply to the tick's `quote_type`: `option_type`, `strike_price`, `underlying_symbol`, `open_interest` and `expiration` are null unless the tick is an option, and `vol_24hr`, `vol_all_currencies`, `last_market`, `circulating_supply` and `market_cap` are null unless it is crypto. `currency`, `exchange`, `short_name` and `from_currency` are null when the feed omits them. `expiration` is a Date column from the tick's `expiration` field.
+Every stream frame has a `symbol` key and a `timestamp` column (the `timestamp_ms` field, in Unix milliseconds), and names the option underlying `underlying_symbol` and the expiry `expiration`. Sizes, volumes and open interest are `f64` columns. A `PriceUpdate` column is null exactly where the tick's field is `None`: a field the provider did not send, `price` on a tick without one, `option_type` and `mini_option` on any tick that is not an option, and a zero `open_interest` outside option ticks or a zero `volume_24h` or `volume_all_currencies` outside crypto ticks. `expiration` is a Date column from the tick's `expiration` field.
 
 ```rust feature=dataframe
 use finance_query::{init, streaming::PriceUpdate};
@@ -1101,7 +1114,7 @@ println!("{}", df.width());
 
 `FearAndGreed`, `QuoteSummaryResponse` and `DividendAnalytics` also have `to_dataframe()`, each as a single row.
 
-### Company Facts
+### Company facts
 
 `CompanyFacts::to_dataframe()` and `FactsByTaxonomy::to_dataframe()` return every data point in long format. Columns are `taxonomy` (company facts only), `concept` and `unit`, followed by the fact columns. Rows are sorted by taxonomy, concept and unit.
 
@@ -1123,7 +1136,7 @@ assert_eq!(df.height(), 2);
 println!("{:?}", &df.get_column_names()[..3]);
 ```
 
-## Error Handling
+## Error handling
 
 DataFrame conversion can fail due to Polars errors:
 
@@ -1151,9 +1164,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 DataFrame created: 21 rows
 ```
 
-## Best Practices
+## Best practices
 
-!!! tip "Combine with Ticker Caching"
+!!! tip "Combine with Ticker caching"
     Ticker instances cache data automatically. Fetch once, convert to DataFrame multiple times without additional API calls:
 
     ```rust no_run feature=dataframe
@@ -1182,7 +1195,7 @@ DataFrame created: 21 rows
     }
     ```
 
-## Next Steps
+## Next steps
 
 - [Ticker API](ticker.md) - Methods that return DataFrame-compatible types
 - [Technical Indicators](indicators.md) - Convert indicator results to DataFrames for analysis

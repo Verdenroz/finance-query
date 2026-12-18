@@ -4,41 +4,86 @@ use super::{
     ChartProvider, CorporateProvider, Fetch, OptionsProvider, Provider, ProviderAdapter,
     ProviderCore, ProviderSet, QuoteProvider, Routes,
 };
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::init;
 use crate::models::chart::events::ChartEvents;
 use crate::models::chart::{Chart, ChartMeta};
 use crate::models::corporate::news::News;
 use crate::models::options::Options;
-use crate::models::options::response::OptionChainContainer;
 use crate::models::quote::QuoteSummaryResponse;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-pub(crate) struct CountingProvider {
+pub struct CountingProvider {
     quote_calls: AtomicUsize,
     chart_calls: AtomicUsize,
     news_calls: AtomicUsize,
     events_calls: AtomicUsize,
     options_calls: AtomicUsize,
     failing_events: Option<&'static str>,
+    failing_quote: Option<&'static str>,
+    option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
+    failing_chart: Option<&'static str>,
+    failing_batch: Option<fn() -> FinanceError>,
 }
 
 impl CountingProvider {
-    pub(crate) fn new() -> Arc<Self> {
+    pub fn new() -> Arc<Self> {
         Self::build(None)
     }
 
     /// A provider whose events fetch fails for `symbol` alone.
-    pub(crate) fn failing_events(symbol: &'static str) -> Arc<Self> {
+    pub fn failing_events(symbol: &'static str) -> Arc<Self> {
         Self::build(Some(symbol))
     }
 
+    /// A provider whose quote fetch fails for `symbol` alone.
+    pub fn failing_quote(symbol: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            failing_quote: Some(symbol),
+            ..Self::bare()
+        })
+    }
+
+    /// A provider whose quote fetch fails for `symbol` and whose option chains
+    /// all list `expiration`.
+    pub fn failing_quote_with_expiration(
+        symbol: &'static str,
+        expiration: chrono::NaiveDate,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            failing_quote: Some(symbol),
+            option_expiration: Some(expiration),
+            ..Self::bare()
+        })
+    }
+
     /// A provider whose chart fetch for `symbol` finishes after every other symbol's.
-    pub(crate) fn slow_chart(symbol: &'static str) -> Arc<Self> {
+    pub fn slow_chart(symbol: &'static str) -> Arc<Self> {
         Arc::new(Self {
             slow_chart: Some(symbol),
+            ..Self::bare()
+        })
+    }
+
+    /// A provider whose chart fetch fails for `symbol` alone.
+    pub fn failing_chart(symbol: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            failing_chart: Some(symbol),
+            ..Self::bare()
+        })
+    }
+
+    /// A provider whose batch quote call is outside the plan while single quotes work.
+    pub fn batch_not_entitled() -> Arc<Self> {
+        Self::failing_batch(|| FinanceError::not_entitled("batch quotes need a paid plan"))
+    }
+
+    /// A provider whose batch quote call fails with `error()` while single quotes work.
+    pub fn failing_batch(error: fn() -> FinanceError) -> Arc<Self> {
+        Arc::new(Self {
+            failing_batch: Some(error),
             ..Self::bare()
         })
     }
@@ -58,27 +103,31 @@ impl CountingProvider {
             events_calls: AtomicUsize::new(0),
             options_calls: AtomicUsize::new(0),
             failing_events: None,
+            failing_quote: None,
+            option_expiration: None,
             slow_chart: None,
+            failing_chart: None,
+            failing_batch: None,
         }
     }
 
-    pub(crate) fn quotes(&self) -> usize {
+    pub fn quotes(&self) -> usize {
         self.quote_calls.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn charts(&self) -> usize {
+    pub fn charts(&self) -> usize {
         self.chart_calls.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn news(&self) -> usize {
+    pub fn news(&self) -> usize {
         self.news_calls.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn events(&self) -> usize {
+    pub fn events(&self) -> usize {
         self.events_calls.load(Ordering::SeqCst)
     }
 
-    pub(crate) fn options(&self) -> usize {
+    pub fn options(&self) -> usize {
         self.options_calls.load(Ordering::SeqCst)
     }
 }
@@ -91,9 +140,22 @@ impl ProviderCore for CountingProvider {
 
 #[async_trait::async_trait]
 impl QuoteProvider for CountingProvider {
-    async fn fetch_quote(&self, _: &str) -> Result<QuoteSummaryResponse> {
+    async fn fetch_quote(&self, symbol: &str) -> Result<QuoteSummaryResponse> {
         self.quote_calls.fetch_add(1, Ordering::SeqCst);
+        if self.failing_quote == Some(symbol) {
+            return Err(crate::error::FinanceError::server(
+                502,
+                "quote upstream failed",
+            ));
+        }
         Ok(QuoteSummaryResponse::default())
+    }
+
+    async fn fetch_quotes_batch(&self, _: &[&str]) -> Result<Vec<(String, QuoteSummaryResponse)>> {
+        if let Some(error) = self.failing_batch {
+            return Err(error());
+        }
+        Err(self.not_supported(super::Operation::QuotesBatch))
     }
 }
 
@@ -110,10 +172,30 @@ impl ChartProvider for CountingProvider {
         if self.slow_chart == Some(symbol) {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
+        if self.failing_chart == Some(symbol) {
+            return Err(crate::error::FinanceError::server(
+                502,
+                "chart upstream failed",
+            ));
+        }
         Ok(init!(Chart {
             symbol: symbol.to_string(),
             meta: ChartMeta::default(),
-            candles: Vec::new(),
+            candles: (0..5)
+                .map(|day| {
+                    let close = 100.0 + day as f64;
+                    crate::models::chart::Candle::__new(
+                        1_700_000_000 + day * 86_400,
+                        close,
+                        close,
+                        close,
+                        close,
+                        1_000.0,
+                        None,
+                        Some(Provider::Yahoo),
+                    )
+                })
+                .collect(),
             interval: None,
             range: None,
             provider_id: Some(Provider::Yahoo),
@@ -135,24 +217,37 @@ impl CorporateProvider for CountingProvider {
         // inline and concurrent callers can never actually interleave.
         tokio::task::yield_now().await;
         if self.failing_events == Some(symbol) {
-            return Err(crate::error::FinanceError::Server {
-                status: 502,
-                context: "events upstream failed".to_string(),
-            });
+            return Err(crate::error::FinanceError::server(
+                502,
+                "events upstream failed",
+            ));
         }
         Ok(ChartEvents::default())
+    }
+
+    async fn fetch_similar_symbols(
+        &self,
+        _: &str,
+        _: u32,
+    ) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
+        Ok(vec![init!(
+            crate::models::corporate::recommendation::SimilarSymbol {
+                symbol: "PEER".to_string(),
+                score: 1.0,
+            }
+        )])
     }
 }
 
 #[async_trait::async_trait]
 impl OptionsProvider for CountingProvider {
-    async fn fetch_options(&self, _: &str, _: Option<i64>) -> Result<Options> {
+    async fn fetch_options(&self, _: &str, _: Option<chrono::NaiveDate>) -> Result<Options> {
         self.options_calls.fetch_add(1, Ordering::SeqCst);
         Ok(Options {
-            option_chain: OptionChainContainer {
-                result: Vec::new(),
-                error: None,
-            },
+            underlying_symbol: None,
+            expiration_dates: self.option_expiration.into_iter().collect(),
+            strikes: Vec::new(),
+            chains: Vec::new(),
             provider_id: Some(Provider::Yahoo),
         })
     }
@@ -174,7 +269,47 @@ impl ProviderAdapter for CountingProvider {
     }
 }
 
-pub(crate) fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> {
+/// An Alpha Vantage stand-in whose quote calls are all rate-limited.
+#[cfg(feature = "alphavantage")]
+pub struct RateLimitedQuotes;
+
+#[cfg(feature = "alphavantage")]
+impl ProviderCore for RateLimitedQuotes {
+    fn id(&self) -> Provider {
+        Provider::AlphaVantage
+    }
+}
+
+#[cfg(feature = "alphavantage")]
+#[async_trait::async_trait]
+impl QuoteProvider for RateLimitedQuotes {
+    async fn fetch_quote(&self, _: &str) -> Result<QuoteSummaryResponse> {
+        Err(FinanceError::rate_limited(None))
+    }
+
+    async fn fetch_quotes_batch(&self, _: &[&str]) -> Result<Vec<(String, QuoteSummaryResponse)>> {
+        Err(FinanceError::rate_limited(None))
+    }
+}
+
+#[cfg(feature = "alphavantage")]
+#[async_trait::async_trait]
+impl ProviderAdapter for RateLimitedQuotes {
+    fn as_quote(&self) -> Option<&dyn QuoteProvider> {
+        Some(self)
+    }
+}
+
+/// `providers` in order on the `QUOTE` route.
+pub fn quote_route(providers: Vec<Arc<dyn ProviderAdapter>>) -> Arc<ProviderSet> {
+    let ids: Vec<Provider> = providers.iter().map(|p| p.id()).collect();
+    Arc::new(ProviderSet::new(
+        providers,
+        Routes::new(Fetch::Sequential).route(super::Capability::QUOTE, ids),
+    ))
+}
+
+pub fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> {
     Arc::new(ProviderSet::new(
         vec![provider as Arc<dyn ProviderAdapter>],
         Routes::new(Fetch::Sequential),
@@ -183,7 +318,7 @@ pub(crate) fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> 
 
 /// A FRED stand-in that schedules one CPI release tomorrow.
 #[cfg(feature = "fred")]
-pub(crate) struct ScheduledFred;
+pub struct ScheduledFred;
 
 #[cfg(feature = "fred")]
 impl ProviderCore for ScheduledFred {
@@ -208,9 +343,7 @@ impl super::EconomicProvider for ScheduledFred {
         Ok(vec![crate::models::economic::ReleaseDate {
             release_id: 10,
             release_name: "Consumer Price Index".to_string(),
-            date: (chrono::Utc::now() + chrono::Duration::days(1))
-                .format("%Y-%m-%d")
-                .to_string(),
+            date: (chrono::Utc::now() + chrono::Duration::days(1)).date_naive(),
         }])
     }
 }

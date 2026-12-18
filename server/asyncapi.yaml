@@ -177,19 +177,20 @@ components:
       description: A single entry from an RSS/Atom feed.
       type: object
       properties:
-        published:
+        link:
           type: string
+        publishedAt:
+          type: integer
+          format: int64
         source:
           type: string
         summary:
           type: string
         title:
           type: string
-        url:
-          type: string
       required:
         - title
-        - url
+        - link
         - source
     MarketHoursType:
       description: Market hours type enumeration
@@ -206,135 +207,159 @@ components:
         - CALL
         - PUT
     PriceStreamMessage:
-      description: "Outbound message on `/v2/stream`: a live price tick, or — while a\nclient's alert rules are active — a fired alert event instead of the raw\ntick. Schema-only: `deliver()` in `handlers::stream` sends each variant's\nJSON directly rather than constructing this type."
+      description: "Outbound message on `/v2/stream`: a live price tick, or, while a\nclient's alert rules are active, a fired alert event instead of the raw\ntick. Schema-only: `deliver()` in `handlers::stream` sends each variant's\nJSON directly rather than constructing this type."
       oneOf:
         - $ref: "#/components/schemas/PriceUpdate"
         - $ref: "#/components/schemas/AlertEvent"
     PriceUpdate:
-      description: Real-time price update from Yahoo Finance WebSocket.
+      description: Real-time price update from a price stream.
       type: object
       properties:
         ask:
+          description: "Ask price, absent when not provided."
           type: number
           format: double
         askSize:
+          description: "Ask size, absent when not provided."
           type: number
           format: double
         bid:
+          description: "Bid price, absent when not provided."
           type: number
           format: double
         bidSize:
+          description: "Bid size, absent when not provided."
           type: number
           format: double
         change:
+          description: "Price change from the previous close, absent when not provided. Massive price streams\nnever set it."
           type: number
           format: double
         changePercent:
+          description: "Percent change from the previous close, absent when not provided. Massive price streams\nnever set it."
           type: number
           format: double
         circulatingSupply:
+          description: "Circulating supply, absent when not provided."
           type: number
           format: double
         currency:
+          description: "Currency code (e.g., \"USD\"), absent when not provided."
           type: string
         dayHigh:
+          description: "Day's high price, absent when not provided."
           type: number
           format: double
         dayLow:
+          description: "Day's low price, absent when not provided."
           type: number
           format: double
         dayVolume:
+          description: "Day's trading volume, absent when not provided. Massive price streams never set it."
           type: number
           format: double
         exchange:
+          description: "Exchange code (e.g., \"NMS\", \"NYQ\"), absent when not provided."
           type: string
-        expiration:
-          description: "Expiry as Unix seconds, absent when not provided."
-          type: integer
-          format: int64
+        expiration: {}
         fromCurrency:
+          description: "Base currency of a forex or crypto pair, absent when not provided."
           type: string
         lastMarket:
+          description: "Venue of the last crypto trade, absent when not provided."
           type: string
         lastSize:
+          description: "Size of the last trade, absent when not provided."
           type: number
           format: double
         marketCap:
+          description: "Market capitalization, absent when not provided."
           type: number
           format: double
         marketHours:
+          description: "Trading session the update belongs to, absent when the feed does not say."
           $ref: "#/components/schemas/MarketHoursType"
         miniOption:
+          description: "Whether the option is a mini contract, present only on option ticks."
           type: boolean
         openInterest:
+          description: "Option open interest. A zero on the wire is `Some(0.0)` on an option tick and `None` on any other."
           type: number
           format: double
         openPrice:
+          description: "Opening price, absent when not provided. Massive price streams never set it."
           type: number
           format: double
         optionType:
+          description: "Call or put, present only on option ticks."
           $ref: "#/components/schemas/OptionType"
         previousClose:
+          description: "Previous close price, absent when not provided."
           type: number
           format: double
         price:
+          description: "Last traded price, absent when the tick carries none. On a Massive stream a symbol that has\nnot traded yet takes the midpoint of each two-sided quote instead."
           type: number
           format: double
         priceHint:
+          description: "Decimal places the price is quoted to, absent when not provided."
           type: integer
           format: int32
           minimum: 0
         quoteType:
-          $ref: "#/components/schemas/pricing_QuoteType"
+          description: Asset type of the instrument.
+          $ref: "#/components/schemas/QuoteType"
         shortName:
+          description: "Short name or description, absent when not provided."
           type: string
-        strikePrice:
+        strike:
+          description: "Option strike price, absent when not provided."
           type: number
           format: double
         symbol:
+          description: "Ticker symbol (e.g., \"AAPL\", \"NVDA\")."
           type: string
         timestampMs:
           description: "Milliseconds since the Unix epoch, absent when not provided."
           type: integer
           format: int64
         underlyingSymbol:
+          description: "Underlying symbol of an option or derivative, absent when not provided."
           type: string
-        vol24hr:
+        volume24h:
+          description: "24-hour traded volume in the quote currency (`currency`), `None` when the provider\nreports only base-asset volume. A zero on the wire is `Some(0.0)` on a crypto tick and\n`None` on any other."
           type: number
           format: double
-        volAllCurrencies:
+        volumeAllCurrencies:
+          description: "Volume across all currencies. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other."
           type: number
           format: double
       required:
         - symbol
-        - price
-        - currency
-        - exchange
         - quoteType
-        - marketHours
-        - changePercent
-        - dayVolume
-        - dayHigh
-        - dayLow
-        - change
-        - shortName
-        - openPrice
-        - previousClose
-        - openInterest
-        - optionType
-        - miniOption
-        - lastSize
-        - bid
-        - bidSize
-        - ask
-        - askSize
-        - priceHint
-        - vol24hr
-        - volAllCurrencies
-        - fromCurrency
-        - lastMarket
-        - circulatingSupply
-        - marketCap
+    QuoteType:
+      description: The kind of instrument a quote describes.
+      type: string
+      enum:
+        - None
+        - AltSymbol
+        - Heartbeat
+        - Equity
+        - Index
+        - MutualFund
+        - MoneyMarket
+        - Option
+        - Currency
+        - Warrant
+        - Bond
+        - Future
+        - Etf
+        - Commodity
+        - EcnQuote
+        - Cryptocurrency
+        - Indicator
+        - Industry
+        - Unknown
     StreamCommand:
       description: "Inbound control message for `/v2/stream`."
       type: object
@@ -375,25 +400,3 @@ components:
         - symbol
         - condition
         - value
-    pricing_QuoteType:
-      description: Quote type enumeration
-      type: string
-      enum:
-        - NONE
-        - ALT_SYMBOL
-        - HEARTBEAT
-        - EQUITY
-        - INDEX
-        - MUTUAL_FUND
-        - MONEY_MARKET
-        - OPTION
-        - CURRENCY
-        - WARRANT
-        - BOND
-        - FUTURE
-        - ETF
-        - COMMODITY
-        - ECN_QUOTE
-        - CRYPTOCURRENCY
-        - INDICATOR
-        - INDUSTRY

@@ -14,7 +14,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let report = GridSearch::new()
-//!     .param("fast", ParamRange::int_range(5, 50, 5))
+//!     .param("fast", ParamRange::int_range(5, 15, 5))
 //!     .param("slow", ParamRange::int_range(20, 200, 10))
 //!     .optimize_for(OptimizeMetric::SharpeRatio)
 //!     .run("AAPL", candles, &BacktestConfig::default(), |params| {
@@ -26,11 +26,11 @@
 //!     .unwrap();
 //!
 //! println!("Best params: {:?}", report.best.params);
-//! println!("Best Sharpe: {:.2}", report.best.result.metrics.sharpe_ratio);
+//! println!("Best Sharpe: {:.2?}", report.best.result.metrics.sharpe_ratio);
 //! # }
 //! ```
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rayon::prelude::*;
@@ -51,12 +51,16 @@ use super::{
 /// Exhaustive grid-search optimiser for backtesting strategy parameters.
 ///
 /// Evaluates every combination of the supplied parameter ranges in parallel.
-/// Use [`BayesianSearch`] instead when the cartesian product would exceed
-/// a few thousand combinations or when float ranges without a step are needed.
+/// The grid has no size cap: a run is one backtest per combination, the
+/// product of every range's length. Use [`BayesianSearch`] instead when that
+/// product would exceed a few thousand or when float ranges without a step
+/// are needed.
+///
+/// Candidates run without dividends, so a strategy is scored on price alone.
 ///
 /// # Overfitting Warning
 ///
-/// Results are **in-sample only**. Follow up with [`WalkForwardConfig`] or a
+/// Results are in-sample only. Follow up with [`WalkForwardConfig`] or a
 /// held-out test window to obtain an unbiased out-of-sample estimate.
 ///
 /// [`BayesianSearch`]: super::BayesianSearch
@@ -108,7 +112,7 @@ impl GridSearch {
     ) -> Result<OptimizationReport>
     where
         S: Strategy + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S + Send + Sync,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
     {
         let metric = self.metric.unwrap_or(OptimizeMetric::SharpeRatio);
         let (mut results, skipped_errors, total_combinations) =
@@ -133,7 +137,7 @@ impl GridSearch {
             results,
             best,
             skipped_errors,
-            // GridSearch runs all combinations in parallel — no sequential ordering,
+            // GridSearch runs all combinations in parallel with no sequential ordering,
             // so the convergence curve is meaningless and left empty.
             convergence_curve: vec![],
             n_evaluations,
@@ -151,7 +155,7 @@ impl GridSearch {
     ) -> Result<(Vec<OptimizationResult>, usize, usize)>
     where
         S: Strategy + Send,
-        F: Fn(&HashMap<String, ParamValue>) -> S + Send + Sync,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
     {
         if self.params.is_empty() {
             return Err(BacktestError::invalid_param(
@@ -161,6 +165,7 @@ impl GridSearch {
         }
 
         // Checked once here rather than inside every combination's backtest.
+        config.validate()?;
         validate_series_order(candles, &[])?;
 
         let expanded: Vec<(&str, Vec<ParamValue>)> = self
@@ -226,14 +231,14 @@ impl GridSearch {
 
 /// Compute the cartesian product of named parameter value lists.
 ///
-/// Returns a `Vec` of `HashMap`s, one per combination. The last parameter
+/// Returns a `Vec` of `BTreeMap`s, one per combination. The last parameter
 /// cycles fastest (inner loop).
-fn cartesian_product(params: &[(&str, Vec<ParamValue>)]) -> Vec<HashMap<String, ParamValue>> {
+fn cartesian_product(params: &[(&str, Vec<ParamValue>)]) -> Vec<BTreeMap<String, ParamValue>> {
     if params.is_empty() {
         return vec![];
     }
 
-    let mut result: Vec<HashMap<String, ParamValue>> = vec![HashMap::new()];
+    let mut result: Vec<BTreeMap<String, ParamValue>> = vec![BTreeMap::new()];
 
     for (name, values) in params {
         let mut next = Vec::with_capacity(result.len() * values.len());
@@ -447,6 +452,22 @@ mod tests {
             .param("x", ParamRange::float_bounds(0.1, 0.9))
             .run("TEST", &candles, &config, |_| SmaCrossover::new(5, 20));
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_grid_search_rejects_an_invalid_config() {
+        let candles = make_candles(&trending_prices(100));
+        let config = BacktestConfig {
+            take_profit_rate: Some(-0.1),
+            ..BacktestConfig::default()
+        };
+        let result = GridSearch::new()
+            .param("fast", ParamRange::int_range(3, 6, 3))
+            .run("TEST", &candles, &config, |_| SmaCrossover::new(5, 20));
+        assert!(matches!(
+            result,
+            Err(BacktestError::InvalidParameter { ref param, .. }) if param == "take_profit_rate"
+        ));
     }
 
     #[test]

@@ -5,15 +5,15 @@
 //! so it reports `NotSupported` and dispatch falls through to an exchange or
 //! aggregator route.
 
-use super::{CryptoProvider, Operation, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_base::providers::{CryptoProvider, Operation, ProviderAdapter, ProviderCore};
 
 #[doc(hidden)]
 pub struct DefiLlamaProvider;
 
 impl ProviderCore for DefiLlamaProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::DefiLlama
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::DefiLlama
     }
 }
 
@@ -23,21 +23,21 @@ impl CryptoProvider for DefiLlamaProvider {
         &self,
         _id: &str,
         _vs_currency: &str,
-    ) -> Result<crate::models::crypto::CryptoQuote> {
+    ) -> Result<finance_query_base::models::crypto::CryptoQuote> {
         Err(self.not_supported(Operation::CryptoQuote))
     }
 
     async fn fetch_protocol_tvl(
         &self,
         protocol: &str,
-    ) -> Result<crate::models::crypto::defi::ProtocolTvl> {
+    ) -> Result<finance_query_base::models::crypto::defi::ProtocolTvl> {
         crate::adapters::defillama::fetch_protocol_tvl_response(protocol).await
     }
 
     async fn fetch_protocol_tvl_history(
         &self,
         protocol: &str,
-    ) -> Result<Vec<crate::models::crypto::defi::TvlPoint>> {
+    ) -> Result<Vec<finance_query_base::models::crypto::defi::TvlPoint>> {
         crate::adapters::defillama::fetch_protocol_tvl_history_response(protocol).await
     }
 }

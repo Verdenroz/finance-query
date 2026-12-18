@@ -3,10 +3,11 @@
 
 use std::sync::Arc;
 
+use chrono::NaiveDate;
 use finance_query::{
-    Capability, Interval, PageCursor, PriceAdjustment, Provider, ProviderAdapter, ProviderCore,
-    ProviderPage, Providers, SortType, StockBar, StockBarsRequest, StockListing,
-    StockListingRequest, StockType, TickerChange,
+    Capability, Interval, ListingStatus, PageCursor, PageMetadata, PriceAdjustment, Provider,
+    ProviderAdapter, ProviderCore, ProviderPage, Providers, SortOrder, StockBar, StockBarsRequest,
+    StockListing, StockListingRequest, StockType, TickerChange,
 };
 
 struct Paged;
@@ -34,19 +35,22 @@ impl finance_query::ChartProvider for Paged {
         cursor: Option<&PageCursor>,
     ) -> finance_query::Result<ProviderPage<StockBar>> {
         assert_eq!(request.symbol(), "ACME");
-        assert_eq!(request.from(), "2020-01-02");
-        assert_eq!(request.to(), "2020-01-03");
+        assert_eq!(request.from(), crate::day("2020-01-02"));
+        assert_eq!(request.to(), crate::day("2020-01-03"));
         assert_eq!(request.interval(), Interval::OneDay);
         assert_eq!(request.adjustment(), PriceAdjustment::Unadjusted);
-        assert_eq!(request.sort(), SortType::Asc);
+        assert_eq!(request.sort(), SortOrder::Ascending);
         assert_eq!(request.page_size(), 1);
         let day: i64 = cursor.map_or(0, |c| c.target().parse().unwrap());
         let mut bar = StockBar::default();
-        bar.timestamp_ms = 1_577_923_200_000 + day * 86_400_000;
+        bar.timestamp = 1_577_923_200 + day * 86_400;
         bar.close = 10.0 + day as f64;
         let next = (day == 0).then(|| PageCursor::continuation(self.id(), "1".into()));
         let mut page = ProviderPage::new(vec![bar], self.id(), next);
-        page.reported_symbol = Some(request.symbol().into());
+        page.metadata = Some(finance_query::init!(PageMetadata {
+            reported_symbol: Some(request.symbol().into()),
+            ..PageMetadata::default()
+        }));
         Ok(page)
     }
 }
@@ -66,8 +70,8 @@ impl finance_query::DiscoveryProvider for Paged {
         request: &StockListingRequest,
         _: Option<&PageCursor>,
     ) -> finance_query::Result<ProviderPage<StockListing>> {
-        assert_eq!(request.as_of(), "2020-01-02");
-        assert!(!request.active());
+        assert_eq!(request.as_of(), crate::day("2020-01-02"));
+        assert_eq!(request.status(), ListingStatus::Delisted);
         assert_eq!(request.stock_type(), Some("CS"));
         assert_eq!(request.locale(), "us");
         assert_eq!(request.page_size(), 1000);
@@ -78,7 +82,7 @@ impl finance_query::DiscoveryProvider for Paged {
 
     async fn fetch_ticker_changes(&self, id: &str) -> finance_query::Result<Vec<TickerChange>> {
         let mut change = TickerChange::default();
-        change.date = "2020-01-02".into();
+        change.date = NaiveDate::from_ymd_opt(2020, 1, 2).unwrap();
         change.ticker = id.into();
         Ok(vec![change])
     }
@@ -155,8 +159,8 @@ async fn a_custom_adapter_pages_stock_bars_through_a_persisted_cursor() {
     let providers = providers().await;
     let request = StockBarsRequest::new(
         "ACME",
-        "2020-01-02",
-        "2020-01-03",
+        crate::day("2020-01-02"),
+        crate::day("2020-01-03"),
         Interval::OneDay,
         PriceAdjustment::Unadjusted,
     )
@@ -170,7 +174,8 @@ async fn a_custom_adapter_pages_stock_bars_through_a_persisted_cursor() {
         .await
         .unwrap();
     assert_eq!(first.items[0].close, 10.0);
-    assert_eq!(first.reported_symbol.as_deref(), Some("ACME"));
+    let metadata = first.metadata.as_ref().unwrap();
+    assert_eq!(metadata.reported_symbol.as_deref(), Some("ACME"));
     let persisted = serde_json::to_string(&first.next.unwrap()).unwrap();
     let cursor: PageCursor = serde_json::from_str(&persisted).unwrap();
 
@@ -184,8 +189,8 @@ async fn a_custom_adapter_pages_stock_bars_through_a_persisted_cursor() {
 
     let other = StockBarsRequest::new(
         "OTHER",
-        "2020-01-02",
-        "2020-01-03",
+        crate::day("2020-01-02"),
+        crate::day("2020-01-03"),
         Interval::OneDay,
         PriceAdjustment::Unadjusted,
     )
@@ -204,8 +209,7 @@ async fn a_custom_adapter_pages_stock_bars_through_a_persisted_cursor() {
 #[tokio::test]
 async fn a_custom_adapter_serves_listings_ticker_changes_and_stock_types() {
     let discovery = providers().await.discovery();
-    let request = StockListingRequest::new("2020-01-02", false)
-        .unwrap()
+    let request = StockListingRequest::new(crate::day("2020-01-02"), ListingStatus::Delisted)
         .with_stock_type("CS");
 
     let listings = discovery.stock_listings_page(&request, None).await.unwrap();
@@ -232,7 +236,7 @@ async fn a_page_labelled_as_another_provider_cannot_redirect_its_continuation() 
         .await
         .expect("builds")
         .discovery();
-    let request = StockListingRequest::new("2020-01-02", false).unwrap();
+    let request = StockListingRequest::new(crate::day("2020-01-02"), ListingStatus::Delisted);
 
     assert!(discovery.stock_listings_page(&request, None).await.is_err());
 }

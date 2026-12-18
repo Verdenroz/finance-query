@@ -1,21 +1,21 @@
 //! Sequential model-based (Bayesian) parameter optimisation.
 //!
 //! [`BayesianSearch`] finds near-optimal strategy parameters in far fewer
-//! backtests than exhaustive [`GridSearch`] — typically 50–200 evaluations
-//! instead of thousands — by building a statistical surrogate model of the
+//! backtests than exhaustive [`GridSearch`], typically 50 to 200 evaluations
+//! instead of thousands, by building a statistical surrogate model of the
 //! objective and directing search toward promising, under-explored regions.
 //!
-//! # Algorithm (SAMBO — Sequential Adaptive Model-Based Optimisation)
+//! # Algorithm (SAMBO, Sequential Adaptive Model-Based Optimisation)
 //!
-//! 1. **Exploration phase** — Sample `initial_points` parameter sets using
+//! 1. Exploration phase: Sample `initial_points` parameter sets using
 //!    [Latin Hypercube Sampling] (LHS) to guarantee good initial coverage of
 //!    the search space.
-//! 2. **Sequential phase** — Fit a [Nadaraya-Watson kernel regression]
+//! 2. Sequential phase: Fit a [Nadaraya-Watson kernel regression]
 //!    surrogate to all `(params, score)` observations. Generate `N_CANDIDATES`
 //!    random candidates and score each with the [Upper Confidence Bound] (UCB)
 //!    acquisition function `a(x) = μ(x) + β·σ(x)`. Run the backtest for the
 //!    highest-scoring candidate, add the observation, and repeat.
-//! 3. **Convergence** — Stop when `max_evaluations` is reached.
+//! 3. Convergence: Stop when `max_evaluations` is reached.
 //!
 //! [Latin Hypercube Sampling]: https://en.wikipedia.org/wiki/Latin_hypercube_sampling
 //! [Nadaraya-Watson kernel regression]: https://en.wikipedia.org/wiki/Kernel_regression
@@ -31,7 +31,7 @@
 //!
 //! # fn example(candles: &[finance_query::models::chart::Candle]) {
 //! let report = BayesianSearch::new()
-//!     .param("fast", ParamRange::int_bounds(5, 50))
+//!     .param("fast", ParamRange::int_bounds(5, 19))
 //!     .param("slow", ParamRange::int_bounds(20, 200))
 //!     .param("rsi_period", ParamRange::int_bounds(7, 21))
 //!     .param("threshold", ParamRange::float_bounds(0.3, 0.7))
@@ -46,12 +46,12 @@
 //!     .unwrap();
 //!
 //! println!("Best params:  {:?}", report.best.params);
-//! println!("Best Sharpe:  {:.2}", report.best.result.metrics.sharpe_ratio);
+//! println!("Best Sharpe:  {:.2?}", report.best.result.metrics.sharpe_ratio);
 //! println!("Evaluations:  {}", report.n_evaluations);
 //! # }
 //! ```
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use rayon::prelude::*;
 
@@ -94,11 +94,13 @@ const MIN_OBSERVATIONS_FOR_PARALLEL: usize = 120;
 /// high-dimensional spaces or continuous float ranges.
 ///
 /// Returns the same [`OptimizationReport`] as [`GridSearch`](super::grid::GridSearch), so the two are
-/// drop-in interchangeable and both work with [`WalkForwardConfig`].
+/// drop-in interchangeable. [`WalkForwardConfig`] takes a `GridSearch` only.
+///
+/// Evaluations run without dividends, so a strategy is scored on price alone.
 ///
 /// # Overfitting Warning
 ///
-/// Results are **in-sample only**. Follow up with [`WalkForwardConfig`] or a
+/// Results are in-sample only. Follow up with [`WalkForwardConfig`] or a
 /// held-out test window to obtain an unbiased out-of-sample estimate.
 ///
 /// [`WalkForwardConfig`]: super::super::walk_forward::WalkForwardConfig
@@ -148,7 +150,7 @@ impl BayesianSearch {
         self
     }
 
-    /// UCB exploration–exploitation coefficient β (default: 2.0).
+    /// UCB exploration/exploitation coefficient β (default: 2.0).
     ///
     /// Higher values drive broader exploration of uncertain regions;
     /// lower values concentrate search near already-good parameter sets.
@@ -182,7 +184,7 @@ impl BayesianSearch {
     ) -> Result<OptimizationReport>
     where
         S: Strategy,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
     {
         let metric = self.metric.unwrap_or(OptimizeMetric::SharpeRatio);
         let (mut all_results, convergence_curve, n_evaluations) =
@@ -224,7 +226,7 @@ impl BayesianSearch {
     ) -> Result<(Vec<OptimizationResult>, Vec<f64>, usize)>
     where
         S: Strategy,
-        F: Fn(&HashMap<String, ParamValue>) -> S,
+        F: Fn(&BTreeMap<String, ParamValue>) -> S,
     {
         if self.params.is_empty() {
             return Err(BacktestError::invalid_param(
@@ -234,6 +236,7 @@ impl BayesianSearch {
         }
 
         // Checked once here rather than inside every candidate's backtest.
+        config.validate()?;
         validate_series_order(candles, &[])?;
 
         let d = self.params.len();
@@ -247,8 +250,7 @@ impl BayesianSearch {
         let seed = self.seed.unwrap_or(DEFAULT_SEED);
 
         let mut rng = Xorshift64::new(seed);
-        // (unit-hypercube coords, metric score) for all successful evaluations.
-        let mut observations: Vec<(Vec<f64>, f64)> = Vec::with_capacity(max_eval);
+        let mut observations = Observations::with_capacity(max_eval);
         let mut all_results: Vec<OptimizationResult> = Vec::with_capacity(max_eval);
         // Running best score after each successful evaluation (non-decreasing).
         let mut convergence_curve: Vec<f64> = Vec::with_capacity(max_eval);
@@ -271,8 +273,8 @@ impl BayesianSearch {
                 let score = metric.score(&opt_result.result);
                 if score.is_finite() {
                     update_best(&mut best_score, score);
-                    observations.push((norm_point, score));
                 }
+                observations.record(norm_point, score);
                 if let Some(b) = best_score {
                     convergence_curve.push(b);
                 }
@@ -283,13 +285,13 @@ impl BayesianSearch {
         // ── Sequential surrogate-guided search ─────────────────────────────────
 
         for _ in 0..max_eval.saturating_sub(n_init) {
-            let norm_point = if observations.len() < 2 {
-                // Too few observations for a reliable surrogate — fall back to random.
+            let norm_point = if observations.points.len() < 2 {
+                // Too few observations for a reliable surrogate: fall back to random.
                 (0..d).map(|_| rng.next_f64_positive()).collect()
             } else {
-                let surrogate = Surrogate::fit(&observations, beta);
+                let surrogate = Surrogate::fit(&observations.points, beta);
                 // Draw every candidate serially into one flat buffer so the RNG
-                // consumption order — and hence seeded reproducibility — is
+                // consumption order, and hence seeded reproducibility, is
                 // identical to a per-candidate sequential scan.
                 let mut candidates = vec![0.0_f64; N_CANDIDATES * d];
                 for xi in candidates.iter_mut() {
@@ -314,8 +316,8 @@ impl BayesianSearch {
                 let score = metric.score(&opt_result.result);
                 if score.is_finite() {
                     update_best(&mut best_score, score);
-                    observations.push((norm_point, score));
                 }
+                observations.record(norm_point, score);
                 if let Some(b) = best_score {
                     convergence_curve.push(b);
                 }
@@ -337,6 +339,42 @@ impl BayesianSearch {
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+/// `(unit-hypercube coords, surrogate score)` for every successful evaluation.
+///
+/// A run scoring `-∞` (no value, not unbounded in its favour) is observed at
+/// the worst finite score so far, so the surrogate learns to avoid its region.
+/// Until a finite score exists it sits at `0.0`. A `+∞` run is not observed.
+struct Observations {
+    points: Vec<(Vec<f64>, f64)>,
+    penalised: Vec<usize>,
+    worst: Option<f64>,
+}
+
+impl Observations {
+    fn with_capacity(capacity: usize) -> Self {
+        Self {
+            points: Vec::with_capacity(capacity),
+            penalised: Vec::new(),
+            worst: None,
+        }
+    }
+
+    fn record(&mut self, point: Vec<f64>, score: f64) {
+        if score.is_finite() {
+            if self.worst.is_none_or(|w| score < w) {
+                self.worst = Some(score);
+                for &i in &self.penalised {
+                    self.points[i].1 = score;
+                }
+            }
+            self.points.push((point, score));
+        } else if score == f64::NEG_INFINITY {
+            self.penalised.push(self.points.len());
+            self.points.push((point, self.worst.unwrap_or(0.0)));
+        }
+    }
+}
 
 #[inline]
 fn update_best(best: &mut Option<f64>, score: f64) {
@@ -409,7 +447,7 @@ fn run_one<S, F>(
 ) -> Option<OptimizationResult>
 where
     S: Strategy,
-    F: Fn(&HashMap<String, ParamValue>) -> S,
+    F: Fn(&BTreeMap<String, ParamValue>) -> S,
 {
     let params = denormalize(norm_point, param_specs);
     let strategy = factory(&params);
@@ -432,7 +470,7 @@ where
 fn denormalize(
     norm_point: &[f64],
     param_specs: &[(String, ParamRange)],
-) -> HashMap<String, ParamValue> {
+) -> BTreeMap<String, ParamValue> {
     norm_point
         .iter()
         .zip(param_specs.iter())
@@ -447,7 +485,7 @@ fn denormalize(
 /// Each dimension is divided into `n` equal strata; exactly one sample is drawn
 /// from each stratum per dimension. Stratum assignments are independently
 /// shuffled across dimensions, giving good marginal coverage with low
-/// inter-dimension correlation — significantly better than IID uniform sampling.
+/// inter-dimension correlation, significantly better than IID uniform sampling.
 fn latin_hypercube_sample(n: usize, d: usize, rng: &mut Xorshift64) -> Vec<Vec<f64>> {
     if n == 0 {
         return vec![];
@@ -487,7 +525,7 @@ fn latin_hypercube_sample(n: usize, d: usize, rng: &mut Xorshift64) -> Vec<Vec<f
 /// Given observed `(x, y)` pairs (unit-hypercube coords and metric scores),
 /// models the objective surface as a Gaussian-kernel-weighted average.
 ///
-/// **Why kernel regression?** It is dependency-free, numerically stable,
+/// Why kernel regression? It is dependency-free, numerically stable,
 /// non-parametric, and the mean/variance formulas are five lines of arithmetic.
 /// The trade-off vs. a Gaussian Process is that it does not provide a
 /// calibrated predictive distribution, but UCB acquisition works well in
@@ -523,7 +561,7 @@ impl<'a> Surrogate<'a> {
 
     /// Nadaraya-Watson mean and weighted standard deviation at `x`.
     ///
-    /// Returns `(0.0, 1.0)` — maximum uncertainty — when all observations are
+    /// Returns `(0.0, 1.0)` (maximum uncertainty) when all observations are
     /// too distant to contribute meaningful kernel weight.
     ///
     /// Uses Chan's single-pass online weighted mean+variance algorithm,
@@ -678,6 +716,18 @@ mod tests {
     // ── BayesianSearch integration ────────────────────────────────────────────
 
     #[test]
+    fn a_run_without_a_score_is_observed_at_the_worst_finite_score() {
+        let mut observations = Observations::with_capacity(4);
+        observations.record(vec![0.1], f64::NEG_INFINITY);
+        observations.record(vec![0.2], 0.5);
+        observations.record(vec![0.3], 0.2);
+        observations.record(vec![0.4], f64::INFINITY);
+
+        let scores: Vec<f64> = observations.points.iter().map(|(_, s)| *s).collect();
+        assert_eq!(scores, [0.2, 0.5, 0.2]);
+    }
+
+    #[test]
     fn test_bayesian_search_runs() {
         let candles = make_candles(&trending_prices(200));
         let config = BacktestConfig::builder()
@@ -704,6 +754,23 @@ mod tests {
         assert_eq!(report.strategy_name, "SMA Crossover");
         assert!(report.n_evaluations > 0);
         assert!(!report.convergence_curve.is_empty());
+    }
+
+    #[test]
+    fn test_bayesian_search_rejects_an_invalid_config() {
+        let candles = make_candles(&trending_prices(200));
+        let config = BacktestConfig {
+            trailing_stop_rate: Some(2.0),
+            ..BacktestConfig::default()
+        };
+        let result = BayesianSearch::new()
+            .param("fast", ParamRange::int_bounds(3, 10))
+            .max_evaluations(5)
+            .run("TEST", &candles, &config, |_| SmaCrossover::new(5, 20));
+        assert!(matches!(
+            result,
+            Err(BacktestError::InvalidParameter { ref param, .. }) if param == "trailing_stop_rate"
+        ));
     }
 
     #[test]
@@ -790,7 +857,7 @@ mod tests {
 
         let best = OptimizeMetric::SharpeRatio.score(&report.best.result);
         let first = OptimizeMetric::SharpeRatio.score(&report.results[0].result);
-        assert!((best - first).abs() < 1e-12);
+        assert_eq!(best, first);
     }
 
     #[test]
@@ -939,7 +1006,7 @@ mod tests {
             .max_evaluations(25)
             .seed(77);
 
-        let factory = |p: &HashMap<String, ParamValue>| {
+        let factory = |p: &BTreeMap<String, ParamValue>| {
             SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
         };
 
@@ -981,7 +1048,7 @@ mod tests {
             .max_evaluations(15)
             .seed(77);
 
-        let factory = |p: &HashMap<String, ParamValue>| {
+        let factory = |p: &BTreeMap<String, ParamValue>| {
             SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
         };
 

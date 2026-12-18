@@ -21,7 +21,7 @@ fn doc_block_line_28() {
         ).await?;
 
         println!("Total Return: {:.2}%", result.metrics.total_return * 100.0);
-        println!("Sharpe Ratio: {:.2}", result.metrics.sharpe_ratio);
+        println!("Sharpe Ratio: {:.2?}", result.metrics.sharpe_ratio);
         println!("Max Drawdown: {:.2}%", result.metrics.max_drawdown * 100.0);
         Ok(())
     }
@@ -104,14 +104,14 @@ fn doc_block_line_104() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_125() {
-    use finance_query::backtesting::SuperTrendFollow;
+    use finance_query::backtesting::SupertrendFollow;
     use finance_query::{Interval, Ticker, TimeRange};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let ticker = Ticker::new("AAPL").await?;
         let result = ticker.backtest(
-            SuperTrendFollow::new(10, 3.0),  // period, multiplier
+            SupertrendFollow::new(10, 3.0),  // period, multiplier
             Interval::OneDay,
             TimeRange::OneYear,
             None,
@@ -159,7 +159,7 @@ fn doc_block_line_167() {
             .entry(
                 rsi(14)
                     .crosses_below(30.0)
-                    .and(price().above_ref(sma(200)))
+                    .and(price().above(sma(200)))
             )
             .exit(
                 rsi(14)
@@ -190,7 +190,7 @@ fn doc_block_line_204() {
     let strategy = StrategyBuilder::new("Trend-Filtered RSI")
         .entry(rsi(14).crosses_below(30.0))
         .exit(rsi(14).crosses_above(70.0))
-        .regime_filter(price().above_ref(sma(200)))  // only enter if price > SMA(200)
+        .regime_filter(price().above(sma(200)))  // only enter if price > SMA(200)
         .build();
 }
 
@@ -223,8 +223,8 @@ fn doc_block_line_239() {
     use finance_query::backtesting::condition::*;
 
     let strategy = StrategyBuilder::new("SMA with Warmup")
-        .entry(price().crosses_above_ref(sma(200)))
-        .exit(price().crosses_below_ref(sma(200)))
+        .entry(price().crosses_above(sma(200)))
+        .exit(price().crosses_below(sma(200)))
         .warmup(200)  // skip first 200 bars
         .build();
 }
@@ -251,8 +251,7 @@ fn doc_block_line_257() {
             .trailing_stop_rate(0.03)        // 3% trailing stop
             .allow_short(true)
             .position_size_fraction(0.5)         // use 50% of capital per trade
-            .max_positions(3)               // at most 3 concurrent positions
-            .bars_per_year(252.0)           // for annualized metric calculations
+            .bars_per_year(252.0)           // Sharpe/Sortino annualisation; 365.0 for 24/7 daily bars
             .risk_free_rate(0.04)           // 4% annual risk-free rate
             .reinvest_dividends(true)
             .close_at_end(true)             // close open positions at final bar
@@ -274,21 +273,21 @@ fn doc_block_line_257() {
     }
 }
 
-// line 304
+// line 303
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_304() {
+fn doc_block_line_303() {
     use finance_query::backtesting::BacktestConfig;
 
     let config = BacktestConfig::zero_cost();
 }
 
-// line 314
+// line 313
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_314() {
+fn doc_block_line_313() {
     use finance_query::backtesting::BacktestConfig;
 
     let config = BacktestConfig::builder()
@@ -302,11 +301,11 @@ fn doc_block_line_314() {
         .unwrap();
 }
 
-// line 349
+// line 348
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_349() {
+fn doc_block_line_348() {
     use finance_query::backtesting::{BacktestConfig, BacktestEngine, SmaCrossover};
 
     let config = BacktestConfig::builder()
@@ -321,29 +320,29 @@ fn doc_block_line_349() {
     let _ = engine.run("AAPL", &[], SmaCrossover::new(10, 20));
 }
 
-// line 400
+// line 399
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_400() {
+fn doc_block_line_399() {
     use finance_query::backtesting::{BacktestConfig, PositionSizing};
 
     let config = BacktestConfig::builder()
         .position_size_fraction(0.5)         // never commit more than 50% of equity
-        .position_sizing(PositionSizing::Atr {
-            risk_fraction: 0.02,             // risk 2% of equity per trade
-            atr_period: 14,
-            atr_multiple: 2.0,          // stop sits 2 ATRs from entry
-        })
+        .position_sizing(PositionSizing::atr(
+            0.02,                            // risk_fraction: 2% of equity per trade
+            14,                              // atr_period
+            2.0,                             // atr_multiple: stop sits 2 ATRs from entry
+        ))
         .build()
         .unwrap();
 }
 
-// line 477: compile-only (no_run)
+// line 476: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_477() {
+fn doc_block_line_476() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -354,26 +353,26 @@ fn doc_block_line_477() {
 
         // Returns
         println!("Total Return:      {:.2}%", result.metrics.total_return * 100.0);
-        println!("Annualized Return: {:.2}%", result.metrics.annualized_return * 100.0);
+        println!("Annualized Return: {:.2?}", result.metrics.annualized_return);
         println!("Final Equity:      ${:.2}", result.final_equity);
 
         // Risk-adjusted
-        println!("Sharpe Ratio:    {:.2}", result.metrics.sharpe_ratio);
-        println!("Sortino Ratio:   {:.2}", result.metrics.sortino_ratio);
-        println!("Calmar Ratio:    {:.2}", result.metrics.calmar_ratio);
+        println!("Sharpe Ratio:    {:.2?}", result.metrics.sharpe_ratio);
+        println!("Sortino Ratio:   {:.2?}", result.metrics.sortino_ratio);
+        println!("Calmar Ratio:    {:.2?}", result.metrics.calmar_ratio);
         println!("Max Drawdown:    {:.2}%", result.metrics.max_drawdown * 100.0);
 
         // Trade statistics
         println!("Total Trades:    {}", result.metrics.total_trades);
         println!("Winning Trades:  {}", result.metrics.winning_trades);
         println!("Losing Trades:   {}", result.metrics.losing_trades);
-        println!("Win Rate:        {:.2}%", result.metrics.win_rate * 100.0);
-        println!("Profit Factor:   {:.2}", result.metrics.profit_factor);
-        println!("Avg Trade:       {:.2}%", result.metrics.avg_trade_return * 100.0);
-        println!("Avg Win:         {:.2}%", result.metrics.avg_win_return * 100.0);
-        println!("Avg Loss:        {:.2}%", result.metrics.avg_loss_return * 100.0);
-        println!("Largest Win:     ${:.2}", result.metrics.largest_win);
-        println!("Largest Loss:    ${:.2}", result.metrics.largest_loss);
+        println!("Win Rate:        {:.4?}", result.metrics.win_rate);
+        println!("Profit Factor:   {:.2?}", result.metrics.profit_factor);
+        println!("Avg Trade:       {:.4?}", result.metrics.avg_trade_return);
+        println!("Avg Win:         {:.4?}", result.metrics.avg_win_return);
+        println!("Avg Loss:        {:.4?}", result.metrics.avg_loss_return);
+        println!("Largest Win:     {:.2?}", result.metrics.largest_win);
+        println!("Largest Loss:    {:.2?}", result.metrics.largest_loss);
         println!("Max Consec. Wins:   {}", result.metrics.max_consecutive_wins);
         println!("Max Consec. Losses: {}", result.metrics.max_consecutive_losses);
 
@@ -390,23 +389,23 @@ fn doc_block_line_477() {
         println!("Dividend Income:  ${:.2}", result.metrics.total_dividend_income);
 
         // Advanced statistics
-        println!("Kelly Criterion: {:.2}", result.metrics.kelly_criterion);
-        println!("SQN:             {:.2}", result.metrics.sqn);
-        println!("Expectancy:      {:.2}", result.metrics.expectancy);
-        println!("Omega Ratio:     {:.2}", result.metrics.omega_ratio);
-        println!("Tail Ratio:      {:.2}", result.metrics.tail_ratio);
-        println!("Recovery Factor: {:.2}", result.metrics.recovery_factor);
+        println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
+        println!("SQN:             {:.2?}", result.metrics.sqn);
+        println!("Expectancy:      {:.2?}", result.metrics.expectancy);
+        println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
+        println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
+        println!("Recovery Factor: {:.2?}", result.metrics.recovery_factor);
         println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index);
-        println!("Serenity Ratio:  {:.2}", result.metrics.serenity_ratio);
+        println!("Serenity Ratio:  {:.2?}", result.metrics.serenity_ratio);
         Ok(())
     }
 }
 
-// line 540: compile-only (no_run)
+// line 541: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_540() {
+fn doc_block_line_541() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -422,11 +421,11 @@ fn doc_block_line_540() {
     }
 }
 
-// line 558: compile-only (no_run)
+// line 559: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_558() {
+fn doc_block_line_559() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -447,11 +446,11 @@ fn doc_block_line_558() {
     }
 }
 
-// line 583: compile-only (no_run)
+// line 586: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_583() {
+fn doc_block_line_586() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -467,11 +466,11 @@ fn doc_block_line_583() {
     }
 }
 
-// line 603: compile-only (no_run)
+// line 606: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_603() {
+fn doc_block_line_606() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -487,11 +486,11 @@ fn doc_block_line_603() {
     }
 }
 
-// line 623
+// line 626
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_623() {
+fn doc_block_line_626() {
     use finance_query::backtesting::Signal;
 
     let ts = 0i64;    // use actual candle timestamp in practice
@@ -500,25 +499,25 @@ fn doc_block_line_623() {
     // Market (default)
     let market_entry = Signal::long(ts, px);
 
-    // Buy limit — fill only if price reaches limit_price (below current)
+    // Buy limit: fill only if price reaches limit_price (below current)
     let limit_entry  = Signal::buy_limit(ts, px, 148.0);
 
-    // Buy stop — fill when price breaks above stop_price
+    // Buy stop: fill when price breaks above stop_price
     let stop_entry   = Signal::buy_stop(ts, px, 152.0);
 
-    // Buy stop-limit — trigger at stop, fill at limit or better
+    // Buy stop-limit: trigger at stop, fill at limit or better
     let stop_limit   = Signal::buy_stop_limit(ts, px, 152.0, 153.0);
 
-    // Sell limit / stop for exits
-    let limit_exit   = Signal::sell_limit(ts, px, 160.0);
-    let stop_exit    = Signal::sell_stop(ts, px, 145.0);
+    // Sell limit / stop: short entries (exits always fill at market)
+    let limit_short  = Signal::sell_limit(ts, px, 160.0);
+    let stop_short   = Signal::sell_stop(ts, px, 145.0);
 }
 
-// line 650
+// line 653
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_650() {
+fn doc_block_line_653() {
     use finance_query::backtesting::Signal;
 
     let (ts, px) = (0i64, 150.0);
@@ -526,37 +525,45 @@ fn doc_block_line_650() {
         .expires_in_bars(5);  // cancel if not filled within 5 bars
 }
 
-// line 662
+// line 665
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_662() {
+fn doc_block_line_665() {
     use finance_query::backtesting::Signal;
 
-    let (ts, px) = (0i64, 150.0);
-    let signal = Signal::long(ts, px)
-        .stop_loss(0.03)       // 3% stop for this trade
-        .take_profit(0.10)     // 10% take-profit for this trade
-        .trailing_stop(0.02);  // 2% trailing stop for this trade
+    fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let (ts, px) = (0i64, 150.0);
+        let signal = Signal::long(ts, px)
+            .stop_loss(0.03)?       // 3% stop for this trade
+            .take_profit(0.10)?     // 10% take-profit for this trade
+            .trailing_stop(0.02)?;  // 2% trailing stop for this trade
+        Ok(())
+    }
+    main();
 }
 
-// line 676
+// line 682
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_676() {
+fn doc_block_line_682() {
     use finance_query::backtesting::Signal;
 
-    let (ts, px) = (0i64, 150.0);
-    let add_to_position    = Signal::scale_in(0.25, ts, px);   // add 25% of position size
-    let reduce_position    = Signal::scale_out(0.50, ts, px);  // exit 50% of position
+    fn main() -> Result<(), Box<dyn std::error::Error>> {
+        let (ts, px) = (0i64, 150.0);
+        let add_to_position = Signal::scale_in(ts, px, 0.25)?;   // add 25% of equity to the position
+        let reduce_position = Signal::scale_out(ts, px, 0.50)?;  // exit 50% of position
+        Ok(())
+    }
+    main();
 }
 
-// line 688
+// line 699
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_688() {
+fn doc_block_line_699() {
     use finance_query::backtesting::Signal;
 
     let (ts, px) = (0i64, 150.0);
@@ -565,11 +572,11 @@ fn doc_block_line_688() {
         .tag("high-volume");
 }
 
-// line 701: compile-only (no_run)
+// line 712: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_701() {
+fn doc_block_line_712() {
     use finance_query::backtesting::{EnsembleStrategy, EnsembleMode, SmaCrossover, RsiReversal};
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -578,21 +585,20 @@ fn doc_block_line_701() {
         let ticker = Ticker::new("AAPL").await?;
 
         let ensemble = EnsembleStrategy::new("Ensemble")
-            .add(SmaCrossover::new(10, 50), 0.6)
-            .add(RsiReversal::new(14), 0.4)
-            .mode(EnsembleMode::WeightedMajority)
-            .build();
+            .add(SmaCrossover::new(10, 50), 0.6)?
+            .add(RsiReversal::new(14), 0.4)?
+            .mode(EnsembleMode::WeightedMajority);
 
         let result = ticker.backtest(ensemble, Interval::OneDay, TimeRange::OneYear, None).await?;
         Ok(())
     }
 }
 
-// line 733
+// line 743
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_733() {
+fn doc_block_line_743() {
     use finance_query::backtesting::StrategyBuilder;
     use finance_query::backtesting::refs::*;
     use finance_query::backtesting::condition::*;
@@ -609,11 +615,131 @@ fn doc_block_line_733() {
         .build();
 }
 
-// line 756: compile-only (no_run)
+// line 766
+#[cfg(feature = "backtesting")]
+#[rustfmt::skip]
+#[test]
+fn doc_block_line_766() {
+    use finance_query::backtesting::StrategyBuilder;
+    use finance_query::backtesting::condition::*;
+    use finance_query::backtesting::refs::*;
+
+    let spread = custom("spread", |candles| {
+        candles.iter().map(|c| Some(c.high - c.low)).collect()
+    });
+
+    let strategy = StrategyBuilder::new("Wide Bars")
+        .entry(price().above(sma(20)).and(spread.clone().above(2.0)))
+        .exit(price().below(sma(20)))
+        .build();
+}
+
+// line 787
+#[cfg(feature = "backtesting")]
+#[rustfmt::skip]
+#[test]
+fn doc_block_line_787() {
+    use finance_query::backtesting::refs::*;
+    use finance_query::backtesting::StrategyBuilder;
+    use finance_query::indicators::{self, CustomIndicator, IndicatorInput, IndicatorOutput};
+
+    struct Smoothed {
+        period: usize,
+    }
+
+    impl CustomIndicator for Smoothed {
+        fn key(&self) -> String {
+            format!("smoothed_{}", self.period)
+        }
+
+        fn compute(&self, input: &IndicatorInput<'_>) -> indicators::Result<IndicatorOutput> {
+            let alpha = 2.0 / (self.period as f64 + 1.0);
+            let mut prev: Option<f64> = None;
+            let series: Vec<Option<f64>> = input
+                .candles()
+                .iter()
+                .map(|c| {
+                    let next = prev.map_or(c.close, |p| p + alpha * (c.close - p));
+                    prev = Some(next);
+                    Some(next)
+                })
+                .collect();
+            Ok(series.into())
+        }
+
+        fn warmup_bars(&self) -> usize {
+            self.period
+        }
+    }
+
+    let strategy = StrategyBuilder::new("Smoothed Trend")
+        .entry(price().crosses_above(indicator(Smoothed { period: 10 })))
+        .exit(price().crosses_below(indicator(Smoothed { period: 10 })))
+        .build();
+}
+
+// line 839
+#[cfg(feature = "backtesting")]
+#[rustfmt::skip]
+#[test]
+fn doc_block_line_839() {
+    use finance_query::backtesting::StrategyBuilder;
+    use finance_query::backtesting::refs::*;
+
+    let strategy = StrategyBuilder::new("Spread Breakout")
+        .entry(
+            sma(10)
+                .sub(sma(50))
+                .div(close())
+                .above(constant(0.02)),
+        )
+        .exit(close().below(close().lag(1).lowest(20)))
+        .build();
+}
+
+// line 860
+#[cfg(feature = "backtesting")]
+#[rustfmt::skip]
+#[test]
+fn doc_block_line_860() {
+    use finance_query::backtesting::{BacktestConfig, BacktestEngine, StrategySpec};
+    use finance_query::{Candle, init};
+
+    let spec = StrategySpec::from_json(
+        r#"{
+            "name": "Price vs SMA",
+            "entry": {"crossesAbove": ["close", {"sma": 20}]},
+            "exit": {"or": [{"crossesBelow": ["close", {"sma": 20}]}, {"stopLoss": 0.05}]}
+        }"#,
+    )
+    .unwrap();
+
+    let candles: Vec<Candle> = (0..600)
+        .map(|i| {
+            let close = 100.0 + (i as f64 / 4.0).sin() * 8.0;
+            init!(Candle {
+                timestamp: 1_700_000_000_i64 + i as i64 * 86_400,
+                open: close,
+                high: close + 1.0,
+                low: close - 1.0,
+                close,
+                volume: 1_000_000.0,
+                adj_close: Some(close),
+                ..Default::default()
+            })
+        })
+        .collect();
+
+    let engine = BacktestEngine::new(BacktestConfig::default());
+    let result = engine.run("SYNTH", &candles, spec.build().unwrap()).unwrap();
+    assert!(result.metrics.total_trades > 0);
+}
+
+// line 978: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_756() {
+fn doc_block_line_978() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -632,26 +758,26 @@ fn doc_block_line_756() {
             println!("Strategy return:   {:.2}%", result.metrics.total_return * 100.0);
             println!("Benchmark return:  {:.2}%", bench.benchmark_return * 100.0);
             println!("Buy & hold return: {:.2}%", bench.buy_and_hold_return * 100.0);
-            println!("Alpha: {:.4}", bench.jensens_alpha);
-            println!("Beta:  {:.4}", bench.beta);
-            println!("Information Ratio: {:.4}", bench.information_ratio);
+            println!("Alpha: {:.4?}", bench.jensens_alpha);
+            println!("Beta:  {:.4?}", bench.beta);
+            println!("Information Ratio: {:.4?}", bench.information_ratio);
         }
         Ok(())
     }
 }
 
-// line 787
+// line 1009
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_787() {
+fn doc_block_line_1009() {
     use finance_query::backtesting::{
         BacktestComparison, BacktestConfig, BacktestEngine, MacdSignal, OptimizeMetric,
         RsiReversal, SmaCrossover,
     };
     use finance_query::{Candle, init};
 
-    // Deterministic synthetic candles — `Candle` is #[non_exhaustive] outside
+    // Deterministic synthetic candles. `Candle` is #[non_exhaustive] outside
     // the crate, so build it with `init!`. With live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<Candle> {
         (0..n)
@@ -687,27 +813,27 @@ fn doc_block_line_787() {
         .add("MACD Signal", result_macd)
         .ranked_by(OptimizeMetric::SharpeRatio);
 
-    println!("Winner: {}", report.winner());
+    println!("Winner: {:?}", report.winner());
 
     assert_eq!(report.table().len(), 3);
     for row in report.table() {
         println!(
-            "#{} {} — Sharpe {:.2}, Return {:.2}%",
+            "#{} {} — Sharpe {:.2?}, Return {:.2}%",
             row.rank, row.label, row.sharpe_ratio, row.total_return * 100.0,
         );
     }
 }
 
-// line 847
+// line 1069
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_847() {
+fn doc_block_line_1069() {
     use finance_query::backtesting::{
         BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover,
     };
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -726,7 +852,7 @@ fn doc_block_line_847() {
     let config = BacktestConfig::zero_cost();
 
     let report = GridSearch::new()
-        .param("fast", ParamRange::int_range(5, 20, 5))
+        .param("fast", ParamRange::int_range(5, 15, 5))
         .param("slow", ParamRange::int_range(20, 60, 10))
         .optimize_for(OptimizeMetric::SharpeRatio)
         .run("SYNTH", &candles, &config, |params| {
@@ -737,7 +863,7 @@ fn doc_block_line_847() {
         }).unwrap();
 
     assert!(report.n_evaluations > 0);
-    println!("Best Sharpe: {:.2}", report.best.result.metrics.sharpe_ratio);
+    println!("Best Sharpe: {:.2?}", report.best.result.metrics.sharpe_ratio);
     println!("Best params: fast={}, slow={}",
         report.best.params["fast"].as_int(),
         report.best.params["slow"].as_int(),
@@ -745,16 +871,16 @@ fn doc_block_line_847() {
     println!("Evaluated {} combinations", report.n_evaluations);
 }
 
-// line 894
+// line 1116
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_894() {
+fn doc_block_line_1116() {
     use finance_query::backtesting::{
         BacktestConfig, BayesianSearch, OptimizeMetric, ParamRange, SmaCrossover,
     };
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -773,7 +899,7 @@ fn doc_block_line_894() {
     let config = BacktestConfig::zero_cost();
 
     let report = BayesianSearch::new()
-        .param("fast", ParamRange::int_bounds(5, 50))
+        .param("fast", ParamRange::int_bounds(5, 19))
         .param("slow", ParamRange::int_bounds(20, 200))
         .max_evaluations(100)
         .initial_points(10)
@@ -792,17 +918,17 @@ fn doc_block_line_894() {
     println!("Convergence: {:?}", report.convergence_curve);
 }
 
-// line 958
+// line 1180
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_958() {
+fn doc_block_line_1180() {
     use finance_query::backtesting::{
         BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover,
     };
 
     let report = GridSearch::new()
-        .param("fast", ParamRange::int_range(5, 20, 5))
+        .param("fast", ParamRange::int_range(5, 15, 5))
         .param("slow", ParamRange::int_range(20, 60, 10))
         .run_pareto(
             "AAPL",
@@ -818,16 +944,16 @@ fn doc_block_line_958() {
         );
 }
 
-// line 989
+// line 1211
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_989() {
+fn doc_block_line_1211() {
     use finance_query::backtesting::{
         BacktestConfig, GridSearch, OptimizeMetric, ParamRange, SmaCrossover, WalkForwardConfig,
     };
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -845,7 +971,7 @@ fn doc_block_line_989() {
     let candles = synthetic_candles(1000);
 
     let grid = GridSearch::new()
-        .param("fast", ParamRange::int_range(5, 20, 5))
+        .param("fast", ParamRange::int_range(5, 15, 5))
         .param("slow", ParamRange::int_range(20, 60, 10))
         .optimize_for(OptimizeMetric::SharpeRatio);
 
@@ -880,16 +1006,16 @@ fn doc_block_line_989() {
     }
 }
 
-// line 1051
+// line 1273
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1051() {
+fn doc_block_line_1273() {
     use finance_query::backtesting::{
         BacktestConfig, BacktestEngine, MonteCarloConfig, MonteCarloMethod, SmaCrossover,
     };
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -911,7 +1037,7 @@ fn doc_block_line_1051() {
     let mc = MonteCarloConfig::new()
         .seed(42)
         .num_simulations(1_000)
-        .method(MonteCarloMethod::IidShuffle)
+        .method(MonteCarloMethod::Bootstrap)
         .run(&result);
 
     assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p95);
@@ -919,20 +1045,20 @@ fn doc_block_line_1051() {
     println!("Return p50: {:.2}%", mc.total_return_dist.p50 * 100.0);
     println!("Return p95: {:.2}%", mc.total_return_dist.p95 * 100.0);
     println!("Drawdown p95: {:.2}%", mc.max_drawdown.p95 * 100.0);
-    println!("Sharpe p50:   {:.2}", mc.sharpe_ratio.p50);
+    println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 }
 
-// line 1104
+// line 1327
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_1104() {
+fn doc_block_line_1327() {
     use finance_query::backtesting::portfolio::{
-        PortfolioConfig, PortfolioEngine, RebalanceMode, SymbolData,
+        PortfolioConfig, PortfolioEngine, AllocationMode, SymbolData,
     };
     use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 
-    // Deterministic synthetic candles — with live data: `chart.candles`.
+    // Deterministic synthetic candles; with live data: `chart.candles`.
     fn synthetic_candles(n: usize, base: f64) -> Vec<finance_query::Candle> {
         (0..n)
             .map(|i| {
@@ -954,7 +1080,7 @@ fn doc_block_line_1104() {
         .unwrap()
     )
     .max_total_positions(3)
-    .rebalance(RebalanceMode::EqualWeight);
+    .allocation(AllocationMode::EqualWeight);
 
     let symbol_data = vec![
         SymbolData::new("AAPL", synthetic_candles(500, 100.0)),
@@ -975,12 +1101,12 @@ fn doc_block_line_1104() {
     }
 }
 
-// line 1163: compile-only (no_run)
+// line 1388: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1163() {
-    use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
+fn doc_block_line_1388() {
+    use finance_query::backtesting::portfolio::{PortfolioConfig, AllocationMode};
     use finance_query::backtesting::{BacktestConfig, SmaCrossover};
     use finance_query::{Interval, Tickers, TimeRange};
 
@@ -989,7 +1115,7 @@ fn doc_block_line_1163() {
         let tickers = Tickers::new(vec!["AAPL", "MSFT", "GOOGL"]).await?;
         let config = PortfolioConfig::new(BacktestConfig::default())
             .max_total_positions(3)
-            .rebalance(RebalanceMode::EqualWeight);
+            .allocation(AllocationMode::EqualWeight);
 
         let result = tickers.backtest(
             Interval::OneDay,
@@ -1001,11 +1127,11 @@ fn doc_block_line_1163() {
     }
 }
 
-// line 1251: compile-only (no_run)
+// line 1480: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1251() {
+fn doc_block_line_1480() {
     use finance_query::{Ticker, Interval, TimeRange};
     use finance_query::backtesting::{StrategyBuilder, BacktestConfig};
     use finance_query::backtesting::refs::*;
@@ -1020,20 +1146,20 @@ fn doc_block_line_1251() {
             .entry(
                 {
                     let m = macd(12, 26, 9);
-                    m.line().crosses_above_ref(m.signal_line())
-                        .and(price().above_ref(ema(50)))
-                        .and(volume().above_ref(sma(20)))
+                    m.line().crosses_above(m.signal())
+                        .and(price().above(ema(50)))
+                        .and(volume().above(sma(20)))
                 }
             )
             .exit(
                 {
                     let m = macd(12, 26, 9);
-                    m.line().crosses_below_ref(m.signal_line())
+                    m.line().crosses_below(m.signal())
                         .or(stop_loss(0.08))
                         .or(take_profit(0.15))
                 }
             )
-            .regime_filter(price().above_ref(sma(200)))
+            .regime_filter(price().above(sma(200)))
             .warmup(200)
             .build();
 
@@ -1054,8 +1180,8 @@ fn doc_block_line_1251() {
         println!("Backtest Results for AAPL");
         println!("=========================");
         println!("Total Return: {:.2}%",  result.metrics.total_return * 100.0);
-        println!("Sharpe Ratio: {:.2}",   result.metrics.sharpe_ratio);
-        println!("Win Rate:     {:.2}%",  result.metrics.win_rate * 100.0);
+        println!("Sharpe Ratio: {:.2?}",   result.metrics.sharpe_ratio);
+        println!("Win Rate:     {:.4?}",   result.metrics.win_rate);
         println!("Total Trades: {}",      result.metrics.total_trades);
         println!("Max Drawdown: {:.2}%",  result.metrics.max_drawdown * 100.0);
 
@@ -1063,11 +1189,11 @@ fn doc_block_line_1251() {
     }
 }
 
-// line 1344: compile-only (no_run)
+// line 1574: compile-only (no_run)
 #[cfg(all(feature = "backtesting", feature = "dataframe"))]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1344() {
+fn doc_block_line_1574() {
     use finance_query::backtesting::SmaCrossover;
     use finance_query::{Interval, Ticker, TimeRange};
 
@@ -1092,11 +1218,11 @@ fn doc_block_line_1344() {
     }
 }
 
-// line 1378: compile-only (no_run)
+// line 1608: compile-only (no_run)
 #[cfg(feature = "backtesting")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_1378() {
+fn doc_block_line_1608() {
         use finance_query::backtesting::{BacktestConfig, StrategyBuilder};
         use finance_query::backtesting::refs::*;
         use finance_query::backtesting::condition::*;
@@ -1115,8 +1241,8 @@ fn doc_block_line_1378() {
             let strategy = StrategyBuilder::new("Validated Strategy")
                 .entry(
                     rsi(14).crosses_below(30.0)
-                        .and(price().above_ref(sma(200)))  // Trend filter
-                        .and(volume().above_ref(sma(20)))   // Volume confirmation
+                        .and(price().above(sma(200)))  // Trend filter
+                        .and(volume().above(sma(20)))   // Volume confirmation
                 )
                 .exit(
                     rsi(14).crosses_above(70.0)

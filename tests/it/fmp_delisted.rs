@@ -1,5 +1,6 @@
 #![cfg(feature = "fmp")]
 
+use chrono::NaiveDate;
 use finance_query::{Capability, Provider, Providers, SymbolMatch};
 use mockito::{Matcher, Mock, Server};
 use serde_json::json;
@@ -59,19 +60,22 @@ async fn fmp_delisted_listing_status_reads_one_page_and_preserves_dates_and_reus
     let result = client.listing_status(false).await.unwrap();
     assert_eq!(result.len(), 100);
     assert_eq!(result[0].symbol, "T0");
-    assert_eq!(result[0].ipo_date.as_deref(), Some("1980-12-12"));
-    assert_eq!(result[0].delisted_date.as_deref(), Some("2004-01-02"));
+    assert_eq!(result[0].ipo_date, NaiveDate::from_ymd_opt(1980, 12, 12));
+    assert_eq!(result[0].delisted_date, NaiveDate::from_ymd_opt(2004, 1, 2));
     assert_eq!(result[98].symbol, "T0");
     assert_eq!(result[98].name.as_deref(), Some("Different lifetime"));
     assert_eq!(result[98].exchange.as_deref(), Some("NASDAQ"));
-    assert_eq!(result[98].ipo_date.as_deref(), Some("2009-02-03"));
-    assert_eq!(result[98].delisted_date.as_deref(), Some("2025-06-07"));
+    assert_eq!(result[98].ipo_date, NaiveDate::from_ymd_opt(2009, 2, 3));
+    assert_eq!(
+        result[98].delisted_date,
+        NaiveDate::from_ymd_opt(2025, 6, 7)
+    );
     assert_eq!(result[98].active, Some(false));
     assert_eq!(result[99].ipo_date, None);
     assert_eq!(result[99].delisted_date, None);
     let encoded = serde_json::to_value(&result[98]).unwrap();
-    assert_eq!(encoded["ipo_date"], "2009-02-03");
-    assert_eq!(encoded["delisted_date"], "2025-06-07");
+    assert_eq!(encoded["ipoDate"], "2009-02-03");
+    assert_eq!(encoded["delistedDate"], "2025-06-07");
     assert_eq!(client.listing_status(false).await.unwrap().len(), 100);
     first.assert_async().await;
     second.assert_async().await;
@@ -101,7 +105,7 @@ async fn fmp_delisted_failure_is_not_cached() {
             .await;
         let result = client.listing_status(false).await.unwrap();
         assert_eq!(result.len(), 1);
-        assert_eq!(result[0].ipo_date.as_deref(), Some("1980-01-01"));
+        assert_eq!(result[0].ipo_date, NaiveDate::from_ymd_opt(1980, 1, 1));
         recovered.assert_async().await;
     }
 }
@@ -127,6 +131,6 @@ fn old_symbol_json_remains_readable_without_dates() {
     assert!(row.ipo_date.is_none());
     assert!(row.delisted_date.is_none());
     let encoded = serde_json::to_value(row).unwrap();
-    assert!(encoded.get("ipo_date").is_none());
-    assert!(encoded.get("delisted_date").is_none());
+    assert!(encoded.get("ipoDate").is_none());
+    assert!(encoded.get("delistedDate").is_none());
 }

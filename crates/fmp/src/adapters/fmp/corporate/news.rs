@@ -1,9 +1,9 @@
 //! News endpoints: stock news, FMP articles, press releases, crypto news, forex news.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
+use finance_query_base::error::Result;
 
 use crate::adapters::fmp::build_client;
 
@@ -57,24 +57,27 @@ pub struct PressReleaseDTO {
 // Canonical conversion functions
 // ============================================================================
 
-/// Convert stock news DTOs into canonical News items.
+/// Convert stock news DTOs into canonical News items, dropping articles with
+/// no title or link.
 fn stock_news_to_canonical(
     articles: Vec<StockNewsDTO>,
-) -> Vec<crate::models::corporate::news::News> {
+) -> Vec<finance_query_base::models::corporate::news::News> {
     let now = chrono::Utc::now();
     articles
         .into_iter()
-        .map(|a| {
-            let time = a.published_date.unwrap_or_default();
-            init!(crate::models::corporate::news::News {
-                title: a.title.unwrap_or_default(),
-                link: a.url.unwrap_or_default(),
-                source: a.site.or(a.publisher).unwrap_or_default(),
-                img: a.image.unwrap_or_default(),
-                published_at: crate::models::corporate::news::News::parse_published_at(&time, now),
-                time,
-                provider_id: Some(crate::providers::Provider::Fmp),
-            })
+        .filter_map(|a| {
+            let present = |s: Option<String>| s.filter(|s| !s.trim().is_empty());
+            let (title, link) = (present(a.title)?, present(a.url)?);
+            Some(init!(finance_query_base::models::corporate::news::News {
+                title,
+                link,
+                source: a.site.or(a.publisher),
+                image: a.image,
+                published_at: a.published_date.as_deref().and_then(|date| {
+                    finance_query_base::models::corporate::news::News::parse_published_at(date, now)
+                }),
+                provider_id: Some(finance_query_base::providers::Provider::Fmp),
+            }))
         })
         .collect()
 }
@@ -83,7 +86,7 @@ fn stock_news_to_canonical(
 pub async fn fetch_canonical_news(
     symbol: &str,
     limit: u32,
-) -> Result<Vec<crate::models::corporate::news::News>> {
+) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
     let articles = stock_news(symbol, limit).await?;
     Ok(stock_news_to_canonical(articles))
 }
@@ -146,14 +149,14 @@ pub async fn forex_news(limit: u32) -> Result<Vec<StockNewsDTO>> {
 /// Fetch canonical crypto news.
 pub async fn fetch_crypto_news_response(
     limit: u32,
-) -> Result<Vec<crate::models::corporate::news::News>> {
+) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
     Ok(stock_news_to_canonical(crypto_news(limit).await?))
 }
 
 /// Fetch canonical forex news.
 pub async fn fetch_forex_news_response(
     limit: u32,
-) -> Result<Vec<crate::models::corporate::news::News>> {
+) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
     Ok(stock_news_to_canonical(forex_news(limit).await?))
 }
 
@@ -161,24 +164,54 @@ pub async fn fetch_forex_news_response(
 pub async fn fetch_press_releases_response(
     symbol: &str,
     limit: u32,
-) -> Result<Vec<crate::models::corporate::press_release::PressRelease>> {
-    let dtos = press_releases(symbol, limit).await?;
-    Ok(dtos
-        .into_iter()
+) -> Result<Vec<finance_query_base::models::corporate::press_release::PressRelease>> {
+    Ok(press_releases_to_canonical(
+        symbol,
+        press_releases(symbol, limit).await?,
+    ))
+}
+
+fn press_releases_to_canonical(
+    symbol: &str,
+    dtos: Vec<PressReleaseDTO>,
+) -> Vec<finance_query_base::models::corporate::press_release::PressRelease> {
+    let now = chrono::Utc::now();
+    dtos.into_iter()
         .map(|d| {
-            init!(crate::models::corporate::press_release::PressRelease {
-                symbol: d.symbol.or_else(|| Some(symbol.to_string())),
-                date: d.date,
-                title: d.title,
-                text: d.text,
-            })
+            init!(
+                finance_query_base::models::corporate::press_release::PressRelease {
+                    symbol: d.symbol.or_else(|| Some(symbol.to_string())),
+                    published_at: d.date.as_deref().and_then(|date| {
+                        finance_query_base::models::corporate::news::News::parse_published_at(
+                            date, now,
+                        )
+                    }),
+                    title: d.title,
+                    text: d.text,
+                }
+            )
         })
-        .collect())
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn articles_without_a_title_or_link_are_dropped() {
+        let articles: Vec<StockNewsDTO> = serde_json::from_value(serde_json::json!([
+            {"title": "Apple ships", "url": "https://example.com/a", "site": "Reuters"},
+            {"title": "", "url": "https://example.com/b"},
+            {"title": "No link"}
+        ]))
+        .unwrap();
+
+        let news = stock_news_to_canonical(articles);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].title, "Apple ships");
+        assert_eq!(news[0].source.as_deref(), Some("Reuters"));
+    }
 
     #[tokio::test]
     async fn test_stock_news_mock() {
@@ -219,9 +252,31 @@ mod tests {
         let news = stock_news_to_canonical(resp);
         assert_eq!(news[0].title, "Apple Reports Record Quarter");
         assert_eq!(news[0].link, "https://example.com/article");
-        assert_eq!(news[0].source, "Reuters");
-        assert_eq!(news[0].img, "https://example.com/image.jpg");
-        assert_eq!(news[0].time, "2024-01-15 12:00:00");
+        assert_eq!(news[0].source.as_deref(), Some("Reuters"));
+        assert_eq!(
+            news[0].image.as_deref(),
+            Some("https://example.com/image.jpg")
+        );
+        assert_eq!(news[0].published_at, Some(1_705_320_000));
+        assert_eq!(
+            news[0].provider_id,
+            Some(finance_query_base::providers::Provider::Fmp)
+        );
+    }
+
+    #[test]
+    fn articles_without_a_title_or_url_are_skipped() {
+        let articles: Vec<StockNewsDTO> = serde_json::from_str(
+            r#"[{"title": "No link"}, {"url": "https://example.com/x"}, {"title": "Kept", "url": "https://example.com/k"}]"#,
+        )
+        .unwrap();
+
+        let news = stock_news_to_canonical(articles);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].title, "Kept");
+        assert_eq!(news[0].source, None);
+        assert_eq!(news[0].image, None);
+        assert_eq!(news[0].published_at, None);
     }
 
     #[tokio::test]
@@ -260,5 +315,8 @@ mod tests {
         assert!(row.text.is_some());
         assert_eq!(row.publisher.as_deref(), Some("Business Wire"));
         assert_eq!(row.url.as_deref(), Some("https://example.com/pr"));
+
+        let releases = press_releases_to_canonical("AAPL", resp);
+        assert_eq!(releases[0].published_at, Some(1_705_306_500));
     }
 }

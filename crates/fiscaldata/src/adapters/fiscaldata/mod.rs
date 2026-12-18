@@ -1,6 +1,6 @@
-//! US Treasury FiscalData — keyless federal fiscal statistics.
+//! US Treasury FiscalData: keyless federal fiscal statistics.
 //!
-//! Requires the **`fiscaldata`** feature flag.
+//! Requires the `fiscaldata` feature flag.
 //!
 //! `api.fiscaldata.treasury.gov` is the primary source for federal debt,
 //! interest rates, and daily Treasury statements. FRED mirrors some of it with
@@ -19,9 +19,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::FiscalDataClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. FiscalData publishes no quota but is a small public
 /// service; stay polite.
@@ -34,7 +34,7 @@ keyless_limiter!(rate = FISCALDATA_RATE_PER_SEC);
 /// Build a client against the live API, or the scoped endpoint's origin,
 /// reusing the shared token bucket.
 fn client() -> Result<FiscalDataClient> {
-    let origin = crate::adapters::keys::scoped_key("fiscaldata")
+    let origin = finance_query_base::support::keys::scoped_key("fiscaldata")
         .and_then(|scoped| scoped.base_url)
         .unwrap_or_else(|| client::FISCALDATA_ORIGIN.to_string());
     FiscalDataClient::new(
@@ -54,9 +54,10 @@ mod tests {
     use super::client::FiscalDataClient;
     use super::economic::{CURATED, Resolved, parse_value, resolve, to_canonical};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::providers::Provider;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::models::economic::SeriesFrequency;
+    use finance_query_base::providers::Provider;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> FiscalDataClient {
@@ -71,9 +72,9 @@ mod tests {
     fn debt_payload() -> String {
         serde_json::json!({
             "data": [
-                { "record_date": "2026-07-29", "tot_pub_debt_out_amt": "39799618642771.12" },
+                { "record_date": "2026-07-31", "tot_pub_debt_out_amt": "null" },
                 { "record_date": "2026-07-30", "tot_pub_debt_out_amt": "39841114561022.68" },
-                { "record_date": "2026-07-31", "tot_pub_debt_out_amt": "null" }
+                { "record_date": "2026-07-29", "tot_pub_debt_out_amt": "39799618642771.12" }
             ],
             "meta": {
                 "count": 3,
@@ -163,7 +164,7 @@ mod tests {
             .series(&resolved.query())
             .await
             .unwrap();
-        let series = to_canonical("DEBT_TO_PENNY", &resolved, rows, &meta);
+        let series = to_canonical("DEBT_TO_PENNY", &resolved, rows, &meta).unwrap();
 
         assert_eq!(series.series_id, "DEBT_TO_PENNY");
         assert_eq!(
@@ -173,11 +174,56 @@ mod tests {
         // Curated units beat the CURRENCY data type, which can't tell dollars
         // from millions of dollars.
         assert_eq!(series.units.as_deref(), Some("US Dollars"));
-        assert_eq!(series.frequency.as_deref(), Some("Daily"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Daily));
         assert_eq!(series.observations.len(), 3);
-        assert_eq!(series.observations[0].date, "2026-07-29");
+        assert_eq!(series.observations[0].date.to_string(), "2026-07-29");
         assert_eq!(series.observations[0].value, Some(39799618642771.12));
         assert_eq!(series.observations[2].value, None);
+    }
+
+    #[tokio::test]
+    async fn truncated_series_keeps_the_newest_pages() {
+        let mut server = mockito::Server::new_async().await;
+        let page = |dates: [&str; 2]| {
+            serde_json::json!({
+                "data": dates.map(|d| serde_json::json!({
+                    "record_date": d, "tot_pub_debt_out_amt": "1"
+                })),
+                "meta": { "total-pages": 9 }
+            })
+            .to_string()
+        };
+        let mut mocks = Vec::new();
+        for (number, dates) in [
+            ("1", ["2026-07-10", "2026-07-09"]),
+            ("2", ["2026-07-08", "2026-07-07"]),
+            ("3", ["2026-07-06", "2026-07-05"]),
+            ("4", ["2026-07-04", "2026-07-03"]),
+            ("5", ["2026-07-02", "2026-07-01"]),
+        ] {
+            mocks.push(
+                server
+                    .mock("GET", "/v2/accounting/od/debt_to_penny")
+                    .match_query(mockito::Matcher::AllOf(vec![
+                        mockito::Matcher::UrlEncoded("sort".into(), "-record_date".into()),
+                        mockito::Matcher::UrlEncoded("page[number]".into(), number.into()),
+                    ]))
+                    .with_status(200)
+                    .with_header("content-type", "application/json")
+                    .with_body(page(dates))
+                    .create_async()
+                    .await,
+            );
+        }
+
+        let (rows, _) = test_client(&server.url())
+            .series(&resolve("DEBT_TO_PENNY").unwrap().query())
+            .await
+            .unwrap();
+        let dates: Vec<&str> = rows.iter().map(|r| r["record_date"].as_str()).collect();
+        assert_eq!(dates.len(), 10);
+        assert_eq!(dates.first(), Some(&"2026-07-01"));
+        assert_eq!(dates.last(), Some(&"2026-07-10"));
     }
 
     #[tokio::test]
@@ -210,7 +256,7 @@ mod tests {
             .series(&resolved.query())
             .await
             .unwrap();
-        let series = to_canonical("AVG_INTEREST_RATE", &resolved, rows, &meta);
+        let series = to_canonical("AVG_INTEREST_RATE", &resolved, rows, &meta).unwrap();
         assert_eq!(series.units.as_deref(), Some("Percent"));
         assert_eq!(series.observations[0].value, Some(3.383));
     }
@@ -233,7 +279,7 @@ mod tests {
             .series(&resolved.query())
             .await
             .unwrap();
-        let series = to_canonical(id, &resolved, rows, &meta);
+        let series = to_canonical(id, &resolved, rows, &meta).unwrap();
         assert_eq!(series.units.as_deref(), Some("US Dollars"));
         // No curated entry means no frequency claim rather than a guessed one.
         assert_eq!(series.frequency, None);
@@ -263,7 +309,9 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Provider { provider, context } => {
+            FinanceError::Provider {
+                provider, context, ..
+            } => {
                 assert_eq!(provider, Provider::FiscalData);
                 assert!(context.contains("does not exist"), "got {context}");
             }

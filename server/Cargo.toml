@@ -21,7 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 # Finance library (our own)
-finance-query = { workspace = true, features = ["indicators", "fred", "crypto", "risk", "sentiment", "gdelt", "cftc", "alphavantage", "fmp", "worldbank", "fiscaldata", "frankfurter", "binance", "kraken", "secftd", "housetrades", "nasdaq", "wikipedia", "polygon", "bls", "finra", "defi", "backtesting"] }
+finance-query = { workspace = true, features = ["indicators", "fred", "coingecko", "risk", "sentiment", "gdelt", "cftc", "alphavantage", "fmp", "worldbank", "fiscaldata", "frankfurter", "binance", "kraken", "secftd", "housetrades", "nasdaq", "wikipedia", "massive", "bls", "finra", "defillama", "backtesting"] }
 
 # GraphQL
 async-graphql = { version = "7", features = ["graphiql"] }
@@ -30,6 +30,7 @@ async-graphql-axum = "7"
 # Web framework
 axum = { version = "0.8.9", features = ["ws", "macros"] }
 tokio = { workspace = true, features = ["full"] }
+sha2 = "0.11"
 tower-http = { version = "0.6.11", features = ["fs", "trace", "cors", "timeout", "limit"] }
 
 # Reads the transport error behind `FinanceError::Http`
@@ -43,8 +44,9 @@ serde_json.workspace = true
 redis = { version = "1.2.2", features = ["tokio-comp", "connection-manager"], optional = true }
 
 # WebSocket
-tokio-stream = { version = "0.1", features = ["sync"] }
+tokio-stream = { version = "0.1", features = ["sync", "time"] }
 futures-util = "0.3"
+futures-channel = { version = "0.3", features = ["sink"] }
 
 # Logging and tracing
 tracing.workspace = true
@@ -66,11 +68,10 @@ lazy_static = "1.5"
 
 [dev-dependencies]
 # Testing
-tokio-test.workspace = true
 tower = "0.5"
 mockito.workspace = true
-serial_test.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
+tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["connect"] }
 # Route/spec reconciliation (`cargo soothfast spec check`). Dev-only — never
 # compiled into the published binary (this crate isn't published anyway).
 soothfast = { version = "0.15.1", features = ["runner", "tokio"] }

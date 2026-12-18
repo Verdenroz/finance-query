@@ -1,7 +1,7 @@
 //! SEC filing query handle.
 //!
 //! Created via `Providers::filings`. Always
-//! available — backed by EDGAR (keyless) with optional Polygon fallback.
+//! available, backed by EDGAR (keyless) with optional Massive fallback.
 
 use crate::error::Result;
 
@@ -26,7 +26,7 @@ impl Filings {
     }
 
     /// Fetch the sectioned text of one filing by accession number via the
-    /// FILINGS route (currently Polygon only). Not cached.
+    /// FILINGS route. Not cached.
     pub async fn sections(
         &self,
         accession_number: &str,
@@ -60,7 +60,7 @@ impl Filings {
     pub async fn search(
         &self,
         query: &str,
-        filters: crate::models::filings::FilingSearchFilters,
+        filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
         let symbol: String = self.symbol().to_string();
         self.dispatch_search(Some(symbol), query, filters).await
@@ -70,12 +70,12 @@ impl Filings {
     /// EDGAR only). Not cached.
     ///
     /// Searches filing *text*, so it answers "which filings mention this"
-    /// rather than "what has this company filed" — the query shape
+    /// rather than "what has this company filed", the query shape
     /// [`get`](Self::get) cannot express.
     pub async fn search_all(
         &self,
         query: &str,
-        filters: crate::models::filings::FilingSearchFilters,
+        filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
         self.dispatch_search(None, query, filters).await
     }
@@ -84,10 +84,10 @@ impl Filings {
         &self,
         symbol: Option<String>,
         query: &str,
-        filters: crate::models::filings::FilingSearchFilters,
+        filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
         let query = query.to_string();
-        let filters = std::sync::Arc::new(filters);
+        let filters = std::sync::Arc::new(filters.clone());
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
                 let symbol = symbol.clone();
@@ -109,7 +109,7 @@ impl Filings {
     /// fallbacks with no accession number or form type).
     ///
     /// `limit` caps how many *filings* are read on EDGAR, not how many
-    /// transactions come back — one Form 4 can report several lines. Each
+    /// transactions come back. One Form 4 can report several lines. Each
     /// EDGAR filing costs two extra requests, so keep it modest. Not cached.
     pub async fn insider_trades(
         &self,
@@ -134,7 +134,7 @@ impl Filings {
     /// FILINGS route (currently EDGAR only).
     ///
     /// The handle's symbol identifies the *filer*, so this is only meaningful
-    /// for listed institutional managers (e.g. `BRK-B`) — an issuer that files
+    /// for listed institutional managers (e.g. `BRK-B`). An issuer that files
     /// no 13F errors rather than returning an empty list. Not cached.
     pub async fn institutional_holdings(
         &self,
@@ -157,7 +157,7 @@ impl Filings {
     }
 
     /// Fetch risk factors extracted from this symbol's SEC filings via the
-    /// FILINGS route (currently Polygon only). Not cached.
+    /// FILINGS route. Not cached.
     pub async fn risk_factors(&self) -> Result<Vec<crate::models::filings::RiskFactor>> {
         let symbol: String = self.symbol().to_string();
         self.providers

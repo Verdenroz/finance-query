@@ -1,14 +1,14 @@
 # finance-query-mcp
 
-MCP server for [finance-query](https://crates.io/crates/finance-query) — real-time stock quotes, charts, technical indicators, financials, options, SEC filings, and more as MCP tools.
+MCP server for [finance-query](https://crates.io/crates/finance-query). It exposes real-time stock quotes, charts, technical indicators, financials, options, SEC filings, and more as MCP tools.
 
 Works with any MCP-compatible agent: Claude Code, Claude Desktop, Cursor, Windsurf, Zed, Continue, VS Code Copilot, and others.
 
-## Hosted (Recommended)
+## Hosted (recommended)
 
-A hosted instance runs at `https://finance-query.com/mcp`. No installation required — just add it to your client config.
+A hosted instance runs at `https://finance-query.com/mcp`. No installation is required; add it to your client config.
 
-> **Note:** The hosted instance runs with `EDGAR_EMAIL` and `FRED_API_KEY` pre-configured, so all tools are available.
+> The hosted instance runs with `EDGAR_EMAIL` and `FRED_API_KEY` pre-configured, so all tools are available.
 
 ### Claude Code
 
@@ -121,7 +121,7 @@ Add to `~/.config/zed/settings.json`:
 
 ---
 
-## Self-Hosting
+## Self-hosting
 
 If you'd prefer to run your own instance, the server supports both HTTP and stdio transports.
 
@@ -138,10 +138,10 @@ docker run -p 3000:3000 \
 
 Point your client at `http://localhost:3000/mcp`.
 
-### From Source
+### From source
 
 ```bash
-# stdio (default — for local clients that launch the process)
+# stdio (default, for local clients that launch the process)
 cargo run -p finance-query-mcp --quiet
 
 # HTTP
@@ -165,7 +165,7 @@ For stdio, point your client at the binary:
 }
 ```
 
-### Environment Variables
+### Environment variables
 
 | Variable | Required | Description |
 |----------|----------|-------------|
@@ -174,36 +174,49 @@ For stdio, point your client at the binary:
 
 ---
 
-## Available Tools
+## Available tools
+
+Tools that take a symbol also accept a comma-separated list where noted, and then return a paginated batch with per-symbol errors.
 
 ### Quotes
 | Tool | Description |
 |------|-------------|
-| `get_quote` | Current quote + full company data for a symbol |
-| `get_quotes` | Batch quotes for multiple symbols |
+| `get_quote` | Current quote and company data for one or more symbols |
 | `get_recommendations` | Similar stocks and analyst ratings |
 | `get_splits` | Historical stock split history |
+| `get_symbol_details` | Reference detail for one symbol |
+| `get_company_profile` | Name, description, asset type, exchange, sector, industry and market cap |
+| `get_etf_profile` | ETF profile and holdings |
 
-### Charts & Sparklines
+### Charts and sparklines
 | Tool | Description |
 |------|-------------|
-| `get_chart` | Historical OHLCV candlestick data |
-| `get_charts` | Batch OHLCV data for multiple symbols |
-| `get_spark` | Lightweight close-price sparklines (faster than `get_charts`) |
+| `get_chart` | Historical OHLCV candlestick data for one or more symbols |
+| `get_spark` | Lightweight close-price sparklines (faster than `get_chart`) |
 
 ### Fundamentals
 | Tool | Description |
 |------|-------------|
-| `get_financials` | Income statement, balance sheet, or cash flow |
-| `get_batch_financials` | Financials for multiple symbols |
+| `get_financials` | Income statement, balance sheet, or cash flow for one or more symbols |
 | `get_holders` | Major, institutional, fund, or insider holders |
 | `get_analysis` | Analyst recommendations, upgrades/downgrades, earnings estimates |
+| `get_key_metrics_ttm` | Trailing-twelve-month key metrics |
+| `get_ratios_ttm` | Trailing-twelve-month financial ratios |
+| `get_executive_compensation` | Disclosed executive compensation by year |
+| `get_earnings_surprises` | Actual vs. estimated EPS history |
 
-### Technical Indicators (42 indicators)
+### Analyst ratings
 | Tool | Description |
 |------|-------------|
-| `get_indicators` | All 42 indicators for a symbol (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) |
-| `get_batch_indicators` | Indicators for multiple symbols |
+| `get_rating_consensus` | Consensus rating rollup (strong buy to strong sell counts) |
+| `get_price_target_consensus` | Consensus price target (high, low, mean, median) |
+| `get_price_target_summary` | Price-target counts and averages per window |
+| `get_grading_actions` | Analyst upgrades and downgrades |
+
+### Technical indicators (56 values)
+| Tool | Description |
+|------|-------------|
+| `get_indicators` | All 56 indicator values (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more symbols |
 
 ### Options
 | Tool | Description |
@@ -213,54 +226,81 @@ For stdio, point your client at the binary:
 ### Dividends
 | Tool | Description |
 |------|-------------|
-| `get_dividends` | Dividend history + analytics (CAGR, avg payment) |
-| `get_batch_dividends` | Dividends for multiple symbols |
+| `get_dividends` | Dividend history and analytics (CAGR, average payment) for one or more symbols |
 
-### Market Data
+### Market data
 | Tool | Description |
 |------|-------------|
 | `get_market_summary` | Major indices and currencies by region |
 | `get_market_hours` | Market open/closed status by region |
 | `get_trending` | Trending tickers by region |
 | `get_indices` | World market indices (S&P 500, DAX, Nikkei, etc.) |
-| `get_fear_and_greed` | CNN Fear & Greed Index (0–100) |
+| `get_index_constituents` | Current constituent list of an index (S&P 500 only) |
+| `get_index_constituent_changes` | Additions and removals from an index |
+| `get_fear_and_greed` | CNN Fear & Greed Index (0 to 100) |
 | `get_sector` | Sector data for any of the 11 GICS sectors |
 | `get_industry` | Industry data by slug |
+| `get_sector_pe` | Price/earnings ratios by sector |
+| `get_sector_performance` | Aggregate performance for every sector |
+| `get_sector_performance_history` | Sector performance per session |
+| `get_short_volume` | Daily FINRA short-sale volume for a symbol |
 
-### Search & Discovery
+### Calendars
+| Tool | Description |
+|------|-------------|
+| `get_calendar` | Time-sorted upcoming events for a symbol: earnings, dividends, options expirations |
+| `get_market_calendar` | Market-wide events over a date range: earnings, IPOs, dividends, splits, economic releases, holidays |
+
+### Search and discovery
 | Tool | Description |
 |------|-------------|
 | `search` | Search stocks, ETFs, and companies by name or ticker |
 | `lookup` | Type-filtered ticker discovery (equity, ETF, fund, index, etc.) |
 | `screener` | Predefined screeners (most-actives, day-gainers, undervalued-growth, etc.) |
+| `custom_screener` | Custom stock or fund screener with a boolean filter tree, sorting and extra columns |
+| `screener_fields` | Fields, units, operators and allowed values `custom_screener` accepts |
 | `get_news` | News for a symbol or general market news |
+| `get_press_releases` | A company's own press releases |
 | `get_feeds` | RSS/Atom feeds from Bloomberg, WSJ, FT, SEC, MarketWatch, and more |
 | `get_transcripts` | Earnings call transcripts |
+| `get_earnings_transcript` | One earnings call transcript, latest when quarter and year are omitted |
 
-### Risk Analytics
+### Risk analytics
 | Tool | Description |
 |------|-------------|
 | `get_risk` | VaR (95/99%), Sharpe/Sortino/Calmar ratios, beta, max drawdown |
 
-### Crypto (CoinGecko, no API key)
+### Crypto, forex, futures and commodities
 | Tool | Description |
 |------|-------------|
-| `get_crypto_coins` | Top N coins by market cap |
+| `get_crypto` | Top coins by market cap from CoinGecko (no API key) |
+| `get_crypto_news` | Market-wide crypto news (FMP only, requires `FMP_API_KEY`) |
+| `get_forex` | Current exchange rate for a currency pair |
+| `get_forex_news` | Market-wide forex news (FMP only, requires `FMP_API_KEY`) |
+| `get_futures` | Current quote for a futures contract |
+| `get_commodity` | Current quote for a commodity such as gold or crude oil |
+| `get_protocol_tvl` | A DeFi protocol's total value locked and per-chain split |
+| `get_protocol_tvl_history` | A DeFi protocol's TVL history |
 
-### FRED / US Treasury
+### FRED and US Treasury
 | Tool | Description |
 |------|-------------|
 | `get_fred_series` | Any FRED time series (FEDFUNDS, CPI, GDP, UNRATE, etc.) |
-| `get_treasury_yields` | US Treasury yield curve (1m–30y) for a given year |
+| `get_treasury_yields` | US Treasury yield curve (1m to 30y) for a given year |
+| `get_treasury_auctions` | US Treasury auction results |
 
-### SEC EDGAR
+### SEC EDGAR and filings
 | Tool | Description |
 |------|-------------|
 | `get_edgar_facts` | XBRL structured financial data for any public company |
 | `get_edgar_submissions` | SEC filing history and company metadata |
 | `get_edgar_search` | Full-text search across SEC filings |
+| `get_filing_sections` | Sectioned text of one 10-K or 8-K by accession number |
+| `get_risk_factors` | Risk factors extracted from a symbol's SEC filings |
+| `get_congressional_trades` | Congressional trading disclosures for a symbol |
+| `get_fails_to_deliver` | Fails-to-deliver records for a symbol |
 
 ### Backtesting (requires `backtesting` build feature)
 | Tool | Description |
 |------|-------------|
-| `run_backtest` | Run a prebuilt strategy (SMA crossover, RSI reversal, MACD signal, Bollinger mean-reversion, SuperTrend follow, Donchian breakout) against a symbol's history — returns summary metrics, a paginated equity curve, and a paginated trade list. |
+| `run_backtest` | Run a prebuilt strategy (SMA crossover, RSI reversal, MACD signal, Bollinger mean-reversion, SuperTrend follow, Donchian breakout) or a custom JSON `spec` (see [Strategies from JSON](../docs/library/backtesting.md#strategies-from-json)) against a symbol's history. Returns summary metrics, a paginated equity curve, and a paginated trade list. |

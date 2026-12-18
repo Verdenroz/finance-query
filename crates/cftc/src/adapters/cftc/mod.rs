@@ -1,12 +1,10 @@
-//! CFTC Commitments of Traders — keyless weekly futures positioning.
+//! CFTC Commitments of Traders: keyless weekly futures positioning.
 //!
-//! Requires the **`cftc`** feature flag.
+//! Requires the `cftc` feature flag.
 //!
-//! Nothing in the library exposed positioning data (long/short/spread by
-//! trader category) before this adapter; `Capability::FUTURES` previously
-//! meant Polygon-only price quotes. The CFTC publishes its weekly
-//! Commitments of Traders reports itself, keylessly, through
-//! `publicreporting.cftc.gov`'s Socrata API — this adapter serves the
+//! Serves positioning data (long, short and spread by trader category). The
+//! CFTC publishes its weekly Commitments of Traders reports without a key
+//! through `publicreporting.cftc.gov`'s Socrata API. This adapter serves the
 //! disaggregated futures-only combined report, the one most commonly meant
 //! by "COT data" for physical commodities.
 //!
@@ -16,9 +14,9 @@
 //! metals) via a curated table of benchmark contracts, or any raw
 //! `cftc_contract_market_code` passed straight through. Financial futures (equity indices, rates,
 //! currencies) are reported separately by the CFTC in the Traders in
-//! Financial Futures report, which this adapter does not serve — the CFTC
-//! itself has no price-quote data at all, so [`Provider::Cftc`](crate::Provider::Cftc)
-//! only ever answers [`FuturesContract::commitments_of_traders`](crate::FuturesContract::commitments_of_traders),
+//! Financial Futures report, which this adapter does not serve. The CFTC
+//! itself has no price-quote data at all, so [`Provider::Cftc`](finance_query_base::Provider::Cftc)
+//! only ever answers [`FuturesContract::commitments_of_traders`](finance_query_base::FuturesContract::commitments_of_traders),
 //! reporting `NotSupported` for a plain quote.
 
 pub(crate) mod client;
@@ -27,9 +25,9 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::CftcClient;
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. Socrata's anonymous tier throttles by rolling-hour
 /// count rather than per-second; this only keeps a burst from looking
@@ -51,8 +49,9 @@ pub use futures::fetch_commitments_of_traders_response;
 mod tests {
     use super::futures::{resolve_contract_code, to_canonical};
     use super::*;
-    use crate::error::FinanceError;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::NaiveDate;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str) -> CftcClient {
@@ -62,6 +61,15 @@ mod tests {
             base_url,
         )
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_failed_request_names_cftc() {
+        let error = test_client("http://127.0.0.1:1")
+            .commitments_of_traders("088691", None)
+            .await
+            .unwrap_err();
+        assert_eq!(error.provider(), Some(finance_query_base::Provider::Cftc));
     }
 
     /// Verbatim shape (trimmed to the mapped columns) from
@@ -128,25 +136,80 @@ mod tests {
             .await;
 
         let rows = test_client(&server.url())
-            .commitments_of_traders(&resolve_contract_code("GC=F"))
+            .commitments_of_traders(&resolve_contract_code("GC=F"), None)
             .await
             .unwrap();
-        let series = to_canonical("GC=F", rows).unwrap();
+        let series = to_canonical("GC=F", rows, None).unwrap();
 
         assert_eq!(series.symbol, "GC=F");
         assert_eq!(
-            series.market_and_exchange_name,
-            "GOLD - COMMODITY EXCHANGE INC."
+            series.market_and_exchange_name.as_deref(),
+            Some("GOLD - COMMODITY EXCHANGE INC.")
         );
-        assert_eq!(series.cftc_contract_market_code, "088691");
+        assert_eq!(series.cftc_contract_market_code.as_deref(), Some("088691"));
         assert_eq!(series.observations.len(), 2);
         // Reversed into chronological order despite the API's newest-first payload.
-        assert_eq!(series.observations[0].report_date, "2026-07-21");
-        assert_eq!(series.observations[1].report_date, "2026-07-28");
+        assert_eq!(series.observations[0].report_date.to_string(), "2026-07-21");
+        assert_eq!(series.observations[1].report_date.to_string(), "2026-07-28");
         assert_eq!(series.observations[1].open_interest, Some(384603.0));
         assert_eq!(series.observations[1].managed_money_long, Some(135093.0));
         assert_eq!(series.observations[1].managed_money_short, Some(15298.0));
         assert_eq!(series.observations[1].swap_dealer_short, Some(215421.0));
+    }
+
+    #[tokio::test]
+    async fn a_range_reaches_the_wire_and_returns_every_report_in_it() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded(
+                    "$where".into(),
+                    "cftc_contract_market_code='088691' AND report_date_as_yyyy_mm_dd \
+                     between '2020-01-01T00:00:00' and '2020-01-31T00:00:00'"
+                        .into(),
+                ),
+                mockito::Matcher::UrlEncoded("$limit".into(), "10000".into()),
+            ]))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../../../tests/fixtures/cftc/gold_2020_01.json"
+            ))
+            .create_async()
+            .await;
+
+        let range = (
+            NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 31).unwrap(),
+        );
+        let rows = test_client(&server.url())
+            .commitments_of_traders("088691", Some(range))
+            .await
+            .unwrap();
+        let series = to_canonical("088691", rows, None).unwrap();
+        let dates: Vec<String> = series
+            .observations
+            .iter()
+            .map(|o| o.report_date.to_string())
+            .collect();
+        assert_eq!(
+            dates,
+            ["2020-01-07", "2020-01-14", "2020-01-21", "2020-01-28"]
+        );
+        assert_eq!(series.observations[3].open_interest, Some(715539.0));
+    }
+
+    #[tokio::test]
+    async fn a_range_ending_before_it_starts_is_rejected() {
+        let range = (
+            NaiveDate::from_ymd_opt(2020, 2, 1).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
+        );
+        assert!(matches!(
+            fetch_commitments_of_traders_response("GC=F", Some(range)).await,
+            Err(FinanceError::InvalidParameter { .. })
+        ));
     }
 
     #[tokio::test]
@@ -162,10 +225,10 @@ mod tests {
             .await;
 
         let rows = test_client(&server.url())
-            .commitments_of_traders("999999")
+            .commitments_of_traders("999999", None)
             .await
             .unwrap();
-        let err = to_canonical("999999", rows).unwrap_err();
+        let err = to_canonical("999999", rows, None).unwrap_err();
         assert!(
             matches!(err, FinanceError::SymbolNotFound { .. }),
             "{err:?}"
@@ -190,14 +253,14 @@ mod tests {
             .await;
 
         let err = test_client(&server.url())
-            .commitments_of_traders("088691")
+            .commitments_of_traders("088691", None)
             .await
             .unwrap_err();
         match err {
-            FinanceError::Api(msg) => {
+            FinanceError::Provider { context: msg, .. } => {
                 assert!(msg.contains("no-such-column"), "got {msg}");
             }
-            other => panic!("expected Api, got {other:?}"),
+            other => panic!("expected Provider, got {other:?}"),
         }
     }
 
@@ -212,7 +275,7 @@ mod tests {
             .await;
 
         let err = test_client(&server.url())
-            .commitments_of_traders("088691")
+            .commitments_of_traders("088691", None)
             .await
             .unwrap_err();
         assert!(

@@ -12,26 +12,26 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 use std::time::Duration;
 
 use futures::stream::Stream;
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 
-use super::client::StreamResult;
 use super::source::{ReconnectConfig, StreamCommand, StreamSource, run_stream_loop};
 use super::subscription::Subscription;
-use crate::error::{FinanceError, StreamErrorKind};
+use crate::error::{FinanceError, Result, StreamErrorKind};
 
 /// Command-channel depth: control messages are rare compared to data.
 const COMMAND_CAPACITY: usize = 32;
 
 /// Delay between reconnection attempts, shared by every socket-backed handle.
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[doc(hidden)]
 pub const RECONNECT_BACKOFF: Duration = Duration::from_secs(3);
 
-/// A `Stream<Item = T>` fed by a [`StreamSource`] with automatic reconnection.
+/// A `Stream<Item = Result<T>>` fed by a [`StreamSource`] with automatic
+/// reconnection.
 #[doc(hidden)]
 pub struct SourceStream<T>
 where
@@ -53,11 +53,11 @@ where
         symbols: Vec<String>,
         reconnect: ReconnectConfig,
         capacity: usize,
-    ) -> StreamResult<Self> {
+    ) -> Result<Self> {
         let (first_tx, first_rx) = oneshot::channel();
         let (last_error_tx, last_error) = watch::channel(None);
-        let stream = Self::spawn(capacity, move |broadcast_tx, command_rx| async move {
-            let _ = run_stream_loop(
+        let stream = Self::spawn(capacity, move |broadcast_tx, command_rx| {
+            run_stream_loop(
                 source,
                 symbols,
                 broadcast_tx,
@@ -66,16 +66,15 @@ where
                 first_tx,
                 last_error_tx,
             )
-            .await;
         });
         let timeout = reconnect.start_timeout();
         match tokio::time::timeout(timeout, first_rx).await {
             Ok(Ok(Ok(()))) => Ok(stream),
             Ok(Ok(Err(e))) => Err(e),
-            Ok(Err(_)) => Err(FinanceError::Stream {
-                kind: StreamErrorKind::Connect,
-                context: "stream ended before connecting".to_string(),
-            }),
+            Ok(Err(_)) => Err(FinanceError::stream(
+                StreamErrorKind::Connect,
+                "stream ended before connecting",
+            )),
             Err(_) => {
                 stream.close().await;
                 let cause = last_error
@@ -83,10 +82,10 @@ where
                     .as_ref()
                     .map(|e| format!(": {e}"))
                     .unwrap_or_default();
-                Err(FinanceError::Stream {
-                    kind: StreamErrorKind::Connect,
-                    context: format!("no connection within {timeout:?}{cause}"),
-                })
+                Err(FinanceError::stream(
+                    StreamErrorKind::Connect,
+                    format!("no connection within {timeout:?}{cause}"),
+                ))
             }
         }
     }
@@ -94,11 +93,12 @@ where
     /// Spawn an arbitrary background loop behind the same handle API.
     ///
     /// For producers with no socket to reconnect (a poll loop, say) that still
-    /// want subscribe/unsubscribe/close and shared receivers.
+    /// want subscribe/unsubscribe/close and shared receivers. An `Err` the loop
+    /// returns is yielded once by every receiver before the stream ends.
     pub fn spawn<F, Fut>(capacity: usize, run: F) -> Self
     where
         F: FnOnce(broadcast::Sender<T>, mpsc::Receiver<StreamCommand>) -> Fut,
-        Fut: Future<Output = ()> + Send + 'static,
+        Fut: Future<Output = Result<()>> + Send + 'static,
     {
         SourceStream {
             inner: Subscription::start(capacity, COMMAND_CAPACITY, run),
@@ -142,7 +142,7 @@ impl<T> Stream for SourceStream<T>
 where
     T: Clone + Send + 'static,
 {
-    type Item = T;
+    type Item = Result<T>;
 
     fn poll_next(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         Pin::new(&mut self.inner).poll_next(cx)
@@ -152,9 +152,9 @@ where
 /// Emit a public stream handle over [`SourceStream`].
 ///
 /// The handles differ only in item type and in the noun their add/remove
-/// methods use, so everything else — the newtype, `resubscribe`, `close` and
-/// the `Stream` impl — is generated here instead of copied per file.
-#[cfg(any(feature = "polygon", feature = "fred"))]
+/// methods use, so everything else (the newtype, `resubscribe`, `close` and
+/// the `Stream` impl) is generated here instead of copied per file.
+#[cfg(any(feature = "massive", feature = "fred"))]
 #[macro_export]
 #[doc(hidden)]
 macro_rules! stream_handle {
@@ -203,7 +203,7 @@ macro_rules! stream_handle {
         }
 
         impl ::futures::stream::Stream for $name {
-            type Item = $item;
+            type Item = $crate::error::Result<$item>;
 
             fn poll_next(
                 mut self: ::std::pin::Pin<&mut Self>,
@@ -221,7 +221,7 @@ macro_rules! stream_handle {
 /// Emit the symbol-accumulating setter, `retry`, `max_reconnect_attempts` and
 /// `Default` for a builder whose fields are `$field: Vec<String>`,
 /// `retry_delay: Duration` and `max_reconnect_attempts: Option<u32>`.
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[macro_export]
 #[doc(hidden)]
 macro_rules! stream_builder {
@@ -239,7 +239,7 @@ macro_rules! stream_builder {
 
             /// Set the base delay before the first reconnection attempt
             /// (default: 3s). Later attempts grow exponentially from this,
-            /// capped and jittered — see [`Self::max_reconnect_attempts`] to
+            /// capped and jittered. See [`Self::max_reconnect_attempts`] to
             /// also cap how many attempts are made.
             pub fn retry(mut self, delay: ::std::time::Duration) -> Self {
                 self.retry_delay = delay;
@@ -263,7 +263,7 @@ macro_rules! stream_builder {
     };
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 pub use crate::stream_builder;
-#[cfg(any(feature = "polygon", feature = "fred"))]
+#[cfg(any(feature = "massive", feature = "fred"))]
 pub use crate::stream_handle;

@@ -1,7 +1,7 @@
 //! OpenFIGI v3 mapping HTTP client.
 //!
 //! Keyless by default. `OPENFIGI_API_KEY` is optional and only raises the
-//! quota — the endpoint and the response shape are identical either way.
+//! quota: the endpoint and the response shape are identical either way.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -10,9 +10,9 @@ use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{MappingJob, MappingResult};
-use crate::adapters::common::keyless_http_client;
-use crate::error::{FinanceError, Result};
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::common::keyless_http_client;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const OPENFIGI_BASE: &str = "https://api.openfigi.com/v3";
 
@@ -74,38 +74,35 @@ impl OpenFigiClient {
         if !status.is_success() {
             return Err(match status {
                 // OpenFIGI rejects an oversized batch with 413.
-                StatusCode::PAYLOAD_TOO_LARGE => FinanceError::InvalidParameter {
-                    param: "identifiers".to_string(),
-                    reason: format!(
+                StatusCode::PAYLOAD_TOO_LARGE => FinanceError::invalid_parameter(
+                    "identifiers",
+                    format!(
                         "OpenFIGI accepts at most {} identifiers per request for this tier",
                         self.max_jobs_per_request()
                     ),
-                },
-                StatusCode::TOO_MANY_REQUESTS => FinanceError::RateLimited { retry_after: None },
-                s => FinanceError::ExternalApi {
-                    provider: None,
-                    service: Some("OpenFIGI".to_string()),
-                    status: s.as_u16(),
-                },
+                ),
+                StatusCode::TOO_MANY_REQUESTS => FinanceError::rate_limited(None),
+                s => FinanceError::external_api(s.as_u16()).with_service("OpenFIGI"),
             });
         }
 
-        let results: Vec<MappingResult> =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: "openfigi.mapping".to_string(),
-                context: format!("unrecognised OpenFIGI payload: {e}"),
-            })?;
+        let results: Vec<MappingResult> = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "openfigi.mapping",
+                format!("unrecognised OpenFIGI payload: {e}"),
+            )
+        })?;
 
         if results.len() != jobs.len() {
-            return Err(FinanceError::ResponseStructure {
-                field: "openfigi.mapping".to_string(),
-                context: format!(
+            return Err(FinanceError::response_structure(
+                "openfigi.mapping",
+                format!(
                     "OpenFIGI returned {} results for {} jobs; results are positional and \
                      cannot be paired back",
                     results.len(),
                     jobs.len()
                 ),
-            });
+            ));
         }
         Ok(results)
     }

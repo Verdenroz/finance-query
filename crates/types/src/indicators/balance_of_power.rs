@@ -35,9 +35,7 @@ pub fn balance_of_power(
 ) -> Result<Vec<Option<f64>>> {
     let len = opens.len();
     if highs.len() != len || lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
 
     let mut bop_raw = Vec::with_capacity(len);
@@ -52,7 +50,7 @@ pub fn balance_of_power(
     }
 
     if let Some(p) = period {
-        let smoothed = sma(&bop_raw, p);
+        let smoothed = sma(&bop_raw, p)?;
         Ok(smoothed)
     } else {
         Ok(bop_raw.into_iter().map(Some).collect())

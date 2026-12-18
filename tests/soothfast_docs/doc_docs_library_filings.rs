@@ -21,7 +21,7 @@ fn doc_block_line_12() {
         for f in result.filings.iter().take(5) {
             println!(
                 "{} {}: {}",
-                f.filing_date.as_deref().unwrap_or("?"),
+                f.filing_date.map_or_else(|| "?".to_string(), |d| d.to_string()),
                 f.filing_type.as_deref().unwrap_or("?"),
                 f.filing_url.as_deref().unwrap_or("-")
             );
@@ -50,19 +50,19 @@ fn doc_block_line_70() {
                 "{} {}: {} {} on {}",
                 trade.office.as_deref().unwrap_or("?"),
                 trade.last_name.as_deref().unwrap_or("?"),
-                trade.trade_type.as_deref().unwrap_or("?"),
+                trade.trade_type.map_or("?", |t| t.as_str()),
                 trade.amount.as_deref().unwrap_or("?"),
-                trade.transaction_date.as_deref().unwrap_or("?")
+                trade.transaction_date.map_or_else(|| "?".to_string(), |d| d.to_string())
             );
         }
         Ok(())
     }
 }
 
-// line 121: compile-only (no_run)
+// line 122: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_121() {
+fn doc_block_line_122() {
     use finance_query::{FilingSectionForm, Providers};
 
     #[tokio::main]
@@ -89,10 +89,10 @@ fn doc_block_line_121() {
     }
 }
 
-// line 165: compile-only (no_run)
+// line 166: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_165() {
+fn doc_block_line_166() {
     use finance_query::Providers;
 
     #[tokio::main]
@@ -107,11 +107,11 @@ fn doc_block_line_165() {
     }
 }
 
-// line 200: compile-only (no_run)
+// line 201: compile-only (no_run)
 #[cfg(feature = "secftd")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_200() {
+fn doc_block_line_201() {
     use finance_query::{Providers, edgar};
 
     #[tokio::main]
@@ -124,9 +124,9 @@ fn doc_block_line_200() {
         for row in filings.fails_to_deliver().await? {
             println!(
                 "{}: {:?} shares of {:?}",
-                row.date.as_deref().unwrap_or("?"),
+                row.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
                 row.quantity,
-                row.name
+                row.description
             );
         }
         Ok(())

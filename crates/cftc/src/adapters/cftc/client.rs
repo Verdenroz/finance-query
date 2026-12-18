@@ -7,25 +7,31 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use finance_query_base::NaiveDate;
 use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{CftcError, CotRow};
-use crate::adapters::common::keyless_http_client;
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyless_http_client;
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 /// The disaggregated futures-only combined report (Socrata dataset
-/// `72hh-3qpy`) — what "Commitments of Traders" means for the physical
+/// `72hh-3qpy`). This is what "Commitments of Traders" means for the physical
 /// commodities it covers (agriculture, energy, metals). Financial futures
 /// (equity indices, rates, currencies) are reported separately by the CFTC
 /// in the Traders in Financial Futures report, which this adapter does not
 /// serve.
 pub(super) const CFTC_BASE: &str = "https://publicreporting.cftc.gov/resource/72hh-3qpy.json";
 
-/// Weekly reports; 104 rows covers roughly two years of history per call.
-const ROW_LIMIT: u32 = 104;
+/// Weekly reports; 104 rows covers roughly two years of history when the
+/// caller names no range.
+const DEFAULT_ROW_LIMIT: u32 = 104;
+
+/// Row cap for a dated range: weekly reports since 2006 are about 1,100 rows
+/// per contract, so this never truncates a real range.
+const RANGE_ROW_LIMIT: u32 = 10_000;
 
 pub(super) struct CftcClient {
     http: Client,
@@ -47,52 +53,72 @@ impl CftcClient {
     }
 
     /// Fetch weekly COT rows for one `cftc_contract_market_code`, newest
-    /// first (the order requested via Socrata's `$order`).
-    pub(super) async fn commitments_of_traders(&self, contract_code: &str) -> Result<Vec<CotRow>> {
-        self.limiter.acquire().await;
+    /// first (the order requested via Socrata's `$order`): every report dated
+    /// within `range` (inclusive), or the latest 104 without one.
+    pub(super) async fn commitments_of_traders(
+        &self,
+        contract_code: &str,
+        range: Option<(NaiveDate, NaiveDate)>,
+    ) -> Result<Vec<CotRow>> {
+        async {
+            self.limiter.acquire().await;
 
-        let where_clause = format!("cftc_contract_market_code='{}'", escape_soql(contract_code));
-        debug!(target: log_target!(), "CFTC request: {where_clause}");
+            let code_clause = format!("cftc_contract_market_code='{}'", escape_soql(contract_code));
+            let (where_clause, limit) = match range {
+                Some((start, end)) => (
+                    format!(
+                        "{code_clause} AND report_date_as_yyyy_mm_dd between \
+                         '{start}T00:00:00' and '{end}T00:00:00'"
+                    ),
+                    RANGE_ROW_LIMIT,
+                ),
+                None => (code_clause, DEFAULT_ROW_LIMIT),
+            };
+            debug!(target: log_target!(), "CFTC request: {where_clause}");
 
-        let resp = self
-            .http
-            .get(&self.base_url)
-            .query(&[
-                ("$where", where_clause.as_str()),
-                ("$order", "report_date_as_yyyy_mm_dd DESC"),
-                ("$limit", &ROW_LIMIT.to_string()),
-            ])
-            .send()
-            .await?;
-        let status = resp.status();
-        let bytes = resp.bytes().await?;
+            let resp = self
+                .http
+                .get(&self.base_url)
+                .query(&[
+                    ("$where", where_clause.as_str()),
+                    ("$order", "report_date_as_yyyy_mm_dd DESC"),
+                    ("$limit", &limit.to_string()),
+                ])
+                .send()
+                .await?;
+            let status = resp.status();
+            let bytes = resp.bytes().await?;
 
-        if !status.is_success() {
-            return Err(Self::map_error(status, &bytes, contract_code));
+            if !status.is_success() {
+                return Err(Self::map_error(status, &bytes, contract_code));
+            }
+
+            serde_json::from_slice(&bytes).map_err(|e| {
+                FinanceError::response_structure(
+                    "cftc.commitments_of_traders",
+                    format!("unrecognised CFTC payload: {e}"),
+                )
+            })
         }
-
-        serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-            field: "cftc.commitments_of_traders".to_string(),
-            context: format!("unrecognised CFTC payload: {e}"),
-        })
+        .await
+        .map_err(|error| error.with_provider(Provider::Cftc))
     }
 
     fn map_error(status: StatusCode, body: &[u8], contract_code: &str) -> FinanceError {
         // Checked before the body: a throttled response carries no useful
         // explanation of the query.
         if status == StatusCode::TOO_MANY_REQUESTS {
-            return FinanceError::RateLimited { retry_after: None };
+            return FinanceError::rate_limited(None).with_provider(Provider::Cftc);
         }
         if let Ok(err) = serde_json::from_slice::<CftcError>(body)
             && let Some(message) = err.message
         {
-            return FinanceError::Api(format!("CFTC ({contract_code}): {message}"));
+            return FinanceError::provider_error(
+                Provider::Cftc,
+                format!("{contract_code}: {message}"),
+            );
         }
-        FinanceError::ExternalApi {
-            provider: Some(Provider::Cftc),
-            service: None,
-            status: status.as_u16(),
-        }
+        FinanceError::external_api(status.as_u16()).with_provider(Provider::Cftc)
     }
 }
 

@@ -6,8 +6,8 @@ mod transactions;
 use chromiumoxide::element::Element;
 use futures::stream::{self, StreamExt};
 
-use crate::error::Result;
-use crate::models::filings::CongressionalTrade;
+use finance_query_base::error::Result;
+use finance_query_base::models::filings::CongressionalTrade;
 
 use super::client::SenateTradesClient;
 use search::search_recent_ptrs;

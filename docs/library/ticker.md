@@ -1,18 +1,18 @@
-# Ticker API Reference
+# Ticker API reference
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Ticker](https://docs.rs/finance-query/latest/finance_query/struct.Ticker.html)
+    [docs.rs/finance-query: Ticker](https://docs.rs/finance-query/latest/finance_query/struct.Ticker.html)
 
 <!-- soothfast:bind finance_query::Ticker -->
-The `Ticker` struct is the primary interface for fetching financial data for a single symbol. It provides lazy-loaded, cached access to quotes, charts, financials, and more from your configured data providers (Yahoo Finance by default).
+The `Ticker` struct is the main handle for fetching financial data for a single symbol. It loads quotes, charts, financials and other data lazily from your configured data providers (Yahoo Finance by default) and caches what it fetches.
 <!-- /soothfast:bind -->
 
-!!! tip "Multiple Symbols"
-    Need to fetch data for multiple symbols? Use the [`Tickers`](tickers.md) struct for efficient batch operations.
+!!! tip "Multiple symbols"
+    To fetch data for multiple symbols, use the [`Tickers`](tickers.md) struct, which runs them as batch operations.
 
 ## Creation
 
-### Simple Construction
+### Simple construction
 
 ```rust capture-output
 #[tokio::main]
@@ -29,9 +29,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 AAPL
 ```
 
-### Builder Pattern
+### Builder pattern
 
-For advanced configuration, use the builder:
+Use the builder to set the region, language, timeout, proxy, logo fetching or cache:
 
 ```rust no_run
 #[tokio::main]
@@ -65,34 +65,39 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**Builder Methods:**
+Builder methods:
 
-- `.region(Region)` - Set region (automatically configures lang and region_code)
-- `.lang(String)` - Set language code (e.g., "en-US", "de-DE", "zh-TW")
-- `.region_code(String)` - Set region code (e.g., "US", "JP")
-- `.timeout(Duration)` - Set HTTP request timeout
-- `.proxy(String)` - Set proxy URL
-- `.logo()` - Fetch company logo URLs alongside quote data
-- `.cache(Duration)` - Bound in-memory caching to the given TTL (default: cached for the handle's lifetime)
-- `.no_cache()` - Disable caching — every call fetches fresh data
+- `.region(Region)`: Set region (also sets lang and region_code)
+- `.lang(String)`: Set the language code sent to the provider (e.g., "en-US", "de-DE", "zh-TW"); never translates text
+- `.region_code(String)`: Set region code (e.g., "US", "JP")
+- `.timeout(Duration)`: Set HTTP request timeout
+- `.proxy(String)`: Set proxy URL
+- `.logo()`: Fetch company logo URLs alongside quote data
+- `.cache(Duration)`: Set how long a cached response is reused (default: 60 seconds)
+- `.cache_forever()`: Cache for the handle's lifetime
+- `.no_cache()`: Disable caching, so every call fetches fresh data
+- `.translate_to(Lang)`: Translate quote and news text fields into `Lang` (`translation` feature; see [Translations](translation.md))
+- `.client(ClientHandle)`: Reuse the Yahoo session of another handle (from `.client_handle()`) instead of opening a new one
+
+`.region()`, `.lang()`, `.region_code()`, `.timeout()` and `.proxy()` configure the session the builder opens. A builder from `providers.ticker()` or one given `.client()` opens none, so `.build()` returns `FinanceError::InvalidParameter` naming the setter. Set them on `ProvidersBuilder`, or on the handle the session came from.
 
 See [Configuration](configuration.md) for details on available regions and settings.
 See [Multi-Provider Architecture](providers/index.md) for provider configuration.
 
-### Multi-Provider Configuration
+### Multi-provider configuration
 
-Multi-provider routing (Polygon, FMP, Alpha Vantage, etc.) is configured through
-[`ProvidersBuilder`](providers/index.md), not `TickerBuilder`. Pass the configured
-`Providers` to `providers.ticker()`:
+Multi-provider routing (Massive, FMP, Alpha Vantage, etc.) is configured on
+[`ProvidersBuilder`](providers/index.md). `TickerBuilder` has no routing methods.
+Build tickers from the configured `Providers` with `providers.ticker()`:
 
-```rust no_run feature=polygon,fmp
+```rust no_run feature=massive,fmp
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
-    // Route quote to Polygon (fallback Yahoo), fundamentals to FMP (fallback Yahoo)
+    // Route quote to Massive (fallback Yahoo), fundamentals to FMP (fallback Yahoo)
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
@@ -105,14 +110,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-For simple Yahoo-only usage, `Ticker::new` / `Ticker::builder` work unchanged —
-no `Providers` setup needed.
+For Yahoo-only usage, `Ticker::new` / `Ticker::builder` work without any
+`Providers` setup.
 
-## Quote Data
+## Quote data
 
-### Aggregated Quote
+### Aggregated quote
 
-Get a comprehensive quote with all key metrics:
+Get a single quote with price, change, market cap and the other summary fields:
 
 ```rust capture-output
 #[tokio::main]
@@ -152,13 +157,13 @@ Company Logo: Some("https://s.yimg.com/lb/brands/50x50_apple.png")
 
 The `Quote` struct aggregates data from multiple `quote modules` into a single structure.
 
-### Value Formats
+### Value formats
 
 `quote()` is generic over the output format:
 
 - `Raw` returns numeric fields as plain numbers (e.g., `Option<f64>`).
 - `Pretty` returns formatted strings (e.g., `Option<String>` like `"1.2M"`).
-- `Both` returns the raw + formatted pair (the default type parameter, so a bare `Quote` is `Quote<Both>`, and what sub-module accessors like `financial_data()` or `key_stats()` return).
+- `Both` returns the raw and formatted pair. It is the default type parameter, so a bare `Quote` is `Quote<Both>`, and it is what sub-module accessors like `financial_data()` or `default_key_statistics()` return.
 
 ```rust capture-output
 #[tokio::main]
@@ -188,7 +193,7 @@ Pretty: Some("4.90T")
 Both:   raw=Some(4901757779968) fmt=Some("4.90T")
 ```
 
-### Quote Modules
+### Quote modules
 
 Access specific quote modules directly. All modules are fetched together on first access and cached:
 
@@ -204,7 +209,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(p) = price {
         println!(
             "Market State: {}",
-            p.market_state.as_deref().unwrap_or("N/A")
+            p.market_state.map_or("N/A", |s| s.as_str())
         );
         println!("Currency: {}", p.currency.as_deref().unwrap_or("N/A"));
     }
@@ -223,7 +228,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get EPS from DefaultKeyStatistics (not FinancialData)
-    if let Some(stats) = ticker.key_stats().await? {
+    if let Some(stats) = ticker.default_key_statistics().await? {
         let eps = stats
             .trailing_eps
             .as_ref()
@@ -258,14 +263,14 @@ Website: https://www.apple.com
 Description: Apple Inc. designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories worldwide. The company offers iPhone, a line of smartphones; Mac, a line of personal computers; iPad, a line of multi-purpose tablets; and wearables, home, and accessories comprising AirPods, Apple Vision Pro, Apple TV, Apple Watch, Beats products, and HomePod, as well as Apple branded and third-party accessories. It also provides AppleCare support and cloud services; and operates various platforms, including the App Store that allows customers to discover and download applications and digital content, such as books, music, video, games, and podcasts, as well as advertising services include third-party licensing arrangements and its own advertising platforms. In addition, the company offers various subscription-based services, such as Apple Arcade, a game subscription service; Apple Fitness+, a personalized fitness service; Apple Music, which offers users a curated listening experience with on-demand radio stations; Apple News+, a subscription news and magazine service; Apple TV, which offers original content and live sports; Apple Card, a co-branded credit card; and Apple Pay, a cashless payment service, as well as licenses its intellectual property. The company serves consumers, and small and mid-sized businesses; and the education, enterprise, and government markets. It distributes third-party applications for its products through the App Store. The company also sells its products through its retail and online stores, and direct sales force; and third-party cellular network carriers and resellers. The company was formerly known as Apple Computer, Inc. and changed its name to Apple Inc. in January 2007. Apple Inc. was founded in 1976 and is headquartered in Cupertino, California.
 ```
 
-**Available Quote Modules:**
+Available quote modules:
 
 | Method | Returns | Description |
 |--------|---------|-------------|
 | `.price()` | `Price` | Current price, market state, currency |
 | `.summary_detail()` | `SummaryDetail` | Market cap, P/E, dividend, 52-week range |
 | `.financial_data()` | `FinancialData` | Revenue, margins, EPS, cash flow |
-| `.key_stats()` | `DefaultKeyStatistics` | Extended statistics (beta, shares outstanding, etc.) |
+| `.default_key_statistics()` | `DefaultKeyStatistics` | Extended statistics (beta, shares outstanding, etc.) |
 | `.asset_profile()` | `AssetProfile` | Company info (sector, industry, description, officers) |
 | `.calendar_events()` | `CalendarEvents` | Upcoming earnings, dividends, splits |
 | `.earnings()` | `Earnings` | Historical and forecasted earnings |
@@ -276,16 +281,16 @@ Description: Apple Inc. designs, manufactures, and markets smartphones, personal
 | `.insider_transactions()` | `InsiderTransactions` | Recent insider trading activity |
 | `.institution_ownership()` | `InstitutionOwnership` | Institutional holders |
 | `.fund_ownership()` | `FundOwnership` | Mutual fund holders |
-| `.major_holders()` | `MajorHoldersBreakdown` | Ownership percentages |
-| `.share_purchase_activity()` | `NetSharePurchaseActivity` | Insider net purchase activity |
+| `.major_holders_breakdown()` | `MajorHoldersBreakdown` | Ownership percentages |
+| `.net_share_purchase_activity()` | `NetSharePurchaseActivity` | Insider net purchase activity |
 | `.quote_type()` | `QuoteTypeData` | Asset type, exchange, timezone |
 | `.summary_profile()` | `SummaryProfile` | Company summary (address, employees, etc.) |
 | `.sec_filings()` | `SecFilings` | Recent SEC filings |
-| `.grading_history()` | `UpgradeDowngradeHistory` | Analyst upgrade/downgrade history |
+| `.upgrade_downgrade_history()` | `UpgradeDowngradeHistory` | Analyst upgrade/downgrade history |
 
-All methods return `Result<Option<T>>` - the `Option` is `None` if the module is not available for this symbol (e.g., crypto doesn't have SEC filings).
+All methods return `Result<Option<T>>`. The `Option` is `None` if the module is not available for this symbol (e.g., crypto doesn't have SEC filings). Seven more accessors follow the same pattern for fund and trend modules: `.fund_performance()`, `.fund_profile()`, `.top_holdings()`, `.index_trend()`, `.industry_trend()`, `.sector_trend()` and `.equity_performance()`.
 
-### Example: Company Analysis
+### Example: company analysis
 
 ```rust capture-output
 #[tokio::main]
@@ -316,7 +321,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .as_ref()
             .and_then(|v| v.raw)
             .unwrap_or(0.0);
-        println!("  Debt to Equity: {:.2}", dte);
+        println!("  Debt to Equity: {:.2}%", dte);
     }
 
     // Get valuation
@@ -362,9 +367,9 @@ Analyst Recommendations:
   Strong Sell: 0
 ```
 
-## Historical Data
+## Historical data
 
-### Chart (OHLCV) Data
+### Chart (OHLCV) data
 
 Get historical candlestick data:
 
@@ -429,18 +434,20 @@ Timezone: EDT
 1784295000: O=$331.98, H=$334.99, L=$329.00, C=$333.74, V=63365300
 ```
 
-**Available Intervals:**
+Available intervals:
 
-- Intraday: `OneMinute`, `FiveMinutes`, `FifteenMinutes`, `ThirtyMinutes`, `OneHour`
-- Daily and above: `OneDay`, `OneWeek`, `OneMonth`, `ThreeMonths`
+- Intraday: `OneMinute`, `TwoMinutes`, `FiveMinutes`, `FifteenMinutes`, `ThirtyMinutes`, `OneHour`, `NinetyMinutes`
+- Daily and above: `OneDay`, `FiveDays`, `OneWeek`, `OneMonth`, `ThreeMonths`
 
-**Available Time Ranges:**
+Available time ranges:
 
 - `OneDay`, `FiveDays`, `OneMonth`, `ThreeMonths`, `SixMonths`
 - `OneYear`, `TwoYears`, `FiveYears`, `TenYears`
 - `YearToDate`, `Max`
 
-**Chart Structure:**
+Yahoo keeps intraday bars for a limited time: 30 days of one-minute bars, 60 days of the other sub-hour intervals, and 730 days of hourly bars. `chart()` rejects a range outside that window, and `chart_range(interval, start, end)` rejects a `start` older than it or a one-minute `start` to `end` span over 8 days, Yahoo's per-request limit, with `FinanceError::InvalidParameter` before any request is sent. Other chart providers apply their own limits.
+
+Chart structure:
 ```rust ignore
 pub struct Chart {
     pub symbol: String,         // Stock symbol
@@ -461,7 +468,7 @@ pub struct Candle {
 }
 ```
 
-### Corporate Events
+### Corporate events
 
 #### Dividends
 
@@ -492,7 +499,7 @@ timestamp=1770647400, amount=$0.2600
 timestamp=1778506200, amount=$0.2700
 ```
 
-#### Stock Splits
+#### Stock splits
 
 ```rust capture-output
 #[tokio::main]
@@ -521,7 +528,7 @@ timestamp=1402320600, ratio=7:1 (7/1)
 timestamp=1598880600, ratio=4:1 (4/1)
 ```
 
-#### Capital Gains
+#### Capital gains
 
 Distributions of capital gains (common for ETFs and mutual funds):
 
@@ -547,7 +554,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```text soothfast-output
 ```
 
-#### Dividend Analytics
+#### Dividend analytics
 
 Compute analytics from the dividend history (pure calculation, no extra network request):
 
@@ -585,7 +592,7 @@ CAGR:            4.4%
 Most recent:     $0.2700 at timestamp 1778506200
 ```
 
-**`DividendAnalytics` fields:**
+`DividendAnalytics` fields:
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -596,9 +603,9 @@ Most recent:     $0.2700 at timestamp 1778506200
 | `last_payment` | `Option<Dividend>` | Most recent dividend |
 | `first_payment` | `Option<Dividend>` | Earliest dividend in the range |
 
-### Technical Indicators
+### Technical indicators
 
-Calculate technical indicators with three approaches:
+There are three ways to calculate technical indicators.
 
 #### 1. Summary API
 
@@ -630,7 +637,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Compound indicators (Option<Struct>)
     if let Some(macd) = &indicators.macd
-        && let (Some(line), Some(signal)) = (macd.macd, macd.signal)
+        && let (Some(line), Some(signal)) = (macd.line, macd.signal)
     {
         println!("MACD: {:.4} | Signal: {:.4}", line, signal);
         if line > signal {
@@ -655,7 +662,7 @@ MACD: 8.9736 | Signal: 5.7113
 Bollinger: Upper=338.35, Lower=272.69
 ```
 
-#### 2. Chart Extension Methods
+#### 2. Chart extension methods
 
 Calculate specific indicators with any period:
 
@@ -670,7 +677,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
 
     // Custom periods
-    let sma_15 = chart.sma(15);
+    let sma_15 = chart.sma(15)?;
     let rsi_21 = chart.rsi(21)?;
     let macd = chart.macd(8, 21, 5)?; // Fast, slow, signal
 
@@ -681,7 +688,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(&latest_rsi) = rsi_21.last().and_then(|v| v.as_ref()) {
         println!("RSI(21): {:.2}", latest_rsi);
     }
-    if let Some(&latest_macd) = macd.macd_line.last().and_then(|v| v.as_ref()) {
+    if let Some(&latest_macd) = macd.line.last().and_then(|v| v.as_ref()) {
         println!("MACD: {:.4}", latest_macd);
     }
     Ok(())
@@ -691,7 +698,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Each line prints the latest value of its series, and a series that is still
 inside its warm-up window prints nothing.
 
-#### 3. Direct Functions
+#### 3. Direct functions
 
 Use indicator functions directly with custom data:
 
@@ -705,7 +712,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let chart = ticker.chart(Interval::OneDay, TimeRange::OneMonth).await?;
     let closes: Vec<f64> = chart.candles.iter().map(|c| c.close).collect();
 
-    let sma_25 = sma(&closes, 25);
+    let sma_25 = sma(&closes, 25)?;
     let rsi_10 = rsi(&closes, 10)?;
 
     if let Some(&latest) = sma_25.last().and_then(|v| v.as_ref()) {
@@ -722,10 +729,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 one-month daily chart holds about 20, so the SMA line prints nothing here. Use
 `TimeRange::ThreeMonths` or a shorter period to see it.
 
-!!! tip "See Also"
-    For complete indicator documentation including all available indicators, see [Indicators](indicators.md).
+!!! tip "See also"
+    For the full list of indicators and their documentation, see [Indicators](indicators.md).
 
-### Candlestick Patterns
+### Candlestick patterns
 
 Detect candlestick patterns from chart data (requires `indicators` feature):
 
@@ -797,7 +804,7 @@ timestamp=1784035800: SpinningTop (Neutral)
 12 bullish patterns detected
 ```
 
-**Available Patterns (20 total):**
+Available patterns (20 total):
 
 | Category | Pattern | Signal |
 |----------|---------|--------|
@@ -822,19 +829,19 @@ timestamp=1784035800: SpinningTop (Neutral)
 | One-bar | `Doji` | Indecision |
 | One-bar | `SpinningTop` | Indecision |
 
-**Pattern priority:** Three-bar → two-bar → one-bar. Each candle slot holds at most one pattern. Output is always the same length as `chart.candles`.
+Three-bar patterns take priority over two-bar patterns, and two-bar over one-bar. Each candle slot holds at most one pattern. Output is always the same length as `chart.candles`.
 
 !!! tip "Combine with indicators"
     Patterns are most useful as filters on top of indicators. For example, `RSI < 30` combined with a `Hammer` or `BullishEngulfing` gives a stronger entry signal than either alone.
 
-## Risk Analytics
+## Risk analytics
 
 !!! info "Feature flag required"
     ```toml
     finance-query = { version = "...", features = ["risk"] }
     ```
 
-Compute a comprehensive risk summary from historical price data:
+Compute a risk summary from historical price data:
 
 ```rust no_run feature=risk
 #[tokio::main]
@@ -856,9 +863,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .risk(Interval::OneDay, TimeRange::OneYear, None)
         .await?;
 
-    println!("VaR 95%:      {:.2}%", risk.var_95 * 100.0);
+    if let Some(var_95) = risk.var_95 {
+        println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+    }
     println!("Max Drawdown: {:.2}%", risk.max_drawdown * 100.0);
-    if let Some(sharpe) = risk.sharpe {
+    if let Some(sharpe) = risk.sharpe_ratio {
         println!("Sharpe:       {:.2}", sharpe);
     }
     if let Some(beta) = risk.beta {
@@ -876,7 +885,7 @@ See [Risk Analytics](risk.md) for the full `RiskSummary` field reference and sta
 
 ## Recommendations
 
-Get similar stocks and analyst recommendations:
+Get similar stocks:
 
 ```rust capture-output
 #[tokio::main]
@@ -884,7 +893,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use finance_query::Ticker;
 
     let ticker = Ticker::new("AAPL").await?;
-    let rec = ticker.recommendations(5).await?;
+    let rec = ticker.similar_symbols(5).await?;
 
     println!("Similar stocks to {}:", ticker.symbol());
 
@@ -904,7 +913,7 @@ Similar stocks to AAPL:
   MSFT - 0.147947
 ```
 
-## Financial Statements
+## Financial statements
 
 Get income statement, balance sheet, or cash flow statement:
 
@@ -959,22 +968,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 2024-09-30: Net Income $93.74B
 ```
 
-**Statement Types:**
+Statement types:
 
-- `StatementType::Income` - Income statement (revenue, expenses, profit)
-- `StatementType::Balance` - Balance sheet (assets, liabilities, equity)
-- `StatementType::CashFlow` - Cash flow statement (operating, investing, financing)
+- `StatementType::Income`: Income statement (revenue, expenses, profit)
+- `StatementType::Balance`: Balance sheet (assets, liabilities, equity)
+- `StatementType::CashFlow`: Cash flow statement (operating, investing, financing)
 
-**Frequencies:**
+Frequencies:
 
-- `Frequency::Annual` - Yearly statements
-- `Frequency::Quarterly` - Quarterly statements
+- `Frequency::Annual`: Yearly statements
+- `Frequency::Quarterly`: Quarterly statements
 
-## Options Data
+## Options data
 
-Get options chains. `options(None)` returns only the nearest expiration, while
-`expiration_dates()` lists every available one. Pass one of those timestamps to
-`options(Some(ts))` to fetch another expiration:
+Get options chains. With Yahoo, `options(None)` loads only the nearest expiration (other providers may load several), while
+`expiration_dates()` lists every available one. `nearest_expiration()` returns
+the date `options(None)` loads, and `options(Some(date))` takes a `NaiveDate`:
 
 ```rust capture-output
 #[tokio::main]
@@ -989,7 +998,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // expiration_dates() and strikes() are methods
     println!("Available expiration dates:");
     for exp in options.expiration_dates() {
-        println!("  {}", exp); // Unix timestamp (i64)
+        println!("  {}", exp); // NaiveDate
     }
 
     // calls() and puts() return a Contracts collection
@@ -1014,12 +1023,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Get options for a specific expiration date
-    let exp_dates = options.expiration_dates();
-    if exp_dates.len() > 1 {
-        let options_dated = ticker.options(Some(exp_dates[1])).await?;
+    if let Some(&date) = options.expiration_dates().get(1) {
+        let options_dated = ticker.options(Some(date)).await?;
         println!(
             "\nExpiration {}: {} calls, {} puts",
-            exp_dates[1],
+            date,
             options_dated.calls().len(),
             options_dated.puts().len()
         );
@@ -1146,22 +1154,44 @@ Puts:
   Strike $360.00: last=$29.63, IV=0.7222
 ```
 
-## Event Calendar
+`Options` serializes to the same flat shape for every provider. `chains` holds one entry per loaded expiration, and `expirationDates` lists every available one. The contract here is cut to two of its fields:
 
-`calendar(range)` aggregates this symbol's upcoming events — earnings (with
-analyst estimates), ex-dividend and dividend-payment dates, and standard monthly
-options expirations — into one list sorted ascending by timestamp. Events are
-limited to the forward window `[now, now + range]`. With the `fred` feature
-enabled, market-wide economic releases (CPI, NFP, GDP, …) are appended with a
-`None` symbol.
+```json
+{
+  "underlyingSymbol": "AAPL",
+  "expirationDates": ["2026-07-20", "2026-07-22"],
+  "strikes": [215.0, 220.0],
+  "chains": [
+    {
+      "expirationDate": "2026-07-20",
+      "calls": [{ "contractSymbol": "AAPL260721C00215000", "strike": 215.0 }],
+      "puts": []
+    }
+  ],
+  "providerId": "yahoo"
+}
+```
+
+## Event calendar
+
+`calendar(until)` aggregates this symbol's upcoming events into one list sorted
+ascending by timestamp: earnings (with analyst estimates), ex-dividend and
+dividend-payment dates, and standard monthly options expirations. Events are
+limited to a UTC window from the start of the current UTC day through the end
+of `until`. The day before the current UTC day is read as today, and an earlier
+date returns `FinanceError::InvalidParameter`. When an `ECONOMIC` provider
+serves release dates (FRED with the `fred` feature, or your own adapter),
+market-wide economic releases (CPI, NFP, GDP, …) are appended with a `None`
+symbol.
 
 ```rust capture-output
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use finance_query::{EventKind, Ticker, TimeRange};
+    use finance_query::{EventKind, Ticker};
 
     let ticker = Ticker::new("AAPL").await?;
-    let events = ticker.calendar(TimeRange::ThreeMonths).await?;
+    let until = chrono::Utc::now().date_naive() + chrono::Days::new(90);
+    let events = ticker.calendar(until).await?;
 
     for event in &events {
         let symbol = event.symbol.as_deref().unwrap_or("market");
@@ -1195,22 +1225,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 2026-10-16 AAPL options expire
 ```
 
-**`CalendarEvent` fields:**
+`CalendarEvent` fields:
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `timestamp` | `i64` | Unix timestamp (seconds) when the event occurs |
-| `date` | `String` | ISO 8601 date string for display (e.g. `"2026-01-23"`) |
+| `date` | `NaiveDate` | UTC calendar day of the event |
 | `symbol` | `Option<String>` | Ticker the event belongs to; `None` for market-wide events |
 | `event` | `EventKind` | The specific event and its payload |
 
-**`EventKind` variants:** `Earnings` (analyst EPS/revenue estimates), `ExDividend`,
-`DividendPayment`, `OptionsExpiration` (standard monthly only), and — with the
-`fred` feature — `EconomicRelease`.
+The `EventKind` variants are `Earnings` (analyst EPS/revenue estimates), `ExDividend`,
+`DividendPayment`, `OptionsExpiration` (standard monthly only), and
+`EconomicRelease`.
 
 ## News
 
-Get recent news for the symbol:
+Get recent news for the symbol. Each `News` has a `title` and `link`, an optional `source` and `image`, and `published_at` in epoch seconds (UTC):
 
 ```rust capture-output
 #[tokio::main]
@@ -1222,8 +1252,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for article in &news {
         println!("{}", article.title);
-        println!("  Source: {}", article.source);
-        println!("  Published: {}", article.time);
+        println!("  Source: {}", article.source.as_deref().unwrap_or("-"));
+        println!("  Published: {:?}", article.published_at);
         println!("  URL: {}", article.link);
         println!();
     }
@@ -1384,46 +1414,42 @@ Apple dethrones Nvidia as world's most valuable company, ending the chipmaker's 
 Average coverage: Bullish (+0.16)
 ```
 
-## Earnings Transcripts
+## Earnings transcripts
 
 Get earnings call transcripts:
 
 ```rust capture-output
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    use finance_query::{Ticker, finance};
+    use finance_query::{FiscalQuarter, Ticker, finance};
 
     let ticker = Ticker::new("AAPL").await?;
 
     // Get latest transcript
-    let transcript = finance::earnings_transcript(ticker.symbol(), None, None).await?;
+    let transcript = finance::yahoo_transcript(ticker.symbol(), None, None).await?;
 
-    println!(
-        "Transcript for {} - Q{} {}",
-        ticker.symbol(),
-        transcript.quarter(),
-        transcript.year()
-    );
+    if let (Some(quarter), Some(year)) = (transcript.quarter, transcript.year) {
+        println!("Transcript for {} - {quarter} {year}", ticker.symbol());
+    }
 
-    // Access paragraphs with speaker names resolved
-    for (paragraph, speaker) in transcript.paragraphs_with_speakers() {
-        if let Some(name) = speaker {
+    // Paragraphs carry the speaker's name and start time
+    for paragraph in &transcript.paragraphs {
+        if let Some(name) = &paragraph.speaker {
             println!("[{:.1}s] {}: {}", paragraph.start, name, paragraph.text);
         }
     }
 
     // Get a specific quarter transcript
-    let _q1 = finance::earnings_transcript(ticker.symbol(), Some("Q1"), Some(2024)).await?;
+    let _q1 = finance::yahoo_transcript(ticker.symbol(), Some(FiscalQuarter::Q1), Some(2024)).await?;
 
-    // Get all available transcripts (metadata only)
-    let all_transcripts = finance::earnings_transcripts(ticker.symbol(), None).await?;
+    // Get all available transcripts
+    let all_transcripts = finance::yahoo_transcripts(ticker.symbol(), None).await?;
 
-    for meta in &all_transcripts {
+    for call in &all_transcripts {
         println!(
-            "{} {} - {}",
-            meta.year.unwrap_or(0),
-            meta.quarter.as_deref().unwrap_or("?"),
-            meta.title
+            "{} - {}",
+            call.date.map_or("?".to_string(), |d| d.to_string()),
+            call.title.as_deref().unwrap_or("?")
         );
     }
     Ok(())
@@ -1615,15 +1641,15 @@ Transcript for AAPL - QQ2 2026
 2011 Q2 - Q2 2011 Earnings Call
 ```
 
-## Caching Behavior
+## Caching behavior
 
-Understanding how Ticker caches data is important for efficient usage.
+### In-memory cache
 
-### In-Memory Cache
+Caching is on by default with a 60-second TTL. Fetched data is stored in an `Arc<RwLock<...>>` cache inside the `Ticker`.
 
-Caching is **on by default** and lasts as long as the `Ticker` handle lives. Fetched data is stored in an `Arc<RwLock<...>>` cache inside the `Ticker`.
+Use `.cache(Duration)` to change how long a response is reused, `.cache_forever()` to keep it for the handle's lifetime, or `.no_cache()` to fetch fresh on every call.
 
-Use `.cache(Duration)` to bound how long a response is reused, or `.no_cache()` to fetch fresh on every call.
+These accessors use the cache: `quote()` and the quote module accessors, `chart()` per `(interval, range)`, `dividends()`, `splits()` and `capital_gains()`, `news()`, `options()` per expiration, `financials()` per `(statement_type, frequency)`, `indicators()`, `edgar_submissions()` and `edgar_company_facts()`. Every other method fetches on each call, including `chart_range()`, `similar_symbols()`, `filings()` and the provider-routed fundamentals and corporate methods such as `key_metrics_ttm()`, `ratios_ttm()`, `company_profile()` and `earnings_transcript()`.
 
 <!-- soothfast:claim finance_query::ticker_quote_polls_cold.asyncexec.polls <= 1 -->
 - Building a `Ticker`, fetching a quote through the provider and repeating it
@@ -1636,7 +1662,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     use finance_query::Ticker;
     use std::time::Duration;
 
-    // Default: cached for the lifetime of the handle
+    // Default: cached for 60 seconds
     let ticker = Ticker::new("AAPL").await?;
     println!("default: {}", ticker.symbol());
 
@@ -1660,7 +1686,7 @@ bounded: AAPL
 no_cache: AAPL
 ```
 
-### Quote Summary Modules
+### Quote summary modules
 
 ```rust capture-output
 #[tokio::main]
@@ -1669,13 +1695,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let ticker = Ticker::new("AAPL").await?;
 
-    // First access to ANY quote module -> 1 API call fetching ALL ~30 modules
+    // First access to ANY quote module -> 1 API call fetching all 27 modules
     let price = ticker.price().await?;
 
     // All subsequent module accesses -> 0 API calls (same Ticker instance)
     let financial_data = ticker.financial_data().await?; // no network
     let profile = ticker.asset_profile().await?; // no network
-    let stats = ticker.key_stats().await?; // no network
+    let stats = ticker.default_key_statistics().await?; // no network
 
     println!(
         "price={} financial_data={} asset_profile={} key_stats={}",
@@ -1692,7 +1718,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 price=true financial_data=true asset_profile=true key_stats=true
 ```
 
-### Chart Data
+### Chart data
 
 Charts are cached separately per `(interval, range)` combination:
 
@@ -1733,7 +1759,7 @@ hourly_1mo candles: 141
 daily_3mo candles: 62
 ```
 
-### Financials and Options
+### Financials and options
 
 Financials are cached per `(statement_type, frequency)` combination:
 
@@ -1798,8 +1824,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Same date -> cached
     let current_again = ticker.options(None).await?;
 
-    // Different date -> new API call
-    let future_options = ticker.options(Some(1735689600)).await?;
+    // An explicit date is its own cache entry -> new API call
+    let nearest = ticker.nearest_expiration().await?;
+    let future_options = ticker.options(nearest).await?;
 
     println!(
         "current contracts: {}",
@@ -1823,9 +1850,9 @@ current == current_again: true
 future contracts: 0
 ```
 
-### News and Recommendations
+### News and similar symbols
 
-These are fetched once per Ticker instance and cached:
+News follows the cache setting; `similar_symbols()` fetches on every call:
 
 ```rust capture-output
 #[tokio::main]
@@ -1836,8 +1863,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let news = ticker.news().await?;
     let news_again = ticker.news().await?; // cached
 
-    let recs = ticker.recommendations(10).await?;
-    let recs_again = ticker.recommendations(10).await?; // cached
+    let recs = ticker.similar_symbols(10).await?;
+    let recs_again = ticker.similar_symbols(10).await?; // fetched again
 
     println!("news articles: {}", news.len());
     println!("news == news_again: {}", news.len() == news_again.len());
@@ -1857,12 +1884,12 @@ recommendations: 10
 recs == recs_again: true
 ```
 
-### Best Practices
+### Best practices
 
-!!! tip "Optimize Performance with Caching"
-    - **Reuse Ticker instances** across multiple queries to benefit from caching
-    - **Request the data you need upfront** - accessing one quote module fetches them all anyway
-    - **Be strategic with chart requests** - each new `(interval, range)` pair triggers a new request
+!!! tip "Optimize performance with caching"
+    - Reuse Ticker instances across multiple queries to benefit from caching
+    - Request the data you need upfront, since accessing one quote module fetches them all anyway
+    - Plan chart requests ahead, since each new `(interval, range)` pair triggers a new request
 
     ```rust no_run
     #[tokio::main]
@@ -1886,11 +1913,11 @@ recs == recs_again: true
     }
     ```
 
-## Next Steps
+## Next steps
 
-- [Technical Indicators](indicators.md) - Access 42 indicators + candlestick patterns for analysis
-- [Backtesting](backtesting.md) - Test trading strategies against historical data
-- [Risk Analytics](risk.md) - VaR, Sharpe/Sortino/Calmar, beta, and drawdown (requires `risk` feature)
-- [Batch Tickers](tickers.md) - Efficient operations for multiple symbols
-- [DataFrame Support](dataframe.md) - Convert responses to Polars DataFrames for analysis
-- [Configuration](configuration.md) - Customize language, region, and network settings
+- [Technical Indicators](indicators.md): Access 44 indicators + candlestick patterns for analysis
+- [Backtesting](backtesting.md): Test trading strategies against historical data
+- [Risk Analytics](risk.md): VaR, Sharpe/Sortino/Calmar, beta, and drawdown (requires `risk` feature)
+- [Batch Tickers](tickers.md): Efficient operations for multiple symbols
+- [DataFrame Support](dataframe.md): Convert responses to Polars DataFrames for analysis
+- [Configuration](configuration.md): Customize language, region, and network settings

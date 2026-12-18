@@ -5,11 +5,11 @@
     finance-query = { version = "...", features = ["openfigi"] }
     ```
 
-[OpenFIGI](https://www.openfigi.com/api) resolves a CUSIP, ISIN, SEDOL, or FIGI to the instruments carrying it — the missing step for any dataset that identifies holdings by CUSIP rather than ticker, 13F filings being the obvious case. No API key is required.
+[OpenFIGI](https://www.openfigi.com/api) resolves a CUSIP, ISIN, SEDOL, or FIGI to the instruments carrying it. Any dataset that identifies holdings by CUSIP instead of ticker needs that step, 13F filings being the obvious case. No API key is required.
 
-## Where It Lives
+## Where it lives
 
-`openfigi` is a **crate-level module**, not a routed provider:
+`openfigi` is a crate-level module, not a routed provider:
 
 ```rust no_run feature=openfigi
 use finance_query::openfigi;
@@ -19,7 +19,7 @@ fn main() {}
 
 Identifier resolution is not tied to a symbol handle and maps onto no `Capability`, so it sits alongside [`edgar`](edgar.md) and [`fred`](fred.md) at the crate root rather than behind `Providers::builder()`.
 
-## Resolving One Identifier
+## Resolving one identifier
 
 ```rust no_run feature=openfigi
 use finance_query::openfigi;
@@ -36,14 +36,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`resolve_isin` and `resolve_sedol` are the same shape, and `resolve(SecurityIdKind::…, id)` takes the kind explicitly — including `SecurityIdKind::Figi` to find a FIGI's siblings and `SecurityIdKind::Ticker` to go the other way.
+`resolve_isin` and `resolve_sedol` are the same shape, and `resolve(SecurityIdKind::…, id)` takes the kind explicitly, including `SecurityIdKind::Figi` to find a FIGI's siblings and `SecurityIdKind::Ticker` to go the other way. A `SecurityIdKind` serializes and displays as OpenFIGI's `idType` value (`ID_CUSIP`, `ID_ISIN`, `ID_SEDOL`, `ID_BB_GLOBAL`, `TICKER`).
 
 !!! note "One identifier, many instruments"
-    A CUSIP or ISIN identifies a *security*, which trades on many venues, so resolution returns a **list**. Entries sharing a `composite_figi` are the same security on different venues; `share_class_figi` groups share classes across countries. Filter on `exchange_code == "US"` for the country composite.
+    A CUSIP or ISIN identifies a *security*, which trades on many venues, so resolution returns a list. Entries sharing a `composite_figi` are the same security on different venues; `share_class_figi` groups share classes across countries. Filter on `exchange_code == "US"` for the country composite.
 
-An identifier that is well-formed but matches nothing returns an **empty list**. Only a malformed identifier is an error.
+An identifier that is well-formed but matches nothing returns an empty list. Only a malformed identifier is an error.
 
-## Resolving Many
+## Resolving many
 
 OpenFIGI accepts 10 identifiers per request without a key. `resolve_many` batches automatically:
 
@@ -65,9 +65,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The result is **positional**: element `i` answers `ids[i]`, with an empty list where nothing matched. The adapter validates that OpenFIGI returned exactly as many results as jobs sent, and errors rather than risk pairing answers to the wrong identifiers.
+The result is positional: element `i` answers `ids[i]`, with an empty list where nothing matched. The adapter validates that OpenFIGI returned exactly as many results as jobs sent, and errors rather than risk pairing answers to the wrong identifiers.
 
-## Filtering to One Market
+## Filtering to one market
 
 `resolve_many_with` narrows each lookup with a `MappingFilter`: an exchange code such as `"US"` for the country composite, and whether to include equities that are no longer listed.
 
@@ -89,7 +89,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 A ticker resolves to the instrument that holds it now. For a delisted company whose ticker was later reused, the result is the new holder, so compare the returned name and `security_type` before trusting the FIGI.
 
-## `SecurityMapping` Fields
+## `SecurityMapping` fields
 
 <!-- soothfast:bind finance_query::openfigi::SecurityMapping -->
 | Field | Description |
@@ -104,9 +104,9 @@ A ticker resolves to the instrument that holds it now. For a delisted company wh
 | `market_sector` | e.g. `"Equity"`, `"Corp"`, `"Govt"` |
 <!-- /soothfast:bind -->
 
-## Rate Limits
+## Rate limits
 
-Keyless: **25 requests per minute**, 10 identifiers per request. The client paces itself to stay inside that.
+Keyless: 25 requests per minute, 10 identifiers per request. The client paces itself to stay inside that.
 
 A free key from [openfigi.com/api](https://www.openfigi.com/api) raises both limits substantially. Export it and it is picked up automatically, per request, with no other change:
 
@@ -114,7 +114,7 @@ A free key from [openfigi.com/api](https://www.openfigi.com/api) raises both lim
 export OPENFIGI_API_KEY="your-key"
 ```
 
-## Next Steps
+## Next steps
 
-- [EDGAR](edgar.md) — SEC filings, which identify holdings by CUSIP
-- [Providers Overview](index.md) — the routed providers
+- [EDGAR](edgar.md): SEC filings, which identify holdings by CUSIP
+- [Providers overview](index.md): the routed providers

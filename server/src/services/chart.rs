@@ -26,7 +26,7 @@ pub async fn get_chart(
     events: bool,
     patterns: bool,
 ) -> ServiceResult {
-    // Absolute date range path — not cached (unbounded key space)
+    // Absolute date range path: not cached (unbounded key space)
     if let Some(start) = start {
         let end = end.unwrap_or_else(now_unix_secs);
         let symbol = symbol.to_string();
@@ -35,7 +35,7 @@ pub async fn get_chart(
         let mut json = serde_json::to_value(&chart).map_err(|e| Box::new(e) as ServiceError)?;
 
         if patterns && let serde_json::Value::Object(ref mut map) = json {
-            let signals = finance_query::patterns(&chart.candles);
+            let signals = finance_query::indicators::patterns(&chart.candles);
             map.insert(
                 "patterns".to_string(),
                 serde_json::to_value(signals).unwrap_or_default(),
@@ -72,7 +72,7 @@ pub async fn get_chart(
         return Ok(json);
     }
 
-    // Named range path — cached
+    // Named range path: cached
     let events_str = if events { "1" } else { "0" };
     let patterns_str = if patterns { "1" } else { "0" };
     let cache_key = Cache::key(
@@ -99,7 +99,7 @@ pub async fn get_chart(
                     serde_json::to_value(&chart).map_err(|e| Box::new(e) as ServiceError)?;
 
                 if patterns && let serde_json::Value::Object(ref mut map) = json {
-                    let signals = finance_query::patterns(&chart.candles);
+                    let signals = finance_query::indicators::patterns(&chart.candles);
                     map.insert(
                         "patterns".to_string(),
                         serde_json::to_value(signals).unwrap_or_default(),
@@ -179,7 +179,7 @@ pub async fn get_batch_charts(
                         if let Some(chart_val) = charts_map.get_mut(symbol)
                             && let serde_json::Value::Object(m) = chart_val
                         {
-                            let signals = finance_query::patterns(&chart.candles);
+                            let signals = finance_query::indicators::patterns(&chart.candles);
                             m.insert(
                                 "patterns".to_string(),
                                 serde_json::to_value(signals).unwrap_or_default(),
@@ -212,7 +212,7 @@ pub async fn get_spark(
             cache::is_market_open(),
             || async move {
                 let tickers = Tickers::new(symbols).await?;
-                let batch_response = tickers.spark(interval, range).await?;
+                let batch_response = tickers.sparks(interval, range).await?;
                 info!(
                     "Spark fetch complete: {} success, {} errors",
                     batch_response.success_count(),

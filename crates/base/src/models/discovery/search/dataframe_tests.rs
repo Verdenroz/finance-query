@@ -68,7 +68,7 @@ fn search_results_nest_quotes_news_and_reports() {
         ["count:i32", "total_time:i64"]
     );
     let quotes = columns(&results.quotes_dataframe().unwrap());
-    assert!(quotes.contains(&"name_change_date:date".to_string()));
+    assert!(quotes.contains(&"prev_name:str".to_string()));
     assert_eq!(results.news_dataframe().unwrap().height(), 2);
     let reports = results.research_reports_dataframe().unwrap();
     assert_eq!(reports.height(), 0);
@@ -129,7 +129,7 @@ fn news_and_report_times_use_their_source_units() {
     assert_eq!(time.phys.get(0), Some(1_794_603_601_000_000));
 
     let report: ResearchReport =
-        serde_json::from_value(json!({"reportDate": 1794603601000_i64})).unwrap();
+        serde_json::from_value(json!({"reportDate": 1794603601_i64})).unwrap();
     let df = report.to_dataframe().unwrap();
     let time = df.column("report_date").unwrap().datetime().unwrap();
     assert_eq!(time.phys.get(0), Some(1_794_603_601_000_000));

@@ -1,11 +1,11 @@
-# Finance Module
+# Finance module
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — finance](https://docs.rs/finance-query/latest/finance_query/finance/index.html)
+    [docs.rs/finance-query: finance](https://docs.rs/finance-query/latest/finance_query/finance/index.html)
 
 The `finance` module provides market-wide operations that don't require a specific stock symbol. Use these functions to search for symbols, get market data, fetch screeners, and more.
 
-## Search & Discovery
+## Search & discovery
 
 ### Search
 
@@ -52,31 +52,31 @@ AAPL34.SA (SAO): N/A
 Found 15 results
 ```
 
-**SearchOptions Methods:**
+SearchOptions methods:
 
 <!-- soothfast:bind finance_query::SearchOptions -->
 
-- `.quotes_count(u32)` - Number of quote results (default: 6)
-- `.news_count(u32)` - Number of news results (default: 4)
-- `.enable_fuzzy_query(bool)` - Enable fuzzy matching (default: true)
+- `.quotes_count(u32)` - Number of quote results (default: 10)
+- `.news_count(u32)` - Number of news results (default: 0)
+- `.enable_fuzzy_query(bool)` - Enable fuzzy matching (default: false)
 - `.enable_logo_url(bool)` - Include logo URLs (default: true)
 - `.enable_research_reports(bool)` - Include research reports (default: false)
 - `.enable_cultural_assets(bool)` - Include cultural assets (default: false)
 - `.recommend_count(u32)` - Number of recommendations (default: 5)
-- `.region(Region)` - Search region (default: US)
+- `.region(Region)` - Search region (default: the client's region)
 
 <!-- /soothfast:bind -->
 
-**SearchResults Fields:**
+SearchResults fields:
 
-- `quotes` - Vec of matching quotes
-- `news` - Vec of related news articles
-- `research_reports` - Optional research reports
-- `recommendations` - Recommended symbols
+- `quotes`: Vec of matching quotes
+- `news`: Vec of related news articles
+- `research_reports`: Research reports, empty unless enabled
+- `count`, `total_time`: Optional result count and search time in milliseconds
 
 <!-- soothfast:claim finance_query::de_search.perfcnt.instructions < 72000 -->
-- Deserializing a search response costs **under 72 thousand CPU
-  instructions** — a measured claim, checked against real benchmarks in CI.
+- Deserializing a search response costs under 72 thousand CPU
+  instructions. CI checks this claim against real benchmarks.
 
 ### Lookup
 
@@ -120,7 +120,7 @@ MRVL: Marvell Technology, Inc. - None
 DELL: Dell Technologies Inc. - Some("https://s.yimg.com/lb/brands/50x50_delltechnologies.png")
 ```
 
-**Available LookupTypes:**
+Available LookupTypes:
 
 <!-- soothfast:bind finance_query::LookupType -->
 
@@ -135,9 +135,9 @@ DELL: Dell Technologies Inc. - Some("https://s.yimg.com/lb/brands/50x50_delltech
 
 <!-- /soothfast:bind -->
 
-## Market Data
+## Market data
 
-### Market Summary
+### Market summary
 
 Get current market summary with major indices, currencies, and commodities:
 
@@ -225,7 +225,7 @@ S63.SI
 A17U.SI
 ```
 
-### Market Hours
+### Market hours
 
 Check market status and trading hours:
 
@@ -311,34 +311,34 @@ Fetched 41 indices
 Fetched 9 Europe, 12 Asia-Pacific indices
 ```
 
-**Available Regions:**
+Available regions:
 
-- `Americas` - ^DJI, ^GSPC, ^IXIC, ^RUT, etc.
-- `Europe` - ^FTSE, ^GDAXI, ^FCHI, etc.
-- `AsiaPacific` - ^N225, ^HSI, 000001.SS, etc.
-- `MiddleEastAfrica` - ^TA125.TA, etc.
-- `Currencies` - Major currency pairs
+- `Americas`: ^DJI, ^GSPC, ^IXIC, ^RUT, etc.
+- `Europe`: ^FTSE, ^GDAXI, ^FCHI, etc.
+- `AsiaPacific`: ^N225, ^HSI, 000001.SS, etc.
+- `MiddleEastAfrica`: ^TA125.TA, etc.
+- `Currencies`: Major currency pairs
 
 ## Screeners
 
-### Predefined Screeners
+### Predefined screeners
 
-Use Yahoo Finance's predefined screeners:
+Use Yahoo Finance's predefined screeners. `ScreenerOptions` sets the page size and the offset of the first result:
 
 ```rust capture-output covers=finance_query::de_screener
-use finance_query::{Screener, finance};
+use finance_query::{Screener, ScreenerOptions, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Top gainers
-    let gainers = finance::screener(Screener::DayGainers, 25).await?;
+    let gainers = finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)?).await?;
 
     // Most actives
-    let actives = finance::screener(Screener::MostActives, 25).await?;
+    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)?).await?;
     println!("Fetched {} most actives", actives.quotes.len());
 
     // Day losers
-    let losers = finance::screener(Screener::DayLosers, 25).await?;
+    let losers = finance::screener(Screener::DayLosers, &ScreenerOptions::new().count(25)?).await?;
     println!("Fetched {} day losers", losers.quotes.len());
 
     // Process results
@@ -381,28 +381,31 @@ CVSA: +13.46%
 ```
 
 <!-- soothfast:claim finance_query::de_screener.perfcnt.instructions < 5400000 -->
-See [Screeners](screeners.md) for all 15 `Screener` variants and the complete list.
+See [Screeners](screeners.md) for the full list of 15 `Screener` variants.
 
-### Custom Screeners
+### Custom screeners
 
 Build type-safe screening queries using `EquityScreenerQuery` or `FundScreenerQuery`:
 
 ```rust capture-output
-use finance_query::{EquityField, EquityScreenerQuery, ScreenerFieldExt, finance};
+use finance_query::{
+    EquityField, EquityRegion, EquityScreenerQuery, EquitySector, Region, Sector, SortOrder,
+    finance,
+};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Find US large-cap tech stocks
     let query = EquityScreenerQuery::new()
-        .size(50)
-        .sort_by(EquityField::IntradayMarketCap, false)
-        .add_condition(EquityField::Region.eq_str("us"))
-        .add_condition(EquityField::Sector.eq_str("Technology"))
-        .add_condition(EquityField::IntradayMarketCap.gt(10_000_000_000.0))
-        .add_condition(EquityField::AvgDailyVol3M.gt(1_000_000.0));
+        .count(50)?
+        .sort_by(EquityField::MarketCap, SortOrder::Descending)
+        .filter(EquityRegion.is(Region::UnitedStates))
+        .filter(EquitySector.is(Sector::Technology))
+        .filter(EquityField::MarketCap.gt(10_000_000_000.0))
+        .filter(EquityField::AvgVolume3M.gt(1_000_000.0));
 
-    let results = finance::custom_screener(query).await?;
-    println!("Found {} stocks", results.quotes.len());
+    let results = finance::custom_screener(&query).await?;
+    println!("Found {} stocks", results.rows.len());
     Ok(())
 }
 ```
@@ -411,14 +414,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Found 50 stocks
 ```
 
-!!! tip "Full Screener Reference"
-    See [Screeners](screeners.md) for the complete typed query API, all `EquityField` variants (80+), fund screener support, OR logic, preset constructors, and more.
+!!! tip "Full screener reference"
+    See [Screeners](screeners.md) for the complete typed query API, all `EquityField` variants (80+), fund screener support, OR logic, field discovery and preset constructors.
 
-## Sector & Industry Data
+## Sector & industry data
 
 ### Sectors
 
-Get comprehensive sector data:
+Get sector data:
 
 ```rust capture-output covers=finance_query::Sector
 use finance_query::{Sector, finance};
@@ -477,7 +480,7 @@ Sector ETFs: 10
 Industries: 13
 ```
 
-**Available `Sector` variants:**
+Available `Sector` variants:
 
 <!-- soothfast:bind finance_query::Sector -->
 
@@ -500,11 +503,11 @@ Industries: 13
 Get detailed industry data:
 
 ```rust capture-output
-use finance_query::finance;
+use finance_query::{Industry, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let semiconductors = finance::industry("semiconductors").await?;
+    let semiconductors = finance::industry(Industry::Semiconductors).await?;
 
     println!("Industry: {}", semiconductors.name);
     if let Some(overview) = &semiconductors.overview {
@@ -535,21 +538,21 @@ Industry: Semiconductors
   AMD - Advanced Micro Devices, Inc.
 ```
 
-**Common Industry Keys:**
+Common industry keys:
 
-- `"semiconductors"` - Semiconductor manufacturers
-- `"software-infrastructure"` - Software infrastructure
-- `"software-application"` - Application software
-- `"electronic-components"` - Electronic components
-- `"consumer-electronics"` - Consumer electronics
-- `"communication-equipment"` - Communication equipment
-- `"internet-content-information"` - Internet content & information
+- `"semiconductors"`: Semiconductor manufacturers
+- `"software-infrastructure"`: Software infrastructure
+- `"software-application"`: Application software
+- `"electronic-components"`: Electronic components
+- `"consumer-electronics"`: Consumer electronics
+- `"communication-equipment"`: Communication equipment
+- `"internet-content-information"`: Internet content & information
 
 To discover more industry keys, use the `sector()` function and check the `industries` field.
 
-## News & Transcripts
+## News & transcripts
 
-### General News
+### General news
 
 Get general market news:
 
@@ -562,8 +565,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for article in news.iter().take(10) {
         println!("{}", article.title);
-        println!("  Source: {}", article.source);
-        println!("  Time: {}", article.time);
+        println!("  Source: {}", article.source.as_deref().unwrap_or("-"));
+        println!("  Published: {:?}", article.published_at);
         println!("  Link: {}", article.link);
     }
     Ok(())
@@ -615,40 +618,34 @@ Dow Jones Forecast: Weak Jobs Report Supports Dow Near 55,000
 
 <!-- soothfast:claim finance_query::de_news.perfcnt.instructions < 54000 -->
 
-### Earnings Transcripts
+### Earnings transcripts
 
-Fetch earnings call transcripts:
+Fetch earnings call transcripts. The `yahoo_`-prefixed functions are Yahoo-only and are not routed through a provider set; `Ticker::earnings_transcript` is the routed fetch:
 
 ```rust capture-output
-use finance_query::finance;
+use finance_query::{FiscalQuarter, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Get the latest transcript
-    let latest = finance::earnings_transcript("AAPL", None, None).await?;
-    println!("Quarter: {} {}", latest.quarter(), latest.year());
-    println!(
-        "Speakers: {}",
-        latest.transcript_content.speaker_mapping.len()
-    );
+    let latest = finance::yahoo_transcript("AAPL", None, None).await?;
+    if let (Some(quarter), Some(year)) = (latest.quarter, latest.year) {
+        println!("Quarter: {quarter} {year}");
+    }
+    println!("Paragraphs: {}", latest.paragraphs.len());
 
     // Get specific quarter
-    let q4_2024 = finance::earnings_transcript("AAPL", Some("Q4"), Some(2024)).await?;
-    println!("Quarter: {} {}", q4_2024.quarter(), q4_2024.year());
+    let q4_2024 = finance::yahoo_transcript("AAPL", Some(FiscalQuarter::Q4), Some(2024)).await?;
+    println!("Title: {}", q4_2024.title.as_deref().unwrap_or("?"));
 
     // Get all available transcripts
-    let all = finance::earnings_transcripts("MSFT", None).await?;
+    let all = finance::yahoo_transcripts("MSFT", None).await?;
     println!("Found {} transcripts", all.len());
 
     // Get only recent transcripts
-    let recent = finance::earnings_transcripts("NVDA", Some(5)).await?;
+    let recent = finance::yahoo_transcripts("NVDA", Some(5)).await?;
     for t in &recent {
-        println!(
-            "{}: {} {}",
-            t.title,
-            t.transcript.quarter(),
-            t.transcript.year()
-        );
+        println!("{}: {:?}", t.title.as_deref().unwrap_or("?"), t.date);
     }
     Ok(())
 }
@@ -666,7 +663,7 @@ Q2 2026 Earnings Call: Q2 2026
 Q1 2026 Earnings Call: Q1 2026
 ```
 
-### News & Transcript Sentiment
+### News & transcript sentiment
 
 !!! info "Feature flag required"
     ```toml
@@ -675,7 +672,7 @@ Q1 2026 Earnings Call: Q1 2026
 
 With the `sentiment` feature enabled, news titles and transcript paragraphs are
 scored automatically using an offline [VADER](https://github.com/cjhutto/vaderSentiment)
-lexicon — no API key and no network call. Each `News` article carries an optional
+lexicon, with no API key and no network call. Each `News` article carries an optional
 `sentiment: Option<Sentiment>`, and every transcript paragraph is scored in place
 when the transcript is fetched:
 
@@ -692,7 +689,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Aggregate sentiment across a whole earnings call, length-weighted:
-    let transcript = finance::earnings_transcript("AAPL", None, None).await?;
+    let transcript = finance::yahoo_transcript("AAPL", None, None).await?;
     let overall = transcript.overall_sentiment();
     assert!(matches!(
         overall.label,
@@ -710,7 +707,7 @@ The Week That Was, The Week Ahead: Macro and Markets, August 9 → Neutral (+0.0
 The Week Ahead, CPI and Earnings Test the Stock Market Rally Near Record Highs → Neutral (+0.00)
 ```
 
-You can also score arbitrary text directly — the scoring itself is fully
+You can also score arbitrary text directly. The scoring itself is fully
 offline, so this example runs as a real test:
 
 ```rust capture-output feature=sentiment
@@ -731,17 +728,17 @@ score = 0.791
 confidence = 0.791
 ```
 
-**`Sentiment` fields:**
+`Sentiment` fields:
 
-- `label: SentimentLabel` — `Bullish`, `Neutral`, or `Bearish` (VADER threshold ±0.05)
-- `score: f64` — Compound score from -1.0 (most bearish) to +1.0 (most bullish)
-- `confidence: f64` — Magnitude of the score, 0.0 to 1.0
+- `label: SentimentLabel`: `Bullish`, `Neutral`, or `Bearish` (VADER threshold ±0.05)
+- `score: f64`: Compound score from -1.0 (most bearish) to +1.0 (most bullish)
+- `confidence: f64`: Magnitude of the score, 0.0 to 1.0
 
-## Market Sentiment
+## Market sentiment
 
-### Fear & Greed Index
+### Fear & Greed index
 
-Get the current CNN Fear & Greed Index reading from Alternative.me (no API key required):
+Get the current Fear & Greed Index reading from Alternative.me, an index of crypto (Bitcoin) market sentiment (no API key required):
 
 ```rust capture-output covers=finance_query::FearAndGreed
 use finance_query::finance;
@@ -762,17 +759,17 @@ Fear & Greed: 31 / 100
 Classification: Fear
 ```
 
-**`FearAndGreed` fields:**
+`FearAndGreed` fields:
 
 <!-- soothfast:bind finance_query::FearAndGreed -->
 
-- `value: u8` — Index value from 0 (Extreme Fear) to 100 (Extreme Greed)
-- `classification: FearGreedLabel` — One of `ExtremeFear`, `Fear`, `Neutral`, `Greed`, `ExtremeGreed`
-- `timestamp: i64` — Unix timestamp when the reading was recorded
+- `value: u8`: Index value from 0 (Extreme Fear) to 100 (Extreme Greed)
+- `classification: FearGreedLabel`: One of `ExtremeFear`, `Fear`, `Neutral`, `Greed`, `ExtremeGreed`
+- `timestamp: i64`: Unix timestamp when the reading was recorded
 
 <!-- /soothfast:bind -->
 
-## Reference Data
+## Reference data
 
 ### Exchanges
 
@@ -788,7 +785,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for exchange in &exchanges {
         println!(
             "{} - {} (suffix: {})",
-            exchange.country, exchange.market, exchange.suffix
+            exchange.country,
+            exchange.market,
+            exchange.suffix.as_deref().unwrap_or("none")
         );
     }
     Ok(())
@@ -893,15 +892,6 @@ United Kingdom - London Stock Exchange (suffix: .L)
 United Kingdom - London Stock Exchange (suffix: .IL)
 Venezuela - Caracas Stock Exchange (suffix: .CR)
 Vietnam - Ho Chi Minh City Stock Exchange (suffix: .VN)
-```
-
-**Example Output:**
-```
-United States - NYSE (suffix: )
-United States - NASDAQ (suffix: )
-Taiwan - Taiwan (suffix: .TW)
-France - Paris (suffix: .PA)
-Germany - XETRA (suffix: .DE)
 ```
 
 ### Currencies
@@ -1087,13 +1077,13 @@ CLF: CLF
 BRL: BRL
 ```
 
-## Next Steps
+## Next steps
 
-- [Screeners](screeners.md) - Full typed screener query builder with all 80+ `EquityField` variants
-- [Ticker API](ticker.md) - Symbol-specific operations
-- [Batch Tickers](tickers.md) - Efficient multi-symbol operations
-- [FRED & Treasury](providers/fred.md) - Macro-economic data (requires `fred` feature)
-- [Crypto](providers/coingecko.md) - CoinGecko cryptocurrency data (requires `crypto` feature)
-- [Feeds](feeds.md) - RSS/Atom news aggregation
-- [DataFrame Support](dataframe.md) - Convert responses to Polars DataFrames for analysis
-- [Configuration](configuration.md) - Regional settings and network options
+- [Screeners](screeners.md): Full typed screener query builder with all 80+ `EquityField` variants
+- [Ticker API](ticker.md): Symbol-specific operations
+- [Batch Tickers](tickers.md): Efficient multi-symbol operations
+- [FRED & Treasury](providers/fred.md): Macro-economic data (requires `fred` feature)
+- [Crypto](providers/coingecko.md): CoinGecko cryptocurrency data (requires `coingecko` feature)
+- [Feeds](feeds.md): RSS/Atom news aggregation
+- [DataFrame Support](dataframe.md): Convert responses to Polars DataFrames for analysis
+- [Configuration](configuration.md): Regional settings and network options

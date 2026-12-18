@@ -1,7 +1,7 @@
 //! Commodity price endpoints: oil, gas, metals, agriculture, and composite index.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
 
 use super::build_client;
 use super::models::*;
@@ -11,8 +11,8 @@ fn parse_commodity_series(json: &serde_json::Value) -> Result<CommoditySeriesDTO
     let name = json
         .get("name")
         .and_then(|v| v.as_str())
-        .unwrap_or("unknown")
-        .to_string();
+        .filter(|s| !s.is_empty())
+        .map(String::from);
     let interval = json
         .get("interval")
         .and_then(|v| v.as_str())
@@ -21,15 +21,14 @@ fn parse_commodity_series(json: &serde_json::Value) -> Result<CommoditySeriesDTO
     let unit = json
         .get("unit")
         .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
+        .filter(|s| !s.is_empty())
+        .map(String::from);
 
     let data = json
         .get("data")
         .and_then(|v| v.as_array())
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "data".to_string(),
-            context: "Missing data array in commodity response".to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure("data", "Missing data array in commodity response")
         })?
         .iter()
         .filter_map(|d| {
@@ -73,18 +72,18 @@ pub(crate) async fn fetch_commodity(
 /// Fetch canonical CommodityQuote for a commodity symbol.
 pub async fn fetch_commodities_quote_response(
     symbol: &str,
-) -> Result<crate::models::commodities::CommodityQuote> {
+) -> Result<finance_query_base::models::commodities::CommodityQuote> {
     let series = fetch_commodity(symbol, Some("daily")).await?;
     Ok(series_to_quote(symbol, series))
 }
 
 /// Map a commodity series to the canonical
-/// [`CommodityQuote`](crate::models::commodities::CommodityQuote), deriving
+/// [`CommodityQuote`](finance_query_base::models::commodities::CommodityQuote), deriving
 /// change from the two most recent data points.
 fn series_to_quote(
     symbol: &str,
     series: CommoditySeriesDTO,
-) -> crate::models::commodities::CommodityQuote {
+) -> finance_query_base::models::commodities::CommodityQuote {
     let (price, change, change_percent) = match series.data.len() {
         0 => (None, None, None),
         1 => (series.data[0].value, None, None),
@@ -102,10 +101,10 @@ fn series_to_quote(
             }
         }
     };
-    init!(crate::models::commodities::CommodityQuote {
+    init!(finance_query_base::models::commodities::CommodityQuote {
         symbol: symbol.to_string(),
-        name: Some(series.name),
-        unit: Some(series.unit),
+        name: series.name,
+        unit: series.unit,
         price,
         change,
         change_percent,
@@ -132,11 +131,11 @@ mod tests {
 
         let series = parse_commodity_series(&json).unwrap();
         assert_eq!(
-            series.name,
-            "Crude Oil Prices - West Texas Intermediate (WTI)"
+            series.name.as_deref(),
+            Some("Crude Oil Prices - West Texas Intermediate (WTI)")
         );
         assert_eq!(series.interval, "monthly");
-        assert_eq!(series.unit, "dollars per barrel");
+        assert_eq!(series.unit.as_deref(), Some("dollars per barrel"));
         assert_eq!(series.data.len(), 3);
         assert!((series.data[0].value.unwrap() - 72.68).abs() < 0.01);
         assert!(series.data[2].value.is_none()); // "." → None

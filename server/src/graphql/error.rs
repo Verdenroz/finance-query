@@ -1,7 +1,11 @@
 //! GraphQL error mapping from library errors.
 
 use async_graphql::{Error, ErrorExtensions};
-use finance_query::FinanceError;
+use chrono::NaiveDate;
+use finance_query::backtesting::BacktestError;
+use finance_query::{ErrorCategory, FinanceError, Region, TreasurySecurityType};
+
+use crate::services::backtest::BacktestBusy;
 use serde::de::DeserializeOwned;
 use std::future::Future;
 
@@ -10,15 +14,89 @@ use std::future::Future;
 /// Collapses the `serde_json::from_value(json).map_err(|e| async_graphql::Error::new(e.to_string()))`
 /// tail repeated across nearly every resolver.
 pub fn from_gql_json<T: DeserializeOwned>(json: serde_json::Value) -> Result<T, Error> {
-    serde_json::from_value(json).map_err(|e| Error::new(e.to_string()))
+    serde_json::from_value(json).map_err(|e| internal_error(e.to_string()))
+}
+
+/// A resolver rejected its own input; carries the `code`/`status` extensions
+/// every other client-facing error has.
+pub fn bad_request(message: impl Into<String>) -> Error {
+    Error::new(message).extend_with(|_, e| {
+        e.set("code", "BAD_REQUEST");
+        e.set("status", 400);
+    })
+}
+
+/// Parse a `YYYY-MM-DD` argument, rejecting anything else as a bad request.
+pub fn parse_date(arg_name: &str, value: &str) -> Result<NaiveDate, Error> {
+    value
+        .parse()
+        .map_err(|_| bad_request(format!("`{arg_name}` must be a YYYY-MM-DD date")))
+}
+
+/// Parse an optional date argument; an empty or blank value means no date.
+pub fn optional_date(arg_name: &str, value: Option<&str>) -> Result<Option<NaiveDate>, Error> {
+    value
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|value| parse_date(arg_name, value))
+        .transpose()
+}
+
+/// Parse an optional region code such as `US`, rejecting unknown codes.
+pub fn optional_region(value: Option<&str>) -> Result<Option<Region>, Error> {
+    value
+        .map(|code| {
+            code.parse()
+                .map_err(|_| bad_request(format!("Invalid region: '{code}'")))
+        })
+        .transpose()
+}
+
+/// Parse comma-separated Treasury security classes, rejecting unknown ones.
+pub fn security_types(csv: &str) -> Result<Vec<TreasurySecurityType>, Error> {
+    let mut types = Vec::new();
+    for name in csv.split(',').map(str::trim) {
+        let security_type = match name.parse() {
+            Ok(TreasurySecurityType::Unknown) | Err(_) => {
+                return Err(bad_request(format!(
+                    "Invalid securityType: '{name}'. Valid types: Bill, Note, Bond, CMB, TIPS, FRN"
+                )));
+            }
+            Ok(security_type) => security_type,
+        };
+        if !types.contains(&security_type) {
+            types.push(security_type);
+        }
+    }
+    Ok(types)
+}
+
+/// Parse a `YYYY-MM-DD` argument, also accepting epoch seconds read as the UTC
+/// calendar day they fall on.
+pub fn date_or_epoch(arg_name: &str, value: &str) -> Result<NaiveDate, Error> {
+    let value = value.trim();
+    value
+        .parse::<i64>()
+        .ok()
+        .and_then(|seconds| chrono::DateTime::from_timestamp(seconds, 0))
+        .map(|instant| instant.date_naive())
+        .map_or_else(|| parse_date(arg_name, value), Ok)
+}
+
+/// A failure inside the server rather than in the request.
+pub fn internal_error(message: impl Into<String>) -> Error {
+    Error::new(message).extend_with(|_, e| {
+        e.set("code", "INTERNAL_ERROR");
+        e.set("status", 500);
+    })
 }
 
 /// Run a service-layer future, map its error via [`to_gql_error`], and
 /// deserialize the resulting JSON into `T` in one step.
 ///
 /// Fits the common resolver shape of "call a service, get `T` back" with no
-/// intermediate processing (format transforms, pagination, filtering, ...) —
-/// those still compose `to_gql_error`/`from_gql_json` directly.
+/// intermediate processing (format transforms, pagination, filtering, ...).
+/// Those still compose `to_gql_error`/`from_gql_json` directly.
 pub async fn exec_gql<T, F>(fut: F) -> Result<T, Error>
 where
     T: DeserializeOwned,
@@ -33,26 +111,29 @@ pub fn to_gql_error(err: Box<dyn std::error::Error + Send + Sync>) -> Error {
     if let Some(fe) = err.downcast_ref::<FinanceError>() {
         return finance_error_to_gql(fe);
     }
-    Error::new(err.to_string()).extend_with(|_, e| {
-        e.set("code", "INTERNAL_ERROR");
-        e.set("status", 500);
-    })
+    if err.is::<BacktestBusy>() {
+        return Error::new(err.to_string()).extend_with(|_, e| {
+            e.set("code", "SERVICE_UNAVAILABLE");
+            e.set("status", 503);
+        });
+    }
+    if let Some(be) = err.downcast_ref::<BacktestError>() {
+        return backtest_error_to_gql(be);
+    }
+    internal_error(err.to_string())
 }
 
 fn finance_error_to_gql(err: &FinanceError) -> Error {
     let (code, status) = match err {
         FinanceError::SymbolNotFound { .. } => ("NOT_FOUND", 404),
-        FinanceError::InvalidParameter { .. } => ("BAD_REQUEST", 400),
+        FinanceError::InvalidParameter { .. } | FinanceError::Indicator(_) => ("BAD_REQUEST", 400),
         FinanceError::RateLimited { .. } => ("RATE_LIMITED", 429),
-        FinanceError::Timeout { .. } => ("TIMEOUT", 504),
-        // Keyless adapters keep the raw transport error, so their timeouts
-        // arrive here rather than as `Timeout`.
-        FinanceError::Http(_) if transport_error(err).is_some_and(reqwest::Error::is_timeout) => {
-            ("TIMEOUT", 504)
-        }
-        FinanceError::Http(_) | FinanceError::Network { .. } => ("BAD_GATEWAY", 502),
-        FinanceError::AuthenticationFailed { .. } => ("UNAUTHORIZED", 401),
-        FinanceError::NotEntitled { .. } => ("FORBIDDEN", 403),
+        _ if err.category() == ErrorCategory::Timeout => ("TIMEOUT", 504),
+        // Auth failures concern the server's own provider keys, not the caller.
+        FinanceError::Http { .. }
+        | FinanceError::Network { .. }
+        | FinanceError::AuthenticationFailed { .. }
+        | FinanceError::NotEntitled { .. } => ("BAD_GATEWAY", 502),
         FinanceError::Server { status, .. } => ("SERVER_ERROR", *status),
         FinanceError::NotSupported { .. }
         | FinanceError::NoProviderSupports { .. }
@@ -67,9 +148,25 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
     })
 }
 
+fn backtest_error_to_gql(err: &BacktestError) -> Error {
+    let (code, status) = match err {
+        BacktestError::InvalidParameter { .. }
+        | BacktestError::InvalidSpec { .. }
+        | BacktestError::InsufficientData { .. }
+        | BacktestError::Indicator(_) => ("BAD_REQUEST", 400),
+        BacktestError::Chart(_) => ("BAD_GATEWAY", 502),
+        _ => ("INTERNAL_ERROR", 500),
+    };
+
+    Error::new(err.to_string()).extend_with(|_, e| {
+        e.set("code", code);
+        e.set("status", status);
+    })
+}
+
 fn transport_error(err: &FinanceError) -> Option<&reqwest::Error> {
     match err {
-        FinanceError::Http(source) => source.downcast_ref(),
+        FinanceError::Http { source, .. } => source.downcast_ref(),
         _ => None,
     }
 }
@@ -77,10 +174,20 @@ fn transport_error(err: &FinanceError) -> Option<&reqwest::Error> {
 const LIBRARY_ROUTING_HINT: &str = "; route it ";
 
 /// Error text safe to show API clients: transport failures name only the
-/// upstream host (a `reqwest::Error` renders the full request URL), and the
-/// library-only `Providers::builder()` routing advice is dropped.
-fn client_message(err: &FinanceError) -> String {
-    if matches!(err, FinanceError::Http(_)) {
+/// upstream host (a `reqwest::Error` renders the full request URL), a
+/// rejected server credential names only the provider, and the library-only
+/// `Providers::builder()` routing advice is dropped.
+pub fn client_message(err: &FinanceError) -> String {
+    if let FinanceError::AuthenticationFailed { provider, .. }
+    | FinanceError::NotEntitled { provider, .. } = err
+    {
+        tracing::error!("Upstream credential refused: {err}");
+        return match provider {
+            Some(provider) => format!("{provider} refused the server's credentials"),
+            None => "An upstream provider refused the server's credentials".to_string(),
+        };
+    }
+    if matches!(err, FinanceError::Http { .. }) {
         let e = transport_error(err);
         let host = e
             .and_then(|e| e.url())
@@ -103,6 +210,101 @@ fn client_message(err: &FinanceError) -> String {
 mod tests {
     use super::*;
     use finance_query::{Operation, Provider};
+
+    fn gql_status(err: &Error) -> Option<async_graphql::Value> {
+        err.extensions
+            .as_ref()
+            .and_then(|ext| ext.get("status").cloned())
+    }
+
+    #[test]
+    fn resolver_input_errors_carry_a_400_status() {
+        assert_eq!(
+            gql_status(&bad_request("Invalid sector: 'x'")),
+            Some(async_graphql::Value::from(400))
+        );
+    }
+
+    #[test]
+    fn malformed_dates_are_a_400() {
+        assert!(parse_date("asOf", "2024-01-15").is_ok());
+        for value in ["", "2024-02-30", "15/01/2024"] {
+            let err = parse_date("asOf", value).unwrap_err();
+            assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+        }
+        for value in ["2024-02-30", "15/01/2024"] {
+            let err = optional_date("endDate", Some(value)).unwrap_err();
+            assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+        }
+        for value in [None, Some(""), Some("  ")] {
+            assert_eq!(optional_date("endDate", value).unwrap(), None);
+        }
+        assert_eq!(
+            optional_date("endDate", Some("2024-01-15")).unwrap(),
+            NaiveDate::from_ymd_opt(2024, 1, 15)
+        );
+        for value in ["2025-01-01", "1735689600", "1735775999"] {
+            assert_eq!(
+                date_or_epoch("date", value).unwrap().to_string(),
+                "2025-01-01"
+            );
+        }
+        for value in ["2025-02-30", "99999999999999999999", ""] {
+            let err = date_or_epoch("date", value).unwrap_err();
+            assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+        }
+    }
+
+    #[test]
+    fn upstream_key_failures_name_only_the_provider() {
+        let err =
+            FinanceError::authentication_failed("key sk-123 rejected").with_provider(Provider::Fmp);
+        assert_eq!(client_message(&err), "fmp refused the server's credentials");
+        let err = FinanceError::not_entitled("plan lacks endpoint /v3/secret");
+        assert!(!client_message(&err).contains("secret"));
+    }
+
+    #[test]
+    fn upstream_key_failures_are_bad_gateways() {
+        for err in [
+            FinanceError::authentication_failed("bad key"),
+            FinanceError::not_entitled("plan too small"),
+        ] {
+            assert_eq!(status_of(&err), Some(async_graphql::Value::from(502)));
+        }
+    }
+
+    #[test]
+    fn unknown_regions_and_security_types_are_a_400() {
+        assert_eq!(optional_region(Some("jp")).unwrap(), Some(Region::Japan));
+        assert_eq!(optional_region(None).unwrap(), None);
+        let err = optional_region(Some("XX")).unwrap_err();
+        assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+
+        assert_eq!(
+            security_types("Bill, CMB").unwrap(),
+            [
+                TreasurySecurityType::Bill,
+                TreasurySecurityType::CashManagementBill
+            ]
+        );
+        let err = security_types("Bill,Bnd").unwrap_err();
+        assert_eq!(gql_status(&err), Some(async_graphql::Value::from(400)));
+    }
+
+    #[test]
+    fn repeated_security_types_are_kept_once() {
+        assert_eq!(
+            security_types("Bill,bill, Bill").unwrap(),
+            [TreasurySecurityType::Bill]
+        );
+    }
+
+    #[test]
+    fn unparseable_service_json_is_a_500() {
+        let err = from_gql_json::<u32>(serde_json::json!("nope")).unwrap_err();
+        assert_eq!(gql_status(&err), Some(async_graphql::Value::from(500)));
+    }
 
     /// A `reqwest::Error` that `is_timeout()`, from a socket that accepts and
     /// never answers.
@@ -137,6 +339,50 @@ mod tests {
             .unwrap_err()
     }
 
+    fn backtest_status_of(err: &BacktestError) -> Option<async_graphql::Value> {
+        backtest_error_to_gql(err)
+            .extensions
+            .and_then(|ext| ext.get("status").cloned())
+    }
+
+    #[test]
+    fn backtest_input_errors_are_bad_requests() {
+        for err in [
+            BacktestError::invalid_param("initial_capital", "must be positive"),
+            BacktestError::insufficient_data(50, 10),
+        ] {
+            assert_eq!(
+                backtest_status_of(&err),
+                Some(async_graphql::Value::from(400))
+            );
+        }
+    }
+
+    #[test]
+    fn backtest_chart_failures_are_bad_gateways_and_the_rest_internal() {
+        let chart = BacktestError::chart("upstream down");
+        assert_eq!(
+            backtest_status_of(&chart),
+            Some(async_graphql::Value::from(502))
+        );
+        let position = BacktestError::position("bad fill");
+        assert_eq!(
+            backtest_status_of(&position),
+            Some(async_graphql::Value::from(500))
+        );
+    }
+
+    #[test]
+    fn boxed_backtest_errors_are_downcast() {
+        let boxed: Box<dyn std::error::Error + Send + Sync> = Box::new(
+            BacktestError::invalid_param("initial_capital", "must be positive"),
+        );
+        let status = to_gql_error(boxed)
+            .extensions
+            .and_then(|e| e.get("status").cloned());
+        assert_eq!(status, Some(async_graphql::Value::from(400)));
+    }
+
     #[tokio::test]
     async fn a_keyless_transport_timeout_is_a_gateway_timeout() {
         let err = FinanceError::from(timed_out().await);
@@ -150,14 +396,16 @@ mod tests {
     }
 
     #[test]
+    fn indicator_errors_are_bad_requests() {
+        let err = FinanceError::from(finance_query::indicators::IndicatorError::LengthMismatch);
+        assert_eq!(status_of(&err), Some(async_graphql::Value::from(400)));
+    }
+
+    #[test]
     fn library_timeouts_and_withheld_network_errors_use_gateway_statuses() {
-        let timeout = FinanceError::Timeout {
-            timeout: std::time::Duration::from_millis(5),
-        };
+        let timeout = FinanceError::timeout(std::time::Duration::from_millis(5));
         assert_eq!(status_of(&timeout), Some(async_graphql::Value::from(504)));
-        let net = FinanceError::Network {
-            provider: Provider::Fmp,
-        };
+        let net = FinanceError::network(Provider::Fmp);
         assert_eq!(status_of(&net), Some(async_graphql::Value::from(502)));
     }
 
@@ -171,15 +419,15 @@ mod tests {
 
     #[test]
     fn rest_clients_never_see_the_library_routing_hint() {
-        let not_supported = FinanceError::NotSupported {
-            provider: Provider::Finra,
-            operation: Operation::PriceTargetSummary,
-            candidates: vec![Provider::Finra, Provider::Fmp],
-        };
-        let all = FinanceError::NoProviderSupports {
-            operation: Operation::PriceTargetSummary,
-            tried: vec![Provider::Finra, Provider::Fmp],
-        };
+        let not_supported = FinanceError::not_supported(
+            Provider::Finra,
+            Operation::PriceTargetSummary,
+            vec![Provider::Finra, Provider::Fmp],
+        );
+        let all = FinanceError::no_provider_supports(
+            Operation::PriceTargetSummary,
+            vec![Provider::Finra, Provider::Fmp],
+        );
         assert!(not_supported.to_string().contains("Providers::builder"));
         for err in [not_supported, all] {
             let msg = client_message(&err);

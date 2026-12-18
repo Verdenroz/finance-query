@@ -22,9 +22,9 @@ where
 /// Contains detailed information about price, volume, market cap, and other trading data.
 ///
 /// The type parameter `F` controls how numeric fields are represented:
-/// - `SummaryDetail` / `SummaryDetail<Both>` — **default**; fields hold `FormattedValue<T>`
-/// - `SummaryDetail<Raw>` — fields hold `T` directly (e.g. `Option<f64>`)
-/// - `SummaryDetail<Pretty>` — fields hold `Option<String>` (human-readable)
+/// - `SummaryDetail` / `SummaryDetail<Both>`: default; fields hold `FormattedValue<T>`
+/// - `SummaryDetail<Raw>`: fields hold `T` directly (e.g. `Option<f64>`)
+/// - `SummaryDetail<Pretty>`: fields hold `Option<String>` (human-readable)
 ///
 /// Obtain converted views via [`Quote::as_raw`](super::super::quote::Quote::as_raw) or call
 /// `.as_raw()` / `.into_raw()` on a `SummaryDetail<Both>` directly.
@@ -34,10 +34,6 @@ where
 #[serde(rename_all = "camelCase", bound = "")]
 #[non_exhaustive]
 pub struct SummaryDetail<F: Format = Both> {
-    /// Algorithm (for crypto/special assets)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub algorithm: Option<serde_json::Value>,
-
     /// All-time high price
     #[serde(skip_serializing_if = "Option::is_none")]
     pub all_time_high: Option<F::Value<f64>>,
@@ -56,8 +52,8 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Average daily trading volume (10 day)
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
-    pub average_daily_volume10_day: Option<F::Value<f64>>,
+    #[serde(alias = "averageDailyVolume10Day")]
+    pub average_daily_volume_10d: Option<F::Value<f64>>,
 
     /// Average trading volume
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -65,8 +61,8 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Average trading volume (10 days)
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_volume_10d"))]
-    pub average_volume10days: Option<F::Value<f64>>,
+    #[serde(alias = "averageVolume10days")]
+    pub average_volume_10d: Option<F::Value<f64>>,
 
     /// Beta coefficient (volatility vs market)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -87,10 +83,6 @@ pub struct SummaryDetail<F: Format = Both> {
         skip_serializing_if = "Option::is_none"
     )]
     pub circulating_supply: Option<F::Value<f64>>,
-
-    /// CoinMarketCap link (for crypto)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub coin_market_cap_link: Option<serde_json::Value>,
 
     /// Currency code
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -196,8 +188,8 @@ pub struct SummaryDetail<F: Format = Both> {
 
     /// Price to sales ratio (trailing 12 months)
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "price_to_sales_ttm"))]
-    pub price_to_sales_trailing12_months: Option<F::Value<f64>>,
+    #[serde(alias = "priceToSalesTrailing12Months")]
+    pub price_to_sales_ttm: Option<F::Value<f64>>,
 
     /// Quarter-to-date return
     #[serde(
@@ -245,7 +237,11 @@ pub struct SummaryDetail<F: Format = Both> {
     pub to_currency: Option<String>,
 
     /// Total assets (for funds)
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::models::format::integral::<F, _>",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub total_assets: Option<F::Value<i64>>,
 
     /// Whether the security is tradeable
@@ -278,8 +274,8 @@ pub struct SummaryDetail<F: Format = Both> {
         deserialize_with = "lenient",
         skip_serializing_if = "Option::is_none"
     )]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "volume_24h"))]
-    pub volume24_hr: Option<F::Value<f64>>,
+    #[serde(alias = "volume24Hr")]
+    pub volume_24h: Option<F::Value<f64>>,
 
     /// Volume across all currencies (for crypto)
     #[serde(
@@ -289,7 +285,7 @@ pub struct SummaryDetail<F: Format = Both> {
     )]
     pub volume_all_currencies: Option<F::Value<f64>>,
 
-    /// Yield (for bonds/funds)
+    /// Yield (for bonds/funds), as a fraction (0.04 = 4%)
     #[serde(rename = "yield", skip_serializing_if = "Option::is_none")]
     pub yield_value: Option<F::Value<f64>>,
 
@@ -304,7 +300,8 @@ pub struct SummaryDetail<F: Format = Both> {
 
 impl SummaryDetail<Both> {
     /// Rescales the 5-year average yield, which Yahoo sends in percent, to a fraction like the other yields.
-    pub(crate) fn with_fraction_units(self) -> Self {
+    #[doc(hidden)]
+    pub fn with_fraction_units(self) -> Self {
         Self {
             five_year_avg_dividend_yield: self
                 .five_year_avg_dividend_yield

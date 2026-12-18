@@ -6,16 +6,16 @@
 //! trades on a non-UTC exchange (e.g. Tokyo, Hong Kong) to ensure weekly and
 //! monthly bucket boundaries align with the local calendar.
 //!
-//! # How it works — fast path (engine pre-computation)
+//! # How it works: fast path (engine pre-computation)
 //!
 //! When the strategy is built with [`StrategyBuilder`], the engine pre-computes
 //! all HTF indicator arrays once before the main simulation loop:
 //!
 //! 1. Collects [`HtfIndicatorSpec`]s from `HtfCondition::htf_requirements()`.
-//! 2. Resamples the full candle history to each unique HTF interval **once**.
+//! 2. Resamples the full candle history to each unique HTF interval once.
 //! 3. Computes the inner indicators on the resampled data.
 //! 4. Stretches results back to base-timeframe length via `base_to_htf_index`.
-//! 5. Stores stretched arrays in `StrategyContext::indicators` under `htf_key`.
+//! 5. Stores stretched arrays under `htf_key`, read with `ctx.indicator(key)`.
 //!
 //! On each bar, `evaluate()` does only O(k) work (k = # inner indicators):
 //! it reads the pre-computed values, builds a tiny 2-element indicator map, and
@@ -23,13 +23,16 @@
 //! stores `[prev, current]`. The inner condition keeps the full base candle
 //! history and index, so price-action refs, candle-window refs, and position
 //! conditions all stay on the base timeframe; only indicator refs read HTF
-//! values.
+//! values. Custom series are computed on the resampled candles and stretched
+//! like built-in indicators. A windowed combinator such as
+//! `close().highest(4)` is materialized on the HTF bars, which makes it the one
+//! case where a price ref reads the higher timeframe.
 //!
 //! # Fallback (dynamic resampling)
 //!
 //! If the pre-computed arrays are not found in `ctx.indicators` (e.g. a raw
 //! [`Strategy`] implementation that doesn't forward `htf_requirements()`), the
-//! condition falls back to dynamic resampling — O(n) per bar, O(n²) total —
+//! condition falls back to dynamic resampling (O(n) per bar, O(n²) total)
 //! with the same context shape as the fast path. One divergence is inherent:
 //! the fallback sees only candles up to the current bar, so it counts an HTF
 //! bar as completed one base bar later than the fast path does on the bucket's
@@ -46,10 +49,10 @@
 //! // Enter only when daily EMA10 crosses EMA30 AND weekly price > SMA20
 //! let strategy = StrategyBuilder::new("MTF Confirmation")
 //!     .entry(
-//!         ema(10).crosses_above_ref(ema(30))
-//!             .and(htf(Interval::OneWeek, price().above_ref(sma(20))))
+//!         ema(10).crosses_above(ema(30))
+//!             .and(htf(Interval::OneWeek, price().above(sma(20))))
 //!     )
-//!     .exit(ema(10).crosses_below_ref(ema(30)))
+//!     .exit(ema(10).crosses_below(ema(30)))
 //!     .build();
 //! ```
 //!
@@ -59,20 +62,20 @@
 //! use finance_query::backtesting::refs::*;
 //! use finance_query::{Interval, Region};
 //!
-//! let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above_ref(sma(20)));
+//! let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above(sma(20)));
 //! ```
 //!
 //! [`StrategyBuilder`]: crate::strategy::StrategyBuilder
 //! [`Strategy`]: crate::strategy::Strategy
 
-use std::collections::HashMap;
-
 use crate::condition::{Condition, HtfIndicatorSpec};
-use crate::engine::compute_for_candles;
+use crate::engine::compute_htf_map;
+use crate::indicator::CustomSeries;
 use crate::resample::resample;
 use crate::strategy::StrategyContext;
 use finance_query_types::constants::{Interval, Region};
 use finance_query_types::indicators::Indicator;
+use finance_query_types::indicators::SeriesMap;
 
 /// A condition that evaluates its inner condition on a resampled HTF candle series.
 ///
@@ -88,6 +91,11 @@ pub struct HtfCondition<C: Condition> {
     /// function of `self`, so `evaluate` never has to re-walk the condition tree
     /// or re-format lookup keys on a per-bar basis.
     specs: Vec<HtfIndicatorSpec>,
+    /// Custom series of `inner`, scoped to this interval.
+    customs: Vec<CustomSeries>,
+    /// Series an inner `htf` already scoped. Only reported to the engine; the
+    /// inner condition reads them from the full context.
+    inherited: Vec<CustomSeries>,
 }
 
 impl<C: Condition> Condition for HtfCondition<C> {
@@ -100,44 +108,47 @@ impl<C: Condition> Condition for HtfCondition<C> {
         // We build a tiny 2-element indicators map [prev, curr] so that the inner
         // condition's crossover helpers (indicator_prev / crossed_above etc.) work
         // correctly, then evaluate with indicator_index pinned to the curr slot.
-        if !self.specs.is_empty() {
-            let mut mini_indicators: HashMap<String, Vec<Option<f64>>> =
-                HashMap::with_capacity(self.specs.len());
-            let mut all_found = true;
-
-            for spec in &self.specs {
-                if let Some(stretched) = ctx.indicators.get(&spec.htf_key) {
-                    let curr = stretched.get(ctx.index).copied().flatten();
-                    let prev = ctx
-                        .index
-                        .checked_sub(1)
-                        .and_then(|pi| stretched.get(pi).copied().flatten());
-                    mini_indicators.insert(spec.base_key.clone(), vec![prev, curr]);
-                } else {
-                    all_found = false;
-                    break;
-                }
-            }
-
-            if all_found {
-                // Full base candle history with indicator_index pinned to the
-                // [prev, curr] map: price refs and position conditions keep
-                // base-bar indexing while indicator refs read the HTF pair.
-                let htf_ctx = StrategyContext {
-                    candles: ctx.candles,
-                    index: ctx.index,
-                    position: ctx.position,
-                    equity: ctx.equity,
-                    indicators: &mini_indicators,
-                    extremes: ctx.extremes,
-                    indicator_index: Some(1),
-                };
-                return self.inner.evaluate(&htf_ctx);
-            }
-        } else {
-            // Pure price condition — no HTF indicators needed.
+        if self.specs.is_empty() && self.customs.is_empty() {
+            // Pure price condition: no HTF series needed.
             // Evaluate directly so price() reads from the current base bar.
             return self.inner.evaluate(ctx);
+        }
+
+        let mut mini_indicators: SeriesMap = SeriesMap::with_capacity_and_hasher(
+            self.specs.len() + self.customs.len(),
+            Default::default(),
+        );
+        let mut all_found = true;
+
+        for (base_key, htf_key) in self.lookups() {
+            if let Some(stretched) = ctx.indicators.get(htf_key) {
+                let curr = stretched.get(ctx.index).copied().flatten();
+                let prev = ctx
+                    .index
+                    .checked_sub(1)
+                    .and_then(|pi| stretched.get(pi).copied().flatten());
+                mini_indicators.insert(base_key.to_string(), vec![prev, curr]);
+            } else {
+                all_found = false;
+                break;
+            }
+        }
+
+        if all_found {
+            // Full base candle history with indicator_index pinned to the
+            // [prev, curr] map: price refs and position conditions keep
+            // base-bar indexing while indicator refs read the HTF pair.
+            let htf_ctx = StrategyContext {
+                candles: ctx.candles,
+                index: ctx.index,
+                position: ctx.position,
+                equity: ctx.equity,
+                indicators: &mini_indicators,
+                slots: Default::default(),
+                extremes: ctx.extremes,
+                indicator_index: Some(1),
+            };
+            return self.inner.evaluate(&htf_ctx);
         }
 
         // ── Fallback: dynamic resampling (O(n) per bar → O(n²) total) ────────
@@ -154,7 +165,7 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.evaluate_dynamic(ctx)
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         // HtfCondition resolves its own indicators on resampled data.
         // The main engine must NOT pre-compute these on the base-TF candles.
         vec![]
@@ -164,8 +175,20 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.specs.clone()
     }
 
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        self.customs
+            .iter()
+            .chain(&self.inherited)
+            .cloned()
+            .collect()
+    }
+
     fn tracks_position_extremes(&self) -> bool {
         self.inner.tracks_position_extremes()
+    }
+
+    fn validate(&self) -> crate::error::Result<()> {
+        self.inner.validate()
     }
 
     fn description(&self) -> String {
@@ -176,23 +199,50 @@ impl<C: Condition> Condition for HtfCondition<C> {
 impl<C: Condition> HtfCondition<C> {
     fn new(interval: Interval, inner: C, utc_offset_secs: i64) -> Self {
         let interval_str = interval.as_str();
-        let specs = inner
-            .required_indicators()
+        let mut specs: Vec<HtfIndicatorSpec> = Vec::new();
+        for indicator in inner.required_indicators() {
+            for base_key in indicator.keys() {
+                if specs.iter().any(|spec| spec.base_key == base_key) {
+                    continue;
+                }
+                specs.push(HtfIndicatorSpec {
+                    interval,
+                    htf_key: match utc_offset_secs {
+                        0 => format!("htf_{}_{}", interval_str, base_key),
+                        offset => format!("htf_{}_utc{}_{}", interval_str, offset, base_key),
+                    },
+                    base_key,
+                    indicator: indicator.clone(),
+                    utc_offset_secs,
+                });
+            }
+        }
+        let (inherited, own): (Vec<_>, Vec<_>) = inner
+            .custom_indicators()
             .into_iter()
-            .map(|(base_key, indicator)| HtfIndicatorSpec {
-                interval,
-                htf_key: format!("htf_{}_{}", interval_str, base_key),
-                base_key,
-                indicator,
-                utc_offset_secs,
-            })
+            .partition(|spec| spec.scope().is_some());
+        let customs = own
+            .into_iter()
+            .map(|spec| spec.scoped(interval, utc_offset_secs))
             .collect();
         Self {
             interval,
             inner,
             utc_offset_secs,
             specs,
+            customs,
+            inherited,
         }
+    }
+
+    /// `(key the inner condition reads, key of the stretched array)` pairs.
+    fn lookups(&self) -> impl Iterator<Item = (&str, &str)> {
+        let built_in = self
+            .specs
+            .iter()
+            .map(|s| (s.base_key.as_str(), s.htf_key.as_str()));
+        let custom = self.customs.iter().map(|s| (s.map_key(), s.key()));
+        built_in.chain(custom)
     }
 
     /// Dynamic resampling fallback used when pre-computed data is unavailable.
@@ -206,12 +256,7 @@ impl<C: Condition> HtfCondition<C> {
     fn evaluate_dynamic(&self, ctx: &StrategyContext) -> bool {
         let htf_candles = resample(ctx.candles, self.interval, self.utc_offset_secs);
 
-        let required = self
-            .specs
-            .iter()
-            .map(|s| (s.base_key.clone(), s.indicator))
-            .collect();
-        let htf_indicators = match compute_for_candles(&htf_candles, required) {
+        let htf_indicators = match compute_htf_map(&htf_candles, &self.specs, &self.customs) {
             Ok(map) => map,
             Err(e) => {
                 tracing::warn!(target: log_target!(), "HTF indicator computation failed: {}", e);
@@ -226,14 +271,16 @@ impl<C: Condition> HtfCondition<C> {
             .checked_sub(1)
             .and_then(|pi| last_completed(ctx.candles[pi].timestamp));
 
-        let mut mini_indicators: HashMap<String, Vec<Option<f64>>> =
-            HashMap::with_capacity(self.specs.len());
-        for spec in &self.specs {
-            let series = htf_indicators.get(&spec.base_key);
+        let mut mini_indicators: SeriesMap = SeriesMap::with_capacity_and_hasher(
+            self.specs.len() + self.customs.len(),
+            Default::default(),
+        );
+        for (base_key, _) in self.lookups() {
+            let series = htf_indicators.get(base_key);
             let at = |idx: Option<usize>| {
                 idx.and_then(|i| series.and_then(|v| v.get(i)).copied().flatten())
             };
-            mini_indicators.insert(spec.base_key.clone(), vec![at(prev_idx), at(curr_idx)]);
+            mini_indicators.insert(base_key.to_string(), vec![at(prev_idx), at(curr_idx)]);
         }
 
         let htf_ctx = StrategyContext {
@@ -242,6 +289,7 @@ impl<C: Condition> HtfCondition<C> {
             position: ctx.position,
             equity: ctx.equity,
             indicators: &mini_indicators,
+            slots: Default::default(),
             extremes: ctx.extremes,
             indicator_index: Some(1),
         };
@@ -256,8 +304,8 @@ impl<C: Condition> HtfCondition<C> {
 ///
 /// # Arguments
 ///
-/// * `interval` – Target higher timeframe (e.g. `Interval::OneWeek`)
-/// * `cond` – Any condition to evaluate on the HTF candles
+/// * `interval`: Target higher timeframe (e.g. `Interval::OneWeek`)
+/// * `cond`: Any condition to evaluate on the HTF candles
 ///
 /// # Example
 ///
@@ -266,8 +314,8 @@ impl<C: Condition> HtfCondition<C> {
 /// use finance_query::Interval;
 ///
 /// // Entry only when weekly price is above its 20-bar SMA
-/// let weekly_uptrend = htf(Interval::OneWeek, price().above_ref(sma(20)));
-/// let entry = ema(10).crosses_above_ref(ema(30)).and(weekly_uptrend);
+/// let weekly_uptrend = htf(Interval::OneWeek, price().above(sma(20)));
+/// let entry = ema(10).crosses_above(ema(30)).and(weekly_uptrend);
 /// ```
 pub fn htf<C: Condition>(interval: Interval, cond: C) -> HtfCondition<C> {
     HtfCondition::new(interval, cond, 0)
@@ -282,9 +330,9 @@ pub fn htf<C: Condition>(interval: Interval, cond: C) -> HtfCondition<C> {
 ///
 /// # Arguments
 ///
-/// * `interval` – Target higher timeframe (e.g. `Interval::OneWeek`)
-/// * `region`   – Exchange region used to derive the UTC offset
-/// * `cond`     – Any condition to evaluate on the HTF candles
+/// * `interval`: Target higher timeframe (e.g. `Interval::OneWeek`)
+/// * `region`: Exchange region used to derive the UTC offset
+/// * `cond`: Any condition to evaluate on the HTF candles
 ///
 /// # Example
 ///
@@ -292,7 +340,7 @@ pub fn htf<C: Condition>(interval: Interval, cond: C) -> HtfCondition<C> {
 /// use finance_query::backtesting::refs::*;
 /// use finance_query::{Interval, Region};
 ///
-/// let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above_ref(sma(20)));
+/// let weekly_trend = htf_region(Interval::OneWeek, Region::Japan, price().above(sma(20)));
 /// ```
 pub fn htf_region<C: Condition>(interval: Interval, region: Region, cond: C) -> HtfCondition<C> {
     HtfCondition::new(interval, cond, region.utc_offset_secs())
@@ -307,7 +355,7 @@ mod tests {
     use crate::position::{Position, PositionSide};
     use crate::refs::{IndicatorRefExt, price, relative_volume, sma};
     use crate::signal::Signal;
-    use crate::strategy::StrategyBuilder;
+    use crate::strategy::{Strategy, StrategyBuilder};
     use finance_query_types::Candle;
 
     const DAY: i64 = 86_400;
@@ -332,7 +380,7 @@ mod tests {
             .collect()
     }
 
-    /// Rises, falls, then rises again — enough regime changes to produce
+    /// Rises, falls, then rises again: enough regime changes to produce
     /// multiple weekly HTF crossings of the SMA.
     fn zigzag_prices(n: usize) -> Vec<f64> {
         (0..n)
@@ -352,8 +400,8 @@ mod tests {
             .unwrap();
 
         let strategy = StrategyBuilder::new("HTF Characterization")
-            .entry(htf(Interval::OneWeek, price().above_ref(sma(3))))
-            .exit(htf(Interval::OneWeek, price().below_ref(sma(3))))
+            .entry(htf(Interval::OneWeek, price().above(sma(3))))
+            .exit(htf(Interval::OneWeek, price().below(sma(3))))
             .build();
 
         let result = BacktestEngine::new(config)
@@ -388,11 +436,36 @@ mod tests {
 
     #[test]
     fn test_precomputed_keys_match_htf_requirements() {
-        let cond = htf(Interval::OneWeek, price().above_ref(sma(20)));
+        let cond = htf(Interval::OneWeek, price().above(sma(20)));
         let specs = cond.htf_requirements();
         assert_eq!(specs.len(), 1);
         assert_eq!(specs[0].base_key, "sma_20");
         assert_eq!(specs[0].htf_key, "htf_1wk_sma_20");
+    }
+
+    #[test]
+    fn test_regions_with_different_offsets_get_separate_series() {
+        let utc = htf(Interval::OneWeek, sma(5).above(0.0));
+        let tokyo = htf_region(Interval::OneWeek, Region::Japan, sma(5).above(0.0));
+        let hong_kong = htf_region(Interval::OneWeek, Region::HongKong, sma(5).above(0.0));
+        let strategy = StrategyBuilder::new("regions")
+            .entry(utc.and(tokyo).and(hong_kong))
+            .exit(price().below(0.0))
+            .build();
+
+        let keys: Vec<String> = strategy
+            .htf_requirements()
+            .into_iter()
+            .map(|s| s.htf_key)
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "htf_1wk_sma_5",
+                "htf_1wk_utc28800_sma_5",
+                "htf_1wk_utc32400_sma_5"
+            ]
+        );
     }
 
     #[test]
@@ -404,7 +477,7 @@ mod tests {
     #[test]
     fn test_mixed_condition_keeps_base_candle_history() {
         let candles = daily_candles(&[100.0; 30]);
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("htf_1wk_sma_3".to_string(), vec![Some(1.0); 30]);
 
         let cond = htf(
@@ -417,6 +490,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -426,7 +500,7 @@ mod tests {
     #[test]
     fn test_position_condition_sees_base_history() {
         let candles = daily_candles(&[100.0; 30]);
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("htf_1wk_sma_3".to_string(), vec![Some(1.0); 30]);
         let entry_ts = candles[10].timestamp;
         let pos = Position::new(
@@ -445,6 +519,7 @@ mod tests {
             position: Some(&pos),
             equity: 10_000.0,
             indicators: &indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -454,7 +529,7 @@ mod tests {
     #[test]
     fn test_fast_path_reads_curr_slot_at_bar_0() {
         let candles = daily_candles(&[100.0]);
-        let mut indicators = HashMap::new();
+        let mut indicators = SeriesMap::default();
         indicators.insert("htf_1wk_sma_3".to_string(), vec![Some(5.0)]);
 
         let cond = htf(Interval::OneWeek, sma(3).above(0.0));
@@ -464,6 +539,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
@@ -475,7 +551,7 @@ mod tests {
         let mut prices = vec![99.0; 14];
         prices.push(101.0);
         let candles = daily_candles(&prices);
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
 
         let cond = htf(
             Interval::OneWeek,
@@ -487,6 +563,7 @@ mod tests {
             position: None,
             equity: 10_000.0,
             indicators: &indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };

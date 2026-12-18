@@ -1,12 +1,12 @@
-//! GraphQL types for predefined and custom stock/fund screeners.
+//! GraphQL types for predefined and custom stock/fund screeners and the field listing.
 //!
 //! `ScreenerQuote`'s `FormattedValue<T>` fields follow the same convention as
 //! `GqlQuote`: the resolver runs `ValueFormat::transform()` on the raw JSON
 //! first, so these are exposed as opaque `Json<GqlFormattedValue>` here
 //! (scalar in raw mode, string in fmt mode, full object in both mode).
 
+use super::enums::{GqlScreenerFieldKind, GqlScreenerQuoteType, GqlSortOrder};
 use super::formatted::GqlFormattedValue;
-use crate::graphql::pagination::GqlPageInfo;
 use async_graphql::{InputObject, Json, SimpleObject};
 use serde::Deserialize;
 
@@ -16,11 +16,11 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlScreenerQuote {
     pub symbol: String,
-    pub short_name: String,
+    pub short_name: Option<String>,
     pub long_name: Option<String>,
     pub display_name: Option<String>,
     pub quote_type: String,
-    pub exchange: String,
+    pub exchange: Option<String>,
     pub regular_market_price: Json<GqlFormattedValue>,
     pub regular_market_change: Json<GqlFormattedValue>,
     pub regular_market_change_percent: Json<GqlFormattedValue>,
@@ -30,8 +30,10 @@ pub struct GqlScreenerQuote {
     pub regular_market_previous_close: Option<Json<GqlFormattedValue>>,
     pub regular_market_time: Option<Json<GqlFormattedValue>>,
     pub regular_market_volume: Option<Json<GqlFormattedValue>>,
-    pub average_daily_volume3_month: Option<Json<GqlFormattedValue>>,
-    pub average_daily_volume10_day: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "averageDailyVolume3m")]
+    pub average_daily_volume_3m: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "averageDailyVolume10d")]
+    pub average_daily_volume_10d: Option<Json<GqlFormattedValue>>,
     pub market_cap: Option<Json<GqlFormattedValue>>,
     pub shares_outstanding: Option<Json<GqlFormattedValue>>,
     pub fifty_two_week_high: Option<Json<GqlFormattedValue>>,
@@ -80,7 +82,7 @@ pub struct GqlScreenerQuote {
     pub currency: Option<String>,
 }
 
-/// Results from a predefined or custom screener.
+/// Results from a predefined screener.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
@@ -92,45 +94,89 @@ pub struct GqlScreenerResults {
     pub description: Option<String>,
     pub last_updated: Option<i64>,
     pub total: Option<i64>,
-    /// Present only for `customScreener` (predefined `screener` has no
-    /// underlying offset support upstream, so no pagination metadata to report).
-    #[serde(skip)]
-    pub page_info: Option<GqlPageInfo>,
 }
 
-/// A single filter condition for `customScreener`. `field`/`operator` are
-/// validated against `EquityField`/`FundField` server-side (safe to splice
-/// into the upstream Yahoo query only after that match succeeds) — same
-/// validation as the REST `/v2/screeners/custom` endpoint.
-#[derive(InputObject, Debug, Clone)]
+/// One row of a custom screener page.
+#[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
 #[graphql(rename_fields = "camelCase")]
-pub struct GqlFilterCondition {
-    /// Field name (e.g. "region", "avgdailyvol3m", "intradaymarketcap").
-    pub field: String,
-    /// Operator: eq, gt, gte, lt, lte, btwn.
-    pub operator: String,
-    /// Value(s) for the condition — a number, string, or `[min, max]` array for `btwn`.
-    pub value: Json<serde_json::Value>,
+#[serde(rename_all = "camelCase", default)]
+pub struct GqlScreenerRow {
+    /// The row's quote.
+    pub quote: GqlScreenerQuote,
+    /// Requested `columns`, keyed by field name, each a formatted number.
+    pub values: Json<serde_json::Value>,
+    /// Category values (sector, exchange) Yahoo returned with the row.
+    pub categories: Option<Json<serde_json::Value>>,
 }
 
-/// Input for the `customScreener` root field.
+/// One page of custom screener results.
+#[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
+#[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
+pub struct GqlCustomScreenerResults {
+    pub rows: Vec<GqlScreenerRow>,
+    /// Matches across all pages, when Yahoo reports them.
+    pub total: Option<i64>,
+    pub offset: i64,
+    /// Records on this page, including skipped ones.
+    #[graphql(name = "size")]
+    pub records: i64,
+    /// Records dropped because they carried no symbol or failed to decode.
+    pub skipped: i64,
+}
+
+/// Sorting of a custom screener page.
+#[derive(InputObject, Debug, Clone, Default)]
+#[graphql(rename_fields = "camelCase")]
+pub struct GqlScreenerSort {
+    /// Field to sort by (default: the quote type's default field).
+    pub field: Option<String>,
+    /// Sort order (default: desc).
+    pub order: Option<GqlSortOrder>,
+}
+
+/// A filter tree and its settings for `customScreener`. Every value is
+/// validated by the library; `GET /v2/screeners/fields` lists the valid ones.
 #[derive(InputObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
 pub struct GqlCustomScreenerInput {
+    /// Quote type (default: equity).
+    pub quote_type: Option<GqlScreenerQuoteType>,
     /// Number of results (default: 25, max: 250).
-    #[graphql(default = 25)]
-    pub size: u32,
+    pub size: Option<u32>,
     /// Pagination offset (default: 0).
-    #[graphql(default)]
-    pub offset: u32,
-    /// Sort direction ascending (default: false = descending).
-    #[graphql(default)]
-    pub sort_ascending: bool,
-    /// Field to sort by (default: intradaymarketcap).
-    pub sort_field: Option<String>,
-    /// Quote type: EQUITY or MUTUALFUND (default: EQUITY).
-    pub quote_type: Option<String>,
-    /// Filter conditions.
-    #[graphql(default)]
-    pub filters: Vec<GqlFilterCondition>,
+    pub offset: Option<u32>,
+    /// Sort field and order; each defaults to the quote type's default.
+    pub sort: Option<GqlScreenerSort>,
+    /// Extra fields to return per row in `values`.
+    pub columns: Option<Vec<String>>,
+    /// Filter tree: `{"and": [...]}`, `{"or": [...]}` or `{"field", "op", "value"}`.
+    pub filter: Option<Json<serde_json::Value>>,
+}
+
+/// A field a custom screener accepts.
+#[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
+#[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
+pub struct GqlScreenerField {
+    pub name: String,
+    pub kind: GqlScreenerFieldKind,
+    pub description: String,
+    /// Unit of a numeric field.
+    pub unit: Option<String>,
+    /// Filter operators the field accepts.
+    pub operators: Vec<String>,
+    /// Allowed values of a categorical field.
+    pub values: Vec<String>,
+}
+
+/// The fields a custom screener accepts for one quote type.
+#[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
+#[graphql(rename_fields = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
+pub struct GqlScreenerFields {
+    pub quote_type: GqlScreenerQuoteType,
+    pub fields: Vec<GqlScreenerField>,
+    /// Largest accepted page size.
+    pub max_size: i64,
 }

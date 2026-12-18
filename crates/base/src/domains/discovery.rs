@@ -4,16 +4,18 @@
 
 use std::sync::Arc;
 
+use chrono::NaiveDate;
+
 use crate::error::Result;
 use crate::models::discovery::reference::{
-    ExchangeInfo, ScreenerFilters, ScreenerMatch, SymbolDetails, SymbolMatch,
+    ExchangeInfo, ScreenCriteria, ScreenResults, SymbolDetails, SymbolMatch,
 };
 use crate::providers::Capability;
 
 domain_handle! {
     /// Symbol discovery backed by configured data providers.
     ///
-    /// Unlike [`crate::finance::search`] — a Yahoo-only convenience shortcut —
+    /// Unlike `finance::search` (a Yahoo-only convenience shortcut),
     /// this routes through [`Capability::DISCOVERY`], so it honours the provider
     /// priority configured on `Providers::builder`
     /// and falls back across providers.
@@ -27,13 +29,13 @@ domain_handle! {
 impl Discovery {
     /// Fetch one independently addressable delisted page (zero-based).
     ///
-    /// `page` must be below 10,000 and `limit` in 1–100.
+    /// `limit` must be in 1 to 100 and `page` below 10,000.
     ///
     /// Callers fetching pages in parallel must check contiguous coverage,
     /// repeated records and the empty terminal page. Unlike
     /// [`delisted_stocks_page`](Self::delisted_stocks_page), this does not carry
     /// scan-progress validation.
-    pub async fn delisted_stocks_page_at(&self, page: u32, limit: u32) -> Result<Vec<SymbolMatch>> {
+    pub async fn delisted_stocks_page_at(&self, limit: u32, page: u32) -> Result<Vec<SymbolMatch>> {
         dispatch_via!(
             self,
             DISCOVERY,
@@ -41,12 +43,12 @@ impl Discovery {
             DelistedStocksPageAt,
             fetch_delisted_stocks_page_at,
             [],
-            page,
-            limit
+            limit,
+            page
         )
     }
 
-    /// Fetch one delisted-stock page of 1–100 rows. Persist the returned cursor
+    /// Fetch one delisted-stock page of 1 to 100 rows. Persist the returned cursor
     /// with the records and pass it back with the same `limit`.
     pub async fn delisted_stocks_page(
         &self,
@@ -123,9 +125,8 @@ impl Discovery {
             .await
     }
 
-    /// Fetch details as of YYYY-MM-DD, independently of undated detail cache entries.
-    pub async fn details_at(&self, symbol: &str, date: &str) -> Result<SymbolDetails> {
-        crate::providers::stock_listing::date(date)?;
+    /// Fetch details as of `date`, independently of undated detail cache entries.
+    pub async fn details_at(&self, symbol: &str, date: NaiveDate) -> Result<SymbolDetails> {
         let key = serde_json::to_string(&("details_at", symbol, date))?;
         self.details_cache
             .get_or_try(key, || async {
@@ -242,7 +243,7 @@ impl Discovery {
     /// Fetch the providers' whole listed-security universe.
     ///
     /// `active = false` asks for delisted securities instead. This is an
-    /// unfiltered dump — expect thousands of rows in one response — so prefer
+    /// unfiltered dump (expect thousands of rows in one response), so prefer
     /// [`search`](Self::search) when you have a query. Cached per `active`.
     /// EDGAR serves `active = true` keylessly from SEC's bulk ticker files
     /// (no exchange-listing history, so `active = false` isn't supported
@@ -277,9 +278,9 @@ impl Discovery {
 
     /// Run a screener query over the providers' universe.
     ///
-    /// Not cached — screener filters are open-ended and results are
+    /// Not cached: screen criteria are open-ended and results are
     /// price-sensitive, so every call fetches fresh.
-    pub async fn screener(&self, filters: &ScreenerFilters) -> Result<Vec<ScreenerMatch>> {
+    pub async fn screener(&self, filters: &ScreenCriteria) -> Result<ScreenResults> {
         let filters = filters.clone();
         dispatch_via!(
             self,

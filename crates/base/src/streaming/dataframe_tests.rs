@@ -1,18 +1,17 @@
 use super::alerts::{AlertCondition, AlertEvent};
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 use super::book::{BookLevel, OrderBookUpdate};
-#[cfg(feature = "fred")]
-use super::economic::SeriesUpdate;
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 use super::options::{Greeks, OptionContractUpdate};
-use super::pricing::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 use super::trades::TradeTick;
+use super::update::{MarketHoursType, OptionType, PriceUpdate, QuoteType};
 use crate::models::dataframe_test_util::{columns, micros};
+use chrono::NaiveDate;
 use polars::prelude::DataType;
 use serde_json::json;
 
-#[cfg(any(feature = "polygon", feature = "fred"))]
+#[cfg(feature = "massive")]
 fn assert_schema<T: crate::ToDataFrame>(row: &T, expected: &[&str]) {
     let df = row.to_dataframe().unwrap();
     assert_eq!(columns(&df), expected);
@@ -52,7 +51,7 @@ fn display_matches_serde_names() {
 fn price_update_columns() {
     let update = PriceUpdate {
         quote_type: QuoteType::Equity,
-        market_hours: MarketHoursType::RegularMarket,
+        market_hours: Some(MarketHoursType::RegularMarket),
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
@@ -101,12 +100,12 @@ fn equity_tick_leaves_option_and_crypto_fields_null() {
     let df = PriceUpdate::default().to_dataframe().unwrap();
     for name in [
         "option_type",
-        "strike_price",
+        "strike",
         "underlying_symbol",
         "open_interest",
         "expiration",
-        "vol_24hr",
-        "vol_all_currencies",
+        "volume_24h",
+        "volume_all_currencies",
         "from_currency",
         "last_market",
         "circulating_supply",
@@ -121,23 +120,23 @@ fn equity_tick_leaves_option_and_crypto_fields_null() {
 fn option_tick_keeps_its_fields_and_sizes_are_floats() {
     let update = PriceUpdate {
         quote_type: QuoteType::Option,
-        strike_price: Some(150.0),
+        strike: Some(150.0),
         underlying_symbol: Some("AAPL".into()),
         open_interest: Some(12.0),
-        expiration: Some(1_737_072_000),
-        day_volume: 5.0,
-        bid_size: 3.0,
+        expiration: NaiveDate::from_ymd_opt(2025, 1, 17),
+        day_volume: Some(5.0),
+        bid_size: Some(3.0),
         ..Default::default()
     };
     let df = update.to_dataframe().unwrap();
-    assert_eq!(df.column("strike_price").unwrap().null_count(), 0);
+    assert_eq!(df.column("strike").unwrap().null_count(), 0);
     assert_eq!(df.column("underlying_symbol").unwrap().null_count(), 0);
     assert_eq!(df.column("expiration").unwrap().null_count(), 0);
     let float = |name| df.column(name).unwrap().f64().unwrap().get(0);
     assert_eq!(float("open_interest"), Some(12.0));
     assert_eq!(float("day_volume"), Some(5.0));
     assert_eq!(float("bid_size"), Some(3.0));
-    assert_eq!(df.column("vol_24hr").unwrap().null_count(), 1);
+    assert_eq!(df.column("volume_24h").unwrap().null_count(), 1);
 }
 
 #[test]
@@ -160,20 +159,20 @@ fn zero_open_interest_is_kept_on_an_option_and_crypto_fields_on_crypto() {
 
     let crypto = PriceUpdate {
         quote_type: QuoteType::Cryptocurrency,
-        vol_24hr: 0.0,
-        market_cap: 5.0,
+        volume_24h: Some(0.0),
+        market_cap: Some(5.0),
         ..Default::default()
     };
     let df = crypto.to_dataframe().unwrap();
     assert_eq!(
-        df.column("vol_24hr").unwrap().f64().unwrap().get(0),
+        df.column("volume_24h").unwrap().f64().unwrap().get(0),
         Some(0.0)
     );
     assert_eq!(df.column("market_cap").unwrap().null_count(), 0);
-    assert_eq!(df.column("strike_price").unwrap().null_count(), 1);
+    assert_eq!(df.column("strike").unwrap().null_count(), 1);
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
 fn book_level_and_greeks_columns() {
     assert_schema(&BookLevel::default(), &["price:f64", "size:f64"]);
@@ -183,7 +182,7 @@ fn book_level_and_greeks_columns() {
     );
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
 fn trade_tick_columns_leave_out_conditions() {
     assert_schema(
@@ -199,7 +198,7 @@ fn trade_tick_columns_leave_out_conditions() {
     );
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
 fn order_book_nests_both_sides() {
     let book = OrderBookUpdate {
@@ -226,7 +225,7 @@ fn order_book_nests_both_sides() {
     );
 }
 
-#[cfg(feature = "polygon")]
+#[cfg(feature = "massive")]
 #[test]
 fn option_contract_flattens_greeks() {
     let update = OptionContractUpdate {
@@ -248,7 +247,7 @@ fn option_contract_flattens_greeks() {
     );
     assert_eq!(names.last().unwrap(), "timestamp:datetime[μs, UTC]");
     let expiration = OptionContractUpdate {
-        expiration: Some(1_737_072_000),
+        expiration: NaiveDate::from_ymd_opt(2025, 1, 17),
         ..Default::default()
     };
     let days = expiration
@@ -271,29 +270,6 @@ fn option_contract_flattens_greeks() {
     assert_eq!(
         columns(&OptionContractUpdate::vec_to_dataframe(&[]).unwrap()),
         names
-    );
-}
-
-#[cfg(feature = "fred")]
-#[test]
-fn series_update_columns() {
-    assert_schema(
-        &SeriesUpdate {
-            series_id: "FEDFUNDS".into(),
-            date: "2024-01-01".into(),
-            value: None,
-            previous_value: None,
-            revision: false,
-            observed_at: 0,
-        },
-        &[
-            "series_id:str",
-            "date:date",
-            "value:f64",
-            "previous_value:f64",
-            "revision:bool",
-            "observed_at:datetime[μs, UTC]",
-        ],
     );
 }
 
@@ -328,10 +304,11 @@ fn alert_event_flattens_the_tick_and_appends_the_condition_kind() {
 
 #[test]
 fn zero_stream_times_are_null() {
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     {
         let trade = TradeTick::default().to_dataframe().unwrap();
         assert_eq!(trade.column("timestamp").unwrap().null_count(), 1);
+        assert_eq!(trade.column("size").unwrap().null_count(), 1);
     }
     let price = PriceUpdate::default().to_dataframe().unwrap();
     assert_eq!(price.column("timestamp").unwrap().null_count(), 1);

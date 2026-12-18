@@ -1,14 +1,14 @@
 # Financial Modeling Prep (FMP)
 
 !!! abstract "Cargo Docs"
-    [docs.rs/finance-query — Provider::Fmp](https://docs.rs/finance-query/latest/finance_query/providers/enum.Provider.html#variant.Fmp)
+    [docs.rs/finance-query: Provider::Fmp](https://docs.rs/finance-query/latest/finance_query/providers/enum.Provider.html#variant.Fmp)
 
 !!! info "Feature flag required"
     ```toml
     finance-query = { version = "...", features = ["fmp"] }
     ```
 
-Financial Modeling Prep provides fundamentals, historical prices, insider trading data, institutional holdings, and screening. Free tier: 250 requests per day.
+Financial Modeling Prep provides quotes, historical prices, fundamentals, analyst data, insider and congressional trades, market data, and screening. Free tier: 250 requests per day.
 
 ## Setup
 
@@ -18,7 +18,30 @@ Set the API key via environment variable:
 export FMP_API_KEY="your-fmp-api-key"
 ```
 
-No manual init call needed — the provider reads the key during `TickerBuilder::build()`.
+No init call is needed: the provider reads the key when `Providers::builder().build()` runs.
+To supply the key in code, pass it to the builder with `.api_key(Provider::Fmp, key)`, or
+call `fmp::init(key)` once at startup. `fmp::init_with(key, options)` also sets the request
+timeout. The client is a process-wide singleton: a second `init` or `init_with` call
+with the same key and timeout succeeds, and one with a different key or timeout
+returns `FinanceError::InvalidParameter`.
+
+```rust no_run feature=fmp
+use finance_query::fmp::{self, InitOptions};
+use std::time::Duration;
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    fmp::init_with(
+        "your-fmp-api-key",
+        InitOptions::new().timeout(Duration::from_secs(60)),
+    )?;
+    Ok(())
+}
+```
+
+FMP's own error messages map to these errors: "Limit Reach" (the plan's daily
+allowance is spent) is `RateLimited` with a 24-hour `retry_after`, an endpoint
+or parameter outside the plan (HTTP 402, or 403 without a key error) is
+`NotEntitled`, and a rejected key is `AuthenticationFailed`.
 
 ## Usage
 
@@ -87,14 +110,14 @@ These page operations, the directories and bulk profiles below are library-only;
 the REST, GraphQL and MCP servers do not expose them.
 
 `Discovery::delisted_stocks_page(limit, cursor)` returns one `ProviderPage<SymbolMatch>`
-of 1–100 rows. Persist its records and cursor together, then pass the cursor back
+of 1 to 100 rows. Persist its records and cursor together, then pass the cursor back
 unchanged with the same `limit`. The cursor is bound to FMP, the operation and the
 page size, contains no credentials, and resumes after a restart. Continue until
 an empty page rather than treating a short page as the end. A repeated page or a
 page with no new records is an error, distinct from the empty terminal page.
 
-`Discovery::delisted_stocks_page_at(page, limit)` fetches one independent
-zero-based page, below page 10,000 with 1–100 rows, and preserves IPO and
+`Discovery::delisted_stocks_page_at(limit, page)` fetches one independent
+zero-based page, below page 10,000 with 1 to 100 rows, and preserves IPO and
 delisting dates. Use it for bounded concurrent scans. It has none of the cursor's
 progress checks, so callers must track every page, reject repeated records and
 confirm the empty end page.
@@ -115,7 +138,7 @@ and caps daily history at 5,000 rows, so each page requests one window that come
 back whole: three calendar days for minutes, starting and ending on weekdays (two
 requests per week), and about 19 years for days. The `next` cursor carries the
 following window. FMP reports minutes in New York time; bars carry the matching
-UTC timestamp, and daily bars are stamped at midnight New York time, as Polygon's
+UTC timestamp, and daily bars are stamped at midnight New York time, as Massive's
 are. FMP has no bars for long-delisted tickers, and it files history under today's
 ticker (`META` returns 2012 bars, `FB` returns none).
 
@@ -125,7 +148,7 @@ ticker (`META` returns 2012 bars, `FB` returns none).
 including records whose trading status is unknown. `listing_status(true)` reads
 `/stable/actively-trading-list`. Both can include non-US instruments and funds,
 and they commonly provide only the symbol and name, so missing exchange, type and
-identity fields stay absent. Use profiles or Polygon reference data to classify
+identity fields stay absent. Use profiles or Massive reference data to classify
 the intended stock universe.
 
 `Discovery::company_profiles_bulk(part)` fetches exactly one numbered
@@ -167,29 +190,39 @@ the configured account rate. The
 currently describes four parts (0 through 3), so retrieve each part you need
 explicitly.
 
-| Data type | Support |
-|-----------|---------|
-| Quote | ✓ |
-| Chart | ✓ |
-| Fundamentals | ✓ |
-| Corporate | ✓ |
-| Options | — |
-| Market | ✓ |
-| Discovery | ✓ |
-| Indices | ✓ |
-| Commodities | ✓ |
-| Forex | ✓ |
-| Crypto | ✓ |
-| Futures | — |
-| Technicals | ✓ |
-| Economic | — |
-| Filings | — |
-| Sentiment | — |
+The FMP provider serves these capabilities. Anything it does not serve returns
+`NotSupported`, so dispatch falls through to the next routed provider.
 
-## FMP-only `Ticker` methods
+| Capability | Served by FMP |
+|------------|---------------|
+| `QUOTE` | Quotes and batch quotes |
+| `CHART` | Charts at 1m (ranges up to three days), 5m, 15m, 30m, 1h and 1d; minute and daily stock bars |
+| `FUNDAMENTALS` | Company profile, financial statements, price target consensus and summary, rating consensus, TTM key metrics and ratios, share float, ETF profile, earnings surprises, grading actions |
+| `CORPORATE` | News, dividends and splits, similar symbols, press releases, executive compensation, employee count |
+| `FILINGS` | Insider trades, congressional trades, fails to deliver |
+| `DISCOVERY` | Symbol search, screener, stock list, listing status, delisted pages, bulk profiles |
+| `CALENDAR` | Earnings, IPO, dividend, split and economic calendars |
+| `MARKET` | Market movers, sector performance and its history, sector and industry P/E |
+| `INDICES` | Index quotes; constituents of the S&P 500, Nasdaq 100 and Dow Jones; constituent changes for the S&P 500 |
+| `COMMODITIES` | Commodity quotes |
+| `FOREX` | Forex quotes and news |
+| `CRYPTO` | Crypto quotes and news; a quote's `volume_24h` is FMP's `volume`, which is already in the quote currency |
+| `OPTIONS`, `ECONOMIC`, `FUTURES` | Not served |
 
-These route through `Capability::FUNDAMENTALS`, so FMP must be first in that
-route for them to resolve — no other wired provider serves them.
+Weekly, monthly and quarterly charts are not served; FMP has no native bars at
+those intervals. FMP returns at most 5,000 daily rows per request, so a daily
+chart reads its range in 4,900-day windows, newest first, one request each,
+and stops at the first empty window. Daily candles are stamped at midnight New
+York time. Forex
+quotes carry no bid or ask. A stock, index, forex, commodity or crypto quote
+that FMP answers with no rows is `SymbolNotFound`. Raw SEC filings and institutional holdings come
+from EDGAR.
+
+## FMP analyst and TTM `Ticker` methods
+
+These route through `Capability::FUNDAMENTALS`. FMP is the only provider that
+serves `price_target_summary()`. Yahoo also serves the other four, so put FMP
+first in that route to get FMP's figures.
 
 ```rust,ignore
 let providers = Providers::builder()
@@ -216,12 +249,12 @@ let ratios = ticker.ratios_ttm().await?;              // current TTM margins/per
 | `executive_compensation()` | `Vec<ExecutiveCompensation>` | `/stable/governance-executive-compensation` |
 | `employee_count()` | `Vec<EmployeeCount>` | `/stable/historical-employee-count` |
 
-Per-share TTM metrics are served by `ratios_ttm()`, not `key_metrics_ttm()` —
+Per-share TTM metrics are served by `ratios_ttm()`, not `key_metrics_ttm()`:
 FMP's stable tier moved them between the two endpoints.
 
 `executive_compensation()` and `employee_count()` route through
-`Capability::CORPORATE` instead. FMP also serves `share_float()`, which the
-default Yahoo route already covers — routing `FUNDAMENTALS` to FMP just changes
+`Capability::CORPORATE` instead, which EDGAR also serves. FMP also serves `share_float()`, which the
+default Yahoo route already covers; routing `FUNDAMENTALS` to FMP only changes
 which source answers it.
 
 The TTM snapshots are single always-current rollups; `financials(..)` remains the
@@ -229,7 +262,23 @@ period-indexed series. FMP computes the trailing window server-side, so partial
 periods and restatements are handled there rather than by summing four quarters
 client-side.
 
-## See Also
+## FMP-only functions
 
-- [Multi-Provider Architecture](index.md) — Provider configuration and strategies
-- [Ticker API](../ticker.md) — Single-symbol data access
+`finance_query::fmp` also exposes two calls no routed capability covers.
+`fmp::analyst_estimates(symbol, frequency, limit)` returns up to `limit`
+`AnalystEstimate` rows, one per annual or quarterly period; a `limit` of 0 is
+`InvalidParameter`. `fmp::analyst_recommendations(symbol)` returns the dated
+history of `AnalystRecommendation` counts.
+
+## Insider trades
+
+FMP's insider-trading feed is served through the FILINGS route. Route
+`Capability::FILINGS` to FMP and call `providers.filings(symbol).insider_trades(limit)`,
+which returns the same `InsiderTrade` records as EDGAR, including the insider's
+CIK and the filing date. FMP has no form type or accession number, so those
+stay `None`.
+
+## See also
+
+- [Multi-provider architecture](index.md): provider configuration and strategies
+- [Ticker API](../ticker.md): single-symbol data access

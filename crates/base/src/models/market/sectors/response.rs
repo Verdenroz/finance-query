@@ -1,3 +1,4 @@
+use crate::kit::common::dates::parse_instant;
 use crate::models::quote::FormattedValue;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -131,6 +132,10 @@ struct RawResearchReport {
 // ============================================================================
 
 /// Complete sector data with all available information
+///
+/// Numeric values keep Yahoo's raw and formatted pair as [`FormattedValue`],
+/// unlike [`IndustryData`](crate::models::market::industries::IndustryData),
+/// which holds plain values.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
@@ -155,12 +160,12 @@ pub struct SectorData {
     /// Sector performance metrics
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
-    pub performance: Option<SectorPerformance>,
+    pub performance: Option<SectorReturns>,
 
     /// Benchmark (S&P 500) comparison performance
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
-    pub benchmark: Option<SectorPerformance>,
+    pub benchmark: Option<SectorReturns>,
 
     /// Benchmark name (usually "S&P 500")
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -174,7 +179,7 @@ pub struct SectorData {
     /// Top ETFs tracking this sector
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
-    pub top_etfs: Vec<SectorETF>,
+    pub top_etfs: Vec<SectorEtf>,
 
     /// Top mutual funds in this sector
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -189,7 +194,7 @@ pub struct SectorData {
     /// Recent research reports
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
-    pub research_reports: Vec<ResearchReport>,
+    pub research_reports: Vec<SectorResearchReport>,
 }
 
 /// Sector overview statistics
@@ -215,7 +220,7 @@ pub struct SectorOverview {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub industries_count: Option<i64>,
 
-    /// Market weight (percentage of total market)
+    /// Share of total market capitalization, as a fraction (`0.32` is 32%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<FormattedValue<f64>>,
 
@@ -230,7 +235,7 @@ pub struct SectorOverview {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct SectorPerformance {
+pub struct SectorReturns {
     /// Year-to-date change in percent (`1.23` is 1.23%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_change_percent: Option<FormattedValue<f64>>,
@@ -270,7 +275,7 @@ pub struct SectorCompany {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<FormattedValue<f64>>,
 
-    /// Weight in sector (percentage)
+    /// Weight in the sector, as a fraction (`0.17` is 17%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<FormattedValue<f64>>,
 
@@ -286,7 +291,7 @@ pub struct SectorCompany {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_change_percent: Option<FormattedValue<f64>>,
 
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<FormattedValue<f64>>,
 
@@ -301,7 +306,7 @@ pub struct SectorCompany {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct SectorETF {
+pub struct SectorEtf {
     /// ETF symbol
     pub symbol: String,
 
@@ -313,7 +318,7 @@ pub struct SectorETF {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub net_assets: Option<FormattedValue<f64>>,
 
-    /// Expense ratio
+    /// Expense ratio, as a fraction (`0.0018` is 0.18%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expense_ratio: Option<FormattedValue<f64>>,
 
@@ -321,7 +326,7 @@ pub struct SectorETF {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_price: Option<FormattedValue<f64>>,
 
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<FormattedValue<f64>>,
 }
@@ -344,7 +349,7 @@ pub struct SectorMutualFund {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub net_assets: Option<FormattedValue<f64>>,
 
-    /// Expense ratio
+    /// Expense ratio, as a fraction (`0.0018` is 0.18%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expense_ratio: Option<FormattedValue<f64>>,
 
@@ -352,7 +357,7 @@ pub struct SectorMutualFund {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_price: Option<FormattedValue<f64>>,
 
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<FormattedValue<f64>>,
 }
@@ -375,7 +380,7 @@ pub struct SectorIndustry {
     /// Industry name
     pub name: String,
 
-    /// Weight in sector (percentage)
+    /// Weight in the sector, as a fraction (`0.17` is 17%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<FormattedValue<f64>>,
 
@@ -383,7 +388,7 @@ pub struct SectorIndustry {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_change_percent: Option<FormattedValue<f64>>,
 
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<FormattedValue<f64>>,
 }
@@ -394,7 +399,7 @@ pub struct SectorIndustry {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ResearchReport {
+pub struct SectorResearchReport {
     /// Report ID
     pub id: String,
 
@@ -406,10 +411,10 @@ pub struct ResearchReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
 
-    /// Report publication date (ISO 8601)
+    /// Report publication instant, Unix epoch seconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
-    pub report_date: Option<String>,
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub report_date: Option<i64>,
 
     /// Full report title
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -456,7 +461,7 @@ impl SectorData {
         });
 
         // Convert performance
-        let performance = data.performance.map(|p| SectorPerformance {
+        let performance = data.performance.map(|p| SectorReturns {
             ytd_change_percent: p
                 .ytd_change_percent
                 .map(FormattedValue::fraction_to_percent),
@@ -477,7 +482,7 @@ impl SectorData {
         // Convert benchmark
         let (benchmark, benchmark_name) = match data.performance_overview_benchmark {
             Some(b) => (
-                Some(SectorPerformance {
+                Some(SectorReturns {
                     ytd_change_percent: b
                         .ytd_change_percent
                         .map(FormattedValue::fraction_to_percent),
@@ -522,7 +527,7 @@ impl SectorData {
         let top_etfs = data
             .top_etfs
             .into_iter()
-            .map(|e| SectorETF {
+            .map(|e| SectorEtf {
                 symbol: e.symbol,
                 name: e.name,
                 net_assets: e.net_assets,
@@ -566,11 +571,11 @@ impl SectorData {
         let research_reports = data
             .research_reports
             .into_iter()
-            .map(|r| ResearchReport {
+            .map(|r| SectorResearchReport {
                 id: r.id,
                 headline: r.head_html,
                 provider: r.provider,
-                report_date: r.report_date,
+                report_date: r.report_date.as_deref().and_then(parse_instant),
                 report_title: r.report_title,
                 report_type: r.report_type,
                 target_price: r.target_price,
@@ -633,5 +638,16 @@ mod tests {
         assert!((company.raw.unwrap() - 1.0).abs() < 1e-9);
         let industry = data.industries[0].day_change_percent.as_ref().unwrap();
         assert!((industry.raw.unwrap() + 2.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn report_dates_become_epoch_seconds() {
+        let data = SectorData::from_response(json!({"data": {
+            "name": "Technology",
+            "key": "technology",
+            "researchReports": [{"id": "r1", "reportDate": "2026-06-12T23:04:33Z"}]
+        }}))
+        .unwrap();
+        assert_eq!(data.research_reports[0].report_date, Some(1_781_305_473));
     }
 }

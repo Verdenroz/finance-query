@@ -1,11 +1,13 @@
 //! Bollinger Bands indicator.
 
-use super::{IndicatorError, Result};
+use super::{IndicatorError, Result, ensure_period, ensure_positive};
 use serde::{Deserialize, Serialize};
 
 /// Bollinger Bands result containing upper, middle, and lower bands.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct BollingerBands {
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct BollingerBandsResult {
     /// Upper band (SMA + std_dev * multiplier)
     pub upper: Vec<Option<f64>>,
 
@@ -26,13 +28,13 @@ pub struct BollingerBands {
 ///
 /// * `data` - Price data (typically close prices)
 /// * `period` - Number of periods for the SMA (typically 20)
-/// * `std_dev_multiplier` - Number of standard deviations (typically 2.0)
+/// * `std_dev` - Number of standard deviations (typically 2.0, finite and greater than 0)
 ///
 /// # Formula
 ///
 /// - Middle Band = SMA(period)
-/// - Upper Band = Middle Band + (std_dev_multiplier × standard deviation)
-/// - Lower Band = Middle Band - (std_dev_multiplier × standard deviation)
+/// - Upper Band = Middle Band + (std_dev × standard deviation)
+/// - Lower Band = Middle Band - (std_dev × standard deviation)
 ///
 /// # Example
 ///
@@ -46,16 +48,9 @@ pub struct BollingerBands {
 /// assert_eq!(result.middle.len(), prices.len());
 /// assert_eq!(result.lower.len(), prices.len());
 /// ```
-pub fn bollinger_bands(
-    data: &[f64],
-    period: usize,
-    std_dev_multiplier: f64,
-) -> Result<BollingerBands> {
-    if period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Period must be greater than 0".to_string(),
-        ));
-    }
+pub fn bollinger_bands(data: &[f64], period: usize, std_dev: f64) -> Result<BollingerBandsResult> {
+    ensure_period("period", period)?;
+    ensure_positive("std_dev", std_dev)?;
 
     if data.len() < period {
         return Err(IndicatorError::InsufficientData {
@@ -81,21 +76,21 @@ pub fn bollinger_bands(
         (mean, variance.sqrt())
     };
 
-    let (mean, std_dev) = emit(sum_x, sum_x2);
+    let (mean, deviation) = emit(sum_x, sum_x2);
     middle[period - 1] = Some(mean);
-    upper[period - 1] = Some(mean + std_dev_multiplier * std_dev);
-    lower[period - 1] = Some(mean - std_dev_multiplier * std_dev);
+    upper[period - 1] = Some(mean + std_dev * deviation);
+    lower[period - 1] = Some(mean - std_dev * deviation);
 
     for i in period..data.len() {
         sum_x += data[i] - data[i - period];
         sum_x2 += data[i] * data[i] - data[i - period] * data[i - period];
-        let (mean, std_dev) = emit(sum_x, sum_x2);
+        let (mean, deviation) = emit(sum_x, sum_x2);
         middle[i] = Some(mean);
-        upper[i] = Some(mean + std_dev_multiplier * std_dev);
-        lower[i] = Some(mean - std_dev_multiplier * std_dev);
+        upper[i] = Some(mean + std_dev * deviation);
+        lower[i] = Some(mean - std_dev * deviation);
     }
 
-    Ok(BollingerBands {
+    Ok(BollingerBandsResult {
         upper,
         middle,
         lower,
@@ -196,5 +191,16 @@ mod tests {
             high_vol_width,
             low_vol_width
         );
+    }
+
+    #[test]
+    fn rejects_non_positive_std_dev() {
+        let data: Vec<f64> = (1..=30).map(|x| x as f64).collect();
+        for value in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(matches!(
+                bollinger_bands(&data, 20, value),
+                Err(IndicatorError::InvalidParameter { param, .. }) if param == "std_dev"
+            ));
+        }
     }
 }

@@ -11,14 +11,14 @@ use reqwest::Client;
 use tracing::debug;
 
 use super::models::{BlsResponse, BlsSeries};
-use crate::adapters::common::{check_status, keyless_http_client};
-use crate::error::{FinanceError, Result};
-use crate::providers::Provider;
-use crate::rate_limiter::RateLimiter;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::providers::Provider;
+use finance_query_base::support::common::{check_status, keyless_http_client};
+use finance_query_base::support::rate_limiter::RateLimiter;
 
 pub(super) const BLS_BASE: &str = "https://api.bls.gov/publicAPI";
 
-/// Years of history requested on the keyed v2 route — its documented maximum
+/// Years of history requested on the keyed v2 route. Its documented maximum
 /// per request.
 const V2_YEARS: i32 = 20;
 
@@ -32,12 +32,15 @@ pub(super) enum Tier {
 }
 
 impl Tier {
-    /// Pick the tier from the environment: a key upgrades to v2.
-    pub(super) fn from_env() -> Self {
-        match std::env::var("BLS_API_KEY") {
-            Ok(key) if !key.trim().is_empty() => Self::V2(key),
-            _ => Self::V1,
-        }
+    /// Pick the tier from the key set on the `Providers` builder, falling
+    /// back to `BLS_API_KEY`: a key upgrades to v2.
+    pub(super) fn from_scope_or_env() -> Self {
+        finance_query_base::support::keys::scoped_key("bls")
+            .map(|scoped| scoped.api_key)
+            .filter(|key| !key.trim().is_empty())
+            .or_else(|| std::env::var("BLS_API_KEY").ok())
+            .filter(|key| !key.trim().is_empty())
+            .map_or(Self::V1, Self::V2)
     }
 
     pub(super) fn version(&self) -> &'static str {
@@ -75,7 +78,7 @@ impl BlsClient {
     fn scrub(&self, message: &str) -> String {
         match &self.tier {
             Tier::V1 => message.to_string(),
-            Tier::V2(key) => crate::adapters::common::keyed::redact_key(message, key),
+            Tier::V2(key) => finance_query_base::support::common::keyed::redact_key(message, key),
         }
     }
 
@@ -90,7 +93,7 @@ impl BlsClient {
             Tier::V1 => format!(
                 "{}/v1/timeseries/data/{}",
                 self.base_url,
-                crate::adapters::common::encode_path_segment(series_id)
+                finance_query_base::support::common::encode_path_segment(series_id)
             ),
             Tier::V2(_) => format!("{}/v2/timeseries/data/", self.base_url),
         };
@@ -120,43 +123,45 @@ impl BlsClient {
 
         check_status(Provider::Bls, status)?;
 
-        let parsed: BlsResponse =
-            serde_json::from_slice(&bytes).map_err(|e| FinanceError::ResponseStructure {
-                field: "bls.response".to_string(),
-                context: format!("unrecognised BLS envelope: {e}"),
-            })?;
+        let parsed: BlsResponse = serde_json::from_slice(&bytes).map_err(|e| {
+            FinanceError::response_structure(
+                "bls.response",
+                format!("unrecognised BLS envelope: {e}"),
+            )
+        })?;
 
         if parsed.status != "REQUEST_SUCCEEDED" {
             let context = self.scrub(&format!("{}: {}", parsed.status, parsed.message.join("; ")));
             let normalized = context.to_ascii_lowercase();
             if normalized.contains("registration key") || normalized.contains("registrationkey") {
-                return Err(FinanceError::AuthenticationFailed { context });
+                return Err(
+                    FinanceError::authentication_failed(context).with_provider(Provider::Bls)
+                );
             }
-            return Err(FinanceError::Provider {
-                provider: Provider::Bls,
-                context,
-            });
+            return Err(FinanceError::provider_error(Provider::Bls, context));
         }
 
         let series = parsed
             .results
             .and_then(|r| r.series.into_iter().next())
-            .ok_or_else(|| FinanceError::ResponseStructure {
-                field: "bls.Results.series".to_string(),
-                context: "BLS returned no series block".to_string(),
+            .ok_or_else(|| {
+                FinanceError::response_structure(
+                    "bls.Results.series",
+                    "BLS returned no series block",
+                )
             })?;
 
         // An unknown series id still reports REQUEST_SUCCEEDED, with the
         // complaint in `message` and an empty data array.
         if series.data.is_empty() {
-            return Err(FinanceError::SymbolNotFound {
-                symbol: Some(series_id.to_string()),
-                context: if parsed.message.is_empty() {
+            return Err(FinanceError::symbol_not_found(
+                series_id,
+                if parsed.message.is_empty() {
                     "BLS returned no observations for this series".to_string()
                 } else {
                     self.scrub(&parsed.message.join("; "))
                 },
-            });
+            ));
         }
         Ok(series)
     }

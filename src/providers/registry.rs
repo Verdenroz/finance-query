@@ -1,15 +1,16 @@
 //! Every provider bridge the facade can build.
 
-use super::build::{Factory, plain, yahoo_factory};
+use super::build::{Factory, plain};
+use super::yahoo_factory;
 use super::*;
 
 /// A provider appears at most once; `registry_has_no_duplicate_ids` enforces it.
 pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
     (Provider::Yahoo, yahoo_factory),
-    #[cfg(feature = "polygon")]
+    #[cfg(feature = "massive")]
     plain!(
-        Provider::Polygon,
-        finance_query_polygon::providers::polygon::PolygonProvider
+        Provider::Massive,
+        finance_query_massive::providers::massive::MassiveProvider
     ),
     #[cfg(feature = "fmp")]
     plain!(
@@ -21,13 +22,16 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
         Provider::AlphaVantage,
         finance_query_alphavantage::providers::alphavantage::AlphaVantageProvider
     ),
-    #[cfg(feature = "crypto")]
+    #[cfg(feature = "coingecko")]
     plain!(
         Provider::CoinGecko,
         finance_query_coingecko::providers::coingecko::CoinGeckoProvider
     ),
     #[cfg(feature = "fred")]
-    plain!(Provider::Fred, fred::FredProvider),
+    plain!(
+        Provider::Fred,
+        finance_query_fred::providers::fred::FredProvider
+    ),
     #[cfg(feature = "worldbank")]
     plain!(
         Provider::WorldBank,
@@ -63,7 +67,7 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
         Provider::Finra,
         finance_query_finra::providers::finra::FinraProvider
     ),
-    #[cfg(feature = "defi")]
+    #[cfg(feature = "defillama")]
     plain!(
         Provider::DefiLlama,
         finance_query_defillama::providers::defillama::DefiLlamaProvider
@@ -93,7 +97,10 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
         Provider::CongressTrades,
         finance_query_congress::providers::congresstrades::CongressTradesProvider
     ),
-    plain!(Provider::Edgar, edgar::EdgarProvider),
+    plain!(
+        Provider::Edgar,
+        finance_query_edgar::providers::edgar::EdgarProvider
+    ),
     plain!(
         Provider::LocalMarketCalendar,
         market_calendar::LocalMarketCalendarProvider
@@ -108,16 +115,16 @@ pub(crate) const REGISTRY: &[(Provider, Factory)] = &[
 mod tests {
     use super::super::build::factory_for;
     use super::*;
-    use finance_query_base::support::yahoo::client::ClientConfig;
+    use finance_query_base::support::config::ClientConfig;
 
     #[test]
     fn every_built_in_provider_has_an_adapter() {
         let config = ClientConfig::default();
         for provider in Provider::all() {
-            let mut session = None;
+            let mut extensions = Extensions::new();
             assert!(
                 factory_for(REGISTRY, provider)
-                    .is_ok_and(|build| build(&config, &mut session).is_ok()),
+                    .is_ok_and(|build| build(&config, &mut extensions).is_ok()),
                 "{provider} is not in REGISTRY"
             );
         }

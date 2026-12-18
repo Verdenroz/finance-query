@@ -1,18 +1,18 @@
 //! Keyless provider services: GDELT global news search and CFTC Commitments
-//! of Traders. Both call the library's keyless shortcut modules directly —
+//! of Traders. Both call the library's keyless shortcut modules directly:
 //! neither needs an API key or provider routing.
 
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
-use finance_query::Providers;
+use finance_query::{NaiveDate, Providers};
 
 use super::{ServiceError, ServiceResult};
 
 /// Worldwide news mentioning `symbol`, from GDELT DOC 2.0.
 ///
 /// GDELT self-paces to ~1 request per 5 seconds process-wide, so this is
-/// cached aggressively — an uncached burst would serialise behind that
+/// cached aggressively: an uncached burst would serialise behind that
 /// limiter.
 pub async fn get_gdelt_news(cache: &Cache, symbol: &str) -> ServiceResult {
     let cache_key = Cache::key("gdelt_news", &[symbol]);
@@ -29,13 +29,20 @@ pub async fn get_gdelt_news(cache: &Cache, symbol: &str) -> ServiceResult {
 /// Weekly CFTC Commitments of Traders positioning for a futures contract.
 ///
 /// Reports publish weekly, so the response is cached for a long interval.
-pub async fn get_commitments_of_traders(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("cftc_cot", &[symbol]);
+pub async fn get_commitments_of_traders(
+    cache: &Cache,
+    symbol: &str,
+    range: Option<(NaiveDate, NaiveDate)>,
+) -> ServiceResult {
+    let (from, to) = range.map_or_else(Default::default, |(from, to)| {
+        (from.to_string(), to.to_string())
+    });
+    let cache_key = Cache::key("cftc_cot", &[symbol, &from, &to]);
     let sym = symbol.to_string();
 
     cache
         .get_or_fetch(&cache_key, cache::ttl::FINANCIALS, false, || async move {
-            let cot = finance_query::cftc::commitments_of_traders(&sym).await?;
+            let cot = finance_query::cftc::commitments_of_traders(&sym, range).await?;
             serde_json::to_value(&cot).map_err(|e| Box::new(e) as ServiceError)
         })
         .await

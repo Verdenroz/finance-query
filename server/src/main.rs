@@ -9,7 +9,7 @@ use finance_query_server::{
     cache::Cache,
     graphql, metrics,
     rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware},
-    rejections::json_rejections,
+    rejections::{json_rejections, not_found},
 };
 use std::net::{IpAddr, SocketAddr};
 use tower_http::cors::CorsLayer;
@@ -30,7 +30,7 @@ const DEFAULT_SERVER_HOST: &str = "0.0.0.0";
 /// Prefix of the embedded-server readiness line.
 ///
 /// An SDK that bundles this binary spawns it and has to learn where it
-/// bound — guessing a port races, so we bind first and say so afterwards.
+/// bound: guessing a port races, so we bind first and say so afterwards.
 /// Deliberately plain text on stdout: launchers scan for this prefix and
 /// ignore every other line, which is what lets the server log freely and
 /// costs us no dependency to participate.
@@ -98,7 +98,7 @@ async fn main() {
 /// A URL a client on this machine can actually reach.
 ///
 /// `0.0.0.0` means "every interface", which is not an address anything can
-/// connect *to* — an SDK handed that would fail on Windows and on any host
+/// connect *to*: an SDK handed that would fail on Windows and on any host
 /// with no default route.
 fn reachable_url(addr: SocketAddr) -> String {
     match addr.ip() {
@@ -111,7 +111,7 @@ fn reachable_url(addr: SocketAddr) -> String {
 
 /// Tell a waiting SDK launcher where we bound.
 ///
-/// Harmless when nobody is listening — one line on stdout — so it is
+/// Harmless when nobody is listening (one line on stdout), so it is
 /// unconditional rather than gated on an "am I embedded?" flag we would
 /// have to plumb through and keep honest.
 fn announce(base_url: &str) {
@@ -122,6 +122,16 @@ fn announce(base_url: &str) {
     let _ = stdout.flush();
 }
 
+fn api_router() -> Router {
+    Router::new()
+        // Nest all API routes under /v2
+        .nest(
+            "/v2",
+            handlers::api_routes().layer(middleware::from_fn(json_rejections)),
+        )
+        .fallback(not_found)
+}
+
 async fn create_app() -> Router {
     // Initialize Redis cache (optional - falls back gracefully if not configured)
     let redis_url = std::env::var("REDIS_URL").ok();
@@ -129,10 +139,8 @@ async fn create_app() -> Router {
 
     // Initialize EDGAR client (optional - requires contact email)
     if let Ok(email) = std::env::var("EDGAR_EMAIL") {
-        match finance_query::edgar::init_with_config(
-            email,
-            "finance-query-server",
-            std::time::Duration::from_secs(30),
+        match finance_query::edgar::init_with(
+            finance_query::edgar::EdgarOptions::new(email).app_name("finance-query-server"),
         ) {
             Ok(_) => info!("EDGAR client initialized"),
             Err(e) => warn!("Failed to initialize EDGAR client: {}", e),
@@ -180,13 +188,8 @@ async fn create_app() -> Router {
         .allow_headers(tower_http::cors::Any);
 
     // Build router with routes
-    Router::new()
-        // Nest all API routes under /v2
-        .nest(
-            "/v2",
-            handlers::api_routes().layer(middleware::from_fn(json_rejections)),
-        )
-        // GraphQL endpoints at root (not under /v2 — different versioning story)
+    api_router()
+        // GraphQL endpoints at root (not under /v2, which has a different versioning story)
         .merge(graphql::graphql_routes(schema.clone()))
         .layer(Extension(schema))
         .layer(Extension(state))
@@ -284,5 +287,44 @@ mod tests {
 
         let addr: SocketAddr = "[::1]:54321".parse().expect("parses");
         assert_eq!(reachable_url(addr), "http://[::1]:54321");
+    }
+
+    async fn get(uri: &str, method: &str) -> axum::response::Response {
+        use axum::{body::Body, http::Request};
+        use tower::ServiceExt;
+
+        api_router()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(uri)
+                    .body(Body::empty())
+                    .expect("request builds"),
+            )
+            .await
+            .expect("router responds")
+    }
+
+    async fn assert_json_envelope(res: axum::response::Response, status: u16) {
+        assert_eq!(res.status(), status);
+        let body = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .expect("body reads");
+        let json: serde_json::Value = serde_json::from_slice(&body).expect("json body");
+        assert_eq!(json["status"], status);
+    }
+
+    #[tokio::test]
+    async fn unknown_v2_paths_are_a_json_404() {
+        for uri in ["/v2/nope", "/v2/", "/nope"] {
+            assert_json_envelope(get(uri, "GET").await, 404).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_wrong_method_is_a_json_405_keeping_allow() {
+        let res = get("/v2/screeners/custom", "GET").await;
+        assert_eq!(res.headers()["allow"], "POST");
+        assert_json_envelope(res, 405).await;
     }
 }

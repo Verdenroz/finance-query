@@ -20,8 +20,8 @@ impl Commodity {
             symbol,
             COMMODITIES,
             as_commodities,
-            CommoditiesQuote,
-            fetch_commodities_quote,
+            CommodityQuote,
+            fetch_commodity_quote,
             crate::models::commodities::CommodityQuote
         )
     }

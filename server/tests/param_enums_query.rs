@@ -1,8 +1,8 @@
 //! Wire contract for the typed REST *query* and *body* parameters.
 //!
 //! `format` moved from `Option<String>` to `Option<ValueFormat>` so the generated
-//! spec regains its `raw | pretty | both` constraint; these pin that the move
-//! changed nothing a client can observe. The rest cover enum spellings that an
+//! spec regains its `raw | pretty | both` constraint; these pin the spellings it
+//! accepts and that anything else is a 400. The rest cover enum spellings that an
 //! earlier `String` → enum refactor silently dropped (`60m`, `1wk`, `q`, `asc`).
 
 mod common;
@@ -10,12 +10,15 @@ mod common;
 use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Json, Router};
-use finance_query::{Frequency, IndicesRegion, Interval, StatementType, TimeRange, ValueFormat};
+use finance_query::{
+    FiscalQuarter, Frequency, IndicesRegion, Interval, StatementType, TimeRange, ValueFormat,
+};
 use finance_query_server::params::{
     BatchFinancialsQuery, ChartQuery, CryptoCoinQuery, CryptoCoinsQuery, CustomScreenerRequest,
-    EdgarSearchQuery, FeedsQuery, IndicesQuery, MarketSummaryQuery, QuoteQuery, QuotesQuery,
-    ScreenersQuery, SectorQuery,
+    EarningsTranscriptV2Query, EdgarSearchQuery, FeedsQuery, IndicesQuery, LookupQuery,
+    MarketSummaryQuery, QuoteQuery, QuotesQuery, ScreenersQuery, SearchQuery, SectorQuery,
 };
+use finance_query_server::rejections::json_rejections;
 
 use common::{from_query, get_status, post_status, query_route};
 
@@ -45,20 +48,22 @@ async fn format_accepts_every_spelling_it_accepted_as_a_string() {
 }
 
 #[tokio::test]
-async fn an_unrecognized_format_still_falls_back_instead_of_rejecting() {
-    // Before typing, an unknown value parsed to `None` and the handler used the
-    // default — a 200, not a 400. Turning that into a rejection would break clients.
-    let (status, _) = get_status(
-        query_route::<QuoteQuery>("/v2/quote/{symbol}"),
-        "/v2/quote/AAPL?format=bogus",
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
+async fn an_unrecognized_format_is_a_400_naming_the_parameter_and_spellings() {
+    let app = query_route::<QuoteQuery>("/v2/quote/{symbol}")
+        .layer(axum::middleware::from_fn(json_rejections));
+    let (status, body) = get_status(app, "/v2/quote/AAPL?format=bogus").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let json: serde_json::Value = serde_json::from_str(&body).expect("json envelope");
+    assert_eq!(json["status"], 400);
+    let message = json["error"].as_str().expect("error string");
+    assert!(message.contains("format"), "{message}");
+    assert!(message.contains("raw, pretty or both"), "{message}");
+}
 
-    let q: QuoteQuery = from_query("format=bogus")
-        .await
-        .expect("an unknown format is tolerated");
-    assert_eq!(q.format, None, "and resolves to the default");
+#[tokio::test]
+async fn an_empty_format_is_the_default() {
+    let q: QuoteQuery = from_query("format=").await.expect("empty format is absent");
+    assert_eq!(q.format, None);
 }
 
 #[tokio::test]
@@ -199,42 +204,40 @@ fn custom_screener_route() -> Router {
     Router::new().route(
         "/v2/screeners/custom",
         post(|Json(b): Json<CustomScreenerRequest>| async move {
-            format!("{:?}/{:?}/{:?}", b.sort_type, b.quote_type, b.format)
+            format!("{:?}/{:?}", b.quote_type, b.format)
         }),
     )
 }
 
 #[tokio::test]
-async fn the_custom_screener_body_takes_the_spellings_it_always_did() {
-    // The pre-typed handler lowercased `sortType` itself and handed `quoteType`
-    // to the GraphQL layer, which parsed it with `FromStr`.
+async fn the_custom_screener_body_takes_a_quote_type_and_format() {
     for (body, want) in [
         (
-            r#"{"sortType":"DESC","quoteType":"EQUITY","format":"raw"}"#,
-            "Some(Desc)/Some(Equity)/Some(Raw)",
+            r#"{"quoteType":"equity","format":"raw"}"#,
+            r#"Some("equity")/Some(Raw)"#,
         ),
         (
-            r#"{"sortType":"asc","quoteType":"equity","format":"fmt"}"#,
-            "Some(Asc)/Some(Equity)/Some(Pretty)",
+            r#"{"quoteType":"mutualfund","format":"fmt"}"#,
+            r#"Some("mutualfund")/Some(Pretty)"#,
         ),
-        (
-            r#"{"sortType":"ascending","quoteType":"fund","format":"full"}"#,
-            "Some(Asc)/Some(MutualFund)/Some(Both)",
-        ),
-        (
-            r#"{"sortType":"desc","quoteType":"mutualfund"}"#,
-            "Some(Desc)/Some(MutualFund)/None",
-        ),
-        (
-            r#"{"sortType":"descending","quoteType":"stocks"}"#,
-            "Some(Desc)/Some(Equity)/None",
-        ),
+        (r#"{"format":"full"}"#, "None/Some(Both)"),
     ] {
         let (status, got) =
             post_status(custom_screener_route(), "/v2/screeners/custom", body).await;
         assert_eq!(status, StatusCode::OK, "body {body}");
         assert_eq!(got, want, "body {body}");
     }
+}
+
+#[tokio::test]
+async fn the_custom_screener_body_rejects_the_retired_filters_shape() {
+    let (status, _) = post_status(
+        custom_screener_route(),
+        "/v2/screeners/custom",
+        r#"{"filters":[{"field":"region","operator":"eq","value":"us"}]}"#,
+    )
+    .await;
+    assert!(status.is_client_error(), "{status}");
 }
 
 // -- snake_case aliases ----------------------------------------------------
@@ -278,4 +281,36 @@ async fn feeds_form_type_accepts_camel_and_snake_spellings() {
             .unwrap_or_else(|e| panic!("{spelling}: {e}"));
         assert_eq!(q.form_type.as_deref(), Some("8-K"), "{spelling}");
     }
+}
+
+#[tokio::test]
+async fn query_is_an_alias_of_q_on_every_text_search() {
+    let q: SearchQuery = from_query("query=apple").await.expect("SearchQuery");
+    assert_eq!(q.q, "apple");
+    let q: LookupQuery = from_query("query=apple").await.expect("LookupQuery");
+    assert_eq!(q.q, "apple");
+    let q: EdgarSearchQuery = from_query("query=apple").await.expect("EdgarSearchQuery");
+    assert_eq!(q.q, "apple");
+    let q: SearchQuery = from_query("q=apple").await.expect("q still works");
+    assert_eq!(q.q, "apple");
+}
+
+// -- quarter ---------------------------------------------------------------
+
+#[tokio::test]
+async fn quarter_accepts_prefixed_lowercase_and_bare_digits() {
+    for spelling in ["Q4", "q4", "4"] {
+        let q: EarningsTranscriptV2Query = from_query(&format!("quarter={spelling}"))
+            .await
+            .unwrap_or_else(|e| panic!("quarter={spelling}: {e}"));
+        assert_eq!(q.quarter, Some(FiscalQuarter::Q4), "quarter={spelling}");
+    }
+}
+
+#[tokio::test]
+async fn an_unrecognized_quarter_is_a_400() {
+    let app = query_route::<EarningsTranscriptV2Query>("/v2/earnings-transcript/{symbol}")
+        .layer(axum::middleware::from_fn(json_rejections));
+    let (status, _) = get_status(app, "/v2/earnings-transcript/AAPL?quarter=Q5").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }

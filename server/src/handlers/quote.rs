@@ -4,19 +4,18 @@ use axum::{
     http::HeaderMap,
     response::{IntoResponse, Json},
 };
-use finance_query::ValueFormat;
 use finance_query_server::params::{QuoteQuery, QuotesQuery};
 use tracing::info;
 
 use axum::http::StatusCode;
 use finance_query_server::graphql::{
     self,
-    fields::{GQL_QUOTE_VALID_FIELDS, unwrap_field, unwrap_ticker_field},
+    fields::{GQL_QUOTE_VALID_FIELDS, gql_string_list_literal, unwrap_field, unwrap_ticker_field},
     pagination::{build_connection_selection, unwrap_nested_connection},
 };
 use finance_query_server::lang;
 
-use super::gql_bridge::{build_rest_selection, execute_gql_rest};
+use super::gql_bridge::{build_rest_selection, execute_gql_rest, gql_literal};
 use super::support::parse_format;
 
 /// GET /v2/quote/{symbol}
@@ -30,13 +29,7 @@ pub(crate) async fn get_quote(
 ) -> impl IntoResponse {
     let format = parse_format(params.format);
     let lang = lang::resolve_lang(params.lang.as_deref(), &headers);
-
-    // Map REST format to GraphQL enum value string.
-    let gql_format = match format {
-        ValueFormat::Raw => "RAW",
-        ValueFormat::Pretty => "PRETTY",
-        ValueFormat::Both => "BOTH",
-    };
+    let gql_format = gql_literal!(value_format, format);
 
     let selection = build_rest_selection(params.fields.as_deref(), GQL_QUOTE_VALID_FIELDS);
 
@@ -84,11 +77,7 @@ pub(crate) async fn get_quotes(
     let format = parse_format(params.format);
     let lang = lang::resolve_lang(params.lang.as_deref(), &headers);
 
-    let gql_format = match format {
-        ValueFormat::Raw => "RAW",
-        ValueFormat::Pretty => "PRETTY",
-        ValueFormat::Both => "BOTH",
-    };
+    let gql_format = gql_literal!(value_format, format);
     let lang_arg = match &lang {
         Some(l) => format!(", lang: \"{}\"", l),
         None => String::new(),
@@ -98,11 +87,7 @@ pub(crate) async fn get_quotes(
     let selection = build_connection_selection(&inner_selection);
 
     let syms: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
-    let syms_literal: String = syms
-        .iter()
-        .map(|s| format!("\"{}\"", s))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let syms_literal = gql_string_list_literal(&syms);
 
     let mut conn_args = Vec::new();
     if let Some(limit) = params.limit {

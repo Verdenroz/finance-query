@@ -13,7 +13,7 @@
 //! let strategy = StrategyBuilder::new("RSI Mean Reversion")
 //!     .entry(
 //!         rsi(14).crosses_below(30.0)
-//!             .and(price().above_ref(sma(200)))
+//!             .and(price().above(sma(200)))
 //!     )
 //!     .exit(
 //!         rsi(14).crosses_above(70.0)
@@ -25,16 +25,39 @@
 use std::collections::HashSet;
 
 use crate::condition::{Condition, HtfIndicatorSpec};
+use crate::error::Result;
+use crate::indicator::CustomSeries;
 use crate::signal::Signal;
 use finance_query_types::indicators::Indicator;
 
-use super::{Strategy, StrategyContext};
+use super::{IndicatorSeries, Strategy, StrategyContext};
+
+trait ErasedCondition: Send + Sync {
+    fn evaluate(&self, ctx: &StrategyContext) -> bool;
+    fn series_keys(&self, visit: &mut dyn FnMut(&str));
+    fn validate(&self) -> Result<()>;
+}
+
+impl<C: Condition> ErasedCondition for C {
+    fn evaluate(&self, ctx: &StrategyContext) -> bool {
+        Condition::evaluate(self, ctx)
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        Condition::series_keys(self, visit);
+    }
+
+    fn validate(&self) -> Result<()> {
+        Condition::validate(self)
+    }
+}
 
 /// Type-erased condition wrapper for storing heterogeneous conditions.
 struct BoxedCondition {
-    evaluate_fn: Box<dyn Fn(&StrategyContext) -> bool + Send + Sync>,
-    required_indicators: Vec<(String, Indicator)>,
+    condition: Box<dyn ErasedCondition>,
+    required_indicators: Vec<Indicator>,
     htf_requirements: Vec<HtfIndicatorSpec>,
+    custom_indicators: Vec<CustomSeries>,
     tracks_position_extremes: bool,
     description: String,
 }
@@ -43,27 +66,41 @@ impl BoxedCondition {
     fn new<C: Condition>(cond: C) -> Self {
         let required_indicators = cond.required_indicators();
         let htf_requirements = cond.htf_requirements();
+        let custom_indicators = cond.custom_indicators();
         let tracks_position_extremes = cond.tracks_position_extremes();
         let description = cond.description();
         Self {
-            evaluate_fn: Box::new(move |ctx| cond.evaluate(ctx)),
+            condition: Box::new(cond),
             required_indicators,
             htf_requirements,
+            custom_indicators,
             tracks_position_extremes,
             description,
         }
     }
 
     fn evaluate(&self, ctx: &StrategyContext) -> bool {
-        (self.evaluate_fn)(ctx)
+        self.condition.evaluate(ctx)
     }
 
-    fn required_indicators(&self) -> &[(String, Indicator)] {
+    fn required_indicators(&self) -> &[Indicator] {
         &self.required_indicators
     }
 
     fn htf_requirements(&self) -> &[HtfIndicatorSpec] {
         &self.htf_requirements
+    }
+
+    fn custom_indicators(&self) -> &[CustomSeries] {
+        &self.custom_indicators
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.condition.series_keys(visit);
+    }
+
+    fn validate(&self) -> Result<()> {
+        self.condition.validate()
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -83,7 +120,7 @@ impl BoxedCondition {
 /// An optional regime filter can be set at any point in the chain via
 /// [`.regime_filter()`](StrategyBuilder::regime_filter). When set, the filter
 /// is evaluated on every bar; if it returns `false`, all entry signals are
-/// suppressed. Exit signals are **never** blocked by the regime filter.
+/// suppressed. Exit signals are never blocked by the regime filter.
 pub struct StrategyBuilder<E = (), X = ()> {
     name: String,
     entry_condition: E,
@@ -164,7 +201,7 @@ impl<E, X> StrategyBuilder<E, X> {
     /// Set a market regime filter.
     ///
     /// When set, entry signals (long and short) are suppressed on any bar
-    /// where the filter evaluates to `false`. Exit signals are **never**
+    /// where the filter evaluates to `false`. Exit signals are never
     /// blocked by the regime filter, ensuring open positions can always be
     /// closed regardless of market conditions.
     ///
@@ -179,9 +216,9 @@ impl<E, X> StrategyBuilder<E, X> {
     ///
     /// // Only trade when price is above the 200-period SMA
     /// let strategy = StrategyBuilder::new("Trend Following")
-    ///     .regime_filter(sma(200).above_ref(sma(400)))
-    ///     .entry(ema(10).crosses_above_ref(ema(30)))
-    ///     .exit(ema(10).crosses_below_ref(ema(30)))
+    ///     .regime_filter(sma(200).above(sma(400)))
+    ///     .entry(ema(10).crosses_above(ema(30)))
+    ///     .exit(ema(10).crosses_below(ema(30)))
     ///     .build();
     /// ```
     pub fn regime_filter<C: Condition>(mut self, condition: C) -> Self {
@@ -280,7 +317,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         &self.name
     }
 
-    fn required_indicators(&self) -> Vec<(String, Indicator)> {
+    fn required_indicators(&self) -> Vec<Indicator> {
         let mut indicators = self.entry_condition.required_indicators();
         indicators.extend(self.exit_condition.required_indicators());
 
@@ -296,7 +333,7 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
 
         // Deduplicate by (key, Indicator) pair: same-family strategies with
         // different params share a key but must both survive.
-        let mut seen: Vec<(String, Indicator)> = Vec::new();
+        let mut seen: Vec<Indicator> = Vec::new();
         indicators.retain(|item| {
             let is_new = !seen.contains(item);
             if is_new {
@@ -322,10 +359,41 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
             reqs.extend(rf.htf_requirements().iter().cloned());
         }
 
-        // Deduplicate by htf_key — same stretched array cannot be stored twice
+        // Deduplicate by htf_key: same stretched array cannot be stored twice
         let mut seen = HashSet::new();
         reqs.retain(|spec| seen.insert(spec.htf_key.clone()));
         reqs
+    }
+
+    fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
+        self.entry_condition.series_keys(visit);
+        self.exit_condition.series_keys(visit);
+        for c in [
+            &self.short_entry_condition,
+            &self.short_exit_condition,
+            &self.regime_filter,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            c.series_keys(visit);
+        }
+    }
+
+    fn custom_indicators(&self) -> Vec<CustomSeries> {
+        let mut specs = self.entry_condition.custom_indicators();
+        specs.extend(self.exit_condition.custom_indicators());
+
+        if let Some(ref se) = self.short_entry_condition {
+            specs.extend(se.custom_indicators().iter().cloned());
+        }
+        if let Some(ref sx) = self.short_exit_condition {
+            specs.extend(sx.custom_indicators().iter().cloned());
+        }
+        if let Some(ref rf) = self.regime_filter {
+            specs.extend(rf.custom_indicators().iter().cloned());
+        }
+        specs
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -345,8 +413,21 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
                 .is_some_and(|c| c.tracks_position_extremes())
     }
 
+    fn setup(&mut self, _indicators: IndicatorSeries<'_>) -> Result<()> {
+        self.entry_condition.validate()?;
+        self.exit_condition.validate()?;
+        [
+            &self.short_entry_condition,
+            &self.short_exit_condition,
+            &self.regime_filter,
+        ]
+        .into_iter()
+        .flatten()
+        .try_for_each(BoxedCondition::validate)
+    }
+
     fn warmup_period(&self) -> usize {
-        // Explicit override wins — use it directly.
+        // Explicit override wins: use it directly.
         if let Some(n) = self.warmup_override {
             return n;
         }
@@ -357,28 +438,33 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
         let max_warmup = self
             .required_indicators()
             .iter()
-            .map(|(_, indicator)| indicator.warmup_bars())
+            .map(Indicator::warmup_bars)
+            .chain(
+                self.custom_indicators()
+                    .iter()
+                    .map(CustomSeries::warmup_bars),
+            )
             .max()
             .unwrap_or(1);
 
         max_warmup + 1
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
         let candle = ctx.current_candle();
 
         // Check exit conditions first (for existing positions)
         if ctx.is_long() && self.exit_condition.evaluate(ctx) {
-            return Signal::exit(candle.timestamp, candle.close)
-                .with_reason(self.exit_condition.description());
+            return Ok(Signal::exit(candle.timestamp, candle.close)
+                .with_reason(self.exit_condition.description()));
         }
 
         if ctx.is_short()
             && let Some(ref exit) = self.short_exit_condition
             && exit.evaluate(ctx)
         {
-            return Signal::exit(candle.timestamp, candle.close)
-                .with_reason(exit.description().to_string());
+            return Ok(Signal::exit(candle.timestamp, candle.close)
+                .with_reason(exit.description().to_string()));
         }
 
         // Check entry conditions (when no position)
@@ -392,27 +478,26 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
             if regime_ok {
                 // Long entry
                 if self.entry_condition.evaluate(ctx) {
-                    return Signal::long(candle.timestamp, candle.close)
-                        .with_reason(self.entry_condition.description());
+                    return Ok(Signal::long(candle.timestamp, candle.close)
+                        .with_reason(self.entry_condition.description()));
                 }
 
                 // Short entry
                 if let Some(ref entry) = self.short_entry_condition
                     && entry.evaluate(ctx)
                 {
-                    return Signal::short(candle.timestamp, candle.close)
-                        .with_reason(entry.description().to_string());
+                    return Ok(Signal::short(candle.timestamp, candle.close)
+                        .with_reason(entry.description().to_string()));
                 }
             }
         }
-
-        Signal::hold()
+        Ok(Signal::hold())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use finance_query_types::indicators::SeriesMap;
 
     use super::*;
     use crate::condition::{always_false, always_true};
@@ -423,16 +508,14 @@ mod tests {
         Candle::__new(ts, close, close, close, close, 1000.0, None, None)
     }
 
-    fn make_ctx<'a>(
-        candles: &'a [Candle],
-        indicators: &'a HashMap<String, Vec<Option<f64>>>,
-    ) -> StrategyContext<'a> {
+    fn make_ctx<'a>(candles: &'a [Candle], indicators: &'a SeriesMap) -> StrategyContext<'a> {
         StrategyContext {
             candles,
             index: 0,
             position: None,
             equity: 10_000.0,
             indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         }
@@ -475,7 +558,7 @@ mod tests {
         let indicators = strategy.required_indicators();
         // Should be deduplicated to just one rsi_14
         assert_eq!(indicators.len(), 1);
-        assert_eq!(indicators[0].0, "rsi_14");
+        assert_eq!(indicators[0].keys(), ["rsi_14"]);
     }
 
     // ── Regime filter tests ────────────────────────────────────────────
@@ -489,11 +572,14 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
         // Entry should be blocked by the regime filter
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Hold);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Hold
+        );
     }
 
     #[test]
@@ -505,10 +591,13 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Long);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Long
+        );
     }
 
     #[test]
@@ -519,10 +608,13 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
         let ctx = make_ctx(&candles, &indicators);
 
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Long);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Long
+        );
     }
 
     #[test]
@@ -536,7 +628,7 @@ mod tests {
             .build();
 
         let candles = vec![make_candle(1, 100.0)];
-        let indicators = HashMap::new();
+        let indicators = SeriesMap::default();
 
         // Simulate an open long position using the public constructor
         let position = Position::new(
@@ -554,12 +646,16 @@ mod tests {
             position: Some(&position),
             equity: 10_000.0,
             indicators: &indicators,
+            slots: Default::default(),
             extremes: None,
             indicator_index: None,
         };
 
         // Exit must fire even though regime filter is false
-        assert_eq!(strategy.on_candle(&ctx).direction, SignalDirection::Exit);
+        assert_eq!(
+            strategy.on_candle(&ctx).unwrap().direction,
+            SignalDirection::Exit
+        );
     }
 
     #[test]
@@ -568,26 +664,21 @@ mod tests {
         use finance_query_types::indicators::Indicator;
 
         let strategy = StrategyBuilder::new("Regime Indicators")
-            .regime_filter(sma(200).above_ref(sma(400)))
+            .regime_filter(sma(200).above(sma(400)))
             .entry(always_true())
             .exit(always_false())
             .build();
 
         let indicators = strategy.required_indicators();
-        let keys: Vec<&str> = indicators.iter().map(|(k, _)| k.as_str()).collect();
 
         assert!(
-            keys.contains(&"sma_200"),
+            indicators.contains(&Indicator::sma(200)),
             "sma_200 must be in required_indicators"
         );
         assert!(
-            keys.contains(&"sma_400"),
+            indicators.contains(&Indicator::sma(400)),
             "sma_400 must be in required_indicators"
         );
-
-        // Verify correct Indicator variants
-        let sma_200 = indicators.iter().find(|(k, _)| k == "sma_200").unwrap();
-        assert!(matches!(sma_200.1, Indicator::Sma(200)));
     }
 
     #[test]
@@ -607,7 +698,7 @@ mod tests {
         use crate::refs::{IndicatorRefExt, sma};
 
         let strategy = StrategyBuilder::new("Warmup Test")
-            .regime_filter(sma(400).above_ref(sma(200)))
+            .regime_filter(sma(400).above(sma(200)))
             .entry(always_true())
             .exit(always_false())
             .build();

@@ -3,6 +3,8 @@
 
 /** Request body for `POST /v2/backtest/{symbol}`. */
 export interface BacktestRequest {
+  /** Execution settings; each falls back to the library default */
+  config?: GqlBacktestConfig;
   /** Equity-curve cursor */
   equityCursor?: string;
   /** Equity-curve page size */
@@ -11,84 +13,115 @@ export interface BacktestRequest {
   fields?: string;
   /** Candle interval (default: 1d) */
   interval?: Interval;
-  /** Strategy and execution knobs; each falls back to the library default */
-  params?: GqlBacktestParams;
   /** History window (default: 1y) */
   range?: TimeRange;
-  /** Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion, supertrend_follow, donchian_breakout */
-  strategy: string;
+  /** JSON strategy spec (entry/exit conditions over indicators); see the backtesting guide. Give exactly one of `strategy` or `spec` */
+  spec?: unknown;
+  /** Prebuilt strategy and its params. Give exactly one of `strategy` or `spec` */
+  strategy?: BacktestStrategy;
   /** Trade-log cursor */
   tradesCursor?: string;
   /** Trade-log page size */
   tradesLimit?: number;
 }
 
+/** A prebuilt strategy named in a backtest request. */
+export interface BacktestStrategy {
+  /** sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion, supertrend_follow or donchian_breakout */
+  id: string;
+  /** Strategy knobs; each falls back to the strategy's default */
+  params?: GqlStrategyParams;
+}
+
 /** Request body for `POST /v2/screeners/custom`. */
 export interface CustomScreenerRequest {
-  /** Comma-separated list of fields to include in response. Accepts result fields (`quotes`, `total`) or per-quote fields (`symbol`, `marketCap`) */
+  /** Extra fields to return per row in `values` */
+  columns?: string[];
+  /** Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`) */
   fields?: string;
-  /** Filter conditions */
-  filters?: FilterCondition[];
+  /** Filter tree (default: match all) */
+  filter?: unknown;
   /** Value format: raw, pretty, or both (default: raw) */
   format?: ValueFormat;
   /** Pagination offset (default: 0) */
   offset?: number;
-  /** Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY) */
-  quoteType?: QuoteType;
+  /** Quote type: equity or mutualfund (default: equity) */
+  quoteType?: string;
   /** Number of results (default: 25, max: 250) */
   size?: number;
-  /** Field to sort by (default: intradaymarketcap) */
-  sortField?: string;
-  /** Sort direction: "ASC" or "DESC" (default: DESC) */
-  sortType?: SortType;
+  /** Sort as `{"field": "marketCap", "order": "desc"}` (default: the quote type's default field, descending) */
+  sort?: unknown;
 }
 
-/** A single custom-screener filter condition. */
-export interface FilterCondition {
-  /** Field name (e.g., "region", "avgdailyvol3m", "intradaymarketcap") */
-  field: string;
-  /** Operator: eq, gt, gte, lt, lte, btwn */
-  operator: string;
-  /** Value(s) for the condition */
-  value: unknown;
+/** Body of the REST transcript routes: one earnings call as whole-call text. REST omits the per-paragraph speaker list that GraphQL and MCP page through. */
+export interface EarningsTranscriptResponse {
+  /** Call date as `YYYY-MM-DD`. */
+  date?: string;
+  /** Fiscal quarter, such as `Q1`. */
+  quarter?: string;
+  /** Ticker symbol. */
+  symbol?: string;
+  /** Full text of the call. */
+  text: string;
+  /** Call title. */
+  title?: string;
+  /** Source URL. */
+  url?: string;
+  /** Fiscal year. */
+  year?: number;
 }
 
 export interface GqlAroonData {
-  aroonDown?: number;
-  aroonUp?: number;
+  down?: number;
+  up?: number;
+}
+
+/** Execution settings shared by every strategy. Each falls back to the library default. */
+export interface GqlBacktestConfig {
+  allowShort?: boolean;
+  commissionRate?: number;
+  initialCapital?: number;
+  maintenanceMarginRate?: number;
+  marginInterestRate?: number;
+  maxLeverage?: number;
+  positionSizeFraction?: number;
+  shortBorrowRate?: number;
+  slippageRate?: number;
+  stopLossRate?: number;
+  takeProfitRate?: number;
 }
 
 /** Performance summary over the whole run. */
 export interface GqlBacktestMetrics {
-  annualizedReturn: number;
-  avgLossDuration: number;
-  avgLossReturn: number;
-  avgTradeDuration: number;
-  avgTradeReturn: number;
-  avgWinDuration: number;
-  avgWinReturn: number;
-  calmarRatio: number;
+  annualizedReturn?: number;
+  avgLossDurationSecs?: number;
+  avgLossReturn?: number;
+  avgTradeDurationSecs?: number;
+  avgTradeReturn?: number;
+  avgWinDurationSecs?: number;
+  avgWinReturn?: number;
+  calmarRatio?: number;
   executedSignals: number;
-  expectancy: number;
-  kellyCriterion: number;
-  largestLoss: number;
-  largestWin: number;
+  expectancy?: number;
+  kellyCriterion?: number;
+  largestLoss?: number;
+  largestWin?: number;
   longTrades: number;
   losingTrades: number;
   maxConsecutiveLosses: number;
   maxConsecutiveWins: number;
   maxDrawdown: number;
-  maxDrawdownDuration: number;
-  maxIdlePeriod: number;
-  omegaRatio: number;
-  profitFactor: number;
-  recoveryFactor: number;
-  serenityRatio: number;
-  sharpeRatio: number;
+  maxDrawdownBars: number;
+  maxIdleSecs: number;
+  omegaRatio?: number;
+  profitFactor?: number;
+  recoveryFactor?: number;
+  serenityRatio?: number;
+  sharpeRatio?: number;
   shortTrades: number;
-  sortinoRatio: number;
-  sqn: number;
-  tailRatio: number;
+  sortinoRatio?: number;
+  sqn?: number;
+  tailRatio?: number;
   timeInMarket: number;
   totalCommission: number;
   totalDividendIncome: number;
@@ -97,32 +130,8 @@ export interface GqlBacktestMetrics {
   totalSignals: number;
   totalTrades: number;
   ulcerIndex: number;
-  winRate: number;
+  winRate?: number;
   winningTrades: number;
-}
-
-/** Strategy and execution knobs. Every field falls back to the library default. */
-export interface GqlBacktestParams {
-  allowShort?: boolean;
-  commissionRate?: number;
-  exitAtMiddle?: boolean;
-  fastPeriod?: number;
-  initialCapital?: number;
-  maintenanceMarginRate?: number;
-  marginInterestRate?: number;
-  maxLeverage?: number;
-  multiplier?: number;
-  overbought?: number;
-  oversold?: number;
-  period?: number;
-  positionSizeFraction?: number;
-  shortBorrowRate?: number;
-  signalPeriod?: number;
-  slippageRate?: number;
-  slowPeriod?: number;
-  stdDev?: number;
-  stopLossRate?: number;
-  takeProfitRate?: number;
 }
 
 /** A completed backtest. */
@@ -161,11 +170,6 @@ export interface GqlBollingerBandsData {
   lower?: number;
   middle?: number;
   upper?: number;
-}
-
-export interface GqlBullBearPowerData {
-  bearPower?: number;
-  bullPower?: number;
 }
 
 /** A single upcoming financial event. */
@@ -250,26 +254,26 @@ export interface GqlChartsBatch {
   errors: GqlBatchError[];
 }
 
-/** A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`, which has no serde rename of its own (plain snake_case JSON keys) — must not rename for deserialization either, even though GraphQL field names are camelCase. */
+/** A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`. */
 export interface GqlCoinQuote {
+  changePercent24h?: number;
   circulatingSupply?: number;
-  currentPrice?: number;
   id: string;
   image?: string;
   marketCap?: number;
   marketCapRank?: number;
   name: string;
-  priceChangePercentage24H?: number;
+  price?: number;
   symbol: string;
-  totalVolume?: number;
+  volume24h?: number;
 }
 
-/** Mirrors `finance_query::cftc::CommitmentsOfTraders`. */
+/** Mirrors `finance_query::CommitmentsOfTraders`. */
 export interface GqlCommitmentsOfTraders {
   /** CFTC contract market code identifying this market. */
-  cftcContractMarketCode: string;
+  cftcContractMarketCode?: string;
   /** CFTC's own market and exchange name. */
-  marketAndExchangeName: string;
+  marketAndExchangeName?: string;
   /** Weekly report rows, oldest first. */
   observations: Page_GqlCotObservation;
   /** The symbol the series was requested with (`"GC=F"`, or a raw CFTC code). */
@@ -287,7 +291,7 @@ export interface GqlCommodityQuote {
   unit?: string;
 }
 
-/** Mirrors `finance_query::CompanyProfile`, which has no serde rename of its own — this deserializes snake_case keys while its GraphQL name stays camelCase. */
+/** Mirrors `finance_query::CompanyProfile`. */
 export interface GqlCompanyProfile {
   active?: boolean;
   assetType?: string;
@@ -310,12 +314,13 @@ export interface GqlCompanyProfile {
   symbol?: string;
 }
 
-/** Mirrors `finance_query::CongressionalTrade`, which has no serde rename of its own — this deserializes snake_case keys while its GraphQL name stays camelCase. */
+/** Mirrors `finance_query::CongressionalTrade`. */
 export interface GqlCongressionalTrade {
   amount?: string;
   amountHigh?: number;
   amountLow?: number;
   assetDescription?: string;
+  chamber?: string;
   disclosureDate?: string;
   district?: string;
   firstName?: string;
@@ -327,7 +332,7 @@ export interface GqlCongressionalTrade {
   transactionDate?: string;
 }
 
-/** Mirrors `finance_query::cftc::CotObservation` — one weekly report row, broken down by trader category. */
+/** Mirrors `finance_query::CotObservation`: one weekly report row by trader category. */
 export interface GqlCotObservation {
   managedMoneyLong?: number;
   managedMoneyShort?: number;
@@ -340,7 +345,7 @@ export interface GqlCotObservation {
   otherReportableSpread?: number;
   producerMerchantLong?: number;
   producerMerchantShort?: number;
-  /** Report date (`YYYY-MM-DD`) — the Tuesday the report is as of. */
+  /** Report date (`YYYY-MM-DD`), the Tuesday the report is as of. */
   reportDate: string;
   swapDealerLong?: number;
   swapDealerShort?: number;
@@ -355,6 +360,18 @@ export interface GqlCurrency {
   longName?: string;
   shortName?: string;
   symbol?: string;
+}
+
+/** One page of custom screener results. */
+export interface GqlCustomScreenerResults {
+  offset: number;
+  rows: GqlScreenerRow[];
+  /** Records on this page, including skipped ones. */
+  size: number;
+  /** Records dropped because they carried no symbol or failed to decode. */
+  skipped: number;
+  /** Matches across all pages, when Yahoo reports them. */
+  total?: number;
 }
 
 /** A single dividend payment. */
@@ -373,7 +390,7 @@ export interface GqlDividendAnalytics {
   totalPaid: number;
 }
 
-/** Dividend payment date — cash arrives in the account. */
+/** Dividend payment date: cash arrives in the account. */
 export interface GqlDividendPaymentEvent {
   amount?: number;
 }
@@ -420,14 +437,6 @@ export interface GqlEarningsSurpriseHistory {
   surprises: GqlEarningsSurprise[];
 }
 
-export interface GqlEarningsTranscript {
-  date?: string;
-  quarter?: string;
-  symbol?: string;
-  text: string;
-  year?: number;
-}
-
 /** Economic data release (requires the `fred` feature). */
 export interface GqlEconomicReleaseEvent {
   name: string;
@@ -442,12 +451,12 @@ export interface GqlEdgarCik {
 
 export interface GqlEdgarFiling {
   accessionNumber: string;
-  filingDate: string;
+  filingDate?: string;
   form: string;
-  primaryDocDescription: string;
-  primaryDocument: string;
-  reportDate: string;
-  size: number;
+  primaryDocDescription?: string;
+  primaryDocument?: string;
+  reportDate?: string;
+  size?: number;
 }
 
 export interface GqlEdgarSearchHit {
@@ -466,15 +475,15 @@ export interface GqlEdgarSearchResults {
 
 export interface GqlEdgarSubmissions {
   category?: string;
-  cik?: string;
+  cik?: number;
   ein?: string;
   entityType?: string;
   exchanges: string[];
-  /** Filing history. Can be large (hundreds+ of filings for established companies) — paginated. */
+  /** Filing history. Can be large (hundreds+ of filings for established companies). Paginated. */
   filings: Page_GqlEdgarFiling;
   fiscalYearEnd?: string;
-  insiderTransactionForIssuerExists?: number;
-  insiderTransactionForOwnerExists?: number;
+  insiderTransactionForIssuerExists?: boolean;
+  insiderTransactionForOwnerExists?: boolean;
   name?: string;
   sic?: string;
   sicDescription?: string;
@@ -529,7 +538,7 @@ export interface GqlEtfSectorWeighting {
   weight?: number;
 }
 
-/** Ex-dividend date — shares must be held before this date to receive the dividend. */
+/** Ex-dividend date: shares must be held before this date to receive the dividend. */
 export interface GqlExDividendEvent {
   amount?: number;
 }
@@ -540,13 +549,13 @@ export interface GqlExchange {
   dataProvider: string;
   delay: string;
   market: string;
-  suffix: string;
+  suffix?: string;
 }
 
 /** One executive's disclosed compensation for a year. */
 export interface GqlExecutiveCompensation {
   bonus?: number;
-  cik?: string;
+  cik?: number;
   companyName?: string;
   filingDate?: string;
   incentivePlanCompensation?: number;
@@ -584,7 +593,7 @@ export interface GqlFactDataPoint {
   val?: number;
 }
 
-/** Mirrors `finance_query::FailToDeliver`, which has no serde rename of its own — this deserializes snake_case keys while its GraphQL name stays camelCase. */
+/** Mirrors `finance_query::FailToDeliver`. */
 export interface GqlFailToDeliver {
   date?: string;
   description?: string;
@@ -603,14 +612,14 @@ export interface GqlFearAndGreed {
 
 /** A single entry from an RSS/Atom feed. */
 export interface GqlFeedEntry {
-  published?: string;
+  link: string;
+  publishedAt?: number;
   source: string;
   summary?: string;
   title: string;
-  url: string;
 }
 
-/** Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde rename of its own (plain snake_case keys). */
+/** Mirrors `finance_query::indicators::FibonacciLevels`. */
 export interface GqlFibonacciLevels {
   level236?: number;
   level382?: number;
@@ -753,12 +762,12 @@ export interface GqlFuturesQuote {
   volume?: number;
 }
 
-/** Mirrors `finance_query::crypto::GlobalCryptoStats`. */
+/** Mirrors `finance_query::GlobalCryptoStats`. */
 export interface GqlGlobalCryptoStats {
   activeCryptocurrencies?: number;
   btcDominance?: number;
   ethDominance?: number;
-  marketCapChangePercentage24HUsd?: number;
+  marketCapChangePercent24hUsd?: number;
   markets?: number;
   totalMarketCapUsd?: number;
   totalVolumeUsd?: number;
@@ -815,11 +824,11 @@ export interface GqlIndexConstituent {
 /** One addition or removal from an index's constituent list. */
 export interface GqlIndexConstituentChange {
   addedSecurity?: string;
+  addedSymbol?: string;
   date?: string;
   reason?: string;
   removedSecurity?: string;
-  removedTicker?: string;
-  symbol?: string;
+  removedSymbol?: string;
 }
 
 /** Result of the batch `indicatorsBatch` root field: successfully computed indicators plus any per-symbol fetch errors. */
@@ -839,7 +848,6 @@ export interface GqlIndicatorsSummary {
   awesomeOscillator?: number;
   balanceOfPower?: number;
   bollingerBands?: GqlBollingerBandsData;
-  bullBearPower?: GqlBullBearPowerData;
   cci20?: number;
   chaikinOscillator?: number;
   choppinessIndex14?: number;
@@ -848,7 +856,7 @@ export interface GqlIndicatorsSummary {
   coppockCurve?: number;
   dema20?: number;
   donchianChannels?: GqlDonchianChannelsData;
-  elderRayIndex?: GqlElderRayData;
+  elderRay?: GqlElderRayData;
   ema10?: number;
   ema100?: number;
   ema20?: number;
@@ -876,7 +884,7 @@ export interface GqlIndicatorsSummary {
   sma50?: number;
   stochastic?: GqlStochasticData;
   stochasticRsi?: GqlStochasticData;
-  supertrend?: GqlSuperTrendData;
+  supertrend?: GqlSupertrendData;
   tema20?: number;
   trueRange?: number;
   vwap?: number;
@@ -937,7 +945,7 @@ export interface GqlIndustryResearchReport {
   id?: string;
   investmentRating?: string;
   provider?: string;
-  reportDate?: string;
+  reportDate?: number;
   reportType?: string;
   targetPrice?: number;
   targetPriceStatus?: string;
@@ -1000,8 +1008,8 @@ export interface GqlKeyMetricsTtm {
 /** A quote/document result from `lookup`. */
 export interface GqlLookupQuote {
   companyLogoUrl?: string;
-  exchDisp?: string;
   exchange?: string;
+  exchangeDisplay?: string;
   industry?: string;
   logoUrl?: string;
   longName?: string;
@@ -1013,7 +1021,7 @@ export interface GqlLookupQuote {
   sector?: string;
   shortName?: string;
   symbol: string;
-  typeDisp?: string;
+  typeDisplay?: string;
 }
 
 /** Type-filtered symbol lookup results. */
@@ -1025,7 +1033,7 @@ export interface GqlLookupResults {
 
 export interface GqlMacdData {
   histogram?: number;
-  macd?: number;
+  line?: number;
   signal?: number;
 }
 
@@ -1047,6 +1055,7 @@ export interface GqlMarketCalendarEntry {
   date?: string;
   detail: GqlMarketCalendarDetail;
   symbol?: string;
+  time?: number;
 }
 
 export interface GqlMarketDividendDetail {
@@ -1075,7 +1084,7 @@ export interface GqlMarketEarningsDetail {
 export interface GqlMarketEconomicDetail {
   actual?: number;
   change?: number;
-  changePercentage?: number;
+  changePercent?: number;
   country?: string;
   estimate?: number;
   event?: string;
@@ -1083,10 +1092,11 @@ export interface GqlMarketEconomicDetail {
   previous?: number;
 }
 
-/** Also used for `MarketStatus` entries — providers report exchange open/closed status through this same shape (`status` carries "open"/"closed"). */
+/** Also used for `MarketStatus` entries, which set `marketState` instead of `status`. */
 export interface GqlMarketHolidayDetail {
   close?: string;
   exchange?: string;
+  marketState?: string;
   name?: string;
   open?: string;
   status?: string;
@@ -1136,40 +1146,40 @@ export interface GqlMarketSummaryQuote {
   regularMarketChangePercent?: GqlFormattedValue;
   regularMarketPreviousClose?: GqlFormattedValue;
   regularMarketPrice?: GqlFormattedValue;
-  regularMarketTime?: GqlFormattedValue;
+  regularMarketTime?: number;
   shortName?: string;
-  spark?: unknown;
   symbol?: string;
 }
 
 /** Market open/close status for a single market. */
 export interface GqlMarketTime {
-  close?: string;
+  close?: number;
   dst?: boolean;
   gmtOffset?: number;
   id: string;
   message?: string;
   name: string;
-  open?: string;
+  open?: number;
   status: string;
-  time?: string;
+  time?: number;
   timezone?: string;
   timezoneShort?: string;
 }
 
-/** Fallback for `CalendarDetail` variants added to the library after this schema was written — `CalendarDetail` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
+/** Fallback for `CalendarDetail` variants added to the library after this schema was written: `CalendarDetail` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
 export interface GqlMarketUnknownDetail {
   raw: unknown;
 }
 
 /** A scraped news article. */
 export interface GqlNews {
-  img: string;
+  image?: string;
   link: string;
+  /** Publication time in epoch seconds (UTC). */
+  publishedAt?: number;
   /** Sentiment score for this article's title (VADER lexicon-based); `null` if the `sentiment` feature isn't compiled in. */
   sentiment?: GqlSentiment;
-  source: string;
-  time: string;
+  source?: string;
   title: string;
 }
 
@@ -1178,16 +1188,15 @@ export interface GqlOptionContract {
   ask?: number;
   bid?: number;
   change?: number;
-  contractSize?: string;
+  changePercent?: number;
   contractSymbol: string;
   currency?: string;
-  expiration?: number;
+  expiration?: string;
   impliedVolatility?: number;
   inTheMoney?: boolean;
   lastPrice?: number;
   lastTradeDate?: number;
   openInterest?: number;
-  percentChange?: number;
   strike: number;
   volume?: number;
 }
@@ -1196,8 +1205,8 @@ export interface GqlOptionContract {
 export interface GqlOptions {
   /** All call contracts across expirations. */
   calls: Page_GqlOptionContract;
-  /** Available expiration dates (Unix timestamps). */
-  expirationDates: number[];
+  /** Available expiration dates (YYYY-MM-DD). */
+  expirationDates: string[];
   /** All put contracts across expirations. */
   puts: Page_GqlOptionContract;
   /** Available strike prices. */
@@ -1216,20 +1225,12 @@ export interface GqlOptionsExpirationEvent {
   contractCount?: number;
 }
 
-/** Pagination metadata for fields whose pagination genuinely happens at the *input* level (an `offset`/`size`-style arg the upstream API already consumes to fetch the requested slice directly — screener's `customScreener`, EDGAR's `edgarSearch`) rather than by fetching everything and slicing in Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node` wrapping — that would just be redundant pagination vocabulary layered on top of the offset/size that already did the real work) and add this as a `pageInfo` sibling field alongside their existing `total`/`totalHits`. */
+/** Pagination metadata for fields whose pagination genuinely happens at the *input* level (an `offset`/`size`-style arg the upstream API already consumes to fetch the requested slice directly, as in screener's `customScreener`, EDGAR's `edgarSearch`) rather than by fetching everything and slicing in Rust. These fields keep returning a plain `Vec<T>` (no `edges`/`node` wrapping: that would just be redundant pagination vocabulary layered on top of the offset/size that already did the real work) and add this as a `pageInfo` sibling field alongside their existing `total`/`totalHits`. */
 export interface GqlPageInfo {
   endCursor?: string;
   hasNextPage: boolean;
   hasPreviousPage: boolean;
   startCursor?: string;
-}
-
-export interface GqlParagraph {
-  end: number;
-  sentences: GqlSentence[];
-  speaker: number;
-  start: number;
-  text: string;
 }
 
 export interface GqlPerformingCompany {
@@ -1252,7 +1253,7 @@ export interface GqlPivotPointsData {
 
 /** Mirrors `finance_query::PressRelease`. */
 export interface GqlPressRelease {
-  date?: string;
+  publishedAt?: number;
   symbol?: string;
   text?: string;
   title?: string;
@@ -1283,8 +1284,8 @@ export interface GqlPriceTargetSummary {
 /** A DeFi protocol's total value locked, provider-routed (DefiLlama, keyless). */
 export interface GqlProtocolTvl {
   chains: string[];
-  change1DPercent?: number;
-  change7DPercent?: number;
+  changePercent1d?: number;
+  changePercent7d?: number;
   marketCap?: number;
   name?: string;
   slug: string;
@@ -1302,16 +1303,12 @@ export interface GqlQuote {
   askSize?: GqlFormattedValue;
   auditRisk?: number;
   averageVolume?: GqlFormattedValue;
-  balanceSheetHistory?: unknown;
-  balanceSheetHistoryQuarterly?: unknown;
   beta?: GqlFormattedValue;
   bid?: GqlFormattedValue;
   bidSize?: GqlFormattedValue;
   boardRisk?: number;
   bookValue?: GqlFormattedValue;
   calendarEvents?: unknown;
-  cashflowStatementHistory?: unknown;
-  cashflowStatementHistoryQuarterly?: unknown;
   category?: string;
   city?: string;
   companyLogoUrl?: string;
@@ -1347,7 +1344,7 @@ export interface GqlQuote {
   fiftyTwoWeekHigh?: GqlFormattedValue;
   fiftyTwoWeekLow?: GqlFormattedValue;
   financialCurrency?: string;
-  firstTradeDateEpochUtc?: number;
+  firstTradeDate?: number;
   fiveYearAvgDividendYield?: GqlFormattedValue;
   floatShares?: GqlFormattedValue;
   forwardEps?: GqlFormattedValue;
@@ -1359,17 +1356,15 @@ export interface GqlQuote {
   fundOwnership?: unknown;
   fundPerformance?: unknown;
   fundProfile?: unknown;
-  gmtOffSetMilliseconds?: number;
+  gmtOffsetMs?: number;
   grossMargins?: GqlFormattedValue;
   grossProfits?: GqlFormattedValue;
   heldPercentInsiders?: GqlFormattedValue;
   heldPercentInstitutions?: GqlFormattedValue;
   impliedSharesOutstanding?: GqlFormattedValue;
-  incomeStatementHistory?: unknown;
-  incomeStatementHistoryQuarterly?: unknown;
   indexTrend?: unknown;
   industry?: string;
-  industryDisp?: string;
+  industryDisplay?: string;
   industryKey?: string;
   industryTrend?: unknown;
   insiderHolders?: unknown;
@@ -1431,7 +1426,7 @@ export interface GqlQuote {
   revenuePerShare?: GqlFormattedValue;
   secFilings?: unknown;
   sector?: string;
-  sectorDisp?: string;
+  sectorDisplay?: string;
   sectorKey?: string;
   sectorTrend?: unknown;
   shareholderRightsRisk?: number;
@@ -1473,8 +1468,8 @@ export interface GqlQuote {
 /** Quote type metadata for a symbol (exchange, timezone, identifiers). */
 export interface GqlQuoteTypeData {
   exchange?: string;
-  firstTradeDateEpochUtc?: number;
-  gmtOffSetMilliseconds?: number;
+  firstTradeDate?: number;
+  gmtOffsetMs?: number;
   longName?: string;
   maxAge?: number;
   messageBoardId?: string;
@@ -1505,7 +1500,7 @@ export interface GqlRatingConsensus {
   symbol?: string;
 }
 
-/** Similar-stock recommendations for one symbol, mirroring `finance_query::Recommendation`, which has no serde rename of its own (plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps deserialization accepting those keys while `rename_all` documents the camelCase names GraphQL actually puts on the wire. */
+/** Similar-stock recommendations for one symbol, mirroring `finance_query::Recommendation`. */
 export interface GqlRecommendation {
   providerId?: string;
   recommendations: GqlSimilarSymbol[];
@@ -1539,22 +1534,43 @@ export interface GqlRiskFactor {
 /** Risk/performance summary for a symbol. */
 export interface GqlRiskSummary {
   beta?: number;
-  calmar?: number;
-  cvar95: number;
-  cvar99: number;
+  calmarRatio?: number;
+  cvar95?: number;
+  cvar99?: number;
   informationRatio?: number;
-  kelly: number;
+  kellyCriterion?: number;
   maxDrawdown: number;
   maxDrawdownRecoveryPeriods?: number;
-  omega: number;
-  parametricCvar95: number;
-  parametricVar95: number;
-  sharpe?: number;
-  sortino?: number;
+  omegaRatio?: number;
+  parametricCvar95?: number;
+  parametricVar95?: number;
+  sharpeRatio?: number;
+  sortinoRatio?: number;
   trackingError?: number;
   ulcerIndex: number;
-  var95: number;
-  var99: number;
+  var95?: number;
+  var99?: number;
+}
+
+/** A field a custom screener accepts. */
+export interface GqlScreenerField {
+  description: string;
+  kind: GqlScreenerFieldKind;
+  name: string;
+  /** Filter operators the field accepts. */
+  operators: string[];
+  /** Unit of a numeric field. */
+  unit?: string;
+  /** Allowed values of a categorical field. */
+  values: string[];
+}
+
+/** The fields a custom screener accepts for one quote type. */
+export interface GqlScreenerFields {
+  fields: GqlScreenerField[];
+  /** Largest accepted page size. */
+  maxSize: number;
+  quoteType: GqlScreenerQuoteType;
 }
 
 /** A single quote result from a predefined or custom screener. */
@@ -1562,8 +1578,8 @@ export interface GqlScreenerQuote {
   ask?: GqlFormattedValue;
   askSize?: GqlFormattedValue;
   averageAnalystRating?: string;
-  averageDailyVolume10Day?: GqlFormattedValue;
-  averageDailyVolume3Month?: GqlFormattedValue;
+  averageDailyVolume10d?: GqlFormattedValue;
+  averageDailyVolume3m?: GqlFormattedValue;
   bid?: GqlFormattedValue;
   bidSize?: GqlFormattedValue;
   bookValue?: GqlFormattedValue;
@@ -1578,7 +1594,7 @@ export interface GqlScreenerQuote {
   epsCurrentYear?: GqlFormattedValue;
   epsForward?: GqlFormattedValue;
   epsTrailingTwelveMonths?: GqlFormattedValue;
-  exchange: string;
+  exchange?: string;
   fiftyDayAverage?: GqlFormattedValue;
   fiftyDayAverageChange?: GqlFormattedValue;
   fiftyDayAverageChangePercent?: GqlFormattedValue;
@@ -1610,7 +1626,7 @@ export interface GqlScreenerQuote {
   regularMarketTime?: GqlFormattedValue;
   regularMarketVolume?: GqlFormattedValue;
   sharesOutstanding?: GqlFormattedValue;
-  shortName: string;
+  shortName?: string;
   symbol: string;
   trailingAnnualDividendRate?: GqlFormattedValue;
   trailingAnnualDividendYield?: GqlFormattedValue;
@@ -1620,15 +1636,23 @@ export interface GqlScreenerQuote {
   twoHundredDayAverageChangePercent?: GqlFormattedValue;
 }
 
-/** Results from a predefined or custom screener. */
+/** Results from a predefined screener. */
 export interface GqlScreenerResults {
   description?: string;
   lastUpdated?: number;
-  /** Present only for `customScreener` (predefined `screener` has no underlying offset support upstream, so no pagination metadata to report). */
-  pageInfo?: GqlPageInfo;
   quotes: GqlScreenerQuote[];
   total?: number;
   type: string;
+}
+
+/** One row of a custom screener page. */
+export interface GqlScreenerRow {
+  /** Category values (sector, exchange) Yahoo returned with the row. */
+  categories?: unknown;
+  /** The row's quote. */
+  quote: GqlScreenerQuote;
+  /** Requested `columns`, keyed by field name, each a formatted number. */
+  values: unknown;
 }
 
 /** A news article result from `search`. */
@@ -1637,7 +1661,7 @@ export interface GqlSearchNews {
   providerPublishTime?: number;
   publisher?: string;
   relatedTickers?: string[];
-  /** Opaque nested thumbnail object (resolutions/urls) — not curated further. */
+  /** Opaque nested thumbnail object (resolutions/urls), not curated further. */
   thumbnail?: unknown;
   title?: string;
   type?: string;
@@ -1646,21 +1670,18 @@ export interface GqlSearchNews {
 
 /** A quote/symbol result from `search`. */
 export interface GqlSearchQuote {
-  dispSecIndFlag?: boolean;
-  exchDisp?: string;
   exchange?: string;
+  exchangeDisplay?: string;
   industry?: string;
-  industryDisp?: string;
-  isYahooFinance?: boolean;
+  industryDisplay?: string;
   logoUrl?: string;
   longName?: string;
   quoteType?: string;
-  score?: number;
   sector?: string;
-  sectorDisp?: string;
+  sectorDisplay?: string;
   shortName?: string;
   symbol: string;
-  typeDisp?: string;
+  typeDisplay?: string;
 }
 
 /** Combined search results: quotes, news, and research reports. */
@@ -1755,18 +1776,11 @@ export interface GqlSectorResearchReport {
   id: string;
   investmentRating?: string;
   provider?: string;
-  reportDate?: string;
+  reportDate?: number;
   reportTitle?: string;
   reportType?: string;
   targetPrice?: number;
   targetPriceStatus?: string;
-}
-
-export interface GqlSentence {
-  end: number;
-  start: number;
-  text: string;
-  words: GqlWord[];
 }
 
 /** Lexicon-based sentiment score for a news article's title. */
@@ -1806,17 +1820,6 @@ export interface GqlSparkBatch {
   sparks: GqlSpark[];
 }
 
-export interface GqlSpeakerData {
-  company?: string;
-  name: string;
-  role?: string;
-}
-
-export interface GqlSpeakerMapping {
-  speaker: number;
-  speakerData: GqlSpeakerData;
-}
-
 /** A single stock split. */
 export interface GqlSplit {
   denominator: number;
@@ -1831,14 +1834,26 @@ export interface GqlSplitsBatch {
   splits: GqlSymbolSplits[];
 }
 
-/** Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d` fields serialize as `"%K"`/`"%D"` (a custom per-field rename, not plain camelCase) — must match exactly for deserialization to find them. */
 export interface GqlStochasticData {
   d?: number;
   k?: number;
 }
 
-export interface GqlSuperTrendData {
-  trend?: string;
+/** Knobs of a prebuilt strategy. Each falls back to the strategy's own default. */
+export interface GqlStrategyParams {
+  exitAtMiddle?: boolean;
+  fastPeriod?: number;
+  multiplier?: number;
+  overbought?: number;
+  oversold?: number;
+  period?: number;
+  signalPeriod?: number;
+  slowPeriod?: number;
+  stdDev?: number;
+}
+
+export interface GqlSupertrendData {
+  isUptrend?: boolean;
   value?: number;
 }
 
@@ -1860,7 +1875,7 @@ export interface GqlSymbolDetails {
   assetType?: string;
   cik?: string;
   compositeFigi?: string;
-  delistedUtc?: string;
+  delistedAt?: number;
   description?: string;
   employees?: number;
   exchange?: string;
@@ -1876,13 +1891,13 @@ export interface GqlSymbolDetails {
   symbol: string;
 }
 
-/** Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain payment list here (mirrors `BatchDividendsResponse.dividends: HashMap<String, Vec<Dividend>>`) — batch dividends has no per-symbol analytics, unlike the single-symbol `GqlDividends`. */
+/** Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain payment list here (mirrors `BatchDividendsResponse.dividends: HashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol analytics, unlike the single-symbol `GqlDividends`. */
 export interface GqlSymbolDividends {
   dividends: GqlDividend[];
   symbol: string;
 }
 
-/** Wrapper for batch financials: `{symbol, statement}` — `statement` is every line item in that symbol's statement, not a single one. */
+/** Wrapper for batch financials (`{symbol, statement}`), where `statement` is every line item in that symbol's statement, not a single one. */
 export interface GqlSymbolFinancials {
   statement: GqlFinancialLineItem[];
   symbol: string;
@@ -1894,7 +1909,7 @@ export interface GqlSymbolIndicators {
   symbol: string;
 }
 
-/** Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral discovery shape, here populated from CoinGecko's coin universe. */
+/** Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe. */
 export interface GqlSymbolMatch {
   active?: boolean;
   assetType?: string;
@@ -1939,7 +1954,7 @@ export interface GqlTrade {
   pnl: number;
   quantity: number;
   scaleSequence: number;
-  side: string;
+  side: GqlPositionSide;
   tags: string[];
   transactionTax: number;
   unreinvestedDividends: number;
@@ -1947,8 +1962,7 @@ export interface GqlTrade {
 
 /** The signal that opened or closed a trade. */
 export interface GqlTradeSignal {
-  /** `SignalDirection` is `#[non_exhaustive]`, so a new library variant must not fail deserialization here. */
-  direction: string;
+  direction: GqlSignalDirection;
   price: number;
   reason?: string;
   strength: number;
@@ -1956,73 +1970,30 @@ export interface GqlTradeSignal {
   timestamp: number;
 }
 
-export interface GqlTranscript {
-  transcriptContent: GqlTranscriptContent;
-  transcriptMetadata: GqlTranscriptMetadata;
-}
-
-export interface GqlTranscriptContent {
-  companyId: number;
-  eventId: number;
-  speakerMapping: GqlSpeakerMapping[];
-  transcript?: GqlTranscriptData;
-  version?: string;
-}
-
-export interface GqlTranscriptData {
-  numberOfSpeakers: number;
-  /** Per-paragraph breakdown (speaker, start/end timestamp, text). A full call's `text` blob can be tens of thousands of tokens — paginate through paragraphs instead when only part of the call is needed. */
-  paragraphs: Page_GqlParagraph;
-  text: string;
-}
-
-export interface GqlTranscriptMetadata {
-  date: number;
-  eventId: number;
-  eventType: string;
-  fiscalPeriod: string;
-  fiscalYear: number;
-  isLatest: boolean;
-  s3Url: string;
-  title: string;
-  transcriptId: number;
-  transcriptType: string;
-  updated: number;
-}
-
-export interface GqlTranscriptWithMeta {
-  eventId: string;
-  quarter?: string;
-  title: string;
-  transcript: GqlTranscript;
-  url: string;
-  year?: number;
-}
-
-/** One US Treasury securities auction. Rows exist from announcement onwards, so an auction that has not been held yet carries its terms with every result field `null`. Bills report `highDiscntRate`/`highInvestmentRate` and leave `highYield` unset; notes and bonds do the reverse. */
+/** One US Treasury securities auction. Rows exist from announcement onwards, so an auction that has not been held yet carries its terms with every result field `null`. Bills report `highDiscountRate`/`highInvestmentRate` and leave `highYield` unset; notes and bonds do the reverse. */
 export interface GqlTreasuryAuction {
   auctionDate: string;
   auctionFormat?: string;
   bidToCoverRatio?: number;
-  compAccepted?: number;
+  competitiveAccepted?: number;
   cusip: string;
   directBidderAccepted?: number;
-  highDiscntRate?: number;
+  federalReserveAccepted?: number;
+  highDiscountRate?: number;
   highInvestmentRate?: number;
   highPrice?: number;
   highYield?: number;
   indirectBidderAccepted?: number;
-  intRate?: number;
+  interestRate?: number;
   issueDate: string;
   maturityDate: string;
-  noncompAccepted?: number;
-  offeringAmt?: number;
+  noncompetitiveAccepted?: number;
+  offeringAmount?: number;
   primaryDealerAccepted?: number;
   recordDate: string;
   reopening?: boolean;
   securityTerm: string;
   securityType: string;
-  somaAccepted?: number;
   totalAccepted?: number;
   totalTendered?: number;
 }
@@ -2045,7 +2016,7 @@ export interface GqlTreasuryYield {
   y7?: number;
 }
 
-/** Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys, same no-serde-rename rule as [`GqlCoinQuote`]. */
+/** Mirrors `finance_query::TrendingCoin`. */
 export interface GqlTrendingCoin {
   id?: string;
   marketCapRank?: number;
@@ -2069,33 +2040,25 @@ export interface GqlTvlPoint {
   tvl: number;
 }
 
-/** Fallback for `EventKind` variants added to the library after this schema was written — `EventKind` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
+/** Fallback for `EventKind` variants added to the library after this schema was written: `EventKind` is `#[non_exhaustive]`, so this keeps the conversion total instead of panicking on a future variant. */
 export interface GqlUnknownEvent {
   raw: unknown;
 }
 
-/** A US Treasury auction scheduled but not yet held. `offeringAmt` stays `null` until Treasury formally announces the auction's terms. */
+/** A US Treasury auction scheduled but not yet held. `offeringAmount` stays `null` until Treasury formally announces the auction's terms. */
 export interface GqlUpcomingAuction {
   announcementDate: string;
   auctionDate: string;
   cusip: string;
   issueDate: string;
-  offeringAmt?: number;
+  offeringAmount?: number;
   recordDate: string;
   reopening?: boolean;
   securityTerm: string;
   securityType: string;
 }
 
-export interface GqlWord {
-  confidence: number;
-  end: number;
-  punctuatedWord: string;
-  start: number;
-  word: string;
-}
-
-/** Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde rename of its own (plain snake_case keys). */
+/** Mirrors `finance_query::indicators::ZigZagPoint`. */
 export interface GqlZigZagPoint {
   index?: number;
   isHigh?: boolean;
@@ -2162,12 +2125,6 @@ export interface Page_GqlOptionContract {
   pageInfo: Record<string, unknown>;
 }
 
-export interface Page_GqlParagraph {
-  edges: Record<string, unknown>[];
-  nodes: GqlParagraph[];
-  pageInfo: Record<string, unknown>;
-}
-
 export interface Page_GqlQuote {
   edges: Record<string, unknown>[];
   nodes: GqlQuote[];
@@ -2228,6 +2185,8 @@ export type AnalysisType = "recommendations" | "upgrades-downgrades" | "earnings
 
 export type FilingSectionFormParam = "ten-k" | "eight-k";
 
+export type FiscalQuarter = "Q1" | "Q2" | "Q3" | "Q4";
+
 export type Frequency = "annual" | "quarterly";
 
 export type GqlEventKind = ({ __typename: "GqlEarningsEvent" } & GqlEarningsEvent) | ({ __typename: "GqlExDividendEvent" } & GqlExDividendEvent) | ({ __typename: "GqlDividendPaymentEvent" } & GqlDividendPaymentEvent) | ({ __typename: "GqlOptionsExpirationEvent" } & GqlOptionsExpirationEvent) | ({ __typename: "GqlEconomicReleaseEvent" } & GqlEconomicReleaseEvent) | ({ __typename: "GqlUnknownEvent" } & GqlUnknownEvent);
@@ -2236,11 +2195,19 @@ export type GqlFormattedValue = number | number | string | GqlFormattedObject | 
 
 export type GqlMarketCalendarDetail = ({ __typename: "GqlMarketEarningsDetail" } & GqlMarketEarningsDetail) | ({ __typename: "GqlMarketIpoDetail" } & GqlMarketIpoDetail) | ({ __typename: "GqlMarketDividendDetail" } & GqlMarketDividendDetail) | ({ __typename: "GqlMarketSplitDetail" } & GqlMarketSplitDetail) | ({ __typename: "GqlMarketHolidayDetail" } & GqlMarketHolidayDetail) | ({ __typename: "GqlMarketEconomicDetail" } & GqlMarketEconomicDetail) | ({ __typename: "GqlMarketUnknownDetail" } & GqlMarketUnknownDetail);
 
+export type GqlPositionSide = "long" | "short";
+
+export type GqlScreenerFieldKind = "numeric" | "categorical";
+
+export type GqlScreenerQuoteType = "equity" | "mutualfund";
+
+export type GqlSignalDirection = "long" | "short" | "exit" | "hold" | "scale_in" | "scale_out";
+
 export type HolderType = "major" | "institutional" | "mutualfund" | "insider-transactions" | "insider-purchases" | "insider-roster";
 
 export type HoldersResponse = unknown;
 
-export type Industry = "agricultural-inputs" | "aluminum" | "coal" | "copper" | "farm-products" | "forest-products" | "gold" | "lumber-wood-production" | "other-industrial-metals-mining" | "other-precious-metals-mining" | "silver" | "steel" | "thermal-coal" | "uranium" | "apparel-manufacturing" | "apparel-retail" | "auto-truck-dealerships" | "auto-manufacturers" | "auto-parts" | "beverages-brewers" | "beverages-non-alcoholic" | "beverages-wineries-distilleries" | "confectioners" | "department-stores" | "discount-stores" | "electronic-gaming-multimedia" | "food-distribution" | "footwear-accessories" | "furnishings-fixtures-appliances" | "gambling" | "grocery-stores" | "home-improvement-retail" | "household-personal-products" | "internet-retail" | "leisure" | "lodging" | "luxury-goods" | "packaged-foods" | "personal-services" | "residential-construction" | "resorts-casinos" | "restaurants" | "specialty-retail" | "textile-manufacturing" | "tobacco" | "travel-services" | "oil-gas-drilling" | "oil-gas-ep" | "oil-gas-equipment-services" | "oil-gas-integrated" | "oil-gas-midstream" | "oil-gas-refining-marketing" | "solar" | "asset-management" | "banks-diversified" | "banks-regional" | "capital-markets" | "credit-services" | "financial-data-stock-exchanges" | "insurance-brokers" | "insurance-diversified" | "insurance-life" | "insurance-property-casualty" | "insurance-reinsurance" | "insurance-specialty" | "mortgage-finance" | "shell-companies" | "biotechnology" | "diagnostics-research" | "drug-manufacturers-general" | "drug-manufacturers-specialty-generic" | "health-information-services" | "healthcare-plans" | "medical-care-facilities" | "medical-devices" | "medical-distribution" | "medical-instruments-supplies" | "pharmaceutical-retailers" | "aerospace-defense" | "building-materials" | "building-products-equipment" | "business-equipment-supplies" | "chemical-manufacturing" | "chemicals" | "conglomerates" | "consulting-services" | "electrical-equipment-parts" | "engineering-construction" | "farm-heavy-construction-machinery" | "industrial-distribution" | "infrastructure-operations" | "integrated-freight-logistics" | "manufacturing-diversified" | "marine-ports-services" | "marine-shipping" | "metal-fabrication" | "paper-paper-products" | "pollution-treatment-controls" | "railroads" | "rental-leasing-services" | "security-protection-services" | "specialty-business-services" | "specialty-chemicals" | "specialty-industrial-machinery" | "staffing-employment-services" | "tools-accessories" | "trucking" | "waste-management" | "real-estate-development" | "real-estate-diversified" | "real-estate-services" | "reit-diversified" | "reit-healthcare-facilities" | "reit-hotel-motel" | "reit-industrial" | "reit-mortgage" | "reit-office" | "reit-residential" | "reit-retail" | "reit-specialty" | "communication-equipment" | "computer-hardware" | "consumer-electronics" | "data-analytics" | "electronic-components" | "electronics-computer-distribution" | "hardware-software-distribution" | "information-technology-services" | "internet-content-information" | "scientific-technical-instruments" | "semiconductor-equipment-materials" | "semiconductors" | "software-application" | "software-infrastructure" | "broadcasting" | "entertainment" | "publishing" | "telecom-services" | "utilities-diversified" | "utilities-independent-power-producers" | "utilities-regulated-electric" | "utilities-regulated-gas" | "utilities-regulated-water" | "utilities-renewable" | "closed-end-fund-debt" | "closed-end-fund-equity" | "closed-end-fund-foreign" | "exchange-traded-fund";
+export type Industry = "agricultural-inputs" | "aluminum" | "copper" | "farm-products" | "gold" | "lumber-wood-production" | "other-industrial-metals-mining" | "other-precious-metals-mining" | "silver" | "steel" | "thermal-coal" | "uranium" | "coking-coal" | "apparel-manufacturing" | "apparel-retail" | "auto-truck-dealerships" | "auto-manufacturers" | "auto-parts" | "beverages-brewers" | "beverages-non-alcoholic" | "beverages-wineries-distilleries" | "confectioners" | "department-stores" | "discount-stores" | "electronic-gaming-multimedia" | "food-distribution" | "footwear-accessories" | "furnishings-fixtures-appliances" | "gambling" | "grocery-stores" | "home-improvement-retail" | "household-personal-products" | "internet-retail" | "leisure" | "lodging" | "luxury-goods" | "packaged-foods" | "personal-services" | "residential-construction" | "resorts-casinos" | "restaurants" | "specialty-retail" | "textile-manufacturing" | "tobacco" | "travel-services" | "education-training-services" | "packaging-containers" | "recreational-vehicles" | "oil-gas-drilling" | "oil-gas-e-p" | "oil-gas-equipment-services" | "oil-gas-integrated" | "oil-gas-midstream" | "oil-gas-refining-marketing" | "solar" | "asset-management" | "banks-diversified" | "banks-regional" | "capital-markets" | "credit-services" | "financial-data-stock-exchanges" | "insurance-brokers" | "insurance-diversified" | "insurance-life" | "insurance-property-casualty" | "insurance-reinsurance" | "insurance-specialty" | "mortgage-finance" | "shell-companies" | "financial-conglomerates" | "biotechnology" | "diagnostics-research" | "drug-manufacturers-general" | "drug-manufacturers-specialty-generic" | "health-information-services" | "healthcare-plans" | "medical-care-facilities" | "medical-devices" | "medical-distribution" | "medical-instruments-supplies" | "pharmaceutical-retailers" | "aerospace-defense" | "building-materials" | "building-products-equipment" | "business-equipment-supplies" | "chemicals" | "conglomerates" | "consulting-services" | "electrical-equipment-parts" | "engineering-construction" | "farm-heavy-construction-machinery" | "industrial-distribution" | "infrastructure-operations" | "integrated-freight-logistics" | "marine-shipping" | "metal-fabrication" | "paper-paper-products" | "pollution-treatment-controls" | "railroads" | "rental-leasing-services" | "security-protection-services" | "specialty-business-services" | "specialty-chemicals" | "specialty-industrial-machinery" | "staffing-employment-services" | "tools-accessories" | "trucking" | "waste-management" | "airlines" | "airports-air-services" | "real-estate-development" | "real-estate-diversified" | "real-estate-services" | "reit-diversified" | "reit-healthcare-facilities" | "reit-hotel-motel" | "reit-industrial" | "reit-mortgage" | "reit-office" | "reit-residential" | "reit-retail" | "reit-specialty" | "communication-equipment" | "computer-hardware" | "consumer-electronics" | "electronic-components" | "electronics-computer-distribution" | "information-technology-services" | "internet-content-information" | "scientific-technical-instruments" | "semiconductor-equipment-materials" | "semiconductors" | "software-application" | "software-infrastructure" | "broadcasting" | "entertainment" | "publishing" | "telecom-services" | "advertising-agencies" | "utilities-diversified" | "utilities-independent-power-producers" | "utilities-regulated-electric" | "utilities-regulated-gas" | "utilities-regulated-water" | "utilities-renewable";
 
 export type Interval = "1m" | "2m" | "5m" | "15m" | "30m" | "1h" | "90m" | "1d" | "5d" | "1wk" | "1mo" | "3mo";
 
@@ -2250,17 +2217,11 @@ export type MarketCalendarKindParam = "earnings" | "ipo" | "dividend" | "split" 
 
 export type MetricsText = string;
 
-export type Quarter = "Q1" | "Q2" | "Q3" | "Q4";
-
-export type QuoteType = "EQUITY" | "MUTUALFUND";
-
 export type Region = "AR" | "AU" | "BR" | "CA" | "CN" | "DK" | "FI" | "FR" | "DE" | "GR" | "HK" | "IN" | "IL" | "IT" | "JP" | "KR" | "MY" | "MX" | "NZ" | "NO" | "PT" | "QA" | "RU" | "SG" | "ES" | "SE" | "TW" | "TH" | "TR" | "GB" | "US" | "VN";
 
 export type Screener = "aggressive-small-caps" | "day-gainers" | "day-losers" | "growth-technology-stocks" | "most-actives" | "most-shorted-stocks" | "small-cap-gainers" | "undervalued-growth-stocks" | "undervalued-large-caps" | "conservative-foreign-funds" | "high-yield-bond" | "portfolio-anchors" | "solid-large-growth-funds" | "solid-midcap-growth-funds" | "top-mutual-funds";
 
 export type Sector = "technology" | "financial-services" | "consumer-cyclical" | "communication-services" | "healthcare" | "industrials" | "consumer-defensive" | "energy" | "basic-materials" | "real-estate" | "utilities";
-
-export type SortType = "ASC" | "DESC";
 
 export type StatementType = "income" | "balance" | "cashflow";
 

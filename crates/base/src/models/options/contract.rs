@@ -1,3 +1,4 @@
+use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
@@ -69,7 +70,7 @@ pub struct OptionContract {
     pub change: Option<f64>,
 
     /// Percent change
-    pub percent_change: Option<f64>,
+    pub change_percent: Option<f64>,
 
     /// Trading volume
     pub volume: Option<f64>,
@@ -83,12 +84,10 @@ pub struct OptionContract {
     /// Ask price
     pub ask: Option<f64>,
 
-    /// Contract size (usually 100)
-    pub contract_size: Option<String>,
-
-    /// Expiration date (Unix timestamp)
-    #[cfg_attr(feature = "dataframe", dataframe(date = "s", nonzero))]
-    pub expiration: Option<i64>,
+    /// Expiration date
+    #[serde(default, deserialize_with = "crate::kit::common::dates::iso_date_opt")]
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    pub expiration: Option<NaiveDate>,
 
     /// Last trade date (Unix timestamp)
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]

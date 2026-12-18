@@ -2,15 +2,17 @@
 
 use std::collections::VecDeque;
 
-use super::{IndicatorError, Result, sma::sma_raw};
+use super::{IndicatorError, Result, ensure_period, sma::sma_raw};
 use serde::{Deserialize, Serialize};
 
 /// Result of Stochastic Oscillator calculation
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct StochasticResult {
     /// %K line (optionally slow-smoothed)
     pub k: Vec<Option<f64>>,
-    /// %D line (Signal line — SMA of %K)
+    /// %D line (Signal line, SMA of %K)
     pub d: Vec<Option<f64>>,
 }
 
@@ -18,8 +20,11 @@ pub struct StochasticResult {
 ///
 /// Returns (%K, %D) where:
 /// - Raw %K = (Close − Lowest Low) / (Highest High − Lowest Low) × 100
-/// - Slow %K = SMA(Raw %K, k_slow) — set `k_slow = 1` for no smoothing
+/// - Slow %K = SMA(Raw %K, k_slow) (set `k_slow = 1` for no smoothing)
 /// - %D = SMA(Slow %K, d_period)
+///
+/// Raw %K is 50 when the window is flat, with its highest high equal to its
+/// lowest low.
 ///
 /// # Arguments
 ///
@@ -48,25 +53,21 @@ pub fn stochastic(
     k_slow: usize,
     d_period: usize,
 ) -> Result<StochasticResult> {
-    if k_period == 0 || k_slow == 0 || d_period == 0 {
-        return Err(IndicatorError::InvalidPeriod(
-            "Periods must be greater than 0".to_string(),
-        ));
-    }
+    ensure_period("k_period", k_period)?;
+    ensure_period("k_slow", k_slow)?;
+    ensure_period("d_period", d_period)?;
     let len = highs.len();
     if lows.len() != len || closes.len() != len {
-        return Err(IndicatorError::InvalidPeriod(
-            "Data lengths must match".to_string(),
-        ));
+        return Err(IndicatorError::LengthMismatch);
     }
-    if len < k_period {
+    if len < k_period + k_slow - 1 {
         return Err(IndicatorError::InsufficientData {
-            need: k_period,
+            need: k_period + k_slow - 1,
             got: len,
         });
     }
 
-    // Step 1: compute raw %K using monotonic deques — O(N) instead of O(N * k_period)
+    // Step 1: compute raw %K using monotonic deques. O(N) instead of O(N * k_period)
     let mut raw_k = vec![None; len];
     let mut raw_k_for_sma = vec![0.0; len];
     {
@@ -95,8 +96,8 @@ pub fn stochastic(
             if i + 1 >= k_period {
                 let highest = highs[*max_deque.front().unwrap()];
                 let lowest = lows[*min_deque.front().unwrap()];
-                let k = if (highest - lowest).abs() < f64::EPSILON {
-                    50.0 // Neutral when no range
+                let k = if highest == lowest {
+                    50.0
                 } else {
                     ((closes[i] - lowest) / (highest - lowest)) * 100.0
                 };
@@ -128,7 +129,7 @@ pub fn stochastic(
         (slow_k, slow_valid_start)
     };
 
-    // Step 3: %D = SMA of slow_dense — eliminates slow_k_values extraction allocation
+    // Step 3: %D = SMA of slow_dense, which eliminates slow_k_values extraction allocation
     let d_raw = sma_raw(&slow_dense, d_period);
     let d_off = slow_k_valid_start + d_period - 1;
     let mut d_values = vec![None; len];
@@ -186,6 +187,29 @@ mod tests {
     }
 
     #[test]
+    fn lane_k_spans_the_range_at_any_price_scale() {
+        let highs = [3e-17, 4e-17, 5e-17, 5e-17];
+        let lows = [1e-17, 2e-17, 3e-17, 5e-17];
+        let closes = [2e-17, 3e-17, 5e-17, 5e-17];
+
+        let result = stochastic(&highs, &lows, &closes, 3, 1, 1).unwrap();
+        let flat = stochastic(&[2.0; 3], &[2.0; 3], &[2.0; 3], 3, 1, 1).unwrap();
+
+        assert_eq!(result.k[2], Some(100.0));
+        assert_eq!(result.k[3], Some(100.0));
+        assert_eq!(flat.k[2], Some(50.0));
+    }
+
+    #[test]
+    fn series_too_short_for_slow_k_is_insufficient_data() {
+        let (highs, lows, closes) = (vec![10.0; 4], vec![8.0; 4], vec![9.0; 4]);
+        assert!(matches!(
+            stochastic(&highs, &lows, &closes, 3, 3, 3),
+            Err(IndicatorError::InsufficientData { need: 5, got: 4 })
+        ));
+    }
+
+    #[test]
     fn test_stochastic_k_slow_produces_different_k_than_no_slow() {
         // Alternating high/low closes make raw %K oscillate, so SMA smoothing produces
         // a noticeably different value than the unsmoothed raw %K.
@@ -195,9 +219,9 @@ mod tests {
         let highs: Vec<f64> = closes.iter().map(|&c| c + 0.5).collect();
         let lows: Vec<f64> = closes.iter().map(|&c| c - 0.5).collect();
 
-        // fast: no k_slow smoothing — reads raw %K at each bar
+        // fast: no k_slow smoothing, so it reads raw %K at each bar
         let fast = stochastic(&highs, &lows, &closes, 5, 1, 3).unwrap();
-        // slow: SMA(3) over raw %K — averages three oscillating values
+        // slow: SMA(3) over raw %K, which averages three oscillating values
         let slow = stochastic(&highs, &lows, &closes, 5, 3, 3).unwrap();
 
         // Both must be valid at index 10; slow starts at 4 + (3-1) = 6

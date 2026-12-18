@@ -1,10 +1,12 @@
-//! `FUNDAMENTALS` capability for FINRA — daily short-sale volume.
+//! `FUNDAMENTALS` capability for FINRA: daily short-sale volume.
 
-use crate::init;
+use finance_query_base::init;
 use std::collections::BTreeMap;
 
-use crate::error::Result;
-use crate::models::fundamentals::ShortVolume;
+use chrono::NaiveDate;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::models::fundamentals::ShortVolume;
+use finance_query_base::support::common::dates::parse_date;
 
 use super::models::RegShoDailyRow;
 
@@ -22,22 +24,26 @@ const LOOKBACK_DAYS: i64 = 365;
 /// `shortParQuantity: 5866862.70509`). Each consolidated figure is rounded to
 /// whole shares after summing, so facility fractions do not compound.
 ///
-/// A `BTreeMap` keyed by ISO date gives chronological order for free, which
+/// A `BTreeMap` keyed by date gives chronological order for free, which
 /// matters because FINRA rejects server-side sorting on a date *range* query.
-pub(super) fn consolidate(rows: Vec<RegShoDailyRow>) -> Vec<ShortVolume> {
-    let mut by_date: BTreeMap<String, ShortVolume> = BTreeMap::new();
+pub(super) fn consolidate(rows: Vec<RegShoDailyRow>) -> Result<Vec<ShortVolume>> {
+    let mut by_date: BTreeMap<NaiveDate, ShortVolume> = BTreeMap::new();
 
     for row in rows {
-        let entry = by_date
-            .entry(row.trade_report_date.clone())
-            .or_insert_with(|| {
-                init!(ShortVolume {
-                    date: Some(row.trade_report_date.clone()),
-                    short_volume: None,
-                    short_exempt_volume: None,
-                    total_volume: None,
-                })
-            });
+        let date = parse_date(&row.trade_report_date).ok_or_else(|| {
+            FinanceError::response_structure(
+                "tradeReportDate",
+                format!("unrecognised date {:?}", row.trade_report_date),
+            )
+        })?;
+        let entry = by_date.entry(date).or_insert_with(|| {
+            init!(ShortVolume {
+                date: Some(date),
+                short_volume: None,
+                short_exempt_volume: None,
+                total_volume: None,
+            })
+        });
         add(&mut entry.short_volume, row.short_par_quantity);
         add(
             &mut entry.short_exempt_volume,
@@ -46,7 +52,7 @@ pub(super) fn consolidate(rows: Vec<RegShoDailyRow>) -> Vec<ShortVolume> {
         add(&mut entry.total_volume, row.total_par_quantity);
     }
 
-    by_date
+    Ok(by_date
         .into_values()
         .map(|v| {
             let short_volume = v.short_volume.map(f64::round);
@@ -59,7 +65,7 @@ pub(super) fn consolidate(rows: Vec<RegShoDailyRow>) -> Vec<ShortVolume> {
                 ..v
             })
         })
-        .collect()
+        .collect())
 }
 
 /// Accumulate an optional addend, leaving the total `None` only when no
@@ -83,7 +89,7 @@ pub(crate) async fn fetch_short_volume_response(symbol: &str) -> Result<Vec<Shor
         )
         .await?;
 
-    Ok(consolidate(rows))
+    consolidate(rows)
 }
 
 #[cfg(test)]
@@ -106,7 +112,7 @@ mod tests {
             row("2026-11-11", 5866862.70509, 47184.0, 10993647.679657),
             row("2026-11-11", 590394.02746, 227.0, 1022697.49758),
         ];
-        let out = consolidate(rows);
+        let out = consolidate(rows).unwrap();
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].short_volume, Some(6546126.0));
         assert_eq!(out[0].short_exempt_volume, Some(47432.0));
@@ -114,8 +120,13 @@ mod tests {
     }
 
     #[test]
+    fn a_malformed_report_date_is_a_structure_error() {
+        assert!(consolidate(vec![row("soon", 1.0, 0.0, 2.0)]).is_err());
+    }
+
+    #[test]
     fn integer_rows_are_unchanged() {
-        let out = consolidate(vec![row("2026-02-17", 103698.0, 0.0, 237320.0)]);
+        let out = consolidate(vec![row("2026-02-17", 103698.0, 0.0, 237320.0)]).unwrap();
         assert_eq!(out[0].short_volume, Some(103698.0));
     }
 }

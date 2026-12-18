@@ -2,7 +2,7 @@
 //!
 //! Only `MajorIndex::Sp500`'s Wikipedia article carries an inline
 //! constituents table (`table#constituents`, confirmed against the live
-//! page) — the Nasdaq-100 and Dow Jones articles list their components only
+//! page). The Nasdaq-100 and Dow Jones articles list their components only
 //! inside a navbox template at the bottom of the page (ticker links grouped
 //! by sector, no headquarters/CIK/founding-year columns), a meaningfully
 //! different and thinner shape not worth a bespoke parser for. Both stay
@@ -11,10 +11,12 @@
 //! article ("Historical components of the S&P 500") whose `table#changes`
 //! tracks additions/removals.
 
-use crate::error::{FinanceError, Result};
-use crate::init;
-use crate::models::indices::{IndexConstituent, IndexConstituentChange, MajorIndex};
-use crate::scrapers::html;
+use finance_query_base::NaiveDate;
+use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::init;
+use finance_query_base::models::indices::{IndexConstituent, IndexConstituentChange, MajorIndex};
+use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::scrapers::html;
 
 const SP500_ARTICLE: &str = "List_of_S%26P_500_companies";
 const SP500_CHANGES_ARTICLE: &str = "Historical_components_of_the_S%26P_500";
@@ -27,8 +29,8 @@ pub(crate) async fn fetch_index_constituents_response(
             let page = super::client()?.page_html(SP500_ARTICLE).await?;
             parse_sp500_constituents(&page)
         }
-        _ => Err(crate::providers::Operation::IndexConstituents
-            .not_supported(crate::Provider::Wikipedia)),
+        _ => Err(finance_query_base::providers::Operation::IndexConstituents
+            .not_supported(finance_query_base::Provider::Wikipedia)),
     }
 }
 
@@ -40,16 +42,44 @@ pub(crate) async fn fetch_index_constituent_changes_response(
             let page = super::client()?.page_html(SP500_CHANGES_ARTICLE).await?;
             parse_sp500_changes(&page)
         }
-        _ => Err(crate::providers::Operation::IndexConstituentChanges
-            .not_supported(crate::Provider::Wikipedia)),
+        _ => Err(
+            finance_query_base::providers::Operation::IndexConstituentChanges
+                .not_supported(finance_query_base::Provider::Wikipedia),
+        ),
     }
 }
 
+/// Header row of the S&P 500 constituents table, in the column order the
+/// row parser reads.
+const SP500_CONSTITUENT_HEADERS: [&str; 8] = [
+    "Symbol",
+    "Security",
+    "GICS Sector",
+    "GICS Sub-Industry",
+    "Headquarters Location",
+    "Date added",
+    "CIK",
+    "Founded",
+];
+
+fn has_constituent_headers(table: &str) -> bool {
+    let headers: Vec<String> = html::find_all(table, "th")
+        .iter()
+        .map(|th| th.text().split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    headers.starts_with(&SP500_CONSTITUENT_HEADERS.map(String::from))
+}
+
 fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
-    let table = html::find_first(page, "table").ok_or_else(|| FinanceError::ResponseStructure {
-        field: "table".to_string(),
-        context: "no constituents table found on the S&P 500 Wikipedia page".to_string(),
-    })?;
+    let table = html::find_all(page, "table")
+        .into_iter()
+        .find(|t| has_constituent_headers(t.inner))
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "table",
+                "no table on the S&P 500 Wikipedia page has the constituents header columns",
+            )
+        })?;
 
     let constituents: Vec<IndexConstituent> = html::find_all(table.inner, "tr")
         .into_iter()
@@ -63,7 +93,7 @@ fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
                     sector: non_empty(&text[2]),
                     sub_sector: non_empty(&text[3]),
                     headquarters: non_empty(&text[4]),
-                    date_first_added: non_empty(&text[5]),
+                    date_first_added: parse_date(&text[5]),
                     cik: non_empty(&text[6]),
                     founded: non_empty(&text[7]),
                 })
@@ -72,10 +102,10 @@ fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
         .collect();
 
     if constituents.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "table.rows".to_string(),
-            context: "S&P 500 constituents table had no data rows".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "table.rows",
+            "S&P 500 constituents table had no data rows",
+        ));
     }
     Ok(constituents)
 }
@@ -84,10 +114,11 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
     let table = html::find_all(page, "table")
         .into_iter()
         .find(|t| t.attr("id").as_deref() == Some("changes"))
-        .ok_or_else(|| FinanceError::ResponseStructure {
-            field: "table#changes".to_string(),
-            context: "no constituent-changes table found on the historical S&P 500 Wikipedia page"
-                .to_string(),
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "table#changes",
+                "no constituent-changes table found on the historical S&P 500 Wikipedia page",
+            )
         })?;
 
     let changes: Vec<IndexConstituentChange> = html::find_all(table.inner, "tr")
@@ -98,9 +129,9 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
                 let text: Vec<String> = cells.iter().map(|c| c.text().trim().to_string()).collect();
                 init!(IndexConstituentChange {
                     date: parse_wiki_date(&text[0]),
-                    symbol: non_empty(&text[1]),
+                    added_symbol: non_empty(&text[1]),
                     added_security: non_empty(&text[2]),
-                    removed_ticker: non_empty(&text[3]),
+                    removed_symbol: non_empty(&text[3]),
                     removed_security: non_empty(&text[4]),
                     reason: non_empty(&text[5]),
                 })
@@ -109,34 +140,17 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
         .collect();
 
     if changes.is_empty() {
-        return Err(FinanceError::ResponseStructure {
-            field: "table#changes.rows".to_string(),
-            context: "S&P 500 changes table had no data rows".to_string(),
-        });
+        return Err(FinanceError::response_structure(
+            "table#changes.rows",
+            "S&P 500 changes table had no data rows",
+        ));
     }
     Ok(changes)
 }
 
-/// Parse a `"Month D, YYYY"` date (e.g. `"August 5, 2026"`) into `YYYY-MM-DD`.
-fn parse_wiki_date(s: &str) -> Option<String> {
-    let (month_day, year) = s.trim().rsplit_once(',')?;
-    let (month, day) = month_day.trim().split_once(' ')?;
-    let month_num = match month {
-        "January" => "01",
-        "February" => "02",
-        "March" => "03",
-        "April" => "04",
-        "May" => "05",
-        "June" => "06",
-        "July" => "07",
-        "August" => "08",
-        "September" => "09",
-        "October" => "10",
-        "November" => "11",
-        "December" => "12",
-        _ => return None,
-    };
-    Some(format!("{}-{month_num}-{:0>2}", year.trim(), day.trim()))
+/// Parse a `"Month D, YYYY"` date (e.g. `"August 5, 2026"`).
+fn parse_wiki_date(s: &str) -> Option<NaiveDate> {
+    NaiveDate::parse_from_str(s.trim(), "%B %d, %Y").ok()
 }
 
 fn non_empty(s: &str) -> Option<String> {
@@ -182,9 +196,35 @@ mod tests {
         assert_eq!(mmm.sector.as_deref(), Some("Industrials"));
         assert_eq!(mmm.sub_sector.as_deref(), Some("Industrial Conglomerates"));
         assert_eq!(mmm.headquarters.as_deref(), Some("Saint Paul, Minnesota"));
-        assert_eq!(mmm.date_first_added.as_deref(), Some("1957-03-04"));
+        assert_eq!(mmm.date_first_added, NaiveDate::from_ymd_opt(1957, 3, 4));
         assert_eq!(mmm.cik.as_deref(), Some("0000066740"));
         assert_eq!(mmm.founded.as_deref(), Some("1902"));
+    }
+
+    const LIVE_TABLE: &str =
+        include_str!("../../../../../tests/fixtures/wikipedia/sp500_constituents.html");
+
+    #[test]
+    fn constituents_table_is_found_by_its_headers_not_its_position() {
+        let decoy = "<table><tr><th>Ticker</th></tr><tr>\
+            <td>a</td><td>b</td><td>c</td><td>d</td><td>e</td><td>f</td><td>g</td><td>h</td>\
+            </tr></table>";
+        let constituents = parse_sp500_constituents(&format!("{decoy}{LIVE_TABLE}")).unwrap();
+        let symbols: Vec<&str> = constituents.iter().map(|c| c.symbol.as_str()).collect();
+        assert_eq!(symbols, ["MMM", "AOS"]);
+        assert_eq!(
+            constituents[1].headquarters.as_deref(),
+            Some("Milwaukee, Wisconsin")
+        );
+    }
+
+    #[test]
+    fn reordered_constituent_columns_are_a_structure_error() {
+        let reordered = LIVE_TABLE.replacen("Security", "Name", 1);
+        assert!(matches!(
+            parse_sp500_constituents(&reordered),
+            Err(FinanceError::ResponseStructure { .. })
+        ));
     }
 
     #[test]
@@ -225,10 +265,10 @@ mod tests {
         let changes = parse_sp500_changes(&page).unwrap();
         assert_eq!(changes.len(), 1);
         let change = &changes[0];
-        assert_eq!(change.date.as_deref(), Some("2026-08-18"));
-        assert_eq!(change.symbol.as_deref(), Some("RDDT"));
+        assert_eq!(change.date, NaiveDate::from_ymd_opt(2026, 8, 18));
+        assert_eq!(change.added_symbol.as_deref(), Some("RDDT"));
         assert_eq!(change.added_security.as_deref(), Some("Reddit"));
-        assert_eq!(change.removed_ticker.as_deref(), Some("AVB"));
+        assert_eq!(change.removed_symbol.as_deref(), Some("AVB"));
         assert_eq!(
             change.removed_security.as_deref(),
             Some("AvalonBay Communities")
@@ -254,7 +294,7 @@ mod tests {
 
         let changes = parse_sp500_changes(&page).unwrap();
         assert_eq!(changes.len(), 1);
-        assert_eq!(changes[0].date.as_deref(), Some("2015-03-23"));
+        assert_eq!(changes[0].date, NaiveDate::from_ymd_opt(2015, 3, 23));
     }
 
     #[test]
@@ -272,18 +312,18 @@ mod tests {
             .await
             .unwrap();
         assert!(changes.len() > 100);
-        assert!(changes[0].date.as_deref().unwrap() >= "2015-01-01");
+        assert!(changes[0].date >= NaiveDate::from_ymd_opt(2015, 1, 1));
     }
 
     #[test]
     fn wiki_dates_parse_single_and_double_digit_days() {
         assert_eq!(
             parse_wiki_date("August 5, 2026"),
-            Some("2026-08-05".to_string())
+            NaiveDate::from_ymd_opt(2026, 8, 5)
         );
         assert_eq!(
             parse_wiki_date("August 18, 2026"),
-            Some("2026-08-18".to_string())
+            NaiveDate::from_ymd_opt(2026, 8, 18)
         );
     }
 }

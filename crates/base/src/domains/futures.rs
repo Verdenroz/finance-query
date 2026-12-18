@@ -2,6 +2,8 @@
 //!
 //! Created via `Providers::futures`.
 
+use chrono::NaiveDate;
+
 use crate::constants::{Interval, TimeRange};
 use crate::error::Result;
 use crate::models::chart::Chart;
@@ -11,7 +13,6 @@ domain_handle! {
     pub struct FuturesContract { symbol, symbol }
     cache: crate::models::futures::FuturesQuote, chart,
     extra: {
-        #[cfg(feature = "cftc")]
         cot_cache: crate::models::futures::cot::CommitmentsOfTraders,
     }
 }
@@ -45,30 +46,48 @@ impl FuturesContract {
     }
 
     /// Fetch weekly CFTC Commitments of Traders positioning for this futures
-    /// contract — long/short/spread broken down by trader category
+    /// contract, long/short/spread broken down by trader category
     /// (commercial hedgers, swap dealers, managed money, other reportables,
     /// small traders).
     ///
-    /// Routed through `Capability::FUTURES`; only [`Provider::Cftc`](crate::Provider::Cftc)
+    /// Routed through `Capability::FUTURES`; only `Provider::Cftc`
     /// serves it, so route `FUTURES` to include it. CFTC covers physical
     /// commodities only (agriculture, energy, metals) via the disaggregated
-    /// futures-only report — the symbol is either a recognised Yahoo-style
+    /// futures-only report. The symbol is either a recognised Yahoo-style
     /// continuous futures root (`"GC=F"`, `"CL=F"`, …) or a raw CFTC
     /// `cftc_contract_market_code` passed straight through.
-    #[cfg(feature = "cftc")]
+    ///
+    /// `range` selects the reports dated from its start through its end,
+    /// inclusive; `None` returns the latest 104 weekly reports (about two
+    /// years). A start after the end is a `FinanceError::InvalidParameter`.
+    /// Cached per range.
     pub async fn commitments_of_traders(
         &self,
+        range: Option<(NaiveDate, NaiveDate)>,
     ) -> Result<crate::models::futures::cot::CommitmentsOfTraders> {
-        fetch_via!(
-            cache: cot_cache,
-            self,
-            symbol,
-            FUTURES,
-            as_futures,
-            CommitmentsOfTraders,
-            fetch_commitments_of_traders,
-            crate::models::futures::cot::CommitmentsOfTraders
-        )
+        let symbol = self.symbol.clone();
+        let providers = std::sync::Arc::clone(&self.providers);
+        let key = range.map_or_else(String::new, |(start, end)| format!("{start}\u{1f}{end}"));
+        self.cot_cache
+            .get_or_try(key, move || async move {
+                providers
+                    .fetch(crate::providers::Capability::FUTURES, move |p| {
+                        let symbol = symbol.clone();
+                        let p = p.clone();
+                        async move {
+                            p.as_futures()
+                                .ok_or_else(|| {
+                                    p.not_supported(
+                                        crate::providers::Operation::CommitmentsOfTraders,
+                                    )
+                                })?
+                                .fetch_commitments_of_traders(&symbol, range)
+                                .await
+                        }
+                    })
+                    .await
+            })
+            .await
     }
 }
 

@@ -4,10 +4,12 @@ use serde::{Deserialize, Serialize};
 ///
 /// The `alias`es mirror the shorthands [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Frequency {
     /// Annual financial data
+    #[default]
     #[serde(alias = "yearly", alias = "year")]
     Annual,
     /// Quarterly financial data
@@ -45,7 +47,7 @@ crate::impl_frame_enum!(Frequency {
 });
 
 impl std::str::FromStr for Frequency {
-    type Err = ();
+    type Err = crate::ParseEnumError;
 
     /// Case-insensitive; accepts `as_str()`'s canonical form plus common
     /// shorthands (`"year"`/`"yearly"`, `"quarter"`/`"q"`).
@@ -53,7 +55,7 @@ impl std::str::FromStr for Frequency {
         match s.to_lowercase().as_str() {
             "annual" | "yearly" | "year" => Ok(Frequency::Annual),
             "quarterly" | "quarter" | "q" => Ok(Frequency::Quarterly),
-            _ => Err(()),
+            _ => Err(crate::ParseEnumError::new("Frequency", s)),
         }
     }
 }
@@ -69,6 +71,9 @@ mod tests {
         }
         assert_eq!("YEARLY".parse(), Ok(Frequency::Annual));
         assert_eq!("q".parse(), Ok(Frequency::Quarterly));
-        assert_eq!("bogus".parse::<Frequency>(), Err(()));
+        assert_eq!(
+            "bogus".parse::<Frequency>(),
+            Err(crate::ParseEnumError::new("Frequency", "bogus"))
+        );
     }
 }

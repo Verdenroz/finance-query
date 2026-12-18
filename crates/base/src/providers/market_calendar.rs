@@ -4,14 +4,16 @@
 //! Christmas. Early closes (1:00 PM ET): day after Thanksgiving, Christmas Eve,
 //! July 3rd (when applicable).
 
-use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
+use chrono::{Datelike, Duration, Months, NaiveDate, Utc, Weekday};
 
 use super::{CalendarProvider, ProviderAdapter, ProviderCore};
-use crate::adapters::common::date_range::parse_date_range;
 use crate::error::Result;
-use crate::models::calendar::market::{CalendarDetail, CalendarKind, MarketCalendarEntry};
+use crate::models::calendar::market::{
+    CalendarDetail, CalendarKind, HolidayStatus, MarketCalendarEntry,
+};
 use crate::providers::Operation;
 
+#[doc(hidden)]
 pub struct LocalMarketCalendarProvider;
 
 impl ProviderCore for LocalMarketCalendarProvider {
@@ -25,22 +27,21 @@ impl CalendarProvider for LocalMarketCalendarProvider {
     async fn fetch_market_calendar(
         &self,
         kind: CalendarKind,
-        from: &str,
-        to: &str,
+        range: Option<(NaiveDate, NaiveDate)>,
     ) -> Result<Vec<MarketCalendarEntry>> {
         if kind != CalendarKind::MarketHoliday {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
-        if from.is_empty() || to.is_empty() {
-            let today = Utc::now().date_naive();
-            return Ok(holidays_in_range(
-                today,
-                today.with_year(today.year() + 1).unwrap_or(today),
-            ));
-        }
-        let (start, end) = parse_date_range(from, to)?;
+        let (start, end) = range.unwrap_or_else(|| upcoming_year(Utc::now().date_naive()));
         Ok(holidays_in_range(start, end))
     }
+}
+
+fn upcoming_year(today: NaiveDate) -> (NaiveDate, NaiveDate) {
+    (
+        today,
+        today.checked_add_months(Months::new(12)).unwrap_or(today),
+    )
 }
 
 #[async_trait::async_trait]
@@ -51,41 +52,35 @@ impl ProviderAdapter for LocalMarketCalendarProvider {
 }
 
 fn holidays_in_range(start: NaiveDate, end: NaiveDate) -> Vec<MarketCalendarEntry> {
-    let mut entries: Vec<MarketCalendarEntry> =
-        (start.year()..=end.year())
-            .flat_map(|year| {
-                let (full, early) = year_calendar(year);
-                full.into_iter()
-                    .map(|(date, name)| holiday_entry(date, name, "closed", None))
-                    .chain(early.into_iter().map(|(date, name)| {
-                        holiday_entry(date, name, "early-close", Some("13:00"))
-                    }))
-            })
-            .filter(|entry| {
-                entry
-                    .date
-                    .as_deref()
-                    .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
-                    .is_some_and(|d| d >= start && d <= end)
-            })
-            .collect();
-    entries.sort_by(|a, b| a.date.cmp(&b.date));
+    let mut entries: Vec<MarketCalendarEntry> = (start.year()..=end.year())
+        .flat_map(|year| {
+            let (full, early) = year_calendar(year);
+            full.into_iter()
+                .map(|(date, name)| holiday_entry(date, name, HolidayStatus::Closed, None))
+                .chain(early.into_iter().map(|(date, name)| {
+                    holiday_entry(date, name, HolidayStatus::EarlyClose, Some("13:00"))
+                }))
+        })
+        .filter(|entry| entry.date.is_some_and(|d| d >= start && d <= end))
+        .collect();
+    entries.sort_by_key(|e| e.date);
     entries
 }
 
 fn holiday_entry(
     date: NaiveDate,
     name: &'static str,
-    status: &'static str,
+    status: HolidayStatus,
     close: Option<&'static str>,
 ) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         None,
-        Some(date.format("%Y-%m-%d").to_string()),
+        Some(date),
         CalendarDetail::MarketHoliday {
             name: Some(name.to_string()),
             exchange: Some("NYSE".to_string()),
-            status: Some(status.to_string()),
+            status: Some(status),
+            market_state: None,
             open: None,
             close: close.map(str::to_string),
         },
@@ -96,7 +91,6 @@ type Holidays = Vec<(NaiveDate, &'static str)>;
 
 fn year_calendar(year: i32) -> (Holidays, Holidays) {
     let mut full = vec![
-        (observed(ymd(year, 1, 1)), "New Year's Day"),
         (
             nth_weekday(year, 1, Weekday::Mon, 3),
             "Martin Luther King Jr. Day",
@@ -112,6 +106,11 @@ fn year_calendar(year: i32) -> (Holidays, Holidays) {
         (nth_weekday(year, 11, Weekday::Thu, 4), "Thanksgiving Day"),
         (observed(ymd(year, 12, 25)), "Christmas Day"),
     ];
+    let new_year = ymd(year, 1, 1);
+    // NYSE does not close the Friday before a Saturday January 1.
+    if new_year.weekday() != Weekday::Sat {
+        full.push((observed(new_year), "New Year's Day"));
+    }
     if year >= 2022 {
         full.push((
             observed(ymd(year, 6, 19)),
@@ -210,6 +209,19 @@ mod tests {
     }
 
     #[test]
+    fn a_saturday_new_year_leaves_december_31_open() {
+        for date in [ymd(2021, 12, 31), ymd(2027, 12, 31)] {
+            let around = holidays_in_range(date - Duration::days(3), date + Duration::days(3));
+            assert!(
+                around.iter().all(|e| e.date != Some(date)),
+                "{date} marked closed"
+            );
+        }
+        let sunday_new_year = holidays_in_range(ymd(2023, 1, 1), ymd(2023, 1, 3));
+        assert_eq!(sunday_new_year[0].date, Some(ymd(2023, 1, 2)));
+    }
+
+    #[test]
     fn weekend_holidays_shift_to_the_adjacent_business_day() {
         // July 4, 2026 is a Saturday.
         assert_eq!(observed(ymd(2026, 7, 4)), ymd(2026, 7, 3));
@@ -257,38 +269,50 @@ mod tests {
     async fn range_query_returns_sorted_entries_within_bounds() {
         let provider = LocalMarketCalendarProvider;
         let entries = provider
-            .fetch_market_calendar(CalendarKind::MarketHoliday, "2026-01-01", "2026-01-31")
+            .fetch_market_calendar(
+                CalendarKind::MarketHoliday,
+                Some((ymd(2026, 1, 1), ymd(2026, 1, 31))),
+            )
             .await
             .unwrap();
         assert_eq!(entries.len(), 2, "New Year's Day + MLK Day");
-        assert_eq!(entries[0].date.as_deref(), Some("2026-01-01"));
-        assert_eq!(entries[1].date.as_deref(), Some("2026-01-19"));
+        assert_eq!(entries[0].date, Some(ymd(2026, 1, 1)));
+        assert_eq!(entries[1].date, Some(ymd(2026, 1, 19)));
         match &entries[0].detail {
             CalendarDetail::MarketHoliday { name, status, .. } => {
                 assert_eq!(name.as_deref(), Some("New Year's Day"));
-                assert_eq!(status.as_deref(), Some("closed"));
+                assert_eq!(*status, Some(HolidayStatus::Closed));
             }
             other => panic!("expected MarketHoliday detail, got {other:?}"),
         }
     }
 
     #[tokio::test]
-    async fn empty_from_or_to_default_to_upcoming_holidays_instead_of_erroring() {
+    async fn no_range_defaults_to_upcoming_holidays() {
         let provider = LocalMarketCalendarProvider;
-        for (from, to) in [("", ""), ("2026-01-01", ""), ("", "2026-01-31")] {
-            let entries = provider
-                .fetch_market_calendar(CalendarKind::MarketHoliday, from, to)
-                .await
-                .unwrap();
-            assert!(!entries.is_empty());
-        }
+        let entries = provider
+            .fetch_market_calendar(CalendarKind::MarketHoliday, None)
+            .await
+            .unwrap();
+        assert!(!entries.is_empty());
+    }
+
+    #[test]
+    fn the_default_range_from_a_leap_day_spans_twelve_months() {
+        let (start, end) = upcoming_year(ymd(2028, 2, 29));
+
+        assert_eq!((start, end), (ymd(2028, 2, 29), ymd(2029, 2, 28)));
+        assert!(!holidays_in_range(start, end).is_empty());
     }
 
     #[tokio::test]
     async fn other_calendar_kinds_are_not_supported() {
         let provider = LocalMarketCalendarProvider;
         let err = provider
-            .fetch_market_calendar(CalendarKind::Earnings, "2026-01-01", "2026-01-31")
+            .fetch_market_calendar(
+                CalendarKind::Earnings,
+                Some((ymd(2026, 1, 1), ymd(2026, 1, 31))),
+            )
             .await
             .unwrap_err();
         assert!(matches!(

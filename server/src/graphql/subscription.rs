@@ -1,4 +1,4 @@
-//! GraphQL `SubscriptionRoot` — real-time price and feed streams.
+//! GraphQL `SubscriptionRoot`: real-time price and feed streams.
 
 use std::collections::HashSet;
 use std::pin::Pin;
@@ -12,6 +12,7 @@ use finance_query::streaming::{AlertEvaluator, AlertRule};
 
 use super::types::feeds::GqlFeedEntry;
 use super::types::streaming::{GqlAlertEvent, GqlAlertRuleInput, GqlPriceUpdate};
+use crate::limits::MaxBatch;
 use crate::{AppState, FeedHub, StreamHub};
 
 pub struct SubscriptionRoot;
@@ -22,12 +23,12 @@ impl SubscriptionRoot {
     ///
     /// The stream yields a `GqlPriceUpdate` whenever the upstream Yahoo Finance
     /// WebSocket delivers a matching price tick. Symbols are ref-counted across
-    /// all active subscriptions — upstream subscribes only once per symbol.
+    /// all active subscriptions, so upstream subscribes only once per symbol.
     async fn price_stream(
         &self,
         ctx: &Context<'_>,
-        symbols: Vec<String>,
-    ) -> Result<impl Stream<Item = GqlPriceUpdate>> {
+        #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
+    ) -> Result<impl Stream<Item = Result<GqlPriceUpdate>>> {
         let state = ctx.data::<AppState>()?;
         let hub = state.stream_hub.clone();
 
@@ -47,8 +48,16 @@ impl SubscriptionRoot {
             .ok_or_else(|| Error::new("Price stream unavailable"))?;
 
         let filtered = hub_stream
-            .filter(move |t| std::future::ready(subscribed.contains(&t.update().symbol)))
-            .map(|t| GqlPriceUpdate::from(t.update().clone()));
+            .filter(move |t| {
+                std::future::ready(
+                    t.as_ref()
+                        .map_or(true, |t| subscribed.contains(&t.update().symbol)),
+                )
+            })
+            .map(|t| {
+                t.map(|t| GqlPriceUpdate::from(t.update().clone()))
+                    .map_err(|e| Error::new(e.to_string()))
+            });
 
         Ok(Guarded {
             _guard: guard,
@@ -59,14 +68,14 @@ impl SubscriptionRoot {
     /// Subscribe to threshold-triggered price alerts.
     ///
     /// Same upstream as `priceStream`, but only ticks that satisfy one of the
-    /// supplied rules are sent — the predicate is evaluated here rather than
+    /// supplied rules are sent. The predicate is evaluated here rather than
     /// pushing every tick to the client. Symbols are derived from the rules
     /// and ref-counted through the same hub.
     async fn price_alerts(
         &self,
         ctx: &Context<'_>,
-        rules: Vec<GqlAlertRuleInput>,
-    ) -> Result<impl Stream<Item = GqlAlertEvent>> {
+        #[graphql(validator(custom = "MaxBatch"))] rules: Vec<GqlAlertRuleInput>,
+    ) -> Result<impl Stream<Item = Result<GqlAlertEvent>>> {
         if rules.is_empty() {
             return Err(Error::new("at least one alert rule is required"));
         }
@@ -96,15 +105,22 @@ impl SubscriptionRoot {
             .ok_or_else(|| Error::new("Price stream unavailable"))?;
 
         let alerts = hub_stream
-            .filter(move |t| std::future::ready(watched.contains(&t.update().symbol)))
+            .filter(move |t| {
+                std::future::ready(
+                    t.as_ref()
+                        .map_or(true, |t| watched.contains(&t.update().symbol)),
+                )
+            })
             .flat_map(move |tick| {
-                futures_util::stream::iter(
-                    evaluator
+                let events = match tick {
+                    Ok(tick) => evaluator
                         .evaluate(tick.update())
                         .into_iter()
-                        .map(GqlAlertEvent::from)
-                        .collect::<Vec<_>>(),
-                )
+                        .map(|event| Ok(GqlAlertEvent::from(event)))
+                        .collect(),
+                    Err(e) => vec![Err(Error::new(e.to_string()))],
+                };
+                futures_util::stream::iter(events)
             })
             .boxed();
 
@@ -118,16 +134,16 @@ impl SubscriptionRoot {
     /// given sources.
     ///
     /// RSS/Atom has no push transport of its own, so the stream is backed by
-    /// a shared poll loop (`finance_query::streaming::NewsStream`) — this
+    /// a shared poll loop (`finance_query::streaming::NewsStream`). This
     /// field yields entries as they're first seen (deduplicated by URL), same
     /// contract as `GET /v2/feeds/stream`. Sources are ref-counted across all
-    /// active subscriptions — upstream polls each source only once.
+    /// active subscriptions, so upstream polls each source only once.
     async fn feed_stream(
         &self,
         ctx: &Context<'_>,
-        sources: Option<Vec<String>>,
+        #[graphql(validator(custom = "MaxBatch"))] sources: Option<Vec<String>>,
         form_type: Option<String>,
-    ) -> Result<impl Stream<Item = GqlFeedEntry>> {
+    ) -> Result<impl Stream<Item = Result<GqlFeedEntry>>> {
         let state = ctx.data::<AppState>()?;
         let hub = state.feed_hub.clone();
 
@@ -135,7 +151,9 @@ impl SubscriptionRoot {
             crate::services::feeds::parse_sources(sources.as_deref(), form_type.as_deref())
                 .map_err(Error::new)?;
 
-        hub.subscribe_sources(&parsed).await;
+        hub.subscribe_sources(&parsed)
+            .await
+            .map_err(|e| Error::new(e.to_string()))?;
 
         let hub_stream = hub
             .resubscribe()
@@ -149,8 +167,17 @@ impl SubscriptionRoot {
         };
 
         let filtered = hub_stream
-            .filter(move |entry| std::future::ready(subscribed.contains(&entry.source)))
-            .map(GqlFeedEntry::from);
+            .filter(move |entry| {
+                std::future::ready(match entry {
+                    Ok(entry) => subscribed.contains(&entry.source),
+                    Err(e) => !crate::is_lag(e),
+                })
+            })
+            .map(|entry| {
+                entry
+                    .map(GqlFeedEntry::from)
+                    .map_err(|e| Error::new(e.to_string()))
+            });
 
         Ok(Guarded {
             _guard: guard,

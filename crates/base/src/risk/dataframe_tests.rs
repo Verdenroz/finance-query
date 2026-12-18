@@ -4,7 +4,7 @@ use serde_json::json;
 
 #[test]
 fn risk_summary_columns() {
-    let row: RiskSummary = serde_json::from_value(json!({"var_95": 1.5, "var_99": 1.5, "parametric_var_95": 1.5, "cvar_95": 1.5, "cvar_99": 1.5, "parametric_cvar_95": 1.5, "omega": 1.5, "kelly": 1.5, "max_drawdown": 1.5, "ulcer_index": 1.5})).unwrap();
+    let row: RiskSummary = serde_json::from_value(json!({"var95": 1.5, "var99": 1.5, "parametricVar95": 1.5, "cvar95": 1.5, "cvar99": 1.5, "parametricCvar95": 1.5, "maxDrawdown": 1.5, "ulcerIndex": 1.5})).unwrap();
     let expected = [
         "var_95:f64",
         "var_99:f64",
@@ -12,11 +12,11 @@ fn risk_summary_columns() {
         "cvar_95:f64",
         "cvar_99:f64",
         "parametric_cvar_95:f64",
-        "omega:f64",
-        "kelly:f64",
-        "sharpe:f64",
-        "sortino:f64",
-        "calmar:f64",
+        "omega_ratio:f64",
+        "kelly_criterion:f64",
+        "sharpe_ratio:f64",
+        "sortino_ratio:f64",
+        "calmar_ratio:f64",
         "beta:f64",
         "max_drawdown:f64",
         "max_drawdown_recovery_periods:u64",

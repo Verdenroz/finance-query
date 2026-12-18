@@ -79,7 +79,7 @@ async fn bulk_csv_handles_bom_quotes_newlines_optional_cells_and_exact_identifie
     assert_eq!(rows[0].cik.as_deref(), Some("0000320193"));
     assert_eq!(rows[0].cusip.as_deref(), Some("037833100"));
     assert_eq!(rows[0].isin.as_deref(), Some("US0378331005"));
-    assert_eq!(rows[0].ipo_date.as_deref(), Some("1980-12-12"));
+    assert_eq!(rows[0].ipo_date, Some(crate::day("1980-12-12")));
     assert_eq!(rows[0].active, Some(true));
     assert_eq!(rows[0].is_etf, Some(false));
     assert_eq!(rows[0].market_capitalization, Some(100.5));
@@ -212,7 +212,7 @@ async fn an_invalid_ipo_date_is_dropped_without_losing_the_row() {
         assert_eq!(rows.len(), 2, "{body:?}");
         assert_eq!(rows[0].symbol.as_deref(), Some("AAPL"));
         assert_eq!(rows[0].ipo_date, None);
-        assert_eq!(rows[1].ipo_date.as_deref(), Some("1986-03-13"));
+        assert_eq!(rows[1].ipo_date, Some(crate::day("1986-03-13")));
         fixture.assert_async().await;
     }
 }
@@ -246,7 +246,7 @@ async fn failures_do_not_follow_redirects_retry_or_become_empty_parts() {
         if status == 429 {
             assert!(matches!(
                 error,
-                FinanceError::RateLimited { retry_after: Some(d) } if d == std::time::Duration::from_secs(7)
+                FinanceError::RateLimited { retry_after: Some(d), .. } if d == std::time::Duration::from_secs(7)
             ));
         }
         fixture.assert_async().await;

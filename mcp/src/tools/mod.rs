@@ -29,12 +29,12 @@ pub mod treasury;
 
 use crate::metrics::ToolCallTimer;
 use finance_query::{
-    Frequency, IndicesRegion, Industry, Interval, LookupType, Region, Screener, Sector,
-    StatementType, TimeRange,
+    FiscalQuarter, Frequency, IndicesRegion, Industry, Interval, LookupType, Region, Screener,
+    Sector, StatementType, TimeRange,
 };
 use finance_query_server::graphql::FinanceSchema;
 use finance_query_server::params::{
-    AnalysisType, FilingSectionFormParam, HolderType, MarketCalendarKindParam, Quarter,
+    AnalysisType, FilingSectionFormParam, HolderType, MarketCalendarKindParam,
 };
 use rmcp::{
     ErrorData as McpError, RoleServer, ServerHandler,
@@ -223,6 +223,35 @@ pub struct SearchParams {
 }
 
 #[derive(Deserialize, JsonSchema)]
+pub struct CustomScreenerParams {
+    /// Quote type: equity | mutualfund (default: equity)
+    pub quote_type: Option<String>,
+    /// Number of results to return (default: 25, max: 250)
+    #[serde(alias = "count")]
+    pub size: Option<u32>,
+    /// Pagination offset (default: 0)
+    pub offset: Option<u32>,
+    /// Sort as {"field": "marketCap", "order": "desc"}; default is the quote type's default field, descending
+    pub sort: Option<serde_json::Value>,
+    /// Extra field names to return per row in `values` (e.g. ["returnOnEquity"])
+    pub columns: Option<Vec<String>>,
+    /// Filter tree. A leaf is {"field": "peRatio", "op": "between", "value": [10, 25]}; combine leaves
+    /// with {"and": [...]} and {"or": [...]}. Numeric fields take op gt|gte|lt|lte|eq|between with
+    /// numbers (percent fields in percent points, so 3 means 3%). Categorical fields (region, sector,
+    /// industry, exchange, peerGroup; fund: category, exchange) take op is (one value) or anyOf (array).
+    /// Call screener_fields for every valid field, unit and value. Omitted = match all.
+    pub filter: Option<serde_json::Value>,
+    /// Comma-separated result fields to include: rows, total, offset, size, skipped
+    pub fields: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct ScreenerFieldsParams {
+    /// Quote type: equity | mutualfund (default: equity)
+    pub quote_type: Option<String>,
+}
+
+#[derive(Deserialize, JsonSchema)]
 pub struct ScreenerParams {
     /// Screener type: most-actives | day-gainers | day-losers | growth-technology-stocks |
     /// undervalued-growth-stocks | undervalued-large-caps | aggressive-small-caps |
@@ -230,9 +259,11 @@ pub struct ScreenerParams {
     /// conservative-foreign-funds | portfolio-anchors | solid-large-growth-funds |
     /// solid-midcap-growth-funds
     #[schemars(with = "String")]
-    pub screener_type: Screener,
+    pub screener: Screener,
     /// Number of results to return (default: 25, max: 250)
     pub count: Option<u32>,
+    /// Index of the first result (default: 0)
+    pub offset: Option<u32>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
 }
@@ -464,7 +495,7 @@ pub struct RiskParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct CryptoParams {
-    /// Number of top coins to return (default: 50, max: 250)
+    /// Number of top coins to return, 1 to 250 (default: 50)
     pub count: Option<u32>,
     /// Quote currency (default: usd)
     pub vs_currency: Option<String>,
@@ -481,8 +512,11 @@ pub struct CryptoParams {
 pub struct RunBacktestParams {
     /// Stock ticker symbol (e.g., "AAPL")
     pub symbol: String,
-    /// Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout
-    pub strategy: String,
+    /// Prebuilt strategy: sma_crossover | rsi_reversal | macd_signal | bollinger_mean_reversion | supertrend_follow | donchian_breakout. Give exactly one of `strategy` or `spec`
+    pub strategy: Option<String>,
+    /// Custom strategy as a JSON object; give exactly one of `strategy` or `spec`. Shape: {"name"?, "entry", "exit", "short"?: {"entry","exit"}, "regimeFilter"?, "warmup"?}. A condition is one-key object: {"and": [..]}, {"or": [..]}, {"not": c}, {"above"|"below"|"crossesAbove"|"crossesBelow": [ref, ref]}, {"stopLoss": 0.05}. A ref is a number, "close", or an indicator like {"sma": 20}, {"rsi": 14}. Strategy-specific parameters below are rejected with a spec. Full grammar: docs/library/backtesting.md, "Strategies from JSON"
+    #[schemars(with = "Option<serde_json::Map<String, serde_json::Value>>")]
+    pub spec: Option<serde_json::Value>,
     /// Candle interval: 1m|5m|15m|30m|1h|1d|1wk|1mo|3mo (default: 1d)
     pub interval: Option<String>,
     /// Time range: 1d|5d|1mo|3mo|6mo|1y|2y|5y|10y|ytd|max (default: 1y)
@@ -517,7 +551,7 @@ pub struct RunBacktestParams {
     pub slippage_rate: Option<f64>,
     /// Fraction of available capital used per trade (default: 1.0)
     pub position_size_fraction: Option<f64>,
-    /// Allow short selling (default: false)
+    /// Allow short selling (default: false, or true when a `spec` defines a `short` leg)
     pub allow_short: Option<bool>,
     /// Stop-loss as a fraction of entry price; auto-exit if loss exceeds this
     pub stop_loss_rate: Option<f64>,
@@ -571,8 +605,8 @@ pub struct ForexNewsParams {
 pub struct OptionsParams {
     /// Stock ticker symbol
     pub symbol: String,
-    /// Expiration date as Unix timestamp in seconds (optional; defaults to nearest expiration)
-    pub expiration: Option<i64>,
+    /// Expiration date as YYYY-MM-DD, as listed in expirationDates (optional; defaults to nearest expiration)
+    pub expiration: Option<String>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
     /// Maximum contracts per side (calls/puts) per page; omitted = curated default (25)
@@ -739,7 +773,7 @@ pub struct EarningsTranscriptParams {
     /// Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for providers
     /// with no "latest" shortcut (Alpha Vantage); Yahoo defaults to latest when omitted
     #[schemars(with = "String")]
-    pub quarter: Option<Quarter>,
+    pub quarter: Option<FiscalQuarter>,
     /// Fiscal year. See `quarter`
     pub year: Option<i32>,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
@@ -776,7 +810,7 @@ pub struct TreasuryYieldsParams {
 pub struct TreasuryAuctionsParams {
     /// Return the not-yet-held auction schedule instead of auction records
     pub upcoming: Option<bool>,
-    /// Security class filter ("Bill", "Note", "Bond"); ignored when `upcoming` is true
+    /// Security class filter ("Bill", "Note", "Bond", "CMB", "TIPS", "FRN"); ignored when `upcoming` is true
     pub security_type: Option<String>,
     /// Security term filter as Treasury spells it (e.g. "13-Week"); ignored when `upcoming` is true
     pub security_term: Option<String>,
@@ -909,7 +943,7 @@ impl FinanceTools {
         #[allow(unused_mut)]
         let mut tool_router = Self::tool_router();
         // Each feature-gated tool group lives in its own `#[tool_router]`-annotated
-        // impl block (see below) with its own named router, merged in here —
+        // impl block (see below) with its own named router, merged in here:
         // `#[tool_router]` naively scans every `#[tool]`-attributed method in its
         // impl block at the token level, ignoring any `#[cfg]` on the method
         // itself, so gating has to happen at the impl-block boundary instead.
@@ -970,7 +1004,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and — when FRED is configured — market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call."
+        description = "Get a time-sorted calendar of upcoming financial events (earnings with estimates, ex-dividend and dividend-payment dates, options expirations, and, when FRED is configured, market-wide economic releases) across multiple symbols. Answers 'what's coming up for my portfolio?' in one call."
     )]
     async fn get_calendar(
         &self,
@@ -990,7 +1024,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_charts — use when you only need price direction/trend across many symbols."
+        description = "Get lightweight close-price sparklines for multiple symbols. Faster and smaller than get_chart; use it when you only need price direction/trend across many symbols."
     )]
     async fn get_spark(
         &self,
@@ -1025,7 +1059,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get all 42 technical analysis indicators (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors."
+        description = "Get all 56 technical analysis indicator values (SMA, EMA, RSI, MACD, Bollinger Bands, Ichimoku, etc.) for one or more stock symbols (comma-separated). A single symbol returns one indicators object; multiple symbols return a paginated batch plus per-symbol errors."
     )]
     async fn get_indicators(
         &self,
@@ -1075,7 +1109,34 @@ impl FinanceTools {
         description = "Get results from a predefined stock screener (e.g., most-actives, day-gainers, undervalued-growth-stocks)."
     )]
     async fn screener(&self, p: Parameters<ScreenerParams>) -> Result<CallToolResult, McpError> {
-        search::screener(&self.schema, p.0.screener_type, p.0.count, p.0.fields).await
+        search::screener(
+            &self.schema,
+            p.0.screener,
+            p.0.count,
+            p.0.offset,
+            p.0.fields,
+        )
+        .await
+    }
+
+    #[tool(
+        description = "Run a custom stock or mutual fund screener with a boolean filter tree, sorting and extra columns. Call screener_fields first to list the valid fields, operators and values."
+    )]
+    async fn custom_screener(
+        &self,
+        p: Parameters<CustomScreenerParams>,
+    ) -> Result<CallToolResult, McpError> {
+        search::custom_screener(&self.schema, p.0).await
+    }
+
+    #[tool(
+        description = "List the fields, units, operators and allowed values the custom_screener tool accepts for a quote type."
+    )]
+    async fn screener_fields(
+        &self,
+        p: Parameters<ScreenerFieldsParams>,
+    ) -> Result<CallToolResult, McpError> {
+        search::screener_fields(&self.schema, p.0.quote_type).await
     }
 
     #[tool(
@@ -1109,7 +1170,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get the CNN Fear & Greed Index — market sentiment from extreme fear (0) to extreme greed (100)."
+        description = "Get the crypto Fear & Greed Index: market sentiment from extreme fear (0) to extreme greed (100)."
     )]
     async fn get_fear_and_greed(
         &self,
@@ -1147,7 +1208,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Polygon when configured."
+        description = "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Massive when configured."
     )]
     async fn get_filing_sections(
         &self,
@@ -1164,7 +1225,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Polygon when configured."
+        description = "Get risk factors extracted from a symbol's SEC filings. Routes through EDGAR (best-effort HTML extraction) or Massive when configured."
     )]
     async fn get_risk_factors(
         &self,
@@ -1392,7 +1453,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get the options chain for a symbol. Provide an expiration timestamp to get a specific expiry, or omit for the nearest expiration."
+        description = "Get the options chain for a symbol. Provide an expiration date (YYYY-MM-DD) to get a specific expiry, or omit for the nearest expiration."
     )]
     async fn get_options(&self, p: Parameters<OptionsParams>) -> Result<CallToolResult, McpError> {
         options::get_options(
@@ -1456,7 +1517,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker, timestamp, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens."
+        description = "Get earnings call transcripts for a company. Returns paragraph-by-paragraph text (speaker name, role, company, start, end, text), paginated via paragraph_limit/paragraph_cursor since a full call can be tens of thousands of tokens."
     )]
     async fn get_transcripts(
         &self,
@@ -1525,7 +1586,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get top cryptocurrency coins by market cap from CoinGecko (no API key required)."
+        description = "Get top cryptocurrency coins by market cap from CoinGecko (no API key required); `count` takes 1 to 250."
     )]
     async fn get_crypto(&self, p: Parameters<CryptoParams>) -> Result<CallToolResult, McpError> {
         crypto::get_crypto_coins(
@@ -1696,7 +1757,7 @@ impl FinanceTools {
 // impl block with a distinctly-named router (merged into `Self::new`'s
 // `tool_router` above). `#[tool_router]` scans every `#[tool]`-attributed
 // method in ITS OWN impl block at the raw-token level, before any `#[cfg]`
-// on that method is evaluated — so putting a `#[cfg(feature = ...)]`
+// on that method is evaluated, so putting a `#[cfg(feature = ...)]`
 // method directly inside the main router-producing impl block above (as a
 // sibling to always-on tools) does NOT prevent it from being referenced by
 // the generated router when the feature is off; the whole impl block must
@@ -1706,7 +1767,7 @@ impl FinanceTools {
 #[tool_router(router = backtest_tool_router)]
 impl FinanceTools {
     #[tool(
-        description = "Run a backtest of a prebuilt trading strategy (SMA/RSI/MACD/Bollinger/SuperTrend/Donchian) against a symbol's historical data. Returns summary performance metrics, a paginated equity curve, and a paginated trade list."
+        description = "Run a backtest of a prebuilt trading strategy (SMA/RSI/MACD/Bollinger/SuperTrend/Donchian) or a custom JSON strategy spec against a symbol's historical data. Returns summary performance metrics, a paginated equity curve, and a paginated trade list."
     )]
     async fn run_backtest(
         &self,
@@ -1721,7 +1782,7 @@ impl FinanceTools {
 // Every `#[tool]` param struct must (a) deserialize when only its required
 // fields are present, defaulting every `Option<T>` to `None`, and (b)
 // preserve every field's value when the caller supplies all of them. These
-// are the two contracts an LLM caller actually relies on — no network, no
+// are the two contracts an LLM caller actually relies on. No network, no
 // schema execution, just serde against canned JSON.
 
 #[cfg(test)]
@@ -1860,6 +1921,24 @@ mod param_tests {
     }
 
     #[test]
+    fn custom_screener_params_take_a_filter_tree_as_json() {
+        let p: CustomScreenerParams = serde_json::from_value(json!({
+            "filter": {"and": [{"field": "peRatio", "op": "lt", "value": 20}]},
+            "sort": {"field": "marketCap", "order": "desc"}
+        }))
+        .unwrap();
+        assert_eq!(p.filter.unwrap()["and"][0]["field"], "peRatio");
+        assert_eq!(p.quote_type, None);
+        assert_eq!(p.columns, None);
+    }
+
+    #[test]
+    fn custom_screener_params_read_count_as_size() {
+        let p: CustomScreenerParams = serde_json::from_value(json!({"count": 50})).unwrap();
+        assert_eq!(p.size, Some(50));
+    }
+
+    #[test]
     fn search_params_requires_query() {
         let err = serde_json::from_value::<SearchParams>(json!({}));
         assert!(err.is_err());
@@ -1875,17 +1954,17 @@ mod param_tests {
     }
 
     #[test]
-    fn screener_params_requires_screener_type() {
+    fn screener_params_requires_screener() {
         let err = serde_json::from_value::<ScreenerParams>(json!({}));
         assert!(err.is_err());
     }
 
     #[test]
     fn screener_params_defaults_optionals_to_none() {
-        let p: ScreenerParams =
-            serde_json::from_value(json!({"screener_type": "day-gainers"})).unwrap();
-        assert_eq!(p.screener_type, Screener::DayGainers);
+        let p: ScreenerParams = serde_json::from_value(json!({"screener": "day-gainers"})).unwrap();
+        assert_eq!(p.screener, Screener::DayGainers);
         assert_eq!(p.count, None);
+        assert_eq!(p.offset, None);
         assert_eq!(p.fields, None);
     }
 
@@ -1955,8 +2034,8 @@ mod param_tests {
 
     #[cfg(feature = "backtesting")]
     #[test]
-    fn run_backtest_params_requires_symbol_and_strategy() {
-        let err = serde_json::from_value::<RunBacktestParams>(json!({"symbol": "AAPL"}));
+    fn run_backtest_params_requires_a_symbol() {
+        let err = serde_json::from_value::<RunBacktestParams>(json!({"strategy": "sma_crossover"}));
         assert!(err.is_err());
     }
 
@@ -1968,7 +2047,8 @@ mod param_tests {
         }))
         .unwrap();
         assert_eq!(p.symbol, "AAPL");
-        assert_eq!(p.strategy, "sma_crossover");
+        assert_eq!(p.strategy.as_deref(), Some("sma_crossover"));
+        assert_eq!(p.spec, None);
         assert_eq!(p.interval, None);
         assert_eq!(p.range, None);
         assert_eq!(p.fast_period, None);

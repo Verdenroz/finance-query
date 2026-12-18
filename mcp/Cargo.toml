@@ -19,7 +19,7 @@ path = "src/main.rs"
 finance-query = { workspace = true, features = [
     "indicators",
     "fred",
-    "crypto",
+    "coingecko",
     "risk",
     "translation",
     "sentiment",
@@ -69,6 +69,7 @@ axum = "0.8"
 # Route/spec reconciliation (`cargo soothfast spec check`). Dev-only — never
 # compiled into the production binary (this crate isn't published anyway).
 soothfast = { version = "0.15.1", features = ["runner"] }
+tower = "0.5"
 
 [[bench]]
 name = "soothfast-routes"
@@ -86,7 +87,7 @@ translation-offline = [
     "finance-query/translation-offline",
     "finance-query-server/translation-offline",
 ]
-# Backtesting engine for the `run_backtest` tool (prebuilt strategies only).
+# Backtesting engine for the `run_backtest` tool.
 backtesting = ["finance-query/backtesting"]
 # Every feature except `translation-offline` (see root Cargo.toml's `full` for why).
 full = ["backtesting", "translation"]

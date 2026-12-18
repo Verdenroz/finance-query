@@ -17,8 +17,12 @@ pub struct ScreenerQuote {
     /// Stock symbol (e.g., "NVDA")
     pub symbol: String,
     /// Short display name (e.g., "NVIDIA Corporation")
-    #[serde(default, alias = "companyshortname")]
-    pub short_name: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        alias = "companyshortname"
+    )]
+    pub short_name: Option<String>,
     /// Full company name
     #[serde(skip_serializing_if = "Option::is_none")]
     pub long_name: Option<String>,
@@ -26,16 +30,17 @@ pub struct ScreenerQuote {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
     /// Type of quote (e.g., "EQUITY", "ETF", "CRYPTOCURRENCY")
-    pub quote_type: String,
+    pub quote_type: crate::models::quote::QuoteType,
     /// Exchange code (e.g., "NMS" for NASDAQ)
-    pub exchange: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exchange: Option<String>,
 
     // Price information
     /// Current regular market price
     pub regular_market_price: FormattedValue<f64>,
     /// Change in price from previous close
     pub regular_market_change: FormattedValue<f64>,
-    /// Percent change from previous close
+    /// Change from previous close, in percent points (`1.5` is +1.5%)
     pub regular_market_change_percent: FormattedValue<f64>,
     /// Regular market open price
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -60,12 +65,12 @@ pub struct ScreenerQuote {
     pub regular_market_volume: Option<FormattedValue<f64>>,
     /// Average daily volume over 3 months
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_3m"))]
-    pub average_daily_volume3_month: Option<FormattedValue<f64>>,
+    #[serde(alias = "averageDailyVolume3Month")]
+    pub average_daily_volume_3m: Option<FormattedValue<f64>>,
     /// Average daily volume over 10 days
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(rename = "average_daily_volume_10d"))]
-    pub average_daily_volume10_day: Option<FormattedValue<f64>>,
+    #[serde(alias = "averageDailyVolume10Day")]
+    pub average_daily_volume_10d: Option<FormattedValue<f64>>,
     /// Market capitalization
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<FormattedValue<i64>>,
@@ -83,7 +88,7 @@ pub struct ScreenerQuote {
     /// Change from 52-week low
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fifty_two_week_change: Option<FormattedValue<f64>>,
-    /// Percent change from 52-week low
+    /// Price change over the past 52 weeks, in percent points
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fifty_two_week_change_percent: Option<FormattedValue<f64>>,
 
@@ -94,7 +99,7 @@ pub struct ScreenerQuote {
     /// Change from 50-day average
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fifty_day_average_change: Option<FormattedValue<f64>>,
-    /// Percent change from 50-day average
+    /// Change from the 50-day average, in percent points
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fifty_day_average_change_percent: Option<FormattedValue<f64>>,
     /// 200-day moving average
@@ -103,7 +108,7 @@ pub struct ScreenerQuote {
     /// Change from 200-day average
     #[serde(skip_serializing_if = "Option::is_none")]
     pub two_hundred_day_average_change: Option<FormattedValue<f64>>,
-    /// Percent change from 200-day average
+    /// Change from the 200-day average, in percent points
     #[serde(skip_serializing_if = "Option::is_none")]
     pub two_hundred_day_average_change_percent: Option<FormattedValue<f64>>,
 
@@ -139,7 +144,7 @@ pub struct ScreenerQuote {
     pub price_eps_current_year: Option<FormattedValue<f64>>,
 
     // Dividend Information
-    /// Dividend yield
+    /// Dividend yield as a fraction (0.003 is 0.3%), as on `Quote`
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dividend_yield: Option<FormattedValue<f64>>,
     /// Dividend rate
@@ -152,7 +157,7 @@ pub struct ScreenerQuote {
     /// Trailing annual dividend rate
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailing_annual_dividend_rate: Option<FormattedValue<f64>>,
-    /// Trailing annual dividend yield
+    /// Trailing annual dividend yield as a fraction (0.003 is 0.3%), as on `Quote`
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trailing_annual_dividend_yield: Option<FormattedValue<f64>>,
 
@@ -177,7 +182,7 @@ pub struct ScreenerQuote {
     /// Post-market price change
     #[serde(skip_serializing_if = "Option::is_none")]
     pub post_market_change: Option<FormattedValue<f64>>,
-    /// Post-market percent change
+    /// Post-market change, in percent points
     #[serde(skip_serializing_if = "Option::is_none")]
     pub post_market_change_percent: Option<FormattedValue<f64>>,
     /// Post-market timestamp
@@ -190,7 +195,7 @@ pub struct ScreenerQuote {
     /// Pre-market price change
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pre_market_change: Option<FormattedValue<f64>>,
-    /// Pre-market percent change
+    /// Pre-market change, in percent points
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pre_market_change_percent: Option<FormattedValue<f64>>,
     /// Pre-market timestamp
@@ -219,9 +224,12 @@ pub struct ScreenerQuote {
 }
 
 impl ScreenerQuote {
-    /// Rescales the moving-average change percents from Yahoo's fractions to percent.
-    pub(crate) fn with_percent_units(self) -> Self {
+    /// Rescales the moving-average change percents from Yahoo's fractions to percent points
+    /// and the dividend yield from percent points to a fraction.
+    #[doc(hidden)]
+    pub fn with_percent_units(self) -> Self {
         Self {
+            dividend_yield: self.dividend_yield.map(FormattedValue::percent_to_fraction),
             fifty_day_average_change_percent: self
                 .fifty_day_average_change_percent
                 .map(FormattedValue::fraction_to_percent),

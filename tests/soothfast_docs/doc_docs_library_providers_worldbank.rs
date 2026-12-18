@@ -57,7 +57,7 @@ fn doc_block_line_56() {
             .build()
             .await?;
 
-        // Equivalent to "WLD/SP.POP.TOTL" — world population
+        // Equivalent to "WLD/SP.POP.TOTL", world population
         let world_pop = providers.economic("SP.POP.TOTL").series().await?;
         Ok(())
     }

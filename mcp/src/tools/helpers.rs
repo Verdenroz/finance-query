@@ -1,13 +1,20 @@
 use finance_query::{Frequency, Interval, StatementType, TimeRange};
+use finance_query_server::graphql::literals;
+use finance_query_server::limits;
+use rmcp::ErrorData as McpError;
 
-/// Parse a raw interval string, falling back to `1d` for unknown input.
-pub fn parse_interval(s: &str) -> Interval {
-    s.parse().unwrap_or(Interval::OneDay)
+use crate::error::{invalid_params, unmapped_variant};
+
+/// Parse a raw interval string such as `1d`.
+pub fn parse_interval(s: &str) -> Result<Interval, McpError> {
+    s.parse()
+        .map_err(|_| invalid_params(format!("Invalid interval '{s}' (e.g. 1m, 1h, 1d)")))
 }
 
-/// Parse a raw range string, falling back to `1mo` for unknown input.
-pub fn parse_range(s: &str) -> TimeRange {
-    s.parse().unwrap_or(TimeRange::OneMonth)
+/// Parse a raw range string such as `1mo`.
+pub fn parse_range(s: &str) -> Result<TimeRange, McpError> {
+    s.parse()
+        .map_err(|_| invalid_params(format!("Invalid range '{s}' (e.g. 1d, 1mo, 1y, max)")))
 }
 
 pub fn parse_statement_type(s: &str) -> Option<StatementType> {
@@ -20,54 +27,36 @@ pub fn parse_frequency(s: &str) -> Option<Frequency> {
     s.parse().ok()
 }
 
-pub fn statement_to_gql(statement: StatementType) -> &'static str {
-    match statement {
-        StatementType::Income => "INCOME",
-        StatementType::Balance => "BALANCE",
-        StatementType::CashFlow => "CASH_FLOW",
-    }
+pub fn statement_to_gql(statement: StatementType) -> Result<&'static str, McpError> {
+    literals::statement_type(statement).map_err(unmapped_variant)
 }
 
-pub fn frequency_to_gql(frequency: Frequency) -> &'static str {
-    match frequency {
-        Frequency::Annual => "ANNUAL",
-        Frequency::Quarterly => "QUARTERLY",
-    }
+pub fn frequency_to_gql(frequency: Frequency) -> Result<&'static str, McpError> {
+    literals::frequency(frequency).map_err(unmapped_variant)
 }
 
 /// Map an interval to its GraphQL enum literal.
-pub fn interval_to_gql(interval: Interval) -> &'static str {
-    match interval {
-        Interval::OneMinute => "ONE_MINUTE",
-        Interval::TwoMinutes => "TWO_MINUTES",
-        Interval::FiveMinutes => "FIVE_MINUTES",
-        Interval::FifteenMinutes => "FIFTEEN_MINUTES",
-        Interval::ThirtyMinutes => "THIRTY_MINUTES",
-        Interval::OneHour => "ONE_HOUR",
-        Interval::NinetyMinutes => "NINETY_MINUTES",
-        Interval::OneDay => "ONE_DAY",
-        Interval::FiveDays => "FIVE_DAYS",
-        Interval::OneWeek => "ONE_WEEK",
-        Interval::OneMonth => "ONE_MONTH",
-        Interval::ThreeMonths => "THREE_MONTHS",
-    }
+pub fn interval_to_gql(interval: Interval) -> Result<&'static str, McpError> {
+    literals::interval(interval).map_err(unmapped_variant)
 }
 
 /// Map a time range to its GraphQL enum literal.
-pub fn range_to_gql(range: TimeRange) -> &'static str {
-    match range {
-        TimeRange::OneDay => "ONE_DAY",
-        TimeRange::FiveDays => "FIVE_DAYS",
-        TimeRange::OneMonth => "ONE_MONTH",
-        TimeRange::ThreeMonths => "THREE_MONTHS",
-        TimeRange::SixMonths => "SIX_MONTHS",
-        TimeRange::OneYear => "ONE_YEAR",
-        TimeRange::TwoYears => "TWO_YEARS",
-        TimeRange::FiveYears => "FIVE_YEARS",
-        TimeRange::TenYears => "TEN_YEARS",
-        TimeRange::YearToDate => "YEAR_TO_DATE",
-        TimeRange::Max => "MAX",
+pub fn range_to_gql(range: TimeRange) -> Result<&'static str, McpError> {
+    literals::time_range(range).map_err(unmapped_variant)
+}
+
+/// Split a comma-separated symbols param into a trimmed, non-empty list of
+/// at most [`limits::MAX_BATCH`] symbols.
+pub fn split_symbols(symbols: &str) -> Result<Vec<String>, McpError> {
+    let symbols: Vec<String> = symbols
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    if symbols.len() > limits::MAX_BATCH {
+        return Err(invalid_params(limits::batch_too_large()));
     }
+    Ok(symbols)
 }
 
 #[cfg(test)]
@@ -75,46 +64,44 @@ mod tests {
     use super::*;
 
     #[test]
-    fn statement_to_gql_maps_every_variant() {
-        assert_eq!(statement_to_gql(StatementType::Income), "INCOME");
-        assert_eq!(statement_to_gql(StatementType::Balance), "BALANCE");
-        assert_eq!(statement_to_gql(StatementType::CashFlow), "CASH_FLOW");
+    fn split_symbols_trims_and_filters_empty_entries() {
+        assert_eq!(split_symbols("AAPL").unwrap(), vec!["AAPL".to_string()]);
+        assert_eq!(
+            split_symbols("AAPL, MSFT ,GOOG").unwrap(),
+            vec!["AAPL".to_string(), "MSFT".to_string(), "GOOG".to_string()]
+        );
+        assert_eq!(
+            split_symbols("AAPL,,MSFT,").unwrap(),
+            vec!["AAPL".to_string(), "MSFT".to_string()]
+        );
     }
 
     #[test]
-    fn frequency_to_gql_maps_every_variant() {
-        assert_eq!(frequency_to_gql(Frequency::Annual), "ANNUAL");
-        assert_eq!(frequency_to_gql(Frequency::Quarterly), "QUARTERLY");
+    fn split_symbols_returns_empty_vec_for_blank_input() {
+        assert_eq!(split_symbols("").unwrap(), Vec::<String>::new());
+        assert_eq!(split_symbols("   ").unwrap(), Vec::<String>::new());
+        assert_eq!(split_symbols(",").unwrap(), Vec::<String>::new());
     }
 
     #[test]
-    fn interval_to_gql_maps_every_variant() {
-        assert_eq!(interval_to_gql(Interval::OneMinute), "ONE_MINUTE");
-        assert_eq!(interval_to_gql(Interval::TwoMinutes), "TWO_MINUTES");
-        assert_eq!(interval_to_gql(Interval::FiveMinutes), "FIVE_MINUTES");
-        assert_eq!(interval_to_gql(Interval::FifteenMinutes), "FIFTEEN_MINUTES");
-        assert_eq!(interval_to_gql(Interval::ThirtyMinutes), "THIRTY_MINUTES");
-        assert_eq!(interval_to_gql(Interval::OneHour), "ONE_HOUR");
-        assert_eq!(interval_to_gql(Interval::NinetyMinutes), "NINETY_MINUTES");
-        assert_eq!(interval_to_gql(Interval::OneDay), "ONE_DAY");
-        assert_eq!(interval_to_gql(Interval::FiveDays), "FIVE_DAYS");
-        assert_eq!(interval_to_gql(Interval::OneWeek), "ONE_WEEK");
-        assert_eq!(interval_to_gql(Interval::OneMonth), "ONE_MONTH");
-        assert_eq!(interval_to_gql(Interval::ThreeMonths), "THREE_MONTHS");
+    fn unparseable_intervals_and_ranges_are_invalid_params() {
+        assert_eq!(parse_interval("1h").unwrap(), Interval::OneHour);
+        assert_eq!(parse_range("1y").unwrap(), TimeRange::OneYear);
+        for err in [
+            parse_interval("2y").unwrap_err(),
+            parse_range("forever").unwrap_err(),
+        ] {
+            assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        }
     }
 
     #[test]
-    fn range_to_gql_maps_every_variant() {
-        assert_eq!(range_to_gql(TimeRange::OneDay), "ONE_DAY");
-        assert_eq!(range_to_gql(TimeRange::FiveDays), "FIVE_DAYS");
-        assert_eq!(range_to_gql(TimeRange::OneMonth), "ONE_MONTH");
-        assert_eq!(range_to_gql(TimeRange::ThreeMonths), "THREE_MONTHS");
-        assert_eq!(range_to_gql(TimeRange::SixMonths), "SIX_MONTHS");
-        assert_eq!(range_to_gql(TimeRange::OneYear), "ONE_YEAR");
-        assert_eq!(range_to_gql(TimeRange::TwoYears), "TWO_YEARS");
-        assert_eq!(range_to_gql(TimeRange::FiveYears), "FIVE_YEARS");
-        assert_eq!(range_to_gql(TimeRange::TenYears), "TEN_YEARS");
-        assert_eq!(range_to_gql(TimeRange::YearToDate), "YEAR_TO_DATE");
-        assert_eq!(range_to_gql(TimeRange::Max), "MAX");
+    fn split_symbols_rejects_more_than_the_batch_limit() {
+        let at_limit = vec!["A"; limits::MAX_BATCH].join(",");
+        assert_eq!(split_symbols(&at_limit).unwrap().len(), limits::MAX_BATCH);
+        let over = format!("{at_limit},B");
+        let err = split_symbols(&over).unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains(&limits::MAX_BATCH.to_string()));
     }
 }

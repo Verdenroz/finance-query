@@ -4,6 +4,7 @@
 //!
 //! This crate provides a complete backtesting framework with:
 //! - Expression-based strategy builder for custom entry/exit conditions
+//! - JSON strategy specs ([`StrategySpec`]) that mirror the builder
 //! - Pre-built strategies (SMA, RSI, MACD, Bollinger, SuperTrend, Donchian)
 //! - Full technical indicator coverage (40+ indicators)
 //! - Position tracking with long/short support
@@ -26,7 +27,7 @@
 //! ).await?;
 //!
 //! println!("Return: {:.2}%", result.metrics.total_return * 100.0);
-//! println!("Sharpe: {:.2}", result.metrics.sharpe_ratio);
+//! println!("Sharpe: {:.2?}", result.metrics.sharpe_ratio);
 //! println!("Max Drawdown: {:.2}%", result.metrics.max_drawdown * 100.0);
 //! # Ok(())
 //! # }
@@ -44,7 +45,7 @@
 //! let strategy = StrategyBuilder::new("RSI Mean Reversion")
 //!     .entry(
 //!         rsi(14).crosses_below(30.0)
-//!             .and(price().above_ref(sma(200)))
+//!             .and(price().above(sma(200)))
 //!     )
 //!     .exit(
 //!         rsi(14).crosses_above(70.0)
@@ -77,27 +78,29 @@
 //! | [`RsiReversal`] | period, oversold, overbought | Mean reversion on RSI |
 //! | [`MacdSignal`] | fast, slow, signal periods | MACD line crossover |
 //! | [`BollingerMeanReversion`] | period, std_dev | Buy at lower band |
-//! | [`SuperTrendFollow`] | period, multiplier | Trend following |
+//! | [`SupertrendFollow`] | period, multiplier | Trend following |
 //! | [`DonchianBreakout`] | period | Channel breakout |
 //!
 //! # Available Indicators
 //!
 //! The strategy builder supports all indicators via [`refs`]:
 //!
-//! - **Moving Averages**: `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley`
-//! - **Oscillators**: `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `awesome_oscillator`
-//! - **Trend**: `macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
-//! - **Volatility**: `atr`, `bollinger`, `keltner`, `donchian`, `choppiness_index`
-//! - **Volume**: `obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
+//! - Moving Averages: `sma`, `ema`, `wma`, `dema`, `tema`, `hma`, `vwma`, `alma`, `mcginley_dynamic`
+//! - Oscillators: `rsi`, `stochastic`, `stochastic_rsi`, `cci`, `williams_r`, `cmo`, `awesome_oscillator`
+//! - Trend: `macd`, `adx`, `aroon`, `supertrend`, `ichimoku`, `parabolic_sar`
+//! - Volatility: `atr`, `bollinger_bands`, `keltner_channels`, `donchian_channels`, `choppiness_index`
+//! - Volume: `obv`, `vwap`, `mfi`, `cmf`, `chaikin_oscillator`, `accumulation_distribution`, `balance_of_power`
+//! - Price: `price`, `close`, `open`, `high`, `low`, `volume`, `relative_volume`, `typical_price`, `median_price`, `price_change_rate`, `gap_rate`, `candle_range`, `candle_body`, `is_bullish`, `is_bearish`
+//! - Custom: `custom`, `indicator` (see [`CustomIndicator`]), `constant`, and the `add`, `sub`, `mul`, `div`, `abs`, `lag`, `highest`, `lowest` combinators
 //!
 //! # Available Conditions
 //!
 //! Build conditions via [`condition`]:
 //!
-//! - **Comparisons**: `above()`, `below()`, `crosses_above()`, `crosses_below()`, `between()`, `equals()`
-//! - **Composites**: `and()`, `or()`, `not()`
-//! - **Position Management**: `stop_loss()`, `take_profit()`, `trailing_stop()`, `trailing_take_profit()`
-//! - **Position State**: `has_position()`, `no_position()`, `is_long()`, `is_short()`, `in_profit()`, `in_loss()`
+//! - Comparisons: `above()`, `below()`, `crosses_above()`, `crosses_below()`, `between()`, `equals()`
+//! - Composites: `and()`, `or()`, `not()`
+//! - Position Management: `stop_loss()`, `take_profit()`, `trailing_stop()`, `trailing_take_profit()`
+//! - Position State: `has_position()`, `no_position()`, `is_long()`, `is_short()`, `in_profit()`, `in_loss()`
 
 macro_rules! log_target {
     () => {
@@ -112,10 +115,13 @@ macro_rules! log_target {
 pub mod comparison;
 pub mod condition;
 mod config;
+#[cfg(test)]
+mod custom_indicator_tests;
 #[cfg(feature = "dataframe")]
 mod dataframe;
 mod engine;
 mod error;
+mod indicator;
 pub mod monte_carlo;
 pub mod optimizer;
 pub mod portfolio;
@@ -124,21 +130,23 @@ pub mod refs;
 pub mod resample;
 mod result;
 mod signal;
+mod spec;
 pub mod strategy;
 pub mod walk_forward;
 
 // Re-export main types
-pub use config::{BacktestConfig, BacktestConfigBuilder, PositionSizing, SizingContext};
+pub use config::{BacktestConfig, BacktestConfigBuilder, CommissionFn, PositionSizing};
 pub use engine::BacktestEngine;
 pub use error::{BacktestError, Result};
+pub use finance_query_types::indicators::{CustomIndicator, IndicatorInput, IndicatorOutput};
+pub use indicator::CustomSeries;
 pub use position::{Position, PositionSide, Trade};
 pub use result::{BacktestResult, BenchmarkMetrics, EquityPoint, PerformanceMetrics, SignalRecord};
-pub use signal::{
-    OrderType, PendingOrder, Signal, SignalDirection, SignalMetadata, SignalStrength,
-};
+pub use signal::{OrderType, Signal, SignalDirection, SignalMetadata, SignalStrength};
+pub use spec::{SpecLimits, StrategySpec};
 
 // Re-export strategy types
-pub use strategy::{PositionExtremes, Strategy, StrategyContext};
+pub use strategy::{IndicatorSeries, PositionExtremes, Strategy, StrategyContext};
 
 // Re-export strategy builder
 pub use strategy::StrategyBuilder;
@@ -146,7 +154,7 @@ pub use strategy::StrategyBuilder;
 // Re-export pre-built strategies
 pub use strategy::{
     BollingerMeanReversion, DonchianBreakout, MacdSignal, RsiReversal, SmaCrossover,
-    SuperTrendFollow,
+    SupertrendFollow,
 };
 
 // Re-export ensemble types

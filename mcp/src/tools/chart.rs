@@ -11,7 +11,7 @@ use crate::tools::gql::{
     gql_string_list_literal, parse_fields, unwrap_field, unwrap_ticker_field,
     wrap_nested_connection,
 };
-use crate::tools::helpers::{interval_to_gql, range_to_gql};
+use crate::tools::helpers::{interval_to_gql, range_to_gql, split_symbols};
 
 /// `limit`/`cursor` are `None` for batch callers (which don't expose
 /// pagination params for the nested candles list).
@@ -21,7 +21,7 @@ fn build_chart_selection(
     cursor: Option<&str>,
 ) -> String {
     // Resolve the field list once, then read `meta`/`candles` membership
-    // directly off it — cheaper and clearer than rebuilding a selection
+    // directly off it, which is cheaper and clearer than rebuilding a selection
     // string just to `.contains()`-scan it.
     let chosen: Vec<&str> = match fields {
         Some(fs) if !fs.is_empty() => fs
@@ -87,18 +87,9 @@ fn build_chart_selection(
     sel
 }
 
-/// Split a comma-separated symbols param into a trimmed, non-empty list.
-fn split_symbols(symbols: &str) -> Vec<String> {
-    symbols
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .collect()
-}
-
 /// Accepts one or more comma-separated symbols: a single symbol returns the
 /// flat chart shape (and honors `start`/`end`), multiple symbols return the
-/// batch `{charts, errors}` shape (`start`/`end` are ignored for batch — the
+/// batch `{charts, errors}` shape (`start`/`end` are ignored for batch: the
 /// underlying batch query only supports `interval`/`range`).
 #[allow(clippy::too_many_arguments)]
 pub async fn get_chart(
@@ -112,7 +103,7 @@ pub async fn get_chart(
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let syms = split_symbols(&symbols);
+    let syms = split_symbols(&symbols)?;
     if syms.len() == 1 {
         get_one_chart(
             schema,
@@ -141,7 +132,7 @@ fn build_chart_query(
     range: Option<TimeRange>,
     start: Option<i64>,
     end: Option<i64>,
-) -> String {
+) -> Result<String, McpError> {
     if let Some(start) = start {
         let end = end.unwrap_or_else(|| {
             std::time::SystemTime::now()
@@ -149,15 +140,15 @@ fn build_chart_query(
                 .unwrap_or_default()
                 .as_secs() as i64
         });
-        format!(
+        Ok(format!(
             "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(start: {start}, end: {end}) {selection} }} }}"
-        )
+        ))
     } else {
-        let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-        let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth));
-        format!(
+        let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+        let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
+        Ok(format!(
             "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(interval: {gql_interval}, range: {gql_range}) {selection} }} }}"
-        )
+        ))
     }
 }
 
@@ -189,7 +180,7 @@ async fn get_one_chart(
     );
 
     // Build query based on whether start date is set.
-    let query = build_chart_query(&selection, interval, range, start, end);
+    let query = build_chart_query(&selection, interval, range, start, end)?;
     let mut variables = async_graphql::Variables::default();
     variables.insert(async_graphql::Name::new("symbol"), symbol.into());
 
@@ -224,8 +215,8 @@ async fn get_many_charts(
     range: Option<TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
 
     let syms_literal = gql_string_list_literal(&syms);
 
@@ -308,10 +299,10 @@ pub async fn get_spark(
     range: Option<TimeRange>,
     fields: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay));
-    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth));
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
+    let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
 
-    let syms: Vec<String> = symbols.split(',').map(|s| s.trim().to_string()).collect();
+    let syms = split_symbols(&symbols)?;
     let syms_literal = gql_string_list_literal(&syms);
 
     let field_list = parse_fields(fields);
@@ -383,28 +374,8 @@ mod tests {
     }
 
     #[test]
-    fn split_symbols_trims_and_filters_empty_entries() {
-        assert_eq!(split_symbols("AAPL"), vec!["AAPL".to_string()]);
-        assert_eq!(
-            split_symbols("AAPL, MSFT ,GOOG"),
-            vec!["AAPL".to_string(), "MSFT".to_string(), "GOOG".to_string()]
-        );
-        assert_eq!(
-            split_symbols("AAPL,,MSFT,"),
-            vec!["AAPL".to_string(), "MSFT".to_string()]
-        );
-    }
-
-    #[test]
-    fn split_symbols_returns_empty_vec_for_blank_input() {
-        assert_eq!(split_symbols(""), Vec::<String>::new());
-        assert_eq!(split_symbols("   "), Vec::<String>::new());
-        assert_eq!(split_symbols(","), Vec::<String>::new());
-    }
-
-    #[test]
     fn build_chart_query_with_start_only_defaults_end_to_now() {
-        let query = build_chart_query("{ symbol }", None, None, Some(100), None);
+        let query = build_chart_query("{ symbol }", None, None, Some(100), None).unwrap();
 
         assert!(query.contains("start: 100"));
         assert!(query.contains("end:"));
@@ -413,7 +384,7 @@ mod tests {
 
     #[test]
     fn build_chart_query_with_start_and_end_uses_both_explicitly() {
-        let query = build_chart_query("{ symbol }", None, None, Some(100), Some(200));
+        let query = build_chart_query("{ symbol }", None, None, Some(100), Some(200)).unwrap();
 
         assert!(query.contains("start: 100"));
         assert!(query.contains("end: 200"));
@@ -427,7 +398,8 @@ mod tests {
             Some(TimeRange::FiveDays),
             None,
             None,
-        );
+        )
+        .unwrap();
 
         assert!(query.contains("interval: ONE_HOUR"));
         assert!(query.contains("range: FIVE_DAYS"));
@@ -436,7 +408,7 @@ mod tests {
 
     #[test]
     fn build_chart_query_without_start_defaults_interval_and_range() {
-        let query = build_chart_query("{ symbol }", None, None, None, None);
+        let query = build_chart_query("{ symbol }", None, None, None, None).unwrap();
 
         assert!(query.contains("interval: ONE_DAY"));
         assert!(query.contains("range: ONE_MONTH"));

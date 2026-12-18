@@ -13,7 +13,6 @@ mod grouped;
 pub use events::ChartEvents;
 pub mod indicators;
 mod meta;
-pub mod response;
 pub mod result;
 /// Spark / sparkline submodule.
 pub mod spark;

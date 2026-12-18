@@ -4,6 +4,7 @@
 pub mod cache;
 pub mod graphql;
 pub mod lang;
+pub mod limits;
 pub mod metrics;
 pub mod params;
 pub mod rate_limit;
@@ -42,7 +43,7 @@ struct ProviderFlags {
     fmp: bool,
     alphavantage: bool,
     fred: bool,
-    polygon: bool,
+    massive: bool,
 }
 
 /// The capability → provider fallback list for every routed capability.
@@ -178,10 +179,10 @@ fn route_table(
     filings.push(Provider::Yahoo);
     routes.push((Capability::FILINGS, filings));
 
-    if flags.polygon {
-        // Appended last so a Polygon key widens reach without reordering the
+    if flags.massive {
+        // Appended last so a Massive key widens reach without reordering the
         // providers already serving these capabilities.
-        const POLYGON_CAPS: [Capability; 13] = [
+        const MASSIVE_CAPS: [Capability; 13] = [
             Capability::QUOTE,
             Capability::CHART,
             Capability::OPTIONS,
@@ -197,8 +198,8 @@ fn route_table(
             Capability::FILINGS,
         ];
         for (cap, route) in &mut routes {
-            if POLYGON_CAPS.contains(cap) {
-                route.push(Provider::Polygon);
+            if MASSIVE_CAPS.contains(cap) {
+                route.push(Provider::Massive);
             }
         }
     }
@@ -257,12 +258,13 @@ pub async fn build_providers() -> Result<Arc<finance_query::Providers>, FinanceE
         fmp: keyed_flag("FMP", "FMP_API_KEY"),
         alphavantage: keyed_flag("Alpha Vantage", "ALPHAVANTAGE_API_KEY"),
         fred: keyed_flag("FRED", "FRED_API_KEY"),
-        polygon: keyed_flag("Polygon", "POLYGON_API_KEY"),
+        massive: keyed_flag("Massive", "MASSIVE_API_KEY")
+            || keyed_flag("Massive", "POLYGON_API_KEY"),
     };
     log_routing("Alpha Vantage", "ALPHAVANTAGE_API_KEY", flags.alphavantage);
     log_routing("FMP", "FMP_API_KEY", flags.fmp);
     log_routing("FRED", "FRED_API_KEY", flags.fred);
-    log_routing("Polygon", "POLYGON_API_KEY", flags.polygon);
+    log_routing("Massive", "MASSIVE_API_KEY", flags.massive);
 
     let routes = route_table(flags);
     let mut attempt = 1;
@@ -309,9 +311,7 @@ mod provider_routing_tests {
 
     #[test]
     fn retriable_errors_retry_until_the_last_attempt() {
-        let err = FinanceError::Timeout {
-            timeout: Duration::from_secs(5),
-        };
+        let err = FinanceError::timeout(Duration::from_secs(5));
         assert!(should_retry(&err, 1));
         assert!(should_retry(&err, PROVIDER_BUILD_ATTEMPTS - 1));
         assert!(!should_retry(&err, PROVIDER_BUILD_ATTEMPTS));
@@ -319,10 +319,7 @@ mod provider_routing_tests {
 
     #[test]
     fn a_config_error_never_retries() {
-        let err = FinanceError::ProviderNotConfigured {
-            provider: Provider::Fmp,
-            env_var: "FMP_API_KEY".into(),
-        };
+        let err = FinanceError::provider_not_configured(Provider::Fmp, "FMP_API_KEY");
         assert!(!should_retry(&err, 1));
     }
 
@@ -332,7 +329,7 @@ mod provider_routing_tests {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         assert_eq!(
             route(&routes, Capability::QUOTE),
@@ -396,7 +393,7 @@ mod provider_routing_tests {
             fmp: true,
             alphavantage: false,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         assert!(
             route(&routes, Capability::QUOTE)
@@ -431,7 +428,7 @@ mod provider_routing_tests {
             fmp: true,
             alphavantage: true,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         let fundamentals = route(&routes, Capability::FUNDAMENTALS).unwrap();
         let position = |p| fundamentals.iter().position(|q| *q == p);
@@ -445,7 +442,7 @@ mod provider_routing_tests {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         let serves = |cap, provider| route(&routes, cap).unwrap().contains(&provider);
         assert!(serves(Capability::FUNDAMENTALS, Provider::Finra));
@@ -456,18 +453,18 @@ mod provider_routing_tests {
     }
 
     #[test]
-    fn a_polygon_key_appends_without_reordering() {
+    fn a_massive_key_appends_without_reordering() {
         let keyless = route_table(ProviderFlags {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: false,
+            massive: false,
         });
         let keyed = route_table(ProviderFlags {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: true,
+            massive: true,
         });
         for (cap, before) in &keyless {
             let after = route(&keyed, *cap).unwrap();
@@ -475,34 +472,34 @@ mod provider_routing_tests {
                 true => assert_eq!(after, before.as_slice()),
                 false => {
                     assert_eq!(&after[..before.len()], before.as_slice());
-                    assert_eq!(after.last(), Some(&Provider::Polygon));
+                    assert_eq!(after.last(), Some(&Provider::Massive));
                 }
             }
         }
         assert!(
             route(&keyed, Capability::QUOTE)
                 .unwrap()
-                .contains(&Provider::Polygon)
+                .contains(&Provider::Massive)
         );
     }
 
     #[test]
-    fn polygon_stays_out_of_capabilities_it_does_not_serve() {
+    fn massive_stays_out_of_capabilities_it_does_not_serve() {
         let routes = route_table(ProviderFlags {
             fmp: false,
             alphavantage: false,
             fred: false,
-            polygon: true,
+            massive: true,
         });
         assert!(
             !route(&routes, Capability::MARKET)
                 .unwrap()
-                .contains(&Provider::Polygon)
+                .contains(&Provider::Massive)
         );
         assert!(
             !route(&routes, Capability::COMMODITIES)
                 .unwrap()
-                .contains(&Provider::Polygon)
+                .contains(&Provider::Massive)
         );
     }
 }
@@ -542,19 +539,24 @@ impl SharedTick {
     }
 }
 
+/// One fan-out item: a tick, or the error that ended the upstream stream.
+pub type HubEvent = Result<Arc<SharedTick>, Arc<FinanceError>>;
+
 /// A per-client receiver over the hub's shared tick fan-out.
+///
+/// When the upstream fails it yields that error once and ends.
 pub struct TickStream {
-    inner: BroadcastStream<Arc<SharedTick>>,
+    inner: BroadcastStream<HubEvent>,
 }
 
 impl Stream for TickStream {
-    type Item = Arc<SharedTick>;
+    type Item = HubEvent;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
         loop {
             match Pin::new(&mut this.inner).poll_next(cx) {
-                Poll::Ready(Some(Ok(tick))) => return Poll::Ready(Some(tick)),
+                Poll::Ready(Some(Ok(event))) => return Poll::Ready(Some(event)),
                 // A lag means this client missed ticks, not that the feed ended.
                 Poll::Ready(Some(Err(_))) => continue,
                 Poll::Ready(None) => return Poll::Ready(None),
@@ -562,6 +564,12 @@ impl Stream for TickStream {
             }
         }
     }
+}
+
+/// The form a symbol is ref-counted under on the price stream: trimmed, and
+/// `None` when blank.
+pub fn stream_symbol(raw: &str) -> Option<&str> {
+    Some(raw.trim()).filter(|s| !s.is_empty())
 }
 
 /// Process-wide hub that maintains a single upstream Yahoo Finance stream.
@@ -580,7 +588,7 @@ pub struct StreamHub {
 struct StreamHubInner {
     upstream: Option<PriceStream>,
     /// Re-broadcast of `upstream` carrying shareable ticks.
-    fanout: Option<broadcast::Sender<Arc<SharedTick>>>,
+    fanout: Option<broadcast::Sender<HubEvent>>,
     pump: Option<tokio::task::JoinHandle<()>>,
     symbol_ref_counts: HashMap<String, usize>,
     /// Failed upstream connects so far and the latest error, so subscribers
@@ -589,10 +597,44 @@ struct StreamHubInner {
     last_connect_error: Option<(StreamErrorKind, String)>,
 }
 
+/// Whether `error` reports skipped updates on a stream that is still running.
+pub fn is_lag(error: &FinanceError) -> bool {
+    matches!(
+        error,
+        FinanceError::Stream {
+            kind: StreamErrorKind::Lagged,
+            ..
+        }
+    )
+}
+
 /// Read the upstream stream once and hand every client the same tick.
-async fn pump_ticks(mut upstream: PriceStream, fanout: broadcast::Sender<Arc<SharedTick>>) {
+///
+/// An upstream error goes to every client, and the hub drops the dead
+/// upstream so the next subscribe connects a new one. A lag is logged and
+/// the pump carries on.
+async fn pump_ticks<S>(
+    mut upstream: S,
+    fanout: broadcast::Sender<HubEvent>,
+    hub: Arc<tokio::sync::Mutex<StreamHubInner>>,
+) where
+    S: Stream<Item = Result<PriceUpdate, FinanceError>> + Unpin,
+{
     while let Some(update) = upstream.next().await {
-        let _ = fanout.send(Arc::new(SharedTick::new(update)));
+        match update {
+            Ok(update) => {
+                let _ = fanout.send(Ok(Arc::new(SharedTick::new(update))));
+            }
+            Err(e) if is_lag(&e) => tracing::warn!("Price hub fell behind upstream: {e}"),
+            Err(e) => {
+                let mut inner = hub.lock().await;
+                let _ = fanout.send(Err(Arc::new(e)));
+                inner.fanout = None;
+                inner.pump = None;
+                inner.upstream = None;
+                return;
+            }
+        }
     }
 }
 
@@ -632,9 +674,8 @@ impl StreamHub {
     {
         let unique: Vec<String> = symbols
             .iter()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| s.to_string())
+            .filter_map(|s| stream_symbol(s))
+            .map(str::to_string)
             .collect::<HashSet<_>>()
             .into_iter()
             .collect();
@@ -648,25 +689,32 @@ impl StreamHub {
         if self.join_upstream(&unique).await {
             return Ok(());
         }
-        {
+        let carried: Vec<String> = {
             let inner = self.inner.lock().await;
             if inner.connect_failures != failures_seen
                 && let Some((kind, context)) = inner.last_connect_error.clone()
             {
-                return Err(FinanceError::Stream { kind, context });
+                return Err(FinanceError::stream(kind, context));
             }
-        }
+            // Symbols still counted from an upstream that failed.
+            inner
+                .symbol_ref_counts
+                .keys()
+                .filter(|s| !unique.contains(s))
+                .cloned()
+                .collect()
+        };
 
         // Counts change only at commit, so a failed or cancelled connect
         // leaves nothing to undo; dropping the stream stops its task.
-        let connected = connect(unique.clone()).await;
+        let connected = connect(unique.iter().cloned().chain(carried).collect()).await;
 
         let mut inner = self.inner.lock().await;
         let stream = match connected {
             Ok(stream) => stream,
             Err(e) => {
                 inner.connect_failures += 1;
-                if let FinanceError::Stream { kind, context } = &e {
+                if let FinanceError::Stream { kind, context, .. } = &e {
                     inner.last_connect_error = Some((*kind, context.clone()));
                 }
                 return Err(e);
@@ -681,6 +729,7 @@ impl StreamHub {
         inner.pump = Some(tokio::spawn(pump_ticks(
             stream.resubscribe(),
             fanout.clone(),
+            Arc::clone(&self.inner),
         )));
         inner.fanout = Some(fanout);
         inner.upstream = Some(stream);
@@ -716,9 +765,8 @@ impl StreamHub {
     pub async fn unsubscribe_symbols(&self, symbols: &[String]) {
         let unique: HashSet<String> = symbols
             .iter()
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| s.to_string())
+            .filter_map(|s| stream_symbol(s))
+            .map(str::to_string)
             .collect();
 
         if unique.is_empty() {
@@ -767,7 +815,7 @@ impl StreamHub {
 
 /// Process-wide hub that maintains a single upstream `NewsStream`, polling
 /// RSS/Atom sources on an interval (RSS/Atom has no push transport of its
-/// own — see `finance_query::streaming::NewsStream`).
+/// own: see `finance_query::streaming::NewsStream`).
 ///
 /// Multiple downstream WebSocket/GraphQL clients can subscribe/unsubscribe to
 /// sources. Sources are ref-counted by URL (mirroring `StreamHub`'s symbol
@@ -795,12 +843,17 @@ impl FeedHub {
         inner.upstream.as_ref().map(|s| s.resubscribe())
     }
 
-    pub async fn subscribe_sources(&self, sources: &[FeedSource]) {
+    pub async fn subscribe_sources(&self, sources: &[FeedSource]) -> Result<(), FinanceError> {
         if sources.is_empty() {
-            return;
+            return Ok(());
         }
 
         let mut inner = self.inner.lock().await;
+
+        let creates_upstream = inner.upstream.is_none();
+        if creates_upstream {
+            inner.upstream = Some(NewsStream::subscribe(sources.iter().cloned()).await?);
+        }
 
         // Track which sources are newly needed upstream.
         let mut newly_needed: Vec<FeedSource> = Vec::new();
@@ -813,19 +866,13 @@ impl FeedHub {
         }
         metrics::FEED_SUBSCRIPTIONS_ACTIVE.set(inner.source_ref_counts.len() as f64);
 
-        // Create upstream stream if this is the first active subscription.
-        if inner.upstream.is_none() {
-            let stream = NewsStream::subscribe(sources.iter().cloned()).await;
-            inner.upstream = Some(stream);
-            return;
-        }
-
-        // Add newly needed sources to upstream.
-        if !newly_needed.is_empty()
+        if !creates_upstream
+            && !newly_needed.is_empty()
             && let Some(upstream) = inner.upstream.as_ref()
         {
             upstream.add_sources(newly_needed).await;
         }
+        Ok(())
     }
 
     pub async fn unsubscribe_sources(&self, sources: &[FeedSource]) {
@@ -883,10 +930,7 @@ mod stream_hub_tests {
             let _ = hub
                 .subscribe_symbols_via(&symbols(&["AAPL"]), |_| async move {
                     release.notified().await;
-                    Err(FinanceError::Stream {
-                        kind: StreamErrorKind::Connect,
-                        context: "refused".into(),
-                    })
+                    Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
                 })
                 .await;
         });
@@ -899,10 +943,7 @@ mod stream_hub_tests {
 
         let result = hub
             .subscribe_symbols_via(&symbols(&["AAPL", "NVDA"]), |_| async {
-                Err(FinanceError::Stream {
-                    kind: StreamErrorKind::Connect,
-                    context: "refused".into(),
-                })
+                Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
             })
             .await;
 
@@ -945,10 +986,7 @@ mod stream_hub_tests {
         assert!(hub.inner.lock().await.symbol_ref_counts.is_empty());
         let next = hub
             .subscribe_symbols_via(&symbols(&["AAPL"]), |_| async {
-                Err(FinanceError::Stream {
-                    kind: StreamErrorKind::Connect,
-                    context: "refused".into(),
-                })
+                Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
             })
             .await;
         assert!(next.is_err());
@@ -965,10 +1003,7 @@ mod stream_hub_tests {
                 hub.subscribe_symbols_via(&symbols(&[symbol]), |_| async move {
                     connects.fetch_add(1, Ordering::SeqCst);
                     tokio::time::sleep(Duration::from_millis(100)).await;
-                    Err(FinanceError::Stream {
-                        kind: StreamErrorKind::Connect,
-                        context: "refused".into(),
-                    })
+                    Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
                 })
                 .await
             }
@@ -1005,5 +1040,65 @@ mod stream_hub_tests {
         let inner = hub.inner.lock().await;
         assert!(inner.upstream.is_some());
         assert_eq!(inner.symbol_ref_counts.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn an_upstream_lag_is_skipped_and_the_hub_keeps_its_upstream() {
+        let hub = StreamHub::new();
+        let (fanout, _) = broadcast::channel(16);
+        hub.inner.lock().await.fanout = Some(fanout.clone());
+        let mut client = hub.resubscribe().await.unwrap();
+        let upstream = futures_util::stream::iter(vec![
+            Ok(PriceUpdate::default()),
+            Err(FinanceError::stream(
+                StreamErrorKind::Lagged,
+                "skipped 3 updates",
+            )),
+            Ok(PriceUpdate::default()),
+        ]);
+
+        pump_ticks(upstream, fanout, Arc::clone(&hub.inner)).await;
+
+        assert!(matches!(client.next().await, Some(Ok(_))));
+        assert!(matches!(client.next().await, Some(Ok(_))));
+        assert!(hub.inner.lock().await.fanout.is_some());
+    }
+
+    #[tokio::test]
+    async fn a_failed_upstream_reaches_every_client_and_is_replaced() {
+        let hub = StreamHub::new();
+        let (fanout, _) = broadcast::channel(16);
+        {
+            let mut inner = hub.inner.lock().await;
+            inner.fanout = Some(fanout.clone());
+            inner.symbol_ref_counts.insert("AAPL".into(), 1);
+        }
+        let mut client = hub.resubscribe().await.unwrap();
+        let upstream = futures_util::stream::iter(vec![
+            Ok(PriceUpdate::default()),
+            Err(FinanceError::stream(StreamErrorKind::Connect, "gave up")),
+        ]);
+
+        pump_ticks(upstream, fanout, Arc::clone(&hub.inner)).await;
+
+        assert!(matches!(client.next().await, Some(Ok(_))));
+        assert!(matches!(
+            client.next().await,
+            Some(Err(e)) if matches!(e.as_ref(), FinanceError::Stream { kind: StreamErrorKind::Connect, .. })
+        ));
+        assert!(client.next().await.is_none());
+        assert!(hub.resubscribe().await.is_none());
+
+        let requested = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = Arc::clone(&requested);
+        let _ = hub
+            .subscribe_symbols_via(&symbols(&["NVDA"]), |wanted| async move {
+                *seen.lock().unwrap() = wanted;
+                Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
+            })
+            .await;
+        let mut requested = requested.lock().unwrap().clone();
+        requested.sort();
+        assert_eq!(requested, ["AAPL", "NVDA"]);
     }
 }

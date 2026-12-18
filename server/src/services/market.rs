@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
-use finance_query::{IndicesRegion, Providers, Region, Screener, Tickers, finance};
+use finance_query::{
+    IndicesRegion, Providers, Region, Screener, ScreenerOptions, Tickers, finance,
+};
 use tracing::info;
 
 use super::{ServiceError, ServiceResult, lang_key};
@@ -19,7 +21,7 @@ pub async fn get_trending(cache: &Cache, region: Option<Region>) -> ServiceResul
             cache::is_market_open(),
             || async move {
                 let trending = finance::trending(region).await?;
-                // Yahoo's trending endpoint only returns bare symbols — enrich
+                // Yahoo's trending endpoint only returns bare symbols: enrich
                 // each with a batch quote lookup so name/price/change aren't null.
                 let symbols: Vec<&str> = trending.iter().map(|t| t.symbol.as_str()).collect();
                 let quotes = if symbols.is_empty() {
@@ -113,10 +115,16 @@ pub async fn get_market_summary(
 pub async fn get_screener(
     cache: &Cache,
     screener: Screener,
-    screener_str: &str,
-    count: u32,
+    options: ScreenerOptions,
 ) -> ServiceResult {
-    let cache_key = Cache::key("screener", &[screener_str, &count.to_string()]);
+    let cache_key = Cache::key(
+        "screener",
+        &[
+            screener.as_str(),
+            &options.get_count().to_string(),
+            &options.get_offset().to_string(),
+        ],
+    );
 
     cache
         .get_or_fetch(
@@ -124,7 +132,7 @@ pub async fn get_screener(
             cache::ttl::MOVERS,
             cache::is_market_open(),
             || async move {
-                let data = finance::screener(screener, count).await?;
+                let data = finance::screener(screener, &options).await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },
         )
@@ -154,9 +162,12 @@ pub async fn get_sector(
         .await
 }
 
-pub async fn get_industry(cache: &Cache, industry: &str, lang: Option<&str>) -> ServiceResult {
-    let cache_key = Cache::key("industry", &[industry, lang_key(lang)]);
-    let industry = industry.to_string();
+pub async fn get_industry(
+    cache: &Cache,
+    industry: finance_query::Industry,
+    lang: Option<&str>,
+) -> ServiceResult {
+    let cache_key = Cache::key("industry", &[industry.as_slug(), lang_key(lang)]);
     let lang = lang.map(str::to_string);
 
     cache
@@ -165,7 +176,7 @@ pub async fn get_industry(cache: &Cache, industry: &str, lang: Option<&str>) -> 
             cache::ttl::SECTORS,
             cache::is_market_open(),
             || async move {
-                let mut data = finance::industry(&industry).await?;
+                let mut data = finance::industry(industry).await?;
                 super::translate(&mut data, lang.as_deref()).await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
             },

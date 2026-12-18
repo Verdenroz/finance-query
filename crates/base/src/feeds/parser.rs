@@ -3,10 +3,10 @@
 //! We only need to identify a fixed handful of well-known tag names such as
 //! `title`,`link`, `pubDate`/`published`/`updated`,
 //! `description`/`summary`/`content`/`content:encoded`) and the `href`
-//! attribute on `<link>` — a small enough surface that owning the tokenizer
+//! attribute on `<link>`: a small enough surface that owning the tokenizer
 //! outright removes an entire class of transitive dependency risk (see
 //! RUSTSEC-2026-0195, which lived in a third-party XML crate's namespace
-//! resolution — logic this parser never had and now cannot reintroduce).
+//! resolution, logic this parser never had and now cannot reintroduce).
 //! There is also no DTD/entity-expansion support (only the 5 predefined XML
 //! entities + numeric character refs, each capped at 10 bytes), so billion-laughs-style
 //! entity bombs aren't a parseable construct here at all.
@@ -14,7 +14,7 @@
 //! Input is assumed to already be valid UTF-8 (it comes from
 //! `reqwest::Response::text()`, which performs charset decoding), so byte
 //! offsets from ASCII delimiter scans (`<`, `>`, `&`, `;`, quotes) are always
-//! safe UTF-8 boundaries — none of those bytes can appear inside a
+//! safe UTF-8 boundaries. None of those bytes can appear inside a
 //! multi-byte UTF-8 continuation sequence.
 
 use chrono::DateTime;
@@ -25,7 +25,7 @@ use crate::error::{FinanceError, Result};
 #[derive(Default)]
 struct PartialEntry {
     title: Option<String>,
-    url: Option<String>,
+    link: Option<String>,
     published_raw: Option<String>,
     updated_raw: Option<String>,
     summary_raw: Option<String>,
@@ -38,11 +38,11 @@ impl PartialEntry {
         if title.is_empty() {
             return None;
         }
-        let url = self.url?.trim().to_string();
-        if url.is_empty() {
+        let link = self.link?.trim().to_string();
+        if link.is_empty() {
             return None;
         }
-        let published = self
+        let published_at = self
             .published_raw
             .or(self.updated_raw)
             .and_then(|raw| parse_date(&raw));
@@ -54,8 +54,8 @@ impl PartialEntry {
 
         Some(FeedEntry {
             title,
-            url,
-            published,
+            link,
+            published_at,
             summary,
             source: source.to_string(),
         })
@@ -87,7 +87,7 @@ fn field_for(tag: &[u8]) -> Option<Field> {
 fn append(entry: &mut PartialEntry, field: Field, text: String) {
     let slot = match field {
         Field::Title => &mut entry.title,
-        Field::Link => &mut entry.url,
+        Field::Link => &mut entry.link,
         Field::Published => &mut entry.published_raw,
         Field::Updated => &mut entry.updated_raw,
         Field::Summary => &mut entry.summary_raw,
@@ -102,7 +102,7 @@ fn append(entry: &mut PartialEntry, field: Field, text: String) {
 /// RSS 2.0 `pubDate` is RFC 2822; Atom `published`/`updated` is RFC 3339.
 /// Invalid or unrecognized dates are dropped rather than propagated, matching
 /// prior (feed-rs-based) behavior where an unparsable date left the field `None`.
-fn parse_date(raw: &str) -> Option<String> {
+fn parse_date(raw: &str) -> Option<i64> {
     let raw = raw.trim();
     if raw.is_empty() {
         return None;
@@ -120,10 +120,11 @@ fn parse_date(raw: &str) -> Option<String> {
     DateTime::parse_from_rfc2822(without_weekday)
         .or_else(|_| DateTime::parse_from_rfc3339(raw))
         .ok()
-        .map(|dt| dt.to_rfc3339())
+        .map(|dt| dt.timestamp())
 }
 
-pub(crate) fn find(haystack: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
+/// Index of the first `needle` at or after `from`.
+pub fn find(haystack: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
     if from > haystack.len() {
         return None;
     }
@@ -133,7 +134,8 @@ pub(crate) fn find(haystack: &[u8], from: usize, needle: &[u8]) -> Option<usize>
         .map(|p| p + from)
 }
 
-pub(crate) fn find_byte(haystack: &[u8], from: usize, byte: u8) -> Option<usize> {
+/// Index of the first `byte` at or after `from`.
+pub fn find_byte(haystack: &[u8], from: usize, byte: u8) -> Option<usize> {
     if from > haystack.len() {
         return None;
     }
@@ -143,7 +145,8 @@ pub(crate) fn find_byte(haystack: &[u8], from: usize, byte: u8) -> Option<usize>
         .map(|p| p + from)
 }
 
-pub(crate) fn trim_ascii(bytes: &[u8]) -> &[u8] {
+/// `bytes` without leading and trailing ASCII whitespace.
+pub fn trim_ascii(bytes: &[u8]) -> &[u8] {
     let start = bytes
         .iter()
         .position(|b| !b.is_ascii_whitespace())
@@ -158,8 +161,8 @@ pub(crate) fn trim_ascii(bytes: &[u8]) -> &[u8] {
 
 /// Decode the 5 predefined XML entities and numeric character references
 /// (`&#NN;` / `&#xHH;`). Unrecognized or malformed entities are left as a
-/// literal `&` rather than erroring — real-world feeds are inconsistent here.
-pub(crate) fn unescape(raw: &[u8]) -> String {
+/// literal `&` rather than erroring. Real-world feeds are inconsistent here.
+pub fn unescape(raw: &[u8]) -> String {
     let mut out = String::with_capacity(raw.len());
     let mut i = 0;
     loop {
@@ -250,12 +253,8 @@ pub(super) fn parse(bytes: &[u8], source: &str) -> Result<Vec<FeedEntry>> {
     let mut capturing: Option<(Field, &[u8])> = None;
     let mut stack: Vec<&[u8]> = Vec::new();
 
-    let err = |context: String| -> FinanceError {
-        FinanceError::FeedParse {
-            url: source.to_string(),
-            context,
-        }
-    };
+    let err =
+        |context: String| -> FinanceError { FinanceError::feed_parse(source.to_string(), context) };
 
     while i < len {
         if bytes[i] != b'<' {
@@ -347,8 +346,8 @@ pub(super) fn parse(bytes: &[u8], source: &str) -> Result<Vec<FeedEntry>> {
             } else if name == b"link" && current.is_some() {
                 if let Some(href) = find_attr(tag_bytes, b"href") {
                     let cur = current.as_mut().expect("checked is_some above");
-                    if cur.url.is_none() {
-                        cur.url = Some(href);
+                    if cur.link.is_none() {
+                        cur.link = Some(href);
                     }
                 } else if !self_closing {
                     capturing = Some((Field::Link, name));
@@ -402,13 +401,10 @@ mod tests {
         let entries = parse(xml, "Test").unwrap();
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].title, "Fed holds rates steady");
-        assert_eq!(entries[0].url, "https://example.com/news/fed-holds-rates");
+        assert_eq!(entries[0].link, "https://example.com/news/fed-holds-rates");
         assert_eq!(entries[0].source, "Test");
         assert_eq!(entries[0].summary.as_deref(), Some("Some & summary <text>"));
-        assert_eq!(
-            entries[0].published.as_deref(),
-            Some("2026-06-13T13:30:00+00:00")
-        );
+        assert_eq!(entries[0].published_at, Some(1781357400));
         assert_eq!(entries[1].summary.as_deref(), Some("<p>HTML body</p>"));
     }
 
@@ -435,19 +431,13 @@ mod tests {
 
         let entries = parse(xml, "AtomSource").unwrap();
         assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].url, "https://example.com/entry1");
-        assert_eq!(
-            entries[0].published.as_deref(),
-            Some("2026-06-13T13:30:00+00:00")
-        );
+        assert_eq!(entries[0].link, "https://example.com/entry1");
+        assert_eq!(entries[0].published_at, Some(1781357400));
         assert_eq!(entries[0].summary.as_deref(), Some("An atom summary"));
 
-        assert_eq!(entries[1].url, "https://example.com/entry2");
+        assert_eq!(entries[1].link, "https://example.com/entry2");
         // No <published>, falls back to <updated>.
-        assert_eq!(
-            entries[1].published.as_deref(),
-            Some("2026-06-13T15:00:00+00:00")
-        );
+        assert_eq!(entries[1].published_at, Some(1781362800));
         // No <summary>, falls back to <content>.
         assert_eq!(entries[1].summary.as_deref(), Some("Body content"));
     }
@@ -508,7 +498,7 @@ mod tests {
 
         let entries = parse(xml, "Test").unwrap();
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].published, None);
+        assert_eq!(entries[0].published_at, None);
     }
 
     #[test]
@@ -525,10 +515,7 @@ mod tests {
         </channel></rss>"#;
 
         let entries = parse(xml, "Test").unwrap();
-        assert_eq!(
-            entries[0].published.as_deref(),
-            Some("2026-06-13T13:30:00+00:00")
-        );
+        assert_eq!(entries[0].published_at, Some(1781357400));
     }
 
     #[test]

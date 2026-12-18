@@ -1,3 +1,4 @@
+use crate::kit::common::dates::parse_instant;
 use crate::models::quote::FormattedValue;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -118,6 +119,10 @@ struct RawResearchReport {
 // ============================================================================
 
 /// Industry data from Yahoo Finance
+///
+/// Numeric values are plain, unlike
+/// [`SectorData`](crate::models::market::sectors::SectorData), which keeps
+/// Yahoo's raw and formatted pair.
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
@@ -164,7 +169,7 @@ pub struct IndustryData {
     /// Research reports
     #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
-    pub research_reports: Vec<ResearchReport>,
+    pub research_reports: Vec<IndustryResearchReport>,
 }
 
 /// Industry overview statistics
@@ -183,7 +188,7 @@ pub struct IndustryOverview {
     /// Total market cap
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<f64>,
-    /// Industry weight within the sector (0-1)
+    /// Industry weight within the sector, as a fraction (`0.32` is 32%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<f64>,
     /// Total employee count
@@ -260,13 +265,13 @@ pub struct IndustryCompany {
     /// Market capitalization
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_cap: Option<f64>,
-    /// Weight within the industry (0-1)
+    /// Weight within the industry, as a fraction (`0.35` is 35%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_weight: Option<f64>,
     /// Daily change in percent (`1.23` is 1.23%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_change_percent: Option<f64>,
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<f64>,
     /// Analyst rating
@@ -292,7 +297,7 @@ pub struct PerformingCompany {
     /// Last traded price
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_price: Option<f64>,
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<f64>,
     /// Analyst target price
@@ -315,10 +320,10 @@ pub struct GrowthCompany {
     /// Last traded price
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_price: Option<f64>,
-    /// Year-to-date return
+    /// Year-to-date return, as a fraction (`0.21` is 21%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ytd_return: Option<f64>,
-    /// Growth estimate (as decimal, e.g., 3.0 = 300%)
+    /// Growth estimate, as a fraction (`3.0` is 300%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub growth_estimate: Option<f64>,
 }
@@ -329,7 +334,7 @@ pub struct GrowthCompany {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ResearchReport {
+pub struct IndustryResearchReport {
     /// Report ID
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
@@ -339,10 +344,10 @@ pub struct ResearchReport {
     /// Report provider (e.g., "Argus Research")
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
-    /// Report date (ISO 8601)
+    /// Report publication instant, Unix epoch seconds
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
-    pub report_date: Option<String>,
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub report_date: Option<i64>,
     /// Report type (e.g., "Quantitative Report")
     #[serde(skip_serializing_if = "Option::is_none")]
     pub report_type: Option<String>,
@@ -461,11 +466,11 @@ impl IndustryData {
             research_reports: data
                 .research_reports
                 .into_iter()
-                .map(|r| ResearchReport {
+                .map(|r| IndustryResearchReport {
                     id: r.id,
                     title: r.title,
                     provider: r.provider,
-                    report_date: r.report_date,
+                    report_date: r.report_date.as_deref().and_then(parse_instant),
                     report_type: r.report_type,
                     investment_rating: r.investment_rating,
                     target_price: r.target_price,
@@ -502,5 +507,16 @@ mod tests {
         assert!((benchmark + 0.4047).abs() < 1e-9);
         let company = data.top_companies[0].day_change_percent.unwrap();
         assert!((company - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn report_dates_become_epoch_seconds() {
+        let data = IndustryData::from_response(json!({"data": {
+            "name": "Software",
+            "key": "software",
+            "researchReports": [{"id": "r1", "reportDate": "2026-06-12T11:26:28Z"}]
+        }}))
+        .unwrap();
+        assert_eq!(data.research_reports[0].report_date, Some(1_781_263_588));
     }
 }

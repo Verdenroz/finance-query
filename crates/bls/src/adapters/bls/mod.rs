@@ -1,13 +1,13 @@
-//! US Bureau of Labor Statistics — CPI, unemployment, payrolls, wages, PPI
+//! US Bureau of Labor Statistics. CPI, unemployment, payrolls, wages, PPI
 //! from the primary source.
 //!
-//! Requires the **`bls`** feature flag.
+//! Requires the `bls` feature flag.
 //!
-//! The first provider in the library with a **keyless/keyed dual mode**: with
+//! The first provider in the library with a keyless/keyed dual mode: with
 //! no `BLS_API_KEY` set the keyless v1 route is used (25 queries/day per IP,
 //! ~3 years of history); setting a free key upgrades every call to v2 (500
 //! queries/day, 20 years, plus series titles from the catalog). Nothing else
-//! changes — the same series ids and the same response type either way.
+//! changes: the same series ids and the same response type either way.
 //!
 //! # Series identifiers
 //!
@@ -20,12 +20,12 @@ pub(crate) mod models;
 
 use std::time::Duration;
 
-use crate::adapters::singleton::keyless_limiter;
-use crate::error::Result;
 use client::{BlsClient, Tier};
+use finance_query_base::error::Result;
+use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing. BLS caps by the day, not the second, so this only
-/// keeps a burst from looking abusive — the daily quota is the real limit.
+/// keeps a burst from looking abusive. The daily quota is the real limit.
 const BLS_RATE_PER_SEC: f64 = 2.0;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -41,7 +41,7 @@ fn client() -> Result<BlsClient> {
         DEFAULT_TIMEOUT,
         shared_limiter(),
         client::BLS_BASE,
-        Tier::from_env(),
+        Tier::from_scope_or_env(),
     )
 }
 
@@ -50,10 +50,15 @@ pub(crate) use economic::fetch_economic_series_response;
 #[cfg(test)]
 mod tests {
     use super::economic::{parse_value, resolve_period, to_canonical};
+
+    fn day(value: &str) -> chrono::NaiveDate {
+        value.parse().unwrap()
+    }
     use super::*;
-    use crate::error::FinanceError;
-    use crate::providers::Provider;
-    use crate::rate_limiter::RateLimiter;
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::models::economic::SeriesFrequency;
+    use finance_query_base::providers::Provider;
+    use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
     fn test_client(base_url: &str, tier: Tier) -> BlsClient {
@@ -90,9 +95,25 @@ mod tests {
         .to_string()
     }
 
+    #[tokio::test]
+    async fn a_key_set_on_the_builder_selects_v2() {
+        let keys = finance_query_base::support::keys::KeyMap::from([(
+            "bls",
+            finance_query_base::support::keys::ScopedKey::new(
+                "builder-key".into(),
+                Duration::from_secs(5),
+            ),
+        )]);
+        let tier = finance_query_base::support::keys::scope(Arc::new(keys), async {
+            Tier::from_scope_or_env()
+        })
+        .await;
+        assert_eq!(tier, Tier::V2("builder-key".into()));
+    }
+
     #[test]
     fn tier_is_keyless_without_a_key() {
-        // `Tier::from_env` reads the process environment, which tests share;
+        // The tier falls back to the process environment, which tests share;
         // the mapping itself is what matters and is asserted directly.
         assert_eq!(Tier::V1.version(), "v1");
         assert_eq!(Tier::V2("k".into()).version(), "v2");
@@ -100,19 +121,46 @@ mod tests {
 
     #[test]
     fn monthly_quarterly_and_annual_periods_resolve_to_period_starts() {
-        assert_eq!(resolve_period("2026", "M01").unwrap().date, "2026-01-01");
-        assert_eq!(resolve_period("2026", "M12").unwrap().date, "2026-12-01");
-        assert_eq!(resolve_period("2026", "M06").unwrap().frequency, "Monthly");
-        assert_eq!(resolve_period("2026", "Q01").unwrap().date, "2026-01-01");
-        assert_eq!(resolve_period("2026", "Q04").unwrap().date, "2026-10-01");
+        assert_eq!(
+            resolve_period("2026", "M01").unwrap().date,
+            day("2026-01-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "M12").unwrap().date,
+            day("2026-12-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "M06").unwrap().frequency,
+            SeriesFrequency::Monthly
+        );
+        assert_eq!(
+            resolve_period("2026", "Q01").unwrap().date,
+            day("2026-01-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "Q04").unwrap().date,
+            day("2026-10-01")
+        );
         assert_eq!(
             resolve_period("2026", "Q02").unwrap().frequency,
-            "Quarterly"
+            SeriesFrequency::Quarterly
         );
-        assert_eq!(resolve_period("2026", "S01").unwrap().date, "2026-01-01");
-        assert_eq!(resolve_period("2026", "S02").unwrap().date, "2026-07-01");
-        assert_eq!(resolve_period("2026", "A01").unwrap().date, "2026-01-01");
-        assert_eq!(resolve_period("2026", "A01").unwrap().frequency, "Annual");
+        assert_eq!(
+            resolve_period("2026", "S01").unwrap().date,
+            day("2026-01-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "S02").unwrap().date,
+            day("2026-07-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "A01").unwrap().date,
+            day("2026-01-01")
+        );
+        assert_eq!(
+            resolve_period("2026", "A01").unwrap().frequency,
+            SeriesFrequency::Annual
+        );
     }
 
     #[test]
@@ -152,12 +200,12 @@ mod tests {
         let series = to_canonical("CUUR0000SA0", raw);
 
         assert_eq!(series.series_id, "CUUR0000SA0");
-        assert_eq!(series.frequency.as_deref(), Some("Monthly"));
+        assert_eq!(series.frequency, Some(SeriesFrequency::Monthly));
         // The M13 annual average is dropped; three monthly rows remain.
         assert_eq!(series.observations.len(), 3);
-        assert_eq!(series.observations[0].date, "2026-01-01");
+        assert_eq!(series.observations[0].date, day("2026-01-01"));
         assert_eq!(series.observations[0].value, None, "\"-\" parses to None");
-        assert_eq!(series.observations[2].date, "2026-03-01");
+        assert_eq!(series.observations[2].date, day("2026-03-01"));
         assert_eq!(series.observations[2].value, Some(330.213));
         // No catalog on the keyless route, so no title is invented.
         assert_eq!(series.title, None);
@@ -204,7 +252,7 @@ mod tests {
     #[tokio::test]
     async fn unknown_series_reports_the_bls_complaint() {
         // BLS answers an invalid id with REQUEST_SUCCEEDED, an empty data
-        // array, and the complaint in `message` — not with an error status.
+        // array, and the complaint in `message`, not with an error status.
         let mut server = mockito::Server::new_async().await;
         let _m = server
             .mock("GET", "/v1/timeseries/data/NOTASERIES")
@@ -256,7 +304,9 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            FinanceError::Provider { provider, context } => {
+            FinanceError::Provider {
+                provider, context, ..
+            } => {
                 assert_eq!(provider, Provider::Bls);
                 assert!(context.contains("daily threshold"), "got {context}");
             }

@@ -1,10 +1,11 @@
 //! Analyst estimates, recommendations, earnings surprises, and grade history.
 
-use crate::init;
+use finance_query_base::init;
+use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::models::fundamentals::{EarningsSurprise, GradingAction};
+use finance_query_base::error::Result;
+use finance_query_base::models::fundamentals::{EarningsSurprise, GradingAction};
 
 use crate::adapters::fmp::build_client;
 use crate::adapters::fmp::models::Period;
@@ -51,13 +52,13 @@ pub struct AnalystEstimateDTO {
     pub estimated_eps_low: Option<f64>,
     /// Number of analysts for revenue.
     #[serde(rename = "numAnalystsRevenue")]
-    pub number_analyst_estimated_revenue: Option<i32>,
+    pub number_analysts_estimated_revenue: Option<i32>,
     /// Number of analysts for EPS.
     #[serde(rename = "numAnalystsEps")]
     pub number_analysts_estimated_eps: Option<i32>,
 }
 
-impl From<AnalystEstimateDTO> for crate::finance::AnalystEstimate {
+impl From<AnalystEstimateDTO> for finance_query_base::models::fundamentals::AnalystEstimate {
     fn from(d: AnalystEstimateDTO) -> Self {
         let AnalystEstimateDTO {
             symbol,
@@ -71,12 +72,12 @@ impl From<AnalystEstimateDTO> for crate::finance::AnalystEstimate {
             estimated_eps_avg,
             estimated_eps_high,
             estimated_eps_low,
-            number_analyst_estimated_revenue,
+            number_analysts_estimated_revenue,
             number_analysts_estimated_eps,
         } = d;
         init!(Self {
             symbol,
-            date,
+            date: date.as_deref().and_then(parse_date),
             estimated_revenue_low,
             estimated_revenue_high,
             estimated_revenue_avg,
@@ -86,7 +87,7 @@ impl From<AnalystEstimateDTO> for crate::finance::AnalystEstimate {
             estimated_eps_avg,
             estimated_eps_high,
             estimated_eps_low,
-            number_analyst_estimated_revenue,
+            number_analysts_estimated_revenue,
             number_analysts_estimated_eps,
         })
     }
@@ -118,7 +119,9 @@ pub struct AnalystRecommendationDTO {
     pub analyst_ratings_strong_sell: Option<i32>,
 }
 
-impl From<AnalystRecommendationDTO> for crate::finance::AnalystRecommendation {
+impl From<AnalystRecommendationDTO>
+    for finance_query_base::models::fundamentals::AnalystRecommendation
+{
     fn from(d: AnalystRecommendationDTO) -> Self {
         let AnalystRecommendationDTO {
             symbol,
@@ -131,7 +134,7 @@ impl From<AnalystRecommendationDTO> for crate::finance::AnalystRecommendation {
         } = d;
         init!(Self {
             symbol,
-            date,
+            date: date.as_deref().and_then(parse_date),
             analyst_ratings_buy,
             analyst_ratings_hold,
             analyst_ratings_sell,
@@ -247,7 +250,7 @@ fn to_earnings_surprise(dto: EarningsSurpriseDTO) -> EarningsSurprise {
     };
     init!(EarningsSurprise {
         symbol: dto.symbol,
-        date: dto.date,
+        date: dto.date.as_deref().and_then(parse_date),
         actual_eps: dto.actual_earning_result,
         estimated_eps: dto.estimated_earning,
         surprise,
@@ -267,7 +270,7 @@ pub async fn fetch_earnings_surprises_response(symbol: &str) -> Result<Vec<Earni
 fn to_grading_action(dto: StockGradeDTO) -> GradingAction {
     init!(GradingAction {
         symbol: dto.symbol,
-        date: dto.date,
+        date: dto.date.as_deref().and_then(parse_date),
         grading_company: dto.grading_company,
         previous_grade: dto.previous_grade,
         new_grade: dto.new_grade,

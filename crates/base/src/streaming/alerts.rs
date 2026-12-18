@@ -3,8 +3,8 @@
 //! Consumers that only care about specific crossings would otherwise receive
 //! every tick and filter client-side. [`AlertEvaluator`] moves that predicate
 //! next to the stream; [`AlertStream`] wraps it as a `Stream` adapter so it
-//! composes with any `Stream<Item = PriceUpdate>` (including a server-side
-//! shared hub stream) rather than being welded to one transport.
+//! composes with any `Stream<Item = Result<PriceUpdate>>` rather than being
+//! welded to one transport.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::pin::Pin;
@@ -14,8 +14,8 @@ use std::task::{Context, Poll};
 use futures::stream::Stream;
 use serde::{Deserialize, Serialize};
 
-use super::pricing::PriceUpdate;
-use crate::error::FinanceError;
+use super::update::PriceUpdate;
+use crate::error::{FinanceError, Result};
 
 /// A predicate over incoming price ticks.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -40,7 +40,7 @@ pub enum AlertCondition {
 
 /// Which predicate an [`AlertCondition`] applies, without its threshold.
 ///
-/// Deliberately **exhaustive** (no `#[non_exhaustive]`): transports that
+/// Deliberately exhaustive (no `#[non_exhaustive]`): transports that
 /// project a condition onto a flat `kind` + `value` pair must fail to compile
 /// when a predicate is added, rather than silently degrading it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -109,7 +109,7 @@ finance_query_types::impl_frame_enum!(AlertConditionKind {
 impl FromStr for AlertConditionKind {
     type Err = FinanceError;
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+    fn from_str(s: &str) -> Result<Self> {
         match s {
             "crossesAbove" => Ok(Self::CrossesAbove),
             "crossesBelow" => Ok(Self::CrossesBelow),
@@ -118,10 +118,10 @@ impl FromStr for AlertConditionKind {
             "percentChangeAbove" => Ok(Self::PercentChangeAbove),
             "percentChangeBelow" => Ok(Self::PercentChangeBelow),
             "volumeAbove" => Ok(Self::VolumeAbove),
-            other => Err(FinanceError::InvalidParameter {
-                param: "condition".to_string(),
-                reason: format!("unknown alert condition: {other}"),
-            }),
+            other => Err(FinanceError::invalid_parameter(
+                "condition",
+                format!("unknown alert condition: {other}"),
+            )),
         }
     }
 }
@@ -153,20 +153,21 @@ impl AlertCondition {
         }
     }
 
-    /// Whether the condition holds for this tick.
+    /// Whether the condition holds for this tick, `None` when a price
+    /// condition meets a tick without a price.
     ///
     /// `previous` is the last price seen for the symbol; crossing conditions
     /// need it and never fire on the first tick of a symbol.
-    fn holds(&self, update: &PriceUpdate, previous: Option<f64>) -> bool {
+    fn holds(&self, update: &PriceUpdate, previous: Option<f64>) -> Option<bool> {
         let price = update.price;
         match *self {
-            Self::CrossesAbove(t) => previous.is_some_and(|p| p <= t) && price > t,
-            Self::CrossesBelow(t) => previous.is_some_and(|p| p >= t) && price < t,
-            Self::PriceAbove(t) => price > t,
-            Self::PriceBelow(t) => price < t,
-            Self::PercentChangeAbove(t) => update.change_percent >= t,
-            Self::PercentChangeBelow(t) => update.change_percent <= t,
-            Self::VolumeAbove(t) => update.day_volume >= t,
+            Self::CrossesAbove(t) => price.map(|p| previous.is_some_and(|q| q <= t) && p > t),
+            Self::CrossesBelow(t) => price.map(|p| previous.is_some_and(|q| q >= t) && p < t),
+            Self::PriceAbove(t) => price.map(|p| p > t),
+            Self::PriceBelow(t) => price.map(|p| p < t),
+            Self::PercentChangeAbove(t) => Some(update.change_percent.is_some_and(|c| c >= t)),
+            Self::PercentChangeBelow(t) => Some(update.change_percent.is_some_and(|c| c <= t)),
+            Self::VolumeAbove(t) => Some(update.day_volume.is_some_and(|v| v >= t)),
         }
     }
 }
@@ -280,7 +281,7 @@ struct RuleState {
 /// hub, for instance) can apply alerts without re-wrapping the stream.
 pub struct AlertEvaluator {
     rules: Vec<RuleState>,
-    /// Symbols any rule watches — a shared feed carries far more than these,
+    /// Symbols any rule watches: a shared feed carries far more than these,
     /// and untracked ids must not accumulate history.
     watched: HashSet<String>,
     last_price: HashMap<String, f64>,
@@ -323,14 +324,17 @@ impl AlertEvaluator {
         if !self.watched.contains(&update.symbol) {
             return Vec::new();
         }
-        let previous = self.last_price.get(&update.symbol).copied();
+        let last = self.last_price.get_mut(&update.symbol);
+        let previous = last.as_deref().copied();
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
             if state.rule.symbol != update.symbol {
                 continue;
             }
-            let holds = state.rule.condition.holds(update, previous);
+            let Some(holds) = state.rule.condition.holds(update, previous) else {
+                continue;
+            };
             if holds && state.armed {
                 state.armed = false;
                 // A tick almost always fires one rule; skip the 4-slot first allocation.
@@ -345,13 +349,11 @@ impl AlertEvaluator {
             }
         }
 
-        // Heartbeats and other priceless ticks must not poison the crossing
-        // history with a zero.
-        if update.price != 0.0 {
-            match self.last_price.get_mut(&update.symbol) {
-                Some(last) => *last = update.price,
+        if let Some(price) = update.price {
+            match last {
+                Some(last) => *last = price,
                 None => {
-                    self.last_price.insert(update.symbol.clone(), update.price);
+                    self.last_price.insert(update.symbol.clone(), price);
                 }
             }
         }
@@ -359,7 +361,9 @@ impl AlertEvaluator {
     }
 }
 
-/// A `Stream<Item = AlertEvent>` over any price stream.
+/// A `Stream<Item = Result<AlertEvent>>` over any price stream.
+///
+/// An error from the price stream is passed through unchanged.
 pub struct AlertStream<S> {
     inner: S,
     evaluator: AlertEvaluator,
@@ -379,18 +383,21 @@ impl<S> AlertStream<S> {
 
 impl<S> Stream for AlertStream<S>
 where
-    S: Stream<Item = PriceUpdate> + Unpin,
+    S: Stream<Item = Result<PriceUpdate>> + Unpin,
 {
-    type Item = AlertEvent;
+    type Item = Result<AlertEvent>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
         loop {
             if let Some(event) = this.pending.pop_front() {
-                return Poll::Ready(Some(event));
+                return Poll::Ready(Some(Ok(event)));
             }
             match Pin::new(&mut this.inner).poll_next(cx) {
-                Poll::Ready(Some(update)) => this.pending.extend(this.evaluator.evaluate(&update)),
+                Poll::Ready(Some(Ok(update))) => {
+                    this.pending.extend(this.evaluator.evaluate(&update));
+                }
+                Poll::Ready(Some(Err(e))) => return Poll::Ready(Some(Err(e))),
                 Poll::Ready(None) => return Poll::Ready(None),
                 Poll::Pending => return Poll::Pending,
             }
@@ -403,7 +410,6 @@ where
 /// # Example
 ///
 /// ```no_run
-/// # use finance_query_base as finance_query;
 /// use finance_query::streaming::{AlertCondition, AlertExt, AlertRule, PriceStream};
 /// use futures::StreamExt;
 ///
@@ -413,19 +419,20 @@ where
 ///     .alerts([AlertRule::new("AAPL", AlertCondition::CrossesAbove(200.0))]);
 ///
 /// while let Some(alert) = alerts.next().await {
-///     println!("{} crossed at {}", alert.update.symbol, alert.update.price);
+///     let alert = alert?;
+///     println!("{} crossed at {:?}", alert.update.symbol, alert.update.price);
 /// }
 /// # Ok(())
 /// # }
 /// ```
-pub trait AlertExt: Stream<Item = PriceUpdate> + Sized + Unpin {
+pub trait AlertExt: Stream<Item = Result<PriceUpdate>> + Sized + Unpin {
     /// Yield only the ticks that trigger one of `rules`.
     fn alerts(self, rules: impl IntoIterator<Item = AlertRule>) -> AlertStream<Self> {
         AlertStream::new(self, rules)
     }
 }
 
-impl<S> AlertExt for S where S: Stream<Item = PriceUpdate> + Sized + Unpin {}
+impl<S> AlertExt for S where S: Stream<Item = Result<PriceUpdate>> + Sized + Unpin {}
 
 #[cfg(test)]
 mod tests {
@@ -435,7 +442,14 @@ mod tests {
     fn tick(symbol: &str, price: f64) -> PriceUpdate {
         PriceUpdate {
             symbol: symbol.to_string(),
-            price,
+            price: Some(price),
+            ..Default::default()
+        }
+    }
+
+    fn priceless(symbol: &str) -> PriceUpdate {
+        PriceUpdate {
+            symbol: symbol.to_string(),
             ..Default::default()
         }
     }
@@ -501,14 +515,41 @@ mod tests {
             AlertCondition::PercentChangeAbove(5.0),
         )]);
         let mut update = tick("AAPL", 11.0);
-        update.change_percent = 6.0;
+        update.change_percent = Some(6.0);
         assert_eq!(pct.evaluate(&update).len(), 1);
 
         let mut vol =
             AlertEvaluator::new([AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000.0))]);
         let mut update = tick("AAPL", 11.0);
-        update.day_volume = 1_500.0;
+        update.day_volume = Some(1_500.0);
         assert_eq!(vol.evaluate(&update).len(), 1);
+    }
+
+    #[test]
+    fn priceless_ticks_fire_no_rule_and_keep_the_crossing_history() {
+        let mut evaluator = AlertEvaluator::new([
+            AlertRule::new("AAPL", AlertCondition::PriceBelow(10.0)),
+            AlertRule::new("AAPL", AlertCondition::CrossesBelow(150.0)),
+        ]);
+        assert!(evaluator.evaluate(&tick("AAPL", 151.0)).is_empty());
+        assert!(evaluator.evaluate(&priceless("AAPL")).is_empty());
+
+        let fired = evaluator.evaluate(&tick("AAPL", 149.0));
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].previous_price, Some(151.0));
+    }
+
+    #[test]
+    fn priceless_ticks_still_feed_volume_and_percent_rules() {
+        let mut evaluator = AlertEvaluator::new([
+            AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000_000.0)),
+            AlertRule::new("AAPL", AlertCondition::PercentChangeAbove(1.0)),
+        ]);
+        let mut update = priceless("AAPL");
+        update.day_volume = Some(2_000_000.0);
+        let fired = evaluator.evaluate(&update);
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].condition, AlertCondition::VolumeAbove(1_000_000.0));
     }
 
     #[test]
@@ -545,7 +586,7 @@ mod tests {
             AlertEvaluator::new([AlertRule::new("AAPL", AlertCondition::CrossesAbove(150.0))]);
         evaluator.evaluate(&tick("AAPL", 149.0));
         // A heartbeat-style tick with no price must not reset the baseline.
-        evaluator.evaluate(&tick("AAPL", 0.0));
+        evaluator.evaluate(&priceless("AAPL"));
         assert_eq!(evaluator.evaluate(&tick("AAPL", 151.0)).len(), 1);
     }
 
@@ -596,19 +637,40 @@ mod tests {
     #[tokio::test]
     async fn stream_adapter_yields_only_triggering_ticks() {
         let updates = futures::stream::iter(vec![
-            tick("AAPL", 149.0),
-            tick("AAPL", 149.5),
-            tick("AAPL", 151.0),
-            tick("AAPL", 152.0),
+            Ok(tick("AAPL", 149.0)),
+            Ok(tick("AAPL", 149.5)),
+            Ok(tick("AAPL", 151.0)),
+            Ok(tick("AAPL", 152.0)),
         ]);
 
         let alerts: Vec<AlertEvent> = updates
             .alerts([AlertRule::new("AAPL", AlertCondition::CrossesAbove(150.0))])
+            .map(|alert| alert.unwrap())
             .collect()
             .await;
 
         assert_eq!(alerts.len(), 1);
-        assert_eq!(alerts[0].update.price, 151.0);
+        assert_eq!(alerts[0].update.price, Some(151.0));
         assert_eq!(alerts[0].update.symbol, "AAPL");
+    }
+
+    #[tokio::test]
+    async fn stream_adapter_passes_the_terminal_error_through() {
+        let updates = futures::stream::iter(vec![
+            Ok(tick("AAPL", 149.0)),
+            Err(FinanceError::stream(
+                crate::error::StreamErrorKind::Closed,
+                "gone",
+            )),
+        ]);
+
+        let items: Vec<Result<AlertEvent>> = updates
+            .alerts([AlertRule::new("AAPL", AlertCondition::PriceAbove(100.0))])
+            .collect()
+            .await;
+
+        assert_eq!(items.len(), 2);
+        assert!(items[0].is_ok());
+        assert!(matches!(items[1], Err(FinanceError::Stream { .. })));
     }
 }

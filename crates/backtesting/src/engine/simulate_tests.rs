@@ -84,7 +84,7 @@ fn test_short_dividend_is_liability() {
     use finance_query_types::Dividend;
 
     let candles = make_candles(&[100.0, 100.0, 100.0]);
-    let dividends = vec![Dividend::__new(candles[1].timestamp, 1.0, None)];
+    let dividends = vec![Dividend::__new(candles[2].timestamp, 1.0, None)];
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
@@ -109,7 +109,7 @@ fn test_open_position_final_equity_includes_accrued_dividends() {
     use finance_query_types::Dividend;
 
     let candles = make_candles(&[100.0, 100.0, 100.0]);
-    let dividends = vec![Dividend::__new(candles[1].timestamp, 1.0, None)];
+    let dividends = vec![Dividend::__new(candles[2].timestamp, 1.0, None)];
 
     let config = BacktestConfig::builder()
         .initial_capital(10_000.0)
@@ -166,22 +166,22 @@ impl Strategy for LimitEntryTrailing {
         "limit-entry-trailing"
     }
 
-    fn required_indicators(&self) -> Vec<(String, finance_query_types::indicators::Indicator)> {
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
         vec![]
     }
 
-    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
         use crate::condition::Condition;
         if ctx.position.is_none() {
             if ctx.index == 0 {
-                return Signal::buy_limit(ctx.timestamp(), ctx.close(), self.limit);
+                return Ok(Signal::buy_limit(ctx.timestamp(), ctx.close(), self.limit));
             }
-            return Signal::hold();
+            return Ok(Signal::hold());
         }
         if self.trail.evaluate(ctx) {
-            return ctx.signal_exit();
+            return Ok(ctx.signal_exit());
         }
-        Signal::hold()
+        Ok(Signal::hold())
     }
 
     fn tracks_position_extremes(&self) -> bool {
@@ -198,7 +198,7 @@ fn a_limit_entry_counts_its_own_fill_bar_in_the_peak() {
     let candles = vec![
         // bar 0: signal bar, queues the limit order
         Candle::__new(0, 100.0, 100.0, 100.0, 100.0, 1000.0, None, None),
-        // bar 1: dips to 95 (fills), then spikes to 130 — the peak
+        // bar 1: dips to 95 (fills), then spikes to 130, the peak
         Candle::__new(1, 99.0, 130.0, 94.0, 120.0, 1000.0, None, None),
         Candle::__new(2, 119.0, 121.0, 115.0, 116.0, 1000.0, None, None),
         Candle::__new(3, 115.0, 116.0, 110.0, 111.0, 1000.0, None, None),
@@ -254,12 +254,12 @@ fn sweeps_reject_unsorted_candles_at_their_own_entry_point() {
     use crate::optimizer::{BayesianSearch, GridSearch, ParamRange, ParamValue};
     use crate::refs::*;
     use crate::strategy::StrategyBuilder;
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
 
     let mut candles = make_candles(&(0..80).map(|i| 100.0 + i as f64).collect::<Vec<f64>>());
     candles.swap(1, 2);
     let config = BacktestConfig::default();
-    let factory = |_: &HashMap<String, ParamValue>| {
+    let factory = |_: &BTreeMap<String, ParamValue>| {
         StrategyBuilder::new("s")
             .entry(price().above(0.0))
             .exit(price().below(0.0))
@@ -609,16 +609,16 @@ fn a_buy_limit_follow_signal_queues_instead_of_market_filling() {
         fn name(&self) -> &str {
             "ExitThenBuyLimit"
         }
-        fn required_indicators(&self) -> Vec<(String, finance_query_types::indicators::Indicator)> {
+        fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
             vec![]
         }
-        fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-            match ctx.index {
+        fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+            Ok(match ctx.index {
                 0 => Signal::long(ctx.timestamp(), ctx.close()),
                 1 if ctx.has_position() => Signal::exit(ctx.timestamp(), ctx.close()),
                 1 => Signal::buy_limit(ctx.timestamp(), ctx.close(), 90.0),
                 _ => Signal::hold(),
-            }
+            })
         }
     }
 
@@ -648,4 +648,172 @@ fn a_buy_limit_follow_signal_queues_instead_of_market_filling() {
         "follow signal should honor its limit price, not market-fill at the next open, got {}",
         pos.entry_price
     );
+}
+
+#[test]
+fn full_allocation_entry_is_not_rejected_by_rounding() {
+    for tax_rate in [0.0, 0.001] {
+        let config = BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .transaction_tax_rate(tax_rate)
+            .build()
+            .unwrap();
+        let engine = BacktestEngine::new(config);
+        for k in 0..5_000 {
+            let price = 20.0 + k as f64 * 0.0137;
+            let candles = make_candles(&[100.0, price, price, price]);
+            let result = engine.run("TEST", &candles, EnterLongHold).unwrap();
+            assert!(
+                result.signals.iter().any(|s| s.executed),
+                "price {price} tax {tax_rate}"
+            );
+        }
+    }
+}
+
+struct FailingStrategy {
+    fail_setup: bool,
+}
+
+impl Strategy for FailingStrategy {
+    fn name(&self) -> &str {
+        "failing"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn setup(&mut self, _: crate::strategy::IndicatorSeries<'_>) -> crate::error::Result<()> {
+        if self.fail_setup {
+            return Err(BacktestError::strategy("setup failed"));
+        }
+        Ok(())
+    }
+
+    fn on_candle(&self, _: &StrategyContext) -> crate::error::Result<Signal> {
+        Err(BacktestError::strategy("on_candle failed"))
+    }
+}
+
+#[test]
+fn a_strategy_error_stops_the_run() {
+    let candles = make_candles(&[100.0, 101.0, 102.0]);
+    let engine = BacktestEngine::new(BacktestConfig::default());
+    for fail_setup in [true, false] {
+        let result = engine.run("TEST", &candles, FailingStrategy { fail_setup });
+        assert!(matches!(result, Err(BacktestError::Strategy(_))));
+    }
+}
+
+struct LongThenExit {
+    exit_signal_bar: usize,
+}
+
+impl Strategy for LongThenExit {
+    fn name(&self) -> &str {
+        "long-then-exit"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(match (ctx.index, ctx.has_position()) {
+            (0, false) => ctx.signal_long(),
+            (i, true) if i == self.exit_signal_bar => ctx.signal_exit(),
+            _ => Signal::hold(),
+        })
+    }
+}
+
+fn dividend_income(ex_bar: usize, exit_signal_bar: usize) -> f64 {
+    use finance_query_types::Dividend;
+
+    let candles = make_candles(&[100.0; 5]);
+    let dividends = vec![Dividend::__new(candles[ex_bar].timestamp, 1.0, None)];
+    let config = BacktestConfig::builder()
+        .initial_capital(10_000.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run_with_dividends(
+            "TEST",
+            &candles,
+            LongThenExit { exit_signal_bar },
+            &dividends,
+        )
+        .unwrap();
+    result.trades.iter().map(|t| t.dividend_income).sum()
+}
+
+#[test]
+fn a_position_opened_at_the_ex_date_open_gets_no_dividend() {
+    assert_eq!(dividend_income(1, 3), 0.0);
+}
+
+#[test]
+fn a_position_closed_at_the_ex_date_open_keeps_the_dividend() {
+    const QUANTITY: f64 = 10_000.0 / 100.0;
+    const PER_SHARE: f64 = 1.0;
+    assert_eq!(dividend_income(3, 2), QUANTITY * PER_SHARE);
+}
+
+struct EmitOnce(Signal);
+
+impl Strategy for EmitOnce {
+    fn name(&self) -> &str {
+        "emit-once"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 {
+            self.0.clone()
+        } else {
+            Signal::hold()
+        })
+    }
+}
+
+fn order_side_error(signal: Signal) -> Option<String> {
+    let config = BacktestConfig::builder().allow_short(true).build().unwrap();
+    match BacktestEngine::new(config).run("TEST", &make_candles(&[100.0; 4]), EmitOnce(signal)) {
+        Err(BacktestError::InvalidParameter { param, .. }) => Some(param),
+        Err(other) => panic!("unexpected error {other}"),
+        Ok(_) => None,
+    }
+}
+
+#[test]
+fn an_entry_whose_order_type_trades_the_other_side_stops_the_run() {
+    let mut long_selling = Signal::long(0, 100.0);
+    long_selling.order_type = OrderType::sell_stop(95.0);
+    assert_eq!(
+        order_side_error(long_selling).as_deref(),
+        Some("order_type")
+    );
+
+    let mut short_json = serde_json::to_value(Signal::short(0, 100.0)).unwrap();
+    short_json["orderType"] = serde_json::json!({"type": "buy_limit", "limitPrice": 95.0});
+    let short_buying: Signal = serde_json::from_value(short_json).unwrap();
+    assert_eq!(short_buying.order_type, OrderType::buy_limit(95.0));
+    assert_eq!(
+        order_side_error(short_buying).as_deref(),
+        Some("order_type")
+    );
+
+    assert_eq!(order_side_error(Signal::buy_limit(0, 100.0, 95.0)), None);
+    assert_eq!(order_side_error(Signal::sell_stop(0, 100.0, 95.0)), None);
+    let mut exit_with_limit = Signal::exit(0, 100.0);
+    exit_with_limit.order_type = OrderType::buy_limit(95.0);
+    assert_eq!(order_side_error(exit_with_limit), None);
 }

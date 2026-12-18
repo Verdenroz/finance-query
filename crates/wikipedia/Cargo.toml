@@ -1,18 +1,19 @@
 [package]
 name = "finance-query-wikipedia"
 version.workspace = true
-description = "Wikipedia provider for the finance-query library"
+description = "Wikipedia provider for finance-query. Internal crate: enable the matching finance-query feature instead"
 edition.workspace = true
+rust-version.workspace = true
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 
 [dependencies]
-finance-query-base = { workspace = true, features = ["wikipedia"] }
+finance-query-base.workspace = true
+finance-query-types = { workspace = true, features = ["wikipedia"] }
 reqwest = { workspace = true, features = ["json"] }
 async-trait = "0.1"
 
 [dev-dependencies]
-mockito.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }

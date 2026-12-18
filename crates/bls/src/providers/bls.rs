@@ -2,15 +2,15 @@
 //!
 //! Keyless by default; `BLS_API_KEY` upgrades every call to the v2 tier.
 
-use super::{EconomicProvider, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use finance_query_base::error::Result;
+use finance_query_base::providers::{EconomicProvider, ProviderAdapter, ProviderCore};
 
 #[doc(hidden)]
 pub struct BlsProvider;
 
 impl ProviderCore for BlsProvider {
-    fn id(&self) -> super::Provider {
-        super::Provider::Bls
+    fn id(&self) -> finance_query_base::providers::Provider {
+        finance_query_base::providers::Provider::Bls
     }
 }
 
@@ -19,7 +19,7 @@ impl EconomicProvider for BlsProvider {
     async fn fetch_economic_series(
         &self,
         series_id: &str,
-    ) -> Result<crate::models::economic::EconomicSeries> {
+    ) -> Result<finance_query_base::models::economic::EconomicSeries> {
         crate::adapters::bls::fetch_economic_series_response(series_id).await
     }
 }

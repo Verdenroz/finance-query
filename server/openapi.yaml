@@ -308,6 +308,12 @@ paths:
           schema:
             description: Comma-separated list of fields to include in response
             type: string
+        - name: from
+          in: query
+          required: false
+          schema:
+            description: "First report date to include (YYYY-MM-DD); requires `to`. Omitted with\n`to` = the latest 104 weekly reports"
+            type: string
         - name: limit
           in: query
           required: false
@@ -316,6 +322,12 @@ paths:
             type: integer
             format: int32
             minimum: 0
+        - name: to
+          in: query
+          required: false
+          schema:
+            description: "Last report date to include (YYYY-MM-DD); requires `from`"
+            type: string
         - name: symbol
           in: path
           required: true
@@ -648,15 +660,15 @@ paths:
   /v2/crypto/coins:
     get:
       operationId: getCryptoCoins
-      summary: Top coins by market cap
+      summary: "Top coins by market cap; `count` takes 1 to 250"
       parameters:
         - name: count
           in: query
           required: false
           schema:
-            description: "Number of coins to return (default: 50)"
+            description: "Number of coins to return, 1 to 250 (default: 50)"
             type: integer
-            format: int64
+            format: int32
             minimum: 0
         - name: cursor
           in: query
@@ -1408,7 +1420,7 @@ paths:
           required: false
           schema:
             description: "Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for\nproviders with no \"latest\" shortcut (Alpha Vantage); Yahoo defaults\nto latest when omitted."
-            $ref: "#/components/schemas/Quarter"
+            $ref: "#/components/schemas/FiscalQuarter"
         - name: year
           in: query
           required: false
@@ -1427,7 +1439,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GqlEarningsTranscript"
+                $ref: "#/components/schemas/EarningsTranscriptResponse"
         "400":
           description: Bad request
           content:
@@ -3884,9 +3896,8 @@ paths:
           in: query
           required: false
           schema:
-            description: "Expiration date (Unix timestamp, optional)"
-            type: integer
-            format: int64
+            description: Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+            type: string
         - name: fields
           in: query
           required: false
@@ -3957,9 +3968,8 @@ paths:
           in: query
           required: false
           schema:
-            description: Optional expiration date (Unix timestamp)
-            type: integer
-            format: int64
+            description: Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+            type: string
         - name: fields
           in: query
           required: false
@@ -4740,7 +4750,53 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GqlScreenerResults"
+                $ref: "#/components/schemas/GqlCustomScreenerResults"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Symbol or resource not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "429":
+          description: Rate limited (global token bucket)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitError"
+          headers:
+            Retry-After:
+              schema:
+                type: string
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /v2/screeners/fields:
+    get:
+      operationId: getScreenerFields
+      summary: List the fields a custom screener accepts
+      parameters:
+        - name: quoteType
+          in: query
+          required: false
+          schema:
+            description: "Quote type: equity or mutualfund (default: equity)"
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GqlScreenerFields"
         "400":
           description: Bad request
           content:
@@ -4794,6 +4850,14 @@ paths:
           schema:
             description: "Value format: raw, pretty, or both (default: raw)"
             $ref: "#/components/schemas/ValueFormat"
+        - name: offset
+          in: query
+          required: false
+          schema:
+            description: "Index of the first result (default: 0)"
+            type: integer
+            format: int32
+            minimum: 0
         - name: screener
           in: path
           required: true
@@ -4901,7 +4965,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Maximum number of quote results (default: 6)"
+            description: "Maximum number of quote results (default: 10, set by `SEARCH_HITS`)"
             type: integer
             format: int32
             minimum: 0
@@ -5488,7 +5552,7 @@ paths:
           required: false
           schema:
             description: "Fiscal quarter (Q1, Q2, Q3, Q4). If not provided, returns latest."
-            $ref: "#/components/schemas/Quarter"
+            $ref: "#/components/schemas/FiscalQuarter"
         - name: year
           in: query
           required: false
@@ -5507,7 +5571,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/GqlTranscript"
+                $ref: "#/components/schemas/EarningsTranscriptResponse"
         "400":
           description: Bad request
           content:
@@ -5568,7 +5632,7 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/GqlTranscriptWithMeta"
+                  $ref: "#/components/schemas/EarningsTranscriptResponse"
         "400":
           description: Bad request
           content:
@@ -5646,7 +5710,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Security class filter (`Bill`, `Note`, `Bond`, ...)"
+            description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`)"
             type: string
         - name: to
           in: query
@@ -5817,7 +5881,7 @@ components:
           description: Comma-separated list of fields to include in response
           type: string
     AnalysisResponse:
-      description: "Body of `GET /v2/analysis/{symbol}/{type}` — the shape depends on the\n`{type}` path param (recommendations, upgrades-downgrades,\nearnings-estimate, earnings-history), so the schema is deliberately open."
+      description: "Body of `GET /v2/analysis/{symbol}/{type}`: the shape depends on the\n`{type}` path param (recommendations, upgrades-downgrades,\nearnings-estimate, earnings-history), so the schema is deliberately open."
     AnalysisType:
       description: "Analysis type for `GET /v2/analysis/{symbol}/{type}`."
       type: string
@@ -5845,6 +5909,9 @@ components:
       description: "Request body for `POST /v2/backtest/{symbol}`."
       type: object
       properties:
+        config:
+          description: Execution settings; each falls back to the library default
+          $ref: "#/components/schemas/GqlBacktestConfig"
         equityCursor:
           description: Equity-curve cursor
           type: string
@@ -5858,15 +5925,14 @@ components:
         interval:
           description: "Candle interval (default: 1d)"
           $ref: "#/components/schemas/Interval"
-        params:
-          description: Strategy and execution knobs; each falls back to the library default
-          $ref: "#/components/schemas/GqlBacktestParams"
         range:
           description: "History window (default: 1y)"
           $ref: "#/components/schemas/TimeRange"
+        spec:
+          description: "JSON strategy spec (entry/exit conditions over indicators); see the\nbacktesting guide. Give exactly one of `strategy` or `spec`"
         strategy:
-          description: "Prebuilt strategy: sma_crossover, rsi_reversal, macd_signal,\nbollinger_mean_reversion, supertrend_follow, donchian_breakout"
-          type: string
+          description: "Prebuilt strategy and its params. Give exactly one of `strategy` or `spec`"
+          $ref: "#/components/schemas/BacktestStrategy"
         tradesCursor:
           description: Trade-log cursor
           type: string
@@ -5874,8 +5940,20 @@ components:
           description: Trade-log page size
           type: integer
           format: int32
+      additionalProperties: false
+    BacktestStrategy:
+      description: A prebuilt strategy named in a backtest request.
+      type: object
+      properties:
+        id:
+          description: "sma_crossover, rsi_reversal, macd_signal, bollinger_mean_reversion,\nsupertrend_follow or donchian_breakout"
+          type: string
+        params:
+          description: "Strategy knobs; each falls back to the strategy's default"
+          $ref: "#/components/schemas/GqlStrategyParams"
       required:
-        - strategy
+        - id
+      additionalProperties: false
     BatchCapitalGainsQuery:
       description: "Query parameters for `GET /v2/capital-gains`."
       type: object
@@ -5999,9 +6077,8 @@ components:
           description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`"
           type: string
         date:
-          description: "Expiration date (Unix timestamp, optional)"
-          type: integer
-          format: int64
+          description: Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+          type: string
         fields:
           description: Comma-separated list of fields to include in response
           type: string
@@ -6122,11 +6199,17 @@ components:
         fields:
           description: Comma-separated list of fields to include in response
           type: string
+        from:
+          description: "First report date to include (YYYY-MM-DD); requires `to`. Omitted with\n`to` = the latest 104 weekly reports"
+          type: string
         limit:
           description: "Max weekly observations per page; omitted (with cursor also omitted) =\nevery observation as a bare array"
           type: integer
           format: int32
           minimum: 0
+        to:
+          description: "Last report date to include (YYYY-MM-DD); requires `from`"
+          type: string
     CryptoCoinQuery:
       description: "Query parameters for `GET /v2/crypto/coins/{id}`."
       type: object
@@ -6142,9 +6225,9 @@ components:
       type: object
       properties:
         count:
-          description: "Number of coins to return (default: 50)"
+          description: "Number of coins to return, 1 to 250 (default: 50)"
           type: integer
-          format: int64
+          format: int32
           minimum: 0
         cursor:
           description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`"
@@ -6218,14 +6301,16 @@ components:
       description: "Request body for `POST /v2/screeners/custom`."
       type: object
       properties:
-        fields:
-          description: "Comma-separated list of fields to include in response. Accepts result\nfields (`quotes`, `total`) or per-quote fields (`symbol`, `marketCap`)"
-          type: string
-        filters:
-          description: Filter conditions
+        columns:
+          description: "Extra fields to return per row in `values`"
           type: array
           items:
-            $ref: "#/components/schemas/FilterCondition"
+            type: string
+        fields:
+          description: "Comma-separated list of result fields to include (`rows`, `total`, `offset`, `size`, `skipped`)"
+          type: string
+        filter:
+          description: "Filter tree (default: match all)"
         format:
           description: "Value format: raw, pretty, or both (default: raw)"
           $ref: "#/components/schemas/ValueFormat"
@@ -6235,19 +6320,16 @@ components:
           format: int32
           minimum: 0
         quoteType:
-          description: "Quote type: EQUITY, ETF, MUTUALFUND, etc. (default: EQUITY)"
-          $ref: "#/components/schemas/QuoteType"
+          description: "Quote type: equity or mutualfund (default: equity)"
+          type: string
         size:
           description: "Number of results (default: 25, max: 250)"
           type: integer
           format: int32
           minimum: 0
-        sortField:
-          description: "Field to sort by (default: intradaymarketcap)"
-          type: string
-        sortType:
-          description: "Sort direction: \"ASC\" or \"DESC\" (default: DESC)"
-          $ref: "#/components/schemas/SortType"
+        sort:
+          description: "Sort as `{\"field\": \"marketCap\", \"order\": \"desc\"}` (default: the quote type's default field, descending)"
+      additionalProperties: false
     DividendsQuery:
       description: "Query parameters for `GET /v2/dividends/{symbol}`."
       type: object
@@ -6275,11 +6357,39 @@ components:
           type: string
         quarter:
           description: "Fiscal quarter (Q1, Q2, Q3, Q4). If not provided, returns latest."
-          $ref: "#/components/schemas/Quarter"
+          $ref: "#/components/schemas/FiscalQuarter"
         year:
           description: "Fiscal year. If not provided with quarter, returns latest."
           type: integer
           format: int32
+    EarningsTranscriptResponse:
+      description: "Body of the REST transcript routes: one earnings call as whole-call text.\nREST omits the per-paragraph speaker list that GraphQL and MCP page through."
+      type: object
+      properties:
+        date:
+          description: "Call date as `YYYY-MM-DD`."
+          type: string
+        quarter:
+          description: "Fiscal quarter, such as `Q1`."
+          type: string
+        symbol:
+          description: Ticker symbol.
+          type: string
+        text:
+          description: Full text of the call.
+          type: string
+        title:
+          description: Call title.
+          type: string
+        url:
+          description: Source URL.
+          type: string
+        year:
+          description: Fiscal year.
+          type: integer
+          format: int32
+      required:
+        - text
     EarningsTranscriptV2Query:
       description: "Query parameters for `GET /v2/earnings-transcript/{symbol}`."
       type: object
@@ -6289,7 +6399,7 @@ components:
           type: string
         quarter:
           description: "Fiscal quarter (Q1, Q2, Q3, Q4). Required alongside `year` for\nproviders with no \"latest\" shortcut (Alpha Vantage); Yahoo defaults\nto latest when omitted."
-          $ref: "#/components/schemas/Quarter"
+          $ref: "#/components/schemas/FiscalQuarter"
         year:
           description: "Fiscal year. See `quarter`."
           type: integer
@@ -6452,22 +6562,6 @@ components:
           type: integer
           format: int32
           minimum: 0
-    FilterCondition:
-      description: A single custom-screener filter condition.
-      type: object
-      properties:
-        field:
-          description: "Field name (e.g., \"region\", \"avgdailyvol3m\", \"intradaymarketcap\")"
-          type: string
-        operator:
-          description: "Operator: eq, gt, gte, lt, lte, btwn"
-          type: string
-        value:
-          description: Value(s) for the condition
-      required:
-        - field
-        - operator
-        - value
     FinancialsQuery:
       description: "Query parameters for `GET /v2/financials/{symbol}/{statement}`."
       type: object
@@ -6481,6 +6575,14 @@ components:
         metrics:
           description: "Comma-separated list of metric names to include in the statement (e.g. \"total_revenue,net_income\")"
           type: string
+    FiscalQuarter:
+      description: "A fiscal quarter, as used to select an earnings call."
+      type: string
+      enum:
+        - Q1
+        - Q2
+        - Q3
+        - Q4
     ForexQuery:
       description: "Query parameters for `GET /v2/forex/{from}/{to}`."
       type: object
@@ -6534,12 +6636,49 @@ components:
     GqlAroonData:
       type: object
       properties:
-        aroonDown:
+        down:
           type: number
           format: double
-        aroonUp:
+        up:
           type: number
           format: double
+    GqlBacktestConfig:
+      description: "Execution settings shared by every strategy. Each falls back to the\nlibrary default."
+      type: object
+      properties:
+        allowShort:
+          type: boolean
+        commissionRate:
+          type: number
+          format: double
+        initialCapital:
+          type: number
+          format: double
+        maintenanceMarginRate:
+          type: number
+          format: double
+        marginInterestRate:
+          type: number
+          format: double
+        maxLeverage:
+          type: number
+          format: double
+        positionSizeFraction:
+          type: number
+          format: double
+        shortBorrowRate:
+          type: number
+          format: double
+        slippageRate:
+          type: number
+          format: double
+        stopLossRate:
+          type: number
+          format: double
+        takeProfitRate:
+          type: number
+          format: double
+      additionalProperties: false
     GqlBacktestMetrics:
       description: Performance summary over the whole run.
       type: object
@@ -6547,19 +6686,19 @@ components:
         annualizedReturn:
           type: number
           format: double
-        avgLossDuration:
+        avgLossDurationSecs:
           type: number
           format: double
         avgLossReturn:
           type: number
           format: double
-        avgTradeDuration:
+        avgTradeDurationSecs:
           type: number
           format: double
         avgTradeReturn:
           type: number
           format: double
-        avgWinDuration:
+        avgWinDurationSecs:
           type: number
           format: double
         avgWinReturn:
@@ -6603,10 +6742,11 @@ components:
         maxDrawdown:
           type: number
           format: double
-        maxDrawdownDuration:
+        maxDrawdownBars:
           type: integer
-          format: int64
-        maxIdlePeriod:
+          format: int32
+          minimum: 0
+        maxIdleSecs:
           type: integer
           format: int64
         omegaRatio:
@@ -6672,110 +6812,23 @@ components:
           minimum: 0
       required:
         - totalReturn
-        - annualizedReturn
-        - sharpeRatio
-        - sortinoRatio
         - maxDrawdown
-        - maxDrawdownDuration
-        - winRate
-        - profitFactor
-        - avgTradeReturn
-        - avgWinReturn
-        - avgLossReturn
-        - avgTradeDuration
+        - maxDrawdownBars
         - totalTrades
         - winningTrades
         - losingTrades
-        - largestWin
-        - largestLoss
         - maxConsecutiveWins
         - maxConsecutiveLosses
-        - calmarRatio
         - totalCommission
         - totalFinancingCost
         - longTrades
         - shortTrades
         - totalSignals
         - executedSignals
-        - avgWinDuration
-        - avgLossDuration
         - timeInMarket
-        - maxIdlePeriod
+        - maxIdleSecs
         - totalDividendIncome
-        - kellyCriterion
-        - sqn
-        - expectancy
-        - omegaRatio
-        - tailRatio
-        - recoveryFactor
         - ulcerIndex
-        - serenityRatio
-    GqlBacktestParams:
-      description: Strategy and execution knobs. Every field falls back to the library default.
-      type: object
-      properties:
-        allowShort:
-          type: boolean
-        commissionRate:
-          type: number
-          format: double
-        exitAtMiddle:
-          type: boolean
-        fastPeriod:
-          type: integer
-          format: int32
-          minimum: 0
-        initialCapital:
-          type: number
-          format: double
-        maintenanceMarginRate:
-          type: number
-          format: double
-        marginInterestRate:
-          type: number
-          format: double
-        maxLeverage:
-          type: number
-          format: double
-        multiplier:
-          type: number
-          format: double
-        overbought:
-          type: number
-          format: double
-        oversold:
-          type: number
-          format: double
-        period:
-          type: integer
-          format: int32
-          minimum: 0
-        positionSizeFraction:
-          type: number
-          format: double
-        shortBorrowRate:
-          type: number
-          format: double
-        signalPeriod:
-          type: integer
-          format: int32
-          minimum: 0
-        slippageRate:
-          type: number
-          format: double
-        slowPeriod:
-          type: integer
-          format: int32
-          minimum: 0
-        stdDev:
-          type: number
-          format: double
-        stopLossRate:
-          type: number
-          format: double
-        takeProfitRate:
-          type: number
-          format: double
     GqlBacktestResult:
       description: A completed backtest.
       type: object
@@ -6863,15 +6916,6 @@ components:
           type: number
           format: double
         upper:
-          type: number
-          format: double
-    GqlBullBearPowerData:
-      type: object
-      properties:
-        bearPower:
-          type: number
-          format: double
-        bullPower:
           type: number
           format: double
     GqlCalendarEvent:
@@ -7061,13 +7105,13 @@ components:
         - charts
         - errors
     GqlCoinQuote:
-      description: "A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`,\nwhich has no serde rename of its own (plain snake_case JSON keys) — must\nnot rename for deserialization either, even though GraphQL field names\nare camelCase."
+      description: "A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`."
       type: object
       properties:
-        circulatingSupply:
+        changePercent24h:
           type: number
           format: double
-        currentPrice:
+        circulatingSupply:
           type: number
           format: double
         id:
@@ -7083,12 +7127,12 @@ components:
           minimum: 0
         name:
           type: string
-        priceChangePercentage24H:
+        price:
           type: number
           format: double
         symbol:
           type: string
-        totalVolume:
+        volume24h:
           type: number
           format: double
       required:
@@ -7096,7 +7140,7 @@ components:
         - symbol
         - name
     GqlCommitmentsOfTraders:
-      description: "Mirrors `finance_query::cftc::CommitmentsOfTraders`."
+      description: "Mirrors `finance_query::CommitmentsOfTraders`."
       type: object
       properties:
         cftcContractMarketCode:
@@ -7113,8 +7157,6 @@ components:
           type: string
       required:
         - symbol
-        - marketAndExchangeName
-        - cftcContractMarketCode
         - observations
     GqlCommodityQuote:
       description: "Mirrors `finance_query::CommodityQuote`."
@@ -7141,7 +7183,7 @@ components:
       required:
         - symbol
     GqlCompanyProfile:
-      description: "Mirrors `finance_query::CompanyProfile`, which has no serde rename of its\nown — this deserializes snake_case keys while its GraphQL name stays\ncamelCase."
+      description: "Mirrors `finance_query::CompanyProfile`."
       type: object
       properties:
         active:
@@ -7184,7 +7226,7 @@ components:
         symbol:
           type: string
     GqlCongressionalTrade:
-      description: "Mirrors `finance_query::CongressionalTrade`, which has no serde rename of\nits own — this deserializes snake_case keys while its GraphQL name stays\ncamelCase."
+      description: "Mirrors `finance_query::CongressionalTrade`."
       type: object
       properties:
         amount:
@@ -7196,6 +7238,8 @@ components:
           type: number
           format: double
         assetDescription:
+          type: string
+        chamber:
           type: string
         disclosureDate:
           type: string
@@ -7216,7 +7260,7 @@ components:
         transactionDate:
           type: string
     GqlCotObservation:
-      description: "Mirrors `finance_query::cftc::CotObservation` — one weekly report row,\nbroken down by trader category."
+      description: "Mirrors `finance_query::CotObservation`: one weekly report row by trader category."
       type: object
       properties:
         managedMoneyLong:
@@ -7253,7 +7297,7 @@ components:
           type: number
           format: double
         reportDate:
-          description: "Report date (`YYYY-MM-DD`) — the Tuesday the report is as of."
+          description: "Report date (`YYYY-MM-DD`), the Tuesday the report is as of."
           type: string
         swapDealerLong:
           type: number
@@ -7284,6 +7328,34 @@ components:
           type: string
         symbol:
           type: string
+    GqlCustomScreenerResults:
+      description: One page of custom screener results.
+      type: object
+      properties:
+        offset:
+          type: integer
+          format: int64
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlScreenerRow"
+        size:
+          description: "Records on this page, including skipped ones."
+          type: integer
+          format: int64
+        skipped:
+          description: Records dropped because they carried no symbol or failed to decode.
+          type: integer
+          format: int64
+        total:
+          description: "Matches across all pages, when Yahoo reports them."
+          type: integer
+          format: int64
+      required:
+        - rows
+        - offset
+        - size
+        - skipped
     GqlDividend:
       description: A single dividend payment.
       type: object
@@ -7322,7 +7394,7 @@ components:
         - paymentCount
         - averagePayment
     GqlDividendPaymentEvent:
-      description: Dividend payment date — cash arrives in the account.
+      description: "Dividend payment date: cash arrives in the account."
       type: object
       properties:
         amount:
@@ -7414,22 +7486,6 @@ components:
             $ref: "#/components/schemas/GqlEarningsSurprise"
       required:
         - surprises
-    GqlEarningsTranscript:
-      type: object
-      properties:
-        date:
-          type: string
-        quarter:
-          type: string
-        symbol:
-          type: string
-        text:
-          type: string
-        year:
-          type: integer
-          format: int32
-      required:
-        - text
     GqlEconomicReleaseEvent:
       description: "Economic data release (requires the `fred` feature)."
       type: object
@@ -7474,12 +7530,7 @@ components:
           format: int64
       required:
         - accessionNumber
-        - filingDate
-        - reportDate
         - form
-        - size
-        - primaryDocument
-        - primaryDocDescription
     GqlEdgarSearchHit:
       type: object
       properties:
@@ -7520,7 +7571,9 @@ components:
         category:
           type: string
         cik:
-          type: string
+          type: integer
+          format: int64
+          minimum: 0
         ein:
           type: string
         entityType:
@@ -7530,18 +7583,14 @@ components:
           items:
             type: string
         filings:
-          description: "Filing history. Can be large (hundreds+ of filings for established\ncompanies) — paginated."
+          description: "Filing history. Can be large (hundreds+ of filings for established\ncompanies). Paginated."
           $ref: "#/components/schemas/Page_GqlEdgarFiling"
         fiscalYearEnd:
           type: string
         insiderTransactionForIssuerExists:
-          type: integer
-          format: int32
-          minimum: 0
+          type: boolean
         insiderTransactionForOwnerExists:
-          type: integer
-          format: int32
-          minimum: 0
+          type: boolean
         name:
           type: string
         sic:
@@ -7695,7 +7744,7 @@ components:
                   const: GqlUnknownEvent
             - $ref: "#/components/schemas/GqlUnknownEvent"
     GqlExDividendEvent:
-      description: Ex-dividend date — shares must be held before this date to receive the dividend.
+      description: "Ex-dividend date: shares must be held before this date to receive the dividend."
       type: object
       properties:
         amount:
@@ -7718,7 +7767,6 @@ components:
       required:
         - country
         - market
-        - suffix
         - delay
         - dataProvider
     GqlExecutiveCompensation:
@@ -7729,7 +7777,9 @@ components:
           type: number
           format: double
         cik:
-          type: string
+          type: integer
+          format: int64
+          minimum: 0
         companyName:
           type: string
         filingDate:
@@ -7807,7 +7857,7 @@ components:
           type: number
           format: double
     GqlFailToDeliver:
-      description: "Mirrors `finance_query::FailToDeliver`, which has no serde rename of its\nown — this deserializes snake_case keys while its GraphQL name stays\ncamelCase."
+      description: "Mirrors `finance_query::FailToDeliver`."
       type: object
       properties:
         date:
@@ -7840,22 +7890,23 @@ components:
       description: A single entry from an RSS/Atom feed.
       type: object
       properties:
-        published:
+        link:
           type: string
+        publishedAt:
+          type: integer
+          format: int64
         source:
           type: string
         summary:
           type: string
         title:
           type: string
-        url:
-          type: string
       required:
         - title
-        - url
+        - link
         - source
     GqlFibonacciLevels:
-      description: "Mirrors `finance_query::indicators::FibonacciLevels`, which has no serde\nrename of its own (plain snake_case keys)."
+      description: "Mirrors `finance_query::indicators::FibonacciLevels`."
       type: object
       properties:
         level236:
@@ -8210,7 +8261,7 @@ components:
       required:
         - symbol
     GqlGlobalCryptoStats:
-      description: "Mirrors `finance_query::crypto::GlobalCryptoStats`."
+      description: "Mirrors `finance_query::GlobalCryptoStats`."
       type: object
       properties:
         activeCryptocurrencies:
@@ -8223,7 +8274,7 @@ components:
         ethDominance:
           type: number
           format: double
-        marketCapChangePercentage24HUsd:
+        marketCapChangePercent24hUsd:
           type: number
           format: double
         markets:
@@ -8339,15 +8390,15 @@ components:
       properties:
         addedSecurity:
           type: string
+        addedSymbol:
+          type: string
         date:
           type: string
         reason:
           type: string
         removedSecurity:
           type: string
-        removedTicker:
-          type: string
-        symbol:
+        removedSymbol:
           type: string
     GqlIndicatorsBatch:
       description: "Result of the batch `indicatorsBatch` root field: successfully computed\nindicators plus any per-symbol fetch errors."
@@ -8389,8 +8440,6 @@ components:
           format: double
         bollingerBands:
           $ref: "#/components/schemas/GqlBollingerBandsData"
-        bullBearPower:
-          $ref: "#/components/schemas/GqlBullBearPowerData"
         cci20:
           type: number
           format: double
@@ -8414,7 +8463,7 @@ components:
           format: double
         donchianChannels:
           $ref: "#/components/schemas/GqlDonchianChannelsData"
-        elderRayIndex:
+        elderRay:
           $ref: "#/components/schemas/GqlElderRayData"
         ema10:
           type: number
@@ -8489,7 +8538,7 @@ components:
         stochasticRsi:
           $ref: "#/components/schemas/GqlStochasticData"
         supertrend:
-          $ref: "#/components/schemas/GqlSuperTrendData"
+          $ref: "#/components/schemas/GqlSupertrendData"
         tema20:
           type: number
           format: double
@@ -8638,7 +8687,8 @@ components:
         provider:
           type: string
         reportDate:
-          type: string
+          type: integer
+          format: int64
         reportType:
           type: string
         targetPrice:
@@ -8798,9 +8848,9 @@ components:
       properties:
         companyLogoUrl:
           type: string
-        exchDisp:
-          type: string
         exchange:
+          type: string
+        exchangeDisplay:
           type: string
         industry:
           type: string
@@ -8828,7 +8878,7 @@ components:
           type: string
         symbol:
           type: string
-        typeDisp:
+        typeDisplay:
           type: string
       required:
         - symbol
@@ -8854,7 +8904,7 @@ components:
         histogram:
           type: number
           format: double
-        macd:
+        line:
           type: number
           format: double
         signal:
@@ -8937,6 +8987,9 @@ components:
           $ref: "#/components/schemas/GqlMarketCalendarDetail"
         symbol:
           type: string
+        time:
+          type: integer
+          format: int64
       required:
         - detail
     GqlMarketDividendDetail:
@@ -8999,7 +9052,7 @@ components:
         change:
           type: number
           format: double
-        changePercentage:
+        changePercent:
           type: number
           format: double
         country:
@@ -9015,12 +9068,14 @@ components:
           type: number
           format: double
     GqlMarketHolidayDetail:
-      description: "Also used for `MarketStatus` entries — providers report exchange\nopen/closed status through this same shape (`status` carries \"open\"/\"closed\")."
+      description: "Also used for `MarketStatus` entries, which set `marketState` instead of `status`."
       type: object
       properties:
         close:
           type: string
         exchange:
+          type: string
+        marketState:
           type: string
         name:
           type: string
@@ -9113,10 +9168,10 @@ components:
         regularMarketPrice:
           $ref: "#/components/schemas/GqlFormattedValue"
         regularMarketTime:
-          $ref: "#/components/schemas/GqlFormattedValue"
+          type: integer
+          format: int64
         shortName:
           type: string
-        spark: {}
         symbol:
           type: string
     GqlMarketTime:
@@ -9124,7 +9179,8 @@ components:
       type: object
       properties:
         close:
-          type: string
+          type: integer
+          format: int64
         dst:
           type: boolean
         gmtOffset:
@@ -9137,11 +9193,13 @@ components:
         name:
           type: string
         open:
-          type: string
+          type: integer
+          format: int64
         status:
           type: string
         time:
-          type: string
+          type: integer
+          format: int64
         timezone:
           type: string
         timezoneShort:
@@ -9151,7 +9209,7 @@ components:
         - name
         - status
     GqlMarketUnknownDetail:
-      description: "Fallback for `CalendarDetail` variants added to the library after this\nschema was written — `CalendarDetail` is `#[non_exhaustive]`, so this\nkeeps the conversion total instead of panicking on a future variant."
+      description: "Fallback for `CalendarDetail` variants added to the library after this\nschema was written: `CalendarDetail` is `#[non_exhaustive]`, so this\nkeeps the conversion total instead of panicking on a future variant."
       type: object
       properties:
         raw: {}
@@ -9161,25 +9219,24 @@ components:
       description: A scraped news article.
       type: object
       properties:
-        img:
+        image:
           type: string
         link:
           type: string
+        publishedAt:
+          description: Publication time in epoch seconds (UTC).
+          type: integer
+          format: int64
         sentiment:
           description: "Sentiment score for this article's title (VADER lexicon-based); `null`\nif the `sentiment` feature isn't compiled in."
           $ref: "#/components/schemas/GqlSentiment"
         source:
-          type: string
-        time:
           type: string
         title:
           type: string
       required:
         - title
         - link
-        - source
-        - img
-        - time
     GqlOptionContract:
       description: An option contract (call or put).
       type: object
@@ -9193,15 +9250,15 @@ components:
         change:
           type: number
           format: double
-        contractSize:
-          type: string
+        changePercent:
+          type: number
+          format: double
         contractSymbol:
           type: string
         currency:
           type: string
         expiration:
-          type: integer
-          format: int64
+          type: string
         impliedVolatility:
           type: number
           format: double
@@ -9214,9 +9271,6 @@ components:
           type: integer
           format: int64
         openInterest:
-          type: number
-          format: double
-        percentChange:
           type: number
           format: double
         strike:
@@ -9236,11 +9290,10 @@ components:
           description: All call contracts across expirations.
           $ref: "#/components/schemas/Page_GqlOptionContract"
         expirationDates:
-          description: Available expiration dates (Unix timestamps).
+          description: Available expiration dates (YYYY-MM-DD).
           type: array
           items:
-            type: integer
-            format: int64
+            type: string
         puts:
           description: All put contracts across expirations.
           $ref: "#/components/schemas/Page_GqlOptionContract"
@@ -9277,7 +9330,7 @@ components:
           type: integer
           format: int64
     GqlPageInfo:
-      description: "Pagination metadata for fields whose pagination genuinely happens at the\n*input* level (an `offset`/`size`-style arg the upstream API already\nconsumes to fetch the requested slice directly — screener's `customScreener`,\nEDGAR's `edgarSearch`) rather than by fetching everything and slicing in\nRust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`\nwrapping — that would just be redundant pagination vocabulary layered on\ntop of the offset/size that already did the real work) and add this as a\n`pageInfo` sibling field alongside their existing `total`/`totalHits`."
+      description: "Pagination metadata for fields whose pagination genuinely happens at the\n*input* level (an `offset`/`size`-style arg the upstream API already\nconsumes to fetch the requested slice directly, as in screener's `customScreener`,\nEDGAR's `edgarSearch`) rather than by fetching everything and slicing in\nRust. These fields keep returning a plain `Vec<T>` (no `edges`/`node`\nwrapping: that would just be redundant pagination vocabulary layered on\ntop of the offset/size that already did the real work) and add this as a\n`pageInfo` sibling field alongside their existing `total`/`totalHits`."
       type: object
       properties:
         endCursor:
@@ -9291,30 +9344,6 @@ components:
       required:
         - hasPreviousPage
         - hasNextPage
-    GqlParagraph:
-      type: object
-      properties:
-        end:
-          type: number
-          format: double
-        sentences:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSentence"
-        speaker:
-          type: integer
-          format: int32
-        start:
-          type: number
-          format: double
-        text:
-          type: string
-      required:
-        - speaker
-        - start
-        - end
-        - text
-        - sentences
     GqlPerformingCompany:
       type: object
       properties:
@@ -9357,12 +9386,19 @@ components:
         s3:
           type: number
           format: double
+    GqlPositionSide:
+      description: Direction of a position.
+      type: string
+      enum:
+        - long
+        - short
     GqlPressRelease:
       description: "Mirrors `finance_query::PressRelease`."
       type: object
       properties:
-        date:
-          type: string
+        publishedAt:
+          type: integer
+          format: int64
         symbol:
           type: string
         text:
@@ -9425,10 +9461,10 @@ components:
           type: array
           items:
             type: string
-        change1DPercent:
+        changePercent1d:
           type: number
           format: double
-        change7DPercent:
+        changePercent7d:
           type: number
           format: double
         marketCap:
@@ -9470,8 +9506,6 @@ components:
           format: int32
         averageVolume:
           $ref: "#/components/schemas/GqlFormattedValue"
-        balanceSheetHistory: {}
-        balanceSheetHistoryQuarterly: {}
         beta:
           $ref: "#/components/schemas/GqlFormattedValue"
         bid:
@@ -9484,8 +9518,6 @@ components:
         bookValue:
           $ref: "#/components/schemas/GqlFormattedValue"
         calendarEvents: {}
-        cashflowStatementHistory: {}
-        cashflowStatementHistoryQuarterly: {}
         category:
           type: string
         city:
@@ -9553,7 +9585,7 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         financialCurrency:
           type: string
-        firstTradeDateEpochUtc:
+        firstTradeDate:
           type: integer
           format: int64
         fiveYearAvgDividendYield:
@@ -9576,7 +9608,7 @@ components:
         fundOwnership: {}
         fundPerformance: {}
         fundProfile: {}
-        gmtOffSetMilliseconds:
+        gmtOffsetMs:
           type: integer
           format: int64
         grossMargins:
@@ -9589,12 +9621,10 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         impliedSharesOutstanding:
           $ref: "#/components/schemas/GqlFormattedValue"
-        incomeStatementHistory: {}
-        incomeStatementHistoryQuarterly: {}
         indexTrend: {}
         industry:
           type: string
-        industryDisp:
+        industryDisplay:
           type: string
         industryKey:
           type: string
@@ -9714,7 +9744,7 @@ components:
         secFilings: {}
         sector:
           type: string
-        sectorDisp:
+        sectorDisplay:
           type: string
         sectorKey:
           type: string
@@ -9792,10 +9822,10 @@ components:
       properties:
         exchange:
           type: string
-        firstTradeDateEpochUtc:
+        firstTradeDate:
           type: integer
           format: int64
-        gmtOffSetMilliseconds:
+        gmtOffsetMs:
           type: integer
           format: int64
         longName:
@@ -9857,7 +9887,7 @@ components:
         symbol:
           type: string
     GqlRecommendation:
-      description: "Similar-stock recommendations for one symbol, mirroring\n`finance_query::Recommendation`, which has no serde rename of its own\n(plain snake_case JSON keys, e.g. `provider_id`) — `alias` keeps\ndeserialization accepting those keys while `rename_all` documents the\ncamelCase names GraphQL actually puts on the wire."
+      description: "Similar-stock recommendations for one symbol, mirroring\n`finance_query::Recommendation`."
       type: object
       properties:
         providerId:
@@ -9919,7 +9949,7 @@ components:
         beta:
           type: number
           format: double
-        calmar:
+        calmarRatio:
           type: number
           format: double
         cvar95:
@@ -9931,7 +9961,7 @@ components:
         informationRatio:
           type: number
           format: double
-        kelly:
+        kellyCriterion:
           type: number
           format: double
         maxDrawdown:
@@ -9940,7 +9970,7 @@ components:
         maxDrawdownRecoveryPeriods:
           type: number
           format: double
-        omega:
+        omegaRatio:
           type: number
           format: double
         parametricCvar95:
@@ -9949,10 +9979,10 @@ components:
         parametricVar95:
           type: number
           format: double
-        sharpe:
+        sharpeRatio:
           type: number
           format: double
-        sortino:
+        sortinoRatio:
           type: number
           format: double
         trackingError:
@@ -9968,16 +9998,61 @@ components:
           type: number
           format: double
       required:
-        - var95
-        - var99
-        - parametricVar95
-        - cvar95
-        - cvar99
-        - parametricCvar95
-        - omega
-        - kelly
         - maxDrawdown
         - ulcerIndex
+    GqlScreenerField:
+      description: A field a custom screener accepts.
+      type: object
+      properties:
+        description:
+          type: string
+        kind:
+          $ref: "#/components/schemas/GqlScreenerFieldKind"
+        name:
+          type: string
+        operators:
+          description: Filter operators the field accepts.
+          type: array
+          items:
+            type: string
+        unit:
+          description: Unit of a numeric field.
+          type: string
+        values:
+          description: Allowed values of a categorical field.
+          type: array
+          items:
+            type: string
+      required:
+        - name
+        - kind
+        - description
+        - operators
+        - values
+    GqlScreenerFieldKind:
+      description: Whether a custom screener field is numeric or categorical.
+      type: string
+      enum:
+        - numeric
+        - categorical
+    GqlScreenerFields:
+      description: The fields a custom screener accepts for one quote type.
+      type: object
+      properties:
+        fields:
+          items:
+            $ref: "#/components/schemas/GqlScreenerField"
+          type: array
+        maxSize:
+          description: Largest accepted page size.
+          type: integer
+          format: int64
+        quoteType:
+          $ref: "#/components/schemas/GqlScreenerQuoteType"
+      required:
+        - quoteType
+        - fields
+        - maxSize
     GqlScreenerQuote:
       description: A single quote result from a predefined or custom screener.
       type: object
@@ -9988,9 +10063,9 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         averageAnalystRating:
           type: string
-        averageDailyVolume10Day:
+        averageDailyVolume10d:
           $ref: "#/components/schemas/GqlFormattedValue"
-        averageDailyVolume3Month:
+        averageDailyVolume3m:
           $ref: "#/components/schemas/GqlFormattedValue"
         bid:
           $ref: "#/components/schemas/GqlFormattedValue"
@@ -10102,14 +10177,18 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
       required:
         - symbol
-        - shortName
         - quoteType
-        - exchange
         - regularMarketPrice
         - regularMarketChange
         - regularMarketChangePercent
+    GqlScreenerQuoteType:
+      description: "Quote type of a custom screener. Values keep the lowercase spelling the REST body and\nMCP tools use."
+      type: string
+      enum:
+        - equity
+        - mutualfund
     GqlScreenerResults:
-      description: Results from a predefined or custom screener.
+      description: Results from a predefined screener.
       type: object
       properties:
         description:
@@ -10117,9 +10196,6 @@ components:
         lastUpdated:
           type: integer
           format: int64
-        pageInfo:
-          description: "Present only for `customScreener` (predefined `screener` has no\nunderlying offset support upstream, so no pagination metadata to report)."
-          $ref: "#/components/schemas/GqlPageInfo"
         quotes:
           type: array
           items:
@@ -10132,6 +10208,20 @@ components:
       required:
         - quotes
         - type
+    GqlScreenerRow:
+      description: One row of a custom screener page.
+      type: object
+      properties:
+        categories:
+          description: "Category values (sector, exchange) Yahoo returned with the row."
+        quote:
+          description: "The row's quote."
+          $ref: "#/components/schemas/GqlScreenerQuote"
+        values:
+          description: "Requested `columns`, keyed by field name, each a formatted number."
+      required:
+        - quote
+        - values
     GqlSearchNews:
       description: "A news article result from `search`."
       type: object
@@ -10148,7 +10238,7 @@ components:
           items:
             type: string
         thumbnail:
-          description: Opaque nested thumbnail object (resolutions/urls) — not curated further.
+          description: "Opaque nested thumbnail object (resolutions/urls), not curated further."
         title:
           type: string
         type:
@@ -10159,36 +10249,29 @@ components:
       description: "A quote/symbol result from `search`."
       type: object
       properties:
-        dispSecIndFlag:
-          type: boolean
-        exchDisp:
-          type: string
         exchange:
+          type: string
+        exchangeDisplay:
           type: string
         industry:
           type: string
-        industryDisp:
+        industryDisplay:
           type: string
-        isYahooFinance:
-          type: boolean
         logoUrl:
           type: string
         longName:
           type: string
         quoteType:
           type: string
-        score:
-          type: number
-          format: double
         sector:
           type: string
-        sectorDisp:
+        sectorDisplay:
           type: string
         shortName:
           type: string
         symbol:
           type: string
-        typeDisp:
+        typeDisplay:
           type: string
       required:
         - symbol
@@ -10390,7 +10473,8 @@ components:
         provider:
           type: string
         reportDate:
-          type: string
+          type: integer
+          format: int64
         reportTitle:
           type: string
         reportType:
@@ -10402,26 +10486,6 @@ components:
           type: string
       required:
         - id
-    GqlSentence:
-      type: object
-      properties:
-        end:
-          type: number
-          format: double
-        start:
-          type: number
-          format: double
-        text:
-          type: string
-        words:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlWord"
-      required:
-        - start
-        - end
-        - text
-        - words
     GqlSentiment:
       description: "Lexicon-based sentiment score for a news article's title."
       type: object
@@ -10453,6 +10517,16 @@ components:
         totalVolume:
           type: number
           format: double
+    GqlSignalDirection:
+      description: What a strategy signal asks the engine to do.
+      type: string
+      enum:
+        - long
+        - short
+        - exit
+        - hold
+        - scale_in
+        - scale_out
     GqlSimilarSymbol:
       description: A single recommended/similar symbol with its similarity score.
       type: object
@@ -10507,28 +10581,6 @@ components:
       required:
         - sparks
         - errors
-    GqlSpeakerData:
-      type: object
-      properties:
-        company:
-          type: string
-        name:
-          type: string
-        role:
-          type: string
-      required:
-        - name
-    GqlSpeakerMapping:
-      type: object
-      properties:
-        speaker:
-          type: integer
-          format: int32
-        speakerData:
-          $ref: "#/components/schemas/GqlSpeakerData"
-      required:
-        - speaker
-        - speakerData
     GqlSplit:
       description: A single stock split.
       type: object
@@ -10565,7 +10617,6 @@ components:
         - splits
         - errors
     GqlStochasticData:
-      description: "Mirrors `finance_query::indicators::summary::StochasticData`, whose `k`/`d`\nfields serialize as `\"%K\"`/`\"%D\"` (a custom per-field rename, not plain\ncamelCase) — must match exactly for deserialization to find them."
       type: object
       properties:
         d:
@@ -10574,11 +10625,46 @@ components:
         k:
           type: number
           format: double
-    GqlSuperTrendData:
+    GqlStrategyParams:
+      description: "Knobs of a prebuilt strategy. Each falls back to the strategy's own default."
       type: object
       properties:
-        trend:
-          type: string
+        exitAtMiddle:
+          type: boolean
+        fastPeriod:
+          type: integer
+          format: int32
+          minimum: 0
+        multiplier:
+          type: number
+          format: double
+        overbought:
+          type: number
+          format: double
+        oversold:
+          type: number
+          format: double
+        period:
+          type: integer
+          format: int32
+          minimum: 0
+        signalPeriod:
+          type: integer
+          format: int32
+          minimum: 0
+        slowPeriod:
+          type: integer
+          format: int32
+          minimum: 0
+        stdDev:
+          type: number
+          format: double
+      additionalProperties: false
+    GqlSupertrendData:
+      type: object
+      properties:
+        isUptrend:
+          type: boolean
         value:
           type: number
           format: double
@@ -10618,8 +10704,9 @@ components:
           type: string
         compositeFigi:
           type: string
-        delistedUtc:
-          type: string
+        delistedAt:
+          type: integer
+          format: int64
         description:
           type: string
         employees:
@@ -10653,7 +10740,7 @@ components:
       required:
         - symbol
     GqlSymbolDividends:
-      description: "Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain\npayment list here (mirrors `BatchDividendsResponse.dividends:\nHashMap<String, Vec<Dividend>>`) — batch dividends has no per-symbol\nanalytics, unlike the single-symbol `GqlDividends`."
+      description: "Wrapper for batch dividends: `{symbol, dividends}`. `dividends` is a plain\npayment list here (mirrors `BatchDividendsResponse.dividends:\nHashMap<String, Vec<Dividend>>`). Batch dividends has no per-symbol\nanalytics, unlike the single-symbol `GqlDividends`."
       type: object
       properties:
         dividends:
@@ -10666,7 +10753,7 @@ components:
         - symbol
         - dividends
     GqlSymbolFinancials:
-      description: "Wrapper for batch financials: `{symbol, statement}` — `statement` is every\nline item in that symbol's statement, not a single one."
+      description: "Wrapper for batch financials (`{symbol, statement}`), where `statement` is every\nline item in that symbol's statement, not a single one."
       type: object
       properties:
         statement:
@@ -10690,7 +10777,7 @@ components:
         - symbol
         - indicators
     GqlSymbolMatch:
-      description: "Mirrors `finance_query::crypto::SymbolMatch` — the provider-neutral\ndiscovery shape, here populated from CoinGecko's coin universe."
+      description: "Mirrors `finance_query::SymbolMatch`, populated from CoinGecko's coin universe."
       type: object
       properties:
         active:
@@ -10793,7 +10880,7 @@ components:
           format: int32
           minimum: 0
         side:
-          type: string
+          $ref: "#/components/schemas/GqlPositionSide"
         tags:
           type: array
           items:
@@ -10829,8 +10916,7 @@ components:
       type: object
       properties:
         direction:
-          description: "`SignalDirection` is `#[non_exhaustive]`, so a new library variant\nmust not fail deserialization here."
-          type: string
+          $ref: "#/components/schemas/GqlSignalDirection"
         price:
           type: number
           format: double
@@ -10851,117 +10937,8 @@ components:
         - strength
         - timestamp
         - price
-    GqlTranscript:
-      type: object
-      properties:
-        transcriptContent:
-          $ref: "#/components/schemas/GqlTranscriptContent"
-        transcriptMetadata:
-          $ref: "#/components/schemas/GqlTranscriptMetadata"
-      required:
-        - transcriptContent
-        - transcriptMetadata
-    GqlTranscriptContent:
-      type: object
-      properties:
-        companyId:
-          type: integer
-          format: int64
-        eventId:
-          type: integer
-          format: int64
-        speakerMapping:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSpeakerMapping"
-        transcript:
-          $ref: "#/components/schemas/GqlTranscriptData"
-        version:
-          type: string
-      required:
-        - companyId
-        - eventId
-        - speakerMapping
-    GqlTranscriptData:
-      type: object
-      properties:
-        numberOfSpeakers:
-          type: integer
-          format: int32
-        paragraphs:
-          description: "Per-paragraph breakdown (speaker, start/end timestamp, text). A full\ncall's `text` blob can be tens of thousands of tokens — paginate\nthrough paragraphs instead when only part of the call is needed."
-          $ref: "#/components/schemas/Page_GqlParagraph"
-        text:
-          type: string
-      required:
-        - numberOfSpeakers
-        - text
-        - paragraphs
-    GqlTranscriptMetadata:
-      type: object
-      properties:
-        date:
-          type: integer
-          format: int64
-        eventId:
-          type: integer
-          format: int64
-        eventType:
-          type: string
-        fiscalPeriod:
-          type: string
-        fiscalYear:
-          type: integer
-          format: int32
-        isLatest:
-          type: boolean
-        s3Url:
-          type: string
-        title:
-          type: string
-        transcriptId:
-          type: integer
-          format: int64
-        transcriptType:
-          type: string
-        updated:
-          type: integer
-          format: int64
-      required:
-        - date
-        - eventId
-        - eventType
-        - fiscalPeriod
-        - fiscalYear
-        - isLatest
-        - s3Url
-        - title
-        - transcriptId
-        - transcriptType
-        - updated
-    GqlTranscriptWithMeta:
-      type: object
-      properties:
-        eventId:
-          type: string
-        quarter:
-          type: string
-        title:
-          type: string
-        transcript:
-          $ref: "#/components/schemas/GqlTranscript"
-        url:
-          type: string
-        year:
-          type: integer
-          format: int32
-      required:
-        - eventId
-        - title
-        - url
-        - transcript
     GqlTreasuryAuction:
-      description: "One US Treasury securities auction. Rows exist from announcement onwards,\nso an auction that has not been held yet carries its terms with every\nresult field `null`. Bills report `highDiscntRate`/`highInvestmentRate`\nand leave `highYield` unset; notes and bonds do the reverse."
+      description: "One US Treasury securities auction. Rows exist from announcement onwards,\nso an auction that has not been held yet carries its terms with every\nresult field `null`. Bills report `highDiscountRate`/`highInvestmentRate`\nand leave `highYield` unset; notes and bonds do the reverse."
       type: object
       properties:
         auctionDate:
@@ -10971,7 +10948,7 @@ components:
         bidToCoverRatio:
           type: number
           format: double
-        compAccepted:
+        competitiveAccepted:
           type: number
           format: double
         cusip:
@@ -10979,7 +10956,10 @@ components:
         directBidderAccepted:
           type: number
           format: double
-        highDiscntRate:
+        federalReserveAccepted:
+          type: number
+          format: double
+        highDiscountRate:
           type: number
           format: double
         highInvestmentRate:
@@ -10994,17 +10974,17 @@ components:
         indirectBidderAccepted:
           type: number
           format: double
-        intRate:
+        interestRate:
           type: number
           format: double
         issueDate:
           type: string
         maturityDate:
           type: string
-        noncompAccepted:
+        noncompetitiveAccepted:
           type: number
           format: double
-        offeringAmt:
+        offeringAmount:
           type: number
           format: double
         primaryDealerAccepted:
@@ -11018,9 +10998,6 @@ components:
           type: string
         securityType:
           type: string
-        somaAccepted:
-          type: number
-          format: double
         totalAccepted:
           type: number
           format: double
@@ -11083,7 +11060,7 @@ components:
       required:
         - date
     GqlTrendingCoin:
-      description: "Mirrors `finance_query::crypto::TrendingCoin` — plain snake_case JSON keys,\nsame no-serde-rename rule as [`GqlCoinQuote`]."
+      description: "Mirrors `finance_query::TrendingCoin`."
       type: object
       properties:
         id:
@@ -11129,14 +11106,14 @@ components:
         - timestamp
         - tvl
     GqlUnknownEvent:
-      description: "Fallback for `EventKind` variants added to the library after this schema\nwas written — `EventKind` is `#[non_exhaustive]`, so this keeps the\nconversion total instead of panicking on a future variant."
+      description: "Fallback for `EventKind` variants added to the library after this schema\nwas written: `EventKind` is `#[non_exhaustive]`, so this keeps the\nconversion total instead of panicking on a future variant."
       type: object
       properties:
         raw: {}
       required:
         - raw
     GqlUpcomingAuction:
-      description: "A US Treasury auction scheduled but not yet held. `offeringAmt` stays\n`null` until Treasury formally announces the auction's terms."
+      description: "A US Treasury auction scheduled but not yet held. `offeringAmount` stays\n`null` until Treasury formally announces the auction's terms."
       type: object
       properties:
         announcementDate:
@@ -11147,7 +11124,7 @@ components:
           type: string
         issueDate:
           type: string
-        offeringAmt:
+        offeringAmount:
           type: number
           format: double
         recordDate:
@@ -11166,30 +11143,8 @@ components:
         - announcementDate
         - auctionDate
         - issueDate
-    GqlWord:
-      type: object
-      properties:
-        confidence:
-          type: number
-          format: double
-        end:
-          type: number
-          format: double
-        punctuatedWord:
-          type: string
-        start:
-          type: number
-          format: double
-        word:
-          type: string
-      required:
-        - word
-        - punctuatedWord
-        - start
-        - end
-        - confidence
     GqlZigZagPoint:
-      description: "Mirrors `finance_query::indicators::ZigZagPoint`, which has no serde\nrename of its own (plain snake_case keys)."
+      description: "Mirrors `finance_query::indicators::ZigZagPoint`."
       type: object
       properties:
         index:
@@ -11250,7 +11205,7 @@ components:
           format: int32
           minimum: 0
     HoldersResponse:
-      description: "Body of `GET /v2/holders/{symbol}/{type}` — the shape depends on the\n`{type}` path param (major, institutional, mutualfund,\ninsider-transactions, insider-purchases, insider-roster), so the schema\nis deliberately open."
+      description: "Body of `GET /v2/holders/{symbol}/{type}`: the shape depends on the\n`{type}` path param (major, institutional, mutualfund,\ninsider-transactions, insider-purchases, insider-roster), so the schema\nis deliberately open."
     HoursQuery:
       description: "Query parameters for `GET /v2/hours`."
       type: object
@@ -11300,10 +11255,8 @@ components:
       enum:
         - agricultural-inputs
         - aluminum
-        - coal
         - copper
         - farm-products
-        - forest-products
         - gold
         - lumber-wood-production
         - other-industrial-metals-mining
@@ -11312,6 +11265,7 @@ components:
         - steel
         - thermal-coal
         - uranium
+        - coking-coal
         - apparel-manufacturing
         - apparel-retail
         - auto-truck-dealerships
@@ -11344,8 +11298,11 @@ components:
         - textile-manufacturing
         - tobacco
         - travel-services
+        - education-training-services
+        - packaging-containers
+        - recreational-vehicles
         - oil-gas-drilling
-        - oil-gas-ep
+        - oil-gas-e-p
         - oil-gas-equipment-services
         - oil-gas-integrated
         - oil-gas-midstream
@@ -11365,6 +11322,7 @@ components:
         - insurance-specialty
         - mortgage-finance
         - shell-companies
+        - financial-conglomerates
         - biotechnology
         - diagnostics-research
         - drug-manufacturers-general
@@ -11380,7 +11338,6 @@ components:
         - building-materials
         - building-products-equipment
         - business-equipment-supplies
-        - chemical-manufacturing
         - chemicals
         - conglomerates
         - consulting-services
@@ -11390,8 +11347,6 @@ components:
         - industrial-distribution
         - infrastructure-operations
         - integrated-freight-logistics
-        - manufacturing-diversified
-        - marine-ports-services
         - marine-shipping
         - metal-fabrication
         - paper-paper-products
@@ -11406,6 +11361,8 @@ components:
         - tools-accessories
         - trucking
         - waste-management
+        - airlines
+        - airports-air-services
         - real-estate-development
         - real-estate-diversified
         - real-estate-services
@@ -11421,10 +11378,8 @@ components:
         - communication-equipment
         - computer-hardware
         - consumer-electronics
-        - data-analytics
         - electronic-components
         - electronics-computer-distribution
-        - hardware-software-distribution
         - information-technology-services
         - internet-content-information
         - scientific-technical-instruments
@@ -11436,16 +11391,13 @@ components:
         - entertainment
         - publishing
         - telecom-services
+        - advertising-agencies
         - utilities-diversified
         - utilities-independent-power-producers
         - utilities-regulated-electric
         - utilities-regulated-gas
         - utilities-regulated-water
         - utilities-renewable
-        - closed-end-fund-debt
-        - closed-end-fund-equity
-        - closed-end-fund-foreign
-        - exchange-traded-fund
     Interval:
       description: Chart intervals
       type: string
@@ -11602,9 +11554,8 @@ components:
           description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`\n(applied to both `calls` and `puts`)"
           type: string
         date:
-          description: Optional expiration date (Unix timestamp)
-          type: integer
-          format: int64
+          description: Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+          type: string
         fields:
           description: Comma-separated list of fields to include in response
           type: string
@@ -11919,47 +11870,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/GqlOptionContract"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
-    Page_GqlParagraph:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlParagraph"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlParagraph"
         pageInfo:
           type: object
           properties:
@@ -12331,14 +12241,6 @@ components:
           type: integer
           format: int32
           minimum: 0
-    Quarter:
-      description: "Fiscal quarter for `GET /v2/transcripts/{symbol}`."
-      type: string
-      enum:
-        - Q1
-        - Q2
-        - Q3
-        - Q4
     QuoteQuery:
       description: "Query parameters for `GET /v2/quote/{symbol}`."
       type: object
@@ -12355,12 +12257,6 @@ components:
         logo:
           description: "Whether to include company logo URL (default: false)"
           type: boolean
-    QuoteType:
-      description: Quote type for custom screener queries.
-      type: string
-      enum:
-        - EQUITY
-        - MUTUALFUND
     QuoteTypeQuery:
       description: "Query parameters for `GET /v2/quote-type/{symbol}`."
       type: object
@@ -12422,8 +12318,14 @@ components:
           type: integer
           format: int64
           minimum: 0
+        status:
+          description: "HTTP status code, duplicated in the body (always 429)."
+          type: integer
+          format: int32
+          minimum: 0
       required:
         - error
+        - status
         - message
         - retryAfterSeconds
     RecommendationsQuery:
@@ -12516,6 +12418,13 @@ components:
         - solid-large-growth-funds
         - solid-midcap-growth-funds
         - top-mutual-funds
+    ScreenerFieldsQuery:
+      description: "Query parameters for `GET /v2/screeners/fields`."
+      type: object
+      properties:
+        quoteType:
+          description: "Quote type: equity or mutualfund (default: equity)"
+          type: string
     ScreenersQuery:
       description: "Query parameters for `GET /v2/screeners/{screener}`."
       type: object
@@ -12531,6 +12440,11 @@ components:
         format:
           description: "Value format: raw, pretty, or both (default: raw)"
           $ref: "#/components/schemas/ValueFormat"
+        offset:
+          description: "Index of the first result (default: 0)"
+          type: integer
+          format: int32
+          minimum: 0
     SearchQuery:
       description: "Query parameters for `GET /v2/search`."
       type: object
@@ -12567,7 +12481,7 @@ components:
           description: Search query string (required)
           type: string
         quotes:
-          description: "Maximum number of quote results (default: 6)"
+          description: "Maximum number of quote results (default: 10, set by `SEARCH_HITS`)"
           type: integer
           format: int32
           minimum: 0
@@ -12621,12 +12535,6 @@ components:
         lang:
           description: "Target language for translated text fields (BCP 47, e.g. \"ja\", \"zh-Hant\");\nfalls back to the Accept-Language header"
           type: string
-    SortType:
-      description: Sort direction for screener results.
-      type: string
-      enum:
-        - ASC
-        - DESC
     SparkQuery:
       description: "Query parameters for `GET /v2/spark`."
       type: object
@@ -12694,7 +12602,7 @@ components:
           description: "Security term filter, spelled as Treasury spells it (e.g. `13-Week`)"
           type: string
         securityType:
-          description: "Security class filter (`Bill`, `Note`, `Bond`, ...)"
+          description: "Comma-separated security classes (`Bill`, `Note`, `Bond`, `CMB`, `TIPS`, `FRN`)"
           type: string
         to:
           description: "Latest auction date to include (`YYYY-MM-DD`)"

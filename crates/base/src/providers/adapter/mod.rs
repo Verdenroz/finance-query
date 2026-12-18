@@ -1,4 +1,4 @@
-//! Provider adapter traits — one trait per [`Capability`].
+//! Provider adapter traits: one trait per [`Capability`].
 //!
 //! A provider bridge implements [`ProviderCore`] plus the capability traits it
 //! actually serves, then overrides the matching `as_*` accessors on
@@ -17,7 +17,6 @@ use crate::error::FinanceError;
 
 /// Identity shared by every capability trait: the provider id and the
 /// `NotSupported` error constructor used by default method bodies.
-#[doc(hidden)]
 pub trait ProviderCore: Send + Sync {
     /// This provider's identity, used for routing and health reporting.
     fn id(&self) -> Provider;

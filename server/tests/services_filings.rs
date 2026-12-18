@@ -55,13 +55,13 @@ async fn filings_services_shape_provider_responses_and_map_errors() {
 
     let providers = Arc::new(
         Providers::builder()
-            .providers([Provider::Fmp, Provider::Polygon])
+            .providers([Provider::Fmp, Provider::Massive])
             .api_key(Provider::Fmp, "filings-service-fixture")
-            .api_key(Provider::Polygon, "filings-service-fixture")
+            .api_key(Provider::Massive, "filings-service-fixture")
             .endpoint(Provider::Fmp, server.url())
-            .endpoint(Provider::Polygon, server.url())
+            .endpoint(Provider::Massive, server.url())
             .route(Capability::FILINGS, [Provider::Fmp])
-            .route(Capability::FUNDAMENTALS, [Provider::Polygon])
+            .route(Capability::FUNDAMENTALS, [Provider::Massive])
             .build()
             .await
             .unwrap(),
@@ -90,8 +90,8 @@ async fn filings_services_shape_provider_responses_and_map_errors() {
         .unwrap();
     let rows = value.as_array().unwrap();
     assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0]["short_volume"], 500.0);
-    assert_eq!(rows[0]["short_exempt_volume"], 5.0);
+    assert_eq!(rows[0]["shortVolume"], 500.0);
+    assert_eq!(rows[0]["shortExemptVolume"], 5.0);
     short_volume.assert_async().await;
 
     let err = filings::get_fails_to_deliver(&cache, &providers, "BAD")

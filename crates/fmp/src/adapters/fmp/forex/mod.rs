@@ -1,41 +1,41 @@
 //! Forex endpoints for Financial Modeling Prep.
 
-use crate::error::Result;
-use crate::init;
+use finance_query_base::error::Result;
+use finance_query_base::init;
 
 use crate::adapters::fmp::build_client;
 use crate::adapters::fmp::models::FmpQuoteDTO;
 
-/// Convert FMP quote DTOs into a canonical ForexQuote.
+/// Convert FMP quote DTOs into a canonical ForexQuote. FMP's quote carries
+/// no bid or ask, so both stay `None`.
 fn forex_quote_to_canonical(
     pair: &str,
     from: &str,
     to: &str,
-    quotes: &[FmpQuoteDTO],
-) -> crate::models::forex::ForexQuote {
-    let q = quotes.first();
-    let price = q.and_then(|q| q.price);
-    init!(crate::models::forex::ForexQuote {
+    quotes: Vec<FmpQuoteDTO>,
+) -> Result<finance_query_base::models::forex::ForexQuote> {
+    let q = crate::adapters::fmp::first_quote(quotes, pair)?;
+    Ok(init!(finance_query_base::models::forex::ForexQuote {
         symbol: pair.to_string(),
         base_currency: Some(from.to_uppercase()),
         quote_currency: Some(to.to_uppercase()),
-        bid: price,
+        bid: None,
         ask: None,
-        price,
-        change: None,
-        change_percent: None,
-        timestamp: q.and_then(|q| q.timestamp),
-    })
+        price: q.price,
+        change: q.change,
+        change_percent: q.changes_percentage,
+        timestamp: q.timestamp,
+    }))
 }
 
 /// Fetch a canonical forex quote.
 pub async fn fetch_canonical_forex_quote(
     from: &str,
     to: &str,
-) -> Result<crate::models::forex::ForexQuote> {
+) -> Result<finance_query_base::models::forex::ForexQuote> {
     let pair = format!("{}{}", from.to_uppercase(), to.to_uppercase());
     let quotes = forex_quote(&pair).await?;
-    Ok(forex_quote_to_canonical(&pair, from, to, &quotes))
+    forex_quote_to_canonical(&pair, from, to, quotes)
 }
 
 /// Fetch a real-time forex quote.
@@ -65,7 +65,21 @@ mod tests {
             .with_body(
                 serde_json::json!([{
                     "symbol": "EURUSD",
+                    "name": "EUR/USD",
                     "price": 1.1050,
+                    "changePercentage": 0.2268,
+                    "change": 0.0025,
+                    "volume": 0,
+                    "dayLow": 1.1012,
+                    "dayHigh": 1.1061,
+                    "yearHigh": 1.1276,
+                    "yearLow": 1.0448,
+                    "marketCap": 0,
+                    "priceAvg50": 1.0921,
+                    "priceAvg200": 1.0842,
+                    "exchange": "FOREX",
+                    "open": 1.1025,
+                    "previousClose": 1.1025,
                     "timestamp": 1705363200
                 }])
                 .to_string(),
@@ -76,25 +90,23 @@ mod tests {
         let client = crate::adapters::fmp::build_test_client(&server.url()).unwrap();
         let quotes: Vec<FmpQuoteDTO> = client.get("/stable/quote", &[]).await.unwrap();
 
-        let quote = forex_quote_to_canonical("EURUSD", "eur", "usd", &quotes);
+        let quote = forex_quote_to_canonical("EURUSD", "eur", "usd", quotes).unwrap();
         assert_eq!(quote.symbol, "EURUSD");
         assert_eq!(quote.base_currency.as_deref(), Some("EUR"));
         assert_eq!(quote.quote_currency.as_deref(), Some("USD"));
         assert_eq!(quote.price, Some(1.1050));
-        assert_eq!(
-            quote.bid,
-            Some(1.1050),
-            "bid mirrors price (FMP has no bid/ask)"
-        );
-        assert!(quote.ask.is_none());
+        assert_eq!(quote.bid, None);
+        assert_eq!(quote.ask, None);
+        assert_eq!(quote.change, Some(0.0025));
+        assert_eq!(quote.change_percent, Some(0.2268));
         assert_eq!(quote.timestamp, Some(1705363200));
     }
 
     #[test]
-    fn forex_quote_to_canonical_empty_yields_no_price() {
-        let quote = forex_quote_to_canonical("EURUSD", "EUR", "USD", &[]);
-        assert_eq!(quote.symbol, "EURUSD");
-        assert!(quote.price.is_none());
-        assert!(quote.timestamp.is_none());
+    fn an_empty_forex_quote_reply_is_symbol_not_found() {
+        assert!(matches!(
+            forex_quote_to_canonical("EURXXX", "EUR", "XXX", Vec::new()),
+            Err(finance_query_base::error::FinanceError::SymbolNotFound { .. })
+        ));
     }
 }

@@ -1,6 +1,6 @@
 //! Combined House + Senate PTR disclosures provider implementation.
 //!
-//! Keyless — available once either `housetrades` or `senatetrades` (or
+//! Keyless: available once either `housetrades` or `senatetrades` (or
 //! both) is compiled in. Serves only
 //! [`FilingsProvider::fetch_congressional_trades`]; every other
 //! `FilingsProvider` method stays the trait's `NotSupported` default, since
@@ -8,14 +8,16 @@
 //!
 //! When both features are compiled in, both sources are queried
 //! concurrently and merged; either one failing (a network error, or the
-//! Senate source getting blocked by Akamai — see
+//! Senate source getting blocked by Akamai. See
 //! `src/adapters/senatetrades/client.rs`) just drops that source's rows
 //! rather than failing the call. Only both failing (or the single compiled
 //! source failing, when just one is enabled) surfaces an error.
 
-use super::{FilingsProvider, Operation, Provider, ProviderAdapter, ProviderCore};
-use crate::error::Result;
-use crate::models::filings::CongressionalTrade;
+use finance_query_base::error::Result;
+use finance_query_base::models::filings::CongressionalTrade;
+use finance_query_base::providers::{
+    FilingsProvider, Operation, Provider, ProviderAdapter, ProviderCore,
+};
 
 #[doc(hidden)]
 pub struct CongressTradesProvider;
@@ -32,22 +34,24 @@ fn merge_sources(
     senate: Result<Vec<CongressionalTrade>>,
 ) -> Result<Vec<CongressionalTrade>> {
     let mut trades = Vec::new();
+    let mut succeeded = false;
     let mut last_err = None;
     for result in [house, senate] {
         match result {
-            Ok(mut rows) => trades.append(&mut rows),
+            Ok(mut rows) => {
+                succeeded = true;
+                trades.append(&mut rows);
+            }
             Err(e) => {
                 tracing::warn!(target: log_target!(), "congressional trades source unavailable: {e}");
                 last_err = Some(e);
             }
         }
     }
-    if trades.is_empty()
-        && let Some(e) = last_err
-    {
+    if !succeeded && let Some(e) = last_err {
         return Err(e);
     }
-    trades.sort_by(|a, b| b.transaction_date.cmp(&a.transaction_date));
+    trades.sort_by_key(|t| std::cmp::Reverse(t.transaction_date));
     Ok(trades)
 }
 
@@ -56,7 +60,7 @@ impl FilingsProvider for CongressTradesProvider {
     async fn fetch_filings(
         &self,
         _symbol: &str,
-    ) -> Result<crate::models::filings::ProviderFilings> {
+    ) -> Result<finance_query_base::models::filings::ProviderFilings> {
         Err(self.not_supported(Operation::Filings))
     }
 
@@ -85,5 +89,33 @@ impl FilingsProvider for CongressTradesProvider {
 impl ProviderAdapter for CongressTradesProvider {
     fn as_filings(&self) -> Option<&dyn FilingsProvider> {
         Some(self)
+    }
+}
+
+#[cfg(all(test, feature = "house", feature = "senate"))]
+mod tests {
+    use super::*;
+    use finance_query_base::error::FinanceError;
+
+    fn down() -> Result<Vec<CongressionalTrade>> {
+        Err(FinanceError::provider_error(
+            Provider::CongressTrades,
+            "down",
+        ))
+    }
+
+    #[test]
+    fn an_empty_house_with_a_failed_senate_is_empty() {
+        assert!(merge_sources(Ok(Vec::new()), down()).unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_empty_senate_with_a_failed_house_is_empty() {
+        assert!(merge_sources(down(), Ok(Vec::new())).unwrap().is_empty());
+    }
+
+    #[test]
+    fn both_sources_failing_is_an_error() {
+        assert!(merge_sources(down(), down()).is_err());
     }
 }

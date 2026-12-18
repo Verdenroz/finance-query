@@ -135,7 +135,7 @@ impl BacktestEngine {
             return false;
         }
 
-        // Full close — delegate to the standard exit path so all bookkeeping
+        // Full close: delegate to the standard exit path so all bookkeeping
         // (cash credit, HWM reset, re-evaluation) is handled identically.
         if fraction >= 1.0 {
             return self.close_position(position, cash, trades, candle, signal);
@@ -155,7 +155,7 @@ impl BacktestEngine {
             .config
             .calculate_transaction_tax(exit_price * qty_closed, !is_long);
 
-        let trade = pos.partial_close(
+        let trade = pos.close_fraction(
             fraction,
             candle.timestamp,
             exit_price,
@@ -186,13 +186,15 @@ impl BacktestEngine {
         signal: &Signal,
         sizing: &SizingContext,
     ) -> bool {
-        self.open_position_at_price(position, cash, candle, signal, candle.open, sizing)
+        self.open_position_at_price(position, cash, candle, signal, candle.open, None, sizing)
     }
 
     /// Open a new position at an explicit fill price.
     ///
     /// Used for pending limit/stop order fills where the computed order price
     /// (with gap guard) is the fill price rather than the next bar's open.
+    /// Slippage and spread never push the price past `limit_price`.
+    #[allow(clippy::too_many_arguments)]
     #[inline]
     pub(super) fn open_position_at_price(
         &self,
@@ -201,11 +203,17 @@ impl BacktestEngine {
         candle: &Candle,
         signal: &Signal,
         fill_price_raw: f64,
+        limit_price: Option<f64>,
         sizing: &SizingContext,
     ) -> bool {
         let is_long = matches!(signal.direction, SignalDirection::Long);
         let entry_price_slipped = self.config.apply_entry_slippage(fill_price_raw, is_long);
         let entry_price = self.config.apply_entry_spread(entry_price_slipped, is_long);
+        let entry_price = match limit_price {
+            Some(limit) if is_long => entry_price.min(limit),
+            Some(limit) => entry_price.max(limit),
+            None => entry_price,
+        };
         let quantity = self
             .config
             .calculate_position_size_with_context(*cash, entry_price, sizing);
@@ -323,6 +331,35 @@ mod tests {
     use crate::strategy::{Strategy, StrategyContext};
     use finance_query_types::indicators::Indicator;
 
+    #[test]
+    fn slippage_never_moves_a_limit_fill_past_its_limit() {
+        const LIMIT: f64 = 98.0;
+        const SLIPPAGE: f64 = 0.01;
+        let candles = vec![
+            make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(1, 100.0, 101.0, 97.0, 99.0),
+            make_candle_ohlc(2, 99.0, 99.0, 99.0, 99.0),
+        ];
+        let config = BacktestConfig::builder()
+            .commission_rate(0.0)
+            .slippage_rate(SLIPPAGE)
+            .build()
+            .unwrap();
+        let result = BacktestEngine::new(config)
+            .run(
+                "TEST",
+                &candles,
+                BuyLimitAt {
+                    bar: 0,
+                    limit_price: LIMIT,
+                    expires_in_bars: None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(result.trades[0].entry_price, LIMIT);
+    }
+
     // ── Position scaling integration tests ───────────────────────────────────
 
     #[test]
@@ -390,22 +427,24 @@ mod tests {
 
     #[test]
     fn test_scale_out_full_fraction_is_equivalent_to_exit() {
-        /// Strategy: enter on bar 0, scale_out(1.0) on bar 1 — should fully close.
+        /// Strategy: enter on bar 0, scale_out(1.0) on bar 1, should fully close.
         #[derive(Clone)]
         struct EnterScaleOutFull;
         impl Strategy for EnterScaleOutFull {
             fn name(&self) -> &str {
                 "EnterScaleOutFull"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                match ctx.index {
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                Ok(match ctx.index {
                     0 => Signal::long(ctx.timestamp(), ctx.close()),
-                    1 if ctx.has_position() => Signal::scale_out(1.0, ctx.timestamp(), ctx.close()),
+                    1 if ctx.has_position() => {
+                        Signal::scale_out(ctx.timestamp(), ctx.close(), 1.0).unwrap()
+                    }
                     _ => Signal::hold(),
-                }
+                })
             }
         }
 
@@ -434,15 +473,15 @@ mod tests {
             fn name(&self) -> &str {
                 "EnterThenExit"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                match ctx.index {
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                Ok(match ctx.index {
                     0 => Signal::long(ctx.timestamp(), ctx.close()),
                     1 if ctx.has_position() => Signal::exit(ctx.timestamp(), ctx.close()),
                     _ => Signal::hold(),
-                }
+                })
             }
         }
 
@@ -459,22 +498,22 @@ mod tests {
 
     #[test]
     fn test_scale_in_noop_without_position() {
-        /// Strategy: scale_in on bar 0 (no position open) — should be ignored.
+        /// Strategy: scale_in on bar 0 (no position open), should be ignored.
         #[derive(Clone)]
         struct ScaleInNoPos;
         impl Strategy for ScaleInNoPos {
             fn name(&self) -> &str {
                 "ScaleInNoPos"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                if ctx.index == 0 {
-                    Signal::scale_in(0.5, ctx.timestamp(), ctx.close())
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                Ok(if ctx.index == 0 {
+                    Signal::scale_in(ctx.timestamp(), ctx.close(), 0.5).unwrap()
                 } else {
                     Signal::hold()
-                }
+                })
             }
         }
 
@@ -496,22 +535,22 @@ mod tests {
 
     #[test]
     fn test_scale_out_noop_without_position() {
-        /// Strategy: scale_out on bar 0 (no position open) — should be ignored.
+        /// Strategy: scale_out on bar 0 (no position open), should be ignored.
         #[derive(Clone)]
         struct ScaleOutNoPos;
         impl Strategy for ScaleOutNoPos {
             fn name(&self) -> &str {
                 "ScaleOutNoPos"
             }
-            fn required_indicators(&self) -> Vec<(String, Indicator)> {
+            fn required_indicators(&self) -> Vec<Indicator> {
                 vec![]
             }
-            fn on_candle(&self, ctx: &StrategyContext) -> Signal {
-                if ctx.index == 0 {
-                    Signal::scale_out(0.5, ctx.timestamp(), ctx.close())
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                Ok(if ctx.index == 0 {
+                    Signal::scale_out(ctx.timestamp(), ctx.close(), 0.5).unwrap()
                 } else {
                     Signal::hold()
-                }
+                })
             }
         }
 
@@ -538,9 +577,9 @@ mod tests {
         // overstate gross PnL.
         //
         // Setup:
-        //   bar 0 – long signal, fill bar 1 @ $100, buy 10 shares (position_size_fraction=0.1)
-        //   bar 1 – scale_in(0.5) signal, fill bar 2 @ $100, buy ~50% equity more
-        //   bar 2 – exit signal, fill bar 3 @ $110
+        //   bar 0: long signal, fill bar 1 @ $100, buy 10 shares (position_size_fraction=0.1)
+        //   bar 1: scale_in(0.5) signal, fill bar 2 @ $100, buy ~50% equity more
+        //   bar 2: exit signal, fill bar 3 @ $110
         //   No commission/slippage so PnL is pure price × qty arithmetic.
         let prices = [100.0, 100.0, 100.0, 110.0, 110.0];
         let candles = make_candles(&prices);

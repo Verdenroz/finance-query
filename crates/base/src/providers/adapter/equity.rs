@@ -6,16 +6,25 @@ use crate::models::quote::QuoteSummaryResponse;
 
 use super::ProviderCore;
 
-/// [`crate::Capability::QUOTE`] — single and batch equity quotes.
+/// [`crate::Capability::QUOTE`]: single and batch equity quotes.
 #[async_trait::async_trait]
-#[doc(hidden)]
 pub trait QuoteProvider: ProviderCore {
     /// Fetch every quote module this provider serves for one symbol.
+    ///
+    /// The contract is the quoteSummary shape: a [`QuoteSummaryResponse`] with
+    /// one optional module per field (`price`, `summary_detail`,
+    /// `financial_data`, `default_key_statistics`, ...). Each `Ticker` quote
+    /// accessor reads the module of the same name, so fill every module the
+    /// data source can supply. A module left `None` reads as `None` from its
+    /// accessor.
     async fn fetch_quote(&self, symbol: &str) -> Result<QuoteSummaryResponse>;
 
     /// Fetch quotes for multiple symbols in a single request.
-    /// Returns `(symbol, QuoteSummaryResponse)` pairs — only partially populated
-    /// (price module only) since batch endpoints don't return full quoteSummary data.
+    ///
+    /// Returns `(symbol, QuoteSummaryResponse)` pairs in the same quoteSummary
+    /// shape as [`fetch_quote`](Self::fetch_quote). Batch endpoints usually
+    /// serve only a few modules (typically `price`); `Tickers` caches each
+    /// response as is, so modules left unfilled read as `None`.
     async fn fetch_quotes_batch(&self, _: &[&str]) -> Result<Vec<(String, QuoteSummaryResponse)>> {
         Err(self.not_supported(Operation::QuotesBatch))
     }
@@ -24,9 +33,7 @@ pub trait QuoteProvider: ProviderCore {
     /// request. Rows the provider could not resolve are returned with
     /// `error` set rather than dropped.
     ///
-    /// NOTE: Polygon is the only cross-asset snapshot among the providers
-    /// integrated here. The keyless sources are each single-asset-class, so
-    /// reproducing this means fanning out per class and inventing a merge.
+    /// Among the built-in providers, only Massive serves this.
     async fn fetch_unified_snapshot(
         &self,
         _symbols: &[&str],
@@ -35,7 +42,7 @@ pub trait QuoteProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::CHART`] — historical OHLCV candles and sparklines.
+/// [`crate::Capability::CHART`]: historical OHLCV candles and sparklines.
 #[async_trait::async_trait]
 pub trait ChartProvider: ProviderCore {
     /// Download one lossless stock-bar page with an explicit price policy.
@@ -78,48 +85,41 @@ pub trait ChartProvider: ProviderCore {
     }
 
     /// Fetch grouped daily OHLCV bars for every stock ticker on `date`
-    /// (`YYYY-MM-DD`) in a single request — market-wide rather than
+    /// in a single request, market-wide rather than
     /// symbol-scoped. Returns `(symbol, candle)` pairs.
     ///
-    /// NOTE: no keyless provider in this crate publishes a market-wide bulk
-    /// EOD file for stocks; this stays a Polygon-only capability.
+    /// Among the built-in providers, only Massive serves this.
     async fn fetch_grouped_daily(
         &self,
-        _date: &str,
+        _date: chrono::NaiveDate,
     ) -> Result<Vec<(String, crate::models::chart::Candle)>> {
         Err(self.not_supported(Operation::GroupedDaily))
     }
 
     /// Fetch grouped daily OHLCV bars for every crypto ticker on `date`
-    /// (`YYYY-MM-DD`) in a single request. Returns `(symbol, candle)` pairs.
+    /// in a single request. Returns `(symbol, candle)` pairs.
     ///
-    /// NOTE: Binance's 24hr ticker endpoint covers every symbol in one call
-    /// but only as a rolling now-minus-24h window, not an arbitrary
-    /// historical `date` — the wrong shape for this operation, so it stays
-    /// Polygon-only.
+    /// Among the built-in providers, only Massive serves this.
     async fn fetch_crypto_grouped_daily(
         &self,
-        _date: &str,
+        _date: chrono::NaiveDate,
     ) -> Result<Vec<(String, crate::models::chart::Candle)>> {
         Err(self.not_supported(Operation::CryptoGroupedDaily))
     }
 
     /// Fetch grouped daily OHLCV bars for every forex ticker on `date`
-    /// (`YYYY-MM-DD`) in a single request. Returns `(symbol, candle)` pairs.
+    /// in a single request. Returns `(symbol, candle)` pairs.
     ///
-    /// NOTE: Frankfurter serves every ECB reference rate for a historical
-    /// `date` in one call, but only a single daily fixing rate, not OHLCV
-    /// candles — the wrong shape for this operation, so it stays
-    /// Polygon-only.
+    /// Among the built-in providers, only Massive serves this.
     async fn fetch_forex_grouped_daily(
         &self,
-        _date: &str,
+        _date: chrono::NaiveDate,
     ) -> Result<Vec<(String, crate::models::chart::Candle)>> {
         Err(self.not_supported(Operation::ForexGroupedDaily))
     }
 }
 
-/// [`crate::Capability::FUNDAMENTALS`] — financial statements and share-supply data.
+/// [`crate::Capability::FUNDAMENTALS`]: financial statements and share-supply data.
 #[async_trait::async_trait]
 pub trait FundamentalsProvider: ProviderCore {
     /// Fetch one financial statement at one reporting frequency.
@@ -172,9 +172,7 @@ pub trait FundamentalsProvider: ProviderCore {
 
     /// Fetch price-target publication activity over trailing windows.
     ///
-    /// NOTE: analyst price targets aren't SEC-filed data — no keyless
-    /// provider in this crate publishes trailing-window target-publication
-    /// counts, so this stays FMP-only.
+    /// Among the built-in providers, only FMP serves this.
     async fn fetch_price_target_summary(
         &self,
         _symbol: &str,
@@ -224,34 +222,15 @@ pub trait FundamentalsProvider: ProviderCore {
 
     /// Fetch the raw per-analyst grade-action history behind
     /// [`fetch_rating_consensus`](Self::fetch_rating_consensus)'s rollup.
-    async fn fetch_grading_history(
+    async fn fetch_grading_actions(
         &self,
         _symbol: &str,
     ) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
-        Err(self.not_supported(Operation::GradingHistory))
-    }
-
-    /// Fetch analyst revenue, EBITDA and EPS estimates for `period`.
-    #[cfg(feature = "fmp")]
-    async fn fetch_analyst_estimates(
-        &self,
-        _symbol: &str,
-        _period: crate::finance::Period,
-    ) -> Result<Vec<crate::finance::AnalystEstimate>> {
-        Err(self.not_supported(Operation::AnalystEstimates))
-    }
-
-    /// Fetch analyst buy/hold/sell rating counts.
-    #[cfg(feature = "fmp")]
-    async fn fetch_analyst_recommendations(
-        &self,
-        _symbol: &str,
-    ) -> Result<Vec<crate::finance::AnalystRecommendation>> {
-        Err(self.not_supported(Operation::AnalystRecommendations))
+        Err(self.not_supported(Operation::GradingActions))
     }
 }
 
-/// [`crate::Capability::CORPORATE`] — news, corporate events, similar-symbol
+/// [`crate::Capability::CORPORATE`]: news, corporate events, similar-symbol
 /// recommendations.
 #[async_trait::async_trait]
 pub trait CorporateProvider: ProviderCore {
@@ -268,11 +247,10 @@ pub trait CorporateProvider: ProviderCore {
         _symbol: &str,
         _limit: u32,
     ) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
-        Err(self.not_supported(Operation::Recommendations))
+        Err(self.not_supported(Operation::SimilarSymbols))
     }
 
     /// Score one symbol from the sentiment insights on its recent news.
-    #[cfg(feature = "polygon")]
     async fn fetch_symbol_sentiment(
         &self,
         _symbol: &str,
@@ -295,7 +273,7 @@ pub trait CorporateProvider: ProviderCore {
     async fn fetch_earnings_transcript(
         &self,
         _symbol: &str,
-        _quarter: Option<&str>,
+        _quarter: Option<crate::FiscalQuarter>,
         _year: Option<i32>,
     ) -> Result<crate::models::corporate::earnings_transcript::EarningsTranscript> {
         Err(self.not_supported(Operation::EarningsTranscript))
@@ -318,32 +296,22 @@ pub trait CorporateProvider: ProviderCore {
     }
 }
 
-/// [`crate::Capability::OPTIONS`] — options chains.
+/// [`crate::Capability::OPTIONS`]: options chains.
 #[async_trait::async_trait]
 pub trait OptionsProvider: ProviderCore {
     /// Fetch the options chain for one symbol.
     async fn fetch_options(
         &self,
         symbol: &str,
-        date: Option<i64>,
+        date: Option<chrono::NaiveDate>,
     ) -> Result<crate::models::options::Options>;
 }
 
-/// [`crate::Capability::FILINGS`] — SEC filing data.
+/// [`crate::Capability::FILINGS`]: SEC filing data.
 #[async_trait::async_trait]
 pub trait FilingsProvider: ProviderCore {
     /// Fetch regulatory filings for one symbol.
     async fn fetch_filings(&self, symbol: &str) -> Result<crate::models::filings::ProviderFilings>;
-
-    /// Fetch insider transactions in the provider's own flat record shape.
-    #[cfg(feature = "fmp")]
-    async fn fetch_insider_transactions(
-        &self,
-        _symbol: &str,
-        _limit: u32,
-    ) -> Result<Vec<crate::finance::InsiderTransaction>> {
-        Err(self.not_supported(Operation::InsiderTrades))
-    }
 
     /// Fetch the sectioned text of one filing by accession number.
     async fn fetch_filing_sections(

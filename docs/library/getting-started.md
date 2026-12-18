@@ -1,4 +1,4 @@
-# Getting Started
+# Getting started
 
 !!! abstract "Cargo Docs"
     [docs.rs/finance-query](https://docs.rs/finance-query/latest/finance_query/)
@@ -13,7 +13,7 @@ finance-query = "3"
 tokio = { version = "1", features = ["full"] }
 ```
 
-### Optional Features
+### Optional features
 
 ```toml
 [dependencies]
@@ -22,10 +22,10 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 
 | Feature | Description |
 |---------|-------------|
-| `polygon` | Polygon.io API (5 req/sec free) |
+| `massive` | Massive API (5 req/min per asset class free) |
 | `fmp` | Financial Modeling Prep API (250 req/day free) |
 | `alphavantage` | Alpha Vantage API (25 req/day free) |
-| `crypto` | CoinGecko cryptocurrency data (keyless, 30 req/min) |
+| `coingecko` | CoinGecko cryptocurrency data (keyless, 30 req/min) |
 | `fred` | FRED macro-economic data and US Treasury yield curve (120 req/min, free API key) |
 | `worldbank` | World Bank Open Data global macro indicators (keyless) |
 | `fiscaldata` | US Treasury FiscalData federal debt and interest statistics (keyless) |
@@ -33,7 +33,7 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 | `frankfurter` | ECB reference exchange rates via Frankfurter (keyless forex) |
 | `binance` | Binance public market data (keyless crypto quotes and OHLCV) |
 | `kraken` | Kraken public market data (keyless crypto, US-accessible) |
-| `defi` | DefiLlama DeFi TVL, chain rankings and stablecoin supplies (keyless) |
+| `defillama` | DefiLlama DeFi TVL, chain rankings and stablecoin supplies (keyless) |
 | `finra` | FINRA daily short-sale volume (free, non-commercial use) |
 | `secftd` | SEC fails-to-deliver flat files on the EDGAR adapter (keyless) |
 | `openfigi` | OpenFIGI CUSIP/ISIN/SEDOL to ticker mapping (keyless) |
@@ -45,8 +45,8 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 | `senatetrades` | Senate Periodic Transaction Report disclosures (keyless, needs headless Chromium) |
 | `dataframe` | Polars DataFrame integration for data analysis |
 | `backtesting` | Strategy backtesting engine (includes `indicators`) |
-| `indicators` | 42 technical indicators (auto-enabled with `backtesting`) |
-| `risk` | Risk analytics: VaR, Sharpe/Sortino/Calmar, beta, drawdown (includes `indicators`) |
+| `indicators` | 44 technical indicators (auto-enabled with `backtesting`) |
+| `risk` | Risk analytics: VaR, Sharpe/Sortino/Calmar, beta, drawdown |
 | `sentiment` | Offline VADER sentiment scoring for news titles and transcripts (keyless) |
 | `translation` | Translate human-readable response fields (built-in dictionary + pluggable backend) |
 | `translation-offline` | Local opus-mt machine-translation backend (needs `cmake` + a C++ toolchain) |
@@ -54,7 +54,9 @@ finance-query = { version = "3", features = ["dataframe", "backtesting"] }
 
 RSS/Atom feeds need no feature flag.
 
-## Quick Example
+`fuzzing`, `bench-internals` and `bench-gate` exist for the repository's own fuzz and benchmark targets. They are internal, unstable and outside semver.
+
+## Quick example
 
 ```rust no_run covers=finance_query::de_quote
 use finance_query::{Ticker, Interval, TimeRange, format::Raw};
@@ -78,25 +80,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 <!-- soothfast:claim finance_query::de_quote.perfcnt.instructions < 11000000 -->
-The network round-trip dominates each call — deserialization is far from the bottleneck.
+The network round trip dominates each call, and deserialization is far from the bottleneck.
 
-## Multi-Provider Data Sources
+## Multi-provider data sources
 
 Finance Query supports multiple data providers through feature flags:
 
 ```bash
-export POLYGON_API_KEY="your-key"
+export MASSIVE_API_KEY="your-key"
 export FMP_API_KEY="your-key"
 ```
 
-```rust no_run feature=polygon
+```rust no_run feature=massive
 use finance_query::{Capability, Fetch, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // Route quote to Polygon, fall back to Yahoo (routing lives on Providers::builder)
+    // Route quote to Massive, fall back to Yahoo (routing lives on Providers::builder)
     let providers = Providers::builder()
-        .route(Capability::QUOTE, [Provider::Polygon, Provider::Yahoo])
+        .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         .fetch(Fetch::Sequential)
         .build()
         .await?;
@@ -105,11 +107,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Multi-Provider Architecture](providers/index.md) for all providers and strategies
+See [Multi-Provider Architecture](providers/index.md) for all providers and strategies.
 
-## Key Features
+## Features
 
-### 📊 Stock Data & Analysis
+### Stock data & analysis
 
 ```rust no_run
 use finance_query::{Ticker, format::Raw};
@@ -125,9 +127,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Ticker API](ticker.md) for complete reference
+See [Ticker API](ticker.md) for complete reference.
 
-### 📦 Batch Operations
+### Batch operations
 
 ```rust no_run
 use finance_query::{Interval, Tickers, TimeRange};
@@ -137,23 +139,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Fetch multiple symbols efficiently
     let tickers = Tickers::builder(vec!["AAPL", "MSFT", "GOOGL"]).logo().build().await?;
     let quotes = tickers.quotes().await?; // fetch quotes with logos if available
-    let sparks = tickers.spark(Interval::OneDay, TimeRange::FiveDays).await?;
+    let sparks = tickers.sparks(Interval::OneDay, TimeRange::FiveDays).await?;
     Ok(())
 }
 ```
 
-→ [Batch Tickers](tickers.md) for multi-symbol operations
+See [Batch Tickers](tickers.md) for multi-symbol operations.
 
-### 🔍 Market Discovery
+### Market discovery
 
 ```rust no_run covers=finance_query::de_search
-use finance_query::{finance, Screener, SearchOptions};
+use finance_query::{Screener, ScreenerOptions, SearchOptions, finance};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Search, screeners, trending stocks
     let results = finance::search("Tesla", &SearchOptions::default()).await?;
-    let actives = finance::screener(Screener::MostActives, 25).await?;
+    let actives = finance::screener(Screener::MostActives, &ScreenerOptions::new().count(25)?).await?;
     let trending = finance::trending(None).await?;
     Ok(())
 }
@@ -161,9 +163,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:claim finance_query::de_search.perfcnt.instructions < 72000 -->
 
-→ [Finance Module](finance.md) for market-wide data
+See [Finance Module](finance.md) for market-wide data.
 
-### 📊 DataFrame Support
+### DataFrame support
 
 ```rust no_run feature=dataframe
 use finance_query::{Interval, Ticker, TimeRange};
@@ -179,16 +181,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [DataFrame Support](dataframe.md) for data analysis
+See [DataFrame Support](dataframe.md) for data analysis.
 
-### 📈 Technical Indicators
+### Technical indicators
 
 ```rust no_run feature=indicators
 use finance_query::{Interval, Ticker, TimeRange};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // 42 indicators: RSI, MACD, Bollinger Bands, etc.
+    // 56 indicator values: RSI, MACD, Bollinger Bands, etc.
     let ticker = Ticker::new("AAPL").await?;
     let indicators = ticker.indicators(Interval::OneDay, TimeRange::ThreeMonths).await?;
 
@@ -199,9 +201,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Technical Indicators](indicators.md) for all available indicators
+See [Technical Indicators](indicators.md) for all available indicators.
 
-### 🔬 Backtesting
+### Backtesting
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;
@@ -223,9 +225,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [Backtesting](backtesting.md) for strategy building
+See [Backtesting](backtesting.md) for strategy building.
 
-### 📡 Real-time Streaming
+### Real-time streaming
 
 ```rust no_run
 use finance_query::streaming::PriceStream;
@@ -237,19 +239,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut stream = PriceStream::subscribe(["AAPL", "NVDA", "TSLA"]).await?;
 
     while let Some(price) = stream.next().await {
-        println!("{}: ${:.2} ({:+.2}%)",
-            price.symbol,
-            price.price,
-            price.change_percent
-        );
+        let price = price?;
+        let Some(last) = price.price else { continue };
+        match price.change_percent {
+            Some(change) => println!("{}: ${last:.2} ({change:+.2}%)", price.symbol),
+            None => println!("{}: ${last:.2}", price.symbol),
+        }
     }
     Ok(())
 }
 ```
 
-→ [Real-time Streaming](streaming.md) for WebSocket details
+See [Real-time Streaming](streaming.md) for WebSocket details.
 
-### 📁 SEC EDGAR Filings
+### SEC EDGAR filings
 
 ```rust no_run
 use finance_query::edgar;
@@ -264,8 +267,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Fetch all SEC filings metadata
     let submissions = edgar::submissions(cik).await?;
-    if let Some(recent) = submissions.filings.as_ref().and_then(|f| f.recent.as_ref()) {
-        println!("Recent filings: {}", recent.form.len());
+    if let Some(filings) = &submissions.filings {
+        println!("Recent filings: {}", filings.recent.len());
     }
 
     // Fetch structured XBRL financial data
@@ -274,9 +277,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-→ [EDGAR Module](providers/edgar.md) for SEC filing data
+See [EDGAR Module](providers/edgar.md) for SEC filing data.
 
-### ⚠️ Risk Analytics
+### Risk analytics
 
 ```rust no_run feature=risk
 use finance_query::{Interval, Ticker, TimeRange};
@@ -287,31 +290,35 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ticker = Ticker::new("AAPL").await?;
     let summary = ticker.risk(Interval::OneDay, TimeRange::OneYear, Some("SPY")).await?;
 
-    println!("VaR 95%:      {:.2}%", summary.var_95 * 100.0);
-    println!("Sharpe:       {:.2}", summary.sharpe.unwrap_or(0.0));
+    if let Some(var_95) = summary.var_95 {
+        println!("VaR 95%:      {:.2}%", var_95 * 100.0);
+    }
+    if let Some(sharpe) = summary.sharpe_ratio {
+        println!("Sharpe:       {:.2}", sharpe);
+    }
     println!("Max Drawdown: {:.2}%", summary.max_drawdown * 100.0);
     println!("Beta vs SPY:  {:.2}", summary.beta.unwrap_or(0.0));
     Ok(())
 }
 ```
 
-→ [Risk Analytics](risk.md) for portfolio risk metrics
+See [Risk Analytics](risk.md) for portfolio risk metrics.
 
-## Next Steps
+## Next steps
 
-**Start Here:**
+Start here:
 
-- [Ticker API](ticker.md) - Single symbol operations
-- [Multi-Provider Architecture](providers/index.md) - Configure and combine data providers
-- [Technical Indicators](indicators.md) - RSI, MACD, Bollinger Bands, and more
-- [Backtesting](backtesting.md) - Test trading strategies
+- [Ticker API](ticker.md): Single symbol operations
+- [Multi-Provider Architecture](providers/index.md): Configure and combine data providers
+- [Technical Indicators](indicators.md): RSI, MACD, Bollinger Bands, and more
+- [Backtesting](backtesting.md): Test trading strategies
 
-**Advanced:**
+Advanced:
 
-- [Batch Tickers](tickers.md) - Multi-symbol efficiency
-- [Finance Module](finance.md) - Market-wide searches
-- [DataFrame Support](dataframe.md) - Data analysis with Polars
-- [Configuration](configuration.md) - Regional settings and customization
-- [Real-time Streaming](streaming.md) - WebSocket price feeds
-- [SEC EDGAR](providers/edgar.md) - SEC filings and XBRL data
-- [Risk Analytics](risk.md) - Portfolio risk metrics
+- [Batch Tickers](tickers.md): Multi-symbol efficiency
+- [Finance Module](finance.md): Market-wide searches
+- [DataFrame Support](dataframe.md): Data analysis with Polars
+- [Configuration](configuration.md): Regional settings and customization
+- [Real-time Streaming](streaming.md): WebSocket price feeds
+- [SEC EDGAR](providers/edgar.md): SEC filings and XBRL data
+- [Risk Analytics](risk.md): Portfolio risk metrics

@@ -32,7 +32,7 @@ fn doc_block_line_50() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::FOREX, [Provider::Polygon, Provider::Frankfurter])
+            .route(Capability::FOREX, [Provider::Massive, Provider::Frankfurter])
             .build()
             .await?;
         Ok(())

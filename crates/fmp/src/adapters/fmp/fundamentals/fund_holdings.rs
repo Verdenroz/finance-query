@@ -1,13 +1,13 @@
 //! Fund holdings endpoints: ETF sector weightings, country weightings, and holdings.
 
-use crate::init;
+use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use crate::adapters::common::percent::strip_percent;
-use crate::error::Result;
-use crate::models::fundamentals::{
+use finance_query_base::error::Result;
+use finance_query_base::models::fundamentals::{
     EtfCountryWeighting, EtfHolding, EtfProfile, EtfSectorWeighting,
 };
+use finance_query_base::support::common::percent::strip_percent;
 
 use crate::adapters::fmp::build_client;
 
