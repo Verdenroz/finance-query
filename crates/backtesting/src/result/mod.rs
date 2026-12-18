@@ -136,7 +136,7 @@ impl BacktestResult {
              Period: {} bars\n\
              Initial: ${:.2} -> Final: ${:.2}\n\
              Return: {:.2}% | Sharpe: {} | Max DD: {:.2}%\n\
-             Trades: {} | Win Rate: {:.1}% | Profit Factor: {}",
+             Trades: {} | Win Rate: {} | Profit Factor: {}",
             self.strategy_name,
             self.symbol,
             self.equity_curve.len(),
@@ -148,7 +148,9 @@ impl BacktestResult {
                 .map_or_else(|| "n/a".to_string(), |sharpe| format!("{sharpe:.2}")),
             self.metrics.max_drawdown * 100.0,
             self.metrics.total_trades,
-            self.metrics.win_rate * 100.0,
+            self.metrics
+                .win_rate
+                .map_or_else(|| "n/a".to_string(), |rate| format!("{:.1}%", rate * 100.0)),
             self.metrics
                 .profit_factor
                 .map_or_else(|| "n/a".to_string(), |pf| format!("{pf:.2}")),

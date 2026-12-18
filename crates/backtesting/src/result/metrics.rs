@@ -56,8 +56,8 @@ pub struct PerformanceMetrics {
     /// The denominator is `total_trades`, which includes break-even trades
     /// (`pnl == 0.0`).  Break-even trades are neither wins nor losses, so they
     /// reduce the win rate without appearing in `winning_trades` or
-    /// `losing_trades`.
-    pub win_rate: f64,
+    /// `losing_trades`. `None` without trades.
+    pub win_rate: Option<f64>,
 
     /// Profit factor: `gross_profit / gross_loss`.
     ///
@@ -65,17 +65,20 @@ pub struct PerformanceMetrics {
     /// trade, undefined without one.
     pub profit_factor: Option<f64>,
 
-    /// Average trade return as a fraction (see `Trade::net_return`)
-    pub avg_trade_return: f64,
+    /// Average trade return as a fraction (see `Trade::net_return`), `None`
+    /// without trades.
+    pub avg_trade_return: Option<f64>,
 
-    /// Average winning trade return as a fraction
-    pub avg_win_return: f64,
+    /// Average winning trade return as a fraction, `None` without a winning
+    /// trade.
+    pub avg_win_return: Option<f64>,
 
-    /// Average losing trade return as a fraction (negative)
-    pub avg_loss_return: f64,
+    /// Average losing trade return as a fraction (negative), `None` without a
+    /// losing trade.
+    pub avg_loss_return: Option<f64>,
 
-    /// Average trade duration in seconds
-    pub avg_trade_duration_secs: f64,
+    /// Average trade duration in seconds, `None` without trades.
+    pub avg_trade_duration_secs: Option<f64>,
 
     /// Total number of trades.
     ///
@@ -133,11 +136,13 @@ pub struct PerformanceMetrics {
     /// Signals that were executed
     pub executed_signals: usize,
 
-    /// Average duration of winning trades in seconds
-    pub avg_win_duration_secs: f64,
+    /// Average duration of winning trades in seconds, `None` without a
+    /// winning trade.
+    pub avg_win_duration_secs: Option<f64>,
 
-    /// Average duration of losing trades in seconds
-    pub avg_loss_duration_secs: f64,
+    /// Average duration of losing trades in seconds, `None` without a losing
+    /// trade.
+    pub avg_loss_duration_secs: Option<f64>,
 
     /// Fraction of backtest time spent with an open position (0.0-1.0)
     pub time_in_market: f64,
@@ -259,12 +264,12 @@ impl PerformanceMetrics {
             sortino_ratio: None,
             max_drawdown: 0.0,
             max_drawdown_bars: 0,
-            win_rate: 0.0,
+            win_rate: None,
             profit_factor: None,
-            avg_trade_return: 0.0,
-            avg_win_return: 0.0,
-            avg_loss_return: 0.0,
-            avg_trade_duration_secs: 0.0,
+            avg_trade_return: None,
+            avg_win_return: None,
+            avg_loss_return: None,
+            avg_trade_duration_secs: None,
             total_trades: 0,
             winning_trades: 0,
             losing_trades: 0,
@@ -279,8 +284,8 @@ impl PerformanceMetrics {
             short_trades: 0,
             total_signals,
             executed_signals,
-            avg_win_duration_secs: 0.0,
-            avg_loss_duration_secs: 0.0,
+            avg_win_duration_secs: None,
+            avg_loss_duration_secs: None,
             time_in_market: 0.0,
             max_idle_secs: 0,
             total_dividend_income: 0.0,
@@ -387,12 +392,12 @@ impl PerformanceMetrics {
                 sortino_ratio,
                 max_drawdown,
                 max_drawdown_bars,
-                win_rate: 0.0,
+                win_rate: None,
                 profit_factor: None,
-                avg_trade_return: 0.0,
-                avg_win_return: 0.0,
-                avg_loss_return: 0.0,
-                avg_trade_duration_secs: 0.0,
+                avg_trade_return: None,
+                avg_win_return: None,
+                avg_loss_return: None,
+                avg_trade_duration_secs: None,
                 total_trades: 0,
                 winning_trades: 0,
                 losing_trades: 0,
@@ -407,8 +412,8 @@ impl PerformanceMetrics {
                 short_trades: 0,
                 total_signals,
                 executed_signals,
-                avg_win_duration_secs: 0.0,
-                avg_loss_duration_secs: 0.0,
+                avg_win_duration_secs: None,
+                avg_loss_duration_secs: None,
                 time_in_market: 0.0,
                 max_idle_secs: 0,
                 total_dividend_income: 0.0,
@@ -429,17 +434,12 @@ impl PerformanceMetrics {
 
         let avg_trade_return = stats.total_return_sum / total_trades as f64;
 
-        let avg_win_return = if !stats.winning_returns.is_empty() {
+        let avg_win_return = (!stats.winning_returns.is_empty()).then(|| {
             stats.winning_returns.iter().sum::<f64>() / stats.winning_returns.len() as f64
-        } else {
-            0.0
-        };
+        });
 
-        let avg_loss_return = if !stats.losing_returns.is_empty() {
-            stats.losing_returns.iter().sum::<f64>() / stats.losing_returns.len() as f64
-        } else {
-            0.0
-        };
+        let avg_loss_return = (!stats.losing_returns.is_empty())
+            .then(|| stats.losing_returns.iter().sum::<f64>() / stats.losing_returns.len() as f64);
 
         let avg_trade_duration_secs = stats.total_duration as f64 / total_trades as f64;
 
@@ -458,7 +458,9 @@ impl PerformanceMetrics {
         } else {
             0.0
         };
-        let kelly_criterion = calculate_kelly(kelly_win_rate, avg_win_return, avg_loss_return);
+        let kelly_criterion = avg_win_return
+            .zip(avg_loss_return)
+            .and_then(|(win, loss)| calculate_kelly(kelly_win_rate, win, loss));
         let sqn = calculate_sqn(&stats.all_returns);
         // Dollar expectancy: expected profit per trade in the same currency as
         // initial_capital. This is distinct from avg_trade_return (which
@@ -485,12 +487,12 @@ impl PerformanceMetrics {
             sortino_ratio,
             max_drawdown,
             max_drawdown_bars,
-            win_rate,
+            win_rate: Some(win_rate),
             profit_factor,
-            avg_trade_return,
+            avg_trade_return: Some(avg_trade_return),
             avg_win_return,
             avg_loss_return,
-            avg_trade_duration_secs,
+            avg_trade_duration_secs: Some(avg_trade_duration_secs),
             total_trades,
             winning_trades: stats.winning_trades,
             losing_trades: stats.losing_trades,
@@ -546,6 +548,35 @@ mod tests {
 
         assert_eq!(metrics.total_trades, 0);
         assert!((metrics.total_return - 0.01).abs() < 1e-4);
+        assert_eq!(metrics.win_rate, None);
+        assert_eq!(metrics.avg_trade_return, None);
+        assert_eq!(metrics.avg_trade_duration_secs, None);
+    }
+
+    #[test]
+    fn averages_without_a_losing_trade_leave_the_loss_side_none() {
+        let trades = vec![make_trade(100.0, 0.10, true), make_trade(50.0, 0.04, true)];
+        let equity = vec![
+            EquityPoint {
+                timestamp: 0,
+                equity: 10_000.0,
+                drawdown: 0.0,
+            },
+            EquityPoint {
+                timestamp: 100,
+                equity: 10_150.0,
+                drawdown: 0.0,
+            },
+        ];
+
+        let metrics = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 2, 2, 0.0, 252.0);
+        assert_eq!(metrics.win_rate, Some(1.0));
+        assert!((metrics.avg_trade_return.unwrap() - 0.07).abs() < 1e-12);
+        assert!((metrics.avg_win_return.unwrap() - 0.07).abs() < 1e-12);
+        assert_eq!(metrics.avg_loss_return, None);
+        assert_eq!(metrics.avg_trade_duration_secs, Some(100.0));
+        assert_eq!(metrics.avg_win_duration_secs, Some(100.0));
+        assert_eq!(metrics.avg_loss_duration_secs, None);
     }
 
     #[test]
@@ -638,7 +669,7 @@ mod tests {
         assert_eq!(metrics.total_trades, 4);
         assert_eq!(metrics.winning_trades, 3);
         assert_eq!(metrics.losing_trades, 1);
-        assert!((metrics.win_rate - 0.75).abs() < 0.01);
+        assert!((metrics.win_rate.unwrap() - 0.75).abs() < 0.01);
         assert_eq!(metrics.long_trades, 3);
         assert_eq!(metrics.short_trades, 1);
     }
@@ -822,7 +853,7 @@ mod tests {
 
         let metrics = PerformanceMetrics::calculate(&trades, &equity, 10000.0, 4, 4, 0.0, 252.0);
 
-        assert!((metrics.win_rate - 0.25).abs() < 1e-9);
+        assert!((metrics.win_rate.unwrap() - 0.25).abs() < 1e-9);
         assert!(
             (metrics.kelly_criterion.unwrap() - 0.25).abs() < 1e-9,
             "expected 0.25, got {:?}",

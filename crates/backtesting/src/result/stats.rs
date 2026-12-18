@@ -299,7 +299,7 @@ pub(super) fn calculate_risk_ratios(
 }
 
 /// Calculate average duration (in seconds) for winning and losing trades separately.
-pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (f64, f64) {
+pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (Option<f64>, Option<f64>) {
     let (win_sum, win_count, loss_sum, loss_count) =
         trades
             .iter()
@@ -313,18 +313,10 @@ pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (f64, f64) {
                 }
             });
 
-    let avg_win = if win_count == 0 {
-        0.0
-    } else {
-        win_sum as f64 / win_count as f64
-    };
-    let avg_loss = if loss_count == 0 {
-        0.0
-    } else {
-        loss_sum as f64 / loss_count as f64
-    };
-
-    (avg_win, avg_loss)
+    (
+        (win_count > 0).then(|| win_sum as f64 / win_count as f64),
+        (loss_count > 0).then(|| loss_sum as f64 / loss_count as f64),
+    )
 }
 
 /// Calculate fraction of backtest time spent in a position.

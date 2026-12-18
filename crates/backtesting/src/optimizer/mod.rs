@@ -278,7 +278,7 @@ impl OptimizeMetric {
             OptimizeMetric::SortinoRatio => m.sortino_ratio,
             OptimizeMetric::CalmarRatio => m.calmar_ratio,
             OptimizeMetric::ProfitFactor => m.profit_factor,
-            OptimizeMetric::WinRate => Some(m.win_rate),
+            OptimizeMetric::WinRate => m.win_rate,
             OptimizeMetric::MinDrawdown => Some(-m.max_drawdown),
             OptimizeMetric::OmegaRatio => m.omega_ratio,
             OptimizeMetric::Expectancy => Some(m.expectancy),

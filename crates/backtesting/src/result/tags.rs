@@ -303,7 +303,7 @@ mod tests {
         );
         let metrics = result.metrics_by_tag("nonexistent");
         assert_eq!(metrics.total_trades, 0);
-        assert_eq!(metrics.win_rate, 0.0);
+        assert_eq!(metrics.win_rate, None);
     }
 
     #[test]
@@ -332,7 +332,7 @@ mod tests {
         );
         let metrics = result.metrics_by_tag("win");
         assert!(
-            (metrics.win_rate - 1.0).abs() < 1e-9,
+            (metrics.win_rate.unwrap() - 1.0).abs() < 1e-9,
             "expected 100% win rate"
         );
     }
@@ -348,9 +348,9 @@ mod tests {
         );
         let metrics = result.metrics_by_tag("mixed");
         assert!(
-            (metrics.win_rate - 0.5).abs() < 1e-9,
+            (metrics.win_rate.unwrap() - 0.5).abs() < 1e-9,
             "expected 50% win rate, got {}",
-            metrics.win_rate
+            metrics.win_rate.unwrap()
         );
     }
 
@@ -391,7 +391,7 @@ mod tests {
         assert_eq!(metrics.long_trades, 1);
         assert_eq!(metrics.short_trades, 1);
         assert!(
-            (metrics.win_rate - 1.0).abs() < 1e-9,
+            (metrics.win_rate.unwrap() - 1.0).abs() < 1e-9,
             "both trades are profitable"
         );
     }

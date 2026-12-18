@@ -118,12 +118,12 @@ type GqlBacktestMetrics {
 	sortinoRatio: Float
 	maxDrawdown: Float!
 	maxDrawdownBars: Int!
-	winRate: Float!
+	winRate: Float
 	profitFactor: Float
-	avgTradeReturn: Float!
-	avgWinReturn: Float!
-	avgLossReturn: Float!
-	avgTradeDurationSecs: Float!
+	avgTradeReturn: Float
+	avgWinReturn: Float
+	avgLossReturn: Float
+	avgTradeDurationSecs: Float
 	totalTrades: Int!
 	winningTrades: Int!
 	losingTrades: Int!
@@ -138,8 +138,8 @@ type GqlBacktestMetrics {
 	shortTrades: Int!
 	totalSignals: Int!
 	executedSignals: Int!
-	avgWinDurationSecs: Float!
-	avgLossDurationSecs: Float!
+	avgWinDurationSecs: Float
+	avgLossDurationSecs: Float
 	timeInMarket: Float!
 	maxIdleSecs: Int!
 	totalDividendIncome: Float!

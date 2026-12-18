@@ -76,8 +76,9 @@ pub struct ComparisonRow {
     /// Maximum drawdown as a fraction (0.0 to 1.0).
     pub max_drawdown: f64,
 
-    /// Win rate as a fraction (0.0-1.0): `winning_trades / total_trades`.
-    pub win_rate: f64,
+    /// Win rate as a fraction (0.0-1.0): `winning_trades / total_trades`,
+    /// `None` without trades.
+    pub win_rate: Option<f64>,
 
     /// Profit factor (`gross_profit / gross_loss`), `None` without a losing
     /// trade.
@@ -270,12 +271,12 @@ mod tests {
             calmar_ratio: Some(0.0),
             max_drawdown,
             max_drawdown_bars: 0,
-            win_rate: 0.0,
+            win_rate: None,
             profit_factor: Some(1.0),
-            avg_trade_return: 0.0,
-            avg_win_return: 0.0,
-            avg_loss_return: 0.0,
-            avg_trade_duration_secs: 0.0,
+            avg_trade_return: None,
+            avg_win_return: None,
+            avg_loss_return: None,
+            avg_trade_duration_secs: None,
             total_trades: 1,
             winning_trades: 1,
             losing_trades: 0,
@@ -289,8 +290,8 @@ mod tests {
             short_trades: 0,
             total_signals: 1,
             executed_signals: 1,
-            avg_win_duration_secs: 0.0,
-            avg_loss_duration_secs: 0.0,
+            avg_win_duration_secs: None,
+            avg_loss_duration_secs: None,
             time_in_market: 0.5,
             max_idle_secs: 0,
             total_dividend_income: 0.0,

@@ -366,11 +366,11 @@ fn doc_block_line_476() {
         println!("Total Trades:    {}", result.metrics.total_trades);
         println!("Winning Trades:  {}", result.metrics.winning_trades);
         println!("Losing Trades:   {}", result.metrics.losing_trades);
-        println!("Win Rate:        {:.2}%", result.metrics.win_rate * 100.0);
+        println!("Win Rate:        {:.4?}", result.metrics.win_rate);
         println!("Profit Factor:   {:.2?}", result.metrics.profit_factor);
-        println!("Avg Trade:       {:.2}%", result.metrics.avg_trade_return * 100.0);
-        println!("Avg Win:         {:.2}%", result.metrics.avg_win_return * 100.0);
-        println!("Avg Loss:        {:.2}%", result.metrics.avg_loss_return * 100.0);
+        println!("Avg Trade:       {:.4?}", result.metrics.avg_trade_return);
+        println!("Avg Win:         {:.4?}", result.metrics.avg_win_return);
+        println!("Avg Loss:        {:.4?}", result.metrics.avg_loss_return);
         println!("Largest Win:     ${:.2}", result.metrics.largest_win);
         println!("Largest Loss:    ${:.2}", result.metrics.largest_loss);
         println!("Max Consec. Wins:   {}", result.metrics.max_consecutive_wins);
@@ -1181,7 +1181,7 @@ fn doc_block_line_1480() {
         println!("=========================");
         println!("Total Return: {:.2}%",  result.metrics.total_return * 100.0);
         println!("Sharpe Ratio: {:.2?}",   result.metrics.sharpe_ratio);
-        println!("Win Rate:     {:.2}%",  result.metrics.win_rate * 100.0);
+        println!("Win Rate:     {:.4?}",   result.metrics.win_rate);
         println!("Total Trades: {}",      result.metrics.total_trades);
         println!("Max Drawdown: {:.2}%",  result.metrics.max_drawdown * 100.0);
 
