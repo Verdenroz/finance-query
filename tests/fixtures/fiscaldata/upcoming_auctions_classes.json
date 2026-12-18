@@ -1,0 +1,52 @@
+{
+  "data": [
+    {
+      "record_date": "2024-04-05",
+      "security_type": "TIPS Note",
+      "security_term": "5-Year",
+      "reopening": "No",
+      "cusip": "91282CKL4",
+      "offering_amt": "23000000000",
+      "announcemt_date": "2024-04-11",
+      "auction_date": "2024-04-18",
+      "issue_date": "2024-04-30"
+    },
+    {
+      "record_date": "2024-04-12",
+      "security_type": "FRN Note",
+      "security_term": "2-Year",
+      "reopening": "No",
+      "cusip": "91282CKM2",
+      "offering_amt": "30000000000",
+      "announcemt_date": "2024-04-18",
+      "auction_date": "2024-04-24",
+      "issue_date": "2024-04-30"
+    },
+    {
+      "record_date": "2024-11-08",
+      "security_type": "CMB",
+      "security_term": "42-Day",
+      "reopening": "Yes",
+      "cusip": "912797LR6",
+      "offering_amt": "80000000000",
+      "announcemt_date": "2024-11-14",
+      "auction_date": "2024-11-19",
+      "issue_date": "2024-11-21"
+    },
+    {
+      "record_date": "2026-10-09",
+      "security_type": "Bond",
+      "security_term": "19-Year 10-Month",
+      "reopening": "Yes",
+      "cusip": "912810UX4",
+      "offering_amt": "13000000000",
+      "announcemt_date": "2026-10-15",
+      "auction_date": "2026-10-21",
+      "issue_date": "2026-10-23"
+    }
+  ],
+  "meta": {
+    "count": 4,
+    "total-pages": 1
+  }
+}

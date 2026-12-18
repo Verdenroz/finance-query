@@ -73,10 +73,10 @@ fn roundtrip_commitments_of_traders_keeps_every_field() {
 
     assert_eq!(cot.symbol, "GC=F");
     assert_eq!(
-        cot.market_and_exchange_name,
-        "GOLD - COMMODITY EXCHANGE INC."
+        cot.market_and_exchange_name.as_deref(),
+        Some("GOLD - COMMODITY EXCHANGE INC.")
     );
-    assert_eq!(cot.cftc_contract_market_code, "088691");
+    assert_eq!(cot.cftc_contract_market_code.as_deref(), Some("088691"));
 
     let obs = cot
         .observations
@@ -185,8 +185,8 @@ async fn sdl_field_names_are_the_graphql_spelling_not_the_serde_one() {
         "reportDate: String!",
         "openInterest: Float",
         "producerMerchantLong: Float",
-        "marketAndExchangeName: String!",
-        "cftcContractMarketCode: String!",
+        "marketAndExchangeName: String",
+        "cftcContractMarketCode: String",
         // async-graphql capitalises the digit-led segment; serde's camelCase
         // would leave it as `...24h` / `...24hUsd`.
         "changePercent24h: Float",

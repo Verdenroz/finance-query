@@ -1,0 +1,195 @@
+{
+  "data": [
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Bill",
+      "security_term": "6-Week",
+      "reopening": "Yes",
+      "cusip": "912797VG9",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-22",
+      "auction_date": "2026-10-27",
+      "issue_date": "2026-10-29"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Note",
+      "security_term": "7-Year",
+      "reopening": "No",
+      "cusip": "91282CRV5",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-22",
+      "auction_date": "2026-10-29",
+      "issue_date": "2026-11-02"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Bill",
+      "security_term": "4-Week",
+      "reopening": "Yes",
+      "cusip": "912797VY0",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-20",
+      "auction_date": "2026-10-22",
+      "issue_date": "2026-10-27"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Note",
+      "security_term": "2-Year",
+      "reopening": "No",
+      "cusip": "91282CRU7",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-22",
+      "auction_date": "2026-10-26",
+      "issue_date": "2026-11-02"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Note",
+      "security_term": "2-Year",
+      "reopening": "No",
+      "cusip": "91282CRS2",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-22",
+      "auction_date": "2026-10-28",
+      "issue_date": "2026-11-02"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Bill",
+      "security_term": "8-Week",
+      "reopening": "Yes",
+      "cusip": "912797WG8",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-20",
+      "auction_date": "2026-10-22",
+      "issue_date": "2026-10-27"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Bill",
+      "security_term": "52-Week",
+      "reopening": "No",
+      "cusip": "912797WT0",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-22",
+      "auction_date": "2026-10-27",
+      "issue_date": "2026-10-29"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Bill",
+      "security_term": "26-Week",
+      "reopening": "No",
+      "cusip": "912797WW3",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-22",
+      "auction_date": "2026-10-26",
+      "issue_date": "2026-10-29"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Note",
+      "security_term": "5-Year",
+      "reopening": "No",
+      "cusip": "91282CRT0",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-22",
+      "auction_date": "2026-10-27",
+      "issue_date": "2026-11-02"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Bill",
+      "security_term": "17-Week",
+      "reopening": "No",
+      "cusip": "912797XA0",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-20",
+      "auction_date": "2026-10-21",
+      "issue_date": "2026-10-27"
+    },
+    {
+      "record_date": "2026-10-16",
+      "security_type": "Bill",
+      "security_term": "13-Week",
+      "reopening": "Yes",
+      "cusip": "912797VU8",
+      "offering_amt": "null",
+      "announcemt_date": "2026-10-22",
+      "auction_date": "2026-10-26",
+      "issue_date": "2026-10-29"
+    },
+    {
+      "record_date": "2026-10-09",
+      "security_type": "Bill",
+      "security_term": "13-Week",
+      "reopening": "Yes",
+      "cusip": "912797TM9",
+      "offering_amt": "95000000000",
+      "announcemt_date": "2026-10-15",
+      "auction_date": "2026-10-19",
+      "issue_date": "2026-10-22"
+    },
+    {
+      "record_date": "2026-10-09",
+      "security_type": "Bill",
+      "security_term": "6-Week",
+      "reopening": "Yes",
+      "cusip": "912797VA2",
+      "offering_amt": "95000000000",
+      "announcemt_date": "2026-10-15",
+      "auction_date": "2026-10-20",
+      "issue_date": "2026-10-22"
+    },
+    {
+      "record_date": "2026-10-09",
+      "security_type": "Note",
+      "security_term": "5-Year",
+      "reopening": "No",
+      "cusip": "91282CRR4",
+      "offering_amt": "26000000000",
+      "announcemt_date": "2026-10-15",
+      "auction_date": "2026-10-22",
+      "issue_date": "2026-10-30"
+    },
+    {
+      "record_date": "2026-10-09",
+      "security_type": "Bill",
+      "security_term": "26-Week",
+      "reopening": "No",
+      "cusip": "912797WV5",
+      "offering_amt": "82000000000",
+      "announcemt_date": "2026-10-15",
+      "auction_date": "2026-10-19",
+      "issue_date": "2026-10-22"
+    },
+    {
+      "record_date": "2026-10-09",
+      "security_type": "Bond",
+      "security_term": "19-Year 10-Month",
+      "reopening": "Yes",
+      "cusip": "912810UX4",
+      "offering_amt": "13000000000",
+      "announcemt_date": "2026-10-15",
+      "auction_date": "2026-10-21",
+      "issue_date": "2026-10-23"
+    },
+    {
+      "record_date": "2026-01-16",
+      "security_type": "Note",
+      "security_term": "2-Year",
+      "reopening": "No",
+      "cusip": "91282CPV7",
+      "offering_amt": "null",
+      "announcemt_date": "2026-01-22",
+      "auction_date": "2026-01-26",
+      "issue_date": "2026-02-02"
+    }
+  ],
+  "meta": {
+    "count": 17,
+    "total-pages": 1
+  }
+}

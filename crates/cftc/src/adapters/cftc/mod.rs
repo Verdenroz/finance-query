@@ -49,6 +49,7 @@ pub use futures::fetch_commitments_of_traders_response;
 mod tests {
     use super::futures::{resolve_contract_code, to_canonical};
     use super::*;
+    use finance_query_base::NaiveDate;
     use finance_query_base::error::FinanceError;
     use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
@@ -126,17 +127,17 @@ mod tests {
             .await;
 
         let rows = test_client(&server.url())
-            .commitments_of_traders(&resolve_contract_code("GC=F"))
+            .commitments_of_traders(&resolve_contract_code("GC=F"), None)
             .await
             .unwrap();
-        let series = to_canonical("GC=F", rows).unwrap();
+        let series = to_canonical("GC=F", rows, None).unwrap();
 
         assert_eq!(series.symbol, "GC=F");
         assert_eq!(
-            series.market_and_exchange_name,
-            "GOLD - COMMODITY EXCHANGE INC."
+            series.market_and_exchange_name.as_deref(),
+            Some("GOLD - COMMODITY EXCHANGE INC.")
         );
-        assert_eq!(series.cftc_contract_market_code, "088691");
+        assert_eq!(series.cftc_contract_market_code.as_deref(), Some("088691"));
         assert_eq!(series.observations.len(), 2);
         // Reversed into chronological order despite the API's newest-first payload.
         assert_eq!(series.observations[0].report_date.to_string(), "2026-07-21");
@@ -145,6 +146,61 @@ mod tests {
         assert_eq!(series.observations[1].managed_money_long, Some(135093.0));
         assert_eq!(series.observations[1].managed_money_short, Some(15298.0));
         assert_eq!(series.observations[1].swap_dealer_short, Some(215421.0));
+    }
+
+    #[tokio::test]
+    async fn a_range_reaches_the_wire_and_returns_every_report_in_it() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded(
+                    "$where".into(),
+                    "cftc_contract_market_code='088691' AND report_date_as_yyyy_mm_dd \
+                     between '2020-01-01T00:00:00' and '2020-01-31T00:00:00'"
+                        .into(),
+                ),
+                mockito::Matcher::UrlEncoded("$limit".into(), "10000".into()),
+            ]))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../../../tests/fixtures/cftc/gold_2020_01.json"
+            ))
+            .create_async()
+            .await;
+
+        let range = (
+            NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 31).unwrap(),
+        );
+        let rows = test_client(&server.url())
+            .commitments_of_traders("088691", Some(range))
+            .await
+            .unwrap();
+        let series = to_canonical("088691", rows, None).unwrap();
+        let dates: Vec<String> = series
+            .observations
+            .iter()
+            .map(|o| o.report_date.to_string())
+            .collect();
+        assert_eq!(
+            dates,
+            ["2020-01-07", "2020-01-14", "2020-01-21", "2020-01-28"]
+        );
+        assert_eq!(series.observations[3].open_interest, Some(715539.0));
+    }
+
+    #[tokio::test]
+    async fn a_range_ending_before_it_starts_is_rejected() {
+        let range = (
+            NaiveDate::from_ymd_opt(2020, 2, 1).unwrap(),
+            NaiveDate::from_ymd_opt(2020, 1, 1).unwrap(),
+        );
+        assert!(matches!(
+            fetch_commitments_of_traders_response("GC=F", Some(range)).await,
+            Err(FinanceError::InvalidParameter { .. })
+        ));
     }
 
     #[tokio::test]
@@ -160,10 +216,10 @@ mod tests {
             .await;
 
         let rows = test_client(&server.url())
-            .commitments_of_traders("999999")
+            .commitments_of_traders("999999", None)
             .await
             .unwrap();
-        let err = to_canonical("999999", rows).unwrap_err();
+        let err = to_canonical("999999", rows, None).unwrap_err();
         assert!(
             matches!(err, FinanceError::SymbolNotFound { .. }),
             "{err:?}"
@@ -188,7 +244,7 @@ mod tests {
             .await;
 
         let err = test_client(&server.url())
-            .commitments_of_traders("088691")
+            .commitments_of_traders("088691", None)
             .await
             .unwrap_err();
         match err {
@@ -210,7 +266,7 @@ mod tests {
             .await;
 
         let err = test_client(&server.url())
-            .commitments_of_traders("088691")
+            .commitments_of_traders("088691", None)
             .await
             .unwrap_err();
         assert!(

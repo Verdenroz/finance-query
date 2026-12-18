@@ -49,13 +49,37 @@ pub(crate) async fn fetch_index_constituent_changes_response(
     }
 }
 
+/// Header row of the S&P 500 constituents table, in the column order the
+/// row parser reads.
+const SP500_CONSTITUENT_HEADERS: [&str; 8] = [
+    "Symbol",
+    "Security",
+    "GICS Sector",
+    "GICS Sub-Industry",
+    "Headquarters Location",
+    "Date added",
+    "CIK",
+    "Founded",
+];
+
+fn has_constituent_headers(table: &str) -> bool {
+    let headers: Vec<String> = html::find_all(table, "th")
+        .iter()
+        .map(|th| th.text().split_whitespace().collect::<Vec<_>>().join(" "))
+        .collect();
+    headers.starts_with(&SP500_CONSTITUENT_HEADERS.map(String::from))
+}
+
 fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
-    let table = html::find_first(page, "table").ok_or_else(|| {
-        FinanceError::response_structure(
-            "table",
-            "no constituents table found on the S&P 500 Wikipedia page",
-        )
-    })?;
+    let table = html::find_all(page, "table")
+        .into_iter()
+        .find(|t| has_constituent_headers(t.inner))
+        .ok_or_else(|| {
+            FinanceError::response_structure(
+                "table",
+                "no table on the S&P 500 Wikipedia page has the constituents header columns",
+            )
+        })?;
 
     let constituents: Vec<IndexConstituent> = html::find_all(table.inner, "tr")
         .into_iter()
@@ -105,9 +129,9 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
                 let text: Vec<String> = cells.iter().map(|c| c.text().trim().to_string()).collect();
                 init!(IndexConstituentChange {
                     date: parse_wiki_date(&text[0]),
-                    symbol: non_empty(&text[1]),
+                    added_symbol: non_empty(&text[1]),
                     added_security: non_empty(&text[2]),
-                    removed_ticker: non_empty(&text[3]),
+                    removed_symbol: non_empty(&text[3]),
                     removed_security: non_empty(&text[4]),
                     reason: non_empty(&text[5]),
                 })
@@ -177,6 +201,32 @@ mod tests {
         assert_eq!(mmm.founded.as_deref(), Some("1902"));
     }
 
+    const LIVE_TABLE: &str =
+        include_str!("../../../../../tests/fixtures/wikipedia/sp500_constituents.html");
+
+    #[test]
+    fn constituents_table_is_found_by_its_headers_not_its_position() {
+        let decoy = "<table><tr><th>Ticker</th></tr><tr>\
+            <td>a</td><td>b</td><td>c</td><td>d</td><td>e</td><td>f</td><td>g</td><td>h</td>\
+            </tr></table>";
+        let constituents = parse_sp500_constituents(&format!("{decoy}{LIVE_TABLE}")).unwrap();
+        let symbols: Vec<&str> = constituents.iter().map(|c| c.symbol.as_str()).collect();
+        assert_eq!(symbols, ["MMM", "AOS"]);
+        assert_eq!(
+            constituents[1].headquarters.as_deref(),
+            Some("Milwaukee, Wisconsin")
+        );
+    }
+
+    #[test]
+    fn reordered_constituent_columns_are_a_structure_error() {
+        let reordered = LIVE_TABLE.replacen("Security", "Name", 1);
+        assert!(matches!(
+            parse_sp500_constituents(&reordered),
+            Err(FinanceError::ResponseStructure { .. })
+        ));
+    }
+
     #[test]
     fn a_page_with_no_table_errors() {
         let err = parse_sp500_constituents("<html><body>no tables here</body></html>").unwrap_err();
@@ -216,9 +266,9 @@ mod tests {
         assert_eq!(changes.len(), 1);
         let change = &changes[0];
         assert_eq!(change.date, NaiveDate::from_ymd_opt(2026, 8, 18));
-        assert_eq!(change.symbol.as_deref(), Some("RDDT"));
+        assert_eq!(change.added_symbol.as_deref(), Some("RDDT"));
         assert_eq!(change.added_security.as_deref(), Some("Reddit"));
-        assert_eq!(change.removed_ticker.as_deref(), Some("AVB"));
+        assert_eq!(change.removed_symbol.as_deref(), Some("AVB"));
         assert_eq!(
             change.removed_security.as_deref(),
             Some("AvalonBay Communities")

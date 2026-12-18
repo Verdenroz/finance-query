@@ -122,12 +122,12 @@ pub struct IndexConstituentChange {
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
     pub date: Option<NaiveDate>,
-    /// Ticker symbol the change concerns
-    pub symbol: Option<String>,
+    /// Ticker that was added; `None` on a removal-only change
+    pub added_symbol: Option<String>,
     /// Security that was added
     pub added_security: Option<String>,
-    /// Ticker that was removed
-    pub removed_ticker: Option<String>,
+    /// Ticker that was removed; `None` on an addition-only change
+    pub removed_symbol: Option<String>,
     /// Security that was removed
     pub removed_security: Option<String>,
     /// Reason for the change
