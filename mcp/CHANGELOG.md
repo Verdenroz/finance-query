@@ -27,10 +27,10 @@ tools are new and no tool is renamed or removed.
 ### Changed
 
 - **`run_backtest` parameters are renamed** with no aliases:
-  `commission_pct`, `slippage_pct`, `spread_pct`, `transaction_tax_pct`,
-  `maintenance_margin_pct`, `stop_loss_pct`, `take_profit_pct` and
-  `trailing_stop_pct` become `*_rate`, and `position_size_pct` becomes
-  `position_size_fraction`. Values are unchanged (#914).
+  `commission_pct`, `slippage_pct`, `maintenance_margin_pct`,
+  `stop_loss_pct` and `take_profit_pct` become `*_rate`, and
+  `position_size_pct` becomes `position_size_fraction`. Values are
+  unchanged (#914).
 - **`run_backtest` results are fractions with camelCase keys.**
   `total_return_pct`, `annualized_return_pct`, `avg_trade_return_pct`,
   `avg_win_pct`, `avg_loss_pct` and `return_pct` are `totalReturn`,
@@ -54,9 +54,9 @@ tools are new and no tool is renamed or removed.
 - **`fiveYearAvgDividendYield` from `get_quote` is a fraction** like
   `dividendYield`: `0.46` becomes `0.0046` (#949).
 - **The 52-week change fields are renamed.** In `get_quote`,
-  `fiftyTwoWeekChange` and `SandP52WeekChange` are
-  `fiftyTwoWeekChangePercent` and `sp500FiftyTwoWeekChangePercent`, in
-  percent points. `screener` rows keep `fiftyTwoWeekChange` (#904).
+  `week52Change` and `sandP52WeekChange` are `fiftyTwoWeekChangePercent`
+  and `sp500FiftyTwoWeekChangePercent`, in percent points. `screener` rows
+  keep `fiftyTwoWeekChange` (#904).
 - **`quoteType` is spelled one way.** `lookup` returns `EQUITY` where it
   returned `equity`. A `quoteType` or `marketState` the server does not
   know is `UNKNOWN` (#960).
@@ -90,8 +90,8 @@ tools are new and no tool is renamed or removed.
 - `run_backtest` reports `sqn` as `null` for fewer than 2 trades or
   identical trade returns, and `tailRatio` as `null` for fewer than 2
   trades (#1060).
-- `get_indicators` reads `elderRay` where it read `bullBearPower`
-  (#1042, #1077).
+- `get_indicators` reads `elderRay` where it read `bullBearPower` or
+  `elderRayIndex` (#1042, #1077).
 - The `screener` tool names its parameter `screener` where it was
   `screener_type`, and the result's `type` reads `most-actives` where it
   read `MOST_ACTIVES` (#1029).
@@ -156,7 +156,7 @@ tools are new and no tool is renamed or removed.
   `noncompetitiveAccepted` and `federalReserveAccepted`, and
   `get_index_constituent_changes` reads `addedSymbol` and `removedSymbol`
   (#1095).
-- `get_crypto_coins` returns uppercase `symbol` values, and a `count` of 0
+- `get_crypto` returns uppercase `symbol` values, and a `count` of 0
   is an invalid-params error (#1093).
 - An indicator error from `get_indicators` is an invalid-params error
   where it was an internal error, and a provider with no API key

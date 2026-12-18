@@ -34,11 +34,10 @@ read the renamed fields must update; none are aliased.
   and `timeInMarketPct` are `maxDrawdown`, `drawdown` and `timeInMarket`
   with the same values (#741).
 - **Backtest request parameters are renamed** with no aliases, on REST,
-  GraphQL and MCP: `commission_pct`, `slippage_pct`, `spread_pct`,
-  `transaction_tax_pct` and `maintenance_margin_pct` become `*_rate`,
-  `stop_loss_pct`, `take_profit_pct` and `trailing_stop_pct` become `*_rate`,
-  and `position_size_pct` becomes `position_size_fraction`. Values are
-  unchanged (#914).
+  GraphQL and MCP: `commission_pct`, `slippage_pct`,
+  `maintenance_margin_pct`, `stop_loss_pct` and `take_profit_pct` become
+  `*_rate`, and `position_size_pct` becomes `position_size_fraction`
+  (camelCase on GraphQL). Values are unchanged (#914).
 - **Percent fields from Yahoo's `quoteSummary` are percent points.**
   Earnings history `surprisePercent`, institution and fund `heldPercent` and
   `changePercent`, major holders, key statistics `heldPercent*` and
@@ -46,10 +45,11 @@ read the renamed fields must update; none are aliased.
   fund and equity performance returns no longer arrive as fractions. The
   earnings surprise from the Yahoo provider is percent points too (#904,
   #747).
-- **`fiftyTwoWeekChange` and `SandP52WeekChange` on quotes and key
-  statistics are `fiftyTwoWeekChangePercent` and
-  `sp500FiftyTwoWeekChangePercent`**, in percent points. Screener quotes
-  keep `fiftyTwoWeekChange` (#904).
+- **The 52-week change fields are `fiftyTwoWeekChangePercent` and
+  `sp500FiftyTwoWeekChangePercent`**, in percent points. On REST quotes and
+  key statistics they were `52WeekChange` and `SandP52WeekChange`, and on
+  GraphQL `GqlQuote` `week52Change` and `sandP52WeekChange`. Screener
+  quotes keep `fiftyTwoWeekChange` (#904).
 - **Candle, quote, option and futures volume is a float.** REST returns
   `1234.0` where it returned `1234`, and the GraphQL `volume` fields are
   `Float` where they were `Int`. Open interest and bid/ask sizes follow
@@ -65,8 +65,6 @@ read the renamed fields must update; none are aliased.
   `gradeDate`, and the EPS revision counts are `upLast7d`, `upLast30d`,
   `downLast7d`, `downLast30d` and `downLast90d`. GraphQL fields change the
   same way (#957).
-- **News `published_at` is an integer** of epoch seconds where it was an
-  RFC 3339 string (#956).
 - **`quoteType` is spelled one way everywhere.** `/v2/lookup` returns
   `EQUITY` where it returned `equity`, and `/v2/stream` sends `MUTUALFUND`,
   `MONEYMARKET`, `ALTSYMBOL` and `ECNQUOTE` where it sent the underscored
@@ -76,6 +74,9 @@ read the renamed fields must update; none are aliased.
   GraphQL stays newest first (#759).
 - The `/v2/stream` price and alert fields are doubles in the AsyncAPI spec
   (#740).
+- **Alert events drop `symbol`, `price`, `changePercent` and `time`**, on
+  `/v2/stream` and GraphQL `GqlAlertEvent`. Read them from `update`, the
+  triggering price tick (#740).
 
 - **Stream messages follow the library's stream models.** On
   `/v2/stream`, `id` is `symbol`, `time` is `timestampMs`, `expireDate` is
@@ -164,6 +165,9 @@ read the renamed fields must update; none are aliased.
   `GqlScreenerQuoteType` and `GqlSortOrder`. It returns
   `GqlCustomScreenerResults`, which has no `pageInfo`; page with `offset`
   and `total` (#1016, #1029).
+- GraphQL `GqlScreenerResults`, the predefined `screener` result, drops
+  `pageInfo`, which it always returned as `null`. Page with the new
+  `offset` argument and `total` (#1016, #1029).
 - The predefined screener's `type` reads `most-actives` where it read
   `MOST_ACTIVES`. GraphQL `screener(type: ..)` is `screener(screener: ..)`,
   and the MCP `screener` tool names its parameter `screener` where it was
@@ -183,13 +187,14 @@ read the renamed fields must update; none are aliased.
   `instrumentType` reads `UNKNOWN` for a type the library does not know
   (#1041).
 - The indicator summary reads `elderRay` where it read
-  `bullBearPower`, and GraphQL drops `GqlBullBearPowerData` for
-  `GqlElderRayData`. Backtest metrics read `maxDrawdownBars`,
-  `avgTradeDurationSecs`, `avgWinDurationSecs`, `avgLossDurationSecs` and
-  `maxIdleSecs`, and `profitFactor`, `calmarRatio`, `omegaRatio` and
-  `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
-  `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
-  `martinRatio` are nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
+  `bullBearPower` or `elderRayIndex`, and GraphQL drops
+  `GqlBullBearPowerData` for `GqlElderRayData` (#1042, #1077). Backtest
+  metrics read `maxDrawdownBars`, `avgTradeDurationSecs`,
+  `avgWinDurationSecs`, `avgLossDurationSecs` and `maxIdleSecs`, and
+  `profitFactor`, `calmarRatio`, `omegaRatio` and `tailRatio` are
+  nullable: `Float` where they were `Float!` (#1042). `sharpeRatio`,
+  `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `martinRatio` are
+  nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
   summary (#1048). The risk summary reads `sharpeRatio`, `sortinoRatio`,
   `calmarRatio`, `kellyCriterion` and `omegaRatio` where it read `sharpe`,
   `sortino`, `calmar`, `kelly` and `omega`, and its six VaR and CVaR fields
@@ -247,13 +252,13 @@ read the renamed fields must update; none are aliased.
   number, and GraphQL `GqlResearchReport.reportDate` is an `Int` of
   seconds where it was `EpochMillis`. A market calendar entry gains `time`
   (#1080).
-- News items' `source` and `image` are nullable, and `time` is gone; read
-  `publishedAt` (#1080).
+- News items' `source` and `image` are nullable, and the `time` string is
+  gone; read `publishedAt`, an integer of epoch seconds (#956, #1080).
 - `marketSummary` `regularMarketTime` is a number of epoch seconds where it
   was a `{raw, fmt}` object, and `spark` is removed. Search quotes drop
-  `isYahooFinance`, `dispSecIndFlag`, `score`, `index` and
-  `nameChangeDate`. A listing's or symbol detail's `delistedUtc` string is
-  `delistedAt`, a number of epoch seconds (#1102).
+  `isYahooFinance`, `dispSecIndFlag` and `score`. A listing's or symbol
+  detail's `delistedUtc` string is `delistedAt`, a number of epoch seconds
+  (#1102).
 - Backtest metrics `annualizedReturn`, `winRate`, `avgTradeReturn`,
   `avgWinReturn`, `avgLossReturn`, the three duration averages,
   `largestWin`, `largestLoss` and `expectancy` are nullable, and the
