@@ -73,7 +73,7 @@ pub(crate) fn to_tick(msg: MassiveMessage) -> Option<TradeTick> {
     let symbol = trade.symbol()?.to_string();
     Some(init!(TradeTick {
         symbol,
-        price: trade.p?,
+        price: trade.p.filter(|p| *p > 0.0)?,
         size: trade.s,
         exchange: trade.x,
         conditions: trade.c.unwrap_or_default(),
@@ -131,6 +131,17 @@ mod tests {
         assert_eq!(
             serde_json::to_value(&tick).unwrap()["size"],
             serde_json::Value::Null
+        );
+    }
+
+    #[test]
+    fn a_zero_price_print_is_dropped() {
+        let frame = r#"[{"ev":"T","sym":"AAPL","p":0,"s":100,"x":4,"t":1}]"#;
+        assert!(
+            parse_messages(frame)
+                .into_iter()
+                .find_map(to_tick)
+                .is_none()
         );
     }
 

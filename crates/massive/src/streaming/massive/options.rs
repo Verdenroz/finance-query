@@ -229,7 +229,7 @@ impl ContractMerger {
                     ..
                 } = self.entry(trade.symbol()?)?;
                 *origin = Origin::Live(trade.t);
-                contract.last_price = trade.p.or(contract.last_price);
+                contract.last_price = trade.p.filter(|p| *p > 0.0).or(contract.last_price);
                 contract.last_size = trade.s.or(contract.last_size);
                 if let Some(t) = trade.t {
                     contract.timestamp_ms = Some(t);
@@ -506,6 +506,31 @@ mod tests {
         assert_eq!(update.ask, Some(3.4));
         assert_eq!(update.last_price, Some(3.3));
         assert_eq!(update.timestamp_ms, Some(2));
+    }
+
+    #[test]
+    fn a_zero_price_trade_keeps_the_last_price() {
+        let mut merger = ContractMerger::default();
+        merger.apply(event(
+            r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":3.3,"s":5,"t":1}]"#,
+        ));
+        let update = merger
+            .apply(event(
+                r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":0,"s":2,"t":2}]"#,
+            ))
+            .expect("trade dropped");
+        assert_eq!(update.last_price, Some(3.3));
+    }
+
+    #[test]
+    fn a_zero_price_first_trade_leaves_last_price_absent() {
+        let mut merger = ContractMerger::default();
+        let update = merger
+            .apply(event(
+                r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":0,"s":2,"t":1}]"#,
+            ))
+            .expect("trade dropped");
+        assert_eq!(update.last_price, None);
     }
 
     #[test]
