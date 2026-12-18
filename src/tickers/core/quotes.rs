@@ -1,4 +1,4 @@
-use super::{BatchQuotesResponse, Tickers};
+use super::Tickers;
 use crate::error::{FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
@@ -22,7 +22,47 @@ pub struct BatchQuotesAs<F: Format = Raw> {
     pub errors: crate::tickers::SymbolMap<crate::tickers::SymbolError>,
 }
 
+/// Quotes for multiple symbols in the default [`Both`] format, from
+/// [`Tickers::quotes`].
+pub type BatchQuotesResponse = BatchQuotesAs<Both>;
+
+impl<F: Format> Default for BatchQuotesAs<F> {
+    fn default() -> Self {
+        Self {
+            quotes: Default::default(),
+            errors: Default::default(),
+        }
+    }
+}
+
 impl<F: Format> BatchQuotesAs<F> {
+    pub(crate) fn with_capacity(capacity: usize) -> Self {
+        Self {
+            quotes: crate::tickers::SymbolMap::with_capacity(capacity),
+            errors: crate::tickers::SymbolMap::new(),
+        }
+    }
+
+    pub(crate) fn in_symbol_order(mut self, symbols: &[Arc<str>]) -> Self {
+        self.quotes.sort_by_symbols(symbols);
+        self.errors.sort_by_symbols(symbols);
+        self
+    }
+
+    fn into_format<G: Format>(self) -> BatchQuotesAs<G>
+    where
+        Quote<F>: Into<Quote<G>>,
+    {
+        BatchQuotesAs {
+            quotes: self
+                .quotes
+                .into_iter()
+                .map(|(symbol, quote)| (symbol, quote.into()))
+                .collect(),
+            errors: self.errors,
+        }
+    }
+
     /// Number of successfully fetched quotes
     pub fn success_count(&self) -> usize {
         self.quotes.len()
@@ -54,22 +94,6 @@ impl<F: Format> crate::translation::Translatable for BatchQuotesAs<F> {
     }
 }
 
-impl<F: Format> From<BatchQuotesResponse> for BatchQuotesAs<F>
-where
-    Quote<Both>: Into<Quote<F>>,
-{
-    fn from(response: BatchQuotesResponse) -> Self {
-        Self {
-            quotes: response
-                .quotes
-                .into_iter()
-                .map(|(symbol, quote)| (symbol, quote.into()))
-                .collect(),
-            errors: response.errors,
-        }
-    }
-}
-
 impl Tickers {
     /// Batch fetch quotes in format `F`, e.g. `quotes_as::<Raw>()`.
     ///
@@ -81,7 +105,7 @@ impl Tickers {
         F: Format,
         Quote<Both>: Into<Quote<F>>,
     {
-        Ok(self.quotes().await?.into())
+        Ok(self.quotes().await?.into_format())
     }
 
     /// Batch fetch quotes for all symbols.
@@ -373,11 +397,17 @@ mod tests {
             .errors
             .insert("BAD".into(), SymbolError::not_found("not found"));
 
-        let raw: BatchQuotesAs<Raw> = response.into();
+        let raw: BatchQuotesAs<Raw> = response.into_format();
         assert_eq!(raw.success_count(), 1);
         assert_eq!(raw.error_count(), 1);
         assert!(!raw.all_successful());
         assert_eq!(raw.quotes["AAPL"].symbol, "AAPL");
+    }
+
+    #[test]
+    fn default_batch_quotes_are_empty_in_any_format() {
+        assert!(BatchQuotesResponse::default().all_successful());
+        assert_eq!(BatchQuotesAs::<Raw>::default().success_count(), 0);
     }
 
     #[tokio::test]

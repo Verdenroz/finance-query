@@ -37,7 +37,7 @@ mod membership;
 mod quotes;
 
 pub use corporate::BatchCalendarResponse;
-pub use quotes::BatchQuotesAs;
+pub use quotes::{BatchQuotesAs, BatchQuotesResponse};
 
 // Type aliases: MapCache wraps values in CacheEntry for TTL support.
 type MapCache<K, V> = RwLock<HashMap<K, CacheEntry<V>>>;
@@ -59,11 +59,6 @@ type FetchGuard = Arc<tokio::sync::Mutex<()>>;
 type FetchGuardMap<K> = Arc<RwLock<HashMap<K, FetchGuard>>>;
 
 // Generate all batch response types
-define_batch_response! {
-    /// Response containing quotes for multiple symbols.
-    BatchQuotesResponse => quotes: Quote
-}
-
 define_batch_response! {
     /// Response containing charts for multiple symbols.
     BatchChartsResponse => charts: Chart
