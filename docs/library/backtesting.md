@@ -973,7 +973,7 @@ query($spec: JSON) {
 
 ## Benchmark comparison
 
-Compare your strategy against a benchmark symbol. Only the time span both series cover is compared: buy-and-hold returns run over the candles inside it, and beta, alpha, tracking error and information ratio pair the bars whose timestamps appear in both. A benchmark that shares no span with the symbol is an `InvalidParameter` error:
+Compare your strategy against a benchmark symbol. Only the time span both series cover is compared, matched by bar period rather than exact timestamp, so daily bars stamped at different times of the same UTC day count as the same bar. Buy-and-hold returns run over the candles inside that span, and beta, alpha, tracking error and information ratio pair the bars of the same period. A benchmark that shares no span with the symbol is an `InvalidParameter` error:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;

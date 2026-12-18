@@ -42,10 +42,13 @@ impl BacktestEngine {
 
 /// Compute benchmark comparison metrics for a completed backtest.
 ///
-/// Only the time span both `symbol_candles` and `benchmark_candles` cover is
-/// compared: buy-and-hold returns run over the candles inside it, and the
-/// strategy's `equity_curve` returns are paired with benchmark returns by
-/// timestamp within it. Errors when the two series share no time span.
+/// Timestamps are compared by bar period: the coarser of the two series'
+/// shortest bar spacing, counted from the Unix epoch, so a daily bar stamped
+/// 00:00 UTC and one stamped 14:30 UTC on the same day are the same bar. Only
+/// the periods both series cover are compared: buy-and-hold returns run over
+/// the candles inside them, and the strategy's `equity_curve` returns are
+/// paired with benchmark returns of the same period. Errors when the two
+/// series share no period.
 pub(super) fn compute_benchmark_metrics(
     benchmark_symbol: &str,
     symbol_candles: &[Candle],
@@ -54,14 +57,16 @@ pub(super) fn compute_benchmark_metrics(
     risk_free_rate: f64,
     bars_per_year: f64,
 ) -> Result<BenchmarkMetrics> {
+    let period = bar_period(symbol_candles).max(bar_period(benchmark_candles));
+    let bar = |timestamp: i64| timestamp.div_euclid(period);
     let span = symbol_candles
         .first()
         .zip(symbol_candles.last())
         .zip(benchmark_candles.first().zip(benchmark_candles.last()))
         .map(|((s_first, s_last), (b_first, b_last))| {
             (
-                s_first.timestamp.max(b_first.timestamp),
-                s_last.timestamp.min(b_last.timestamp),
+                bar(s_first.timestamp).max(bar(b_first.timestamp)),
+                bar(s_last.timestamp).min(bar(b_last.timestamp)),
             )
         })
         .filter(|(start, end)| start <= end);
@@ -71,9 +76,9 @@ pub(super) fn compute_benchmark_metrics(
             "share no time span with the backtested candles",
         ));
     };
-    let symbol_candles = within(symbol_candles, start, end, |c| c.timestamp);
-    let benchmark_candles = within(benchmark_candles, start, end, |c| c.timestamp);
-    let equity_curve = within(equity_curve, start, end, |p| p.timestamp);
+    let symbol_candles = within(symbol_candles, start, end, |c| bar(c.timestamp));
+    let benchmark_candles = within(benchmark_candles, start, end, |c| bar(c.timestamp));
+    let equity_curve = within(equity_curve, start, end, |p| bar(p.timestamp));
 
     let benchmark_return = buy_and_hold_return(benchmark_candles);
     let buy_and_hold_return = buy_and_hold_return(symbol_candles);
@@ -99,7 +104,7 @@ pub(super) fn compute_benchmark_metrics(
             } else {
                 0.0
             };
-            (w[1].timestamp, ret)
+            (bar(w[1].timestamp), ret)
         })
         .collect();
 
@@ -112,7 +117,7 @@ pub(super) fn compute_benchmark_metrics(
             } else {
                 0.0
             };
-            (w[1].timestamp, ret)
+            (bar(w[1].timestamp), ret)
         })
         .collect();
 
@@ -172,11 +177,22 @@ pub(super) fn compute_benchmark_metrics(
     })
 }
 
-/// The run of an ascending `series` whose timestamps fall in `start..=end`.
-fn within<T>(series: &[T], start: i64, end: i64, timestamp: impl Fn(&T) -> i64) -> &[T] {
-    let lo = series.partition_point(|item| timestamp(item) < start);
-    let hi = series.partition_point(|item| timestamp(item) <= end);
+/// The run of an ascending `series` whose bars fall in `start..=end`.
+fn within<T>(series: &[T], start: i64, end: i64, bar: impl Fn(&T) -> i64) -> &[T] {
+    let lo = series.partition_point(|item| bar(item) < start);
+    let hi = series.partition_point(|item| bar(item) <= end);
     &series[lo..hi]
+}
+
+/// Shortest spacing between consecutive candles in seconds, `1` with fewer
+/// than two.
+fn bar_period(candles: &[Candle]) -> i64 {
+    candles
+        .windows(2)
+        .map(|w| w[1].timestamp - w[0].timestamp)
+        .filter(|gap| *gap > 0)
+        .min()
+        .unwrap_or(1)
 }
 
 /// Buy-and-hold return from first to last candle close, as a fraction.
@@ -376,6 +392,32 @@ mod tests {
         // Shared span 200..=400: benchmark 50 -> 60, symbol 110 -> 130.
         assert!((benchmark.benchmark_return - 0.2).abs() < 1e-12);
         assert!((benchmark.buy_and_hold_return - (130.0 / 110.0 - 1.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn daily_bars_stamped_at_different_times_of_day_are_the_same_bar() {
+        const DAY: i64 = 86_400;
+        let days = |offset: i64| [DAY + offset, 2 * DAY + offset, 3 * DAY + offset];
+        let symbol_candles = make_candles_with_timestamps(&[100.0, 110.0, 121.0], &days(52_200));
+        for benchmark_offset in [52_230, 0] {
+            let benchmark_candles =
+                make_candles_with_timestamps(&[50.0, 55.0, 66.0], &days(benchmark_offset));
+            let benchmark = BacktestEngine::new(BacktestConfig::zero_cost())
+                .run_with_benchmark(
+                    "TEST",
+                    &symbol_candles,
+                    EnterLongHold,
+                    &[],
+                    "BENCH",
+                    &benchmark_candles,
+                )
+                .unwrap()
+                .benchmark
+                .unwrap();
+
+            assert!((benchmark.benchmark_return - (66.0 / 50.0 - 1.0)).abs() < 1e-12);
+            assert!((benchmark.buy_and_hold_return - 0.21).abs() < 1e-12);
+        }
     }
 
     #[test]
