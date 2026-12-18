@@ -342,6 +342,8 @@ API keys for each provider are read from environment variables:
 | FMP | `FMP_API_KEY` | `fmp` |
 | Alpha Vantage | `ALPHAVANTAGE_API_KEY` | `alphavantage` |
 | FRED | `FRED_API_KEY` | `fred` |
+| BLS | `BLS_API_KEY` *(optional)* | `bls` |
+| SEC EDGAR | `EDGAR_EMAIL` *(contact email)* | *(always available)* |
 | CoinGecko | *(keyless)* | `coingecko` |
 | Yahoo Finance | *(keyless, automatic)* | *(always available)* |
 

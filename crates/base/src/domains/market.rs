@@ -118,7 +118,7 @@ impl MarketCalendar {
     }
 
     /// Live open/closed status per exchange. A snapshot rather than a dated
-    /// event, so no date range is taken. Currently Alpha Vantage only.
+    /// event, so no date range is taken. Yahoo and Alpha Vantage serve it.
     pub async fn market_status(&self) -> Result<Vec<MarketCalendarEntry>> {
         self.fetch_range(CalendarKind::MarketStatus, None).await
     }
@@ -328,7 +328,7 @@ impl Market {
     /// Fetch market-wide crypto news, up to `limit` articles.
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
-    /// Currently FMP only.
+    /// FMP and GDELT serve it.
     pub async fn crypto_news(
         &self,
         limit: u32,
@@ -347,7 +347,7 @@ impl Market {
     /// Fetch market-wide forex news, up to `limit` articles.
     ///
     /// Routes through [`Capability::FOREX`](crate::providers::Capability::FOREX).
-    /// Currently FMP only.
+    /// FMP and GDELT serve it.
     pub async fn forex_news(
         &self,
         limit: u32,

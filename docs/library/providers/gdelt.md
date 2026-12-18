@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["gdelt"] }
     ```
 
-[GDELT](https://www.gdeltproject.org/)'s DOC 2.0 API indexes worldwide online news across 65 languages, updated roughly every 15 minutes, and needs no key. Of the other news sources for `Capability::CORPORATE`, Yahoo is a scraper that is fragile to page changes and Alpha Vantage is keyed at 25 req/day.
+[GDELT](https://www.gdeltproject.org/)'s DOC 2.0 API indexes worldwide online news across 65 languages, updated roughly every 15 minutes, and needs no key. Of the other news sources for `Capability::CORPORATE`, Yahoo is a scraper that is fragile to page changes, and Massive, FMP and Alpha Vantage need a key.
 
 ## Setup
 
@@ -29,6 +29,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 !!! note "GDELT serves news only"
     GDELT has no concept of a corporate calendar (earnings/dividends/splits), so a `CORPORATE` route that includes GDELT should also include a provider that serves `fetch_events` if the calendar is needed.
+
+    Routed to `CRYPTO` or `FOREX`, GDELT also serves `market().crypto_news(limit)` and `market().forex_news(limit)` from a fixed topic query over the last two weeks. It has no crypto or forex prices, so those routes need a quoting provider as well.
 
 ## Query derivation
 
