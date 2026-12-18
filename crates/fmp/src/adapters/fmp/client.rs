@@ -215,16 +215,20 @@ impl FmpClient {
         params: &[(&str, &str)],
         limits: Option<ResponseLimits>,
     ) -> Result<T> {
-        let bytes = self.get_bytes(path, params, limits).await?;
-        serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| {
-            FinanceError::response_structure(
-                "response",
-                format!(
-                    "Failed to deserialize FMP response: {}",
-                    redact_key(&e.to_string(), &self.api_key)
-                ),
-            )
-        })
+        async {
+            let bytes = self.get_bytes(path, params, limits).await?;
+            serde_json::from_slice::<T>(bytes.as_ref()).map_err(|e| {
+                FinanceError::response_structure(
+                    "response",
+                    format!(
+                        "Failed to deserialize FMP response: {}",
+                        redact_key(&e.to_string(), &self.api_key)
+                    ),
+                )
+            })
+        }
+        .await
+        .map_err(|error| error.with_provider(Provider::Fmp))
     }
 }
 
@@ -239,6 +243,23 @@ struct ErrorEnvelope {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_malformed_response_names_fmp() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", mockito::Matcher::Any)
+            .match_query(mockito::Matcher::Any)
+            .with_body("not json")
+            .create_async()
+            .await;
+        let error = crate::adapters::fmp::build_test_client(&server.url())
+            .unwrap()
+            .get::<Vec<u32>>("/stable/analyst-estimates", &[])
+            .await
+            .unwrap_err();
+        assert_eq!(error.provider(), Some(Provider::Fmp));
+    }
 
     #[tokio::test]
     async fn slow_limits_extend_the_configured_timeout() {

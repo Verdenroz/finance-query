@@ -63,6 +63,15 @@ mod tests {
         .unwrap()
     }
 
+    #[tokio::test]
+    async fn a_failed_request_names_cftc() {
+        let error = test_client("http://127.0.0.1:1")
+            .commitments_of_traders("088691", None)
+            .await
+            .unwrap_err();
+        assert_eq!(error.provider(), Some(finance_query_base::Provider::Cftc));
+    }
+
     /// Verbatim shape (trimmed to the mapped columns) from
     /// `publicreporting.cftc.gov/resource/72hh-3qpy.json`, three weekly gold
     /// rows, newest first.

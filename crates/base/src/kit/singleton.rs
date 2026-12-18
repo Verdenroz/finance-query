@@ -141,7 +141,7 @@ macro_rules! provider_build_client {
         provider_key = $provider_key:literal,
         env_var = $env_var:literal,
         $(env_var_fallback = $env_var_fallback:literal,)?
-        env_missing_reason = $env_missing_reason:literal,
+        provider = $provider:expr,
         builder = $builder:path,
         client_ty = $client_ty:ty $(,)?
     ) => {
@@ -174,7 +174,7 @@ macro_rules! provider_build_client {
                 });
             }
             let s = $static_name.get().ok_or_else(|| {
-                $crate::error::FinanceError::invalid_parameter($provider_key.to_string(), $env_missing_reason.to_string())
+                $crate::error::FinanceError::provider_not_configured($provider, $env_var)
             })?;
             <$builder>::new(&s.api_key)
                 .timeout(s.timeout)
@@ -220,3 +220,67 @@ macro_rules! keyless_limiter {
 }
 
 pub use crate::{keyless_limiter, provider_build_client, provider_singleton_state};
+
+#[cfg(test)]
+mod tests {
+    use crate::error::{FinanceError, Result};
+    use crate::providers::Provider;
+    use crate::support::rate_limiter::RateLimiter;
+    use std::sync::{Arc, OnceLock};
+    use std::time::Duration;
+
+    const RATE: f64 = 1.0;
+
+    struct Unkeyed {
+        api_key: String,
+        timeout: Duration,
+        limiter: Arc<RateLimiter>,
+    }
+
+    static UNKEYED: OnceLock<Unkeyed> = OnceLock::new();
+
+    struct Builder;
+
+    impl Builder {
+        fn new(_api_key: &str) -> Self {
+            Self
+        }
+
+        fn timeout(self, _timeout: Duration) -> Self {
+            self
+        }
+
+        fn base_url(self, _url: &str) -> Self {
+            self
+        }
+
+        fn build_with_limiter(self, _limiter: Arc<RateLimiter>) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    provider_build_client!(
+        name = Unkeyed,
+        static_name = UNKEYED,
+        rate_const = RATE,
+        provider_key = "yahoo",
+        env_var = "FINANCE_QUERY_TEST_KEY_NEVER_SET",
+        provider = Provider::Yahoo,
+        builder = Builder,
+        client_ty = (),
+    );
+
+    #[test]
+    fn a_missing_key_is_provider_not_configured() {
+        assert!(build_test_client("http://127.0.0.1").is_ok());
+        let error = build_client().unwrap_err();
+        assert!(
+            matches!(
+                &error,
+                FinanceError::ProviderNotConfigured { provider: Provider::Yahoo, env_var }
+                    if env_var == "FINANCE_QUERY_TEST_KEY_NEVER_SET"
+            ),
+            "{error:?}"
+        );
+    }
+}

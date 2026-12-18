@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 ///
 /// Use `Ticker::options()` to obtain options data; custom providers build it with
 /// [`Options::from_contracts`].
-#[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct Options {
@@ -256,6 +256,16 @@ impl Options {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_custom_provider_names_only_the_fields_it_fills() {
+        let options = crate::init!(Options {
+            underlying_symbol: Some("AAPL".to_string()),
+            ..Default::default()
+        });
+        assert_eq!(options.underlying_symbol.as_deref(), Some("AAPL"));
+        assert!(options.chains.is_empty() && options.provider_id.is_none());
+    }
 
     fn day(seconds: i64) -> NaiveDate {
         crate::kit::common::dates::epoch_day_of(seconds).unwrap()
