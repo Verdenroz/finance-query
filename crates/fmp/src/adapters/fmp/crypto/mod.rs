@@ -7,6 +7,9 @@ use crate::adapters::fmp::build_client;
 use crate::adapters::fmp::models::FmpQuoteDTO;
 
 /// Convert FMP quote DTOs into a canonical CryptoQuote.
+///
+/// FMP's `volume` on a crypto pair is turnover in the quote currency, so it
+/// maps to `volume_24h` as is.
 fn crypto_quote_to_canonical(
     id: &str,
     vs_currency: &str,
