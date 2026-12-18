@@ -3,6 +3,7 @@
 use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::crypto::CryptoQuote;
+use finance_query_base::providers::{Operation, Provider};
 
 use super::models::Ticker24hr;
 use super::symbols;
@@ -16,9 +17,7 @@ pub(super) fn to_quote(id: &str, ticker: Ticker24hr) -> CryptoQuote {
     let base = symbols::split_pair(&ticker.symbol)
         .map(|(base, _)| base.to_string())
         .unwrap_or_else(|| ticker.symbol.clone());
-    let name = symbols::asset_name(&base)
-        .map(str::to_string)
-        .unwrap_or_else(|| base.clone());
+    let name = symbols::asset_name(&base).map(str::to_string);
 
     let num = |s: &str| s.parse::<f64>().ok();
 
@@ -38,11 +37,15 @@ pub(super) fn to_quote(id: &str, ticker: Ticker24hr) -> CryptoQuote {
 }
 
 /// Fetch a Binance spot quote for `id` priced in `vs_currency`.
+///
+/// An id that maps to no ticker reports `NotSupported`, so dispatch tries the
+/// next provider.
 pub(crate) async fn fetch_crypto_quote_response(
     id: &str,
     vs_currency: &str,
 ) -> Result<CryptoQuote> {
-    let market = symbols::pair(id, vs_currency);
+    let market = symbols::pair(id, vs_currency)
+        .ok_or_else(|| Operation::CryptoQuote.not_supported(Provider::Binance))?;
     let ticker = super::client()?.ticker_24hr(&market).await?;
     Ok(to_quote(id, ticker))
 }

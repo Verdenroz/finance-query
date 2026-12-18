@@ -45,7 +45,7 @@ pub(crate) use crypto::fetch_crypto_quote_response;
 
 #[cfg(test)]
 mod tests {
-    use super::chart::{interval_minutes, to_candles};
+    use super::chart::{exceeds_cap, interval_minutes, to_candles};
     use super::crypto::to_quote;
     use super::models::KrakenCandle;
     use super::*;
@@ -101,13 +101,12 @@ mod tests {
     }
 
     #[test]
-    fn every_interval_but_three_months_maps_to_kraken_minutes() {
+    fn intervals_map_to_kraken_minutes() {
         assert_eq!(interval_minutes(Interval::OneMinute), Some(1));
+        assert_eq!(interval_minutes(Interval::ThirtyMinutes), Some(30));
         assert_eq!(interval_minutes(Interval::OneHour), Some(60));
         assert_eq!(interval_minutes(Interval::OneDay), Some(1_440));
         assert_eq!(interval_minutes(Interval::OneWeek), Some(10_080));
-        assert_eq!(interval_minutes(Interval::OneMonth), Some(21_600));
-        assert_eq!(interval_minutes(Interval::ThreeMonths), None);
     }
 
     #[test]
@@ -115,6 +114,17 @@ mod tests {
         assert_eq!(interval_minutes(Interval::TwoMinutes), None);
         assert_eq!(interval_minutes(Interval::NinetyMinutes), None);
         assert_eq!(interval_minutes(Interval::FiveDays), None);
+        assert_eq!(interval_minutes(Interval::OneMonth), None);
+        assert_eq!(interval_minutes(Interval::ThreeMonths), None);
+    }
+
+    #[test]
+    fn a_range_past_the_candle_cap_is_flagged() {
+        let day = 86_400;
+        assert!(!exceeds_cap(365 * day, Interval::OneDay));
+        assert!(!exceeds_cap(30 * day, Interval::OneHour));
+        assert!(exceeds_cap(365 * day, Interval::OneHour));
+        assert!(exceeds_cap(5 * day, Interval::FiveMinutes));
     }
 
     #[test]
@@ -153,15 +163,73 @@ mod tests {
 
         assert_eq!(quote.id, "bitcoin");
         assert_eq!(quote.symbol, "BTC");
-        assert_eq!(quote.name, "Bitcoin");
+        assert_eq!(quote.name.as_deref(), Some("Bitcoin"));
         assert_eq!(quote.price, Some(63243.8));
         // Index 1 of each packed array is the rolling 24-hour figure, not today's.
-        assert_eq!(quote.volume_24h, Some(810.57235439));
+        assert_eq!(quote.volume_24h, Some(810.57235439 * 63240.68062));
         assert_eq!(quote.high_24h, Some(63712.1));
         assert_eq!(quote.low_24h, Some(62759.3));
         // Change is against today's open, the only reference Kraken publishes.
         assert_eq!(quote.change, Some(63243.8 - 63500.0));
         assert_eq!(quote.market_cap, None);
+    }
+
+    #[test]
+    fn volume_is_converted_to_the_quote_currency_with_the_24h_vwap() {
+        let envelope: super::models::KrakenEnvelope<super::models::TickerResult> =
+            serde_json::from_str(include_str!(
+                "../../../tests/fixtures/kraken/ticker_xbtusd.json"
+            ))
+            .unwrap();
+        let raw = envelope.result.unwrap().into_values().next().unwrap();
+        let quote = to_quote("bitcoin", "BTC", &raw);
+        let volume = quote.volume_24h.unwrap();
+        assert!(
+            (volume - 5701.46442003 * 46387.86093).abs() < 1e-3,
+            "{volume}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_hyphenated_coin_id_quotes_its_pair() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/Ticker")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "pair".into(),
+                "AVAXUSD".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../../tests/fixtures/kraken/ticker_avaxusd.json"
+            ))
+            .create_async()
+            .await;
+
+        let pair = symbols::pair("avalanche-2", "usd").unwrap();
+        let raw = test_client(&server.url()).ticker(&pair).await.unwrap();
+        let quote = to_quote("avalanche-2", "AVAX", &raw);
+        assert_eq!(quote.name.as_deref(), Some("Avalanche"));
+        assert_eq!(quote.price, Some(5.509));
+    }
+
+    #[tokio::test]
+    async fn an_unmappable_coin_id_is_not_supported() {
+        let err = fetch_crypto_quote_response("usd-coin", "usd")
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+    }
+
+    #[test]
+    fn an_unrecognised_coin_has_no_name() {
+        let envelope: super::models::KrakenEnvelope<super::models::TickerResult> =
+            serde_json::from_str(&ticker_payload()).unwrap();
+        let raw = envelope.result.unwrap().into_values().next().unwrap();
+        let quote = to_quote("wif", "WIF", &raw);
+        assert_eq!(quote.symbol, "WIF");
+        assert_eq!(quote.name, None);
     }
 
     #[tokio::test]

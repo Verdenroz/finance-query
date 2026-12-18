@@ -3,7 +3,9 @@
 use finance_query_base::error::Result;
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::{Operation, Provider};
-use finance_query_base::support::common::crypto_chart::{CryptoExchange, crypto_chart};
+use finance_query_base::support::common::crypto_chart::{
+    CryptoExchange, crypto_chart, range_start,
+};
 use finance_query_base::{Interval, TimeRange};
 
 use super::models::KrakenCandle;
@@ -16,21 +18,30 @@ const EXCHANGE: CryptoExchange = CryptoExchange {
     name: "Kraken",
 };
 
+/// Most candles one `/OHLC` response returns, ending at the present.
+const MAX_OHLC_CANDLES: i64 = 720;
+
 /// Map a library interval to Kraken's OHLC interval, in minutes.
 ///
-/// Kraken offers 1/5/15/30/60/240/1440/10080/21600. `ThirtyMinutes` and
-/// `OneMonth` land exactly; `TwoMinutes`/`NinetyMinutes`/`FiveDays`/
-/// `ThreeMonths` have no equivalent and return `None`, so the caller reports
-/// `NotSupported` and dispatch falls through.
+/// Kraken offers 1/5/15/30/60/240/1440/10080/21600. `TwoMinutes`,
+/// `NinetyMinutes`, `FiveDays`, `OneMonth` and `ThreeMonths` have no
+/// equivalent (Kraken's longest bucket is 15 days) and return `None`, so the
+/// caller reports `NotSupported` and dispatch falls through.
 pub(super) fn interval_minutes(interval: Interval) -> Option<u32> {
     match interval {
-        // Kraken's longest bucket is 15 days, the closest thing to a month,
-        // so this one does not follow from the interval's nominal span.
-        Interval::OneMonth => Some(21_600),
-        Interval::TwoMinutes | Interval::NinetyMinutes | Interval::FiveDays => None,
-        Interval::ThreeMonths => None,
+        Interval::TwoMinutes
+        | Interval::NinetyMinutes
+        | Interval::FiveDays
+        | Interval::OneMonth
+        | Interval::ThreeMonths => None,
         other => Some((other.duration_secs() / 60) as u32),
     }
+}
+
+/// Whether a window starting `span` seconds ago holds more `interval` candles
+/// than one `/OHLC` response returns.
+pub(super) fn exceeds_cap(span: i64, interval: Interval) -> bool {
+    span / interval.duration_secs() > MAX_OHLC_CANDLES
 }
 
 /// Turn Kraken candles into canonical candles.
@@ -76,9 +87,10 @@ fn pair_for(symbol: &str, operation: Operation) -> Result<String> {
 
 /// Fetch candles for `symbol` over `range` at `interval`.
 ///
-/// Kraken caps `/OHLC` at ~720 candles ending at now, and `since` only moves
+/// Kraken caps `/OHLC` at 720 candles ending at now, and `since` only moves
 /// the window's start forward, so there is no way to page further back. A range
-/// wider than 720 candles therefore returns the most recent 720.
+/// wider than 720 candles therefore returns the most recent 720 and reports
+/// `range: None`, since it covers less than the range asked for.
 pub(crate) async fn fetch_chart_response(
     symbol: &str,
     interval: Interval,
@@ -88,7 +100,8 @@ pub(crate) async fn fetch_chart_response(
     let minutes = interval_minutes(interval)
         .ok_or_else(|| Operation::Chart.not_supported(Provider::Kraken))?;
 
-    let since = chrono::Utc::now().timestamp() - range.approx_duration_secs();
+    let now = chrono::Utc::now().timestamp();
+    let since = range_start(range, now);
     let raw = super::client()?.ohlc(&pair, minutes, since).await?;
 
     Ok(build_chart(
@@ -96,7 +109,7 @@ pub(crate) async fn fetch_chart_response(
         &pair,
         to_candles(raw),
         Some(interval),
-        Some(range),
+        (!exceeds_cap(now - since, interval)).then_some(range),
     ))
 }
 
