@@ -64,18 +64,20 @@ fn client() -> Result<Cow<'static, CoinGeckoClient>> {
     ))
 }
 
-/// Fetch the top `count` cryptocurrencies by market cap.
+/// Fetch the top `limit` cryptocurrencies by market cap.
 ///
 /// # Arguments
 ///
 /// * `vs_currency` - Quote currency (e.g., `"usd"`, `"eur"`, `"btc"`)
-/// * `count` - Number of coins to return (max 250)
+/// * `limit` - Number of coins to return, 1 to 250
 ///
 /// # Errors
 ///
-/// Returns an error on network failure or if the CoinGecko API rate limit is exceeded.
-pub async fn coins(vs_currency: &str, count: usize) -> Result<Vec<CoinQuote>> {
-    client()?.coins(vs_currency, count).await
+/// Returns [`FinanceError::InvalidParameter`](finance_query_base::error::FinanceError::InvalidParameter)
+/// when `limit` is 0 or above 250, and an error on network failure or if the
+/// CoinGecko API rate limit is exceeded.
+pub async fn coins(vs_currency: &str, limit: u32) -> Result<Vec<CoinQuote>> {
+    client()?.coins(vs_currency, limit).await
 }
 
 /// Fetch a single coin by its CoinGecko ID (e.g., `"bitcoin"`, `"ethereum"`).
@@ -103,7 +105,7 @@ pub async fn fetch_crypto_quote_response(
     Ok(init!(finance_query_base::models::crypto::CryptoQuote {
         id: quote.id,
         symbol: quote.symbol,
-        name: quote.name,
+        name: Some(quote.name),
         price: quote.price,
         market_cap: quote.market_cap,
         volume_24h: quote.volume_24h,
