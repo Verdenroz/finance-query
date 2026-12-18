@@ -141,6 +141,7 @@ impl BacktestEngine {
                     &mut trades,
                     candle,
                     fill_price,
+                    exit_signal.order_type.limit_price(),
                     &exit_signal,
                 );
 
@@ -188,6 +189,7 @@ impl BacktestEngine {
                     &mut trades,
                     candle,
                     fill_price,
+                    None,
                     &margin_signal,
                 );
 

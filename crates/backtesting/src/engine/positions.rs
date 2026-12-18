@@ -272,13 +272,15 @@ impl BacktestEngine {
         candle: &Candle,
         signal: &Signal,
     ) -> bool {
-        self.close_position_at(position, cash, trades, candle, candle.open, signal)
+        self.close_position_at(position, cash, trades, candle, candle.open, None, signal)
     }
 
-    /// Close an existing position at an explicit `fill_price`.
+    /// Close an existing position at an explicit `fill_price`, never filled
+    /// worse than `limit` after costs.
     ///
     /// Used for intrabar SL/TP/trailing-stop exits where the fill price is the
     /// computed stop/TP level (with gap guard) rather than the next bar's open.
+    #[allow(clippy::too_many_arguments)]
     #[inline]
     pub(super) fn close_position_at(
         &self,
@@ -287,6 +289,7 @@ impl BacktestEngine {
         trades: &mut Vec<Trade>,
         candle: &Candle,
         fill_price: f64,
+        limit: Option<f64>,
         signal: &Signal,
     ) -> bool {
         let pos = match position.take() {
@@ -294,10 +297,9 @@ impl BacktestEngine {
             None => return false,
         };
 
-        let exit_price_slipped = self.config.apply_exit_slippage(fill_price, pos.is_long());
         let exit_price = self
             .config
-            .apply_exit_spread(exit_price_slipped, pos.is_long());
+            .exit_fill_price(fill_price, pos.is_long(), limit);
         let exit_commission = self.config.calculate_commission(pos.quantity, exit_price);
         // Tax on buy orders only: short covers are buys
         let exit_tax = self
