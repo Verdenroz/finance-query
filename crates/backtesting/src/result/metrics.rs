@@ -213,8 +213,8 @@ pub struct PerformanceMetrics {
 
     /// Tail Ratio: ratio of right tail to left tail of trade returns.
     ///
-    /// `abs(p95) / abs(p5)` of the trade return distribution using the
-    /// floor nearest-rank method (`floor(p × n)` as the 0-based index).
+    /// `abs(p95) / abs(p5)` of the trade return distribution, each percentile
+    /// interpolated linearly at the 0-based rank `p × (n - 1)`.
     /// A value `>1` means large wins are more extreme than large losses
     /// (favourable asymmetry). `None` when fewer than 2 trades exist or the
     /// 5th-percentile return is zero.

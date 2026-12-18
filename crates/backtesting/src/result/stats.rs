@@ -125,24 +125,30 @@ pub(super) fn calculate_omega_ratio(returns: &[f64]) -> Option<f64> {
     finance_query_types::perf_metrics::omega_ratio(returns)
 }
 
-/// Tail Ratio: `abs(p95) / abs(p5)` of trade returns.
+/// Tail Ratio: `abs(p95) / abs(p5)` of trade returns, each percentile
+/// linearly interpolated between the closest ranks.
 ///
 /// `None` for fewer than 2 trades, or when `p5 == 0`.
 pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
-    let n = returns.len();
-    if n < 2 {
+    if returns.len() < 2 {
         return None;
     }
     let mut sorted = returns.to_vec();
-    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    sorted.sort_by(f64::total_cmp);
 
-    let p5_idx = ((0.05 * n as f64).floor() as usize).min(n - 1);
-    let p95_idx = ((0.95 * n as f64).floor() as usize).min(n - 1);
-
-    let p5 = sorted[p5_idx].abs();
-    let p95 = sorted[p95_idx].abs();
+    let p5 = interpolated_percentile(&sorted, 0.05).abs();
+    let p95 = interpolated_percentile(&sorted, 0.95).abs();
 
     (p5 > 0.0).then(|| p95 / p5)
+}
+
+/// The `p` quantile of a non-empty ascending slice, interpolated linearly at
+/// rank `p * (n - 1)`.
+fn interpolated_percentile(sorted: &[f64], p: f64) -> f64 {
+    let rank = p * (sorted.len() - 1) as f64;
+    let below = rank.floor() as usize;
+    let above = (below + 1).min(sorted.len() - 1);
+    sorted[below] + (rank - below as f64) * (sorted[above] - sorted[below])
 }
 
 /// Ulcer Index: `sqrt(mean(drawdown²))` across all equity curve points,
@@ -585,19 +591,11 @@ mod tests {
         // Fewer than 2 -> undefined
         assert_eq!(calculate_tail_ratio(&[1.0]), None);
 
-        // 20 values: p5 at idx 1, p95 at idx 19
-        // sorted: -10, -5, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 10
-        let mut vals = vec![1.0f64; 16];
-        vals.extend([-10.0, -5.0, 5.0, 10.0]);
-        vals.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        // n=20, p5_idx=floor(0.05*20)=1 -> sorted[1]=-5 -> abs=5
-        //        p95_idx=floor(0.95*20)=19 -> sorted[19]=10 -> abs=10
-        // tail_ratio = 10/5 = 2.0
+        // Ranks 0.95 and 18.05: p5 = -0.10 + 0.95 * 0.05, p95 = 0.05 + 0.05 * 0.15.
+        let mut vals = vec![0.01f64; 16];
+        vals.extend([-0.10, -0.05, 0.05, 0.20]);
         let tr = calculate_tail_ratio(&vals).unwrap();
-        assert!(
-            (tr - 2.0).abs() < 1e-9,
-            "Tail ratio should be 2.0, got {tr}"
-        );
+        assert!((tr - 0.0575 / 0.0525).abs() < 1e-12, "got {tr}");
 
         // p5 = 0 -> unbounded when p95 > 0
         let zeros_with_win = vec![
