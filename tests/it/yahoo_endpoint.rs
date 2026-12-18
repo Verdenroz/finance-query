@@ -140,6 +140,36 @@ async fn intraday_ranges_yahoo_cannot_serve_fail_before_the_request() {
 }
 
 #[tokio::test]
+async fn ttm_without_trailing_or_quarterly_statements_keeps_quote_fields() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let _summary = server
+        .mock("GET", "/v10/finance/quoteSummary/VOD.L")
+        .match_query(Matcher::Any)
+        .with_body(include_str!("../fixtures/yahoo/quote_summary_full.json"))
+        .create_async()
+        .await;
+    let _timeseries = server
+        .mock(
+            "GET",
+            "/ws/fundamentals-timeseries/v1/finance/timeseries/VOD.L",
+        )
+        .match_query(Matcher::Any)
+        .with_body(json!({"timeseries": {"result": [], "error": null}}).to_string())
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let ticker = providers.ticker("VOD.L").build().await.unwrap();
+
+    let metrics = ticker.key_metrics_ttm().await.unwrap();
+    assert!(metrics.market_cap.is_some());
+    assert_eq!(metrics.return_on_equity, None);
+    let ratios = ticker.ratios_ttm().await.unwrap();
+    assert!(ratios.dividend_yield.is_some());
+    assert_eq!(ratios.net_profit_margin, None);
+}
+
+#[tokio::test]
 async fn futures_quote_hits_the_mock() {
     let mut server = Server::new_async().await;
     let _crumb = crumb(&mut server, 1).await;

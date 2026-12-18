@@ -592,21 +592,27 @@ impl YahooClient {
         )
     }
 
-    /// Trailing-twelve-month series for `fields`.
-    pub(crate) async fn get_trailing(
+    /// Dated series for `fields` over each `(prefix, code suffix)` period, such
+    /// as `("trailing", "TTM")`; empty when Yahoo has none.
+    pub(crate) async fn get_series(
         &self,
         symbol: &str,
+        periods: &[(&str, &str)],
         fields: &[&str],
     ) -> Result<crate::adapters::yahoo::fundamentals::parse::Series> {
         let symbol = super::common::validate_symbol(symbol)?;
-        tracing::info!(target: log_target!(), "Fetching trailing financials for: {}", symbol);
-        let types: Vec<String> = fields
+        tracing::info!(target: log_target!(), "Fetching statement series for: {}", symbol);
+        let types: Vec<String> = periods
             .iter()
-            .map(|f| format!("trailing{f}"))
-            .chain(fields.iter().filter_map(|&f| code_type(f, "TTM")))
+            .flat_map(|&(prefix, suffix)| {
+                fields
+                    .iter()
+                    .map(move |f| format!("{prefix}{f}"))
+                    .chain(fields.iter().filter_map(move |&f| code_type(f, suffix)))
+            })
             .collect();
         let json = self.timeseries(symbol, &types).await?;
-        crate::adapters::yahoo::fundamentals::parse::parse_series(json, symbol, "trailing")
+        crate::adapters::yahoo::fundamentals::parse::parse_series(json)
     }
 
     async fn timeseries(&self, symbol: &str, types: &[String]) -> Result<serde_json::Value> {

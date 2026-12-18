@@ -48,8 +48,17 @@ pub(crate) fn parse_statement(
     statement_type: StatementType,
     frequency: Frequency,
 ) -> Result<FinancialStatement> {
-    let what = format!("{} {}", frequency.as_str(), statement_type.as_str());
-    let statement = parse_series(raw, symbol, &what)?;
+    let statement = parse_series(raw)?;
+    if statement.is_empty() {
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            format!(
+                "No {} {} data found",
+                frequency.as_str(),
+                statement_type.as_str()
+            ),
+        ));
+    }
     Ok(init!(FinancialStatement {
         symbol: symbol.to_uppercase(),
         statement_type,
@@ -60,21 +69,14 @@ pub(crate) fn parse_statement(
 }
 
 /// Parse a timeseries response into one dated series per field, named without
-/// its period prefix. `what` names the request in the not-found error.
-pub(crate) fn parse_series(raw: serde_json::Value, symbol: &str, what: &str) -> Result<Series> {
+/// its period prefix. Empty when Yahoo has no points for any requested type.
+pub(crate) fn parse_series(raw: serde_json::Value) -> Result<Series> {
     let raw_response: RawTimeseriesResponse = serde_json::from_value(raw).map_err(|e| {
         FinanceError::response_structure(
             "timeseries",
             format!("Failed to parse financials response: {}", e),
         )
     })?;
-
-    if raw_response.timeseries.result.is_empty() {
-        return Err(FinanceError::symbol_not_found(
-            symbol,
-            format!("No {what} data found"),
-        ));
-    }
 
     let mut statement: Series = BTreeMap::new();
 
@@ -137,13 +139,6 @@ pub(crate) fn parse_series(raw: serde_json::Value, symbol: &str, what: &str) -> 
                 .or_default()
                 .extend(date_values),
         }
-    }
-
-    if statement.is_empty() {
-        return Err(FinanceError::symbol_not_found(
-            symbol,
-            format!("No {what} data found"),
-        ));
     }
 
     Ok(statement)

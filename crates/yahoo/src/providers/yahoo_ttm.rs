@@ -11,7 +11,6 @@ use finance_query_base::models::fundamentals::{FinancialRatiosTtm, KeyMetricsTtm
 use finance_query_base::models::quote::QuoteSummaryResponse;
 use finance_query_base::models::quote::price::Price;
 use finance_query_types::constants::fundamental_types::*;
-use finance_query_types::constants::{Frequency, StatementType};
 
 type Statement = BTreeMap<String, BTreeMap<NaiveDate, f64>>;
 
@@ -61,6 +60,19 @@ const TRAILING_FIELDS: &[&str] = &[
     CAPITAL_EXPENDITURE,
 ];
 
+/// Balance-sheet fields read at the trailing period end and a year before.
+const BALANCE_FIELDS: &[&str] = &[
+    TOTAL_ASSETS,
+    CURRENT_ASSETS,
+    CURRENT_LIABILITIES,
+    TOTAL_DEBT,
+    CASH_AND_CASH_EQUIVALENTS,
+    STOCKHOLDERS_EQUITY,
+    INVENTORY,
+    ACCOUNTS_RECEIVABLE,
+    ACCOUNTS_PAYABLE,
+];
+
 /// Quarter ends closer than this to the current one are not a year earlier; the
 /// slack covers 52/53-week fiscal years, whose year-ago quarter is 364 days back.
 const YEAR_AGO_MIN_DAYS: u64 = 360;
@@ -68,15 +80,10 @@ const YEAR_AGO_MIN_DAYS: u64 = 360;
 async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
     let (quote, trailing, balance) = tokio::try_join!(
         crate::adapters::yahoo::quote::summary::fetch_summary(client, symbol),
-        client.get_trailing(symbol, TRAILING_FIELDS),
-        crate::adapters::yahoo::fundamentals::fetch(
-            client,
-            symbol,
-            StatementType::Balance,
-            Frequency::Quarterly
-        ),
+        client.get_series(symbol, &[("trailing", "TTM")], TRAILING_FIELDS),
+        client.get_series(symbol, &[("quarterly", "3M")], BALANCE_FIELDS),
     )?;
-    Ok(facts_from(&quote, &trailing, &balance.statement))
+    Ok(facts_from(&quote, &trailing, &balance))
 }
 
 /// Facts for the latest trailing period: income and cash-flow values from the
@@ -433,7 +440,7 @@ mod tests {
             env!("CARGO_MANIFEST_DIR")
         );
         let json = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-        crate::adapters::yahoo::fundamentals::parse::parse_series(json, "MSFT", name).unwrap()
+        crate::adapters::yahoo::fundamentals::parse::parse_series(json).unwrap()
     }
 
     #[test]
