@@ -22,6 +22,32 @@ wire_enum! {
     }
 }
 
+wire_enum! {
+    /// When in the trading day a company releases its earnings.
+    EarningsTime, unknown = "unknown" {
+        /// Before the market opens.
+        BeforeOpen => "bmo" / "before_open",
+        /// After the market closes.
+        AfterClose => "amc" / "after_close",
+        /// During market hours.
+        DuringMarket => "dmh" / "during_market",
+    }
+}
+
+wire_enum! {
+    /// Where an initial public offering stands.
+    IpoDealStatus, unknown = "unknown" {
+        /// Filed with the regulator, not yet scheduled to price.
+        Filed => "filed" / "filed",
+        /// Scheduled to price.
+        Expected => "expected" / "expected",
+        /// Priced and listed.
+        Priced => "priced" / "priced",
+        /// Withdrawn before pricing.
+        Withdrawn => "withdrawn" / "withdrawn",
+    }
+}
+
 /// Which market-wide calendar to fetch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -99,8 +125,8 @@ pub enum CalendarDetail {
         /// End of the fiscal period being reported (`YYYY-MM-DD`).
         #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
         fiscal_date_ending: Option<NaiveDate>,
-        /// Time of day for the release (e.g. `"amc"`, `"bmo"`).
-        time: Option<String>,
+        /// When in the trading day the release happens.
+        time: Option<EarningsTime>,
         /// Company name.
         company: Option<String>,
         /// Number of analyst estimates behind the consensus.
@@ -122,8 +148,8 @@ pub enum CalendarDetail {
         company: Option<String>,
         /// Listing exchange.
         exchange: Option<String>,
-        /// Corporate action description (e.g. `"expected"`, `"priced"`).
-        actions: Option<String>,
+        /// Where the offering stands.
+        actions: Option<IpoDealStatus>,
         /// Shares offered.
         shares: Option<f64>,
         /// Offering price range as reported (e.g. `"17.00-19.00"`).
@@ -170,9 +196,11 @@ pub enum CalendarDetail {
         status: Option<HolidayStatus>,
         /// The session the market is in now, for a status snapshot.
         market_state: Option<MarketState>,
-        /// Open time, when the exchange opens late or closes early.
+        /// Session open as `HH:MM` (24-hour) in the exchange's local time zone
+        /// (US Eastern for NYSE and Nasdaq), on an early-close day or in a status snapshot.
         open: Option<String>,
-        /// Close time, when the exchange closes early.
+        /// Session close as `HH:MM` (24-hour) in the exchange's local time zone,
+        /// on an early-close day or in a status snapshot.
         close: Option<String>,
     },
     /// A macro-economic release.
@@ -362,8 +390,13 @@ impl MarketCalendarEntry {
                         _ => None,
                     }),
                 ),
-                payload_column!(entries, detail, CalendarDetail, time: String, Earnings)
-                    .with_name("time_of_day".into()),
+                crate::__dataframe::enum_column(
+                    "time_of_day".into(),
+                    entries.iter().map(|e| match &e.detail {
+                        CalendarDetail::Earnings { time, .. } => time.as_ref(),
+                        _ => None,
+                    }),
+                )?,
                 payload_column!(entries, detail, CalendarDetail, company: String, Earnings|Ipo),
                 payload_column!(entries, detail, CalendarDetail, estimate_count: u32, Earnings),
                 payload_column!(entries, detail, CalendarDetail, surprise_percent: f64, Earnings),
@@ -380,7 +413,13 @@ impl MarketCalendarEntry {
                 ),
                 payload_column!(entries, detail, CalendarDetail, market_cap: f64, Earnings|Ipo),
                 payload_column!(entries, detail, CalendarDetail, exchange: String, Ipo|MarketHoliday),
-                payload_column!(entries, detail, CalendarDetail, actions: String, Ipo),
+                crate::__dataframe::enum_column(
+                    "actions".into(),
+                    entries.iter().map(|e| match &e.detail {
+                        CalendarDetail::Ipo { actions, .. } => actions.as_ref(),
+                        _ => None,
+                    }),
+                )?,
                 payload_column!(entries, detail, CalendarDetail, shares: f64, Ipo),
                 payload_column!(entries, detail, CalendarDetail, price_range: String, Ipo),
                 payload_column!(entries, detail, CalendarDetail, dividend: f64, Dividend),
@@ -475,8 +514,29 @@ mod tests {
         else {
             panic!("expected Earnings detail");
         };
-        assert_eq!((eps, time.as_deref()), (Some(1.62), Some("amc")));
+        assert_eq!((eps, time), (Some(1.62), Some(EarningsTime::AfterClose)));
         assert_eq!((company, market_cap), (None, None));
+    }
+
+    #[test]
+    fn earnings_time_and_ipo_status_read_provider_spellings() {
+        let time = |s: &str| serde_json::from_value::<EarningsTime>(s.into()).unwrap();
+        assert_eq!(time("BMO"), EarningsTime::BeforeOpen);
+        assert_eq!(time("AMC"), EarningsTime::AfterClose);
+        assert_eq!(time("--"), EarningsTime::Unknown);
+        assert_eq!(
+            serde_json::to_value(EarningsTime::AfterClose).unwrap(),
+            "amc"
+        );
+
+        let status = |s: &str| serde_json::from_value::<IpoDealStatus>(s.into()).unwrap();
+        assert_eq!(status("Expected"), IpoDealStatus::Expected);
+        assert_eq!(status("Priced"), IpoDealStatus::Priced);
+        assert_eq!(status("postponed"), IpoDealStatus::Unknown);
+        assert_eq!(
+            serde_json::to_value(IpoDealStatus::Priced).unwrap(),
+            "priced"
+        );
     }
 
     #[test]

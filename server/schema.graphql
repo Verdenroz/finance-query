@@ -787,7 +787,7 @@ type GqlEarningsEvent {
 	epsEstimateAvg: Float
 	epsEstimateHigh: Float
 	revenueEstimateAvg: Int
-	isEstimate: Boolean!
+	isEstimate: Boolean
 }
 
 type GqlEarningsHistory {
@@ -867,7 +867,7 @@ Economic data release (requires the `fred` feature).
 """
 type GqlEconomicReleaseEvent {
 	name: String!
-	seriesId: String!
+	releaseId: Int!
 }
 
 """

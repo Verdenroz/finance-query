@@ -39,18 +39,17 @@ pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> 
     );
     releases
         .into_iter()
-        .filter_map(|r| {
-            let ts = midnight_epoch(r.date);
-            (ts >= start && ts <= end).then(|| {
-                CalendarEvent::new(
-                    ts,
-                    None,
-                    EventKind::EconomicRelease {
-                        name: r.release_name,
-                        series_id: r.release_id.to_string(),
-                    },
-                )
-            })
+        .map(|r| (midnight_epoch(r.date), r))
+        .filter(|&(ts, _)| ts >= start && ts <= end)
+        .filter_map(|(ts, r)| {
+            CalendarEvent::new(
+                ts,
+                None,
+                EventKind::EconomicRelease {
+                    name: r.release_name,
+                    release_id: r.release_id,
+                },
+            )
         })
         .collect()
 }
@@ -131,12 +130,14 @@ mod tests {
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].symbol, None);
         match &events[0].event {
-            EventKind::EconomicRelease { name, series_id } => {
+            EventKind::EconomicRelease { name, release_id } => {
                 assert_eq!(name, "Consumer Price Index");
-                assert_eq!(series_id, "10");
+                assert_eq!(*release_id, 10);
             }
             _ => unreachable!(),
         }
+        let json = serde_json::to_value(&events[0]).unwrap();
+        assert_eq!(json["event"]["releaseId"], 10);
     }
 
     #[test]
@@ -177,22 +178,32 @@ mod tests {
 
         // No FOMC (all phantom), CPI once, two weekly-claims dates.
         assert!(
-            !events
-                .iter()
-                .any(|e| matches!(&e.event, EventKind::EconomicRelease { series_id, .. } if series_id == "101")),
+            !events.iter().any(|e| matches!(
+                &e.event,
+                EventKind::EconomicRelease {
+                    release_id: 101,
+                    ..
+                }
+            )),
             "phantom FOMC daily fills must be dropped"
         );
         assert_eq!(
             events
                 .iter()
-                .filter(|e| matches!(&e.event, EventKind::EconomicRelease { series_id, .. } if series_id == "10"))
+                .filter(|e| matches!(&e.event, EventKind::EconomicRelease { release_id: 10, .. }))
                 .count(),
             1
         );
         assert_eq!(
             events
                 .iter()
-                .filter(|e| matches!(&e.event, EventKind::EconomicRelease { series_id, .. } if series_id == "180"))
+                .filter(|e| matches!(
+                    &e.event,
+                    EventKind::EconomicRelease {
+                        release_id: 180,
+                        ..
+                    }
+                ))
                 .count(),
             2
         );
