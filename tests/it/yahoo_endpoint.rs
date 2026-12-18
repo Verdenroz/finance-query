@@ -279,6 +279,36 @@ async fn routed_screen_maps_country_to_the_region_condition() {
 }
 
 #[tokio::test]
+async fn custom_screener_requests_carry_the_configured_region() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let screener = server
+        .mock("POST", "/v1/finance/screener")
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("lang".into(), "ja-JP".into()),
+            Matcher::UrlEncoded("region".into(), "JP".into()),
+        ]))
+        .with_body(CUSTOM_SCREENER)
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = Providers::builder()
+        .endpoint(Provider::Yahoo, server.url())
+        .region(Region::Japan)
+        .build()
+        .await
+        .unwrap();
+
+    providers
+        .discovery()
+        .screener(&ScreenCriteria::new().country("JP"))
+        .await
+        .unwrap();
+
+    screener.assert_async().await;
+}
+
+#[tokio::test]
 async fn routed_screen_declines_criteria_yahoo_cannot_filter() {
     let mut server = Server::new_async().await;
     let screener = server

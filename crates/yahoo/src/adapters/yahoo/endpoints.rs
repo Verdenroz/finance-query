@@ -179,7 +179,7 @@ pub mod builders {
     /// Custom screener endpoint (POST)
     pub fn custom_screener() -> String {
         format!(
-            "{}/v1/finance/screener?formatted=true&useRecordsResponse=true&lang=en-US&region=US",
+            "{}/v1/finance/screener?formatted=true&useRecordsResponse=true",
             YAHOO_FINANCE_QUERY1
         )
     }

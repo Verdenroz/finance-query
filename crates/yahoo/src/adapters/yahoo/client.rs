@@ -264,6 +264,7 @@ impl YahooClient {
     pub async fn request_post_with_crumb<T: serde::Serialize + ?Sized>(
         &self,
         url: &str,
+        params: &[(&str, &str)],
         body: &T,
     ) -> Result<reqwest::Response> {
         let url = &*super::endpoints::resolve(self.config.origin.as_deref(), url)?;
@@ -282,6 +283,7 @@ impl YahooClient {
                 .auth
                 .http_client
                 .post(&url_with_crumb)
+                .query(params)
                 .header("Content-Type", "application/json")
                 .header("x-crumb", &*crumb)
                 .json(body)
@@ -665,7 +667,11 @@ impl YahooClient {
         body: &T,
     ) -> Result<serde_json::Value> {
         let url = crate::adapters::yahoo::endpoints::builders::custom_screener();
-        let response = self.request_post_with_crumb(&url, body).await?;
+        let params = [
+            ("lang", self.config.lang.as_str()),
+            ("region", self.config.region.as_str()),
+        ];
+        let response = self.request_post_with_crumb(&url, &params, body).await?;
         Self::json(response).await
     }
 
