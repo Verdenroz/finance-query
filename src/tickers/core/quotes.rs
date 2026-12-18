@@ -9,6 +9,7 @@ use finance_query_yahoo::adapters::yahoo::session::client_of;
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Quotes for multiple symbols in format `F`, from
 /// [`Tickers::quotes_as`].
@@ -176,63 +177,17 @@ impl Tickers {
                 }
             };
 
-            let providers_quote = Arc::clone(&self.providers);
-            let syms_quote = symbol_strings.clone();
-            let quote_future = async move {
-                providers_quote
-                    .fetch(Capability::QUOTE, |p| {
-                        let syms = syms_quote.clone();
-                        let p = p.clone();
-                        async move {
-                            let syms_ref: Vec<&str> = syms.iter().map(String::as_str).collect();
-                            p.as_quote()
-                                .ok_or_else(|| {
-                                    p.not_supported(crate::providers::Operation::QuotesBatch)
-                                })?
-                                .fetch_quotes_batch(&syms_ref)
-                                .await
-                        }
-                    })
-                    .await
-            };
-
-            let (batch_result, logo_result) = tokio::join!(quote_future, logo_future);
-            let quote_data = match batch_result {
-                Ok(data) => data,
-                Err(e) if super::halts_batch(&e) => return Err(e),
-                Err(_) => {
-                    self.fetch_quotes_per_symbol(&symbol_strings, &mut response)
-                        .await
-                }
-            };
-            (quote_data, logo_result)
+            let (quote_data, logos) = tokio::join!(
+                self.fetch_quotes_batch(&symbol_strings, &mut response),
+                logo_future
+            );
+            (quote_data?, logos)
         } else {
-            let providers = Arc::clone(&self.providers);
-            let syms = symbol_strings.clone();
-            let batch_result = providers
-                .fetch(Capability::QUOTE, |p| {
-                    let syms = syms.clone();
-                    let p = p.clone();
-                    async move {
-                        let syms_ref: Vec<&str> = syms.iter().map(String::as_str).collect();
-                        p.as_quote()
-                            .ok_or_else(|| {
-                                p.not_supported(crate::providers::Operation::QuotesBatch)
-                            })?
-                            .fetch_quotes_batch(&syms_ref)
-                            .await
-                    }
-                })
-                .await;
-            let data = match batch_result {
-                Ok(data) => data,
-                Err(e) if super::halts_batch(&e) => return Err(e),
-                Err(_) => {
-                    self.fetch_quotes_per_symbol(&symbol_strings, &mut response)
-                        .await
-                }
-            };
-            (data, None)
+            (
+                self.fetch_quotes_batch(&symbol_strings, &mut response)
+                    .await?,
+                None,
+            )
         };
 
         let logo_map: HashMap<String, (Option<String>, Option<String>)> = logos
@@ -305,6 +260,40 @@ impl Tickers {
 
     /// Fallback for when no provider supports `fetch_quotes_batch`.
     /// Fetches each symbol individually; failures go into `response.errors`.
+    /// One routed batch quote call, falling back to per-symbol fetches unless every
+    /// provider tried was rate-limited or refused the credentials.
+    async fn fetch_quotes_batch(
+        &self,
+        symbols: &[String],
+        response: &mut BatchQuotesResponse,
+    ) -> Result<Vec<(String, QuoteSummaryResponse)>> {
+        let recoverable = AtomicBool::new(false);
+        let batch = self
+            .providers
+            .fetch(Capability::QUOTE, |p| {
+                let p = p.clone();
+                let recoverable = &recoverable;
+                async move {
+                    let syms_ref: Vec<&str> = symbols.iter().map(String::as_str).collect();
+                    let result = p
+                        .as_quote()
+                        .ok_or_else(|| p.not_supported(crate::providers::Operation::QuotesBatch))?
+                        .fetch_quotes_batch(&syms_ref)
+                        .await;
+                    if result.as_ref().is_err_and(|e| !super::halts_batch(e)) {
+                        recoverable.store(true, Ordering::Relaxed);
+                    }
+                    result
+                }
+            })
+            .await;
+        match batch {
+            Ok(data) => Ok(data),
+            Err(e) if super::halts_batch(&e) && !recoverable.load(Ordering::Relaxed) => Err(e),
+            Err(_) => Ok(self.fetch_quotes_per_symbol(symbols, response).await),
+        }
+    }
+
     async fn fetch_quotes_per_symbol(
         &self,
         symbols: &[String],
@@ -428,6 +417,27 @@ mod tests {
 
         assert_eq!(response.success_count(), 2);
         assert_eq!(provider.quotes(), 2);
+    }
+
+    #[cfg(feature = "alphavantage")]
+    #[tokio::test]
+    async fn a_rate_limit_from_a_later_provider_still_falls_back() {
+        use finance_query_base::support::mock::{CountingProvider, RateLimitedQuotes, quote_route};
+
+        let yahoo = CountingProvider::failing_batch(|| FinanceError::server(500, "batch failed"));
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(quote_route(vec![
+                Arc::clone(&yahoo) as _,
+                Arc::new(RateLimitedQuotes),
+            ]))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        assert_eq!(response.success_count(), 2);
+        assert_eq!(yahoo.quotes(), 2);
     }
 
     #[test]
