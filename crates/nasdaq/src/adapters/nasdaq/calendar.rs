@@ -603,6 +603,7 @@ mod tests {
 
     #[test]
     fn ipo_row_prefers_priced_date_and_labels_the_action() {
+        use finance_query_base::models::calendar::market::IpoDealStatus;
         let row: NasdaqIpoRow = serde_json::from_value(serde_json::json!({
             "proposedTickerSymbol": "LYNX",
             "companyName": "Lyntris Inc.",
@@ -624,10 +625,7 @@ mod tests {
                 ..
             } => {
                 assert_eq!(company.as_deref(), Some("Lyntris Inc."));
-                assert_eq!(
-                    actions,
-                    Some(finance_query_base::models::calendar::market::IpoDealStatus::Priced)
-                );
+                assert_eq!(actions, Some(IpoDealStatus::Priced));
                 assert_eq!(shares, Some(17_000_000.0));
                 assert_eq!(price_range.as_deref(), Some("17.50"));
             }
