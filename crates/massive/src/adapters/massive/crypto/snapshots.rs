@@ -30,6 +30,9 @@ pub async fn fetch_crypto_quote_response(from: &str, to: &str) -> Result<CryptoQ
 
 /// Map a single-ticker snapshot response to the canonical [`CryptoQuote`];
 /// `price` prefers the day close, falling back to the last trade.
+///
+/// The day bar's `v` counts base-asset units, so the quote-currency volume is
+/// `v * vw`. A zero `vw`, as in Massive's own sample, means no volume weight.
 fn snapshot_to_quote(ticker: String, resp: SingleSnapshotResponseDTO) -> CryptoQuote {
     let snap = resp.ticker;
     let day = snap.as_ref().and_then(|s| s.day.as_ref());
@@ -52,7 +55,10 @@ fn snapshot_to_quote(ticker: String, resp: SingleSnapshotResponseDTO) -> CryptoQ
                 .and_then(|t| t.price)
         }),
         market_cap: None,
-        volume_24h: day.and_then(|d| d.volume),
+        volume_24h: day
+            .and_then(|d| d.volume.zip(d.vwap))
+            .filter(|(_, vwap)| *vwap > 0.0)
+            .map(|(volume, vwap)| volume * vwap),
         change: snap.as_ref().and_then(|s| s.todays_change),
         change_percent: snap.as_ref().and_then(|s| s.todays_change_perc),
         high_24h: day.and_then(|d| d.high),
@@ -87,7 +93,7 @@ mod tests {
                         "todaysChange": 1200.0,
                         "todaysChangePerc": 2.85,
                         "updated": 1705363200000000000_i64,
-                        "day": { "o": 42000.0, "h": 43500.0, "l": 41800.0, "c": 43200.0, "v": 12345.67 },
+                        "day": { "o": 42000.0, "h": 43500.0, "l": 41800.0, "c": 43200.0, "v": 12345.67, "vw": 43000.0 },
                         "prevDay": { "o": 41500.0, "h": 42200.0, "l": 41000.0, "c": 42000.0, "v": 11000.0 },
                         "lastTrade": { "price": 43200.0, "size": 0.25, "exchange": 2, "sip_timestamp": 1705363200000000000_i64 },
                         "min": { "o": 43100.0, "h": 43250.0, "l": 43050.0, "c": 43200.0, "v": 50.5 }
@@ -120,7 +126,7 @@ mod tests {
         assert_eq!(quote.price, Some(43200.0));
         assert_eq!(quote.change, Some(1200.0));
         assert_eq!(quote.change_percent, Some(2.85));
-        assert_eq!(quote.volume_24h, Some(12345.67));
+        assert!((quote.volume_24h.unwrap() - 530_863_810.0).abs() < 1e-3);
     }
 
     #[test]
@@ -131,7 +137,7 @@ mod tests {
                 "ticker": "X:BTCUSD",
                 "todaysChange": 1200.0,
                 "todaysChangePerc": 2.85,
-                "day": { "o": 42000.0, "h": 43500.0, "l": 41800.0, "c": 43200.0, "v": 12345.67 },
+                "day": { "o": 42000.0, "h": 43500.0, "l": 41800.0, "c": 43200.0, "v": 2.5, "vw": 40000.0 },
                 "lastTrade": { "price": 43150.0 }
             }
         }))
@@ -141,11 +147,27 @@ mod tests {
         assert_eq!(quote.id, "X:BTCUSD");
         assert_eq!(quote.symbol, "X:BTCUSD");
         assert_eq!(quote.price, Some(43200.0), "day close wins over last trade");
-        assert_eq!(quote.volume_24h, Some(12345.67));
+        assert_eq!(quote.volume_24h, Some(100_000.0));
         assert_eq!(quote.change, Some(1200.0));
         assert_eq!(quote.change_percent, Some(2.85));
         assert_eq!(quote.high_24h, Some(43500.0));
         assert_eq!(quote.low_24h, Some(41800.0));
+    }
+
+    #[test]
+    fn volume_needs_a_volume_weighted_price() {
+        let resp: SingleSnapshotResponseDTO = serde_json::from_value(serde_json::json!({
+            "request_id": "ad92e92ce183112c593717f00dfebd2c",
+            "status": "OK",
+            "ticker": {
+                "day": { "c": 16260.85, "h": 16428.4, "l": 15830.4, "o": 16418.07, "v": 105008.84231068, "vw": 0 },
+                "ticker": "X:BTCUSD"
+            }
+        }))
+        .unwrap();
+        let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
+        assert_eq!(quote.price, Some(16260.85));
+        assert_eq!(quote.volume_24h, None);
     }
 
     #[test]
