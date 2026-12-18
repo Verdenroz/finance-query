@@ -263,7 +263,7 @@ impl ParetoReport {
     /// Converts the front's scores to a long-format polars DataFrame.
     ///
     /// Columns are `point` (u64, 1-based position in the front), `objective` (enum, the
-    /// `OptimizeMetric` in snake_case) and `score` (f64, null for an unbounded ratio), one
+    /// `OptimizeMetric` in snake_case) and `score` (f64, null for a ratio with no finite value), one
     /// row per point and objective.
     /// Scores are the optimizer's maximised values, so `MinDrawdown` is the negated drawdown.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {

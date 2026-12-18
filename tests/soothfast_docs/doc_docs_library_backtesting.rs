@@ -353,7 +353,7 @@ fn doc_block_line_476() {
 
         // Returns
         println!("Total Return:      {:.2}%", result.metrics.total_return * 100.0);
-        println!("Annualized Return: {:.2}%", result.metrics.annualized_return * 100.0);
+        println!("Annualized Return: {:.2?}", result.metrics.annualized_return);
         println!("Final Equity:      ${:.2}", result.final_equity);
 
         // Risk-adjusted

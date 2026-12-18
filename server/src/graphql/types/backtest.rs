@@ -98,7 +98,7 @@ pub struct GqlTrade {
 #[serde(rename_all = "camelCase")]
 pub struct GqlBacktestMetrics {
     pub total_return: f64,
-    pub annualized_return: f64,
+    pub annualized_return: Option<f64>,
     pub sharpe_ratio: Option<f64>,
     pub sortino_ratio: Option<f64>,
     pub max_drawdown: f64,

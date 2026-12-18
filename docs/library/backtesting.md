@@ -484,7 +484,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Returns
     println!("Total Return:      {:.2}%", result.metrics.total_return * 100.0);
-    println!("Annualized Return: {:.2}%", result.metrics.annualized_return * 100.0);
+    println!("Annualized Return: {:.2?}", result.metrics.annualized_return);
     println!("Final Equity:      ${:.2}", result.final_equity);
 
     // Risk-adjusted
@@ -532,7 +532,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `tail_ratio` and `sqn` use `None` for two cases: unbounded upward (a zero 5th-percentile return with a positive 95th, or zero deviation) and undefined (fewer than 2 trades), while `sharpe_ratio`, `sortino_ratio`, `profit_factor` and the other ratio fields use `None` only for unbounded. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
+`annualized_return`, `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `sqn`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when they have no finite value. That happens when a ratio's denominator is zero (no volatility, no downside, no drawdown, a zero Ulcer Index, no losing trade, no losing bar, a zero 5th-percentile trade return, identical trade returns), when there are too few points (fewer than 2 returns for Sharpe and Sortino, fewer than 2 trades for `sqn` and `tail_ratio`, fewer than 2 equity points for `annualized_return`), and when `kelly_criterion` has no winning or no losing trade. A run with no trades and a flat equity curve has every ratio `None`. When ranking by one of them, a `None` ranks above every finite value when the ratio is unbounded in its favour (a positive excess return with no deviation, a positive return with no drawdown, wins with no loss, gains with no losing bar) and below every finite value otherwise. In `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
 
 ## Advanced result analysis
 

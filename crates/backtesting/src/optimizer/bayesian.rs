@@ -808,7 +808,7 @@ mod tests {
 
         let best = OptimizeMetric::SharpeRatio.score(&report.best.result);
         let first = OptimizeMetric::SharpeRatio.score(&report.results[0].result);
-        assert!((best - first).abs() < 1e-12);
+        assert_eq!(best, first);
     }
 
     #[test]

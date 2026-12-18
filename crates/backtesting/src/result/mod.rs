@@ -145,13 +145,13 @@ impl BacktestResult {
             self.metrics.total_return * 100.0,
             self.metrics
                 .sharpe_ratio
-                .map_or_else(|| "unbounded".to_string(), |sharpe| format!("{sharpe:.2}")),
+                .map_or_else(|| "n/a".to_string(), |sharpe| format!("{sharpe:.2}")),
             self.metrics.max_drawdown * 100.0,
             self.metrics.total_trades,
             self.metrics.win_rate * 100.0,
             self.metrics
                 .profit_factor
-                .map_or_else(|| "unbounded".to_string(), |pf| format!("{pf:.2}")),
+                .map_or_else(|| "n/a".to_string(), |pf| format!("{pf:.2}")),
         )
     }
 
@@ -168,5 +168,15 @@ impl BacktestResult {
     /// Get the number of bars in the backtest
     pub fn num_bars(&self) -> usize {
         self.equity_curve.len()
+    }
+
+    /// Mean per-bar return over the per-bar risk-free rate, `None` with fewer
+    /// than two returns.
+    pub(crate) fn mean_excess_return(&self) -> Option<f64> {
+        stats::mean_excess_return(
+            &self.equity_curve,
+            self.config.risk_free_rate,
+            self.config.bars_per_year,
+        )
     }
 }

@@ -75,8 +75,8 @@ pub(super) fn analyze_trades(trades: &[Trade]) -> TradeStats {
 
 /// Kelly Criterion: `W - (1 - W) / R` where R = avg_win / abs(avg_loss).
 ///
-/// `None` when unbounded: no losing trades and positive wins. `Some(0.0)` when
-/// inputs are otherwise degenerate.
+/// `None` unless there is both an average win and an average loss: without
+/// a loss the ratio is unbounded, without a win it is unbounded below.
 ///
 /// Delegates to the shared `perf_metrics::kelly_criterion`, which the standalone
 /// `risk` module also uses, so both compute the same formula without either
@@ -86,6 +86,9 @@ pub(super) fn calculate_kelly(
     avg_win_return: f64,
     avg_loss_return: f64,
 ) -> Option<f64> {
+    if avg_win_return == 0.0 || avg_loss_return == 0.0 {
+        return None;
+    }
     finance_query_types::perf_metrics::kelly_criterion(win_rate, avg_win_return, avg_loss_return)
 }
 
@@ -110,13 +113,15 @@ pub(super) fn calculate_sqn(returns: &[f64]) -> Option<f64> {
 
 /// Omega Ratio using a threshold of 0.0.
 ///
-/// `Σ max(r, 0) / Σ max(-r, 0)`. `None` when the denominator is zero and the
-/// numerator is not, `Some(0.0)` when both are zero.
+/// `Σ max(r, 0) / Σ max(-r, 0)`. `None` when no return is negative.
 ///
 /// Delegates to the shared `perf_metrics::omega_ratio` (see that module's doc
 /// comment for why the shared formula lives outside both `risk` and
 /// `backtesting`).
 pub(super) fn calculate_omega_ratio(returns: &[f64]) -> Option<f64> {
+    if !returns.iter().any(|&r| r < 0.0) {
+        return None;
+    }
     finance_query_types::perf_metrics::omega_ratio(returns)
 }
 
@@ -137,11 +142,7 @@ pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
     let p5 = sorted[p5_idx].abs();
     let p95 = sorted[p95_idx].abs();
 
-    if p5 == 0.0 {
-        if p95 > 0.0 { None } else { Some(0.0) }
-    } else {
-        Some(p95 / p5)
-    }
+    (p5 > 0.0).then(|| p95 / p5)
 }
 
 /// Ulcer Index: `sqrt(mean(drawdown²))` across all equity curve points,
@@ -233,19 +234,32 @@ fn annual_to_periodic_rf(annual_rate: f64, bars_per_year: f64) -> f64 {
     (1.0 + annual_rate).powf(1.0 / bars_per_year) - 1.0
 }
 
+pub(super) fn mean_excess_return(
+    equity_curve: &[EquityPoint],
+    annual_risk_free_rate: f64,
+    bars_per_year: f64,
+) -> Option<f64> {
+    let returns = calculate_periodic_returns(equity_curve);
+    if returns.len() < 2 {
+        return None;
+    }
+    let periodic_rf = annual_to_periodic_rf(annual_risk_free_rate, bars_per_year);
+    Some(returns.iter().map(|r| r - periodic_rf).sum::<f64>() / returns.len() as f64)
+}
+
 /// Calculate Sharpe and Sortino ratios in a single pass over excess returns.
 ///
 /// Computes the shared `excess` vec and `mean` once, then derives both ratios.
 /// Uses sample standard deviation (n-1) and annualises by `sqrt(bars_per_year)`.
-/// Each ratio is `None` when unbounded: positive mean excess return with zero
-/// deviation.
+/// Each ratio is `None` when it has no finite value: fewer than two returns or
+/// a zero deviation.
 pub(super) fn calculate_risk_ratios(
     returns: &[f64],
     annual_risk_free_rate: f64,
     bars_per_year: f64,
 ) -> (Option<f64>, Option<f64>) {
     if returns.len() < 2 {
-        return (Some(0.0), Some(0.0));
+        return (None, None);
     }
 
     let periodic_rf = annual_to_periodic_rf(annual_risk_free_rate, bars_per_year);
@@ -263,24 +277,12 @@ pub(super) fn calculate_risk_ratios(
 
     // Sharpe: sample variance (n-1) for unbiased estimation
     let std_dev = (var_sum / (n - 1.0)).sqrt();
-    let sharpe = if std_dev > 0.0 {
-        Some((mean / std_dev) * bars_per_year.sqrt())
-    } else if mean > 0.0 {
-        None
-    } else {
-        Some(0.0)
-    };
+    let sharpe = (std_dev > 0.0).then(|| (mean / std_dev) * bars_per_year.sqrt());
 
     // Sortino: downside deviation (only negative excess; denominator is n-1,
     // per Sortino's original definition and the `risk` module convention)
     let downside_dev = (downside_sq_sum / (n - 1.0)).sqrt();
-    let sortino = if downside_dev > 0.0 {
-        Some((mean / downside_dev) * bars_per_year.sqrt())
-    } else if mean > 0.0 {
-        None
-    } else {
-        Some(0.0)
-    };
+    let sortino = (downside_dev > 0.0).then(|| (mean / downside_dev) * bars_per_year.sqrt());
 
     (sharpe, sortino)
 }
@@ -395,15 +397,14 @@ pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f6
     ((equity_slice.len() - 1) as f64 / years).max(1.0)
 }
 
-/// Zero out time-scaled ratios when a period slice covers less than half a
-/// year of bars.
+/// Drop time-scaled ratios when a period slice covers less than half a year
+/// of bars.
 ///
 /// Geometric annualisation of a sub-half-year return magnifies the result
 /// by raising `growth` to a power > 2, making `annualized_return`,
 /// `calmar_ratio`, and `serenity_ratio` misleadingly large for short slices
-/// (e.g. partial first/last years, individual monthly buckets).  Setting
-/// them to `0.0` signals to callers that no reliable annual rate is available
-/// for this period without requiring a new return type.
+/// (e.g. partial first/last years, individual monthly buckets), so they are
+/// `None` for such a slice.
 pub(super) fn partial_period_adjust(
     mut metrics: PerformanceMetrics,
     slice_len: usize,
@@ -411,9 +412,9 @@ pub(super) fn partial_period_adjust(
 ) -> PerformanceMetrics {
     let periods = slice_len.saturating_sub(1) as f64;
     if periods / bpy < 0.5 {
-        metrics.annualized_return = 0.0;
-        metrics.calmar_ratio = Some(0.0);
-        metrics.serenity_ratio = Some(0.0);
+        metrics.annualized_return = None;
+        metrics.calmar_ratio = None;
+        metrics.serenity_ratio = None;
     }
     metrics
 }
@@ -518,8 +519,10 @@ mod tests {
 
         // No losses with positive wins => unbounded
         assert_eq!(calculate_kelly(1.0, 10.0, 0.0), None);
-        // No losses, no wins => 0.0
-        assert_eq!(calculate_kelly(0.0, 0.0, 0.0), Some(0.0));
+        // No losses, no wins => undefined
+        assert_eq!(calculate_kelly(0.0, 0.0, 0.0), None);
+        // No wins => unbounded below
+        assert_eq!(calculate_kelly(0.0, 0.0, -5.0), None);
 
         // Negative edge: W=0.3, R=1.0 => Kelly=0.3-0.7=-0.4
         let kelly_neg = calculate_kelly(0.3, 5.0, -5.0).unwrap();
@@ -557,6 +560,9 @@ mod tests {
 
         // All negative: gains=0, losses=6 -> 0.0
         assert_eq!(calculate_omega_ratio(&[-1.0, -2.0, -3.0]), Some(0.0));
+
+        // Flat: no gains, no losses -> undefined
+        assert_eq!(calculate_omega_ratio(&[0.0, 0.0]), None);
 
         // Mixed: [2, -1, 3, -2] -> gains=5, losses=3 -> omega=5/3
         let omega = calculate_omega_ratio(&[2.0, -1.0, 3.0, -2.0]).unwrap();
@@ -635,7 +641,7 @@ mod tests {
     // ── partial_period_adjust ─────────────────────────────────────────────────
 
     #[test]
-    fn partial_period_adjust_zeroes_annualised_fields_for_short_slice() {
+    fn partial_period_adjust_drops_annualised_fields_for_short_slice() {
         // C-2: a 10-bar slice with bpy=252 → years ≈ 0.036 < 0.5 → zero out
         let dummy_metrics = PerformanceMetrics::calculate(
             &[make_trade(100.0, 10.0, true)],
@@ -646,11 +652,11 @@ mod tests {
             0.0,
             252.0,
         );
-        assert!(dummy_metrics.annualized_return != 0.0);
+        assert!(dummy_metrics.annualized_return.is_some());
         let adjusted = partial_period_adjust(dummy_metrics, 10, 252.0);
-        assert_eq!(adjusted.annualized_return, 0.0);
-        assert_eq!(adjusted.calmar_ratio, Some(0.0));
-        assert_eq!(adjusted.serenity_ratio, Some(0.0));
+        assert_eq!(adjusted.annualized_return, None);
+        assert_eq!(adjusted.calmar_ratio, None);
+        assert_eq!(adjusted.serenity_ratio, None);
     }
 
     #[test]
