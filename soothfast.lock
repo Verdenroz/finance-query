@@ -65,7 +65,7 @@
     "finance_query::streaming::NewsStream": "f46aacaf8fa4065a",
     "finance_query::streaming::OptionContractUpdate": "84903c6fc6027eb0",
     "finance_query::streaming::OrderBookUpdate": "5851b70b96d78ba8",
-    "finance_query::streaming::PriceUpdate": "b11a91da5384e9d3",
+    "finance_query::streaming::PriceUpdate": "2466b09007b499bb",
     "finance_query::streaming::SeriesUpdate": "206e8a5353e6b627",
     "finance_query::streaming::TradeTick": "dab53fec8772374e",
     "finance_query::translation::Lang": "d59ce7ea855f675b",
