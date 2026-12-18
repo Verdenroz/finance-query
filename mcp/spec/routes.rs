@@ -688,7 +688,7 @@ fn route_mcp_get_risk_factors() {}
 )]
 fn route_mcp_get_press_releases() {}
 
-/// Get the options chain for a symbol. Provide an expiration timestamp to get a specific expiry, or omit for the nearest expiration.
+/// Get the options chain for a symbol. Provide an expiration date (YYYY-MM-DD) to get a specific expiry, or omit for the nearest expiration.
 ///
 /// Implements `tools::FinanceTools::get_options`.
 #[soothfast::route(

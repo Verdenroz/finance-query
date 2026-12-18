@@ -689,8 +689,16 @@ mod tests {
             pivot_av_reports(&[report]),
         );
 
-        assert_eq!(statement.statement["total_revenue"]["2024-09-30"], 391035e6);
-        assert_eq!(statement.statement["gross_profit"]["2024-09-30"], 180683e6);
+        assert_eq!(
+            statement.statement["total_revenue"]
+                [&chrono::NaiveDate::from_ymd_opt(2024, 9, 30).unwrap()],
+            391035e6
+        );
+        assert_eq!(
+            statement.statement["gross_profit"]
+                [&chrono::NaiveDate::from_ymd_opt(2024, 9, 30).unwrap()],
+            180683e6
+        );
         assert!(!statement.statement.contains_key("research_and_development"));
     }
 }

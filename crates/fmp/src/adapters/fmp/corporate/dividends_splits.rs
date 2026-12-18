@@ -78,9 +78,8 @@ fn dividends_splits_to_events(
     splits: SplitHistoryResponseDTO,
 ) -> finance_query_base::models::chart::events::ChartEvents {
     use finance_query_base::init;
-    use finance_query_base::models::chart::events::{ChartEvents, DividendEvent, SplitEvent};
-    let mut chart_events = ChartEvents::default();
-    chart_events.dividends = divs
+    use finance_query_base::models::chart::events::{ChartEvents, Dividend, Split};
+    let dividends = divs
         .historical
         .into_iter()
         .filter_map(|d| {
@@ -89,16 +88,10 @@ fn dividends_splits_to_events(
                 .and_hms_opt(0, 0, 0)?
                 .and_utc()
                 .timestamp();
-            Some((
-                ts.to_string(),
-                init!(DividendEvent {
-                    date: ts,
-                    amount: d.adj_dividend.or(d.dividend)?,
-                }),
-            ))
+            Some(Dividend::__new(ts, d.adj_dividend.or(d.dividend)?, None))
         })
         .collect();
-    chart_events.splits = splits
+    let splits = splits
         .historical
         .into_iter()
         .filter_map(|s| {
@@ -108,18 +101,16 @@ fn dividends_splits_to_events(
                 .and_utc()
                 .timestamp();
             let (numerator, denominator) = (s.numerator?, s.denominator?);
-            Some((
-                ts.to_string(),
-                init!(SplitEvent {
-                    date: ts,
-                    numerator,
-                    denominator,
-                    split_ratio: format!("{}:{}", numerator, denominator),
-                }),
-            ))
+            Some(init!(Split {
+                timestamp: ts,
+                numerator,
+                denominator,
+                ratio: format!("{}:{}", numerator, denominator),
+                provider_id: None,
+            }))
         })
         .collect();
-    chart_events
+    ChartEvents::from_parts(dividends, splits, Vec::new())
 }
 
 /// Fetch canonical chart events (dividends + splits) for a symbol.
@@ -179,9 +170,10 @@ mod tests {
         .unwrap();
 
         let events = dividends_splits_to_events(divs, splits);
-        assert_eq!(events.dividends.len(), 1);
-        assert_eq!(events.splits.len(), 1);
-        assert!(events.splits.values().all(|s| s.split_ratio == "4:1"));
+        assert_eq!(events.to_dividends().len(), 1);
+        let splits = events.to_splits();
+        assert_eq!(splits.len(), 1);
+        assert_eq!(splits[0].ratio, "4:1");
     }
 
     #[tokio::test]
@@ -247,5 +239,31 @@ mod tests {
         let resp: Vec<SplitHistoryDTO> = client.get(path, &[]).await.unwrap();
         assert_eq!(resp.len(), 1);
         assert!((resp[0].numerator.unwrap() - 4.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn history_converts_to_sorted_events() {
+        let divs: DividendHistoryResponseDTO = serde_json::from_value(serde_json::json!({
+            "historical": [
+                {"date": "2024-05-10", "dividend": 0.25},
+                {"date": "2024-02-09", "adjDividend": 0.24, "dividend": 0.24},
+                {"date": null, "dividend": 1.0}
+            ]
+        }))
+        .unwrap();
+        let splits: SplitHistoryResponseDTO = serde_json::from_value(serde_json::json!({
+            "historical": [{"date": "2020-08-31", "numerator": 4.0, "denominator": 1.0}]
+        }))
+        .unwrap();
+
+        let events = dividends_splits_to_events(divs, splits);
+        let dividends = events.to_dividends();
+        let amounts: Vec<_> = dividends.iter().map(|d| d.amount).collect();
+        assert_eq!(amounts, [0.24, 0.25]);
+        assert_eq!(dividends[0].timestamp, 1_707_436_800);
+        let splits = events.to_splits();
+        assert_eq!(splits.len(), 1);
+        assert_eq!(splits[0].ratio, "4:1");
+        assert_eq!(splits[0].timestamp, 1_598_832_000);
     }
 }
