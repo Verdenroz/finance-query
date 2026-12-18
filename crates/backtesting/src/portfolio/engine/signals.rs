@@ -1,10 +1,10 @@
 //! Per-bar strategy evaluation and signal dispatch (Step 2).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 
-use crate::error::Result;
+use crate::error::{BacktestError, Result};
 use crate::result::SignalRecord;
-use crate::signal::{Signal, SignalDirection};
+use crate::signal::{OrderType, Signal, SignalDirection};
 use crate::strategy::{Strategy, StrategyContext};
 
 use super::super::config::PortfolioConfig;
@@ -15,7 +15,7 @@ use super::state::{SymbolState, compute_buying_power, compute_portfolio_equity, 
 /// for the priority-ordered open pass.
 pub(super) fn dispatch_bar_signals<S: Strategy>(
     config: &PortfolioConfig,
-    states: &mut HashMap<String, SymbolState<S>>,
+    states: &mut BTreeMap<String, SymbolState<'_, S>>,
     active_symbols: &[&String],
     exited_this_bar: &HashSet<String>,
     timestamp: i64,
@@ -53,7 +53,8 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             index: candle_idx,
             position: state.position.as_ref(),
             equity: portfolio_equity,
-            indicators: &state.indicators,
+            indicators: state.indicators,
+            slots: &state.slots,
             extremes: state.position.as_ref().and(state.extremes.as_ref()),
             indicator_index: None,
         };
@@ -63,6 +64,14 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
             continue;
         }
         let signal = outcome?;
+        if signal.is_entry() && signal.order_type != OrderType::Market {
+            return Err(BacktestError::invalid_param(
+                "order_type",
+                format!(
+                    "{sym}: the portfolio engine fills entries at the next open and does not support limit or stop orders"
+                ),
+            ));
+        }
         if signal.strength.value() < config.base.min_signal_strength {
             state.signals.push(SignalRecord {
                 timestamp: signal.timestamp,

@@ -133,6 +133,32 @@ fn test_per_trade_bracket_stop_fires_in_portfolio() {
 }
 
 #[test]
+fn a_levered_entry_stopped_out_on_its_fill_bar_reports_its_leverage() {
+    let mut candles = make_candles(&[100.0, 100.0, 100.0]);
+    candles[1].low = 90.0;
+    let data = vec![SymbolData::new("A", candles)];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .max_leverage(2.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .close_at_end(false)
+            .build()
+            .unwrap(),
+    );
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| FirstBarLongWithBracketStop)
+        .unwrap();
+
+    let sym = &result.symbols["A"];
+    assert_eq!(sym.trades.len(), 1);
+    assert_eq!(sym.trades[0].exit_timestamp, 86_400);
+    assert_eq!(sym.max_leverage_used, 2.0);
+}
+
+#[test]
 fn test_levered_entry_doubles_notional() {
     let data = vec![SymbolData::new("A", make_candles(&[100.0; 5]))];
     let config = PortfolioConfig::new(

@@ -186,13 +186,15 @@ impl BacktestEngine {
         signal: &Signal,
         sizing: &SizingContext,
     ) -> bool {
-        self.open_position_at_price(position, cash, candle, signal, candle.open, sizing)
+        self.open_position_at_price(position, cash, candle, signal, candle.open, None, sizing)
     }
 
     /// Open a new position at an explicit fill price.
     ///
     /// Used for pending limit/stop order fills where the computed order price
     /// (with gap guard) is the fill price rather than the next bar's open.
+    /// Slippage and spread never push the price past `limit_price`.
+    #[allow(clippy::too_many_arguments)]
     #[inline]
     pub(super) fn open_position_at_price(
         &self,
@@ -201,11 +203,17 @@ impl BacktestEngine {
         candle: &Candle,
         signal: &Signal,
         fill_price_raw: f64,
+        limit_price: Option<f64>,
         sizing: &SizingContext,
     ) -> bool {
         let is_long = matches!(signal.direction, SignalDirection::Long);
         let entry_price_slipped = self.config.apply_entry_slippage(fill_price_raw, is_long);
         let entry_price = self.config.apply_entry_spread(entry_price_slipped, is_long);
+        let entry_price = match limit_price {
+            Some(limit) if is_long => entry_price.min(limit),
+            Some(limit) => entry_price.max(limit),
+            None => entry_price,
+        };
         let quantity = self
             .config
             .calculate_position_size_with_context(*cash, entry_price, sizing);
@@ -322,6 +330,35 @@ mod tests {
     use crate::engine::fixtures::*;
     use crate::strategy::{Strategy, StrategyContext};
     use finance_query_types::indicators::Indicator;
+
+    #[test]
+    fn slippage_never_moves_a_limit_fill_past_its_limit() {
+        const LIMIT: f64 = 98.0;
+        const SLIPPAGE: f64 = 0.01;
+        let candles = vec![
+            make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(1, 100.0, 101.0, 97.0, 99.0),
+            make_candle_ohlc(2, 99.0, 99.0, 99.0, 99.0),
+        ];
+        let config = BacktestConfig::builder()
+            .commission_rate(0.0)
+            .slippage_rate(SLIPPAGE)
+            .build()
+            .unwrap();
+        let result = BacktestEngine::new(config)
+            .run(
+                "TEST",
+                &candles,
+                BuyLimitAt {
+                    bar: 0,
+                    limit_price: LIMIT,
+                    expires_in_bars: None,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(result.trades[0].entry_price, LIMIT);
+    }
 
     // ── Position scaling integration tests ───────────────────────────────────
 

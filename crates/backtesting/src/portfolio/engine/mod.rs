@@ -1,16 +1,20 @@
 //! Multi-symbol portfolio backtesting engine.
 
 use indexmap::IndexMap;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use crate::engine::{BacktestEngine, precompute, update_position_extremes, update_trailing_hwm};
+use crate::engine::{
+    BacktestEngine, credit_dividends, precompute, update_position_extremes, update_trailing_hwm,
+    validate_series_order,
+};
 use crate::error::{BacktestError, Result};
 use crate::result::EquityPoint;
 use crate::signal::Signal;
-use crate::strategy::{IndicatorSeries, Strategy};
+use crate::strategy::{IndicatorSeries, SlotSink, Strategy};
+use finance_query_types::indicators::SeriesMap;
 use finance_query_types::{Candle, Dividend};
 
-use super::config::PortfolioConfig;
+use super::config::{PortfolioConfig, RebalanceMode};
 use super::result::{AllocationSnapshot, PortfolioResult};
 
 // ── Public types ──────────────────────────────────────────────────────────────
@@ -74,6 +78,11 @@ impl PortfolioEngine {
     ///
     /// Entry signals across symbols are ranked by strength (descending); ties
     /// broken alphabetically, giving deterministic results.
+    ///
+    /// # Errors
+    /// Entries fill at the next bar's open only: a long or short signal with a
+    /// limit or stop [`OrderType`](crate::OrderType) stops the run with
+    /// [`BacktestError::InvalidParameter`].
     pub fn run<S, F>(&self, symbol_data: &[SymbolData], factory: F) -> Result<PortfolioResult>
     where
         S: Strategy,
@@ -81,25 +90,39 @@ impl PortfolioEngine {
     {
         let n_symbols = symbol_data.len();
         self.config.validate(n_symbols)?;
+        validate_symbol_data(&self.config, symbol_data)?;
 
         let initial_capital = self.config.base.initial_capital;
 
         // ── Build per-symbol state ─────────────────────────────────────────────
         let helper_engine = BacktestEngine::new(self.config.base.clone());
 
-        let mut states: HashMap<String, SymbolState<S>> = HashMap::with_capacity(n_symbols);
-        for data in symbol_data {
-            let mut strategy = factory(&data.symbol);
+        let (strategies, maps): (Vec<S>, Vec<SeriesMap>) = symbol_data
+            .iter()
+            .map(|data| {
+                let strategy = factory(&data.symbol);
+                let warmup = strategy
+                    .warmup_period()
+                    .max(self.config.base.sizing_warmup());
+                if data.candles.len() < warmup {
+                    return Err(BacktestError::insufficient_data(warmup, data.candles.len()));
+                }
+                let indicators = precompute(&data.candles, &strategy)?;
+                Ok((strategy, indicators))
+            })
+            .collect::<Result<Vec<_>>>()?
+            .into_iter()
+            .unzip();
+
+        let sink = SlotSink::new();
+        let mut states: BTreeMap<String, SymbolState<'_, S>> = BTreeMap::new();
+        for ((data, mut strategy), indicators) in symbol_data.iter().zip(strategies).zip(&maps) {
             let warmup = strategy
                 .warmup_period()
                 .max(self.config.base.sizing_warmup());
             let track_extremes = strategy.tracks_position_extremes();
-            if data.candles.len() < warmup {
-                return Err(BacktestError::insufficient_data(warmup, data.candles.len()));
-            }
             let strategy_name = strategy.name().to_string();
-            let indicators = precompute(&data.candles, &strategy)?;
-            strategy.setup(IndicatorSeries::new(&indicators))?;
+            strategy.setup(IndicatorSeries::new(indicators, &sink))?;
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
             let ts_index: HashMap<i64, usize> = data
                 .candles
@@ -126,6 +149,7 @@ impl PortfolioEngine {
                     dividends: data.dividends.clone(),
                     ts_index,
                     indicators,
+                    slots: sink.take(),
                     sizing_series,
                     strategy,
                     warmup,
@@ -162,10 +186,7 @@ impl PortfolioEngine {
         let margin_enabled = self.config.base.max_leverage > 1.0 || self.config.base.allow_short;
         let per_bar = 1.0 / self.config.base.bars_per_year;
 
-        // HashMap iteration order is unspecified; sort so ScaleIn/ScaleOut
-        // cash contention resolves the same way on every run.
-        let mut symbols: Vec<String> = states.keys().cloned().collect();
-        symbols.sort();
+        let symbols: Vec<String> = states.keys().cloned().collect();
         let mut active_symbols: Vec<&String> = Vec::with_capacity(symbols.len());
 
         // ── Main simulation loop ───────────────────────────────────────────────
@@ -231,26 +252,6 @@ impl PortfolioEngine {
                     update_position_extremes(state.position.as_ref(), &mut state.extremes, candle);
                 }
 
-                // Credit dividends ex-dated on or before this bar
-                while state.div_idx < state.dividends.len()
-                    && state.dividends[state.div_idx].timestamp <= timestamp
-                {
-                    if let Some(ref mut pos) = state.position {
-                        let per_share = state.dividends[state.div_idx].amount;
-                        let income = if pos.is_long() {
-                            per_share * pos.quantity
-                        } else {
-                            -(per_share * pos.quantity)
-                        };
-                        pos.credit_dividend(
-                            income,
-                            candle.close,
-                            self.config.base.reinvest_dividends,
-                        );
-                    }
-                    state.div_idx += 1;
-                }
-
                 // Check SL/TP/trailing stop against the hwm as of the prior bar,
                 // before this bar's own high/low is folded in below.
                 if let Some(ref pos) = state.position
@@ -261,6 +262,20 @@ impl PortfolioEngine {
                 }
 
                 update_trailing_hwm(state.position.as_ref(), &mut state.hwm, candle);
+            }
+
+            // Sampled before the exits below, so a position opened at this bar's
+            // open and stopped out on it still counts.
+            let marked_equity = compute_portfolio_equity(cash, &states, timestamp);
+            if marked_equity > 0.0 {
+                for &sym in &active_symbols {
+                    let state = symbol_state_mut(&mut states, sym)?;
+                    if let Some(pos) = state.position.as_ref() {
+                        let close = state.candles[state.ts_index[&timestamp]].close;
+                        let leverage = pos.quantity * close / marked_equity;
+                        state.sym_max_leverage = state.sym_max_leverage.max(leverage);
+                    }
+                }
             }
 
             // Process auto-exits (SL/TP/trailing) and execute on the current bar at the
@@ -334,29 +349,7 @@ impl PortfolioEngine {
                 }
             }
 
-            // --- Step 2: strategy signals; exits/scales execute, entries queue ---
-            let pending_entries = dispatch_bar_signals(
-                &self.config,
-                &mut states,
-                &active_symbols,
-                &exited_this_bar,
-                timestamp,
-                &mut cash,
-            )?;
-
-            // --- Step 3: Open entry positions (highest strength first) ----------
-            open_pending_entries(
-                &self.config,
-                &helper_engine,
-                &mut states,
-                pending_entries,
-                timestamp,
-                initial_capital,
-                n_symbols,
-                &mut cash,
-            )?;
-
-            // --- Step 4: Record portfolio equity and allocation snapshot --------
+            // --- Record equity at this bar's close, before next-open fills -----
             let portfolio_equity = compute_portfolio_equity(cash, &states, timestamp);
 
             if portfolio_equity > portfolio_peak {
@@ -387,12 +380,6 @@ impl PortfolioEngine {
                 let sym_equity = state.sym_initial_capital + state.realized_pnl + unrealized;
                 if sym_equity > state.sym_peak {
                     state.sym_peak = sym_equity;
-                }
-                if portfolio_equity > 0.0
-                    && let Some(pos) = state.position.as_ref()
-                {
-                    let leverage = pos.quantity * close / portfolio_equity;
-                    state.sym_max_leverage = state.sym_max_leverage.max(leverage);
                 }
                 let sym_drawdown = if state.sym_peak > 0.0 {
                     (state.sym_peak - sym_equity) / state.sym_peak
@@ -425,6 +412,43 @@ impl PortfolioEngine {
                 cash,
                 positions: position_values,
             });
+
+            // Positions are now the ones held through this bar's close, before
+            // any signal below queues a fill at the next open.
+            for &sym in &active_symbols {
+                let state = symbol_state_mut(&mut states, sym)?;
+                if let Some(ex_bar) = state.candles.get(state.ts_index[&timestamp] + 1) {
+                    credit_dividends(
+                        &mut state.position,
+                        ex_bar,
+                        &state.dividends,
+                        &mut state.div_idx,
+                        self.config.base.reinvest_dividends,
+                    );
+                }
+            }
+
+            // --- Step 2: strategy signals; exits/scales execute, entries queue ---
+            let pending_entries = dispatch_bar_signals(
+                &self.config,
+                &mut states,
+                &active_symbols,
+                &exited_this_bar,
+                timestamp,
+                &mut cash,
+            )?;
+
+            // --- Step 3: Open entry positions (highest strength first) ----------
+            open_pending_entries(
+                &self.config,
+                &helper_engine,
+                &mut states,
+                pending_entries,
+                timestamp,
+                initial_capital,
+                n_symbols,
+                &mut cash,
+            )?;
         }
 
         // ── Close any remaining open positions at end ──────────────────────────
@@ -507,6 +531,38 @@ impl PortfolioEngine {
             final_equity,
         ))
     }
+}
+
+/// Reject symbol data the run cannot simulate as given: a repeated symbol, an
+/// empty or unsorted series, or custom weights that fund none of the symbols.
+fn validate_symbol_data(config: &PortfolioConfig, symbol_data: &[SymbolData]) -> Result<()> {
+    let mut seen = BTreeSet::new();
+    for data in symbol_data {
+        if !seen.insert(data.symbol.as_str()) {
+            return Err(BacktestError::invalid_param(
+                "symbol_data",
+                format!("duplicate symbol '{}'", data.symbol),
+            ));
+        }
+        if data.candles.is_empty() {
+            return Err(BacktestError::invalid_param(
+                "candles",
+                format!("no candles for '{}'", data.symbol),
+            ));
+        }
+        validate_series_order(&data.candles, &data.dividends)?;
+    }
+    if let RebalanceMode::CustomWeights(weights) = &config.rebalance
+        && !seen
+            .iter()
+            .any(|sym| weights.get(*sym).is_some_and(|&w| w > 0.0))
+    {
+        return Err(BacktestError::invalid_param(
+            "rebalance",
+            "custom weights give no symbol in symbol_data a positive weight",
+        ));
+    }
+    Ok(())
 }
 
 mod entries;

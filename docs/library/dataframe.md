@@ -919,7 +919,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- soothfast:bind finance_query::Dividend -->
 The conversion itself needs no network. Response types are `#[non_exhaustive]`.
-`Dividend` has no `Default`, so construct it via serde or `init!` with a `..base`.
+Build a `Dividend` with `Dividend::default()`, serde, or `init!` with a `..base`.
 This example runs as a real test on a fixture value:
 
 ```rust capture-output feature=dataframe covers=finance_query::Dividend
