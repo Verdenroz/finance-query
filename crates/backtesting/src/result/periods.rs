@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, HashMap};
 
 use chrono::{Datelike, Weekday};
 
-use super::stats::{datetime_from_timestamp, infer_bars_per_year, partial_period_adjust};
+use super::stats::{
+    calculate_periodic_returns, datetime_from_timestamp, infer_bars_per_year, partial_period_adjust,
+};
 use super::{BacktestResult, EquityPoint, PerformanceMetrics};
 use crate::position::Trade;
 
@@ -49,19 +51,23 @@ impl BacktestResult {
     /// Performance metrics broken down by day of week.
     ///
     /// Each trade is attributed to the weekday on which it closed
-    /// (`exit_timestamp`).  Only weekdays present in the trade log appear in
-    /// the result.  Trades and equity-curve points with timestamps that cannot
-    /// be converted to a valid date are silently skipped.
+    /// (`exit_timestamp`, in UTC).  Only weekdays present in the trade log
+    /// appear in the result.  Trades and equity-curve points with timestamps
+    /// that cannot be converted to a valid date are silently skipped.
+    ///
+    /// The equity side of each weekday compounds only the returns of bars
+    /// that fall on that weekday (in UTC), each measured from the previous
+    /// bar's equity, starting at the first equity point. `total_return`,
+    /// drawdowns and the ratios therefore describe that weekday's bars
+    /// alone.
     ///
     /// # Sharpe / Sortino annualisation
     ///
-    /// The equity curve is filtered to bars that fall on each specific
-    /// weekday, so consecutive equity points in each slice are roughly one
-    /// *week* apart (for a daily-bar backtest).  `bars_per_year` is inferred
-    /// from the calendar span of each slice so that annualisation matches the
-    /// actual sampling frequency, so you do not need to adjust the config.
-    /// The inferred value is approximately `52` for daily bars, `12` for
-    /// weekly bars, and so on.
+    /// Consecutive bars of one weekday are roughly one *week* apart (for a
+    /// daily-bar backtest), so `bars_per_year` is inferred from the calendar
+    /// span of each weekday's curve so that annualisation matches the actual
+    /// sampling frequency. The inferred value is approximately `52` for daily
+    /// bars.
     ///
     /// # Other caveats
     ///
@@ -77,18 +83,33 @@ impl BacktestResult {
             }
         }
 
-        // Pre-group equity curve by weekday: O(N), which avoids O(N × K) rescanning
+        // Compound each weekday's own bar returns into its curve: O(N)
         let mut equity_groups: HashMap<Weekday, Vec<EquityPoint>> = HashMap::new();
-        for p in &self.equity_curve {
-            if let Some(day) = datetime_from_timestamp(p.timestamp).map(|dt| dt.weekday()) {
-                equity_groups.entry(day).or_default().push(p.clone());
+        if let Some(first) = self.equity_curve.first() {
+            let returns = calculate_periodic_returns(&self.equity_curve);
+            for (p, r) in self.equity_curve[1..].iter().zip(returns) {
+                let Some(day) = datetime_from_timestamp(p.timestamp).map(|dt| dt.weekday()) else {
+                    continue;
+                };
+                let curve = equity_groups
+                    .entry(day)
+                    .or_insert_with(|| vec![first.clone()]);
+                let equity = curve.last().map_or(first.equity, |last| last.equity) * (1.0 + r);
+                curve.push(EquityPoint {
+                    timestamp: p.timestamp,
+                    equity,
+                    drawdown: 0.0,
+                });
             }
         }
 
         trade_groups
             .into_iter()
             .map(|(day, group_trades)| {
-                let equity_slice = equity_groups.remove(&day).unwrap_or_default();
+                let equity_slice = equity_groups
+                    .remove(&day)
+                    .map(|curve| rebase_drawdowns(&curve))
+                    .unwrap_or_default();
                 let initial_capital = equity_slice
                     .first()
                     .map(|p| p.equity)
@@ -329,6 +350,25 @@ mod tests {
         assert_eq!(by_dow[&Weekday::Tue].total_trades, 1);
         assert_eq!(by_dow[&Weekday::Mon].winning_trades, 1);
         assert_eq!(by_dow[&Weekday::Tue].losing_trades, 1);
+    }
+
+    #[test]
+    fn by_day_of_week_compounds_only_that_weekdays_bars() {
+        // Mondays gain 10%; every other bar is flat.
+        let eq = vec![
+            equity_point(ts("2023-01-06"), 10000.0, 0.0),
+            equity_point(ts("2023-01-09"), 11000.0, 0.0),
+            equity_point(ts("2023-01-10"), 11000.0, 0.0),
+            equity_point(ts("2023-01-13"), 11000.0, 0.0),
+            equity_point(ts("2023-01-16"), 12100.0, 0.0),
+            equity_point(ts("2023-01-17"), 12100.0, 0.0),
+        ];
+        let t_mon = make_trade_timed(100.0, 0.1, ts("2023-01-13"), ts("2023-01-16"));
+        let t_tue = make_trade_timed(0.0, 0.0, ts("2023-01-16"), ts("2023-01-17"));
+        let by_dow = make_result(vec![t_mon, t_tue], eq).by_day_of_week();
+
+        assert!((by_dow[&Weekday::Mon].total_return - 0.21).abs() < 1e-12);
+        assert_eq!(by_dow[&Weekday::Tue].total_return, 0.0);
     }
 
     #[test]
