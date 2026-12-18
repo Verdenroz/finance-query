@@ -20,7 +20,7 @@ Yahoo Finance is always available with no configuration. Most other providers ar
 | Provider | Feature flag | Free tier | Env var |
 |----------|-------------|-----------|---------|
 | Yahoo Finance | *(always available)* | Keyless | *(keyless)* |
-| Massive | `massive` | 5 req/sec | `MASSIVE_API_KEY` (or `POLYGON_API_KEY`) |
+| Massive | `massive` | 5 req/min per asset class | `MASSIVE_API_KEY` (or `POLYGON_API_KEY`) |
 | FMP | `fmp` | 250 req/day | `FMP_API_KEY` |
 | Alpha Vantage | `alphavantage` | 25 req/day | `ALPHAVANTAGE_API_KEY` |
 | CoinGecko | `coingecko` | 30 req/min | *(keyless)* |
@@ -39,7 +39,7 @@ Yahoo Finance is always available with no configuration. Most other providers ar
 | Congressional Trades (House/Senate) | `housetrades` and/or `senatetrades` | Keyless | *(keyless)* |
 | Nasdaq | `nasdaq` | Keyless (~2 req/s) | *(keyless)* |
 | Wikipedia | `wikipedia` | Keyless (~1 req/s) | *(keyless)* |
-| SEC EDGAR | *(always available)* | Keyless | *(email via `edgar::init`)* |
+| SEC EDGAR | *(always available)* | Keyless | `EDGAR_EMAIL` (or `edgar::init`) |
 | Local Market Calendar | *(always available)* | Keyless, no network call | *(keyless)* |
 | Local Exchange | *(always available)* | Keyless, no network call | *(keyless)* |
 | [Custom](custom.md) | *(your own adapter)* | n/a | *(yours)* |
@@ -62,8 +62,8 @@ export ALPHAVANTAGE_API_KEY="your-av-key"
 export FRED_API_KEY="your-fred-key"
 ```
 
-!!! info "EDGAR requires a one-time init"
-    The SEC EDGAR module requires `edgar::init("user@example.com")?` once per process (SEC policy requires contact info for rate limiting). See [EDGAR](edgar.md).
+!!! info "EDGAR requires a contact email"
+    SEC policy requires contact info for rate limiting, so EDGAR reads its email from `EDGAR_EMAIL`, or from `edgar::init("user@example.com")?` called once per process. See [EDGAR](edgar.md).
 
 ## Capability routing
 
@@ -79,7 +79,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
         // Route fundamentals to FMP first, Yahoo as fallback
         .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
-        // Route corporate (news, recommendations) to Massive only
+        // Route corporate (news, events, similar symbols) to Massive only
         .route(Capability::CORPORATE, [Provider::Massive])
         .fetch(Fetch::Sequential)
         .build()
@@ -89,7 +89,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-If no `.route()` is set for a capability, Yahoo Finance is used by default. EDGAR is auto-injected for `FILINGS` when no other provider is configured.
+If no `.route()` is set for a capability, Yahoo Finance is used by default. Every provider set includes EDGAR, and an unrouted `FILINGS` request tries EDGAR, then Yahoo.
 
 ### Available capabilities
 
@@ -99,19 +99,19 @@ If no `.route()` is set for a capability, Yahoo Finance is used by default. EDGA
 |------------|----------|-------------|
 | Quote | `Capability::QUOTE` | Price, volume, market cap |
 | Chart | `Capability::CHART` | Historical OHLCV data |
-| Fundamentals | `Capability::FUNDAMENTALS` | Financial statements |
-| Corporate | `Capability::CORPORATE` | News, recommendations, SEC metadata |
+| Fundamentals | `Capability::FUNDAMENTALS` | Financial statements, company and ETF profiles, analyst targets and ratings, TTM metrics, short interest and short volume |
+| Corporate | `Capability::CORPORATE` | News, dividends and splits, similar symbols, press releases, earnings transcripts, executive compensation |
 | Options | `Capability::OPTIONS` | Options chains |
 | Discovery | `Capability::DISCOVERY` | Symbol search, screeners, exchange reference data |
-| Crypto | `Capability::CRYPTO` | Cryptocurrency quotes |
-| Economic | `Capability::ECONOMIC` | Macro series (GDP, CPI, etc.) |
-| Calendar | `Capability::CALENDAR` | Market-wide earnings, IPO, dividend, split and economic calendars |
-| Forex | `Capability::FOREX` | FX currency pair rates |
-| Indices | `Capability::INDICES` | Market index quotes |
-| Futures | `Capability::FUTURES` | Futures contract quotes |
+| Crypto | `Capability::CRYPTO` | Cryptocurrency quotes, DeFi protocol TVL, trending coins, crypto news |
+| Economic | `Capability::ECONOMIC` | Macro series (GDP, CPI, etc.), series catalog, Treasury auctions |
+| Calendar | `Capability::CALENDAR` | Market-wide earnings, IPO, dividend, split and economic calendars, market holidays, market status |
+| Forex | `Capability::FOREX` | FX currency pair rates, forex news |
+| Indices | `Capability::INDICES` | Market index quotes, constituents and constituent changes |
+| Futures | `Capability::FUTURES` | Futures contract quotes, Commitments of Traders positioning |
 | Commodities | `Capability::COMMODITIES` | Commodity price quotes |
 | Market | `Capability::MARKET` | Sector and industry performance, market movers |
-| Filings | `Capability::FILINGS` | SEC EDGAR filing data |
+| Filings | `Capability::FILINGS` | SEC filings and their sections, insider trades, institutional holdings, congressional trades, fails to deliver |
 
 <!-- /soothfast:bind -->
 
@@ -289,14 +289,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Five handles are market-wide, so their factories take no argument. All five
 factories are always available, and Yahoo serves movers keylessly from its
-screeners. `economic_catalog()` returns data only with `fred`, `alphavantage` or `massive` enabled:
+screeners. `economic_catalog()` returns data only with `fred` (series search and browsing) or `fiscaldata` (Treasury auctions) enabled:
 
 ```rust,ignore
 let disco = providers.discovery();   // → Discovery: symbol search, reference data, screeners
 let cal   = providers.calendar();    // → MarketCalendar: earnings/IPO/dividend/split/economic calendars
 let mkt   = providers.market();      // → Market: sector performance, movers
 let snap  = providers.snapshot();    // → Snapshot: cross-market watchlist snapshots
-let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro series (needs fred/alphavantage/massive)
+let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro series, Treasury auctions (needs fred/fiscaldata)
 ```
 
 ### Domain handle methods
@@ -304,15 +304,15 @@ let cat   = providers.economic_catalog(); // → EconomicCatalog: find macro ser
 | Handle | Method | Returns |
 |--------|--------|---------|
 | `ForexPair` | `.quote()` · `.chart(interval, range)` · `.history(range)` | `ForexQuote` · `Chart` |
-| `CryptoCoin` | `.quote(vs_currency)` · `.chart(vs_currency, interval, range)` · `.history(vs_currency, range)` | `CryptoQuote` · `Chart` |
+| `CryptoCoin` | `.quote(vs_currency)` · `.chart(vs_currency, interval, range)` · `.history(vs_currency, range)` · `.tvl()` · `.tvl_history()` | `CryptoQuote` · `Chart` · `ProtocolTvl` · `Vec<TvlPoint>` |
 | `EconomicIndicator` | `.series()` · `.as_of(date)` | `EconomicSeries` |
-| `EconomicCatalog` | `.search(query, limit)` · `.categories(parent_id)` · `.releases()` | `Vec<EconomicSeriesMatch>` · `Vec<EconomicCategory>` · `Vec<EconomicRelease>` |
+| `EconomicCatalog` | `.search(query, limit)` · `.categories(parent_id)` · `.releases()` · `.treasury_auctions(query)` · `.upcoming_auctions()` | `Vec<EconomicSeriesMatch>` · `Vec<EconomicCategory>` · `Vec<EconomicRelease>` · `Vec<TreasuryAuction>` · `Vec<UpcomingAuction>` |
 | `Index` | `.quote()` · `.chart(interval, range)` · `.history(range)` · `.constituents()` · `.constituent_changes()` | `IndexQuote` · `Chart` · `Vec<IndexConstituent>` · `Vec<IndexConstituentChange>` |
-| `FuturesContract` | `.quote()` · `.chart(interval, range)` · `.history(range)` | `FuturesQuote` · `Chart` |
+| `FuturesContract` | `.quote()` · `.chart(interval, range)` · `.history(range)` · `.commitments_of_traders(range)` | `FuturesQuote` · `Chart` · `CommitmentsOfTraders` |
 | `Commodity` | `.quote()` · `.chart(interval, range)` · `.history(range)` | `CommodityQuote` · `Chart` |
-| `Filings` | `.get()` · `.search(query, filters)` · `.search_all(query, filters)` · `.insider_trades(limit)` · `.institutional_holdings()` · `.sections(accession, form)` · `.risk_factors()` | `ProviderFilings` · `Vec<FilingSearchHit>` · `Vec<InsiderTrade>` · `Vec<InstitutionalHolding>` · `Vec<FilingSection>` · `Vec<RiskFactor>` |
+| `Filings` | `.get()` · `.search(query, filters)` · `.search_all(query, filters)` · `.insider_trades(limit)` · `.institutional_holdings()` · `.sections(accession, form)` · `.risk_factors()` · `.congressional_trades()` · `.fails_to_deliver()` | `ProviderFilings` · `Vec<FilingSearchHit>` · `Vec<InsiderTrade>` · `Vec<InstitutionalHolding>` · `Vec<FilingSection>` · `Vec<RiskFactor>` · `Vec<CongressionalTrade>` · `Vec<FailToDeliver>` |
 | `Discovery` | `.search(query, limit)` · `.details(symbol)` · `.exchanges()` · `.listing_status(active)` · `.screener(criteria)` | `Vec<SymbolMatch>` · `SymbolDetails` · `Vec<ExchangeInfo>` · `Vec<SymbolMatch>` · `ScreenResults` |
-| `MarketCalendar` | `.earnings(from, to)` · `.ipos(..)` · `.dividends(..)` · `.splits(..)` · `.economic(..)` · `.holidays()` | `Vec<MarketCalendarEntry>` |
+| `MarketCalendar` | `.earnings(from, to)` · `.ipos(..)` · `.dividends(..)` · `.splits(..)` · `.economic(..)` · `.holidays()` · `.market_status()` | `Vec<MarketCalendarEntry>` |
 | `Market` | `.sector_performance()` · `.sector_performance_history(limit)` · `.sector_pe()` · `.industry_pe()` · `.gainers()` · `.losers()` · `.most_active()` | `Vec<SectorPerformance>` · `Vec<SectorPerformanceHistory>` · `Vec<SectorPe>` · `Vec<IndustryPe>` · `Vec<MoverQuote>` |
 | `Snapshot` | `.get(symbols)` | `Vec<MarketSnapshot>` |
 
@@ -359,7 +359,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 !!! note "Spark is Yahoo-only"
-    `sparks()` uses a Yahoo-specific batch endpoint with no equivalent in other providers. It always uses the Yahoo client regardless of provider configuration.
+    `sparks()` is dispatched under the `CHART` capability, and Yahoo is the only built-in provider with a batch spark endpoint. Keep Yahoo in the `CHART` route if you call `sparks()`.
 
 ## Provider pages
 

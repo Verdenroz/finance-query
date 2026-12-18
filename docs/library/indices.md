@@ -133,7 +133,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Fetch the current member list of a major index (S&P 500, Nasdaq-100, or Dow Jones, derived from the handle's symbol via `MajorIndex::from_symbol`). Two providers serve this:
 
 - Wikipedia (`wikipedia` feature, keyless) serves the S&P 500 only. The Nasdaq-100 and Dow Jones Wikipedia articles list constituents only inside a navbox template with no table, which this provider does not parse, so those two stay `NotSupported` on it.
-- FMP (`fmp` feature, keyed) serves all three major indices, plus [`constituent_changes()`](#constituent_changes) history, which Wikipedia serves for the S&P 500 only.
+- FMP (`fmp` feature, keyed) serves all three major indices. Both providers serve [`constituent_changes()`](#constituent_changes) history for the S&P 500 only.
 
 ```rust no_run feature=wikipedia covers=finance_query::IndexConstituent
 use finance_query::{Capability, Provider, Providers};
@@ -172,7 +172,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### `constituent_changes()`
 
-Fetch historical additions and removals for a major index. FMP (`fmp` feature) serves all three major indices; Wikipedia (`wikipedia` feature, keyless) serves the S&P 500 only.
+Fetch historical additions and removals for a major index. FMP (`fmp` feature) and Wikipedia (`wikipedia` feature, keyless) serve the S&P 500 only; the Nasdaq-100 and Dow Jones return `NotSupported`.
 
 ```rust no_run feature=fmp covers=finance_query::IndexConstituentChange
 use finance_query::{Capability, Provider, Providers};
@@ -342,5 +342,5 @@ See [`Interval`](configuration.md) and [`TimeRange`](configuration.md) for avail
 
 - [Providers overview](providers/index.md): routing capabilities to providers
 - [Wikipedia Provider](providers/wikipedia.md): keyless S&P 500 constituents
-- [FMP Provider](providers/fmp.md): constituents for all three major indices, plus constituent-change history
+- [FMP Provider](providers/fmp.md): constituents for all three major indices, plus S&P 500 constituent-change history
 - [Massive Provider](providers/massive.md): alternate index quote source

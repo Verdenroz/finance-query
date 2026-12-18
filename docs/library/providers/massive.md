@@ -46,29 +46,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Capabilities
 
-| Data type | Support |
-|-----------|---------|
-| Quote | ✓ |
-| Chart | ✓ |
-| Fundamentals | ✓ |
-| Corporate | ✓ |
-| Options | ✓ |
-| Market | ✗ |
-| Discovery | ✓ |
-| Indices | ✓ |
-| Commodities | ✗ |
-| Forex | ✓ |
-| Crypto | ✓ |
-| Futures | ✓ |
-| Technicals | ✗ |
-| Economic | ✓ |
-| Filings | ✓ |
-| Calendar | Market holidays only |
-| Sentiment | Symbol sentiment from news insights |
+| Data type | Support | Notes |
+|-----------|---------|-------|
+| Quote | ✓ | Quotes, batch quotes and cross-market snapshots (`Snapshot::get`) |
+| Chart | ✓ | Charts, minute and daily stock bars, grouped daily bars for stocks, crypto and forex |
+| Fundamentals | ✓ | Financial statements, short interest, short volume, share float |
+| Corporate | ✓ | News, dividends and splits, similar symbols, symbol sentiment from news insights |
+| Options | ✓ | |
+| Market | ✗ | |
+| Discovery | ✓ | Symbol search and details, exchanges, dated listings and details, ticker changes, stock types |
+| Indices | ✓ | Index quotes only |
+| Commodities | ✗ | |
+| Forex | ✓ | Quotes only |
+| Crypto | ✓ | Quotes only |
+| Futures | ✓ | Quotes only |
+| Economic | ✓ | Series `inflation`, `inflation_expectations`, `labor_market` and `treasury_yields` |
+| Filings | ✓ | Filings, filing sections and risk factors |
+| Calendar | ✓ | Market holidays only |
 
 ## Limits
 
-The client paces each API key at 5 requests per second. Paid Massive plans do not meter requests for the asset classes they cover. The free Basic plan allows 5 requests per minute per asset class, and requests past that fail with `FinanceError::RateLimited`. With a free key, set the budget on the builder with `.api_key(Provider::Massive, key)` and `.requests_per_minute(Provider::Massive, 5)`; see [Configuration](../configuration.md).
+The client paces each API key at 5 requests per second. Paid Massive plans do not meter requests for the asset classes they cover. The free Basic plan allows [5 requests per minute per asset class](https://massive.com/knowledge-base/article/what-is-the-request-limit-for-massives-restful-apis), and requests past that fail with `FinanceError::RateLimited`. With a free key, set the budget on the builder with `.api_key(Provider::Massive, key)` and `.requests_per_minute(Provider::Massive, 5)`; see [Configuration](../configuration.md).
 
 Charts, options chains and corporate events read one page per request and do not follow Massive's continuation links:
 

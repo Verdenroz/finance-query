@@ -22,7 +22,7 @@ finance-query = { version = "4", features = ["dataframe", "backtesting"] }
 
 | Feature | Description |
 |---------|-------------|
-| `massive` | Massive API (5 req/sec free) |
+| `massive` | Massive API (5 req/min per asset class free) |
 | `fmp` | Financial Modeling Prep API (250 req/day free) |
 | `alphavantage` | Alpha Vantage API (25 req/day free) |
 | `coingecko` | CoinGecko cryptocurrency data (keyless, 30 req/min) |
