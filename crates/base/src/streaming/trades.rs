@@ -18,8 +18,8 @@ pub struct TradeTick {
     pub symbol: String,
     /// Execution price.
     pub price: f64,
-    /// Executed size (shares, contracts, or base-asset units).
-    pub size: f64,
+    /// Executed size (shares, contracts, or base-asset units), absent when the print carries none.
+    pub size: Option<f64>,
     /// Exchange identifier, where the venue reports one.
     pub exchange: Option<i32>,
     /// Trade condition codes.
@@ -36,9 +36,9 @@ pub struct TradeTick {
 }
 
 impl TradeTick {
-    /// Notional value of the print (`price * size`).
-    pub fn notional(&self) -> f64 {
-        self.price * self.size
+    /// Notional value of the print (`price * size`), absent when the size is.
+    pub fn notional(&self) -> Option<f64> {
+        Some(self.price * self.size?)
     }
 }
 
@@ -50,9 +50,18 @@ mod tests {
     fn notional_multiplies_price_by_size() {
         let tick = TradeTick {
             price: 10.0,
-            size: 25.0,
+            size: Some(25.0),
             ..Default::default()
         };
-        assert!((tick.notional() - 250.0).abs() < 1e-9);
+        assert!(tick.notional().is_some_and(|n| (n - 250.0).abs() < 1e-9));
+    }
+
+    #[test]
+    fn notional_is_absent_without_a_size() {
+        let tick = TradeTick {
+            price: 10.0,
+            ..Default::default()
+        };
+        assert_eq!(tick.notional(), None);
     }
 }

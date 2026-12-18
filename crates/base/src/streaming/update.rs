@@ -75,7 +75,8 @@ finance_query_types::impl_frame_enum!(MarketHoursType {
 pub struct PriceUpdate {
     /// Ticker symbol (e.g., "AAPL", "NVDA").
     pub symbol: String,
-    /// Last traded price, absent when the tick carries none.
+    /// Last traded price, absent when the tick carries none. On a Massive stream a symbol that has
+    /// not traded yet takes the midpoint of each two-sided quote instead.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub price: Option<f64>,
     /// Milliseconds since the Unix epoch, absent when not provided.
@@ -95,10 +96,11 @@ pub struct PriceUpdate {
     /// Trading session the update belongs to, absent when the feed does not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub market_hours: Option<MarketHoursType>,
-    /// Percent change from the previous close, absent when not provided.
+    /// Percent change from the previous close, absent when not provided. Massive price streams
+    /// never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change_percent: Option<f64>,
-    /// Day's trading volume, absent when not provided.
+    /// Day's trading volume, absent when not provided. Massive price streams never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_volume: Option<f64>,
     /// Day's high price, absent when not provided.
@@ -107,7 +109,8 @@ pub struct PriceUpdate {
     /// Day's low price, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_low: Option<f64>,
-    /// Price change from the previous close, absent when not provided.
+    /// Price change from the previous close, absent when not provided. Massive price streams
+    /// never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub change: Option<f64>,
     /// Short name or description, absent when not provided.
@@ -121,7 +124,7 @@ pub struct PriceUpdate {
         with = "crate::kit::common::dates::epoch_day_opt"
     )]
     pub expiration: Option<NaiveDate>,
-    /// Opening price, absent when not provided.
+    /// Opening price, absent when not provided. Massive price streams never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub open_price: Option<f64>,
     /// Previous close price, absent when not provided.
@@ -160,7 +163,9 @@ pub struct PriceUpdate {
     /// Decimal places the price is quoted to, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub price_hint: Option<u8>,
-    /// 24-hour volume. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other.
+    /// 24-hour traded volume in the quote currency (`currency`), `None` when the provider
+    /// reports only base-asset volume. A zero on the wire is `Some(0.0)` on a crypto tick and
+    /// `None` on any other.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub volume_24h: Option<f64>,
     /// Volume across all currencies. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other.

@@ -2609,6 +2609,10 @@ type GqlPriceUpdate {
 	ask: Float
 	askSize: Float
 	priceHint: Int
+	"""
+	24-hour traded volume in the quote currency (`currency`); null when the provider
+	reports only base-asset volume.
+	"""
 	volume24h: Float
 	volumeAllCurrencies: Float
 	fromCurrency: String
