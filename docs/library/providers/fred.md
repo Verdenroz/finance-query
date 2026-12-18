@@ -147,6 +147,8 @@ for cat in catalog.categories(0).await? {
 let releases = catalog.releases().await?;
 ```
 
+Routed through `Capability::CALENDAR`, FRED also serves `providers.calendar().economic(from, to)`, the release dates in that range. It serves no other calendar kind.
+
 ## Point-in-time data (ALFRED vintages)
 
 FRED revises macro data after publication, so backtesting a rule against
