@@ -178,10 +178,20 @@ impl Market {
     }
 
     /// Historical aggregate sector performance, most recent first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] when `limit` is zero.
     pub async fn sector_performance_history(
         &self,
         limit: u32,
     ) -> Result<Vec<crate::models::market::performance::SectorPerformanceHistory>> {
+        if limit == 0 {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                "must be at least 1",
+            ));
+        }
         dispatch_via!(
             self,
             MARKET,

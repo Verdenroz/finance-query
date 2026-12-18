@@ -477,3 +477,37 @@ async fn batch_quotes_are_keyed_by_the_requested_symbol_case() {
     assert_eq!(response.quotes["aapl"].symbol, "AAPL");
     assert_eq!(tickers.quote::<Raw>("aapl").await.unwrap().symbol, "AAPL");
 }
+
+#[tokio::test]
+async fn sector_performance_history_fails_when_a_sector_chart_fails() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let _charts = server
+        .mock("GET", Matcher::Regex("^/v8/finance/chart/".into()))
+        .match_query(Matcher::Any)
+        .with_status(500)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let result = providers.market().sector_performance_history(5).await;
+
+    assert!(result.is_err(), "{result:?}");
+}
+
+#[tokio::test]
+async fn sector_performance_history_rejects_a_zero_limit() {
+    let server = Server::new_async().await;
+    let providers = providers(&server).await;
+
+    let err = providers
+        .market()
+        .sector_performance_history(0)
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(err, FinanceError::InvalidParameter { .. }),
+        "{err}"
+    );
+}
