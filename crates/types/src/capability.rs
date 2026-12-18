@@ -6,7 +6,8 @@ use super::Provider;
 ///
 /// Route a capability to specific providers using `.route(Capability::QUOTE, [Provider::Fmp])`.
 /// If no route is configured for a capability, only Yahoo is used, or EDGAR
-/// then Yahoo for [`Capability::FILINGS`].
+/// then Yahoo for [`Capability::FILINGS`], or Yahoo then the local market
+/// calendar for [`Capability::CALENDAR`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Capability(u32);
 

@@ -1,7 +1,7 @@
 //! [`ProviderSet`]: the ordered adapters plus the routing table, and the
 //! dispatch that walks them.
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use futures::stream::StreamExt;
 
@@ -11,6 +11,10 @@ use super::health::HealthTracker;
 use super::retry::RetryPolicy;
 use super::{Capability, Fetch, Provider, ProviderHealth, Routes};
 use crate::error::{FinanceError, Result};
+
+// Shared rather than built per set, so a set that never asks for a calendar pays nothing.
+static LOCAL_MARKET_CALENDAR: LazyLock<Arc<dyn ProviderAdapter>> =
+    LazyLock::new(|| Arc::new(super::market_calendar::LocalMarketCalendarProvider));
 
 /// Not part of the stable API, no semver guarantees.
 #[doc(hidden)]
@@ -109,7 +113,8 @@ impl ProviderSet {
 
     /// Returns the providers to use for a given capability, respecting any
     /// explicit route configured via `.route()`. When no route is configured,
-    /// defaults to Yahoo for all capabilities and EDGAR for filings.
+    /// defaults to Yahoo for all capabilities, EDGAR then Yahoo for filings,
+    /// and Yahoo then the local market calendar for calendars.
     fn candidates_for(&self, cap: Capability) -> Vec<&Arc<dyn ProviderAdapter>> {
         if let Some(route) = self.routes.map.get(&cap) {
             route
@@ -125,6 +130,19 @@ impl ProviderSet {
                 .filter(|p| p.id() == Provider::Edgar)
                 .collect();
             v.extend(self.providers.iter().filter(|p| p.id() == Provider::Yahoo));
+            v
+        } else if cap == Capability::CALENDAR {
+            let mut v: Vec<&Arc<dyn ProviderAdapter>> = self
+                .providers
+                .iter()
+                .filter(|p| p.id() == Provider::Yahoo)
+                .collect();
+            v.push(
+                self.providers
+                    .iter()
+                    .find(|p| p.id() == Provider::LocalMarketCalendar)
+                    .unwrap_or(&LOCAL_MARKET_CALENDAR),
+            );
             v
         } else {
             // Default: Yahoo only

@@ -195,3 +195,30 @@ fn debug_names_keyed_providers_without_their_keys() {
     assert!(rendered.contains("yahoo"));
     assert!(!rendered.contains("super-secret"));
 }
+
+#[tokio::test]
+async fn unrouted_holidays_fall_back_to_the_local_calendar() {
+    let providers = crate::Providers::builder().build().await.unwrap();
+
+    let holidays = providers.calendar().holidays().await.unwrap();
+
+    assert!(!holidays.is_empty());
+    assert!(
+        holidays
+            .iter()
+            .all(|entry| matches!(entry.detail, crate::CalendarDetail::MarketHoliday { .. }))
+    );
+}
+
+#[tokio::test]
+async fn a_calendar_route_does_not_reach_the_local_calendar() {
+    let providers = crate::Providers::builder()
+        .route(Capability::CALENDAR, [Provider::Yahoo])
+        .build()
+        .await
+        .unwrap();
+
+    let err = providers.calendar().holidays().await.unwrap_err();
+
+    assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+}

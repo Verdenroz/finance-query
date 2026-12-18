@@ -26,11 +26,11 @@ fn doc_block_line_72() {
     }
 }
 
-// line 171: compile-only (no_run)
+// line 173: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_171() {
+fn doc_block_line_173() {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
     #[tokio::main]
@@ -54,11 +54,11 @@ fn doc_block_line_171() {
     }
 }
 
-// line 264: compile-only (no_run)
+// line 266: compile-only (no_run)
 #[cfg(feature = "full")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_264() {
+fn doc_block_line_266() {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
     #[tokio::main]
@@ -84,11 +84,11 @@ fn doc_block_line_264() {
     }
 }
 
-// line 346: compile-only (no_run)
+// line 348: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_346() {
+fn doc_block_line_348() {
     use finance_query::{Capability, Fetch, Provider, Providers};
 
     #[tokio::main]
