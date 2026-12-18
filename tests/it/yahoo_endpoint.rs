@@ -567,6 +567,46 @@ async fn sector_requests_carry_the_configured_region() {
 }
 
 #[tokio::test]
+async fn sector_performance_fails_when_every_sector_fails() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let _sectors = server
+        .mock("GET", Matcher::Regex("^/v1/finance/sectors/".into()))
+        .match_query(Matcher::Any)
+        .with_status(500)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let result = providers.market().sector_performance().await;
+
+    assert!(result.is_err(), "{result:?}");
+}
+
+#[tokio::test]
+async fn sector_performance_omits_a_failed_sector() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let _energy = server
+        .mock("GET", "/v1/finance/sectors/energy")
+        .match_query(Matcher::Any)
+        .with_status(500)
+        .create_async()
+        .await;
+    let _sectors = server
+        .mock("GET", Matcher::Regex("^/v1/finance/sectors/".into()))
+        .match_query(Matcher::Any)
+        .with_body(json!({"data": {"name": "Technology", "key": "technology"}}).to_string())
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let sectors = providers.market().sector_performance().await.unwrap();
+
+    assert_eq!(sectors.len(), 10);
+}
+
+#[tokio::test]
 async fn a_failed_spark_chunk_keeps_the_other_chunks() {
     let mut server = Server::new_async().await;
     let _crumb = crumb(&mut server, 1).await;

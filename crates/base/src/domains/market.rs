@@ -166,6 +166,9 @@ impl Market {
     }
 
     /// Aggregate performance for every sector.
+    ///
+    /// A sector the provider fails to fetch is left out of the list; the call
+    /// returns an error only when no sector could be fetched.
     pub async fn sector_performance(&self) -> Result<Vec<SectorPerformance>> {
         dispatch_via!(
             self,

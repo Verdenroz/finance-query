@@ -752,7 +752,7 @@ impl MarketProvider for YahooProvider {
 
     /// Fans out over Yahoo's per-sector overview pages, one request per
     /// sector. There's no bulk sector-performance endpoint. A sector that
-    /// fails to fetch is dropped rather than failing the whole call.
+    /// fails to fetch is omitted; the call fails only when every sector does.
     async fn fetch_sector_performance(
         &self,
     ) -> Result<Vec<finance_query_base::models::market::performance::SectorPerformance>> {
@@ -761,19 +761,26 @@ impl MarketProvider for YahooProvider {
         let client = self.client().await?;
         let client = &client;
         let fetches = Sector::all().iter().map(|&sector| async move {
-            match crate::adapters::yahoo::market::sectors::fetch(client, sector).await {
-                Ok(data) => Some(sector_data_to_performance(data)),
-                Err(err) => {
+            crate::adapters::yahoo::market::sectors::fetch(client, sector)
+                .await
+                .inspect_err(|err| {
                     tracing::warn!(target: log_target!(), "failed to fetch {sector:?} sector performance: {err}");
-                    None
+                })
+        });
+        let mut performance = Vec::new();
+        let mut first_error = None;
+        for result in futures::future::join_all(fetches).await {
+            match result {
+                Ok(data) => performance.push(sector_data_to_performance(data)),
+                Err(err) => {
+                    first_error.get_or_insert(err);
                 }
             }
-        });
-        Ok(futures::future::join_all(fetches)
-            .await
-            .into_iter()
-            .flatten()
-            .collect())
+        }
+        match first_error {
+            Some(err) if performance.is_empty() => Err(err),
+            _ => Ok(performance),
+        }
     }
 
     async fn fetch_sector_performance_history(
