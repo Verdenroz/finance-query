@@ -40,15 +40,16 @@ read the renamed fields must update; none are aliased.
   and `position_size_pct` becomes `position_size_fraction`. Values are
   unchanged (#914).
 - **Percent fields from Yahoo's `quoteSummary` are percent points.**
-  Earnings history `surprisePercent`, institution and fund `pctHeld` and
-  `pctChange`, major holders, key statistics `heldPercent*` and
+  Earnings history `surprisePercent`, institution and fund `heldPercent` and
+  `changePercent`, major holders, key statistics `heldPercent*` and
   `shortPercentOfFloat`, net share purchase activity, top holdings, and
   fund and equity performance returns no longer arrive as fractions. The
   earnings surprise from the Yahoo provider is percent points too (#904,
   #747).
-- **`fiftyTwoWeekChange` and `SandP52WeekChange` are
-  `fiftyTwoWeekChangePercent` and `sp500FiftyTwoWeekChangePercent`**, in
-  percent points (#904).
+- **`fiftyTwoWeekChange` and `SandP52WeekChange` on quotes and key
+  statistics are `fiftyTwoWeekChangePercent` and
+  `sp500FiftyTwoWeekChangePercent`**, in percent points. Screener quotes
+  keep `fiftyTwoWeekChange` (#904).
 - **Candle, quote, option and futures volume is a float.** REST returns
   `1234.0` where it returned `1234`, and the GraphQL `volume` fields are
   `Float` where they were `Int`. Open interest and bid/ask sizes follow

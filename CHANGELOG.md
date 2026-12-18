@@ -606,7 +606,7 @@ let vintage = gdp.as_of("2020-06-30".parse()?).await?;
 |---|---|
 | Options | `Options.expiration_dates` and `expiration_dates()` are `Vec<NaiveDate>`; `OptionContract.expiration`, `OptionChain.expiration_date`, `Options::loaded_expiration()`, `OptionContractUpdate.expiration` and `PriceUpdate.expiration` are `Option<NaiveDate>`; `Options::from_contracts` takes `Vec<NaiveDate>` |
 | Economic and futures | `MacroObservation.date`, `TreasuryYield.date`, the treasury auction dates, `CotObservation.report_date`, `SeriesUpdate.date`; `EconomicSeriesMatch.observation_start` and `observation_end`, `FuturesQuote.expiration_date` |
-| Filings | `EdgarFiling.filing_date` and `report_date`, `FactUnit.start`, `end` and `filed`, `FilingSearchHit.filed_date` and `period_ending`, `ProviderFiling.filing_date`, `FilingSection.filing_date`, `RiskFactor.filing_date`, `FailToDeliver.date`, `CongressionalTrade.transaction_date` and `disclosure_date`, the `ExecutiveCompensation`, `EmployeeCount` and `InstitutionalHolding` dates, `EdgarFilingFile.filing_from` and `filing_to` (#1080) |
+| Filings | `EdgarFiling.filing_date` and `report_date`, `FactUnit.start`, `end` and `filed`, `FilingSearchHit.filed_date` and `period_ending`, `ProviderFiling.filing_date`, `RiskFactor.filing_date`, `FailToDeliver.date`, `CongressionalTrade.transaction_date` and `disclosure_date`, the `ExecutiveCompensation`, `EmployeeCount` and `InstitutionalHolding` dates, `EdgarFilingFile.filing_from` and `filing_to` (#1080) |
 | Fundamentals and corporate | `AnalystEstimate.date`, `AnalystRecommendation.date`, `GradingAction.date`, `EarningsSurprise.date`, `CompanyProfile.ipo_date`, `EtfProfile.inception_date`, `ShortInterest.settlement_date`, `ShortVolume.date`, `ShareFloat.date`, `InsiderTrade.transaction_date`, `EarningsTrendPeriod.end_date`, `SecFiling.date`, `EarningsTranscript.date` |
 | Indices and market | `IndexConstituent.date_first_added`, `IndexConstituentChange.date`, `SectorPerformanceHistory.date`, `SectorPe.date`, `IndustryPe.date` |
 | Calendar | `MarketCalendarEntry.date`, `ReleaseDate.date` (#1080), `CalendarEvent.date`, `IpoCalendarEntry.ipo_date`, `EarningsCalendarEntry.report_date` and `fiscal_date_ending`, and the dates inside `CalendarDetail::Earnings` and `CalendarDetail::Dividend` |
@@ -1529,7 +1529,7 @@ change on your side. Each entry says what moved.
   series' period. Monte Carlo leaves paths with an undefined Sharpe or
   profit factor out of those distributions and counts them in
   `undefined_sharpe_paths` and `undefined_profit_factor_paths`.
-  `PerformanceMetrics::summary` prints `n/a` where it printed `unbounded`.
+  `BacktestResult::summary` prints `n/a` where it printed `unbounded`.
 - Indicator values follow their published definitions (#1103):
   - `warmup_bars` is the first bar where every output is defined, plus
     one, so backtest warmups move: RSI(14) 14 to 15, ADX(14) 14 to 28,

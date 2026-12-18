@@ -53,9 +53,10 @@ tools are new and no tool is renamed or removed.
 - **Volume in candles and quotes is a float** (`1234.0`) (#808, #904).
 - **`fiveYearAvgDividendYield` from `get_quote` is a fraction** like
   `dividendYield`: `0.46` becomes `0.0046` (#949).
-- **The 52-week change fields are renamed.** `fiftyTwoWeekChange` and
-  `SandP52WeekChange` are `fiftyTwoWeekChangePercent` and
-  `sp500FiftyTwoWeekChangePercent`, in percent points (#904).
+- **The 52-week change fields are renamed.** In `get_quote`,
+  `fiftyTwoWeekChange` and `SandP52WeekChange` are
+  `fiftyTwoWeekChangePercent` and `sp500FiftyTwoWeekChangePercent`, in
+  percent points. `screener` rows keep `fiftyTwoWeekChange` (#904).
 - **`quoteType` is spelled one way.** `lookup` returns `EQUITY` where it
   returned `equity`. A `quoteType` or `marketState` the server does not
   know is `UNKNOWN` (#960).
