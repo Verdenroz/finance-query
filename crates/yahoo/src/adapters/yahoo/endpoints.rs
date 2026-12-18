@@ -187,7 +187,7 @@ pub mod builders {
     /// Sector details endpoint
     pub fn sector(sector_key: &str) -> String {
         format!(
-            "{}/v1/finance/sectors/{}?formatted=true&withReturns=false&lang=en-US&region=US",
+            "{}/v1/finance/sectors/{}",
             YAHOO_FINANCE_QUERY1,
             encode_path_segment(sector_key)
         )
@@ -196,7 +196,7 @@ pub mod builders {
     /// Industries endpoint - detailed industry data
     pub fn industry(industry_key: &str) -> String {
         format!(
-            "{}/v1/finance/industries/{}?formatted=true&withReturns=false&lang=en-US&region=US",
+            "{}/v1/finance/industries/{}",
             YAHOO_FINANCE_QUERY1,
             encode_path_segment(industry_key)
         )
@@ -257,7 +257,7 @@ mod tests {
         );
         assert_eq!(
             resolve(Some(ORIGIN), &builders::sector("energy")).unwrap(),
-            "http://127.0.0.1:9/v1/finance/sectors/energy?formatted=true&withReturns=false&lang=en-US&region=US"
+            "http://127.0.0.1:9/v1/finance/sectors/energy"
         );
     }
 

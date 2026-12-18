@@ -669,6 +669,15 @@ impl YahooClient {
         Self::json(response).await
     }
 
+    fn sector_params(&self) -> [(&str, &str); 4] {
+        [
+            ("formatted", "true"),
+            ("withReturns", "false"),
+            ("lang", &self.config.lang),
+            ("region", &self.config.region),
+        ]
+    }
+
     /// Fetch detailed sector data from Yahoo Finance
     ///
     /// Returns comprehensive sector information including overview, performance,
@@ -682,7 +691,9 @@ impl YahooClient {
         sector_type: finance_query_types::constants::sectors::Sector,
     ) -> Result<finance_query_base::models::market::sectors::SectorData> {
         let url = crate::adapters::yahoo::endpoints::builders::sector(sector_type.as_api_path());
-        let response = self.request_with_crumb(&url).await?;
+        let response = self
+            .request_with_params(&url, &self.sector_params())
+            .await?;
         let json: serde_json::Value = Self::json(response).await?;
         finance_query_base::models::market::sectors::SectorData::from_response(json)
             .map_err(|e| finance_query_base::error::FinanceError::response_structure("sector", e))
@@ -701,7 +712,9 @@ impl YahooClient {
         industry_key: &str,
     ) -> Result<finance_query_base::models::market::industries::IndustryData> {
         let url = crate::adapters::yahoo::endpoints::builders::industry(industry_key);
-        let response = self.request_with_crumb(&url).await?;
+        let response = self
+            .request_with_params(&url, &self.sector_params())
+            .await?;
         let json: serde_json::Value = Self::json(response).await?;
         finance_query_base::models::market::industries::IndustryData::from_response(json)
             .map_err(|e| finance_query_base::error::FinanceError::response_structure("industry", e))

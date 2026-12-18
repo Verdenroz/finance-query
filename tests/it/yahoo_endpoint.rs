@@ -539,3 +539,29 @@ async fn a_rate_limited_batch_quote_does_not_fan_out_per_symbol() {
     batch.assert_async().await;
     per_symbol.assert_async().await;
 }
+
+#[tokio::test]
+async fn sector_requests_carry_the_configured_region() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let sectors = server
+        .mock("GET", Matcher::Regex("^/v1/finance/sectors/".into()))
+        .match_query(Matcher::AllOf(vec![
+            Matcher::UrlEncoded("lang".into(), "ja-JP".into()),
+            Matcher::UrlEncoded("region".into(), "JP".into()),
+        ]))
+        .with_body(json!({"data": {"name": "Technology", "key": "technology"}}).to_string())
+        .expect(11)
+        .create_async()
+        .await;
+    let providers = Providers::builder()
+        .endpoint(Provider::Yahoo, server.url())
+        .region(Region::Japan)
+        .build()
+        .await
+        .unwrap();
+
+    providers.market().sector_performance().await.unwrap();
+
+    sectors.assert_async().await;
+}
