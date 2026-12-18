@@ -24,7 +24,9 @@ use crate::graphql::types::{
     metadata::{GqlCurrency, GqlExchange, GqlMarketHours, GqlQuoteTypeData},
     news::GqlNews,
 };
-use crate::limits::{AtMost, MAX_CRYPTO_RESULTS, MaxBatch, MaxLength, SYMBOL_COMPLEXITY};
+use crate::limits::{
+    AtMost, MAX_CRYPTO_RESULTS, MAX_TREASURY_AUCTIONS, MaxBatch, MaxLength, SYMBOL_COMPLEXITY,
+};
 
 #[derive(Default)]
 pub(super) struct RootMetadataQuery;
@@ -398,7 +400,8 @@ impl RootMetadataQuery {
         )]
         to: Option<String>,
         #[graphql(
-            desc = "Total auctions fetched from Treasury (1 to 1,000, default 100); `first`/`after` page through them"
+            desc = "Total auctions fetched from Treasury (1 to 1,000, default 100); `first`/`after` page through them",
+            validator(custom = "AtMost(MAX_TREASURY_AUCTIONS)")
         )]
         count: Option<u32>,
         #[graphql(desc = "Max auctions per page; omitted = every fetched auction in one page")]

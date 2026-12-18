@@ -127,6 +127,9 @@ pub const MAX_SEARCH_RESULTS: u32 = 100;
 /// page size, and the GDELT article cap.
 pub const MAX_CRYPTO_RESULTS: u32 = 250;
 
+/// Most auctions one Treasury request returns.
+pub const MAX_TREASURY_AUCTIONS: u32 = 1_000;
+
 /// GraphQL argument validator capping a count at the value it holds.
 pub struct AtMost(pub u32);
 

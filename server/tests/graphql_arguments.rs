@@ -56,6 +56,7 @@ async fn cache_keyed_arguments_are_bounded() {
         r#"{ lookup(query: "apple", count: 101) { __typename } }"#.to_string(),
         r#"{ cryptoCoins(count: 251) { __typename } }"#.to_string(),
         r#"{ cryptoNews(limit: 251) { __typename } }"#.to_string(),
+        r#"{ treasuryAuctions(count: 1001) { __typename } }"#.to_string(),
     ] {
         let response = execute(&query).await;
         let message = &response.errors.first().expect(&query).message;
