@@ -1146,9 +1146,8 @@ export interface GqlMarketSummaryQuote {
   regularMarketChangePercent?: GqlFormattedValue;
   regularMarketPreviousClose?: GqlFormattedValue;
   regularMarketPrice?: GqlFormattedValue;
-  regularMarketTime?: GqlFormattedValue;
+  regularMarketTime?: number;
   shortName?: string;
-  spark?: unknown;
   symbol?: string;
 }
 
@@ -1671,16 +1670,13 @@ export interface GqlSearchNews {
 
 /** A quote/symbol result from `search`. */
 export interface GqlSearchQuote {
-  dispSecIndFlag?: boolean;
   exchange?: string;
   exchangeDisplay?: string;
   industry?: string;
   industryDisplay?: string;
-  isYahooFinance?: boolean;
   logoUrl?: string;
   longName?: string;
   quoteType?: string;
-  score?: number;
   sector?: string;
   sectorDisplay?: string;
   shortName?: string;
@@ -1879,7 +1875,7 @@ export interface GqlSymbolDetails {
   assetType?: string;
   cik?: string;
   compositeFigi?: string;
-  delistedUtc?: string;
+  delistedAt?: number;
   description?: string;
   employees?: number;
   exchange?: string;

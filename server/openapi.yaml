@@ -9168,10 +9168,10 @@ components:
         regularMarketPrice:
           $ref: "#/components/schemas/GqlFormattedValue"
         regularMarketTime:
-          $ref: "#/components/schemas/GqlFormattedValue"
+          type: integer
+          format: int64
         shortName:
           type: string
-        spark: {}
         symbol:
           type: string
     GqlMarketTime:
@@ -10249,8 +10249,6 @@ components:
       description: "A quote/symbol result from `search`."
       type: object
       properties:
-        dispSecIndFlag:
-          type: boolean
         exchange:
           type: string
         exchangeDisplay:
@@ -10259,17 +10257,12 @@ components:
           type: string
         industryDisplay:
           type: string
-        isYahooFinance:
-          type: boolean
         logoUrl:
           type: string
         longName:
           type: string
         quoteType:
           type: string
-        score:
-          type: number
-          format: double
         sector:
           type: string
         sectorDisplay:
@@ -10711,8 +10704,9 @@ components:
           type: string
         compositeFigi:
           type: string
-        delistedUtc:
-          type: string
+        delistedAt:
+          type: integer
+          format: int64
         description:
           type: string
         employees:
