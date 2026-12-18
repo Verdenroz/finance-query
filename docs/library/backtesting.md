@@ -577,6 +577,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
+`by_year` and `by_month` attribute each trade to the period it closed in, in UTC. A period's equity slice opens at the previous period's last bar, so the return into its first bar counts toward it, and its drawdown is measured from its own running peak.
+
 ### Tag-based filtering
 
 Tag signals and trades to analyze subsets of your strategy:

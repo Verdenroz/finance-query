@@ -10,9 +10,11 @@ impl BacktestResult {
     /// Performance metrics broken down by calendar year.
     ///
     /// Each trade is attributed to the year in which it closed
-    /// (`exit_timestamp`).  The equity curve is sliced to the bars that fall
-    /// within that calendar year, and the equity at the first bar of the year
-    /// serves as `initial_capital` for the period metrics.
+    /// (`exit_timestamp`, UTC).  The equity curve is sliced to the bars that
+    /// fall within that calendar year, preceded by the last bar of the year
+    /// before: its equity serves as `initial_capital`, so the return into the
+    /// year's first bar counts toward that year. Drawdowns are measured from
+    /// the year's own running peak, starting at that opening equity.
     ///
     /// Years with no closed trades are omitted from the result.
     ///
@@ -135,18 +137,23 @@ impl BacktestResult {
             }
         }
 
-        // Pre-group equity curve by period key. O(N)
-        let mut equity_groups: BTreeMap<K, Vec<EquityPoint>> = BTreeMap::new();
-        for p in &self.equity_curve {
+        // Index range of each period in the time-ordered equity curve. O(N)
+        let mut ranges: BTreeMap<K, (usize, usize)> = BTreeMap::new();
+        for (i, p) in self.equity_curve.iter().enumerate() {
             if let Some(key) = key_fn(p.timestamp) {
-                equity_groups.entry(key).or_default().push(p.clone());
+                ranges.entry(key).or_insert((i, i)).1 = i;
             }
         }
 
         trade_groups
             .into_iter()
             .map(|(key, group_trades)| {
-                let equity_slice = equity_groups.remove(&key).unwrap_or_default();
+                let equity_slice = ranges
+                    .get(&key)
+                    .map(|&(first, last)| {
+                        rebase_drawdowns(&self.equity_curve[first.saturating_sub(1)..=last])
+                    })
+                    .unwrap_or_default();
                 let initial_capital = equity_slice
                     .first()
                     .map(|p| p.equity)
@@ -156,9 +163,7 @@ impl BacktestResult {
                     &trades_vec,
                     &equity_slice,
                     initial_capital,
-                    // H-3: both zero, since signal records are not partitioned
-                    // per period; callers should filter BacktestResult::signals
-                    // directly if per-period signal counts are needed.
+                    // Signal records are not partitioned per period.
                     0,
                     0,
                     self.config.risk_free_rate,
@@ -168,6 +173,26 @@ impl BacktestResult {
             })
             .collect()
     }
+}
+
+/// A copy of `points` with each drawdown measured from the running peak
+/// within `points`.
+fn rebase_drawdowns(points: &[EquityPoint]) -> Vec<EquityPoint> {
+    let mut peak = f64::NEG_INFINITY;
+    points
+        .iter()
+        .map(|p| {
+            peak = peak.max(p.equity);
+            EquityPoint {
+                drawdown: if peak > 0.0 {
+                    (peak - p.equity) / peak
+                } else {
+                    0.0
+                },
+                ..p.clone()
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -200,6 +225,22 @@ mod tests {
         assert!(by_year.contains_key(&2023));
         assert_eq!(by_year[&2022].total_trades, 1);
         assert_eq!(by_year[&2023].total_trades, 1);
+    }
+
+    #[test]
+    fn by_year_opens_at_the_prior_close_and_uses_its_own_peak() {
+        // 2022 peaks at 15000 and closes at 10000; 2023 runs 11000 -> 9900.
+        let eq = vec![
+            equity_point(ts("2022-03-01"), 15000.0, 0.0),
+            equity_point(ts("2022-12-30"), 10000.0, 5000.0 / 15000.0),
+            equity_point(ts("2023-01-03"), 11000.0, 4000.0 / 15000.0),
+            equity_point(ts("2023-06-30"), 9900.0, 5100.0 / 15000.0),
+        ];
+        let t = make_trade_timed(-100.0, -0.01, ts("2023-01-03"), ts("2023-06-30"));
+        let year = &make_result(vec![t], eq).by_year()[&2023];
+
+        assert!((year.total_return - (9900.0 / 10000.0 - 1.0)).abs() < 1e-12);
+        assert!((year.max_drawdown - 0.1).abs() < 1e-12);
     }
 
     #[test]
