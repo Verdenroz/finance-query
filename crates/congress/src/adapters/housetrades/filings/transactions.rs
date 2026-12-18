@@ -21,7 +21,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use finance_query_base::models::filings::{CongressionalTrade, TradeType};
+use finance_query_base::models::filings::{Chamber, CongressionalTrade, TradeType};
 
 use super::super::models::PtrIndexEntry;
 use super::index::parse_us_date;
@@ -40,7 +40,7 @@ static ANCHOR: LazyLock<Regex> = LazyLock::new(|| {
         r"(?x)
         (?:^|\s)
         (?P<ttype>[PSE])
-        (?:\s*\([^)]*\))?                               # qualifier such as (partial)
+        (?:\s*\((?P<qualifier>[^)]*)\))?                 # qualifier such as (partial)
         \s+ (?P<txdate>\d{1,2}/\d{1,2}/\d{4})
         \s+ \d{1,2}/\d{1,2}/\d{4}                       # notification date, unused
         \s+ (?P<amount>(?:Over\s+)?\$[\d,]+(?:\s*-\s*(?:\$[\d,]+)?)?)
@@ -113,15 +113,18 @@ fn build(head: &str, caps: &regex::Captures<'_>, next: &str) -> ParsedTransactio
     ParsedTransaction {
         symbol,
         asset_description,
-        trade_type: map_trade_type(&caps["ttype"]),
+        trade_type: map_trade_type(&caps["ttype"], caps.name("qualifier").map(|q| q.as_str())),
         transaction_date: parse_us_date(&caps["txdate"]),
         amount: Some(amount),
     }
 }
 
-fn map_trade_type(code: &str) -> Option<TradeType> {
+fn map_trade_type(code: &str, qualifier: Option<&str>) -> Option<TradeType> {
     match code {
         "P" => Some(TradeType::Purchase),
+        "S" if qualifier.is_some_and(|q| q.trim().eq_ignore_ascii_case("partial")) => {
+            Some(TradeType::SalePartial)
+        }
         "S" => Some(TradeType::Sale),
         "E" => Some(TradeType::Exchange),
         _ => None,
@@ -155,6 +158,7 @@ pub(super) fn to_congressional_trade(
         first_name: Some(entry.first.clone()),
         last_name: Some(entry.last.clone()),
         office: Some("House".to_string()),
+        chamber: Some(Chamber::House),
         district: Some(format_district(&entry.state_dst)),
         trade_type: tx.trade_type,
         amount_low,
@@ -234,7 +238,7 @@ mod tests {
             "$100,000",
         ]));
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].trade_type, Some(TradeType::Sale));
+        assert_eq!(rows[0].trade_type, Some(TradeType::SalePartial));
         assert_eq!(rows[0].amount.as_deref(), Some("$50,001 - $100,000"));
         assert_eq!(rows[0].asset_description, "MAI Managed");
     }
@@ -303,6 +307,7 @@ mod tests {
         assert_eq!(trade.first_name.as_deref(), Some("Ed"));
         assert_eq!(trade.last_name.as_deref(), Some("Case"));
         assert_eq!(trade.office.as_deref(), Some("House"));
+        assert_eq!(trade.chamber, Some(Chamber::House));
         assert_eq!(trade.district.as_deref(), Some("HI-01"));
         assert_eq!(trade.disclosure_date, NaiveDate::from_ymd_opt(2026, 8, 18));
         assert_eq!(

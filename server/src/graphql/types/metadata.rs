@@ -68,7 +68,7 @@ pub struct GqlCurrency {
 pub struct GqlExchange {
     pub country: String,
     pub market: String,
-    pub suffix: String,
+    pub suffix: Option<String>,
     pub delay: String,
     pub data_provider: String,
 }

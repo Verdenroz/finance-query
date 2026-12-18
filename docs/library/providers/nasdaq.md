@@ -48,7 +48,7 @@ Nasdaq's calendar endpoints take no date-range parameter: each of `earnings`, `d
 
 - `earnings`/`dividends`/`splits` reject ranges over 92 days with `InvalidParameter`, to keep a broad request from silently issuing hundreds of calls.
 - `ipos` rejects ranges over 13 months for the same reason.
-- A day (or month) that fails to fetch is dropped from the result rather than failing the whole range.
+- A day (or month) that fails to fetch is dropped from the result rather than failing the whole range. When every day (or month) fails, the first error is returned. A response whose body reports an `rCode` other than 200 counts as a failure and carries Nasdaq's message.
 
 ## Field mapping notes
 
