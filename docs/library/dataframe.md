@@ -1047,12 +1047,13 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `statement_type` | `FinancialStatement` | `income`, `balance`, `cashflow` |
 | `frequency` | `FinancialStatement` | `annual`, `quarterly` |
 | `frequency` | `EconomicSeries` | `daily`, `weekly`, `biweekly`, `monthly`, `quarterly`, `semiannual`, `annual`, `unknown` |
-| `security_type` | `TreasuryAuction`, `UpcomingAuction` | `bill`, `note`, `bond`, `cash_management_bill`, `unknown` |
+| `security_type` | `TreasuryAuction`, `UpcomingAuction` | `bill`, `note`, `bond`, `cash_management_bill`, `tips`, `frn`, `unknown` |
 | `transaction_code` | `InsiderTrade` | `purchase`, `sale`, `voluntary_report`, `award`, `disposition_to_issuer`, `tax_withholding`, `discretionary`, `exercise`, `conversion`, `short_expiration`, `long_expiration`, `out_of_money_exercise`, `in_money_exercise`, `gift`, `small_acquisition`, `inheritance`, `voting_trust`, `other`, `equity_swap`, `tender`, `unknown` |
 | `acquired_disposed` | `InsiderTrade` | `acquired`, `disposed`, `unknown` |
 | `share_type` | `InstitutionalHolding` | `shares`, `principal`, `unknown` |
 | `put_call` | `InstitutionalHolding` | `call`, `put` |
 | `trade_type` | `CongressionalTrade` | `purchase`, `sale`, `sale_full`, `sale_partial`, `exchange`, `unknown` |
+| `chamber` | `CongressionalTrade` | `house`, `senate`, `unknown` |
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
 | `event_type` | `MarketCalendarEntry` | `earnings`, `ipo`, `dividend`, `split`, `market_holiday`, `economic` |
 | `status` | `MarketCalendarEntry` | `closed`, `early_close`, `unknown` |

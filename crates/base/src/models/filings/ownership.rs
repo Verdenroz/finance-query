@@ -16,7 +16,7 @@ use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
-use super::enums::{AcquiredDisposed, ShareType, TradeType, TransactionCode};
+use super::enums::{AcquiredDisposed, Chamber, ShareType, TradeType, TransactionCode};
 use crate::OptionType;
 
 /// One transaction line from a Form 3, 4, or 5.
@@ -125,8 +125,11 @@ pub struct CongressionalTrade {
     pub first_name: Option<String>,
     /// Legislator's last name.
     pub last_name: Option<String>,
-    /// Office held (e.g. a House seat's office name).
+    /// Office as the source reports it: `"House"` or `"Senate"` from the
+    /// chamber disclosure sites, the filer's office text from other providers.
     pub office: Option<String>,
+    /// Chamber the legislator sits in, when the source says.
+    pub chamber: Option<Chamber>,
     /// District, for House members.
     pub district: Option<String>,
     /// Transaction type.

@@ -31,7 +31,7 @@ pub(crate) mod models;
 use std::time::Duration;
 
 use client::GdeltClient;
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::support::singleton::keyless_limiter;
 
 /// Self-imposed pacing: GDELT asks callers to keep requests to roughly one
@@ -42,9 +42,23 @@ const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
 keyless_limiter!(rate = GDELT_RATE_PER_SEC);
 
+/// GDELT's `maxrecords` ceiling.
+const MAX_ARTICLES: u32 = 250;
+
 /// Build a client against the live API, reusing the shared token bucket.
 fn client() -> Result<GdeltClient> {
     GdeltClient::new(DEFAULT_TIMEOUT, shared_limiter(), client::GDELT_BASE)
+}
+
+/// Reject an article count GDELT cannot serve as asked.
+fn check_limit(limit: u32) -> Result<u32> {
+    if limit == 0 || limit > MAX_ARTICLES {
+        return Err(FinanceError::invalid_parameter(
+            "limit",
+            format!("GDELT serves 1 to {MAX_ARTICLES} articles, got {limit}"),
+        ));
+    }
+    Ok(limit)
 }
 
 pub use corporate::fetch_news_response;
@@ -54,7 +68,6 @@ pub use forex::fetch_forex_news_response;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query_base::error::FinanceError;
     use finance_query_base::support::rate_limiter::RateLimiter;
     use std::sync::Arc;
 
@@ -65,6 +78,21 @@ mod tests {
             base_url,
         )
         .unwrap()
+    }
+
+    #[tokio::test]
+    async fn news_limit_outside_gdelt_range_is_rejected() {
+        for limit in [0, MAX_ARTICLES + 1] {
+            assert!(matches!(
+                fetch_crypto_news_response(limit).await,
+                Err(FinanceError::InvalidParameter { .. })
+            ));
+            assert!(matches!(
+                fetch_forex_news_response(limit).await,
+                Err(FinanceError::InvalidParameter { .. })
+            ));
+        }
+        assert_eq!(check_limit(MAX_ARTICLES).unwrap(), MAX_ARTICLES);
     }
 
     /// Verbatim shape from `api.gdeltproject.org/api/v2/doc/doc`, trimmed to

@@ -217,8 +217,8 @@ pub use models::{
     discovery::search::SearchResults,
     discovery::trending::TrendingQuote,
     filings::{
-        AcquiredDisposed, CompanyFacts, CongressionalTrade, EdgarSubmissions, FailToDeliver,
-        FilingSearchFilters, FilingSearchHit, FilingSearchResults, FilingSection,
+        AcquiredDisposed, Chamber, CompanyFacts, CongressionalTrade, EdgarSubmissions,
+        FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSearchResults, FilingSection,
         FilingSectionForm, InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings,
         RiskFactor, ShareType, TradeType, TransactionCode,
     },

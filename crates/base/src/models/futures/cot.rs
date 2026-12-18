@@ -23,10 +23,12 @@ pub struct CommitmentsOfTraders {
     /// The symbol this was requested with (e.g. `"GC=F"`, or a raw CFTC
     /// `cftc_contract_market_code`).
     pub symbol: String,
-    /// CFTC's own market and exchange name (e.g. `"GOLD - COMMODITY EXCHANGE INC."`).
-    pub market_and_exchange_name: String,
-    /// CFTC contract market code identifying this market.
-    pub cftc_contract_market_code: String,
+    /// CFTC's own market and exchange name (e.g. `"GOLD - COMMODITY EXCHANGE INC."`),
+    /// when the report carries one.
+    pub market_and_exchange_name: Option<String>,
+    /// CFTC contract market code identifying this market, when the report
+    /// carries one.
+    pub cftc_contract_market_code: Option<String>,
     /// Weekly observations, oldest first.
     pub observations: Vec<CotObservation>,
 }
@@ -88,17 +90,20 @@ impl CommitmentsOfTraders {
         let mut frame = CotObservation::vec_to_dataframe(&self.observations)?;
         let height = frame.height();
         for (index, (name, value)) in [
-            ("symbol", &self.symbol),
-            ("market_and_exchange_name", &self.market_and_exchange_name),
-            ("cftc_contract_market_code", &self.cftc_contract_market_code),
+            ("symbol", Some(self.symbol.as_str())),
+            (
+                "market_and_exchange_name",
+                self.market_and_exchange_name.as_deref(),
+            ),
+            (
+                "cftc_contract_market_code",
+                self.cftc_contract_market_code.as_deref(),
+            ),
         ]
         .into_iter()
         .enumerate()
         {
-            frame.insert_column(
-                index,
-                Series::new(name.into(), vec![value.as_str(); height]).into(),
-            )?;
+            frame.insert_column(index, Series::new(name.into(), vec![value; height]).into())?;
         }
         Ok(frame)
     }

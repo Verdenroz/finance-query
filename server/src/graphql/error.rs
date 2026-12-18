@@ -59,7 +59,7 @@ pub fn security_types(csv: &str) -> Result<Vec<TreasurySecurityType>, Error> {
         let security_type = match name.parse() {
             Ok(TreasurySecurityType::Unknown) | Err(_) => {
                 return Err(bad_request(format!(
-                    "Invalid securityType: '{name}'. Valid types: Bill, Note, Bond, CMB"
+                    "Invalid securityType: '{name}'. Valid types: Bill, Note, Bond, CMB, TIPS, FRN"
                 )));
             }
             Ok(security_type) => security_type,

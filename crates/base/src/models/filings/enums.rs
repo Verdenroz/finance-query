@@ -71,6 +71,16 @@ wire_enum! {
 }
 
 wire_enum! {
+    /// The chamber of Congress a legislator sits in.
+    Chamber, unknown = "Unknown" {
+        /// The House of Representatives.
+        House => "House" / "house",
+        /// The Senate.
+        Senate => "Senate" / "senate",
+    }
+}
+
+wire_enum! {
     /// The kind of a congressional stock trade.
     TradeType, unknown = "Unknown" {
         /// A purchase.

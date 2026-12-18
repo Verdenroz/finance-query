@@ -441,11 +441,11 @@ type GqlCommitmentsOfTraders {
 	"""
 	CFTC's own market and exchange name.
 	"""
-	marketAndExchangeName: String!
+	marketAndExchangeName: String
 	"""
 	CFTC contract market code identifying this market.
 	"""
-	cftcContractMarketCode: String!
+	cftcContractMarketCode: String
 	"""
 	Weekly report rows, oldest first.
 	"""
@@ -507,6 +507,7 @@ type GqlCongressionalTrade {
 	firstName: String
 	lastName: String
 	office: String
+	chamber: String
 	district: String
 	tradeType: String
 	amount: String
@@ -1081,7 +1082,7 @@ A supported stock exchange with its symbol suffix and data provider.
 type GqlExchange {
 	country: String!
 	market: String!
-	suffix: String!
+	suffix: String
 	delay: String!
 	dataProvider: String!
 }
@@ -1629,9 +1630,9 @@ One addition or removal from an index's constituent list.
 """
 type GqlIndexConstituentChange {
 	date: String
-	symbol: String
+	addedSymbol: String
 	addedSecurity: String
-	removedTicker: String
+	removedSymbol: String
 	removedSecurity: String
 	reason: String
 }
@@ -4179,7 +4180,7 @@ type GqlTranscriptParagraphEdge {
 """
 One US Treasury securities auction. Rows exist from announcement onwards,
 so an auction that has not been held yet carries its terms with every
-result field `null`. Bills report `highDiscntRate`/`highInvestmentRate`
+result field `null`. Bills report `highDiscountRate`/`highInvestmentRate`
 and leave `highYield` unset; notes and bonds do the reverse.
 """
 type GqlTreasuryAuction {
@@ -4198,15 +4199,15 @@ type GqlTreasuryAuction {
 	totalAccepted: Float
 	bidToCoverRatio: Float
 	highYield: Float
-	highDiscntRate: Float
+	highDiscountRate: Float
 	highInvestmentRate: Float
 	highPrice: Float
 	primaryDealerAccepted: Float
 	directBidderAccepted: Float
 	indirectBidderAccepted: Float
-	compAccepted: Float
-	noncompAccepted: Float
-	somaAccepted: Float
+	competitiveAccepted: Float
+	noncompetitiveAccepted: Float
+	federalReserveAccepted: Float
 }
 
 type GqlTreasuryAuctionConnection {
@@ -4827,7 +4828,16 @@ type QueryRoot {
 	(keyless). Accepts a Yahoo-style continuous futures root (`"GC=F"`,
 	`"CL=F"`, …) or a raw CFTC contract market code.
 	"""
-	commitmentsOfTraders(symbol: String!): GqlCommitmentsOfTraders!
+	commitmentsOfTraders(		symbol: String!,
+		"""
+		First report date to include (YYYY-MM-DD); requires `to`
+		"""
+		from: String,
+		"""
+		Last report date to include (YYYY-MM-DD); requires `from`. Both omitted = the latest 104 weekly reports
+		"""
+		to: String
+	): GqlCommitmentsOfTraders!
 	"""
 	Coins trending on CoinGecko over the last 24h, most trending first.
 	"""
@@ -4961,7 +4971,7 @@ type QueryRoot {
 	"""
 	treasuryAuctions(
 		"""
-		Comma-separated security classes (Bill, Note, Bond, CMB)
+		Comma-separated security classes (Bill, Note, Bond, CMB, TIPS, FRN)
 		"""
 		securityType: String,
 		"""
@@ -4977,7 +4987,7 @@ type QueryRoot {
 		"""
 		to: String,
 		"""
-		Total auctions fetched from Treasury (default 100); `first`/`after` page through them
+		Total auctions fetched from Treasury (1 to 1,000, default 100); `first`/`after` page through them
 		"""
 		count: Int,
 		"""

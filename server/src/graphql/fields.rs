@@ -561,15 +561,15 @@ pub const GQL_TREASURY_AUCTION_VALID_FIELDS: &[&str] = &[
     "totalAccepted",
     "bidToCoverRatio",
     "highYield",
-    "highDiscntRate",
+    "highDiscountRate",
     "highInvestmentRate",
     "highPrice",
     "primaryDealerAccepted",
     "directBidderAccepted",
     "indirectBidderAccepted",
-    "compAccepted",
-    "noncompAccepted",
-    "somaAccepted",
+    "competitiveAccepted",
+    "noncompetitiveAccepted",
+    "federalReserveAccepted",
 ];
 
 pub const GQL_UPCOMING_AUCTION_VALID_FIELDS: &[&str] = &[
@@ -854,6 +854,7 @@ pub const GQL_CONGRESSIONAL_TRADE_VALID_FIELDS: &[&str] = &[
     "firstName",
     "lastName",
     "office",
+    "chamber",
     "district",
     "tradeType",
     "amount",
@@ -1358,9 +1359,9 @@ pub const GQL_SYMBOL_DETAILS_VALID_FIELDS: &[&str] = &[
 /// Valid GraphQL field names for `GqlIndexConstituentChange`.
 pub const GQL_INDEX_CONSTITUENT_CHANGE_VALID_FIELDS: &[&str] = &[
     "date",
-    "symbol",
+    "addedSymbol",
     "addedSecurity",
-    "removedTicker",
+    "removedSymbol",
     "removedSecurity",
     "reason",
 ];
