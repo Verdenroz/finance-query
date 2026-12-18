@@ -169,6 +169,10 @@ The `EdgarSubmissions` response contains:
 - S-1: registration statement for IPOs
 - 4: insider trading report
 
+### Filing index
+
+`edgar::filing_index(accession_number)` lists a filing's documents and their sizes. It reads the folder of the CIK in the accession number's first ten digits, which names whoever submitted the filing. A filing submitted by a filing agent is not served under the agent's CIK and returns `SymbolNotFound`. For those, call `edgar::filing_index_under(cik, accession_number)` with the CIK of a company the filing belongs to: the issuer or reporting owner of a Form 4, the manager of a 13F, the registrant of an 8-K or 10-K.
+
 ## Company facts (XBRL data)
 
 Fetch structured XBRL financial data from SEC EDGAR. The response holds every extracted XBRL fact, organized by taxonomy (us-gaap, ifrs, dei), and can be several MB for major companies.

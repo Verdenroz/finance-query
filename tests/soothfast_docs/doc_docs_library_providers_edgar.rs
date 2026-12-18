@@ -88,10 +88,10 @@ fn doc_block_line_104() {
     }
 }
 
-// line 176: compile-only (no_run)
+// line 180: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_176() {
+fn doc_block_line_180() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -140,10 +140,10 @@ fn doc_block_line_176() {
     }
 }
 
-// line 266: compile-only (no_run)
+// line 270: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_266() {
+fn doc_block_line_270() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -174,10 +174,10 @@ fn doc_block_line_266() {
     }
 }
 
-// line 299: compile-only (no_run)
+// line 303: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_299() {
+fn doc_block_line_303() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -194,10 +194,10 @@ fn doc_block_line_299() {
     }
 }
 
-// line 318: compile-only (no_run)
+// line 322: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_318() {
+fn doc_block_line_322() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -217,10 +217,10 @@ fn doc_block_line_318() {
     }
 }
 
-// line 415: compile-only (no_run)
+// line 419: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_415() {
+fn doc_block_line_419() {
     use finance_query::{FilingSearchFilters, edgar};
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {

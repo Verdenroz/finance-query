@@ -7,9 +7,12 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::adapters::edgar::{accession_parts, build_client, submissions_for_symbol};
+use crate::adapters::edgar::client::EdgarClient;
+use crate::adapters::edgar::{accession_parts, build_client};
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::models::filings::{FilingSection, FilingSectionForm, RiskFactor};
+use finance_query_base::models::filings::{
+    EdgarFilingIndex, FilingSection, FilingSectionForm, RiskFactor,
+};
 
 /// Block-level tags become line breaks; inline tags are stripped without breaks
 /// to keep words split across them adjacent.
@@ -151,12 +154,45 @@ fn primary_document_name(
         .map(|i| i.name.clone())
 }
 
+/// The filing's index under `symbol`'s folder, or `None` when the symbol is
+/// unknown to EDGAR or its folder has no such filing.
+async fn index_under_symbol(
+    client: &EdgarClient,
+    symbol: &str,
+    accession_number: &str,
+) -> Result<Option<(String, EdgarFilingIndex)>> {
+    let cik = match client.resolve_cik(symbol).await {
+        Ok(cik) => cik,
+        Err(FinanceError::SymbolNotFound { .. }) => return Ok(None),
+        Err(err) => return Err(err),
+    };
+    match client.filing_index_under(cik, accession_number).await {
+        Ok(index) => Ok(Some((cik.to_string(), index))),
+        Err(FinanceError::SymbolNotFound { .. }) => Ok(None),
+        Err(err) => Err(err),
+    }
+}
+
+/// Fetch one filing's sections from the accession's filer folder, or from
+/// `symbol`'s folder when the filer folder has no such filing.
 pub async fn fetch_filing_sections_response(
+    symbol: Option<&str>,
     accession_number: &str,
     form: FilingSectionForm,
 ) -> Result<Vec<FilingSection>> {
     let client = build_client()?;
-    let index = client.filing_index(accession_number).await?;
+    let (filer, accession_no_dashes) = accession_parts(accession_number)?;
+    let (cik, index) = match client.filing_index(accession_number).await {
+        Ok(index) => (filer, index),
+        Err(missing @ FinanceError::SymbolNotFound { .. }) => {
+            let under_symbol = match symbol {
+                Some(symbol) => index_under_symbol(&client, symbol, accession_number).await?,
+                None => None,
+            };
+            under_symbol.ok_or(missing)?
+        }
+        Err(err) => return Err(err),
+    };
 
     let (form_str, heading) = match form {
         FilingSectionForm::TenK => ("10-K", &*TEN_K_ITEM),
@@ -175,7 +211,6 @@ pub async fn fetch_filing_sections_response(
         )
     })?;
 
-    let (cik, accession_no_dashes) = accession_parts(accession_number)?;
     let url =
         format!("https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{filename}");
     let bytes = client.get_document(&url).await?;
@@ -229,7 +264,9 @@ fn split_risk_factors(content: &str, filing_date: Option<NaiveDate>) -> Vec<Risk
 
 /// Fetch risk factors from a symbol's most recent 10-K.
 pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>> {
-    let subs = submissions_for_symbol(symbol).await?;
+    let client = build_client()?;
+    let cik = client.resolve_cik(symbol).await?;
+    let subs = client.submissions(cik).await?;
     let filing = subs
         .filings
         .map(|f| f.recent)
@@ -245,10 +282,9 @@ pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>
         ));
     };
 
-    let (cik, accession_no_dashes) = accession_parts(&filing.accession_number)?;
+    let accession_no_dashes = filing.accession_number.replace('-', "");
     let url =
         format!("https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{document}");
-    let client = build_client()?;
     let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));
 
