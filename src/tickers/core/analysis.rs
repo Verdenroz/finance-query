@@ -127,7 +127,10 @@ impl Tickers {
     /// across all symbols according to the [`PortfolioConfig`] allocation rules.
     ///
     /// With `config` as `None`, the default base config's `bars_per_year`
-    /// follows `interval`. An explicit config's `bars_per_year` is used as given.
+    /// follows `interval` on the calendar with the most trading days among
+    /// the symbols: 365 days if any is crypto, 260 if any is a currency pair,
+    /// else 252 days of 6.5 hours. An explicit config's `bars_per_year` is used
+    /// as given.
     ///
     /// `factory` is called once per symbol to produce an independent strategy
     /// instance:
@@ -171,21 +174,34 @@ impl Tickers {
     {
         use crate::backtesting::portfolio::{PortfolioEngine, SymbolData};
 
-        let config = match config {
-            Some(config) => config,
-            None => backtesting::portfolio::PortfolioConfig::new(
-                backtesting::BacktestConfig::builder()
-                    .bars_per_year(interval.bars_per_year())
-                    .build()?,
-            ),
-        };
-        config.validate(self.symbols.len())?;
+        if let Some(config) = &config {
+            config.validate(self.symbols.len())?;
+        }
 
         // Charts and dividends hit disjoint caches and disjoint capabilities
         // (CHART vs CORPORATE), so neither warms the other.
         let (charts, dividends_map) =
             tokio::join!(self.charts(interval, range), self.dividends(range));
         let charts = charts.map_err(backtesting::BacktestError::chart)?;
+        let config = match config {
+            Some(config) => config,
+            None => backtesting::portfolio::PortfolioConfig::new(
+                backtesting::BacktestConfig::builder()
+                    .bars_per_year(
+                        charts
+                            .charts
+                            .values()
+                            .map(|chart| {
+                                finance_query_base::support::annualisation::bars_per_year(
+                                    interval,
+                                    chart.meta.instrument_type,
+                                )
+                            })
+                            .fold(interval.bars_per_year(), f64::max),
+                    )
+                    .build()?,
+            ),
+        };
         let (dividends_map, dividend_error) = match dividends_map {
             Ok(batch) => (batch.dividends, None),
             Err(error) => (Default::default(), Some(error)),

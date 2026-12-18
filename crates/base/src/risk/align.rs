@@ -4,20 +4,19 @@ use std::collections::BTreeMap;
 
 use chrono::{DateTime, Datelike};
 
-use super::{
-    RiskSummary, TradingCalendar, close_returns, compute_risk_summary_with_periods, is_valid_close,
-    periods_per_year,
-};
+use super::{RiskSummary, close_returns, compute_risk_summary_with_periods, is_valid_close};
 use crate::Interval;
 use crate::models::chart::Candle;
 
 /// [`RiskSummary::from_candles`] with the UTC offset in seconds of each
-/// series' exchange, so daily and coarser bars match on the exchange-local date.
+/// series' exchange, so daily and coarser bars match on the exchange-local date,
+/// annualised by `periods_per_year`.
 pub fn from_candles_with_offsets(
     candles: &[Candle],
     utc_offset: i64,
     benchmark: Option<(&[Candle], i64)>,
     interval: Interval,
+    periods_per_year: f64,
 ) -> RiskSummary {
     let aligned = benchmark.map(|(bench, bench_offset)| {
         aligned_returns((candles, utc_offset), (bench, bench_offset), interval)
@@ -25,7 +24,7 @@ pub fn from_candles_with_offsets(
     compute_risk_summary_with_periods(
         candles,
         aligned.as_ref().map(|(a, b)| (a.as_slice(), b.as_slice())),
-        periods_per_year(interval, TradingCalendar::Exchange),
+        periods_per_year,
     )
 }
 

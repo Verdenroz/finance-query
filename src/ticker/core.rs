@@ -268,6 +268,25 @@ fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<Fin
     }
 }
 
+/// `config`, validated, or the default config annualised on the calendar the
+/// charted instrument trades on.
+#[cfg(feature = "backtesting")]
+fn config_for(
+    config: Option<backtesting::BacktestConfig>,
+    interval: Interval,
+    meta: &crate::models::chart::ChartMeta,
+) -> backtesting::Result<backtesting::BacktestConfig> {
+    match config {
+        Some(config) => Ok(config),
+        None => backtesting::BacktestConfig::builder()
+            .bars_per_year(finance_query_base::support::annualisation::bars_per_year(
+                interval,
+                meta.instrument_type,
+            ))
+            .build(),
+    }
+}
+
 #[cfg(feature = "backtesting")]
 fn note_dividend_failure(result: &mut backtesting::BacktestResult, error: Option<FinanceError>) {
     if let Some(error) = error {
@@ -1068,7 +1087,9 @@ impl Ticker {
     /// Run a backtest with the given strategy and configuration.
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
-    /// `interval`. An explicit config's `bars_per_year` is used as given.
+    /// `interval` on the calendar the symbol trades: 365 days for crypto, 260
+    /// for currency pairs, else 252 days of 6.5 hours. An explicit config's
+    /// `bars_per_year` is used as given.
     pub async fn backtest<S: backtesting::Strategy>(
         &self,
         strategy: S,
@@ -1076,17 +1097,14 @@ impl Ticker {
         range: TimeRange,
         config: Option<backtesting::BacktestConfig>,
     ) -> backtesting::Result<backtesting::BacktestResult> {
-        let config = match config {
-            Some(config) => config,
-            None => backtesting::BacktestConfig::builder()
-                .bars_per_year(interval.bars_per_year())
-                .build()?,
-        };
-        config.validate()?;
+        if let Some(config) = &config {
+            config.validate()?;
+        }
         // Chart and dividends hit disjoint caches and disjoint capabilities
         // (CHART vs CORPORATE), so neither warms the other.
         let (chart, dividends) = tokio::join!(self.chart(interval, range), self.dividends(range));
         let chart = chart.map_err(backtesting::BacktestError::chart)?;
+        let config = config_for(config, interval, &chart.meta)?;
         let (dividends, dividend_error) = split_dividends(dividends);
         let mut result = backtesting::BacktestEngine::new(config).run_with_dividends(
             &self.symbol,
@@ -1108,7 +1126,8 @@ impl Ticker {
     /// `diagnostics` says so.
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
-    /// `interval`. An explicit config's `bars_per_year` is used as given.
+    /// `interval` on the symbol's calendar, as in [`backtest`](Self::backtest).
+    /// An explicit config's `bars_per_year` is used as given.
     pub async fn backtest_with_benchmark<S: backtesting::Strategy>(
         &self,
         strategy: S,
@@ -1117,13 +1136,9 @@ impl Ticker {
         config: Option<backtesting::BacktestConfig>,
         benchmark: &str,
     ) -> backtesting::Result<backtesting::BacktestResult> {
-        let config = match config {
-            Some(config) => config,
-            None => backtesting::BacktestConfig::builder()
-                .bars_per_year(interval.bars_per_year())
-                .build()?,
-        };
-        config.validate()?;
+        if let Some(config) = &config {
+            config.validate()?;
+        }
         let bench_fut = async {
             let bench_ticker = Ticker::new(benchmark).await?;
             let (chart, dividends) = tokio::join!(
@@ -1142,6 +1157,7 @@ impl Ticker {
         );
         let chart = chart.map_err(backtesting::BacktestError::chart)?;
         let (bench_chart, bench_dividends) = bench.map_err(backtesting::BacktestError::chart)?;
+        let config = config_for(config, interval, &chart.meta)?;
         let (dividends, dividend_error) = split_dividends(dividends);
         let (bench_dividends, bench_dividend_error) = split_dividends(bench_dividends);
         let mut result = backtesting::BacktestEngine::new(config).run_with_benchmark(
@@ -1163,7 +1179,9 @@ impl Ticker {
     }
 
     #[cfg(feature = "risk")]
-    /// Compute a risk summary for this symbol.
+    /// Compute a risk summary for this symbol, annualised on the calendar it
+    /// trades: 365 days for crypto, 260 for currency pairs, else 252 days of
+    /// 6.5 hours.
     pub async fn risk(
         &self,
         interval: Interval,
@@ -1196,6 +1214,10 @@ impl Ticker {
                     .as_ref()
                     .map(|c| (c.candles.as_slice(), c.meta.gmt_offset.unwrap_or(0))),
                 interval,
+                finance_query_base::support::annualisation::bars_per_year(
+                    interval,
+                    chart.meta.instrument_type,
+                ),
             ),
         )
     }

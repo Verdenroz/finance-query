@@ -43,6 +43,8 @@ pub use self::ratios::{
 };
 pub use self::var::{historical_var, parametric_var};
 
+pub(crate) use crate::trading_calendar::{TradingCalendar, periods_per_year};
+
 use crate::models::chart::Candle;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -143,51 +145,6 @@ pub(crate) fn close_returns(closes: &[f64]) -> Vec<f64> {
     closes.windows(2).map(|w| (w[1] - w[0]) / w[0]).collect()
 }
 
-/// Trading calendar used to annualise risk ratios: different asset classes
-/// have different period counts per year.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum TradingCalendar {
-    /// Exchange-traded (equities, indices, futures, commodities): 252 trading
-    /// days, ~6.5h sessions.
-    Exchange,
-    /// Foreign exchange: 24h trading, 5 days/week (~260 days/year).
-    Forex,
-    /// Crypto: continuous 24/7 trading (365 days/year).
-    Crypto,
-}
-
-impl TradingCalendar {
-    fn trading_days(self) -> f64 {
-        match self {
-            TradingCalendar::Exchange => 252.0,
-            TradingCalendar::Forex => 260.0,
-            TradingCalendar::Crypto => 365.0,
-        }
-    }
-
-    fn session_hours(self) -> f64 {
-        match self {
-            TradingCalendar::Exchange => 6.5,
-            TradingCalendar::Forex | TradingCalendar::Crypto => 24.0,
-        }
-    }
-}
-
-/// Number of `interval` periods in a trading year for the given calendar, the
-/// annualisation factor for Sharpe/Sortino/Calmar. Day/week/month/quarter are
-/// exact; intraday scales the daily count by the session length.
-pub(crate) fn periods_per_year(interval: crate::Interval, cal: TradingCalendar) -> f64 {
-    use crate::Interval;
-    let days = cal.trading_days();
-    match interval {
-        Interval::OneDay => days,
-        Interval::FiveDays | Interval::OneWeek => 52.0,
-        Interval::OneMonth => 12.0,
-        Interval::ThreeMonths => 4.0,
-        intraday => days * cal.session_hours() * 3600.0 / intraday.duration_secs() as f64,
-    }
-}
-
 impl RiskSummary {
     /// Build a summary from candles of the given `interval`, annualised with the
     /// exchange-traded calendar (252 trading days, 6.5h sessions).
@@ -203,7 +160,13 @@ impl RiskSummary {
         benchmark: Option<&[Candle]>,
         interval: crate::Interval,
     ) -> Self {
-        align::from_candles_with_offsets(candles, 0, benchmark.map(|b| (b, 0)), interval)
+        align::from_candles_with_offsets(
+            candles,
+            0,
+            benchmark.map(|b| (b, 0)),
+            interval,
+            periods_per_year(interval, TradingCalendar::Exchange),
+        )
     }
 }
 

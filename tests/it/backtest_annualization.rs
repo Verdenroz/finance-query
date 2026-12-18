@@ -5,7 +5,7 @@ use std::sync::Arc;
 use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 use finance_query::{
     Candle, Capability, Chart, Interval, Provider, ProviderAdapter, ProviderCore, Providers,
-    TimeRange,
+    QuoteType, TimeRange,
 };
 
 struct Bars;
@@ -39,6 +39,11 @@ impl finance_query::ChartProvider for Bars {
             })
             .collect();
         let mut chart = Chart::default();
+        chart.meta.instrument_type = match symbol {
+            "BTC-USD" => Some(QuoteType::Cryptocurrency),
+            "EURUSD=X" => Some(QuoteType::Currency),
+            _ => Some(QuoteType::Equity),
+        };
         chart.symbol = symbol.to_string();
         chart.candles = candles;
         chart.interval = Some(interval);
@@ -137,4 +142,64 @@ async fn an_hourly_portfolio_backtest_without_config_annualizes_on_hourly_bars()
             Interval::OneHour.bars_per_year()
         );
     }
+}
+
+#[tokio::test]
+async fn crypto_and_currency_backtests_annualize_on_their_own_calendars() {
+    let providers = providers().await;
+    for (symbol, bars_per_year) in [("BTC-USD", 8_760.0), ("EURUSD=X", 6_240.0)] {
+        let ticker = providers.ticker(symbol).build().await.expect("builds");
+        let result = ticker
+            .backtest(
+                SmaCrossover::new(3, 8),
+                Interval::OneHour,
+                TimeRange::OneMonth,
+                None,
+            )
+            .await
+            .expect("runs");
+
+        assert_eq!(result.config.bars_per_year, bars_per_year, "{symbol}");
+    }
+}
+
+#[tokio::test]
+async fn a_portfolio_holding_crypto_annualizes_on_the_crypto_calendar() {
+    let tickers = providers()
+        .await
+        .tickers(["ACME", "BTC-USD"])
+        .build()
+        .await
+        .expect("builds");
+
+    let result = tickers
+        .backtest(Interval::OneHour, TimeRange::OneMonth, None, |_| {
+            SmaCrossover::new(3, 8)
+        })
+        .await
+        .expect("runs");
+
+    for symbol in result.symbols.values() {
+        assert_eq!(symbol.config.bars_per_year, 8_760.0);
+    }
+}
+
+#[cfg(feature = "risk")]
+#[tokio::test]
+async fn crypto_risk_annualizes_on_the_crypto_calendar() {
+    let providers = providers().await;
+    let sharpe = |symbol: &'static str| {
+        let providers = &providers;
+        async move {
+            let ticker = providers.ticker(symbol).build().await.expect("builds");
+            let summary = ticker
+                .risk(Interval::OneHour, TimeRange::OneMonth, None)
+                .await
+                .expect("computes");
+            summary.sharpe_ratio.expect("defined")
+        }
+    };
+
+    let ratio = sharpe("BTC-USD").await / sharpe("ACME").await;
+    assert!((ratio - (8_760.0_f64 / 1_638.0).sqrt()).abs() < 1e-9);
 }
