@@ -25,8 +25,22 @@ impl BacktestEngine {
         &self,
         symbol: &str,
         candles: &[Candle],
+        strategy: S,
+        dividends: &[Dividend],
+    ) -> Result<BacktestResult> {
+        self.simulate_from(symbol, candles, strategy, dividends, 0)
+    }
+
+    /// [`simulate`](Self::simulate) with `candles[..start]` as lookback only:
+    /// indicators and the strategy context see those bars, while trading, the
+    /// equity curve and every metric begin at `candles[start]`.
+    pub(crate) fn simulate_from<S: Strategy>(
+        &self,
+        symbol: &str,
+        candles: &[Candle],
         mut strategy: S,
         dividends: &[Dividend],
+        start: usize,
     ) -> Result<BacktestResult> {
         let warmup = strategy.warmup_period().max(self.config.sizing_warmup());
         if candles.len() < warmup {
@@ -76,7 +90,7 @@ impl BacktestEngine {
         let mut pending_orders: Vec<PendingOrder> = Vec::new();
 
         // Main simulation loop
-        for i in 0..candles.len() {
+        for i in start..candles.len() {
             let candle = &candles[i];
 
             if financing_enabled {
@@ -531,7 +545,7 @@ impl BacktestEngine {
             metrics.total_financing_cost += pos.financing_cost_accrued;
             metrics.total_dividend_income += pos.dividend_income;
             metrics.total_commission += pos.entry_commission;
-            if let (Some(first), Some(last)) = (candles.first(), candles.last())
+            if let (Some(first), Some(last)) = (candles.get(start), candles.last())
                 && last.timestamp > first.timestamp
             {
                 let counted_to = trades
@@ -546,7 +560,7 @@ impl BacktestEngine {
             }
         }
 
-        let start_timestamp = candles.first().map(|c| c.timestamp).unwrap_or(0);
+        let start_timestamp = candles.get(start).map(|c| c.timestamp).unwrap_or(0);
         let end_timestamp = candles.last().map(|c| c.timestamp).unwrap_or(0);
 
         // Build diagnostics for likely misconfigurations

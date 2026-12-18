@@ -79,7 +79,7 @@ Those values win over the ambient environment; anything left out falls back to w
 - `get_company_profile` — `GET /v2/company-profile/{symbol}`: Get company profile
 - `get_congressional_trades` — `GET /v2/filings/{symbol}/congressional-trades`: Congressional trading disclosures for a symbol
 - `get_crypto_coin` — `GET /v2/crypto/coins/{id}`: Single coin by CoinGecko ID
-- `get_crypto_coins` — `GET /v2/crypto/coins`: Top coins by market cap
+- `get_crypto_coins` — `GET /v2/crypto/coins`: Top coins by market cap; `count` takes 1 to 250
 - `get_crypto_global` — `GET /v2/crypto/global`: Aggregate global cryptocurrency market statistics
 - `get_crypto_news` — `GET /v2/crypto/news`: Market-wide crypto news
 - `get_crypto_search` — `GET /v2/crypto/search`: Search CoinGecko's coin universe by free-text query

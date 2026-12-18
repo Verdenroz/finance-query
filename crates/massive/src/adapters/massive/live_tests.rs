@@ -693,11 +693,7 @@ async fn all_routed_massive_endpoints_return_populated_data() {
         |f| {
             non_empty(&f.filings, "filings")?;
             // The retired index ignored `ticker` and returned other issuers.
-            match f
-                .filings
-                .iter()
-                .find(|x| x.cik.as_deref() != Some("0000320193"))
-            {
+            match f.filings.iter().find(|x| x.cik != Some(320193)) {
                 Some(other) => Err(format!("filing from another issuer: {:?}", other.cik)),
                 None => text(f.filings[0].filing_type.as_deref(), "filing_type"),
             }

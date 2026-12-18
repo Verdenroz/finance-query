@@ -1,12 +1,14 @@
 //! Parameter optimisation for backtesting strategies.
 //!
 //! Two optimisers are available, both returning the same [`OptimizationReport`]
-//! so they are drop-in interchangeable and both work with [`WalkForwardConfig`]:
+//! so they are drop-in interchangeable:
 //!
 //! | Optimiser | Evaluations | When to use |
 //! |-----------|-------------|-------------|
 //! | [`GridSearch`] | O(nᵏ), all combinations | ≤ 3 parameters, small step counts |
 //! | [`BayesianSearch`] | configurable (default 100) | 4+ parameters or continuous float ranges |
+//!
+//! [`WalkForwardConfig`] optimises each in-sample window with a [`GridSearch`].
 //!
 //! [`WalkForwardConfig`]: super::walk_forward::WalkForwardConfig
 
@@ -221,8 +223,14 @@ impl ParamRange {
 /// Which performance metric to optimise for.
 ///
 /// All metrics are maximised internally; [`MinDrawdown`] is negated so that
-/// a smaller drawdown produces a higher score. An unbounded ratio (a `None`
-/// Calmar, profit factor or Omega) ranks above every finite score.
+/// a smaller drawdown produces a higher score. A ratio with no finite value
+/// ranks above every finite score when it is unbounded in its favour (a
+/// profit factor with wins and no losses, a Sharpe or Sortino with a positive
+/// mean excess return and no deviation, a Calmar with a positive return and no
+/// drawdown, or with a positive return whose annualised rate overflows `f64`
+/// over a very short span, an Omega with gains and no losing bar) and below
+/// every finite
+/// score otherwise (no trades, a flat equity curve).
 ///
 /// [`MinDrawdown`]: OptimizeMetric::MinDrawdown
 #[non_exhaustive]
@@ -262,8 +270,8 @@ finance_query_types::impl_frame_enum!(OptimizeMetric {
 });
 
 impl OptimizeMetric {
-    /// The metric's value on a [`BacktestResult`], `None` when it is an
-    /// unbounded ratio. Higher is always better.
+    /// The metric's value on a [`BacktestResult`], `None` when it has no
+    /// finite value. Higher is always better.
     pub(crate) fn value(&self, result: &BacktestResult) -> Option<f64> {
         let m = &result.metrics;
         match self {
@@ -272,17 +280,38 @@ impl OptimizeMetric {
             OptimizeMetric::SortinoRatio => m.sortino_ratio,
             OptimizeMetric::CalmarRatio => m.calmar_ratio,
             OptimizeMetric::ProfitFactor => m.profit_factor,
-            OptimizeMetric::WinRate => Some(m.win_rate),
+            OptimizeMetric::WinRate => m.win_rate,
             OptimizeMetric::MinDrawdown => Some(-m.max_drawdown),
             OptimizeMetric::OmegaRatio => m.omega_ratio,
-            OptimizeMetric::Expectancy => Some(m.expectancy),
+            OptimizeMetric::Expectancy => m.expectancy,
         }
     }
 
-    /// Ranking score: [`value`](Self::value), with an unbounded ratio as
-    /// `f64::INFINITY`.
+    /// Ranking score: [`value`](Self::value), with a missing value as
+    /// `f64::INFINITY` when it is unbounded in its favour and
+    /// `f64::NEG_INFINITY` otherwise.
     pub(crate) fn score(&self, result: &BacktestResult) -> f64 {
-        self.value(result).unwrap_or(f64::INFINITY)
+        match self.value(result) {
+            Some(value) => value,
+            None if self.is_unbounded_favourably(result) => f64::INFINITY,
+            None => f64::NEG_INFINITY,
+        }
+    }
+
+    fn is_unbounded_favourably(&self, result: &BacktestResult) -> bool {
+        let m = &result.metrics;
+        match self {
+            OptimizeMetric::SharpeRatio | OptimizeMetric::SortinoRatio => {
+                result.mean_excess_return().is_some_and(|r| r > 0.0)
+            }
+            OptimizeMetric::CalmarRatio => match m.annualized_return {
+                Some(r) => m.max_drawdown == 0.0 && r > 0.0,
+                None => m.total_return > 0.0 && result.years_spanned() > 0.0,
+            },
+            OptimizeMetric::ProfitFactor => m.winning_trades > 0,
+            OptimizeMetric::OmegaRatio => m.total_return > 0.0,
+            _ => false,
+        }
     }
 }
 

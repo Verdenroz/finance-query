@@ -48,8 +48,8 @@ impl BacktestResult {
     /// so that a sparsely-firing tag is not penalised by an inflated
     /// annualisation factor.
     ///
-    /// Returns a zero-valued `PerformanceMetrics` (all fields zero except
-    /// `total_return`) when no tagged trades exist.
+    /// Returns empty metrics (counts and sums zero, every ratio `None`) when
+    /// no tagged trades exist.
     pub fn metrics_by_tag(&self, tag: &str) -> PerformanceMetrics {
         // Single pass: collect tagged trades and build synthetic equity curve.
         let mut equity = self.initial_capital;
@@ -101,7 +101,7 @@ impl BacktestResult {
             self.config.risk_free_rate,
             bpy,
         );
-        partial_period_adjust(metrics, equity_curve.len(), bpy)
+        partial_period_adjust(metrics, &equity_curve)
     }
 
     /// Return a sorted, deduplicated list of all tags used across all trades.
@@ -303,7 +303,7 @@ mod tests {
         );
         let metrics = result.metrics_by_tag("nonexistent");
         assert_eq!(metrics.total_trades, 0);
-        assert_eq!(metrics.win_rate, 0.0);
+        assert_eq!(metrics.win_rate, None);
     }
 
     #[test]
@@ -332,7 +332,7 @@ mod tests {
         );
         let metrics = result.metrics_by_tag("win");
         assert!(
-            (metrics.win_rate - 1.0).abs() < 1e-9,
+            (metrics.win_rate.unwrap() - 1.0).abs() < 1e-9,
             "expected 100% win rate"
         );
     }
@@ -348,9 +348,9 @@ mod tests {
         );
         let metrics = result.metrics_by_tag("mixed");
         assert!(
-            (metrics.win_rate - 0.5).abs() < 1e-9,
+            (metrics.win_rate.unwrap() - 0.5).abs() < 1e-9,
             "expected 50% win rate, got {}",
-            metrics.win_rate
+            metrics.win_rate.unwrap()
         );
     }
 
@@ -391,7 +391,7 @@ mod tests {
         assert_eq!(metrics.long_trades, 1);
         assert_eq!(metrics.short_trades, 1);
         assert!(
-            (metrics.win_rate - 1.0).abs() < 1e-9,
+            (metrics.win_rate.unwrap() - 1.0).abs() < 1e-9,
             "both trades are profitable"
         );
     }

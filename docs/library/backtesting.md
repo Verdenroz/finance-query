@@ -250,7 +250,7 @@ let strategy = StrategyBuilder::new("SMA with Warmup")
 
 ## Configuration
 
-Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`). A config you pass keeps its `bars_per_year` as given, so set it to match the interval when you build one.
+Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`). A config you pass keeps its `bars_per_year` as given, so set it to match the interval when you build one. `bars_per_year` annualises Sharpe, Sortino and the benchmark metrics and turns the annual risk-free, borrow and margin rates into per-bar rates; the interval default assumes a US equity session, so for an asset that trades around the clock, such as crypto, pass `365.0` for daily bars or `8760.0` for hourly. `annualized_return` does not use it: it compounds the total return over the calendar time between the first and last bars.
 
 <!-- soothfast:bind finance_query::backtesting::BacktestConfig -->
 
@@ -272,7 +272,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .trailing_stop_rate(0.03)        // 3% trailing stop
         .allow_short(true)
         .position_size_fraction(0.5)         // use 50% of capital per trade
-        .bars_per_year(252.0)           // for annualized metric calculations
+        .bars_per_year(252.0)           // Sharpe/Sortino annualisation; 365.0 for 24/7 daily bars
         .risk_free_rate(0.04)           // 4% annual risk-free rate
         .reinvest_dividends(true)
         .close_at_end(true)             // close open positions at final bar
@@ -484,7 +484,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Returns
     println!("Total Return:      {:.2}%", result.metrics.total_return * 100.0);
-    println!("Annualized Return: {:.2}%", result.metrics.annualized_return * 100.0);
+    println!("Annualized Return: {:.2?}", result.metrics.annualized_return);
     println!("Final Equity:      ${:.2}", result.final_equity);
 
     // Risk-adjusted
@@ -497,13 +497,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Total Trades:    {}", result.metrics.total_trades);
     println!("Winning Trades:  {}", result.metrics.winning_trades);
     println!("Losing Trades:   {}", result.metrics.losing_trades);
-    println!("Win Rate:        {:.2}%", result.metrics.win_rate * 100.0);
+    println!("Win Rate:        {:.4?}", result.metrics.win_rate);
     println!("Profit Factor:   {:.2?}", result.metrics.profit_factor);
-    println!("Avg Trade:       {:.2}%", result.metrics.avg_trade_return * 100.0);
-    println!("Avg Win:         {:.2}%", result.metrics.avg_win_return * 100.0);
-    println!("Avg Loss:        {:.2}%", result.metrics.avg_loss_return * 100.0);
-    println!("Largest Win:     ${:.2}", result.metrics.largest_win);
-    println!("Largest Loss:    ${:.2}", result.metrics.largest_loss);
+    println!("Avg Trade:       {:.4?}", result.metrics.avg_trade_return);
+    println!("Avg Win:         {:.4?}", result.metrics.avg_win_return);
+    println!("Avg Loss:        {:.4?}", result.metrics.avg_loss_return);
+    println!("Largest Win:     {:.2?}", result.metrics.largest_win);
+    println!("Largest Loss:    {:.2?}", result.metrics.largest_loss);
     println!("Max Consec. Wins:   {}", result.metrics.max_consecutive_wins);
     println!("Max Consec. Losses: {}", result.metrics.max_consecutive_losses);
 
@@ -522,7 +522,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Advanced statistics
     println!("Kelly Criterion: {:.2?}", result.metrics.kelly_criterion);
     println!("SQN:             {:.2?}", result.metrics.sqn);
-    println!("Expectancy:      {:.2}", result.metrics.expectancy);
+    println!("Expectancy:      {:.2?}", result.metrics.expectancy);
     println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
     println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
     println!("Recovery Factor: {:.2?}", result.metrics.recovery_factor);
@@ -532,7 +532,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when the ratio is unbounded: a positive excess return with no volatility, no downside, no drawdown or a zero Ulcer Index, no losing trade, no losing bar, or a zero 5th-percentile trade return. When ranking by one of them, an unbounded value ranks above every finite one, and in `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. `tail_ratio` and `sqn` use `None` for two cases: unbounded upward (a zero 5th-percentile return with a positive 95th, or zero deviation) and undefined (fewer than 2 trades), while `sharpe_ratio`, `sortino_ratio`, `profit_factor` and the other ratio fields use `None` only for unbounded. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
+`annualized_return`, `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `sqn`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when they have no finite value. That happens when a ratio's denominator is zero (no volatility, no downside, no drawdown, a zero Ulcer Index, no losing trade, no losing bar, a zero 5th-percentile trade return, identical trade returns), when there are too few points (fewer than 2 returns for Sharpe and Sortino, fewer than 2 trades for `sqn` and `tail_ratio`, fewer than 2 equity points for `annualized_return`), when `annualized_return` overflows `f64` (a large gain over a very short span, such as 20% in two hours), and when `kelly_criterion` has no winning or no losing trade. A run with no trades and a flat equity curve has every ratio `None`. `win_rate`, `avg_trade_return`, `avg_trade_duration_secs` and `expectancy` are `None` without trades; `avg_win_return`, `avg_win_duration_secs` and `largest_win` without a winning trade; `avg_loss_return`, `avg_loss_duration_secs` and `largest_loss` without a losing trade. When ranking by one of them, a `None` ranks above every finite value when the ratio is unbounded in its favour (a positive excess return with no deviation, a positive return with no drawdown or one whose annualised rate overflows, wins with no loss, gains with no losing bar) and below every finite value otherwise. In `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. A simulation whose Sharpe or profit factor is undefined (zero mean with no deviation, or no gain and no loss) is left out of that distribution and counted in `undefined_sharpe_paths` or `undefined_profit_factor_paths`; when every simulation is left out, every value is `None`. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
 
 ## Advanced result analysis
 
@@ -576,6 +576,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+`by_year` and `by_month` attribute each trade to the period it closed in, in UTC. A period's equity slice opens at the previous period's last bar, so the return into its first bar counts toward it, and its drawdown is measured from its own running peak. `by_day_of_week` attributes each trade to the UTC weekday it closed on, and its equity side compounds only the returns of bars falling on that weekday.
 
 ### Tag-based filtering
 
@@ -687,6 +689,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+Each scale-out records its own `Trade` with `is_partial` set, so one position can add several trades to `total_trades`, `win_rate`, `profit_factor` and the other per-trade statistics.
 
 ### Signal tags
 
@@ -969,7 +973,7 @@ query($spec: JSON) {
 
 ## Benchmark comparison
 
-Compare your strategy against a benchmark symbol. The benchmark chart comes from the same providers as the ticker, so pick a symbol the routed `CHART` provider serves; a failed benchmark fetch returns `BacktestError::Chart` with the benchmark symbol in its message.
+Compare your strategy against a benchmark symbol. The benchmark chart comes from the same providers as the ticker, so pick a symbol the routed `CHART` provider serves; a failed benchmark fetch returns `BacktestError::Chart` with the benchmark symbol in its message. Only the time span both series cover is compared, matched by bar period rather than exact timestamp. The period is the coarser of the two series', classified from each one's median bar spacing: daily, weekly, monthly and yearly bars are UTC calendar dates, ISO weeks, months and years, and intraday bars are fixed-width buckets from the Unix epoch. Daily bars stamped at different times of the same UTC day are the same bar, and a finer series compounds into the coarser one's bars. Daily bars stamped either side of 00:00 UTC fall on different dates and do not match. Buy-and-hold returns run from the first to the last shared bar, and beta, alpha, tracking error and information ratio pair returns over the same two bars. A benchmark that shares no span with the symbol is an `InvalidParameter` error:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;
@@ -1060,7 +1064,7 @@ for row in report.table() {
 
 ### Grid search
 
-Exhaustive parallel search over all parameter combinations. Optimization works on any candle slice, so this example runs as a real test on synthetic data:
+Exhaustive parallel search over all parameter combinations. The grid has no size cap: it runs one backtest per combination, the product of every range's length, so count it before a run. Every optimizer and walk-forward run simulates without dividends, so candidates are scored on price alone. Optimization works on any candle slice, so this example runs as a real test on synthetic data:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1202,7 +1206,7 @@ counts that partition every evaluation: `front.len()`, `dominated_count`, and
 
 ## Walk-forward validation
 
-Validate out-of-sample performance by rolling an in-sample optimization window across the data (runs as a real test, with synthetic candles standing in for a fetched chart):
+Validate out-of-sample performance by rolling an in-sample optimization window across the data. Each out-of-sample run gets the `warmup - 1` bars before its window as indicator lookback and trades from the window's first bar, which has the same `StrategyContext::index` an in-sample run gives its first tradable bar. This example runs as a real test, with synthetic candles standing in for a fetched chart:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1264,7 +1268,7 @@ for w in &report.windows {
 
 ## Monte Carlo simulation
 
-Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine):
+Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine). `IidShuffle` reorders the same trades, so every simulation has the observed total return, Sharpe and profit factor and only max drawdown varies; use `Bootstrap` or a block bootstrap for a distribution of returns:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1293,7 +1297,7 @@ let result = BacktestEngine::new(BacktestConfig::zero_cost())
 let mc = MonteCarloConfig::new()
     .seed(42)
     .num_simulations(1_000)
-    .method(MonteCarloMethod::IidShuffle)
+    .method(MonteCarloMethod::Bootstrap)
     .run(&result);
 
 assert!(mc.total_return_dist.p5 <= mc.total_return_dist.p95);
@@ -1308,7 +1312,8 @@ println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 
 | Method | Description |
 |--------|-------------|
-| `IidShuffle` (default) | Randomly shuffle trade returns (i.i.d. assumption) |
+| `IidShuffle` (default) | Reorder the observed trade returns: only drawdown varies |
+| `Bootstrap` | Draw trade returns with replacement (i.i.d. assumption) |
 | `block_bootstrap(block_size)` | Resample contiguous blocks to preserve autocorrelation |
 | `stationary_bootstrap(mean_block_size)` | Random-length blocks (geometric distribution) |
 | `Parametric` | Fit normal distribution to trade returns and sample |
@@ -1317,11 +1322,11 @@ println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 
 Run the same strategy across multiple symbols with a shared capital pool. `PortfolioEngine` works on plain candle data, so this example runs as a real test.
 
-Margin, financing, and the `position_sizing` schemes all carry over from the single-symbol engine, applied at the account level. Buying power is portfolio equity times `max_leverage` minus the gross exposure of every open position, so a short's sale proceeds never fund another symbol's entry. Short borrow accrues per short position on its own bars; margin interest on a debit cash balance accrues once per portfolio bar, split across open positions by gross exposure so it exits through their trades. The maintenance check compares portfolio equity against `maintenance_margin_rate` of total gross exposure (after the bar's stops, at the close) and liquidates positions largest exposure first, ties alphabetical, until the requirement holds; an unlevered long-only book is never checked. Sizing schemes read each symbol's own ATR/volatility series and closed-trade history, and scale the rebalance mode's allocation by the fraction of the risk budget they ask for.
+Margin, financing, and the `position_sizing` schemes all carry over from the single-symbol engine, applied at the account level. Buying power is portfolio equity times `max_leverage` minus the gross exposure of every open position, so a short's sale proceeds never fund another symbol's entry. Short borrow accrues per short position on its own bars; margin interest on a debit cash balance accrues once per portfolio bar, split across open positions by gross exposure so it exits through their trades. The maintenance check compares portfolio equity against `maintenance_margin_rate` of total gross exposure (after the bar's stops, at the close) and liquidates positions largest exposure first, ties alphabetical, until the requirement holds; an unlevered long-only book is never checked. Sizing schemes read each symbol's own ATR/volatility series and closed-trade history, and scale the allocation mode's share by the fraction of the risk budget they ask for.
 
 ```rust feature=backtesting
 use finance_query::backtesting::portfolio::{
-    PortfolioConfig, PortfolioEngine, RebalanceMode, SymbolData,
+    PortfolioConfig, PortfolioEngine, AllocationMode, SymbolData,
 };
 use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 
@@ -1347,7 +1352,7 @@ let config = PortfolioConfig::new(BacktestConfig::builder()
     .unwrap()
 )
 .max_total_positions(3)
-.rebalance(RebalanceMode::EqualWeight);
+.allocation(AllocationMode::EqualWeight);
 
 let symbol_data = vec![
     SymbolData::new("AAPL", synthetic_candles(500, 100.0)),
@@ -1368,7 +1373,7 @@ for (sym, sym_result) in &result.symbols {
 }
 ```
 
-`RebalanceMode` variants:
+`AllocationMode` variants:
 
 | Mode | Description |
 |------|-------------|
@@ -1376,10 +1381,12 @@ for (sym, sym_result) in &result.symbols {
 | `EqualWeight` | Split initial capital equally among position slots (`max_total_positions` if set, otherwise the number of symbols) |
 | `CustomWeights(HashMap<String, f64>)` | Specify weight per symbol (fractions of initial capital) |
 
+Every mode sizes a position once, at entry. An open position is never traded back toward its target weight as prices move or other positions close.
+
 `Tickers::backtest()` fetches charts and dividends automatically, then runs `PortfolioEngine`:
 
 ```rust no_run feature=backtesting
-use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
+use finance_query::backtesting::portfolio::{PortfolioConfig, AllocationMode};
 use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 use finance_query::{Interval, Tickers, TimeRange};
 
@@ -1388,7 +1395,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT", "GOOGL"]).await?;
     let config = PortfolioConfig::new(BacktestConfig::default())
         .max_total_positions(3)
-        .rebalance(RebalanceMode::EqualWeight);
+        .allocation(AllocationMode::EqualWeight);
 
     let result = tickers.backtest(
         Interval::OneDay,
@@ -1520,7 +1527,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=========================");
     println!("Total Return: {:.2}%",  result.metrics.total_return * 100.0);
     println!("Sharpe Ratio: {:.2?}",   result.metrics.sharpe_ratio);
-    println!("Win Rate:     {:.2}%",  result.metrics.win_rate * 100.0);
+    println!("Win Rate:     {:.4?}",   result.metrics.win_rate);
     println!("Total Trades: {}",      result.metrics.total_trades);
     println!("Max Drawdown: {:.2}%",  result.metrics.max_drawdown * 100.0);
 

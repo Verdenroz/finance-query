@@ -1,6 +1,9 @@
 //! Monte Carlo simulation for backtesting results.
 //!
 //! Re-samples trade return sequences to estimate the distribution of outcomes.
+//! [`MonteCarloMethod::IidShuffle`] only reorders the observed trades, so it
+//! varies drawdown alone; the bootstrap and parametric methods also vary the
+//! return, Sharpe and profit factor.
 //! Uses an embedded xorshift64 PRNG to avoid adding an external dependency.
 //!
 //! # Example
@@ -34,15 +37,25 @@ use super::result::BacktestResult;
     rename_all_fields = "camelCase"
 )]
 pub enum MonteCarloMethod {
-    /// Random IID shuffle (Fisher-Yates). Default.
+    /// Random reordering of the observed trade returns (Fisher-Yates). Default.
     ///
-    /// Treats every trade return as an independent, identically distributed draw
-    /// and randomises the sequence. Fast and appropriate for mean-reversion
-    /// strategies whose trades are mostly independent. Destroys autocorrelation,
-    /// which may underestimate the probability of sustained drawdowns for
+    /// Every simulation holds the same trades in a different order, so total
+    /// return, Sharpe and profit factor are identical in each one and only the
+    /// path-dependent max drawdown varies. Use it to ask how deep the drawdown
+    /// could have been with the same trades; use [`Bootstrap`](Self::Bootstrap)
+    /// or a block bootstrap for a distribution of returns. Destroys
+    /// autocorrelation, which may underestimate sustained drawdowns for
     /// trend-following strategies.
     #[default]
     IidShuffle,
+
+    /// IID bootstrap: draws each trade return with replacement.
+    ///
+    /// Each simulation holds a different sample of the observed trades, so
+    /// total return, Sharpe, profit factor and drawdown all vary. Treats trades
+    /// as independent and identically distributed, which suits strategies
+    /// whose trades are mostly independent.
+    Bootstrap,
 
     /// Fixed-size block bootstrap.
     ///
@@ -176,6 +189,8 @@ impl MonteCarloConfig {
                 max_drawdown: PercentileStats::constant(obs_dd),
                 sharpe_ratio: PercentileStats::constant(obs_sharpe),
                 profit_factor: PercentileStats::constant(obs_pf),
+                undefined_sharpe_paths: 0,
+                undefined_profit_factor_paths: 0,
             };
         }
 
@@ -183,12 +198,7 @@ impl MonteCarloConfig {
         let mut rng = Xorshift64::new(seed);
 
         let position_size = result.config.position_size_fraction;
-        let num_bars = result.equity_curve.len().saturating_sub(1) as f64;
-        let years = if result.config.bars_per_year > 0.0 {
-            num_bars / result.config.bars_per_year
-        } else {
-            0.0
-        };
+        let years = result.years_spanned();
         let periods_per_year = if years > 0.0 {
             trade_returns.len() as f64 / years
         } else {
@@ -208,6 +218,9 @@ impl MonteCarloConfig {
                 MonteCarloMethod::IidShuffle => {
                     sim_buf.copy_from_slice(&trade_returns);
                     fisher_yates_shuffle(&mut sim_buf, &mut rng);
+                }
+                MonteCarloMethod::Bootstrap => {
+                    iid_bootstrap_into(&trade_returns, &mut rng, &mut sim_buf);
                 }
                 MonteCarloMethod::BlockBootstrap { block_size } => {
                     block_bootstrap_into(&trade_returns, *block_size, &mut rng, &mut sim_buf);
@@ -231,8 +244,8 @@ impl MonteCarloConfig {
 
             sim_returns.push(total_return);
             sim_drawdowns.push(max_dd);
-            sim_sharpes.push(sharpe);
-            sim_pfs.push(pf);
+            sim_sharpes.extend(sharpe);
+            sim_pfs.extend(pf);
         }
 
         MonteCarloResult {
@@ -240,10 +253,10 @@ impl MonteCarloConfig {
             method: self.method.clone(),
             total_return_dist: PercentileStats::from_sorted(&mut sim_returns),
             max_drawdown: PercentileStats::from_sorted(&mut sim_drawdowns),
-            sharpe_ratio: PercentileStats::from_sorted(&mut sim_sharpes)
-                .map(|sharpe| sharpe.is_finite().then_some(sharpe)),
-            profit_factor: PercentileStats::from_sorted(&mut sim_pfs)
-                .map(|pf| pf.is_finite().then_some(pf)),
+            undefined_sharpe_paths: self.num_simulations - sim_sharpes.len(),
+            undefined_profit_factor_paths: self.num_simulations - sim_pfs.len(),
+            sharpe_ratio: PercentileStats::from_defined(&mut sim_sharpes),
+            profit_factor: PercentileStats::from_defined(&mut sim_pfs),
         }
     }
 }
@@ -296,6 +309,17 @@ impl<T: Copy> PercentileStats<T> {
     }
 }
 
+impl PercentileStats<Option<f64>> {
+    /// Percentile stats over the defined paths, `None` where a value is
+    /// unbounded or no path is defined.
+    fn from_defined(values: &mut [f64]) -> Self {
+        if values.is_empty() {
+            return Self::constant(None);
+        }
+        PercentileStats::from_sorted(values).map(|v| v.is_finite().then_some(v))
+    }
+}
+
 impl PercentileStats {
     /// Compute percentile stats from a slice (sorts in place for efficiency).
     fn from_sorted(values: &mut [f64]) -> Self {
@@ -333,7 +357,8 @@ pub struct MonteCarloResult {
     /// Resampling method used to generate the simulations
     pub method: MonteCarloMethod,
 
-    /// Distribution of total return as a fraction (`0.05` means +5%) across simulations
+    /// Distribution of total return as a fraction (`0.05` means +5%) across
+    /// simulations. Constant under [`MonteCarloMethod::IidShuffle`].
     pub total_return_dist: PercentileStats,
 
     /// Distribution of maximum drawdown (0.0 to 1.0) across simulations
@@ -343,22 +368,36 @@ pub struct MonteCarloResult {
     ///
     /// Interpretation note: this Sharpe is computed from inter-trade returns
     /// (one data point per trade), not from bar-by-bar returns as in
-    /// [`PerformanceMetrics::sharpe_ratio`]. Annualisation uses
-    /// `sqrt(bars_per_year)`, which is only correct if trades occur every bar,
-    /// an assumption that is rarely satisfied. Use this field to *rank
+    /// [`PerformanceMetrics::sharpe_ratio`]. Annualisation uses the square
+    /// root of the trade count per calendar year of the backtest, which
+    /// assumes evenly spaced trades. Use this field to *rank
     /// simulations against each other*, not to compare against the
     /// `PerformanceMetrics` value.
     ///
     /// A simulation whose trade returns have zero deviation and a positive
-    /// mean has an unbounded Sharpe, which sorts above every finite one.
+    /// mean has an unbounded Sharpe, which sorts above every finite one, and
+    /// a negative mean sorts below. A zero mean leaves it undefined: that path
+    /// is left out and counted in `undefined_sharpe_paths`.
     ///
     /// [`PerformanceMetrics::sharpe_ratio`]: super::result::PerformanceMetrics::sharpe_ratio
     pub sharpe_ratio: PercentileStats<Option<f64>>,
 
     /// Distribution of profit factor across simulations. A simulation with no
     /// losing trade has an unbounded profit factor, which sorts above every
-    /// finite one.
+    /// finite one. A simulation with neither a gain nor a loss leaves it
+    /// undefined: that path is left out and counted in
+    /// `undefined_profit_factor_paths`.
     pub profit_factor: PercentileStats<Option<f64>>,
+
+    /// Simulations left out of `sharpe_ratio` because their Sharpe is
+    /// undefined. Every value is `None` when this equals `num_simulations`.
+    #[serde(default)]
+    pub undefined_sharpe_paths: usize,
+
+    /// Simulations left out of `profit_factor` because their profit factor
+    /// is undefined. Every value is `None` when this equals `num_simulations`.
+    #[serde(default)]
+    pub undefined_profit_factor_paths: usize,
 }
 
 // ── PRNG: xorshift64 ──────────────────────────────────────────────────────────
@@ -425,6 +464,13 @@ fn fisher_yates_shuffle(slice: &mut [f64], rng: &mut Xorshift64) {
     for i in (1..slice.len()).rev() {
         let j = rng.next_usize(i + 1);
         slice.swap(i, j);
+    }
+}
+
+/// IID bootstrap sampler: fills `out` with draws from `trades`, with replacement.
+fn iid_bootstrap_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64]) {
+    for slot in out.iter_mut() {
+        *slot = trades[rng.next_usize(trades.len())];
     }
 }
 
@@ -529,7 +575,7 @@ fn run_simulation(
     initial_capital: f64,
     position_size_fraction: f64,
     periods_per_year: f64,
-) -> (f64, f64, f64, f64) {
+) -> (f64, f64, Option<f64>, Option<f64>) {
     let exposure = position_size_fraction.max(0.0);
     let mut equity = initial_capital;
     let mut peak = initial_capital;
@@ -579,26 +625,21 @@ fn run_simulation(
 
     let total_return = (equity / initial_capital) - 1.0;
 
-    let sharpe = if w_count >= 2 {
-        let variance = w_m2 / (w_count - 1) as f64;
-        let std_dev = variance.sqrt();
-        if std_dev > 0.0 {
-            (w_mean / std_dev) * periods_per_year.sqrt()
-        } else if w_mean > 0.0 {
-            f64::INFINITY
-        } else {
-            0.0
-        }
-    } else {
-        0.0
-    };
+    let sharpe = (w_count >= 2)
+        .then(|| w_m2 / (w_count - 1) as f64)
+        .and_then(|variance| {
+            let std_dev = variance.sqrt();
+            if std_dev > 0.0 {
+                Some((w_mean / std_dev) * periods_per_year.sqrt())
+            } else {
+                (w_mean != 0.0).then(|| f64::INFINITY.copysign(w_mean))
+            }
+        });
 
     let pf = if gross_loss > 0.0 {
-        gross_profit / gross_loss
-    } else if gross_profit > 0.0 {
-        f64::INFINITY
+        Some(gross_profit / gross_loss)
     } else {
-        0.0
+        (gross_profit > 0.0).then_some(f64::INFINITY)
     };
 
     (total_return, max_dd, sharpe, pf)
@@ -628,6 +669,10 @@ mod tests {
             (
                 MonteCarloMethod::Parametric,
                 serde_json::json!({"type": "parametric"}),
+            ),
+            (
+                MonteCarloMethod::Bootstrap,
+                serde_json::json!({"type": "bootstrap"}),
             ),
         ] {
             assert_eq!(serde_json::to_value(&method).unwrap(), json);
@@ -773,6 +818,24 @@ mod tests {
             spread < 1e-6,
             "expected tight spread for identical trades, got {spread}"
         );
+    }
+
+    #[test]
+    fn shuffle_keeps_the_total_return_and_bootstrap_varies_it() {
+        let result = minimal_result(mixed_trades());
+        // Exposure 1.0: 1.10 * 0.90 * 1.15 * 0.95 - 1 in any order.
+        let observed = 1.10 * 0.90 * 1.15 * 0.95 - 1.0;
+
+        let shuffled = MonteCarloConfig::default().seed(7).run(&result);
+        assert!((shuffled.total_return_dist.p5 - observed).abs() < 1e-12);
+        assert!((shuffled.total_return_dist.p95 - observed).abs() < 1e-12);
+
+        let bootstrapped = MonteCarloConfig::default()
+            .seed(7)
+            .method(MonteCarloMethod::Bootstrap)
+            .run(&result);
+        assert!(bootstrapped.total_return_dist.p5 < observed);
+        assert!(bootstrapped.total_return_dist.p95 > observed);
     }
 
     #[test]
@@ -954,16 +1017,47 @@ mod tests {
     #[test]
     fn test_profit_factor_all_wins_is_f64_max() {
         let (_, _, _, pf) = run_simulation(&[0.01, 0.02, 0.03], 10_000.0, 1.0, 252.0);
-        assert_eq!(pf, f64::INFINITY);
+        assert_eq!(pf, Some(f64::INFINITY));
     }
 
     #[test]
     fn constant_positive_returns_have_unbounded_sharpe() {
         let (_, _, sharpe, _) = run_simulation(&[1.0, 1.0, 1.0], 10_000.0, 1.0, 252.0);
-        assert_eq!(sharpe, f64::INFINITY);
-        let stats =
-            PercentileStats::from_sorted(&mut [sharpe, sharpe]).map(|s| s.is_finite().then_some(s));
-        assert_eq!(stats.p50, None);
+        assert_eq!(sharpe, Some(f64::INFINITY));
+        let sharpe = sharpe.unwrap();
+        assert_eq!(
+            PercentileStats::from_defined(&mut [sharpe, sharpe]).p50,
+            None
+        );
+    }
+
+    #[test]
+    fn sharpe_annualises_by_trades_per_calendar_year() {
+        // Four trades over two calendar years: two per year.
+        let mut result = minimal_result(mixed_trades());
+        result.equity_curve = vec![
+            make_equity_point(0, 10_000.0),
+            make_equity_point(2 * 31_557_600, 10_000.0),
+        ];
+        let mc = MonteCarloConfig::default().num_simulations(5).run(&result);
+
+        // Returns 0.10, -0.10, 0.15, -0.05: mean 0.025, sample variance 0.0425 / 3.
+        let expected = 0.025 / (0.0425_f64 / 3.0).sqrt() * 2.0_f64.sqrt();
+        assert!((mc.sharpe_ratio.p50.unwrap() - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn flat_trades_leave_every_path_out_of_sharpe_and_profit_factor() {
+        let result = minimal_result(vec![make_trade(100.0, 100.0, 10.0); 3]);
+        let mc = MonteCarloConfig::default()
+            .num_simulations(20)
+            .method(MonteCarloMethod::Bootstrap)
+            .run(&result);
+
+        assert_eq!(mc.undefined_sharpe_paths, 20);
+        assert_eq!(mc.undefined_profit_factor_paths, 20);
+        assert_eq!(mc.sharpe_ratio.p50, None);
+        assert_eq!(mc.profit_factor.mean, None);
     }
 
     #[test]

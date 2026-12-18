@@ -318,7 +318,7 @@ class Client:
     def get_batch_options(
         self,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         symbols: str,
     ) -> models.GqlOptionsBatch:
@@ -333,7 +333,7 @@ class Client:
     def iter_batch_options(
         self,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         symbols: str,
         limit: int = 50,
@@ -465,13 +465,15 @@ class Client:
         *,
         cursor: str | None = None,
         fields: str | None = None,
+        from_: str | None = None,
         limit: int | None = None,
+        to: str | None = None,
     ) -> models.GqlCommitmentsOfTraders:
         """Weekly CFTC Commitments of Traders positioning (keyless)"""
         return self._transport.request(
             "GET",
             f"/v2/cftc/cot/{path_seg(symbol)}",
-            query=query_of({"cursor": cursor, "fields": fields, "limit": limit}),
+            query=query_of({"cursor": cursor, "fields": fields, "from": from_, "limit": limit, "to": to}),
             into=models.GqlCommitmentsOfTraders,
         )
 
@@ -541,7 +543,7 @@ class Client:
         fields: str | None = None,
         vs_currency: str | None = None,
     ) -> list[models.GqlCoinQuote]:
-        """Top coins by market cap"""
+        """Top coins by market cap; `count` takes 1 to 250"""
         return self._transport.request(
             "GET",
             "/v2/crypto/coins",
@@ -557,7 +559,7 @@ class Client:
         vs_currency: str | None = None,
         limit: int = 50,
     ) -> SyncPager[models.GqlCoinQuote]:
-        """Top coins by market cap
+        """Top coins by market cap; `count` takes 1 to 250
 
         Auto-paginates; iterate items or call `.pages()`.
         """
@@ -1362,7 +1364,7 @@ class Client:
         self,
         symbol: str,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
     ) -> models.GqlOptions:
         """Get options chain"""
@@ -1377,7 +1379,7 @@ class Client:
         self,
         symbol: str,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         limit: int = 50,
     ) -> SyncPager[typing.Any]:
@@ -2152,7 +2154,7 @@ class AsyncClient:
     async def get_batch_options(
         self,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         symbols: str,
     ) -> models.GqlOptionsBatch:
@@ -2167,7 +2169,7 @@ class AsyncClient:
     def iter_batch_options(
         self,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         symbols: str,
         limit: int = 50,
@@ -2299,13 +2301,15 @@ class AsyncClient:
         *,
         cursor: str | None = None,
         fields: str | None = None,
+        from_: str | None = None,
         limit: int | None = None,
+        to: str | None = None,
     ) -> models.GqlCommitmentsOfTraders:
         """Weekly CFTC Commitments of Traders positioning (keyless)"""
         return await self._transport.request(
             "GET",
             f"/v2/cftc/cot/{path_seg(symbol)}",
-            query=query_of({"cursor": cursor, "fields": fields, "limit": limit}),
+            query=query_of({"cursor": cursor, "fields": fields, "from": from_, "limit": limit, "to": to}),
             into=models.GqlCommitmentsOfTraders,
         )
 
@@ -2375,7 +2379,7 @@ class AsyncClient:
         fields: str | None = None,
         vs_currency: str | None = None,
     ) -> list[models.GqlCoinQuote]:
-        """Top coins by market cap"""
+        """Top coins by market cap; `count` takes 1 to 250"""
         return await self._transport.request(
             "GET",
             "/v2/crypto/coins",
@@ -2391,7 +2395,7 @@ class AsyncClient:
         vs_currency: str | None = None,
         limit: int = 50,
     ) -> AsyncPager[models.GqlCoinQuote]:
-        """Top coins by market cap
+        """Top coins by market cap; `count` takes 1 to 250
 
         Auto-paginates; iterate items or call `.pages()`.
         """
@@ -3196,7 +3200,7 @@ class AsyncClient:
         self,
         symbol: str,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
     ) -> models.GqlOptions:
         """Get options chain"""
@@ -3211,7 +3215,7 @@ class AsyncClient:
         self,
         symbol: str,
         *,
-        date: int | None = None,
+        date: str | None = None,
         fields: str | None = None,
         limit: int = 50,
     ) -> AsyncPager[typing.Any]:
