@@ -32,43 +32,49 @@ fn chunk_permits() -> &'static tokio::sync::Semaphore {
     PERMITS.get_or_init(|| tokio::sync::Semaphore::new(MAX_CHUNK_CONCURRENCY * 2))
 }
 
-/// Yahoo Finance intraday limits (empirically verified).
+/// The ranges Yahoo serves for an intraday interval, or `None` when it serves
+/// every range.
 ///
-/// Returns `(max_lookback_secs, native_ranges)` for intervals that have restrictions:
-/// - `max_lookback_secs`: how far back Yahoo will serve data via period1/period2 (hard 422 beyond)
-/// - `native_ranges`: the `range=` values Yahoo accepts natively for this interval
-///
-/// Nothing clamps a request to these bounds. An intraday range beyond
-/// `max_lookback_secs` reaches Yahoo as asked and comes back 422; this table and
-/// its tests are the record of where the bounds sit, not an enforcement of them.
-///
-/// Empirically verified limits:
-/// - 1m:         max age 29d, max span/request 8d → chunked into 7d windows
-/// - 5m/15m/30m: max age 58d, max span/request 8d → chunked into 7d windows
-/// - 1h:         max age 728d, single request covers full window
-/// - 1d+:        no restriction
-#[cfg(test)]
-pub(crate) fn intraday_limit(interval: Interval) -> Option<(i64, &'static [TimeRange])> {
+/// Yahoo keeps 1m bars for 30 days and serves 7 days of them per request,
+/// other sub-hour bars for 60 days, and hourly bars for 730 days. A `range=`
+/// outside those windows comes back 422.
+fn served_ranges(interval: Interval) -> Option<&'static [TimeRange]> {
     match interval {
-        Interval::OneMinute => Some((29 * 24 * 3600, &[TimeRange::OneDay, TimeRange::FiveDays])),
-        Interval::FiveMinutes | Interval::FifteenMinutes | Interval::ThirtyMinutes => Some((
-            58 * 24 * 3600,
-            &[TimeRange::OneDay, TimeRange::FiveDays, TimeRange::OneMonth],
-        )),
-        Interval::OneHour => Some((
-            728 * 24 * 3600,
-            &[
-                TimeRange::OneDay,
-                TimeRange::FiveDays,
-                TimeRange::OneMonth,
-                TimeRange::ThreeMonths,
-                TimeRange::SixMonths,
-                TimeRange::OneYear,
-                TimeRange::TwoYears,
-                TimeRange::YearToDate,
-            ],
-        )),
+        Interval::OneMinute => Some(&[TimeRange::OneDay, TimeRange::FiveDays]),
+        Interval::TwoMinutes
+        | Interval::FiveMinutes
+        | Interval::FifteenMinutes
+        | Interval::ThirtyMinutes
+        | Interval::NinetyMinutes => {
+            Some(&[TimeRange::OneDay, TimeRange::FiveDays, TimeRange::OneMonth])
+        }
+        Interval::OneHour => Some(&[
+            TimeRange::OneDay,
+            TimeRange::FiveDays,
+            TimeRange::OneMonth,
+            TimeRange::ThreeMonths,
+            TimeRange::SixMonths,
+            TimeRange::OneYear,
+            TimeRange::TwoYears,
+            TimeRange::YearToDate,
+        ]),
         _ => None,
+    }
+}
+
+/// Reject an interval and range pair Yahoo does not serve.
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] naming `range` when `interval`
+/// bars are not kept for that long.
+pub(crate) fn check_served(interval: Interval, range: TimeRange) -> Result<()> {
+    match served_ranges(interval) {
+        Some(ranges) if !ranges.contains(&range) => Err(FinanceError::invalid_parameter(
+            "range",
+            format!("Yahoo does not serve {interval} bars over {range}"),
+        )),
+        _ => Ok(()),
     }
 }
 
@@ -614,102 +620,15 @@ mod tests {
         assert!(json.get("chart").is_some());
     }
 
-    // --- intraday_limit routing tests (no network required) ---
-
-    fn uses_native_range(interval: Interval, range: TimeRange) -> bool {
-        match intraday_limit(interval) {
-            Some((_, native)) => native.contains(&range),
-            None => true, // daily+ always uses range param
-        }
-    }
-
     #[test]
-    fn test_1m_native_ranges() {
-        assert!(uses_native_range(Interval::OneMinute, TimeRange::OneDay));
-        assert!(uses_native_range(Interval::OneMinute, TimeRange::FiveDays));
-    }
-
-    #[test]
-    fn test_1m_reroutes_to_dates() {
-        // All ranges beyond 5d should be rerouted to period1/period2
-        for range in [
-            TimeRange::OneMonth,
-            TimeRange::ThreeMonths,
-            TimeRange::OneYear,
-            TimeRange::Max,
-        ] {
-            assert!(
-                !uses_native_range(Interval::OneMinute, range),
-                "expected reroute for 1m+{range}"
-            );
-        }
-    }
-
-    #[test]
-    fn test_5m_15m_30m_native_ranges() {
-        for interval in [
-            Interval::FiveMinutes,
-            Interval::FifteenMinutes,
-            Interval::ThirtyMinutes,
-        ] {
-            assert!(uses_native_range(interval, TimeRange::OneDay));
-            assert!(uses_native_range(interval, TimeRange::FiveDays));
-            assert!(uses_native_range(interval, TimeRange::OneMonth));
-        }
-    }
-
-    #[test]
-    fn test_5m_reroutes_to_dates() {
-        for range in [TimeRange::ThreeMonths, TimeRange::OneYear, TimeRange::Max] {
-            assert!(
-                !uses_native_range(Interval::FiveMinutes, range),
-                "expected reroute for 5m+{range}"
-            );
-        }
-    }
-
-    #[test]
-    fn test_1h_native_ranges() {
-        for range in [
-            TimeRange::OneDay,
-            TimeRange::FiveDays,
-            TimeRange::OneMonth,
-            TimeRange::ThreeMonths,
-            TimeRange::SixMonths,
-            TimeRange::OneYear,
-            TimeRange::TwoYears,
-            TimeRange::YearToDate,
-        ] {
-            assert!(
-                uses_native_range(Interval::OneHour, range),
-                "expected native for 1h+{range}"
-            );
-        }
-    }
-
-    #[test]
-    fn test_1h_reroutes_to_dates() {
-        // Beyond 2y (730 days), Yahoo won't return 1h data: reroute with 730d lookback
-        for range in [TimeRange::FiveYears, TimeRange::TenYears, TimeRange::Max] {
-            assert!(
-                !uses_native_range(Interval::OneHour, range),
-                "expected reroute for 1h+{range}"
-            );
-        }
-    }
-
-    #[test]
-    fn test_daily_weekly_no_restriction() {
-        // Daily and coarser have no intraday_limit restrictions
-        // (Max range is handled by fetch_max_chunked, not intraday_limit)
-        assert!(uses_native_range(Interval::OneDay, TimeRange::Max));
-        assert!(uses_native_range(Interval::OneDay, TimeRange::TenYears));
-        assert!(uses_native_range(Interval::OneWeek, TimeRange::FiveYears));
-        assert!(uses_native_range(Interval::OneMonth, TimeRange::Max));
-        assert!(uses_native_range(
-            Interval::ThreeMonths,
-            TimeRange::TwoYears
-        ));
+    fn served_pairs_pass_and_longer_intraday_ranges_fail() {
+        assert!(check_served(Interval::OneMinute, TimeRange::FiveDays).is_ok());
+        assert!(check_served(Interval::FifteenMinutes, TimeRange::OneMonth).is_ok());
+        assert!(check_served(Interval::OneHour, TimeRange::TwoYears).is_ok());
+        assert!(check_served(Interval::OneDay, TimeRange::Max).is_ok());
+        assert!(check_served(Interval::OneMinute, TimeRange::OneMonth).is_err());
+        assert!(check_served(Interval::ThirtyMinutes, TimeRange::ThreeMonths).is_err());
+        assert!(check_served(Interval::OneHour, TimeRange::FiveYears).is_err());
     }
 
     #[test]
@@ -930,18 +849,6 @@ mod tests {
         let chart = parse_chart_data(json, "AAPL").unwrap();
         assert_eq!(chart.candles[0].adj_close, Some(131.5));
         assert_eq!(chart.candles[1].adj_close, Some(132.5));
-    }
-
-    #[test]
-    fn test_intraday_limit_lookbacks() {
-        let (secs, _) = intraday_limit(Interval::OneMinute).unwrap();
-        assert_eq!(secs, 29 * 24 * 3600);
-        let (secs, _) = intraday_limit(Interval::FiveMinutes).unwrap();
-        assert_eq!(secs, 58 * 24 * 3600);
-        let (secs, _) = intraday_limit(Interval::OneHour).unwrap();
-        assert_eq!(secs, 728 * 24 * 3600);
-        assert!(intraday_limit(Interval::OneDay).is_none());
-        assert!(intraday_limit(Interval::OneWeek).is_none());
     }
 
     #[test]

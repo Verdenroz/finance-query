@@ -113,6 +113,33 @@ async fn domain_charts_report_the_requested_range() {
 }
 
 #[tokio::test]
+async fn intraday_ranges_yahoo_cannot_serve_fail_before_the_request() {
+    let mut server = Server::new_async().await;
+    let chart = server
+        .mock("GET", "/v8/finance/chart/AAPL")
+        .match_query(Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let ticker = providers.ticker("AAPL").build().await.unwrap();
+    for (interval, range) in [
+        (Interval::OneMinute, TimeRange::OneMonth),
+        (Interval::TwoMinutes, TimeRange::ThreeMonths),
+        (Interval::FiveMinutes, TimeRange::OneYear),
+        (Interval::NinetyMinutes, TimeRange::Max),
+        (Interval::OneHour, TimeRange::FiveYears),
+    ] {
+        let err = ticker.chart(interval, range).await.unwrap_err();
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "range"),
+            "{interval} {range}: {err}"
+        );
+    }
+    chart.assert_async().await;
+}
+
+#[tokio::test]
 async fn futures_quote_hits_the_mock() {
     let mut server = Server::new_async().await;
     let _crumb = crumb(&mut server, 1).await;
