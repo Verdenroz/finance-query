@@ -2,8 +2,9 @@
 //!
 //! Walk-forward testing prevents overfitting by splitting historical data into
 //! rolling in-sample (training) and out-of-sample (test) windows. For each
-//! window, the best parameters are discovered on the in-sample slice via grid
-//! search, then validated on the subsequent out-of-sample slice.
+//! window, the best parameters are discovered on the in-sample slice by a
+//! [`GridSearch`], then validated on the subsequent out-of-sample slice.
+//! [`BayesianSearch`](super::optimizer::BayesianSearch) is not supported here.
 //!
 //! # How it works
 //!
@@ -102,12 +103,12 @@ pub struct WalkForwardReport {
 /// Configuration for a walk-forward parameter optimisation test.
 ///
 /// Build with [`WalkForwardConfig::new`], configure window sizes with the
-/// builder methods, then call [`WalkForwardConfig::run`].
+/// builder methods, then call [`WalkForwardConfig::run`]. Each in-sample
+/// window is optimised with the [`GridSearch`] given to `new`.
 #[non_exhaustive]
 #[derive(Debug, Clone)]
 pub struct WalkForwardConfig {
-    /// Grid search to use for optimising in-sample windows
-    pub grid: GridSearch,
+    grid: GridSearch,
     /// Base backtest configuration (capital, commission, slippage, …)
     pub config: BacktestConfig,
     /// Number of bars in each in-sample (training) window

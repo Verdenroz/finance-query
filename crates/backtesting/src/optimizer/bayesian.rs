@@ -94,7 +94,7 @@ const MIN_OBSERVATIONS_FOR_PARALLEL: usize = 120;
 /// high-dimensional spaces or continuous float ranges.
 ///
 /// Returns the same [`OptimizationReport`] as [`GridSearch`](super::grid::GridSearch), so the two are
-/// drop-in interchangeable and both work with [`WalkForwardConfig`].
+/// drop-in interchangeable. [`WalkForwardConfig`] takes a `GridSearch` only.
 ///
 /// # Overfitting Warning
 ///

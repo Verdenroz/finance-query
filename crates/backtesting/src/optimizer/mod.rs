@@ -1,12 +1,14 @@
 //! Parameter optimisation for backtesting strategies.
 //!
 //! Two optimisers are available, both returning the same [`OptimizationReport`]
-//! so they are drop-in interchangeable and both work with [`WalkForwardConfig`]:
+//! so they are drop-in interchangeable:
 //!
 //! | Optimiser | Evaluations | When to use |
 //! |-----------|-------------|-------------|
 //! | [`GridSearch`] | O(nᵏ), all combinations | ≤ 3 parameters, small step counts |
 //! | [`BayesianSearch`] | configurable (default 100) | 4+ parameters or continuous float ranges |
+//!
+//! [`WalkForwardConfig`] optimises each in-sample window with a [`GridSearch`].
 //!
 //! [`WalkForwardConfig`]: super::walk_forward::WalkForwardConfig
 
