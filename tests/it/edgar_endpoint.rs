@@ -1,4 +1,4 @@
-use finance_query::{Capability, FinanceError, Provider, Providers, edgar};
+use finance_query::{Capability, FilingSectionForm, FinanceError, Provider, Providers, edgar};
 use mockito::{Server, ServerGuard};
 use serde_json::json;
 
@@ -308,4 +308,38 @@ async fn edgar_risk_factors_read_the_10k_under_the_registrant() {
     let factors = providers.filings("AAPL").risk_factors().await.unwrap();
 
     assert!(!factors.is_empty());
+}
+
+#[tokio::test]
+async fn edgar_filing_sections_read_the_index_under_the_registrant() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "10-K", &["0001193125-24-000001"]).await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/1193125/000119312524000001/index.json",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+    let folder = "/Archives/edgar/data/320193/000119312524000001";
+    server
+        .mock("GET", format!("{folder}/index.json").as_str())
+        .with_body(r#"{"directory":{"item":[{"name":"aapl-10k.htm","size":"10"}]}}"#)
+        .create_async()
+        .await;
+    server
+        .mock("GET", format!("{folder}/aapl-10k.htm").as_str())
+        .with_body("<p>Item 1A. Risk Factors</p><p>Competition is intense.</p>")
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let sections = providers
+        .filings("AAPL")
+        .sections("0001193125-24-000001", FilingSectionForm::TenK)
+        .await
+        .unwrap();
+
+    assert!(!sections.is_empty());
 }

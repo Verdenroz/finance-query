@@ -151,12 +151,23 @@ fn primary_document_name(
         .map(|i| i.name.clone())
 }
 
+/// Fetch one filing's sections, read from `symbol`'s folder when given and
+/// from the accession's filer folder otherwise.
 pub async fn fetch_filing_sections_response(
+    symbol: Option<&str>,
     accession_number: &str,
     form: FilingSectionForm,
 ) -> Result<Vec<FilingSection>> {
     let client = build_client()?;
-    let index = client.filing_index(accession_number).await?;
+    let (filer, accession_no_dashes) = accession_parts(accession_number)?;
+    let (cik, index) = match symbol {
+        Some(symbol) => {
+            let cik = client.resolve_cik(symbol).await?;
+            let index = client.filing_index_under(cik, accession_number).await?;
+            (cik.to_string(), index)
+        }
+        None => (filer, client.filing_index(accession_number).await?),
+    };
 
     let (form_str, heading) = match form {
         FilingSectionForm::TenK => ("10-K", &*TEN_K_ITEM),
@@ -175,7 +186,6 @@ pub async fn fetch_filing_sections_response(
         )
     })?;
 
-    let (cik, accession_no_dashes) = accession_parts(accession_number)?;
     let url =
         format!("https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{filename}");
     let bytes = client.get_document(&url).await?;
