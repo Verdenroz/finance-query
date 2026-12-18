@@ -168,6 +168,11 @@ impl Tickers {
     /// this method accepts absolute start/end timestamps. Results are not cached
     /// since custom ranges have unbounded key space.
     ///
+    /// When Yahoo serves the charts, an intraday `interval` whose `start` is
+    /// older than Yahoo keeps those bars (see
+    /// [`Ticker::chart_range`](crate::Ticker::chart_range)) records an
+    /// `InvalidParameter` error under each symbol without sending a request.
+    ///
     /// # Arguments
     ///
     /// * `interval` - Time interval between data points

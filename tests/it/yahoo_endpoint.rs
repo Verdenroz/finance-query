@@ -140,6 +140,39 @@ async fn intraday_ranges_yahoo_cannot_serve_fail_before_the_request() {
 }
 
 #[tokio::test]
+async fn intraday_dates_older_than_yahoo_keeps_fail_before_the_request() {
+    let mut server = Server::new_async().await;
+    let chart = server
+        .mock("GET", "/v8/finance/chart/AAPL")
+        .match_query(Matcher::Any)
+        .expect(0)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let now = chrono::Utc::now().timestamp();
+    let (start, end) = (now - 40 * 86_400, now - 39 * 86_400);
+
+    let ticker = providers.ticker("AAPL").build().await.unwrap();
+    let err = ticker
+        .chart_range(Interval::OneMinute, start, end)
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "start"),
+        "{err}"
+    );
+
+    let tickers = providers.tickers(["AAPL"]).build().await.unwrap();
+    let response = tickers
+        .charts_range(Interval::OneMinute, start, end)
+        .await
+        .unwrap();
+    assert!(response.charts.is_empty());
+    assert!(response.errors.contains_key("AAPL"));
+    chart.assert_async().await;
+}
+
+#[tokio::test]
 async fn ttm_without_trailing_or_quarterly_statements_keeps_quote_fields() {
     let mut server = Server::new_async().await;
     let _crumb = crumb(&mut server, 1).await;

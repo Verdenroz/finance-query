@@ -513,6 +513,15 @@ impl Ticker {
     }
 
     /// Get chart data for a custom start/end timestamp range.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] naming `end` when `end` is
+    /// not after `start`. Yahoo keeps intraday bars for a limited time (30
+    /// days for one minute, 60 for other sub-hour intervals, 730 for one
+    /// hour). When Yahoo serves the chart, an intraday `interval` with an
+    /// older `start` fails with `InvalidParameter` naming `start` before any
+    /// request is sent.
     pub async fn chart_range(&self, interval: Interval, start: i64, end: i64) -> Result<Chart> {
         if start >= end {
             return Err(FinanceError::invalid_parameter(
