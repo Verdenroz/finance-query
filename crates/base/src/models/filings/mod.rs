@@ -3,7 +3,6 @@
 //! Models for EDGAR API responses including filing history (submissions),
 //! structured XBRL financial data (company facts), and full-text search results.
 
-mod cik;
 mod company_facts;
 mod enums;
 pub mod filing_index;
@@ -14,7 +13,6 @@ mod search;
 mod sections;
 mod submissions;
 
-pub use cik::CikEntry;
 pub use company_facts::{CompanyFacts, FactConcept, FactUnit, FactsByTaxonomy};
 pub use enums::{AcquiredDisposed, Chamber, ShareType, TradeType, TransactionCode};
 pub use filing_index::EdgarFilingIndex;

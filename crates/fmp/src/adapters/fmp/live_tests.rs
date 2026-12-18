@@ -454,7 +454,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             number(e.estimated_eps_low, "epsLow")?;
             number(e.estimated_eps_high, "epsHigh")?;
             count(
-                e.number_analyst_estimated_revenue.map(i64::from),
+                e.number_analysts_estimated_revenue.map(i64::from),
                 "numAnalystsRevenue",
             )?;
             count(
@@ -582,7 +582,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         "fetch_canonical_events",
         corporate::dividends_splits::fetch_canonical_events("AAPL"),
         |events| {
-            if events.dividends.is_empty() && events.splits.is_empty() {
+            if events.to_dividends().is_empty() && events.to_splits().is_empty() {
                 return Err("no dividends and no splits".to_string());
             }
             Ok(())

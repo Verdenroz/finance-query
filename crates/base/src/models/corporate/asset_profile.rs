@@ -107,7 +107,7 @@ pub struct AssetProfile {
     pub compensation_risk: Option<i32>,
 
     /// Shareholder rights risk score (1-10)
-    #[serde(default)]
+    #[serde(default, alias = "shareHolderRightsRisk")]
     pub shareholder_rights_risk: Option<i32>,
 
     /// Overall risk score (1-10)
