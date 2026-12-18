@@ -445,9 +445,12 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 /// # }
 /// ```
 pub async fn filing_index_under(cik: u64, accession_number: &str) -> Result<EdgarFilingIndex> {
-    build_client()?
-        .filing_index_under(cik, accession_number)
-        .await
+    attributed(async {
+        build_client()?
+            .filing_index_under(cik, accession_number)
+            .await
+    })
+    .await
 }
 
 /// Search SEC EDGAR filings by text content.
@@ -561,6 +564,22 @@ mod tests {
         key.base_url = Some("http://127.0.0.1:1".into());
         let keys = std::sync::Arc::new([("edgar", key)].into_iter().collect());
         let error = finance_query_base::support::keys::scope(keys, submissions(320193))
+            .await
+            .unwrap_err();
+        assert_eq!(error.provider(), Some(finance_query_base::Provider::Edgar));
+    }
+
+    #[tokio::test]
+    async fn a_failed_filing_index_under_the_issuer_names_edgar() {
+        let _ = init("test@example.com");
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            String::new(),
+            std::time::Duration::from_secs(5),
+        );
+        key.base_url = Some("http://127.0.0.1:1".into());
+        let keys = std::sync::Arc::new([("edgar", key)].into_iter().collect());
+        let index = filing_index_under(320193, "0000320193-26-000026");
+        let error = finance_query_base::support::keys::scope(keys, index)
             .await
             .unwrap_err();
         assert_eq!(error.provider(), Some(finance_query_base::Provider::Edgar));
