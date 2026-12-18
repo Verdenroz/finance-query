@@ -80,8 +80,14 @@ pub enum FinanceError {
     ///
     /// The source is the underlying transport error, boxed. `From<reqwest::Error>`
     /// is implemented, so `?` on a `reqwest` call produces this variant.
-    #[error("HTTP request failed: {0}")]
-    Http(#[source] Box<dyn std::error::Error + Send + Sync>),
+    #[error("HTTP request failed: {source}")]
+    #[non_exhaustive]
+    Http {
+        /// Provider whose request failed, when known
+        provider: Option<Provider>,
+        /// The transport error
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
 
     /// Transport-level failure whose source is withheld.
     ///
@@ -96,8 +102,17 @@ pub enum FinanceError {
     },
 
     /// Failed to parse JSON response
-    #[error("JSON parse error: {0}")]
-    Json(#[source] Box<dyn std::error::Error + Send + Sync>),
+    ///
+    /// The source is the parser's error, boxed. `From<serde_json::Error>` is
+    /// implemented, so `?` on a `serde_json` call produces this variant.
+    #[error("JSON parse error: {source}")]
+    #[non_exhaustive]
+    Json {
+        /// Provider whose response failed to parse, when known
+        provider: Option<Provider>,
+        /// The parser error
+        source: Box<dyn std::error::Error + Send + Sync>,
+    },
 
     /// Response structure error - missing or malformed fields
     #[error("Response structure error in '{field}': {context}")]
@@ -325,13 +340,13 @@ pub type Result<T> = std::result::Result<T, FinanceError>;
 
 impl From<reqwest::Error> for FinanceError {
     fn from(error: reqwest::Error) -> Self {
-        Self::Http(Box::new(error))
+        Self::http(error)
     }
 }
 
 impl From<serde_json::Error> for FinanceError {
     fn from(error: serde_json::Error) -> Self {
-        Self::Json(Box::new(error))
+        Self::json(error)
     }
 }
 
@@ -395,6 +410,32 @@ impl FinanceError {
     /// [`FinanceError::Network`] for a failed request to `provider`.
     pub fn network(provider: Provider) -> Self {
         Self::Network { provider }
+    }
+
+    /// [`FinanceError::Http`] wrapping a transport error from any HTTP
+    /// client, with no provider attributed; set one with
+    /// [`with_provider`](Self::with_provider).
+    ///
+    /// `?` on a `reqwest` call builds this variant through
+    /// `From<reqwest::Error>`; use this for any other client.
+    pub fn http(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Http {
+            provider: None,
+            source: source.into(),
+        }
+    }
+
+    /// [`FinanceError::Json`] wrapping a response parse error from any
+    /// parser, with no provider attributed; set one with
+    /// [`with_provider`](Self::with_provider).
+    ///
+    /// `?` on a `serde_json` call builds this variant through
+    /// `From<serde_json::Error>`; use this for any other parser.
+    pub fn json(source: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> Self {
+        Self::Json {
+            provider: None,
+            source: source.into(),
+        }
     }
 
     /// [`FinanceError::ResponseStructure`] for a missing or malformed
@@ -520,11 +561,11 @@ impl FinanceError {
             self,
             FinanceError::Timeout { .. }
                 | FinanceError::RateLimited { .. }
-                | FinanceError::Http(_)
                 | FinanceError::Network { .. }
                 | FinanceError::AuthenticationFailed { .. }
                 | FinanceError::Server { .. }
         ) || matches!(self, FinanceError::ExternalApi { status, .. } if *status >= 500)
+            || matches!(self, FinanceError::Http { .. } if !self.is_body_decode())
     }
 
     /// Check if this error indicates an authentication issue
@@ -545,6 +586,7 @@ impl FinanceError {
         match self {
             Self::RateLimited { retry_after, .. } => *retry_after,
             Self::Timeout { .. } => Some(Duration::from_secs(2)),
+            Self::Http { .. } if self.is_transport_timeout() => Some(Duration::from_secs(2)),
             Self::Server { status, .. } if *status >= 500 => Some(Duration::from_secs(5)),
             Self::AuthenticationFailed { .. } => Some(Duration::from_secs(1)),
             _ => None,
@@ -557,22 +599,44 @@ impl FinanceError {
             Self::AuthenticationFailed { .. } | Self::NotEntitled { .. } => ErrorCategory::Auth,
             Self::RateLimited { .. } => ErrorCategory::RateLimit,
             Self::Timeout { .. } => ErrorCategory::Timeout,
+            Self::Http { .. } if self.is_transport_timeout() => ErrorCategory::Timeout,
             Self::Server { .. } => ErrorCategory::Server,
             Self::SymbolNotFound { .. } => ErrorCategory::NotFound,
             Self::InvalidParameter { .. } => ErrorCategory::Validation,
-            Self::Json(_) | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
+            #[cfg(feature = "indicators")]
+            Self::Indicator(_) => ErrorCategory::Validation,
+            Self::Http { .. } if self.is_body_decode() => ErrorCategory::Parsing,
+            Self::Json { .. } | Self::ResponseStructure { .. } | Self::FeedParse { .. } => {
                 ErrorCategory::Parsing
             }
-            Self::Http(_) | Self::Network { .. } | Self::Stream { .. } | Self::Io(_) => {
+            Self::Http { .. } | Self::Network { .. } | Self::Stream { .. } | Self::Io(_) => {
                 ErrorCategory::Network
             }
             Self::Provider { .. } => ErrorCategory::Provider,
             Self::NotSupported { .. }
             | Self::NoProviderSupports { .. }
-            | Self::NoProviderAvailable { .. } => ErrorCategory::Validation,
+            | Self::NoProviderAvailable { .. }
+            | Self::ProviderNotConfigured { .. }
+            | Self::ProviderNotRegistered { .. } => ErrorCategory::Validation,
             Self::ExternalApi { .. } => ErrorCategory::Server,
             _ => ErrorCategory::Other,
         }
+    }
+
+    fn reqwest_source(&self) -> Option<&reqwest::Error> {
+        match self {
+            Self::Http { source, .. } => source.downcast_ref(),
+            _ => None,
+        }
+    }
+
+    fn is_transport_timeout(&self) -> bool {
+        self.reqwest_source()
+            .is_some_and(reqwest::Error::is_timeout)
+    }
+
+    fn is_body_decode(&self) -> bool {
+        self.reqwest_source().is_some_and(reqwest::Error::is_decode)
     }
 
     /// The provider that raised this error, when the variant records one
@@ -585,6 +649,8 @@ impl FinanceError {
             | Self::Server { provider, .. }
             | Self::SymbolNotFound { provider, .. }
             | Self::ResponseStructure { provider, .. }
+            | Self::Http { provider, .. }
+            | Self::Json { provider, .. }
             | Self::ExternalApi { provider, .. } => *provider,
             Self::Network { provider }
             | Self::Provider { provider, .. }
@@ -604,6 +670,8 @@ impl FinanceError {
         | Self::Server { provider: p, .. }
         | Self::SymbolNotFound { provider: p, .. }
         | Self::ResponseStructure { provider: p, .. }
+        | Self::Http { provider: p, .. }
+        | Self::Json { provider: p, .. }
         | Self::ExternalApi {
             provider: p,
             service: None,
@@ -712,6 +780,16 @@ mod tests {
         let structure =
             FinanceError::response_structure("data", "missing").with_provider(Provider::Fred);
         assert_eq!(structure.provider(), Some(Provider::Fred));
+    }
+
+    #[test]
+    fn with_provider_attributes_transport_and_json_errors() {
+        let json = serde_json::from_str::<u32>("nope").unwrap_err();
+        let error = FinanceError::from(json).with_provider(Provider::Fred);
+        assert_eq!(error.provider(), Some(Provider::Fred));
+        let http = reqwest::Client::new().get("not a url").build().unwrap_err();
+        let error = FinanceError::from(http).with_provider(Provider::Fmp);
+        assert_eq!(error.provider(), Some(Provider::Fmp));
     }
 
     #[test]
@@ -828,6 +906,66 @@ mod tests {
             FinanceError::provider_error(Provider::Yahoo, "test").category(),
             ErrorCategory::Provider
         );
+    }
+
+    #[test]
+    fn configuration_errors_are_validation() {
+        let not_configured = FinanceError::provider_not_configured(Provider::Fred, "FRED_API_KEY");
+        assert_eq!(not_configured.category(), ErrorCategory::Validation);
+        let not_registered = FinanceError::provider_not_registered(Provider::Yahoo);
+        assert_eq!(not_registered.category(), ErrorCategory::Validation);
+    }
+
+    #[cfg(feature = "indicators")]
+    #[test]
+    fn indicator_errors_are_validation() {
+        let error = FinanceError::from(crate::indicators::IndicatorError::LengthMismatch);
+        assert_eq!(error.category(), ErrorCategory::Validation);
+    }
+
+    #[tokio::test]
+    async fn a_transport_timeout_is_a_timeout() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let _held = listener.accept().await;
+            std::future::pending::<()>().await;
+        });
+        let timed_out = reqwest::Client::builder()
+            .timeout(Duration::from_millis(50))
+            .build()
+            .unwrap()
+            .get(format!("http://{addr}/"))
+            .send()
+            .await
+            .unwrap_err();
+        let error = FinanceError::from(timed_out);
+        assert_eq!(error.category(), ErrorCategory::Timeout);
+        assert!(error.is_retriable());
+        assert_eq!(error.retry_after(), Some(Duration::from_secs(2)));
+    }
+
+    #[tokio::test]
+    async fn a_body_that_is_not_json_is_a_parse_error() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let _ = socket.read(&mut [0; 1024]).await;
+            let response = "HTTP/1.1 200 OK\r\ncontent-length: 8\r\n\r\nnot json";
+            socket.write_all(response.as_bytes()).await.unwrap();
+        });
+        let undecodable = reqwest::get(format!("http://{addr}/"))
+            .await
+            .unwrap()
+            .json::<u32>()
+            .await
+            .unwrap_err();
+        let error = FinanceError::from(undecodable);
+        assert_eq!(error.category(), ErrorCategory::Parsing);
+        assert!(!error.is_retriable());
+        assert_eq!(error.retry_after(), None);
     }
 
     #[test]

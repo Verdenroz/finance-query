@@ -21,23 +21,27 @@ const TREASURY_CSV_BASE: &str = "https://home.treasury.gov/resource-center/data-
 ///
 /// Fetches annual data for `year`. Pass the current year to get the most recent data.
 pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
-    let url = format!("{TREASURY_CSV_BASE}-{year}.csv");
+    async {
+        let url = format!("{TREASURY_CSV_BASE}-{year}.csv");
 
-    info!(target: log_target!(), "Fetching Treasury yields for {year}");
+        info!(target: log_target!(), "Fetching Treasury yields for {year}");
 
-    // Treasury's CDN answers 404 to requests without a User-Agent.
-    let resp = keyless_http_client(Duration::from_secs(30))?
-        .get(&url)
-        .send()
-        .await?;
+        // Treasury's CDN answers 404 to requests without a User-Agent.
+        let resp = keyless_http_client(Duration::from_secs(30))?
+            .get(&url)
+            .send()
+            .await?;
 
-    let status = resp.status();
-    if !status.is_success() {
-        return Err(FinanceError::external_api(status.as_u16()).with_provider(Provider::Fred));
+        let status = resp.status();
+        if !status.is_success() {
+            return Err(FinanceError::external_api(status.as_u16()).with_provider(Provider::Fred));
+        }
+
+        let text = resp.text().await?;
+        parse_csv(&text, year)
     }
-
-    let text = resp.text().await?;
-    parse_csv(&text, year)
+    .await
+    .map_err(|error| error.with_provider(Provider::Fred))
 }
 
 /// Parse the Treasury yield CSV text into [`TreasuryYield`] records, oldest first.

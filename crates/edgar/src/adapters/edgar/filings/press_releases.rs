@@ -1,8 +1,9 @@
 //! Company-issued press releases from 8-K exhibits (Exhibit 99.1/99.2).
 
+use super::batch::read_each;
+use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::EdgarClient;
 use crate::adapters::edgar::filings::sections::html_to_text;
-use crate::adapters::edgar::{accession_parts, build_client, submissions_for_symbol};
 use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::corporate::press_release::PressRelease;
@@ -11,7 +12,9 @@ use finance_query_base::models::filings::filing_index::EdgarFilingIndexItem;
 
 /// Fetch the symbol's most recent 8-K exhibits tagged `EX-99*`, newest first.
 pub async fn fetch_press_releases_response(symbol: &str, limit: u32) -> Result<Vec<PressRelease>> {
-    let subs = submissions_for_symbol(symbol).await?;
+    let client = build_client()?;
+    let cik = client.resolve_cik(symbol).await?;
+    let subs = client.submissions(cik).await?;
     let eight_ks: Vec<EdgarFiling> = subs
         .filings
         .map(|f| f.recent)
@@ -21,30 +24,24 @@ pub async fn fetch_press_releases_response(symbol: &str, limit: u32) -> Result<V
         .take(limit as usize)
         .collect();
 
-    let client = build_client()?;
-    let fetches = eight_ks
-        .into_iter()
-        .map(|filing| fetch_one(&client, symbol, filing));
-    Ok(futures::future::join_all(fetches)
-        .await
-        .into_iter()
-        .collect::<Result<Vec<_>>>()?
-        .into_iter()
-        .flatten()
-        .collect())
+    let releases = read_each(eight_ks, |filing| fetch_one(&client, cik, symbol, filing)).await?;
+    Ok(releases.into_iter().flatten().collect())
 }
 
 async fn fetch_one(
     client: &EdgarClient,
+    cik: u64,
     symbol: &str,
     filing: EdgarFiling,
 ) -> Result<Option<PressRelease>> {
-    let index = client.filing_index(&filing.accession_number).await?;
+    let index = client
+        .filing_index_under(cik, &filing.accession_number)
+        .await?;
     let Some(exhibit) = select_exhibit(&index.directory.item) else {
         return Ok(None);
     };
 
-    let (cik, accession_no_dashes) = accession_parts(&filing.accession_number)?;
+    let accession_no_dashes = filing.accession_number.replace('-', "");
     let url = format!(
         "https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{}",
         exhibit.name

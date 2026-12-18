@@ -81,6 +81,15 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_failed_request_names_gdelt() {
+        let error = test_client("http://127.0.0.1:1")
+            .article_search("apple", "1w", 10)
+            .await
+            .unwrap_err();
+        assert_eq!(error.provider(), Some(finance_query_base::Provider::Gdelt));
+    }
+
+    #[tokio::test]
     async fn news_limit_outside_gdelt_range_is_rejected() {
         for limit in [0, MAX_ARTICLES + 1] {
             assert!(matches!(

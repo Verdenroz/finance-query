@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use finance_query::{
-    Capability, Fetch, FinanceError, Provider, ProviderAdapter, ProviderCore, ProviderSet,
-    Providers, Routes, SentimentLabel,
+    Capability, ErrorCategory, Fetch, FinanceError, Provider, ProviderAdapter, ProviderCore,
+    ProviderSet, Providers, Routes, SentimentLabel,
 };
 
 struct Canned;
@@ -292,4 +292,20 @@ async fn a_custom_provider_answers_the_symbol_sentiment_handle() {
         .expect("the custom adapter serves CORPORATE");
     assert_eq!(sentiment.score, Some(0.25));
     assert_eq!(sentiment.label, Some(SentimentLabel::Bullish));
+}
+
+#[test]
+fn an_adapter_with_its_own_client_builds_transport_and_parse_errors() {
+    let transport = FinanceError::http(std::io::Error::other("connection reset"));
+    assert_eq!(transport.provider(), None);
+    assert_eq!(transport.category(), ErrorCategory::Network);
+    assert!(transport.is_retriable());
+    assert_eq!(transport.retry_after(), None);
+
+    let parse = FinanceError::json(std::io::Error::other("expected value at line 1"))
+        .with_provider(Provider::custom("fixed-rates"));
+    assert_eq!(parse.provider(), Some(Provider::custom("fixed-rates")));
+    assert_eq!(parse.category(), ErrorCategory::Parsing);
+    assert!(!parse.is_retriable());
+    assert_eq!(parse.retry_after(), None);
 }

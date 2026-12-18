@@ -178,6 +178,9 @@ custom_screener_field!(crate::EquityField, crate::FundField);
 /// The page carries the requested columns; follow
 /// [`ScreenerQuery::page_after`][crate::ScreenerQuery::page_after] to fetch the next one.
 ///
+/// Sends Yahoo's default language and region (`en-US`, `US`): this function
+/// takes no region, and `Providers::scope` does not carry one.
+///
 /// # Examples
 ///
 /// ```no_run
@@ -365,6 +368,9 @@ pub async fn hours(region: Option<Region>) -> Result<crate::models::market::hour
 /// Returns comprehensive sector information including overview, performance,
 /// top companies, ETFs, mutual funds, industries, and research reports.
 ///
+/// Sends Yahoo's default language and region (`en-US`, `US`): this function
+/// takes no region, and `Providers::scope` does not carry one.
+///
 /// # Arguments
 ///
 /// * `sector_type` - The sector to fetch data for
@@ -395,6 +401,9 @@ pub async fn sector(sector_type: Sector) -> Result<SectorData> {
 /// Returns comprehensive industry information including overview, performance,
 /// top companies, top performing companies, top growth companies, and research reports.
 ///
+/// Sends Yahoo's default language and region (`en-US`, `US`): this function
+/// takes no region, and `Providers::scope` does not carry one.
+///
 /// # Arguments
 ///
 /// * `industry` - The industry to fetch, such as [`Industry::Semiconductors`]
@@ -423,6 +432,9 @@ pub async fn industry(industry: Industry) -> Result<IndustryData> {
 /// Get list of available currencies
 ///
 /// Returns currency information from Yahoo Finance.
+///
+/// Sends Yahoo's default language and region (`en-US`, `US`): this function
+/// takes no region, and `Providers::scope` does not carry one.
 ///
 /// # Examples
 ///

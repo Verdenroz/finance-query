@@ -98,7 +98,7 @@ provider_build_client!(
     rate_const = FMP_RATE_PER_SEC,
     provider_key = "fmp",
     env_var = "FMP_API_KEY",
-    env_missing_reason = "FMP_API_KEY not set. Call fmp::init(key) or set FMP_API_KEY env var.",
+    provider = finance_query_base::Provider::Fmp,
     builder = client::FmpClientBuilder,
     client_ty = client::FmpClient,
 );
