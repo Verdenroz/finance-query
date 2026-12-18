@@ -24,6 +24,9 @@ impl finance_query::ChartProvider for Bars {
         interval: Interval,
         range: TimeRange,
     ) -> finance_query::Result<Chart> {
+        if symbol == "MISSING" {
+            return Err(finance_query::FinanceError::server(502, "no bars"));
+        }
         let candles: Vec<Candle> = (0..60)
             .map(|i| {
                 let p = 100.0 + (i as f64 * 0.7).sin() * 5.0;
@@ -160,4 +163,27 @@ async fn a_benchmark_chart_comes_from_the_same_provider_set() {
         .expect("runs");
 
     assert!(result.benchmark.is_some());
+}
+
+#[tokio::test]
+async fn a_failed_benchmark_fetch_names_the_benchmark() {
+    let ticker = providers()
+        .await
+        .ticker("ACME")
+        .build()
+        .await
+        .expect("builds");
+
+    let err = ticker
+        .backtest_with_benchmark(
+            SmaCrossover::new(3, 8),
+            Interval::OneHour,
+            TimeRange::OneMonth,
+            None,
+            "MISSING",
+        )
+        .await
+        .unwrap_err();
+
+    assert!(err.to_string().contains("MISSING"), "{err}");
 }

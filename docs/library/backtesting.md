@@ -969,7 +969,7 @@ query($spec: JSON) {
 
 ## Benchmark comparison
 
-Compare your strategy against a benchmark symbol:
+Compare your strategy against a benchmark symbol. The benchmark chart comes from the same providers as the ticker, so pick a symbol the routed `CHART` provider serves; a failed benchmark fetch returns `BacktestError::Chart` with the benchmark symbol in its message.
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;

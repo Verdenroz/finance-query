@@ -295,6 +295,27 @@ pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
 }
 
 #[cfg(feature = "backtesting")]
+#[derive(Debug)]
+struct BenchmarkChartError {
+    symbol: String,
+    source: FinanceError,
+}
+
+#[cfg(feature = "backtesting")]
+impl std::fmt::Display for BenchmarkChartError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "benchmark {}: {}", self.symbol, self.source)
+    }
+}
+
+#[cfg(feature = "backtesting")]
+impl std::error::Error for BenchmarkChartError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
+
+#[cfg(feature = "backtesting")]
 fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<FinanceError>) {
     match fetched {
         Ok(dividends) => (dividends, None),
@@ -1147,6 +1168,11 @@ impl Ticker {
     #[cfg(feature = "backtesting")]
     /// Run a backtest and compare performance against a benchmark symbol.
     ///
+    /// The benchmark chart is fetched through this handle's providers, so
+    /// `benchmark` must be a symbol the routed `CHART` provider serves. A
+    /// failed benchmark fetch returns [`BacktestError::Chart`](backtesting::BacktestError::Chart)
+    /// naming the benchmark.
+    ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
     /// `interval`. An explicit config's `bars_per_year` is used as given.
     pub async fn backtest_with_benchmark<S: backtesting::Strategy>(
@@ -1174,7 +1200,12 @@ impl Ticker {
             self.dividends(range)
         );
         let chart = chart.map_err(backtesting::BacktestError::chart)?;
-        let bench_chart = bench_chart.map_err(backtesting::BacktestError::chart)?;
+        let bench_chart = bench_chart.map_err(|source| {
+            backtesting::BacktestError::chart(BenchmarkChartError {
+                symbol: benchmark.to_string(),
+                source,
+            })
+        })?;
         let (dividends, dividend_error) = split_dividends(dividends);
         let mut result = backtesting::BacktestEngine::new(config).run_with_benchmark(
             &self.symbol,
