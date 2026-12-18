@@ -328,7 +328,7 @@ pub use tickers::BatchIndicatorsResponse;
 // ============================================================================
 // Capability-routed response types (DISCOVERY / CALENDAR / MARKET / CHART)
 pub use models::calendar::market::{
-    CalendarDetail, CalendarKind, HolidayStatus, MarketCalendarEntry,
+    CalendarDetail, CalendarKind, EarningsTime, HolidayStatus, IpoDealStatus, MarketCalendarEntry,
 };
 pub use models::chart::{PriceAdjustment, StockBar};
 pub use models::discovery::listings::{StockListing, StockType, TickerChange};

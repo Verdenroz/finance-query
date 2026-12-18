@@ -392,7 +392,7 @@ pub const CALENDAR_EVENT_UNION_SELECTION: &str = "{ \
     ... on GqlExDividendEvent { amount } \
     ... on GqlDividendPaymentEvent { amount } \
     ... on GqlOptionsExpirationEvent { contractCount } \
-    ... on GqlEconomicReleaseEvent { name seriesId } \
+    ... on GqlEconomicReleaseEvent { name releaseId } \
     ... on GqlUnknownEvent { raw } \
 }";
 

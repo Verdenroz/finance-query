@@ -65,6 +65,10 @@ pub struct EarningsCalendar {
     /// High revenue estimate
     #[serde(default)]
     pub revenue_high: Option<FormattedValue<i64>>,
+
+    /// Whether the earnings date is an estimate rather than confirmed
+    #[serde(default)]
+    pub is_earnings_date_estimate: Option<bool>,
 }
 
 impl CalendarEvents {

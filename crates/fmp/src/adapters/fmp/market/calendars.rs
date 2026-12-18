@@ -50,7 +50,7 @@ pub struct IpoCalendarEntryDTO {
     pub symbol: Option<String>,
     /// Exchange.
     pub exchange: Option<String>,
-    /// Number of actions (shares offered).
+    /// Deal status (e.g. `"Expected"`, `"Priced"`).
     pub actions: Option<String>,
     /// Shares offered.
     pub shares: Option<f64>,
@@ -218,7 +218,7 @@ pub async fn fetch_market_calendar_response(
                     init!(<CalendarDetail>::Ipo {
                         company: e.company,
                         exchange: e.exchange,
-                        actions: e.actions,
+                        actions: e.actions.and_then(|a| a.parse().ok()),
                         shares: e.shares,
                         price_range: e.price_range,
                         market_cap: e.market_cap,
