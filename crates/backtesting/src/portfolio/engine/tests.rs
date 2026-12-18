@@ -1,5 +1,5 @@
 use super::*;
-use crate::portfolio::config::{PortfolioConfig, RebalanceMode};
+use crate::portfolio::config::{AllocationMode, PortfolioConfig};
 use crate::signal::SignalDirection;
 use crate::strategy::{Strategy, StrategyContext};
 use crate::{BacktestConfig, SmaCrossover};
@@ -68,7 +68,7 @@ fn test_sym_max_leverage_stays_unlevered_when_an_entry_draws_on_grown_cash() {
             .build()
             .unwrap(),
     )
-    .rebalance(RebalanceMode::AvailableCapital);
+    .allocation(AllocationMode::AvailableCapital);
 
     let result = PortfolioEngine::new(config)
         .run(&data, |sym| {
@@ -355,7 +355,7 @@ fn test_equal_weight_allocation() {
             .build()
             .unwrap(),
     )
-    .rebalance(RebalanceMode::EqualWeight)
+    .allocation(AllocationMode::EqualWeight)
     .max_total_positions(2);
 
     let engine = PortfolioEngine::new(config);
@@ -717,7 +717,7 @@ fn symbol_order_does_not_change_any_result_bit() {
     let mut reversed = data.clone();
     reversed.reverse();
     let config =
-        PortfolioConfig::new(BacktestConfig::default()).rebalance(RebalanceMode::EqualWeight);
+        PortfolioConfig::new(BacktestConfig::default()).allocation(AllocationMode::EqualWeight);
     let run = |data: &[SymbolData]| {
         PortfolioEngine::new(config.clone())
             .run(data, |_| TimedLongStrategy {
@@ -776,7 +776,7 @@ fn portfolio_input_errors_are_reported_before_the_run() {
     );
     assert_eq!(
         invalid_param(
-            config().rebalance(RebalanceMode::CustomWeights(HashMap::from([(
+            config().allocation(AllocationMode::CustomWeights(HashMap::from([(
                 "B".to_string(),
                 0.5
             )]))),

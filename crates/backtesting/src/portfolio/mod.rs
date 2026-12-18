@@ -6,13 +6,13 @@
 //!
 //! ```ignore
 //! use finance_query::backtesting::portfolio::{
-//!     PortfolioConfig, PortfolioEngine, SymbolData, RebalanceMode,
+//!     PortfolioConfig, PortfolioEngine, SymbolData, AllocationMode,
 //! };
 //! use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 //!
 //! let config = PortfolioConfig::new(BacktestConfig::default())
 //!     .max_total_positions(3)
-//!     .rebalance(RebalanceMode::EqualWeight);
+//!     .allocation(AllocationMode::EqualWeight);
 //!
 //! let symbol_data = vec![
 //!     SymbolData::new("AAPL", aapl_candles),
@@ -31,6 +31,6 @@ mod config;
 mod engine;
 mod result;
 
-pub use config::{PortfolioConfig, RebalanceMode};
+pub use config::{AllocationMode, PortfolioConfig};
 pub use engine::{PortfolioEngine, SymbolData};
 pub use result::{AllocationSnapshot, PortfolioResult};

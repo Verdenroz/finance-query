@@ -263,7 +263,7 @@ impl ParetoReport {
     /// Converts the front's scores to a long-format polars DataFrame.
     ///
     /// Columns are `point` (u64, 1-based position in the front), `objective` (enum, the
-    /// `OptimizeMetric` in snake_case) and `score` (f64, null for an unbounded ratio), one
+    /// `OptimizeMetric` in snake_case) and `score` (f64, null for a ratio with no finite value), one
     /// row per point and objective.
     /// Scores are the optimizer's maximised values, so `MinDrawdown` is the negated drawdown.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
@@ -451,6 +451,8 @@ mod tests {
             max_drawdown: stats(2.0),
             sharpe_ratio: stats(3.0).map(Some),
             profit_factor: stats(4.0).map(Some),
+            undefined_sharpe_paths: 0,
+            undefined_profit_factor_paths: 0,
         };
         let df = report.to_dataframe().unwrap();
 
