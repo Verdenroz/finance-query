@@ -48,8 +48,8 @@ impl BacktestResult {
     /// so that a sparsely-firing tag is not penalised by an inflated
     /// annualisation factor.
     ///
-    /// Returns a zero-valued `PerformanceMetrics` (all fields zero except
-    /// `total_return`) when no tagged trades exist.
+    /// Returns empty metrics (counts and sums zero, every ratio `None`) when
+    /// no tagged trades exist.
     pub fn metrics_by_tag(&self, tag: &str) -> PerformanceMetrics {
         // Single pass: collect tagged trades and build synthetic equity curve.
         let mut equity = self.initial_capital;
@@ -101,7 +101,7 @@ impl BacktestResult {
             self.config.risk_free_rate,
             bpy,
         );
-        partial_period_adjust(metrics, equity_curve.len(), bpy)
+        partial_period_adjust(metrics, &equity_curve)
     }
 
     /// Return a sorted, deduplicated list of all tags used across all trades.

@@ -205,6 +205,17 @@ pub(super) fn calculate_max_drawdown_bars(equity_curve: &[EquityPoint]) -> usize
     max_duration.max(current_duration)
 }
 
+const SECONDS_PER_YEAR: f64 = 365.25 * 24.0 * 3600.0;
+
+/// Calendar years between the first and last equity points, `0.0` for a curve
+/// with fewer than two points.
+pub(super) fn years_spanned(equity_curve: &[EquityPoint]) -> f64 {
+    match equity_curve {
+        [first, .., last] => (last.timestamp - first.timestamp) as f64 / SECONDS_PER_YEAR,
+        _ => 0.0,
+    }
+}
+
 /// Calculate periodic returns from equity curve
 pub(super) fn calculate_periodic_returns(equity_curve: &[EquityPoint]) -> Vec<f64> {
     if equity_curve.len() < 2 {
@@ -382,13 +393,7 @@ pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
 /// Falls back to `fallback_bpy` when the slice has fewer than two points or
 /// its timestamp span is non-positive.
 pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f64) -> f64 {
-    let [first, .., last] = equity_slice else {
-        return fallback_bpy;
-    };
-    let first_ts = first.timestamp as f64;
-    let last_ts = last.timestamp as f64;
-    let seconds_per_year = 365.25 * 24.0 * 3600.0;
-    let years = (last_ts - first_ts) / seconds_per_year;
+    let years = years_spanned(equity_slice);
     if years <= 0.0 {
         return fallback_bpy;
     }
@@ -397,8 +402,7 @@ pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f6
     ((equity_slice.len() - 1) as f64 / years).max(1.0)
 }
 
-/// Drop time-scaled ratios when a period slice covers less than half a year
-/// of bars.
+/// Drop time-scaled ratios when a period slice spans less than half a year.
 ///
 /// Geometric annualisation of a sub-half-year return magnifies the result
 /// by raising `growth` to a power > 2, making `annualized_return`,
@@ -407,11 +411,9 @@ pub(super) fn infer_bars_per_year(equity_slice: &[EquityPoint], fallback_bpy: f6
 /// `None` for such a slice.
 pub(super) fn partial_period_adjust(
     mut metrics: PerformanceMetrics,
-    slice_len: usize,
-    bpy: f64,
+    slice: &[EquityPoint],
 ) -> PerformanceMetrics {
-    let periods = slice_len.saturating_sub(1) as f64;
-    if periods / bpy < 0.5 {
+    if years_spanned(slice) < 0.5 {
         metrics.annualized_return = None;
         metrics.calmar_ratio = None;
         metrics.serenity_ratio = None;
@@ -642,18 +644,21 @@ mod tests {
 
     #[test]
     fn partial_period_adjust_drops_annualised_fields_for_short_slice() {
-        // C-2: a 10-bar slice with bpy=252 → years ≈ 0.036 < 0.5 → zero out
-        let dummy_metrics = PerformanceMetrics::calculate(
+        // Ten daily points span 9 days, under half a year.
+        let slice: Vec<EquityPoint> = (0..10)
+            .map(|i| equity_point(ts("2023-01-02") + i * 86_400, 10_000.0 + i as f64, 0.0))
+            .collect();
+        let metrics = PerformanceMetrics::calculate(
             &[make_trade(100.0, 10.0, true)],
-            &[equity_point(0, 10000.0, 0.0), equity_point(1, 11000.0, 0.0)],
+            &slice,
             10000.0,
             0,
             0,
             0.0,
             252.0,
         );
-        assert!(dummy_metrics.annualized_return.is_some());
-        let adjusted = partial_period_adjust(dummy_metrics, 10, 252.0);
+        assert!(metrics.annualized_return.is_some());
+        let adjusted = partial_period_adjust(metrics, &slice);
         assert_eq!(adjusted.annualized_return, None);
         assert_eq!(adjusted.calmar_ratio, None);
         assert_eq!(adjusted.serenity_ratio, None);
@@ -661,10 +666,13 @@ mod tests {
 
     #[test]
     fn partial_period_adjust_preserves_full_year_metrics() {
-        // A 252-bar slice with bpy=252 → years ≈ 1.0 ≥ 0.5 → no change
+        let slice = [
+            equity_point(ts("2023-01-02"), 10000.0, 0.0),
+            equity_point(ts("2024-01-02"), 11000.0, 0.0),
+        ];
         let metrics = PerformanceMetrics::calculate(
             &[make_trade(100.0, 10.0, true)],
-            &[equity_point(0, 10000.0, 0.0), equity_point(1, 11000.0, 0.0)],
+            &slice,
             10000.0,
             0,
             0,
@@ -672,7 +680,8 @@ mod tests {
             252.0,
         );
         let ann_before = metrics.annualized_return;
-        let adjusted = partial_period_adjust(metrics, 252, 252.0);
+        assert!(ann_before.is_some());
+        let adjusted = partial_period_adjust(metrics, &slice);
         assert_eq!(adjusted.annualized_return, ann_before);
     }
 

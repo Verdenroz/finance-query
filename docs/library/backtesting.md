@@ -250,7 +250,7 @@ let strategy = StrategyBuilder::new("SMA with Warmup")
 
 ## Configuration
 
-Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`). A config you pass keeps its `bars_per_year` as given, so set it to match the interval when you build one.
+Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`). A config you pass keeps its `bars_per_year` as given, so set it to match the interval when you build one. `bars_per_year` annualises Sharpe, Sortino and the benchmark metrics and turns the annual risk-free, borrow and margin rates into per-bar rates; the interval default assumes a US equity session, so for an asset that trades around the clock, such as crypto, pass `365.0` for daily bars or `8760.0` for hourly. `annualized_return` does not use it: it compounds the total return over the calendar time between the first and last bars.
 
 <!-- soothfast:bind finance_query::backtesting::BacktestConfig -->
 
@@ -272,7 +272,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .trailing_stop_rate(0.03)        // 3% trailing stop
         .allow_short(true)
         .position_size_fraction(0.5)         // use 50% of capital per trade
-        .bars_per_year(252.0)           // for annualized metric calculations
+        .bars_per_year(252.0)           // Sharpe/Sortino annualisation; 365.0 for 24/7 daily bars
         .risk_free_rate(0.04)           // 4% annual risk-free rate
         .reinvest_dividends(true)
         .close_at_end(true)             // close open positions at final bar

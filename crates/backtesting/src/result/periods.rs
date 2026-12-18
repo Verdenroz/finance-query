@@ -25,9 +25,8 @@ impl BacktestResult {
     ///   periods will show systematically low trade counts per year.
     /// - Partial years: the first and last year of a backtest typically
     ///   cover fewer than 12 months.  `annualized_return`, `calmar_ratio`,
-    ///   and `serenity_ratio` are set to `0.0` for slices shorter than half a
-    ///   year (`< bars_per_year / 2` bars) to prevent geometric-compounding
-    ///   distortion.
+    ///   and `serenity_ratio` are `None` for slices spanning less than half a
+    ///   year, where geometric compounding would distort them.
     /// - `total_signals` / `executed_signals`: these fields are `0` in
     ///   period breakdowns because signal records are not partitioned per
     ///   period.  Use [`BacktestResult::signals`] directly if needed.
@@ -107,8 +106,7 @@ impl BacktestResult {
                     self.config.risk_free_rate,
                     bpy,
                 );
-                let slice_len = equity_slice.len();
-                (day, partial_period_adjust(metrics, slice_len, bpy))
+                (day, partial_period_adjust(metrics, &equity_slice))
             })
             .collect()
     }
@@ -166,12 +164,7 @@ impl BacktestResult {
                     self.config.risk_free_rate,
                     self.config.bars_per_year,
                 );
-                let slice_len = equity_slice.len();
-                // C-2: suppress annualised metrics for sub-half-year slices.
-                (
-                    key,
-                    partial_period_adjust(metrics, slice_len, self.config.bars_per_year),
-                )
+                (key, partial_period_adjust(metrics, &equity_slice))
             })
             .collect()
     }

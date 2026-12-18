@@ -5,7 +5,7 @@ use super::stats::{
     analyze_trades, calculate_consecutive, calculate_kelly, calculate_max_drawdown_bars,
     calculate_max_idle_secs, calculate_omega_ratio, calculate_periodic_returns,
     calculate_risk_ratios, calculate_sqn, calculate_tail_ratio, calculate_time_in_market,
-    calculate_ulcer_index, calculate_win_loss_durations,
+    calculate_ulcer_index, calculate_win_loss_durations, years_spanned,
 };
 use crate::position::Trade;
 
@@ -22,10 +22,12 @@ pub struct PerformanceMetrics {
     /// Total return as a fraction (`0.1652` means +16.52%).
     pub total_return: f64,
 
-    /// Annualized return as a fraction (`0.1652` means +16.52%), assuming `bars_per_year`
-    /// bars per year.
+    /// Annualized return as a fraction (`0.1652` means +16.52%).
     ///
-    /// `None` when the equity curve has fewer than two points.
+    /// Compounds `total_return` over the calendar time between the first and
+    /// last equity points, in 365.25-day years, so it does not depend on
+    /// `bars_per_year`. `None` when the curve spans no time or the
+    /// compounded rate overflows `f64`.
     pub annualized_return: Option<f64>,
 
     /// Sharpe ratio (uses the configured `risk_free_rate`).
@@ -249,7 +251,7 @@ impl PerformanceMetrics {
         let total_return = (final_equity / initial_capital) - 1.0;
         Self {
             total_return,
-            annualized_return: (equity_curve.len() > 1).then_some(0.0),
+            annualized_return: (years_spanned(equity_curve) > 0.0).then_some(0.0),
             sharpe_ratio: None,
             sortino_ratio: None,
             max_drawdown: 0.0,
@@ -295,9 +297,10 @@ impl PerformanceMetrics {
     /// `risk_free_rate` is the annual rate (e.g. `0.05` for 5%). It is
     /// converted to a per-bar rate internally before computing Sharpe/Sortino.
     ///
-    /// `bars_per_year` controls annualisation (e.g. `252.0` for daily US equity
-    /// bars, `52.0` for weekly, `1638.0` for hourly). Affects annualised return,
-    /// Sharpe, Sortino, and Calmar calculations.
+    /// `bars_per_year` annualises the per-bar Sharpe and Sortino and the
+    /// risk-free rate (e.g. `252.0` for daily US equity bars, `365.0` for daily
+    /// bars that trade every day). The annualised return uses the curve's
+    /// timestamps instead.
     pub(crate) fn calculate(
         trades: &[Trade],
         equity_curve: &[EquityPoint],
@@ -318,7 +321,7 @@ impl PerformanceMetrics {
 
         // Zero drawdown with both endpoints at initial capital means a flat
         // curve: any excursion draws down or moves an endpoint. Flat with no
-        // trades zeroes every remaining metric, so skip the risk block.
+        // trades leaves every ratio undefined, so skip the risk block.
         if trades.is_empty()
             && risk_free_rate >= 0.0
             && max_drawdown == 0.0
@@ -342,19 +345,17 @@ impl PerformanceMetrics {
 
         let total_return = (final_equity / initial_capital) - 1.0;
 
-        // Annualized return using configured bars_per_year.
-        // Use return periods (N-1), not points (N), to avoid overestimating
-        // elapsed time for short series.
-        let num_periods = equity_curve.len().saturating_sub(1);
-        let years = num_periods as f64 / bars_per_year;
+        let years = years_spanned(equity_curve);
         let growth = final_equity / initial_capital;
-        let annualized_return = (years > 0.0).then(|| {
-            if growth <= 0.0 {
-                -1.0
-            } else {
-                growth.powf(1.0 / years) - 1.0
-            }
-        });
+        let annualized_return = (years > 0.0)
+            .then(|| {
+                if growth <= 0.0 {
+                    -1.0
+                } else {
+                    growth.powf(1.0 / years) - 1.0
+                }
+            })
+            .filter(|r| r.is_finite());
 
         // Sharpe and Sortino ratios (computed in one pass over shared excess returns)
         let returns: Vec<f64> = calculate_periodic_returns(equity_curve);
@@ -642,6 +643,7 @@ mod tests {
     #[test]
     fn test_drawdown_ratios_match_percent_formulas() {
         let trade = make_trade(100.0, 0.1, true);
+        let year = 31_557_600;
         let equity = vec![
             EquityPoint {
                 timestamp: 0,
@@ -649,12 +651,12 @@ mod tests {
                 drawdown: 0.0,
             },
             EquityPoint {
-                timestamp: 1,
+                timestamp: year / 2,
                 equity: 9500.0,
                 drawdown: 0.05,
             },
             EquityPoint {
-                timestamp: 2,
+                timestamp: year,
                 equity: 11000.0,
                 drawdown: 0.0,
             },
@@ -668,6 +670,26 @@ mod tests {
         let ulcer = (25.0f64 / 3.0).sqrt();
         assert!((m.ulcer_index - ulcer).abs() < 1e-9);
         assert!((m.serenity_ratio.unwrap() - 8.0 / ulcer).abs() < 1e-9);
+    }
+
+    #[test]
+    fn annualized_return_compounds_over_the_calendar_span() {
+        // Two points four calendar years apart: four years at 10%, whatever
+        // bars_per_year says.
+        let equity = vec![
+            EquityPoint {
+                timestamp: 0,
+                equity: 10_000.0,
+                drawdown: 0.0,
+            },
+            EquityPoint {
+                timestamp: 4 * 31_557_600,
+                equity: 14_641.0,
+                drawdown: 0.0,
+            },
+        ];
+        let m = PerformanceMetrics::calculate(&[], &equity, 10_000.0, 0, 0, 0.0, 252.0);
+        assert!((m.annualized_return.unwrap() - 0.1).abs() < 1e-12);
     }
 
     #[test]

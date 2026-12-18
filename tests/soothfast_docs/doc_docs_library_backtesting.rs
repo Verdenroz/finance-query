@@ -251,7 +251,7 @@ fn doc_block_line_257() {
             .trailing_stop_rate(0.03)        // 3% trailing stop
             .allow_short(true)
             .position_size_fraction(0.5)         // use 50% of capital per trade
-            .bars_per_year(252.0)           // for annualized metric calculations
+            .bars_per_year(252.0)           // Sharpe/Sortino annualisation; 365.0 for 24/7 daily bars
             .risk_free_rate(0.04)           // 4% annual risk-free rate
             .reinvest_dividends(true)
             .close_at_end(true)             // close open positions at final bar
