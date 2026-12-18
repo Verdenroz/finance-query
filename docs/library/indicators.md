@@ -11,14 +11,14 @@ Add the `indicators` feature to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-finance-query = { version = "4", features = ["indicators"] }
+finance-query = { version = "4.0.0-rc.1", features = ["indicators"] }
 ```
 
 Or enable it alongside other features:
 
 ```toml
 [dependencies]
-finance-query = { version = "4", features = ["dataframe", "indicators"] }
+finance-query = { version = "4.0.0-rc.1", features = ["dataframe", "indicators"] }
 ```
 
 ## Getting started
