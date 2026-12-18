@@ -9,13 +9,10 @@ use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BalanceSheetHistory, BalanceSheetHistoryQuarterly, CalendarEvents, CashflowStatementHistory,
-    CashflowStatementHistoryQuarterly, Earnings, EarningsHistory, EarningsTrend, EquityPerformance,
-    FundOwnership, FundPerformance, FundProfile, IncomeStatementHistory,
-    IncomeStatementHistoryQuarterly, IndexTrend, IndustryTrend, InsiderHolders,
-    InsiderTransactions, InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity,
-    QuoteSummaryResponse, RecommendationTrend, SecFilings, SectorTrend, TopHoldings,
-    UpgradeDowngradeHistory,
+    CalendarEvents, Earnings, EarningsHistory, EarningsTrend, EquityPerformance, FundOwnership,
+    FundPerformance, FundProfile, IndexTrend, IndustryTrend, InsiderHolders, InsiderTransactions,
+    InstitutionOwnership, MajorHoldersBreakdown, NetSharePurchaseActivity, QuoteSummaryResponse,
+    RecommendationTrend, SecFilings, SectorTrend, TopHoldings, UpgradeDowngradeHistory,
 };
 
 /// Flattened quote data with deduplicated fields
@@ -45,6 +42,12 @@ use super::{
 /// - Price → SummaryDetail → DefaultKeyStatistics → FinancialData → AssetProfile
 ///
 /// All fields are optional since Yahoo Finance may not return all data for every symbol.
+///
+/// # Dates
+///
+/// `ex_dividend_date`, `last_dividend_date`, `last_split_date`, `last_fiscal_year_end`,
+/// `next_fiscal_year_end` and `most_recent_quarter` are calendar dates held as Unix seconds
+/// at UTC midnight, as Yahoo sends them, rather than `NaiveDate`.
 ///
 /// # DataFrame Conversion
 ///
@@ -462,7 +465,7 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub net_income_to_common: Option<F::Value<i64>>,
 
-    /// Debt to equity ratio
+    /// Debt to equity, in percent points (84.3 means debt is 84.3% of equity)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub debt_to_equity: Option<F::Value<f64>>,
 
@@ -487,7 +490,7 @@ pub struct Quote<F: Format = Both> {
     pub operating_cashflow: Option<F::Value<i64>>,
 
     // ===== MARGINS =====
-    /// Profit margins
+    /// Profit margin, as a fraction (0.25 = 25%)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub profit_margins: Option<F::Value<f64>>,
 
@@ -663,7 +666,7 @@ pub struct Quote<F: Format = Both> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message_board_id: Option<String>,
 
-    /// Exchange data delay in seconds
+    /// Exchange data delay, in minutes
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exchange_data_delayed_by: Option<i32>,
 
@@ -673,10 +676,14 @@ pub struct Quote<F: Format = Both> {
     pub nav_price: Option<F::Value<f64>>,
 
     /// Total assets (for funds)
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "crate::models::format::integral::<F, _>",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub total_assets: Option<F::Value<i64>>,
 
-    /// Yield (for bonds/funds)
+    /// Yield (for bonds/funds), as a fraction (0.04 = 4%)
     #[serde(rename = "yield", skip_serializing_if = "Option::is_none")]
     pub yield_value: Option<F::Value<f64>>,
 
@@ -774,48 +781,6 @@ pub struct Quote<F: Format = Both> {
     /// SEC filings
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sec_filings: Option<SecFilings>,
-
-    /// Balance sheet history (annual).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::Balance`](finance_query_types::constants::StatementType::Balance) and [`Frequency::Annual`](finance_query_types::constants::Frequency::Annual) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub balance_sheet_history: Option<BalanceSheetHistory>,
-
-    /// Balance sheet history (quarterly).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::Balance`](finance_query_types::constants::StatementType::Balance) and [`Frequency::Quarterly`](finance_query_types::constants::Frequency::Quarterly) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub balance_sheet_history_quarterly: Option<BalanceSheetHistoryQuarterly>,
-
-    /// Cash flow statement history (annual).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::CashFlow`](finance_query_types::constants::StatementType::CashFlow) and [`Frequency::Annual`](finance_query_types::constants::Frequency::Annual) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cashflow_statement_history: Option<CashflowStatementHistory>,
-
-    /// Cash flow statement history (quarterly).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::CashFlow`](finance_query_types::constants::StatementType::CashFlow) and [`Frequency::Quarterly`](finance_query_types::constants::Frequency::Quarterly) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub cashflow_statement_history_quarterly: Option<CashflowStatementHistoryQuarterly>,
-
-    /// Income statement history (annual).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::Income`](finance_query_types::constants::StatementType::Income) and [`Frequency::Annual`](finance_query_types::constants::Frequency::Annual) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub income_statement_history: Option<IncomeStatementHistory>,
-
-    /// Income statement history (quarterly).
-    ///
-    /// Always `None` on `Quote`: use `Ticker::financials` with
-    /// [`StatementType::Income`](finance_query_types::constants::StatementType::Income) and [`Frequency::Quarterly`](finance_query_types::constants::Frequency::Quarterly) instead.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub income_statement_history_quarterly: Option<IncomeStatementHistoryQuarterly>,
 
     /// Equity performance (returns vs benchmark across multiple time periods)
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1074,13 +1039,21 @@ impl Quote<Both> {
             sector: asset_profile
                 .and_then(|a| a.sector.clone())
                 .or_else(|| summary_profile.and_then(|s| s.sector.clone())),
-            sector_key: asset_profile.and_then(|a| a.sector_key.clone()),
-            sector_display: asset_profile.and_then(|a| a.sector_display.clone()),
+            sector_key: asset_profile
+                .and_then(|a| a.sector_key.clone())
+                .or_else(|| summary_profile.and_then(|s| s.sector_key.clone())),
+            sector_display: asset_profile
+                .and_then(|a| a.sector_display.clone())
+                .or_else(|| summary_profile.and_then(|s| s.sector_display.clone())),
             industry: asset_profile
                 .and_then(|a| a.industry.clone())
                 .or_else(|| summary_profile.and_then(|s| s.industry.clone())),
-            industry_key: asset_profile.and_then(|a| a.industry_key.clone()),
-            industry_display: asset_profile.and_then(|a| a.industry_display.clone()),
+            industry_key: asset_profile
+                .and_then(|a| a.industry_key.clone())
+                .or_else(|| summary_profile.and_then(|s| s.industry_key.clone())),
+            industry_display: asset_profile
+                .and_then(|a| a.industry_display.clone())
+                .or_else(|| summary_profile.and_then(|s| s.industry_display.clone())),
             long_business_summary: asset_profile
                 .and_then(|a| a.long_business_summary.clone())
                 .or_else(|| summary_profile.and_then(|s| s.long_business_summary.clone())),
@@ -1162,14 +1135,6 @@ impl Quote<Both> {
             major_holders_breakdown: response.major_holders_breakdown.as_deref().cloned(),
             net_share_purchase_activity: response.net_share_purchase_activity.as_deref().cloned(),
             sec_filings: response.sec_filings.as_deref().cloned(),
-            // Financial statement history is fetched via the dedicated financials() endpoint
-            // (timeseries API), not from quoteSummary, so it is always None here.
-            balance_sheet_history: None,
-            balance_sheet_history_quarterly: None,
-            cashflow_statement_history: None,
-            cashflow_statement_history_quarterly: None,
-            income_statement_history: None,
-            income_statement_history_quarterly: None,
             equity_performance: response.equity_performance.as_deref().cloned(),
             index_trend: response.index_trend.as_deref().cloned(),
             industry_trend: response.industry_trend.as_deref().cloned(),
@@ -1182,22 +1147,15 @@ impl Quote<Both> {
 
     /// Returns the most relevant current price based on market state
     ///
-    /// Returns post-market price if in post-market, pre-market price if in pre-market,
-    /// otherwise regular market price.
+    /// Same rules as [`Price::live_price`](super::price::Price::live_price).
     pub fn live_price(&self) -> Option<f64> {
-        if self.market_state == Some(MarketState::Post) {
-            self.post_market_price
-                .as_ref()
-                .and_then(|p| p.raw)
-                .or_else(|| self.regular_market_price.as_ref()?.raw)
-        } else if self.market_state == Some(MarketState::Pre) {
-            self.pre_market_price
-                .as_ref()
-                .and_then(|p| p.raw)
-                .or_else(|| self.regular_market_price.as_ref()?.raw)
-        } else {
-            self.regular_market_price.as_ref()?.raw
-        }
+        use super::price::{live_price, raw};
+        live_price(
+            self.market_state.as_ref(),
+            (raw(&self.regular_market_price), self.regular_market_time),
+            (raw(&self.pre_market_price), self.pre_market_time),
+            (raw(&self.post_market_price), self.post_market_time),
+        )
     }
 
     /// Returns the day's trading range as (low, high)
@@ -1227,5 +1185,66 @@ impl Quote<Both> {
     /// Returns whether this is in post-market trading
     pub fn is_post_market(&self) -> bool {
         self.market_state == Some(MarketState::Post)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn live_price_after_post_market_uses_the_post_price() {
+        let quote: Quote = serde_json::from_value(serde_json::json!({
+            "symbol": "AAPL",
+            "marketState": "POSTPOST",
+            "regularMarketPrice": {"raw": 100.0},
+            "postMarketPrice": {"raw": 101.0},
+            "postMarketTime": 200
+        }))
+        .unwrap();
+        assert_eq!(quote.live_price(), Some(101.0));
+    }
+
+    #[test]
+    fn total_assets_accepts_an_integral_float() {
+        let quote: Quote = serde_json::from_value(serde_json::json!({
+            "symbol": "SPY",
+            "totalAssets": 6.1282399E11
+        }))
+        .unwrap();
+        assert_eq!(
+            quote.total_assets.and_then(|v| v.raw),
+            Some(612_823_990_000)
+        );
+        let fractional = serde_json::from_value::<Quote>(serde_json::json!({
+            "symbol": "SPY",
+            "totalAssets": 1.5
+        }));
+        assert!(fractional.is_err());
+    }
+
+    #[test]
+    fn sector_and_industry_keys_fall_back_to_the_summary_profile() {
+        let summary_profile = serde_json::from_value(serde_json::json!({
+            "sectorKey": "technology",
+            "sectorDisp": "Technology",
+            "industryKey": "consumer-electronics",
+            "industryDisp": "Consumer Electronics"
+        }))
+        .unwrap();
+        let response = QuoteSummaryResponse {
+            symbol: "AAPL".into(),
+            summary_profile: Some(Box::new(summary_profile)),
+            ..Default::default()
+        };
+
+        let quote = Quote::from_response(&response, None, None);
+        assert_eq!(quote.sector_key.as_deref(), Some("technology"));
+        assert_eq!(quote.sector_display.as_deref(), Some("Technology"));
+        assert_eq!(quote.industry_key.as_deref(), Some("consumer-electronics"));
+        assert_eq!(
+            quote.industry_display.as_deref(),
+            Some("Consumer Electronics")
+        );
     }
 }

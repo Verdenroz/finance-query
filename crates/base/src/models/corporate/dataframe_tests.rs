@@ -98,12 +98,25 @@ fn earnings_row_frames() {
 #[test]
 fn earnings_trend_flattens_estimates() {
     let trend: EarningsTrend = parse(json!({
-        "trend": [{"endDate": "2024-12-31", "earningsEstimate": {"avg": fv(2.0)}}]
+        "trend": [{
+            "period": "0q",
+            "endDate": "2024-12-31",
+            "growth": fv(0.0248),
+            "earningsEstimate": {"avg": fv(2.0)}
+        }]
     }));
     let df = trend.to_dataframe().unwrap();
     let cols = columns(&df);
 
-    assert_eq!(cols[0], "end_date:date");
+    assert_eq!(cols[..3], ["period:str", "end_date:date", "growth:f64"]);
+    assert_eq!(
+        df.column("period").unwrap().str().unwrap().get(0),
+        Some("0q")
+    );
+    assert_eq!(
+        df.column("growth").unwrap().f64().unwrap().get(0),
+        Some(0.0248)
+    );
     assert!(cols.contains(&"earnings_estimate_avg:f64".to_string()));
     assert!(cols.contains(&"revenue_estimate_number_of_analysts:i64".to_string()));
     assert!(cols.contains(&"eps_trend_seven_days_ago:f64".to_string()));

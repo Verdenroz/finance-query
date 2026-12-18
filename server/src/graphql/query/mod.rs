@@ -82,10 +82,6 @@ fn order_by_input(
     entries
 }
 
-fn utc_midnight(date: chrono::NaiveDate) -> i64 {
-    date.and_time(chrono::NaiveTime::MIN).and_utc().timestamp()
-}
-
 /// Convert a library `Options` chain into its GraphQL representation,
 /// shared by the single-symbol `options` and batch `optionsBatch` resolvers.
 fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
@@ -102,8 +98,7 @@ fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
         open_interest: c.open_interest,
         bid: c.bid,
         ask: c.ask,
-        contract_size: c.contract_size.clone(),
-        expiration: c.expiration.map(utc_midnight),
+        expiration: c.expiration.map(|date| date.to_string()),
         last_trade_date: c.last_trade_date,
         implied_volatility: c.implied_volatility,
         in_the_money: c.in_the_money,
@@ -114,7 +109,7 @@ fn build_gql_options(opts: finance_query::Options) -> GqlOptions {
         expiration_dates: opts
             .expiration_dates()
             .into_iter()
-            .map(utc_midnight)
+            .map(|date| date.to_string())
             .collect(),
         strikes: opts.strikes(),
         calls,

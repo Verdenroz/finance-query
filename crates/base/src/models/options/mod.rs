@@ -6,7 +6,7 @@ mod chain;
 mod contract;
 pub mod response;
 
-pub use chain::{OptionChain, OptionsQuote};
+pub use chain::OptionChain;
 pub use contract::{Contracts, OptionContract};
 pub use response::Options;
 

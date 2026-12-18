@@ -314,7 +314,7 @@ pub struct AnnualReturn {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct PastQuarterlyReturns {
-    /// Quarterly returns
+    /// Quarterly returns, in Yahoo's raw JSON shape
     #[serde(default)]
     pub returns: Option<Vec<serde_json::Value>>,
 }
