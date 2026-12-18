@@ -1166,7 +1166,7 @@ impl Quote<Both> {
     }
 
     /// Returns the 52-week range as (low, high)
-    pub fn week_52_range(&self) -> Option<(f64, f64)> {
+    pub fn fifty_two_week_range(&self) -> Option<(f64, f64)> {
         let low = self.fifty_two_week_low.as_ref()?.raw?;
         let high = self.fifty_two_week_high.as_ref()?.raw?;
         Some((low, high))
