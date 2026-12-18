@@ -158,9 +158,10 @@ pub fn build_config(
 /// blocking pool, at most `BACKTEST_MAX_CONCURRENT` simulations at a time.
 ///
 /// A slot is taken before the fetch so a burst does not buffer every chart,
-/// and a wait past [`PERMIT_WAIT`] fails with [`BacktestBusy`]. Fetch failures
-/// keep their [`FinanceError`] (an unknown symbol stays a 404), and a series
-/// longer than [`MAX_BACKTEST_BARS`] is rejected as a bad request.
+/// and a wait past [`PERMIT_WAIT`] fails with [`BacktestBusy`]. Chart and
+/// dividend fetch failures keep their [`FinanceError`] (an unknown symbol stays
+/// a 404), and a series longer than [`MAX_BACKTEST_BARS`] is rejected as a bad
+/// request.
 pub async fn simulate<S: Strategy + 'static>(
     symbol: &str,
     strategy: S,
@@ -172,16 +173,25 @@ pub async fn simulate<S: Strategy + 'static>(
     let permit = acquire_slot(backtest_permits(), PERMIT_WAIT).await?;
     let ticker = Ticker::new(symbol).await?;
     let (chart, dividends) = tokio::join!(ticker.chart(interval, range), ticker.dividends(range));
-    let chart = chart?;
+    let (candles, dividends) = candles_and_dividends(chart.map(|c| c.candles), dividends)?;
     simulate_bars(
         permit,
         ticker.symbol(),
-        chart.candles,
-        dividends.unwrap_or_default(),
+        candles,
+        dividends,
         strategy,
         config,
     )
     .await
+}
+
+/// A run without its dividends would understate a long position's return, so
+/// either fetch failing fails the run.
+fn candles_and_dividends(
+    candles: Result<Vec<Candle>, FinanceError>,
+    dividends: Result<Vec<Dividend>, FinanceError>,
+) -> Result<(Vec<Candle>, Vec<Dividend>), ServiceError> {
+    Ok((candles?, dividends?))
 }
 
 /// The slot moves into the blocking closure so it frees when the simulation
@@ -428,6 +438,16 @@ mod tests {
         let err = run(&Arc::new(Semaphore::new(1)), MAX_BACKTEST_BARS + 1)
             .await
             .unwrap_err();
+        assert_eq!(status_of(err), Some(async_graphql::Value::from(400)));
+    }
+
+    #[test]
+    fn a_failed_dividend_fetch_fails_the_run() {
+        let err = candles_and_dividends(
+            Ok(candles(60)),
+            Err(FinanceError::invalid_parameter("range", "no dividends")),
+        )
+        .unwrap_err();
         assert_eq!(status_of(err), Some(async_graphql::Value::from(400)));
     }
 
