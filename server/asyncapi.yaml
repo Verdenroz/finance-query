@@ -232,11 +232,11 @@ components:
           type: number
           format: double
         change:
-          description: "Price change from the previous close, absent when not provided."
+          description: "Price change from the previous close, absent when not provided. Massive price streams\nnever set it."
           type: number
           format: double
         changePercent:
-          description: "Percent change from the previous close, absent when not provided."
+          description: "Percent change from the previous close, absent when not provided. Massive price streams\nnever set it."
           type: number
           format: double
         circulatingSupply:
@@ -255,7 +255,7 @@ components:
           type: number
           format: double
         dayVolume:
-          description: "Day's trading volume, absent when not provided."
+          description: "Day's trading volume, absent when not provided. Massive price streams never set it."
           type: number
           format: double
         exchange:
@@ -287,7 +287,7 @@ components:
           type: number
           format: double
         openPrice:
-          description: "Opening price, absent when not provided."
+          description: "Opening price, absent when not provided. Massive price streams never set it."
           type: number
           format: double
         optionType:
@@ -298,7 +298,7 @@ components:
           type: number
           format: double
         price:
-          description: "Last traded price, absent when the tick carries none."
+          description: "Last traded price, absent when the tick carries none. On a Massive stream a symbol that has\nnot traded yet takes the midpoint of each two-sided quote instead."
           type: number
           format: double
         priceHint:
@@ -327,7 +327,7 @@ components:
           description: "Underlying symbol of an option or derivative, absent when not provided."
           type: string
         volume24h:
-          description: "24-hour volume. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other."
+          description: "24-hour traded volume in the quote currency (`currency`), `None` when the provider\nreports only base-asset volume. A zero on the wire is `Some(0.0)` on a crypto tick and\n`None` on any other."
           type: number
           format: double
         volumeAllCurrencies:

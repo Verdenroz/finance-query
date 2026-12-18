@@ -1831,9 +1831,8 @@ class GqlMarketSummaryQuote:
     regular_market_change_percent: GqlFormattedValue | None = None
     regular_market_previous_close: GqlFormattedValue | None = None
     regular_market_price: GqlFormattedValue | None = None
-    regular_market_time: GqlFormattedValue | None = None
+    regular_market_time: int | None = None
     short_name: str | None = None
-    spark: typing.Any | None = None
     symbol: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
@@ -2759,26 +2758,21 @@ class GqlSearchQuote:
     """A quote/symbol result from `search`."""
 
     symbol: str
-    disp_sec_ind_flag: bool | None = None
     exchange: str | None = None
     exchange_display: str | None = None
     industry: str | None = None
     industry_display: str | None = None
-    is_yahoo_finance: bool | None = None
     logo_url: str | None = None
     long_name: str | None = None
     quote_type: str | None = None
-    score: float | None = None
     sector: str | None = None
     sector_display: str | None = None
     short_name: str | None = None
     type_display: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "disp_sec_ind_flag": "dispSecIndFlag",
         "exchange_display": "exchangeDisplay",
         "industry_display": "industryDisplay",
-        "is_yahoo_finance": "isYahooFinance",
         "logo_url": "logoUrl",
         "long_name": "longName",
         "quote_type": "quoteType",
@@ -3106,7 +3100,7 @@ class GqlSymbolDetails:
     asset_type: str | None = None
     cik: str | None = None
     composite_figi: str | None = None
-    delisted_utc: str | None = None
+    delisted_at: int | None = None
     description: str | None = None
     employees: int | None = None
     exchange: str | None = None
@@ -3123,7 +3117,7 @@ class GqlSymbolDetails:
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "asset_type": "assetType",
         "composite_figi": "compositeFigi",
-        "delisted_utc": "delistedUtc",
+        "delisted_at": "delistedAt",
         "homepage_url": "homepageUrl",
         "list_date": "listDate",
         "market_cap": "marketCap",
