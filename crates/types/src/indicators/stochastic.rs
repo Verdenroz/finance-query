@@ -23,6 +23,9 @@ pub struct StochasticResult {
 /// - Slow %K = SMA(Raw %K, k_slow) (set `k_slow = 1` for no smoothing)
 /// - %D = SMA(Slow %K, d_period)
 ///
+/// Raw %K is 50 when the window is flat, with its highest high equal to its
+/// lowest low.
+///
 /// # Arguments
 ///
 /// * `highs` - High prices
@@ -57,9 +60,9 @@ pub fn stochastic(
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
-    if len < k_period {
+    if len < k_period + k_slow - 1 {
         return Err(IndicatorError::InsufficientData {
-            need: k_period,
+            need: k_period + k_slow - 1,
             got: len,
         });
     }
@@ -93,8 +96,8 @@ pub fn stochastic(
             if i + 1 >= k_period {
                 let highest = highs[*max_deque.front().unwrap()];
                 let lowest = lows[*min_deque.front().unwrap()];
-                let k = if (highest - lowest).abs() < f64::EPSILON {
-                    50.0 // Neutral when no range
+                let k = if highest == lowest {
+                    50.0
                 } else {
                     ((closes[i] - lowest) / (highest - lowest)) * 100.0
                 };
@@ -181,6 +184,29 @@ mod tests {
         assert!(result.k[4].is_some());
         assert!(result.d[5].is_none());
         assert!(result.d[6].is_some());
+    }
+
+    #[test]
+    fn lane_k_spans_the_range_at_any_price_scale() {
+        let highs = [3e-17, 4e-17, 5e-17, 5e-17];
+        let lows = [1e-17, 2e-17, 3e-17, 5e-17];
+        let closes = [2e-17, 3e-17, 5e-17, 5e-17];
+
+        let result = stochastic(&highs, &lows, &closes, 3, 1, 1).unwrap();
+        let flat = stochastic(&[2.0; 3], &[2.0; 3], &[2.0; 3], 3, 1, 1).unwrap();
+
+        assert_eq!(result.k[2], Some(100.0));
+        assert_eq!(result.k[3], Some(100.0));
+        assert_eq!(flat.k[2], Some(50.0));
+    }
+
+    #[test]
+    fn series_too_short_for_slow_k_is_insufficient_data() {
+        let (highs, lows, closes) = (vec![10.0; 4], vec![8.0; 4], vec![9.0; 4]);
+        assert!(matches!(
+            stochastic(&highs, &lows, &closes, 3, 3, 3),
+            Err(IndicatorError::InsufficientData { need: 5, got: 4 })
+        ));
     }
 
     #[test]

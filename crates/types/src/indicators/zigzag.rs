@@ -4,7 +4,11 @@
 use super::{IndicatorError, Result, ensure_positive};
 use serde::{Deserialize, Serialize};
 
-/// A single confirmed ZigZag swing point.
+/// A ZigZag swing point.
+///
+/// Every point but the last is confirmed by a reversal of at least the
+/// threshold. The last point is the extreme of the swing still in progress,
+/// and it moves while that swing extends.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(
@@ -26,7 +30,7 @@ pub struct ZigZagPoint {
 /// reversal threshold.
 ///
 /// Starting from the first bar, price must move by at least `deviation_rate`
-/// (e.g. `5.0` for 5%) away from the running extreme before a reversal is
+/// (e.g. `0.05` for 5%) away from the running extreme before a reversal is
 /// confirmed and a pivot recorded. Consecutive pivots always alternate
 /// between highs and lows. The final unconfirmed extreme (the most recent
 /// swing-in-progress) is included as the last point.
