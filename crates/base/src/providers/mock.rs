@@ -25,6 +25,7 @@ pub struct CountingProvider {
     option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
     failing_chart: Option<&'static str>,
+    batch_not_entitled: bool,
 }
 
 impl CountingProvider {
@@ -74,6 +75,14 @@ impl CountingProvider {
         })
     }
 
+    /// A provider whose batch quote call is outside the plan while single quotes work.
+    pub fn batch_not_entitled() -> Arc<Self> {
+        Arc::new(Self {
+            batch_not_entitled: true,
+            ..Self::bare()
+        })
+    }
+
     fn build(failing_events: Option<&'static str>) -> Arc<Self> {
         Arc::new(Self {
             failing_events,
@@ -93,6 +102,7 @@ impl CountingProvider {
             option_expiration: None,
             slow_chart: None,
             failing_chart: None,
+            batch_not_entitled: false,
         }
     }
 
@@ -134,6 +144,15 @@ impl QuoteProvider for CountingProvider {
             ));
         }
         Ok(QuoteSummaryResponse::default())
+    }
+
+    async fn fetch_quotes_batch(&self, _: &[&str]) -> Result<Vec<(String, QuoteSummaryResponse)>> {
+        if self.batch_not_entitled {
+            return Err(crate::error::FinanceError::not_entitled(
+                "batch quotes need a paid plan",
+            ));
+        }
+        Err(self.not_supported(super::Operation::QuotesBatch))
     }
 }
 

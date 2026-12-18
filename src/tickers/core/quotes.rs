@@ -1,5 +1,5 @@
 use super::Tickers;
-use crate::error::{ErrorCategory, FinanceError, Result};
+use crate::error::{FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
@@ -95,10 +95,11 @@ impl<F: Format> crate::translation::Translatable for BatchQuotesAs<F> {
 }
 
 /// Per-symbol requests repeat a throttled or unauthorized batch's failure once per symbol.
+/// A plan that lacks only the batch endpoint ([`FinanceError::NotEntitled`]) still falls back.
 fn falls_back_per_symbol(error: &FinanceError) -> bool {
     !matches!(
-        error.category(),
-        ErrorCategory::RateLimit | ErrorCategory::Auth
+        error,
+        FinanceError::RateLimited { .. } | FinanceError::AuthenticationFailed { .. }
     )
 }
 
@@ -417,6 +418,23 @@ mod tests {
         assert_eq!(raw.error_count(), 1);
         assert!(!raw.all_successful());
         assert_eq!(raw.quotes["AAPL"].symbol, "AAPL");
+    }
+
+    #[tokio::test]
+    async fn a_plan_gated_batch_falls_back_to_single_quotes() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::batch_not_entitled();
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        assert_eq!(response.success_count(), 2);
+        assert_eq!(provider.quotes(), 2);
     }
 
     #[test]
