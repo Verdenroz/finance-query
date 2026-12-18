@@ -308,76 +308,91 @@ impl ScreenCriteria {
 
 impl ScreenCriteria {
     /// Minimum market capitalisation.
+    #[doc(hidden)]
     pub fn get_market_cap_min(&self) -> Option<f64> {
         self.market_cap_min
     }
 
     /// Maximum market capitalisation.
+    #[doc(hidden)]
     pub fn get_market_cap_max(&self) -> Option<f64> {
         self.market_cap_max
     }
 
     /// Minimum price.
+    #[doc(hidden)]
     pub fn get_price_min(&self) -> Option<f64> {
         self.price_min
     }
 
     /// Maximum price.
+    #[doc(hidden)]
     pub fn get_price_max(&self) -> Option<f64> {
         self.price_max
     }
 
     /// Minimum trading volume.
+    #[doc(hidden)]
     pub fn get_volume_min(&self) -> Option<f64> {
         self.volume_min
     }
 
     /// Minimum beta.
+    #[doc(hidden)]
     pub fn get_beta_min(&self) -> Option<f64> {
         self.beta_min
     }
 
     /// Maximum beta.
+    #[doc(hidden)]
     pub fn get_beta_max(&self) -> Option<f64> {
         self.beta_max
     }
 
     /// Sector filter.
+    #[doc(hidden)]
     pub fn get_sector(&self) -> Option<Sector> {
         self.sector
     }
 
     /// Industry name filter, in the routed provider's own spelling.
+    #[doc(hidden)]
     pub fn get_industry(&self) -> Option<&str> {
         self.industry.as_deref()
     }
 
     /// Exchange filter, in the routed provider's own code.
+    #[doc(hidden)]
     pub fn get_exchange(&self) -> Option<&str> {
         self.exchange.as_deref()
     }
 
     /// Country filter.
+    #[doc(hidden)]
     pub fn get_country(&self) -> Option<&str> {
         self.country.as_deref()
     }
 
     /// Restrict to actively trading symbols.
+    #[doc(hidden)]
     pub fn get_actively_trading(&self) -> Option<bool> {
         self.actively_trading
     }
 
     /// Maximum number of results.
+    #[doc(hidden)]
     pub fn get_limit(&self) -> Option<u32> {
         self.limit
     }
 
     /// Restrict to ETFs or exclude them.
+    #[doc(hidden)]
     pub fn get_is_etf(&self) -> Option<bool> {
         self.is_etf
     }
 
     /// Restrict to funds or exclude them.
+    #[doc(hidden)]
     pub fn get_is_fund(&self) -> Option<bool> {
         self.is_fund
     }
