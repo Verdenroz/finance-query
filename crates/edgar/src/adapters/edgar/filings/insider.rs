@@ -11,8 +11,9 @@ use futures::stream::{self, StreamExt, TryStreamExt};
 use super::xml::{self, XmlNode};
 use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::EdgarClient;
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::InsiderTrade;
+use finance_query_base::providers::Provider;
 
 /// Forms that report insider ownership changes, amendments included.
 const OWNERSHIP_FORMS: [&str; 6] = ["3", "4", "5", "3/A", "4/A", "5/A"];
@@ -136,17 +137,43 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
         .take(limit as usize)
         .collect();
 
-    let trades: Vec<Vec<InsiderTrade>> = stream::iter(wanted)
-        .map(|filing| async move { fetch_one(client, cik, &filing.accession_number).await })
+    let filings: Vec<Result<Vec<InsiderTrade>>> = stream::iter(wanted)
+        .map(|filing| async move { read_filing(client, cik, &filing.accession_number).await })
         .buffered(CONCURRENCY)
         .try_collect()
         .await?;
 
-    Ok(trades.into_iter().flatten().collect())
+    let read = filings.iter().any(Result::is_ok);
+    let mut trades = Vec::new();
+    for filing in filings {
+        match filing {
+            Ok(rows) => trades.extend(rows),
+            Err(err) if !read => return Err(err),
+            Err(_) => {}
+        }
+    }
+    Ok(trades)
+}
+
+/// Fetch one filing. The outer error ends the whole call; the inner one is a
+/// filing that is missing or unreadable, which the caller can skip.
+async fn read_filing(
+    client: &EdgarClient,
+    cik: u64,
+    accession: &str,
+) -> Result<Result<Vec<InsiderTrade>>> {
+    match fetch_one(client, cik, accession).await {
+        Ok(rows) => Ok(Ok(rows)),
+        Err(FinanceError::SymbolNotFound { context, .. }) => {
+            Ok(Err(FinanceError::provider_error(Provider::Edgar, context)))
+        }
+        Err(err @ (FinanceError::Json(_) | FinanceError::ResponseStructure { .. })) => Ok(Err(err)),
+        Err(err) => Err(err),
+    }
 }
 
 async fn fetch_one(client: &EdgarClient, cik: u64, accession: &str) -> Result<Vec<InsiderTrade>> {
-    let index = client.filing_index(accession).await?;
+    let index = client.filing_index_under(cik, accession).await?;
     let names: Vec<String> = index
         .directory
         .item

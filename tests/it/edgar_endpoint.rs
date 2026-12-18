@@ -88,7 +88,7 @@ async fn edgar_cik_map_does_not_leak_between_origins() {
     assert!(matches!(leaked, Err(FinanceError::SymbolNotFound { .. })));
 }
 
-async fn mock_filer(server: &mut ServerGuard, form: &str) {
+async fn mock_filer(server: &mut ServerGuard, form: &str, accessions: &[&str]) {
     server
         .mock("GET", "/files/company_tickers.json")
         .with_body(r#"{"0":{"cik_str":320193,"ticker":"AAPL","title":"Apple Inc."}}"#)
@@ -100,9 +100,9 @@ async fn mock_filer(server: &mut ServerGuard, form: &str) {
             json!({
                 "cik": "0000320193",
                 "filings": {"recent": {
-                    "accessionNumber": ["0000320193-24-000123"],
-                    "form": [form],
-                    "primaryDocument": ["doc.xml"]
+                    "accessionNumber": accessions,
+                    "form": vec![form; accessions.len()],
+                    "primaryDocument": vec!["doc.xml"; accessions.len()]
                 }}
             })
             .to_string(),
@@ -111,10 +111,73 @@ async fn mock_filer(server: &mut ServerGuard, form: &str) {
         .await;
 }
 
+async fn mock_form4(server: &mut ServerGuard, folder: &str) {
+    server
+        .mock("GET", format!("{folder}/index.json").as_str())
+        .with_body(r#"{"directory":{"item":[{"name":"form4.xml"}]}}"#)
+        .create_async()
+        .await;
+    server
+        .mock("GET", format!("{folder}/form4.xml").as_str())
+        .with_body(
+            r#"<ownershipDocument><documentType>4</documentType>
+            <nonDerivativeTable><nonDerivativeTransaction>
+            <securityTitle><value>Common Stock</value></securityTitle>
+            </nonDerivativeTransaction></nonDerivativeTable></ownershipDocument>"#,
+        )
+        .create_async()
+        .await;
+}
+
 #[tokio::test]
-async fn edgar_insider_trades_fail_when_a_filing_fetch_fails() {
+async fn edgar_insider_trades_read_the_index_under_the_issuer() {
     let mut server = Server::new_async().await;
-    mock_filer(&mut server, "4").await;
+    mock_filer(&mut server, "4", &["0001127602-24-000123"]).await;
+    mock_form4(
+        &mut server,
+        "/Archives/edgar/data/320193/000112760224000123",
+    )
+    .await;
+    let providers = providers(&server).await;
+
+    let trades = providers.filings("AAPL").insider_trades(1).await.unwrap();
+
+    assert_eq!(trades.len(), 1);
+}
+
+#[tokio::test]
+async fn edgar_insider_trades_skip_a_missing_filing() {
+    let mut server = Server::new_async().await;
+    mock_filer(
+        &mut server,
+        "4",
+        &["0000320193-24-000001", "0000320193-24-000002"],
+    )
+    .await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/320193/000032019324000001/index.json",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+    mock_form4(
+        &mut server,
+        "/Archives/edgar/data/320193/000032019324000002",
+    )
+    .await;
+    let providers = providers(&server).await;
+
+    let trades = providers.filings("AAPL").insider_trades(2).await.unwrap();
+
+    assert_eq!(trades.len(), 1);
+}
+
+#[tokio::test]
+async fn edgar_insider_trades_fail_when_every_filing_is_missing() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "4", &["0000320193-24-000123"]).await;
     server
         .mock(
             "GET",
@@ -127,13 +190,49 @@ async fn edgar_insider_trades_fail_when_a_filing_fetch_fails() {
 
     let result = providers.filings("AAPL").insider_trades(1).await;
 
-    assert!(result.is_err(), "{result:?}");
+    assert!(
+        matches!(result, Err(FinanceError::Provider { .. })),
+        "{result:?}"
+    );
+}
+
+#[tokio::test]
+async fn edgar_insider_trades_stop_on_a_rate_block() {
+    let mut server = Server::new_async().await;
+    mock_filer(
+        &mut server,
+        "4",
+        &["0000320193-24-000001", "0000320193-24-000002"],
+    )
+    .await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/320193/000032019324000001/index.json",
+        )
+        .with_status(403)
+        .with_body(include_str!("../fixtures/edgar/rate_limited.html"))
+        .create_async()
+        .await;
+    mock_form4(
+        &mut server,
+        "/Archives/edgar/data/320193/000032019324000002",
+    )
+    .await;
+    let providers = providers(&server).await;
+
+    let result = providers.filings("AAPL").insider_trades(2).await;
+
+    assert!(
+        matches!(result, Err(FinanceError::RateLimited { .. })),
+        "{result:?}"
+    );
 }
 
 #[tokio::test]
 async fn edgar_risk_factors_fail_without_a_10k() {
     let mut server = Server::new_async().await;
-    mock_filer(&mut server, "8-K").await;
+    mock_filer(&mut server, "8-K", &["0000320193-24-000123"]).await;
     let providers = providers(&server).await;
 
     let result = providers.filings("AAPL").risk_factors().await;

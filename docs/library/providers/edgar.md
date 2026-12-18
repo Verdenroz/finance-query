@@ -396,7 +396,7 @@ Notes:
   transactions come back, since one Form 4 can report several lines. Each filing
   costs an index lookup plus a document fetch, so keep it modest.
 - A Form 3 states initial holdings rather than transactions, so it contributes
-  no rows. A filing that cannot be fetched or parsed fails the whole call.
+  no rows. A missing or unreadable filing is skipped; the call fails if every filing does, and on a rate block, rejected User-Agent or network error.
 - `institutional_holdings` treats the handle's symbol as the *filer*, so it is
   only meaningful for listed institutional managers. An issuer that files no
   13F returns an error rather than an empty list.

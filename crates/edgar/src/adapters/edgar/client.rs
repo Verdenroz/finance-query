@@ -321,9 +321,29 @@ impl EdgarClient {
     /// Fetch the filing index for a specific accession number.
     pub async fn filing_index(&self, accession_number: &str) -> Result<EdgarFilingIndex> {
         let (cik, accession_no_dashes) = super::accession_parts(accession_number)?;
-        let url = urls::filing_index(&cik, &accession_no_dashes);
-        let response = self.get(&url).await?;
-        Ok(response.json().await?)
+        self.read_filing_index(&cik, &accession_no_dashes).await
+    }
+
+    /// The filing index under `cik`'s folder. An accession's prefix names
+    /// whoever submitted it, often a filing agent with no folder of its own.
+    pub(crate) async fn filing_index_under(
+        &self,
+        cik: u64,
+        accession_number: &str,
+    ) -> Result<EdgarFilingIndex> {
+        let (_, accession_no_dashes) = super::accession_parts(accession_number)?;
+        self.read_filing_index(&cik.to_string(), &accession_no_dashes)
+            .await
+    }
+
+    async fn read_filing_index(
+        &self,
+        cik: &str,
+        accession_no_dashes: &str,
+    ) -> Result<EdgarFilingIndex> {
+        let url = urls::filing_index(cik, accession_no_dashes);
+        let body = self.get(&url).await?.bytes().await?;
+        Ok(serde_json::from_slice(&body)?)
     }
 
     // ========================================================================
