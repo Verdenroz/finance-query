@@ -37,7 +37,13 @@ impl ForexPair {
     /// The pair is mapped to the `CHART` route's symbol form `"{FROM}{TO}=X"`
     /// (e.g. `"USDEUR=X"`, the Yahoo FX convention).
     pub async fn chart(&self, interval: Interval, range: TimeRange) -> Result<Chart> {
-        fetch_chart_via!(self, chart_symbol(&self.from, &self.to), interval, range)
+        fetch_chart_via!(
+            self,
+            chart_symbol(&self.from, &self.to),
+            interval,
+            range,
+            crate::models::quote::QuoteType::Currency
+        )
     }
 
     /// Fetch historical candles over `range` at a sensible default interval
@@ -58,6 +64,23 @@ fn chart_symbol(from: &str, to: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_chart_annualises_on_the_currency_calendar_whoever_serves_it() {
+        use crate::providers::mock::{CountingProvider, provider_set};
+
+        let pair = ForexPair::with_providers(
+            "EUR".into(),
+            "USD".into(),
+            provider_set(CountingProvider::new()),
+        );
+        let chart = pair
+            .chart(Interval::OneDay, TimeRange::OneMonth)
+            .await
+            .unwrap();
+
+        assert_eq!(chart.meta.bars_per_year(Interval::OneDay), 260.0);
+    }
 
     #[test]
     fn chart_symbol_uses_yahoo_fx_convention() {

@@ -110,6 +110,17 @@ impl BacktestConfig {
         }
     }
 
+    /// Exit fill after slippage and the spread, never worse than `limit`: a
+    /// limit order fills at its level or better.
+    pub(crate) fn exit_fill_price(&self, price: f64, is_long: bool, limit: Option<f64>) -> f64 {
+        let fill = self.apply_exit_spread(self.apply_exit_slippage(price, is_long), is_long);
+        match limit {
+            Some(limit) if is_long => fill.max(limit),
+            Some(limit) => fill.min(limit),
+            None => fill,
+        }
+    }
+
     /// Calculate the transaction tax on a fill.
     ///
     /// Tax applies only to buy orders (`is_buy = true`):

@@ -331,10 +331,29 @@ impl std::error::Error for BenchmarkChartError {
 }
 
 #[cfg(feature = "backtesting")]
+/// Dividends to credit and the fetch error to report. No provider serving
+/// dividends means the symbol has none to credit, which is not a failure.
 fn split_dividends(fetched: Result<Vec<Dividend>>) -> (Vec<Dividend>, Option<FinanceError>) {
     match fetched {
         Ok(dividends) => (dividends, None),
+        Err(error) if error.is_not_served() => (Vec::new(), None),
         Err(error) => (Vec::new(), Some(error)),
+    }
+}
+
+/// `config`, validated, or the default config annualised on the calendar the
+/// charted instrument trades on.
+#[cfg(feature = "backtesting")]
+fn config_for(
+    config: Option<backtesting::BacktestConfig>,
+    interval: Interval,
+    meta: &crate::models::chart::ChartMeta,
+) -> backtesting::Result<backtesting::BacktestConfig> {
+    match config {
+        Some(config) => Ok(config),
+        None => backtesting::BacktestConfig::builder()
+            .bars_per_year(meta.bars_per_year(interval))
+            .build(),
     }
 }
 
@@ -1164,7 +1183,9 @@ impl Ticker {
     /// Run a backtest with the given strategy and configuration.
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
-    /// `interval`. An explicit config's `bars_per_year` is used as given.
+    /// `interval` on the calendar the symbol trades: 365 days for crypto, 260
+    /// for currency pairs, else 252 days of 6.5 hours. An explicit config's
+    /// `bars_per_year` is used as given.
     pub async fn backtest<S: backtesting::Strategy>(
         &self,
         strategy: S,
@@ -1172,17 +1193,14 @@ impl Ticker {
         range: TimeRange,
         config: Option<backtesting::BacktestConfig>,
     ) -> backtesting::Result<backtesting::BacktestResult> {
-        let config = match config {
-            Some(config) => config,
-            None => backtesting::BacktestConfig::builder()
-                .bars_per_year(interval.bars_per_year())
-                .build()?,
-        };
-        config.validate()?;
+        if let Some(config) = &config {
+            config.validate()?;
+        }
         // Chart and dividends hit disjoint caches and disjoint capabilities
         // (CHART vs CORPORATE), so neither warms the other.
         let (chart, dividends) = tokio::join!(self.chart(interval, range), self.dividends(range));
         let chart = chart.map_err(backtesting::BacktestError::chart)?;
+        let config = config_for(config, interval, &chart.meta)?;
         let (dividends, dividend_error) = split_dividends(dividends);
         let mut result = backtesting::BacktestEngine::new(config).run_with_dividends(
             &self.symbol,
@@ -1204,9 +1222,14 @@ impl Ticker {
     ///
     /// The comparison covers only the time span both charts share, and a
     /// benchmark whose chart shares none is an `InvalidParameter` error.
+    /// Buy-and-hold and benchmark returns include each symbol's dividends;
+    /// when the benchmark's dividends cannot be fetched they are left out and
+    /// `diagnostics` says so.
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
-    /// `interval`. An explicit config's `bars_per_year` is used as given.
+    /// `interval` on the symbol's calendar, as in [`backtest`](Self::backtest),
+    /// and its `benchmark_bars_per_year` on the sparser of the symbol's and the
+    /// benchmark's calendars. An explicit config is used as given.
     pub async fn backtest_with_benchmark<S: backtesting::Strategy>(
         &self,
         strategy: S,
@@ -1215,30 +1238,46 @@ impl Ticker {
         config: Option<backtesting::BacktestConfig>,
         benchmark: &str,
     ) -> backtesting::Result<backtesting::BacktestResult> {
-        let config = match config {
-            Some(config) => config,
-            None => backtesting::BacktestConfig::builder()
-                .bars_per_year(interval.bars_per_year())
-                .build()?,
+        if let Some(config) = &config {
+            config.validate()?;
+        }
+        let bench_fut = async {
+            let bench_ticker = self.sibling(benchmark).await?;
+            let (chart, dividends) = tokio::join!(
+                bench_ticker.chart(interval, range),
+                bench_ticker.dividends(range)
+            );
+            Result::Ok((chart?, dividends))
         };
-        config.validate()?;
-        let bench_fut = async { self.sibling(benchmark).await?.chart(interval, range).await };
         // `join!`, not `try_join!`: both charts are awaited to completion and the
         // errors resolved in a fixed order, so the surfaced error is always the
         // primary symbol's rather than whichever future happened to fail first.
-        let (chart, bench_chart, dividends) = tokio::join!(
+        let (chart, bench, dividends) = tokio::join!(
             self.chart(interval, range),
             bench_fut,
             self.dividends(range)
         );
         let chart = chart.map_err(backtesting::BacktestError::chart)?;
-        let bench_chart = bench_chart.map_err(|source| {
+        let (bench_chart, bench_dividends) = bench.map_err(|source| {
             backtesting::BacktestError::chart(BenchmarkChartError {
                 symbol: benchmark.to_string(),
                 source,
             })
         })?;
+        let config = match config {
+            Some(config) => config,
+            None => backtesting::BacktestConfig::builder()
+                .bars_per_year(chart.meta.bars_per_year(interval))
+                .benchmark_bars_per_year(
+                    chart
+                        .meta
+                        .bars_per_year(interval)
+                        .min(bench_chart.meta.bars_per_year(interval)),
+                )
+                .build()?,
+        };
         let (dividends, dividend_error) = split_dividends(dividends);
+        let (bench_dividends, bench_dividend_error) = split_dividends(bench_dividends);
         let mut result = backtesting::BacktestEngine::new(config).run_with_benchmark(
             &self.symbol,
             &chart.candles,
@@ -1246,13 +1285,22 @@ impl Ticker {
             &dividends,
             benchmark,
             &bench_chart.candles,
+            &bench_dividends,
         )?;
         note_dividend_failure(&mut result, dividend_error);
+        if let Some(error) = bench_dividend_error {
+            result.diagnostics.push(format!(
+                "benchmark dividend fetch failed, benchmark returns exclude dividends: {error}"
+            ));
+        }
         Ok(result)
     }
 
     #[cfg(feature = "risk")]
-    /// Compute a risk summary for this symbol.
+    /// Compute a risk summary for this symbol, annualised on the calendar it
+    /// trades: 365 days for crypto, 260 for currency pairs, else 252 days of
+    /// 6.5 hours. Metrics paired with `benchmark` annualise on the sparser of
+    /// the symbol's and the benchmark's calendars.
     pub async fn risk(
         &self,
         interval: Interval,
@@ -1275,10 +1323,15 @@ impl Ticker {
             finance_query_base::support::risk::from_candles_with_offsets(
                 &chart.candles,
                 chart.meta.gmt_offset.unwrap_or(0),
-                bench_chart
-                    .as_ref()
-                    .map(|c| (c.candles.as_slice(), c.meta.gmt_offset.unwrap_or(0))),
+                bench_chart.as_ref().map(|c| {
+                    (
+                        c.candles.as_slice(),
+                        c.meta.gmt_offset.unwrap_or(0),
+                        c.meta.bars_per_year(interval),
+                    )
+                }),
                 interval,
+                chart.meta.bars_per_year(interval),
             ),
         )
     }
@@ -1443,6 +1496,22 @@ super::macros::define_quote_accessors! {
 mod tests {
     use super::*;
     use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+    #[cfg(feature = "backtesting")]
+    #[test]
+    fn dividends_nobody_serves_are_silent_and_failed_fetches_are_reported() {
+        use crate::providers::{Capability, Operation};
+
+        let unserved = [
+            FinanceError::not_supported(Provider::Yahoo, Operation::Events, Vec::new()),
+            FinanceError::no_provider_supports(Operation::Events, vec![Provider::Yahoo]),
+        ];
+        for error in unserved {
+            assert!(split_dividends(Err(error)).1.is_none());
+        }
+        let unavailable = FinanceError::no_provider_available(Capability::CORPORATE, Vec::new());
+        assert!(split_dividends(Err(unavailable)).1.is_some());
+    }
 
     #[tokio::test]
     async fn default_caches_quote_across_accessors() {

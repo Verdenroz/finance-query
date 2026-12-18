@@ -29,7 +29,7 @@ impl BacktestResult {
     ///   periods will show systematically low trade counts per year.
     /// - Partial years: the first and last year of a backtest typically
     ///   cover fewer than 12 months.  `annualized_return`, `calmar_ratio`,
-    ///   and `serenity_ratio` are `None` for slices spanning less than half a
+    ///   and `martin_ratio` are `None` for slices spanning less than half a
     ///   year, where geometric compounding would distort them.
     /// - `total_signals` / `executed_signals`: these fields are `0` in
     ///   period breakdowns because signal records are not partitioned per

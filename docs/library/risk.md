@@ -55,9 +55,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `beta` | `Option<f64>` | Beta vs benchmark; `None` if no benchmark provided or insufficient data |
 | `max_drawdown` | `f64` | Maximum drawdown as a positive fraction (e.g., `0.30` = 30%); `0.0` when there is no drawdown |
 | `max_drawdown_recovery_periods` | `Option<u64>` | Trading periods to recover from max drawdown; `None` if no recovery in window |
-| `ulcer_index` | `f64` | Ulcer Index: RMS drawdown depth as a percentage (0 to 100), which penalises both depth and duration |
+| `ulcer_index_percent` | `f64` | Ulcer Index: RMS drawdown depth as a percentage (0 to 100), which penalises both depth and duration |
 | `information_ratio` | `Option<f64>` | Information ratio vs benchmark; `None` without a benchmark, with insufficient data, or when tracking error is zero |
-| `tracking_error` | `Option<f64>` | Annualised tracking error vs benchmark; `None` without a benchmark or with insufficient data |
+| `tracking_error` | `Option<f64>` | Annualised tracking error vs benchmark, on the sparser of the two calendars; `None` without a benchmark or with insufficient data |
 
 <!-- /soothfast:bind -->
 
@@ -176,9 +176,9 @@ Value at Risk (VaR) is the loss exceeded with probability `1 - confidence` over 
 The Sharpe ratio is `(mean_return - rf) / std_dev * sqrt(periods_per_year)`. Higher is better, and it penalises all volatility equally.
 <!-- /soothfast:bind -->
 
-The Sortino ratio is like Sharpe but penalises only downside returns, which suits skewed return distributions better. Its downside deviation is the square root of the sum of `min(r - rf, 0)^2` over all `n` returns, divided by `n - 1`.
+The Sortino ratio is like Sharpe but penalises only downside returns, which suits skewed return distributions better. Its downside deviation is the square root of the sum of `min(r - rf, 0)^2` over all `n` returns, divided by `n`, as Sortino and Price define it.
 
-Sharpe, Sortino, Calmar, information ratio and tracking error are annualised by the number of bars in a year for the chart interval and the asset's trading calendar: 252 trading days of 6.5 hours for equities, indices, futures and commodities, 260 days of 24 hours for forex, and 365 days of 24 hours for crypto. Weekly, monthly and quarterly bars use 52, 12 and 4 periods a year.
+Sharpe, Sortino, Calmar, information ratio and tracking error are annualised by the number of bars in a year for the chart interval and the asset's trading calendar: 252 trading days of 6.5 hours for equities, indices, futures and commodities, 260 days of 24 hours for forex, and 365 days of 24 hours for crypto. Five-day bars use a fifth of the calendar's trading days (50.4 a year for equities), and weekly, monthly and quarterly bars use 52, 12 and 4 periods a year. `Ticker::risk` reads the calendar from the chart's instrument type: crypto and currency pairs get their own, everything else, including a chart whose provider does not report an instrument type, the exchange calendar. Information ratio and tracking error pair returns only on bars both series trade, so they use the sparser of the symbol's and the benchmark's calendars: 252 days for daily crypto against an equity index.
 
 The Calmar ratio is `annualised_return / max_drawdown`, the return per unit of drawdown risk.
 

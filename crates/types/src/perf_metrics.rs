@@ -12,26 +12,23 @@
 //! domain types to these signatures without this module depending on either.
 
 /// Kelly Criterion: optimal fraction of capital to risk, given a win rate and
-/// average win/loss magnitudes (in percent).
+/// average win/loss magnitudes in one unit (fractions or percent points; only
+/// their ratio matters).
 ///
-/// `W - (1 - W) / R` where `R = avg_win_percent / abs(avg_loss_percent)`.
+/// `W - (1 - W) / R` where `R = avg_win / abs(avg_loss)`.
 ///
 /// `None` when unbounded: no losses and positive wins. `Some(0.0)` for other
 /// degenerate inputs (no wins, or a zero win rate).
 #[doc(hidden)]
-pub fn kelly_criterion(win_rate: f64, avg_win_percent: f64, avg_loss_percent: f64) -> Option<f64> {
-    let abs_loss = avg_loss_percent.abs();
+pub fn kelly_criterion(win_rate: f64, avg_win: f64, avg_loss: f64) -> Option<f64> {
+    let abs_loss = avg_loss.abs();
     if abs_loss == 0.0 {
-        return if avg_win_percent > 0.0 {
-            None
-        } else {
-            Some(0.0)
-        };
+        return if avg_win > 0.0 { None } else { Some(0.0) };
     }
-    if avg_win_percent == 0.0 {
+    if avg_win == 0.0 {
         return Some(0.0);
     }
-    let r = avg_win_percent / abs_loss;
+    let r = avg_win / abs_loss;
     Some(win_rate - (1.0 - win_rate) / r)
 }
 

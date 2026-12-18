@@ -573,6 +573,16 @@ impl FinanceError {
         matches!(self, FinanceError::AuthenticationFailed { .. })
     }
 
+    /// Whether every provider tried lacks the operation, so the data is not
+    /// served rather than failed to load. [`FinanceError::NoProviderAvailable`]
+    /// is not counted: it also covers every provider failing or being skipped.
+    pub fn is_not_served(&self) -> bool {
+        matches!(
+            self,
+            FinanceError::NotSupported { .. } | FinanceError::NoProviderSupports { .. }
+        )
+    }
+
     /// Check if this error indicates a not found issue
     pub fn is_not_found(&self) -> bool {
         matches!(self, FinanceError::SymbolNotFound { .. })

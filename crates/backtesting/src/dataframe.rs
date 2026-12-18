@@ -387,7 +387,7 @@ mod tests {
 
         let df = report.to_dataframe().unwrap();
         assert_eq!(df.height(), 2);
-        assert_eq!(df.width(), 40);
+        assert_eq!(df.width(), 42);
         assert_eq!(names(&df)[..2], ["symbol", "total_return"]);
         assert_eq!(
             df.column("symbol").unwrap().str().unwrap().get(0),
@@ -472,7 +472,7 @@ mod tests {
 
         let df = report.to_dataframe().unwrap();
         assert_eq!(df.height(), 2);
-        assert_eq!(df.width(), 40);
+        assert_eq!(df.width(), 42);
         assert_eq!(df.column("rank").unwrap().dtype(), &DataType::UInt64);
 
         let params = report.params_dataframe().unwrap();

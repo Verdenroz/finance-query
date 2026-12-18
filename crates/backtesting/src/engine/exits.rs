@@ -1,6 +1,6 @@
 use crate::config::BacktestConfig;
 use crate::position::Position;
-use crate::signal::Signal;
+use crate::signal::{OrderType, Signal};
 use crate::strategy::PositionExtremes;
 use finance_query_types::Candle;
 
@@ -51,7 +51,7 @@ pub(crate) fn check_sl_tp(
             candle.open <= tp_price
         };
         if opened_through {
-            return Some(take_profit_exit(position, candle, candle.open));
+            return Some(take_profit_exit(position, candle, candle.open, tp_price));
         }
     }
 
@@ -93,7 +93,7 @@ pub(crate) fn check_sl_tp(
             candle.low <= tp_price
         };
         if triggered {
-            return Some(take_profit_exit(position, candle, tp_price));
+            return Some(take_profit_exit(position, candle, tp_price, tp_price));
         }
     }
 
@@ -137,11 +137,29 @@ pub(crate) fn check_sl_tp(
     None
 }
 
-fn take_profit_exit(position: &Position, candle: &Candle, fill_price: f64) -> Signal {
-    Signal::exit(candle.timestamp, fill_price).with_reason(format!(
-        "Take-profit triggered ({:.1}%)",
-        position.unrealized_return(fill_price) * 100.0
-    ))
+/// A take-profit is a limit order at `tp_price`, so costs never fill it worse.
+fn take_profit_exit(
+    position: &Position,
+    candle: &Candle,
+    fill_price: f64,
+    tp_price: f64,
+) -> Signal {
+    let order_type = if position.is_long() {
+        OrderType::SellLimit {
+            limit_price: tp_price,
+        }
+    } else {
+        OrderType::BuyLimit {
+            limit_price: tp_price,
+        }
+    };
+    Signal {
+        order_type,
+        ..Signal::exit(candle.timestamp, fill_price).with_reason(format!(
+            "Take-profit triggered ({:.1}%)",
+            position.unrealized_return(fill_price) * 100.0
+        ))
+    }
 }
 
 // ── Shared helpers ─────────────────────────────────────────────────────────────
@@ -379,6 +397,34 @@ mod tests {
         assert_eq!(
             tp_trade.exit_timestamp, 2,
             "exit should be on bar 2 (intrabar)"
+        );
+    }
+
+    #[test]
+    fn a_take_profit_fills_at_its_level_despite_slippage() {
+        let candles = vec![
+            make_candle_ohlc(0, 100.0, 101.0, 99.0, 100.0),
+            make_candle_ohlc(1, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(2, 105.0, 112.0, 104.0, 111.0),
+        ];
+        let config = BacktestConfig::builder()
+            .take_profit_rate(0.10)
+            .commission_rate(0.0)
+            .slippage_rate(0.01)
+            .build()
+            .unwrap();
+
+        let result = BacktestEngine::new(config)
+            .run("TEST", &candles, EnterLongBar0)
+            .unwrap();
+
+        // Entry slips to 101, so the target is 111.1; a limit sell fills there.
+        let trade = &result.trades[0];
+        assert!((trade.entry_price - 101.0).abs() < 1e-9);
+        assert!(
+            (trade.exit_price - 111.1).abs() < 1e-9,
+            "{}",
+            trade.exit_price
         );
     }
 

@@ -24,7 +24,7 @@ pub struct GqlRiskSummary {
     pub beta: Option<f64>,
     pub max_drawdown: f64,
     pub max_drawdown_recovery_periods: Option<f64>,
-    pub ulcer_index: f64,
+    pub ulcer_index_percent: f64,
     pub information_ratio: Option<f64>,
     pub tracking_error: Option<f64>,
 }

@@ -250,7 +250,7 @@ let strategy = StrategyBuilder::new("SMA with Warmup")
 
 ## Configuration
 
-Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`). A config you pass keeps its `bars_per_year` as given, so set it to match the interval when you build one. `bars_per_year` annualises Sharpe, Sortino and the benchmark metrics and turns the annual risk-free, borrow and margin rates into per-bar rates; the interval default assumes a US equity session, so for an asset that trades around the clock, such as crypto, pass `365.0` for daily bars or `8760.0` for hourly. `annualized_return` does not use it: it compounds the total return over the calendar time between the first and last bars.
+Customize backtesting behavior with `BacktestConfig`. Passing `None` to `Ticker::backtest`, `Ticker::backtest_with_benchmark` or `Tickers::backtest` uses the default config with `bars_per_year` set from the interval and the calendar the symbol trades, read from its chart's instrument type (a chart whose provider does not report one, such as Alpha Vantage or FMP, uses the exchange calendar): 252 days of 6.5 hours for exchange-traded symbols (1638 for `Interval::OneHour`, 252 for `Interval::OneDay`, 50.4 for `Interval::FiveDays`), 260 days of 24 hours for currency pairs and 365 days of 24 hours for crypto (8760 for `Interval::OneHour`). `Tickers::backtest` annualises each symbol's metrics and short borrow fee on that symbol's calendar, and the portfolio metrics and margin interest, which step through the union of every symbol's bars, on the calendar the symbols share. Across calendars they use the rate of that union over its calendar span, since sessions opening at 14:30 UTC fall between crypto bars stamped at midnight (about 626 a year for daily stocks with daily crypto), or the densest calendar when the span is under four weeks or every bar falls on one symbol's timestamps. A config you pass keeps its `bars_per_year` as given, so set it to match the interval and calendar when you build one. `bars_per_year` annualises Sharpe, Sortino and, unless `benchmark_bars_per_year` is set, the benchmark metrics, and turns the annual risk-free, borrow and margin rates into per-bar rates. `annualized_return` does not use it: it compounds the total return over the calendar time between the first and last bars, `(1 + total_return)^(1 / years) - 1` with `years` in 365.25-day years. A run shorter than a year is extrapolated by the same formula, so +5% over one month reports about +79.6%, and `calmar_ratio` and `martin_ratio` scale with it. The `by_year` and `by_month` breakdowns leave those three fields `None` for a slice shorter than half a year.
 
 <!-- soothfast:bind finance_query::backtesting::BacktestConfig -->
 
@@ -488,6 +488,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Final Equity:      ${:.2}", result.final_equity);
 
     // Risk-adjusted
+    println!("Volatility:      {:.4?}", result.metrics.annualized_volatility);
     println!("Sharpe Ratio:    {:.2?}", result.metrics.sharpe_ratio);
     println!("Sortino Ratio:   {:.2?}", result.metrics.sortino_ratio);
     println!("Calmar Ratio:    {:.2?}", result.metrics.calmar_ratio);
@@ -502,6 +503,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Avg Trade:       {:.4?}", result.metrics.avg_trade_return);
     println!("Avg Win:         {:.4?}", result.metrics.avg_win_return);
     println!("Avg Loss:        {:.4?}", result.metrics.avg_loss_return);
+    println!("Payoff Ratio:    {:.2?}", result.metrics.payoff_ratio);
     println!("Largest Win:     {:.2?}", result.metrics.largest_win);
     println!("Largest Loss:    {:.2?}", result.metrics.largest_loss);
     println!("Max Consec. Wins:   {}", result.metrics.max_consecutive_wins);
@@ -526,13 +528,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Omega Ratio:     {:.2?}", result.metrics.omega_ratio);
     println!("Tail Ratio:      {:.2?}", result.metrics.tail_ratio);
     println!("Recovery Factor: {:.2?}", result.metrics.recovery_factor);
-    println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index);
-    println!("Serenity Ratio:  {:.2?}", result.metrics.serenity_ratio);
+    println!("Ulcer Index:     {:.2}", result.metrics.ulcer_index_percent);
+    println!("Martin Ratio:    {:.2?}", result.metrics.martin_ratio);
     Ok(())
 }
 ```
 
-`annualized_return`, `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `kelly_criterion`, `sqn`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `serenity_ratio` are `None` (`null` in JSON and in frames) when they have no finite value. That happens when a ratio's denominator is zero (no volatility, no downside, no drawdown, a zero Ulcer Index, no losing trade, no losing bar, a zero 5th-percentile trade return, identical trade returns), when there are too few points (fewer than 2 returns for Sharpe and Sortino, fewer than 2 trades for `sqn` and `tail_ratio`, fewer than 2 equity points for `annualized_return`), when `annualized_return` overflows `f64` (a large gain over a very short span, such as 20% in two hours), and when `kelly_criterion` has no winning or no losing trade. A run with no trades and a flat equity curve has every ratio `None`. `win_rate`, `avg_trade_return`, `avg_trade_duration_secs` and `expectancy` are `None` without trades; `avg_win_return`, `avg_win_duration_secs` and `largest_win` without a winning trade; `avg_loss_return`, `avg_loss_duration_secs` and `largest_loss` without a losing trade. When ranking by one of them, a `None` ranks above every finite value when the ratio is unbounded in its favour (a positive excess return with no deviation, a positive return with no drawdown or one whose annualised rate overflows, wins with no loss, gains with no losing bar) and below every finite value otherwise. In `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. A simulation whose Sharpe or profit factor is undefined (zero mean with no deviation, or no gain and no loss) is left out of that distribution and counted in `undefined_sharpe_paths` or `undefined_profit_factor_paths`; when every simulation is left out, every value is `None`. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
+`annualized_return`, `annualized_volatility`, `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`, `payoff_ratio`, `kelly_criterion`, `sqn`, `omega_ratio`, `tail_ratio`, `recovery_factor` and `martin_ratio` are `None` (`null` in JSON and in frames) when they have no finite value. That happens when a ratio's denominator is zero (no volatility, no downside, no drawdown, a zero Ulcer Index, no losing trade, no losing bar, a zero 5th-percentile trade return, identical trade returns), when there are too few points (fewer than 2 returns for volatility, Sharpe and Sortino, fewer than 2 trades for `sqn` and `tail_ratio`, fewer than 2 equity points for `annualized_return`), when `annualized_return` overflows `f64` (a large gain over a very short span, such as 20% in two hours), and when `kelly_criterion` or `payoff_ratio` has no winning or no losing trade. A run with no trades and a flat equity curve has every ratio `None`. `win_rate`, `avg_trade_return`, `avg_trade_duration_secs` and `expectancy` are `None` without trades; `avg_win_return`, `avg_win_duration_secs` and `largest_win` without a winning trade; `avg_loss_return`, `avg_loss_duration_secs` and `largest_loss` without a losing trade. When ranking by one of them, a `None` ranks above every finite value when the ratio is unbounded in its favour (a positive excess return with no deviation, a positive return with no drawdown or one whose annualised rate overflows, wins with no loss, gains with no losing bar) and below every finite value otherwise. In `MonteCarloResult::sharpe_ratio` and `profit_factor` a percentile or mean is `None` when it is unbounded. A simulation whose Sharpe or profit factor is undefined (zero mean with no deviation, or no gain and no loss) is left out of that distribution and counted in `undefined_sharpe_paths` or `undefined_profit_factor_paths`; when every simulation is left out, every value is `None`. `BenchmarkMetrics::information_ratio` is `None` when fewer than 2 bars align with the benchmark or tracking error is zero. `BenchmarkMetrics::tracking_error` is `None` when fewer than 2 bars align with the benchmark. `beta` is `None` in that case too, and when the benchmark's aligned returns have no variance. `jensens_alpha` is `None` whenever `beta` is.
+
+### Conventions
+
+- `calmar_ratio` divides the run's annualised return by its maximum drawdown over the whole run, the MAR form, not over a trailing 36 months.
+- The equity curve starts at the first candle, so warmup bars count toward `annualized_return`, volatility, Sharpe and Sortino as flat bars.
+- Idle cash and short-sale proceeds earn no interest, while `risk_free_rate` is still subtracted from every bar's return in Sharpe, Sortino, Martin and Jensen's alpha. A strategy that is often out of the market scores lower as the rate rises.
+- Stops and take-profits are not tested on the bar a pending entry fills, since OHLC data cannot say whether the level traded before or after the fill. A take-profit fills as a limit order: slippage and the spread never push it past its level.
+- Position sizes are fractional shares.
+- A single-symbol run stops when equity reaches zero at a finite, positive close (a bar with a zero or invalid close does not end it): the open position closes at that bar's close, equity is floored at zero, the equity curve continues at zero through the last bar so bar counts and annualisation cover the whole input, and `diagnostics` records when.
+- With `close_at_end` (the default), every walk-forward out-of-sample window closes its open position on its last bar, so a trade that would span two windows is two trades, each paying exit costs.
+- Benchmark alpha, tracking error and information ratio annualise by `benchmark_bars_per_year`, else `bars_per_year`, over the aligned bars, so pair a benchmark of the same interval. `Ticker::backtest_with_benchmark` without a config sets `benchmark_bars_per_year` to the sparser of the symbol's and the benchmark's calendars, since the pairs exist only on bars both trade: 252 for daily crypto against an equity index. A return across a bar that only one series has, such as an exchange holiday, has no partner and is left out of beta, alpha, tracking error and information ratio.
+- Dividends passed to `run_with_dividends` or `run_with_benchmark` are cash amounts in the candles' split basis, timestamped at the ex-date, and the candles' `close` must not be dividend-adjusted. An adjusted close already includes the dividends, so crediting them again counts them twice.
 
 ## Advanced result analysis
 
@@ -973,7 +987,7 @@ query($spec: JSON) {
 
 ## Benchmark comparison
 
-Compare your strategy against a benchmark symbol. The benchmark chart comes from the same providers as the ticker, so pick a symbol the routed `CHART` provider serves; a failed benchmark fetch returns `BacktestError::Chart` with the benchmark symbol in its message. Only the time span both series cover is compared, matched by bar period rather than exact timestamp. The period is the coarser of the two series', classified from each one's median bar spacing: daily, weekly, monthly and yearly bars are UTC calendar dates, ISO weeks, months and years, and intraday bars are fixed-width buckets from the Unix epoch. Daily bars stamped at different times of the same UTC day are the same bar, and a finer series compounds into the coarser one's bars. Daily bars stamped either side of 00:00 UTC fall on different dates and do not match. Buy-and-hold returns run from the first to the last shared bar, and beta, alpha, tracking error and information ratio pair returns over the same two bars. A benchmark that shares no span with the symbol is an `InvalidParameter` error:
+Compare your strategy against a benchmark symbol. The benchmark chart comes from the same providers as the ticker, so pick a symbol the routed `CHART` provider serves; a failed benchmark fetch returns `BacktestError::Chart` with the benchmark symbol in its message. Only the time span both series cover is compared, matched by bar period rather than exact timestamp. The period is the coarser of the two series', classified from each one's median bar spacing: daily, weekly, monthly and yearly bars are UTC calendar dates, ISO weeks, months and years, and intraday bars are fixed-width buckets from the Unix epoch. Daily bars stamped at different times of the same UTC day are the same bar, and a finer series compounds into the coarser one's bars. Daily bars stamped either side of 00:00 UTC fall on different dates and do not match. Buy-and-hold returns run from the first to the last shared bar, and beta, alpha, tracking error and information ratio pair returns over the same two bars. Buy-and-hold and benchmark returns are total returns, like the strategy's: each symbol's dividends are reinvested at the close of their ex-date bar. When the benchmark's dividends cannot be fetched, the benchmark uses price returns and `diagnostics` says so. A benchmark that shares no span with the symbol is an `InvalidParameter` error:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::SmaCrossover;
@@ -1268,7 +1282,7 @@ for w in &report.windows {
 
 ## Monte Carlo simulation
 
-Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine). `IidShuffle` reorders the same trades, so every simulation has the observed total return, Sharpe and profit factor and only max drawdown varies; use `Bootstrap` or a block bootstrap for a distribution of returns:
+Stress-test a backtest result by running thousands of randomised trade-sequence simulations (runs as a real test, since the input result comes from the offline engine). Each trade enters a simulation as its P&L over the equity realised just before it exited, so leverage, scale-outs, overlapping positions and every sizing mode move a simulated path as far as they moved the backtest, and a shuffle of the observed trades ends on the observed realised return. Simulated equity is compounded from trade to trade, so max drawdown leaves out the swings while a position is open, and profit factor sums each simulated trade's P&L in currency. `IidShuffle` reorders the same trades, so every simulation has the observed total return and Sharpe and only max drawdown and profit factor vary; use `Bootstrap` or a block bootstrap for a distribution of returns. `p5` is the adverse tail of return, Sharpe and profit factor, and `p95` the adverse tail of drawdown:
 
 ```rust feature=backtesting
 use finance_query::backtesting::{
@@ -1312,7 +1326,7 @@ println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 
 | Method | Description |
 |--------|-------------|
-| `IidShuffle` (default) | Reorder the observed trade returns: only drawdown varies |
+| `IidShuffle` (default) | Reorder the observed trade returns: only drawdown and profit factor vary |
 | `Bootstrap` | Draw trade returns with replacement (i.i.d. assumption) |
 | `block_bootstrap(block_size)` | Resample contiguous blocks to preserve autocorrelation |
 | `stationary_bootstrap(mean_block_size)` | Random-length blocks (geometric distribution) |
@@ -1539,11 +1553,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Every return and rate a backtest reports is a fraction, so `0.1652` means 16.52%. Inputs are
 fractions too, named `*_rate` or `*_fraction` (`stop_loss_rate(0.05)` is 5%). The one
-exception is `ulcer_index`, which is 0-100 by definition.
+exception is `ulcer_index_percent`, which is 0-100 by definition.
 
 | Field | Unit |
 |-------|------|
-| `total_return`, `annualized_return` | fraction |
+| `total_return`, `annualized_return`, `annualized_volatility` | fraction |
 | `avg_trade_return`, `avg_win_return`, `avg_loss_return` | fraction |
 | `Trade::net_return` | fraction |
 | `price_change_rate()`, `gap_rate()` | fraction |
@@ -1552,7 +1566,7 @@ exception is `ulcer_index`, which is 0-100 by definition.
 | `MonteCarloResult::total_return_dist`, `max_drawdown` | fraction |
 | `win_rate`, `time_in_market` | fraction |
 | `Position::bracket_*_rate`, `BacktestConfig` `*_rate` and `*_fraction` | fraction |
-| `ulcer_index` | percent (0-100) |
+| `ulcer_index_percent` | percent (0-100) |
 
 `ComparisonRow` carries the same units as the `PerformanceMetrics` field of the
 same name. `largest_win` and `largest_loss` are currency amounts. Sharpe,

@@ -50,7 +50,7 @@ pub(crate) async fn get_risk(
             "beta",
             "maxDrawdown",
             "maxDrawdownRecoveryPeriods",
-            "ulcerIndex",
+            "ulcerIndexPercent",
             "informationRatio",
             "trackingError",
         ],

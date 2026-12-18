@@ -232,10 +232,10 @@ mod tests {
         let df = result.metrics.to_dataframe().unwrap();
 
         assert_eq!(df.height(), 1);
-        assert_eq!(df.width(), 39);
+        assert_eq!(df.width(), 41);
         assert_eq!(
             names(&df)[..3],
-            ["total_return", "annualized_return", "sharpe_ratio"]
+            ["total_return", "annualized_return", "annualized_volatility"]
         );
         assert_eq!(
             df.column("total_trades").unwrap().dtype(),
