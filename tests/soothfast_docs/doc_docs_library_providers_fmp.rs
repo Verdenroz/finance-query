@@ -2,11 +2,11 @@
 // source: docs/library/providers/fmp.md
 #![allow(unused)]
 
-// line 27: compile-only (no_run)
+// line 28: compile-only (no_run)
 #[cfg(feature = "fmp")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_27() {
+fn doc_block_line_28() {
     use finance_query::fmp::{self, InitOptions};
     use std::time::Duration;
 
@@ -19,11 +19,11 @@ fn doc_block_line_27() {
     }
 }
 
-// line 47: compile-only (no_run)
+// line 48: compile-only (no_run)
 #[cfg(feature = "fmp")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_47() {
+fn doc_block_line_48() {
     use finance_query::format::Raw;
     use finance_query::{Capability, Fetch, Provider, Providers};
 
@@ -41,11 +41,11 @@ fn doc_block_line_47() {
     }
 }
 
-// line 85: compile-only (no_run)
+// line 86: compile-only (no_run)
 #[cfg(feature = "fmp")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_85() {
+fn doc_block_line_86() {
     use finance_query::{Capability, Provider, Providers};
 
     #[tokio::main]
@@ -66,11 +66,11 @@ fn doc_block_line_85() {
     }
 }
 
-// line 160: compile-only (no_run)
+// line 161: compile-only (no_run)
 #[cfg(feature = "fmp")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_160() {
+fn doc_block_line_161() {
     use finance_query::{Capability, Provider, Providers};
 
     #[tokio::main]

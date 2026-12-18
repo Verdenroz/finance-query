@@ -217,10 +217,10 @@ fn doc_block_line_322() {
     }
 }
 
-// line 419: compile-only (no_run)
+// line 431: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_419() {
+fn doc_block_line_431() {
     use finance_query::{FilingSearchFilters, edgar};
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {
