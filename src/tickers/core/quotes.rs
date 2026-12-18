@@ -95,6 +95,26 @@ impl<F: Format> crate::translation::Translatable for BatchQuotesAs<F> {
     }
 }
 
+/// A symbol hashed and compared without regard to ASCII case.
+struct AsciiCaseless<'a>(&'a str);
+
+impl std::hash::Hash for AsciiCaseless<'_> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        for byte in self.0.bytes() {
+            state.write_u8(byte.to_ascii_uppercase());
+        }
+        state.write_u8(0xff);
+    }
+}
+
+impl PartialEq for AsciiCaseless<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.eq_ignore_ascii_case(other.0)
+    }
+}
+
+impl Eq for AsciiCaseless<'_> {}
+
 impl Tickers {
     /// Batch fetch quotes in format `F`, e.g. `quotes_as::<Raw>()`.
     ///
@@ -208,19 +228,20 @@ impl Tickers {
             })
             .unwrap_or_default();
 
-        let requested: HashMap<String, &str> = self
+        let requested: HashMap<AsciiCaseless<'_>, &str> = self
             .symbols
             .iter()
-            .map(|symbol| (symbol.to_ascii_uppercase(), &**symbol))
+            .map(|symbol| (AsciiCaseless(symbol), &**symbol))
             .collect();
 
         for (symbol, summary) in quote_data {
             let logo_url = logo_map.get(&symbol).and_then(|(l, _)| l.clone());
             let company_logo_url = logo_map.get(&symbol).and_then(|(_, c)| c.clone());
             let quote = Quote::from_response(&summary, logo_url, company_logo_url);
-            let key = requested
-                .get(&symbol.to_ascii_uppercase())
-                .map_or(symbol, |requested| requested.to_string());
+            let key = match requested.get(&AsciiCaseless(&symbol)) {
+                Some(&requested) if requested != symbol => requested.to_string(),
+                _ => symbol,
+            };
             response.quotes.push(key, quote);
         }
 
@@ -258,8 +279,6 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Fallback for when no provider supports `fetch_quotes_batch`.
-    /// Fetches each symbol individually; failures go into `response.errors`.
     /// One routed batch quote call, falling back to per-symbol fetches unless every
     /// provider tried was rate-limited or refused the credentials.
     async fn fetch_quotes_batch(
@@ -294,6 +313,8 @@ impl Tickers {
         }
     }
 
+    /// Fallback for when no provider supports `fetch_quotes_batch`.
+    /// Fetches each symbol individually; failures go into `response.errors`.
     async fn fetch_quotes_per_symbol(
         &self,
         symbols: &[String],
