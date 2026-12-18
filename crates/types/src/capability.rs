@@ -17,7 +17,8 @@ impl Capability {
     pub const CHART: Self = Self(1 << 1);
     /// Financial statements: income, balance sheet, cash flow.
     pub const FUNDAMENTALS: Self = Self(1 << 2);
-    /// Corporate events: news, recommendations, SEC filings metadata.
+    /// Corporate data: news, dividends and splits, similar symbols, press
+    /// releases, earnings transcripts, executive compensation.
     pub const CORPORATE: Self = Self(1 << 3);
     /// Options chains and contract data.
     pub const OPTIONS: Self = Self(1 << 4);
@@ -42,7 +43,8 @@ impl Capability {
     /// Market-wide statistics: sector/industry performance and movers.
     pub const MARKET: Self = Self(1 << 13);
 
-    /// SEC EDGAR filing data.
+    /// Filings and disclosures: SEC filings and their sections, insider trades,
+    /// institutional holdings, congressional trades, fails to deliver.
     pub const FILINGS: Self = Self(1 << 14);
 
     /// The empty capability set: starting point for derived accumulation.
