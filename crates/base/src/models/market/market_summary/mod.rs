@@ -4,4 +4,4 @@
 
 mod response;
 
-pub use response::{MarketSummaryQuote, SparkData};
+pub use response::MarketSummaryQuote;

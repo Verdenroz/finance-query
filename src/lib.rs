@@ -318,6 +318,8 @@ pub use tickers::{
     SymbolError, SymbolMap, Tickers, TickersBuilder,
 };
 
+#[cfg(feature = "backtesting")]
+pub use tickers::BatchBacktestResponse;
 #[cfg(feature = "indicators")]
 pub use tickers::BatchIndicatorsResponse;
 
@@ -441,7 +443,6 @@ pub use models::{
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{EdgarFiling, EdgarFilingFile, EdgarFilings, FactConcept, FactUnit, FactsByTaxonomy},
     market::hours::MarketTime,
-    market::market_summary::SparkData,
     options::{Contracts, OptionChain, OptionContract},
     quote::FormattedValue,
     quote::{MarketState, QuoteType, RecommendationKey},

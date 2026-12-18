@@ -33,8 +33,9 @@ pub struct StockListing {
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
     pub list_date: Option<NaiveDate>,
-    /// Provider-reported delisting timestamp.
-    pub delisted_utc: Option<String>,
+    /// Provider-reported delisting instant, Unix epoch seconds.
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    pub delisted_at: Option<i64>,
 }
 
 /// A ticker a security started trading under on a date.

@@ -36,8 +36,10 @@ mod fundamentals;
 mod membership;
 mod quotes;
 
+#[cfg(feature = "backtesting")]
+pub use analysis::BatchBacktestResponse;
 pub use corporate::BatchCalendarResponse;
-pub use quotes::BatchQuotesAs;
+pub use quotes::{BatchQuotesAs, BatchQuotesResponse};
 
 // Type aliases: MapCache wraps values in CacheEntry for TTL support.
 type MapCache<K, V> = RwLock<HashMap<K, CacheEntry<V>>>;
@@ -60,11 +62,6 @@ type FetchGuardMap<K> = Arc<RwLock<HashMap<K, FetchGuard>>>;
 
 // Generate all batch response types
 define_batch_response! {
-    /// Response containing quotes for multiple symbols.
-    BatchQuotesResponse => quotes: Quote
-}
-
-define_batch_response! {
     /// Response containing charts for multiple symbols.
     BatchChartsResponse => charts: Chart
 }
@@ -73,7 +70,7 @@ define_batch_response! {
     /// Response containing spark data for multiple symbols.
     ///
     /// Spark data is optimized for sparkline rendering with only close prices.
-    /// Unlike charts, spark data is fetched in a single batch request.
+    /// Unlike charts, spark data is fetched in batch requests of up to 20 symbols.
     BatchSparksResponse => sparks: Spark
 }
 
@@ -116,6 +113,14 @@ define_batch_response! {
 define_batch_response! {
     /// Response containing technical indicators for multiple symbols.
     BatchIndicatorsResponse => indicators: indicators::IndicatorsSummary
+}
+
+/// A throttled or unauthorized batch call fails the same way for every further request.
+fn halts_batch(error: &crate::FinanceError) -> bool {
+    matches!(
+        error,
+        crate::FinanceError::RateLimited { .. } | crate::FinanceError::AuthenticationFailed { .. }
+    )
 }
 
 /// Default maximum concurrent requests for batch operations.
@@ -201,9 +206,11 @@ impl TickersBuilder {
     /// Default is 10.
     ///
     /// Lower values reduce the risk of rate limiting from Yahoo Finance.
-    /// Higher values increase throughput for large symbol lists.
+    /// Higher values increase throughput for large symbol lists. Zero makes
+    /// [`build`](Self::build) fail with
+    /// [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter).
     pub fn max_concurrency(mut self, n: usize) -> Self {
-        self.max_concurrency = n.max(1);
+        self.max_concurrency = n;
         self
     }
 
@@ -287,7 +294,18 @@ impl TickersBuilder {
     }
 
     /// Build the Tickers instance
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter)
+    /// when `max_concurrency` is zero.
     pub async fn build(self) -> Result<Tickers> {
+        if self.max_concurrency == 0 {
+            return Err(crate::FinanceError::invalid_parameter(
+                "max_concurrency",
+                "must be at least 1",
+            ));
+        }
         let providers = if let Some(set) = self.injected_providers {
             set
         } else if let Some(handle) = self.shared_client {
@@ -474,6 +492,14 @@ impl Tickers {
     /// `Providers::tickers` instead.
     pub fn client_handle(&self) -> Result<ClientHandle> {
         session_of(&self.providers).map(ClientHandle)
+    }
+
+    /// The handle's own spelling of `symbol`, matched case-insensitively, or `symbol` itself.
+    fn resolve_symbol<'a>(&'a self, symbol: &'a str) -> &'a str {
+        self.symbols
+            .iter()
+            .find(|own| own.eq_ignore_ascii_case(symbol))
+            .map_or(symbol, |own| own)
     }
 
     /// Returns `true` if a cache entry exists and is still usable.
@@ -681,6 +707,48 @@ mod tests {
             .unwrap();
 
         assert_eq!(tickers.symbols(), ["A", "B"]);
+    }
+
+    #[tokio::test]
+    async fn zero_max_concurrency_is_rejected_at_build() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let err = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .max_concurrency(0)
+            .build()
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, crate::FinanceError::InvalidParameter { .. }),
+            "{err}"
+        );
+    }
+
+    #[tokio::test]
+    async fn single_symbol_accessors_ignore_case() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let tickers = Tickers::builder(["aapl"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        tickers.quote::<crate::format::Raw>("AAPL").await.unwrap();
+        tickers.quote::<crate::format::Raw>("Aapl").await.unwrap();
+        tickers
+            .chart("AAPL", Interval::OneDay, TimeRange::OneMonth)
+            .await
+            .unwrap();
+        tickers
+            .chart("aApL", Interval::OneDay, TimeRange::OneMonth)
+            .await
+            .unwrap();
+
+        assert_eq!(provider.quotes(), 1, "the second quote came from the cache");
+        assert_eq!(provider.charts(), 1, "the second chart came from the cache");
     }
 
     #[tokio::test]

@@ -109,26 +109,31 @@ impl LookupOptions {
     }
 
     /// Returns the configured `lookup_type`.
+    #[doc(hidden)]
     pub fn get_lookup_type(&self) -> LookupType {
         self.lookup_type
     }
 
     /// Returns the configured `count`.
+    #[doc(hidden)]
     pub fn get_count(&self) -> u32 {
         self.count
     }
 
     /// Returns the configured `include_logo`.
+    #[doc(hidden)]
     pub fn get_include_logo(&self) -> bool {
         self.include_logo
     }
 
     /// Returns the configured `fetch_pricing_data`.
+    #[doc(hidden)]
     pub fn get_fetch_pricing_data(&self) -> bool {
         self.fetch_pricing_data
     }
 
     /// Returns the configured `region`.
+    #[doc(hidden)]
     pub fn get_region(&self) -> Option<Region> {
         self.region
     }

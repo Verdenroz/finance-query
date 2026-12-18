@@ -4,9 +4,8 @@
 use super::BatchIndicatorsResponse;
 use super::{
     BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
-    BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
-    BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
-    SymbolMap,
+    BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesResponse,
+    BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse, SymbolMap,
 };
 use crate::__dataframe::{Columns, stack_keyed};
 use crate::models::chart::spark::Spark;
@@ -54,17 +53,6 @@ impl BatchQuotesResponse {
     ///
     /// Columns are `symbol` followed by the columns of `Quote::to_dataframe`.
     /// Rows follow input symbol order. Failed symbols in `errors` are omitted.
-    pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-        rows_by_symbol(&self.quotes)
-    }
-}
-
-impl BatchQuotesAs<crate::format::Both> {
-    /// Converts the quotes to a polars DataFrame, one row per symbol.
-    ///
-    /// Columns are `symbol` followed by the columns of `Quote::to_dataframe`.
-    /// Rows are sorted by symbol. Failed symbols in `errors` are omitted.
-    /// Only the `Both` format has a frame; `Raw` and `Pretty` quotes do not.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         rows_by_symbol(&self.quotes)
     }
@@ -260,21 +248,6 @@ mod tests {
             .iter()
             .map(|n| n.to_string())
             .collect()
-    }
-
-    #[test]
-    fn quotes_as_both_frame_matches_batch_quotes_frame() {
-        let summary = crate::init!(crate::models::quote::QuoteSummaryResponse {
-            symbol: "AAPL".into(),
-            ..Default::default()
-        });
-        let mut batch = BatchQuotesResponse::with_capacity(1);
-        batch
-            .quotes
-            .insert("AAPL".into(), Quote::from_response(&summary, None, None));
-        let expected = batch.to_dataframe().unwrap();
-        let generic: BatchQuotesAs<crate::format::Both> = batch.into();
-        assert_eq!(generic.to_dataframe().unwrap(), expected);
     }
 
     #[test]
