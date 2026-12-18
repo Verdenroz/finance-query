@@ -104,20 +104,24 @@ impl FredClient {
         response: reqwest::Response,
         field: &str,
     ) -> Result<T> {
-        let status = response.status();
-        let bytes = response
-            .bytes()
-            .await
-            .map_err(|error| self.map_transport_error(&error))?;
-        if !status.is_success() {
-            return Err(Self::response_error(status, &bytes, &self.api_key));
+        async {
+            let status = response.status();
+            let bytes = response
+                .bytes()
+                .await
+                .map_err(|error| self.map_transport_error(&error))?;
+            if !status.is_success() {
+                return Err(Self::response_error(status, &bytes, &self.api_key));
+            }
+            serde_json::from_slice(&bytes).map_err(|error| {
+                FinanceError::response_structure(
+                    field.to_string(),
+                    format!("Failed to deserialize FRED response: {error}"),
+                )
+            })
         }
-        serde_json::from_slice(&bytes).map_err(|error| {
-            FinanceError::response_structure(
-                field.to_string(),
-                format!("Failed to deserialize FRED response: {error}"),
-            )
-        })
+        .await
+        .map_err(|error| error.with_provider(Provider::Fred))
     }
 
     /// Rate-limited GET against a FRED path, deserialized into `T`.
@@ -252,6 +256,22 @@ mod tests {
             .base_url(base_url)
             .build_with_limiter(Arc::new(RateLimiter::new(100.0)))
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_malformed_response_names_fred() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", mockito::Matcher::Any)
+            .match_query(mockito::Matcher::Any)
+            .with_body("not json")
+            .create_async()
+            .await;
+        let error = client("test-key", &server.url())
+            .get_json::<serde_json::Value>("series/observations", &[])
+            .await
+            .unwrap_err();
+        assert_eq!(error.provider(), Some(Provider::Fred));
     }
 
     #[tokio::test]

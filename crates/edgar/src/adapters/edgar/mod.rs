@@ -291,7 +291,7 @@ fn is_dashed_accession(s: &str) -> bool {
 /// - Symbol not found in SEC database
 /// - Network request fails
 pub async fn resolve_cik(symbol: &str) -> Result<u64> {
-    build_client()?.resolve_cik(symbol).await
+    attributed(async { build_client()?.resolve_cik(symbol).await }).await
 }
 
 /// Fetch filing history and company metadata for a CIK.
@@ -313,7 +313,7 @@ pub async fn resolve_cik(symbol: &str) -> Result<u64> {
 /// # }
 /// ```
 pub async fn submissions(cik: u64) -> Result<EdgarSubmissions> {
-    build_client()?.submissions(cik).await
+    attributed(async { build_client()?.submissions(cik).await }).await
 }
 
 /// Fetch structured XBRL financial data for a CIK.
@@ -335,7 +335,7 @@ pub async fn submissions(cik: u64) -> Result<EdgarSubmissions> {
 /// # }
 /// ```
 pub async fn company_facts(cik: u64) -> Result<CompanyFacts> {
-    build_client()?.company_facts(cik).await
+    attributed(async { build_client()?.company_facts(cik).await }).await
 }
 
 /// Fetch any EDGAR file as bytes, within the shared rate limit.
@@ -374,7 +374,7 @@ pub async fn archive(url: &str) -> Result<Vec<u8>> {
             "must be an EDGAR archive, data.sec.gov or standard taxonomy URL",
         ));
     }
-    build_client()?.get_document(url).await
+    attributed(async { build_client()?.get_document(url).await }).await
 }
 
 const ARCHIVE_PREFIXES: &[&str] = &[
@@ -415,7 +415,7 @@ fn is_archive_url(url: &str, origin: Option<&str>) -> bool {
 /// # }
 /// ```
 pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
-    build_client()?.filing_index(accession_number).await
+    attributed(async { build_client()?.filing_index(accession_number).await }).await
 }
 
 /// Search SEC EDGAR filings by text content.
@@ -440,7 +440,7 @@ pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
 /// # }
 /// ```
 pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<FilingSearchResults> {
-    build_client()?.search(query, filters).await
+    attributed(async { build_client()?.search(query, filters).await }).await
 }
 
 // ============================================================================
@@ -510,9 +510,29 @@ pub async fn fetch_filings_response(
     }))
 }
 
+async fn attributed<T>(call: impl std::future::Future<Output = Result<T>>) -> Result<T> {
+    call.await
+        .map_err(|error| error.with_provider(finance_query_base::Provider::Edgar))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_failed_request_names_edgar() {
+        let _ = init("test@example.com");
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            String::new(),
+            std::time::Duration::from_secs(5),
+        );
+        key.base_url = Some("http://127.0.0.1:1".into());
+        let keys = std::sync::Arc::new([("edgar", key)].into_iter().collect());
+        let error = finance_query_base::support::keys::scope(keys, submissions(320193))
+            .await
+            .unwrap_err();
+        assert_eq!(error.provider(), Some(finance_query_base::Provider::Edgar));
+    }
 
     #[test]
     fn an_unconfigured_edgar_names_the_variable_that_configures_it() {

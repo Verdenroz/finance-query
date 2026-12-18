@@ -79,7 +79,7 @@ impl YahooClient {
         response
             .json()
             .await
-            .map_err(|e| FinanceError::from(e.without_url()))
+            .map_err(|e| FinanceError::from(e.without_url()).with_provider(Provider::Yahoo))
     }
 
     /// Read a crumbed response body. The error drops the URL, which carries
@@ -90,7 +90,7 @@ impl YahooClient {
         response
             .bytes()
             .await
-            .map_err(|e| FinanceError::from(e.without_url()))
+            .map_err(|e| FinanceError::from(e.without_url()).with_provider(Provider::Yahoo))
     }
 
     /// Check response status and return it if successful, or map the error code.
@@ -150,7 +150,7 @@ impl YahooClient {
         if e.is_timeout() {
             FinanceError::timeout(timeout).with_provider(Provider::Yahoo)
         } else {
-            FinanceError::from(e.without_url())
+            FinanceError::from(e.without_url()).with_provider(Provider::Yahoo)
         }
     }
 
@@ -875,6 +875,7 @@ mod tests {
             .unwrap_err();
         assert!(!err.to_string().contains("crumb-secret"), "{err}");
         assert!(!format!("{err:?}").contains("crumb-secret"));
+        assert_eq!(err.provider(), Some(finance_query_base::Provider::Yahoo));
     }
 
     #[tokio::test]
@@ -887,6 +888,7 @@ mod tests {
         let mapped = super::YahooClient::map_request_error(DEFAULT_TIMEOUT, err);
         assert!(!mapped.to_string().contains("crumb-secret"), "{mapped}");
         assert!(!format!("{mapped:?}").contains("crumb-secret"));
+        assert_eq!(mapped.provider(), Some(finance_query_base::Provider::Yahoo));
     }
 
     #[tokio::test]
