@@ -575,9 +575,9 @@ AAPL: 20 news articles
 - `news` (`SymbolMap<Vec<News>>`): News articles grouped by symbol, in input order
 - `errors` (`SymbolMap<SymbolError>`): Error messages grouped by symbol, in input order
 
-## Batch recommendations
+## Batch similar symbols
 
-Fetch similar stock recommendations for all symbols concurrently.
+Fetch similar symbols for all symbols concurrently, the batch form of `Ticker::similar_symbols`.
 
 ```rust capture-output
 use finance_query::Tickers;
@@ -587,7 +587,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT"]).await?;
 
     // Fetch recommendations with limit
-    let response = tickers.recommendations(5).await?;
+    let response = tickers.similar_symbols(5).await?;
 
     // Process recommendations
     for (symbol, rec) in &response.recommendations {

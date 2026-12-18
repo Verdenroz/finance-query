@@ -109,7 +109,8 @@ impl ProviderSet {
 
     /// Returns the providers to use for a given capability, respecting any
     /// explicit route configured via `.route()`. When no route is configured,
-    /// defaults to Yahoo for all capabilities and EDGAR for filings.
+    /// defaults to Yahoo for all capabilities, EDGAR then Yahoo for filings,
+    /// and Yahoo then the local market calendar for calendars.
     fn candidates_for(&self, cap: Capability) -> Vec<&Arc<dyn ProviderAdapter>> {
         if let Some(route) = self.routes.map.get(&cap) {
             route
@@ -125,6 +126,20 @@ impl ProviderSet {
                 .filter(|p| p.id() == Provider::Edgar)
                 .collect();
             v.extend(self.providers.iter().filter(|p| p.id() == Provider::Yahoo));
+            v
+        } else if cap == Capability::CALENDAR {
+            let mut v: Vec<&Arc<dyn ProviderAdapter>> = self
+                .providers
+                .iter()
+                .filter(|p| p.id() == Provider::Yahoo)
+                .collect();
+            if !v.is_empty() {
+                v.extend(
+                    self.providers
+                        .iter()
+                        .filter(|p| p.id() == Provider::LocalMarketCalendar),
+                );
+            }
             v
         } else {
             // Default: Yahoo only

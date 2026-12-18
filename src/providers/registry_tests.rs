@@ -195,3 +195,67 @@ fn debug_names_keyed_providers_without_their_keys() {
     assert!(rendered.contains("yahoo"));
     assert!(!rendered.contains("super-secret"));
 }
+
+#[tokio::test]
+async fn unrouted_holidays_fall_back_to_the_local_calendar() {
+    let providers = crate::Providers::builder().build().await.unwrap();
+
+    let holidays = providers.calendar().holidays().await.unwrap();
+
+    assert!(!holidays.is_empty());
+    assert!(
+        holidays
+            .iter()
+            .all(|entry| matches!(entry.detail, crate::CalendarDetail::MarketHoliday { .. }))
+    );
+}
+
+#[tokio::test]
+async fn a_calendar_route_does_not_reach_the_local_calendar() {
+    let providers = crate::Providers::builder()
+        .route(Capability::CALENDAR, [Provider::Yahoo])
+        .build()
+        .await
+        .unwrap();
+
+    let err = providers.calendar().holidays().await.unwrap_err();
+
+    assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+}
+
+#[tokio::test]
+async fn a_selection_without_yahoo_gets_no_calendar_fallback() {
+    let providers = crate::Providers::builder()
+        .providers([Provider::Edgar])
+        .build()
+        .await
+        .unwrap();
+    let calendar = providers.calendar();
+    let day = chrono::NaiveDate::from_ymd_opt(2026, 1, 2).unwrap();
+
+    let holidays = calendar.holidays().await.unwrap_err();
+    let earnings = calendar.earnings(day, day).await.unwrap_err();
+
+    assert!(
+        matches!(holidays, FinanceError::NoProviderAvailable { .. }),
+        "{holidays:?}"
+    );
+    assert!(
+        matches!(earnings, FinanceError::NoProviderAvailable { .. }),
+        "{earnings:?}"
+    );
+}
+
+#[tokio::test]
+async fn health_reports_the_local_calendar_after_it_serves_holidays() {
+    let providers = crate::Providers::builder().build().await.unwrap();
+
+    providers.calendar().holidays().await.unwrap();
+
+    let local = providers
+        .health()
+        .into_iter()
+        .find(|h| h.provider == Provider::LocalMarketCalendar)
+        .expect("local calendar is in the set");
+    assert_eq!(local.recent_successes, 1);
+}
