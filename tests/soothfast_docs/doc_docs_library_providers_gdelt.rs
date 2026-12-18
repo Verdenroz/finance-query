@@ -18,7 +18,7 @@ fn doc_block_line_12() {
 
         let ticker = providers.ticker("GOOGL").build().await?;
         for article in ticker.news().await? {
-            println!("{}: {} ({})", article.time, article.title, article.source);
+            println!("{:?}: {}", article.published_at, article.title);
         }
         Ok(())
     }

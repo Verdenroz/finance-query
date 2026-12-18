@@ -57,15 +57,9 @@ fn holidays_in_range(start: NaiveDate, end: NaiveDate) -> Vec<MarketCalendarEntr
                     holiday_entry(date, name, HolidayStatus::EarlyClose, Some("13:00"))
                 }))
         })
-        .filter(|entry| {
-            entry
-                .date
-                .as_deref()
-                .and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok())
-                .is_some_and(|d| d >= start && d <= end)
-        })
+        .filter(|entry| entry.date.is_some_and(|d| d >= start && d <= end))
         .collect();
-    entries.sort_by(|a, b| a.date.cmp(&b.date));
+    entries.sort_by_key(|e| e.date);
     entries
 }
 
@@ -77,7 +71,7 @@ fn holiday_entry(
 ) -> MarketCalendarEntry {
     MarketCalendarEntry::new(
         None,
-        Some(date.format("%Y-%m-%d").to_string()),
+        Some(date),
         CalendarDetail::MarketHoliday {
             name: Some(name.to_string()),
             exchange: Some("NYSE".to_string()),
@@ -261,8 +255,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(entries.len(), 2, "New Year's Day + MLK Day");
-        assert_eq!(entries[0].date.as_deref(), Some("2026-01-01"));
-        assert_eq!(entries[1].date.as_deref(), Some("2026-01-19"));
+        assert_eq!(entries[0].date, Some(ymd(2026, 1, 1)));
+        assert_eq!(entries[1].date, Some(ymd(2026, 1, 19)));
         match &entries[0].detail {
             CalendarDetail::MarketHoliday { name, status, .. } => {
                 assert_eq!(name.as_deref(), Some("New Year's Day"));

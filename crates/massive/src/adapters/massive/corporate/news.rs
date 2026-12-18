@@ -79,24 +79,28 @@ pub async fn stock_news(params: &[(&str, &str)]) -> Result<PaginatedResponseDTO<
 pub async fn fetch_news_response(symbol: &str) -> Result<Vec<News>> {
     let limit = "50".to_string();
     let paginated = stock_news(&[("ticker", symbol), ("limit", &limit)]).await?;
+    Ok(to_news(paginated.results.unwrap_or_default()))
+}
+
+/// Map articles onto [`News`], skipping any without a title or URL.
+fn to_news(articles: Vec<NewsArticle>) -> Vec<News> {
     let now = chrono::Utc::now();
-    Ok(paginated
-        .results
+    articles
         .into_iter()
-        .flatten()
         .filter_map(|a| article_to_news(a, now))
-        .collect())
+        .collect()
 }
 
 fn article_to_news(a: NewsArticle, now: chrono::DateTime<chrono::Utc>) -> Option<News> {
-    let time = a.published_utc.unwrap_or_default();
     Some(init!(News {
         title: a.title?,
         link: a.article_url?,
-        source: a.publisher.and_then(|p| p.name).unwrap_or_default(),
-        image: a.image_url.unwrap_or_default(),
-        published_at: News::parse_published_at(&time, now),
-        time,
+        source: a.publisher.and_then(|p| p.name),
+        image: a.image_url,
+        published_at: a
+            .published_utc
+            .as_deref()
+            .and_then(|time| News::parse_published_at(time, now)),
         provider_id: Some(Provider::Massive),
     }))
 }
@@ -171,8 +175,8 @@ mod tests {
         .remove(0);
         let news = article_to_news(article, chrono::Utc::now()).unwrap();
         assert_eq!(
-            news.image,
-            "https://i-invdn-com.investing.com/news/LYNXNPEC4I0AL_L.jpg"
+            news.image.as_deref(),
+            Some("https://i-invdn-com.investing.com/news/LYNXNPEC4I0AL_L.jpg")
         );
     }
 
@@ -208,5 +212,26 @@ mod tests {
         let sentiment = score_sentiment("aapl", &rated);
         assert_eq!(sentiment.score, Some(0.5));
         assert_eq!(sentiment.label, Some(SentimentLabel::Bullish));
+    }
+
+    #[test]
+    fn articles_map_to_news_and_untitled_ones_are_skipped() {
+        let articles: Vec<NewsArticle> = serde_json::from_str(
+            r#"[
+                {"title": "Kept", "article_url": "https://example.com/k",
+                 "published_utc": "2024-01-15T12:00:00Z", "image_url": "https://example.com/i.jpg",
+                 "publisher": {"name": "Benzinga"}},
+                {"article_url": "https://example.com/untitled"},
+                {"title": "No link"}
+            ]"#,
+        )
+        .unwrap();
+
+        let news = to_news(articles);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].source.as_deref(), Some("Benzinga"));
+        assert_eq!(news[0].image.as_deref(), Some("https://example.com/i.jpg"));
+        assert_eq!(news[0].published_at, Some(1_705_320_000));
+        assert_eq!(news[0].provider_id, Some(Provider::Massive));
     }
 }

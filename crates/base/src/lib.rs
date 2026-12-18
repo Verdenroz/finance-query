@@ -279,7 +279,7 @@ pub use models::{
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
-        CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilingRecent, EdgarFilings, EdgarSearchHit,
+        CikEntry, EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSearchHit,
         EdgarSearchHitsContainer, EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit,
         FactsByTaxonomy,
     },

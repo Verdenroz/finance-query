@@ -238,9 +238,7 @@ impl super::EconomicProvider for ScheduledFred {
         Ok(vec![crate::models::economic::ReleaseDate {
             release_id: 10,
             release_name: "Consumer Price Index".to_string(),
-            date: (chrono::Utc::now() + chrono::Duration::days(1))
-                .format("%Y-%m-%d")
-                .to_string(),
+            date: (chrono::Utc::now() + chrono::Duration::days(1)).date_naive(),
         }])
     }
 }

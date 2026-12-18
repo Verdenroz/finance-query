@@ -260,7 +260,7 @@ mod tests {
                 let article = &articles[0];
                 assert!(!article.title.is_empty());
                 assert!(!article.link.is_empty());
-                assert!(!article.source.is_empty());
+                assert!(article.published_at.is_some());
             }
         }
     }

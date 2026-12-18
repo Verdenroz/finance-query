@@ -701,8 +701,8 @@ everywhere, as in `Candle`. `SummaryDetail` carries `ytd_return`,
 `QuarterlyEarnings` has numeric `difference` and `surprise_percent`.
 `CongressionalTrade` keeps the `amount` text and adds `amount_low` and
 `amount_high` in dollars; an open range such as "Over $50,000,000" has a null
-`amount_high`. `News` keeps the `time` text and adds a `published_at` datetime
-resolved when the article is fetched, null when the text is not understood.
+`amount_high`. `News` has a `published_at` datetime column, null when the
+provider's publication time is not understood.
 
 Quote frame columns use plain English, and the struct
 fields carry the same names, so the JSON keys are their camelCase forms

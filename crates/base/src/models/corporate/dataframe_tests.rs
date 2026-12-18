@@ -398,7 +398,12 @@ fn record_frames() {
     let releases: Vec<PressRelease> = parse(json!([{"symbol": "AAPL", "title": "t"}]));
     assert_eq!(
         columns(&PressRelease::vec_to_dataframe(&releases).unwrap()),
-        ["symbol:str", "date:date", "title:str", "text:str"]
+        [
+            "symbol:str",
+            "published_at:datetime[μs, UTC]",
+            "title:str",
+            "text:str"
+        ]
     );
 
     let transcripts: Vec<EarningsTranscript> =

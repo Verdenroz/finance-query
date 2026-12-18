@@ -1,6 +1,6 @@
 use super::filing_index::EdgarFilingIndexDirectory;
 use super::*;
-use crate::models::dataframe_test_util::columns;
+use crate::models::dataframe_test_util::{columns, columns_exempt};
 use serde_json::json;
 
 #[test]
@@ -150,12 +150,15 @@ fn search_hit_and_file_columns() {
         serde_json::from_value(json!([{"name": "CIK-submissions-001.json", "filingCount": 3}]))
             .unwrap();
     assert_eq!(
-        columns(&EdgarFilingFile::vec_to_dataframe(&files).unwrap()),
+        columns_exempt(
+            &EdgarFilingFile::vec_to_dataframe(&files).unwrap(),
+            &["filing_from", "filing_to"]
+        ),
         [
             "name:str",
             "filing_count:u32",
-            "filing_from:str",
-            "filing_to:str",
+            "filing_from:date",
+            "filing_to:date",
         ]
     );
 }
@@ -202,18 +205,12 @@ fn submissions_nest_the_filing_history() {
         "name": "Apple",
         "tickers": ["AAPL"],
         "filings": {
-            "recent": {
-                "accessionNumber": ["0001", "0002"],
-                "filingDate": ["2024-01-01", "2024-02-01"],
-                "reportDate": ["2024-01-01", "2024-02-01"],
-                "acceptanceDateTime": ["a", "b"],
-                "form": ["10-K", "8-K"],
-                "size": [1, 2],
-                "isXBRL": [1, 0],
-                "isInlineXBRL": [1, 0],
-                "primaryDocument": ["a.htm", "b.htm"],
-                "primaryDocDescription": ["x", "y"]
-            },
+            "recent": [
+                {"accessionNumber": "0001", "filingDate": "2024-01-01", "form": "10-K",
+                 "size": 1, "isXbrl": true, "isInlineXbrl": true, "primaryDocument": "a.htm"},
+                {"accessionNumber": "0002", "filingDate": "2024-02-01", "form": "8-K",
+                 "size": 2, "isXbrl": false, "isInlineXbrl": false}
+            ],
             "files": [{"name": "older.json", "filingCount": 3}]
         }
     }))
@@ -241,7 +238,8 @@ fn submissions_nest_the_filing_history() {
 #[test]
 fn filings_without_recent_keep_a_consistent_nested_dtype() {
     let with: EdgarFilings = serde_json::from_value(json!({
-        "recent": {"accessionNumber": ["0001"], "form": ["10-K"]},
+        "recent": [{"accessionNumber": "0001", "form": "10-K", "size": 1,
+                    "isXbrl": false, "isInlineXbrl": false}],
         "files": []
     }))
     .unwrap();
@@ -272,7 +270,8 @@ fn filing_index_directory_exposes_its_items() {
 #[test]
 fn submissions_with_and_without_recent_filings_stack() {
     let with: EdgarSubmissions = serde_json::from_value(json!({
-        "filings": {"recent": {"accessionNumber": ["0001"], "form": ["10-K"]}, "files": []}
+        "filings": {"recent": [{"accessionNumber": "0001", "form": "10-K", "size": 1,
+                                "isXbrl": false, "isInlineXbrl": false}], "files": []}
     }))
     .unwrap();
     let without: EdgarSubmissions =
