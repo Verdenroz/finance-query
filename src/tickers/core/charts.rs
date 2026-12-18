@@ -235,6 +235,9 @@ impl Tickers {
 
     /// Batch fetch spark data for all symbols, one request per 20 symbols.
     ///
+    /// The groups of 20 follow Yahoo's per-request spark limit and hold for
+    /// whichever chart provider is routed, including one that accepts more.
+    ///
     /// Spark data is optimized for sparkline rendering, returning only close prices.
     /// Unlike `charts()`, this batches symbols instead of sending one request
     /// each, so it suits price trends on dashboards or watchlists.
