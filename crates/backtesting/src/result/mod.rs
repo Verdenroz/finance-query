@@ -172,6 +172,11 @@ impl BacktestResult {
         self.equity_curve.len()
     }
 
+    /// Calendar years between the first and last equity points.
+    pub(crate) fn years_spanned(&self) -> f64 {
+        stats::years_spanned(&self.equity_curve)
+    }
+
     /// Mean per-bar return over the per-bar risk-free rate, `None` with fewer
     /// than two returns.
     pub(crate) fn mean_excess_return(&self) -> Option<f64> {

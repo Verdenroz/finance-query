@@ -198,12 +198,7 @@ impl MonteCarloConfig {
         let mut rng = Xorshift64::new(seed);
 
         let position_size = result.config.position_size_fraction;
-        let num_bars = result.equity_curve.len().saturating_sub(1) as f64;
-        let years = if result.config.bars_per_year > 0.0 {
-            num_bars / result.config.bars_per_year
-        } else {
-            0.0
-        };
+        let years = result.years_spanned();
         let periods_per_year = if years > 0.0 {
             trade_returns.len() as f64 / years
         } else {
@@ -373,9 +368,9 @@ pub struct MonteCarloResult {
     ///
     /// Interpretation note: this Sharpe is computed from inter-trade returns
     /// (one data point per trade), not from bar-by-bar returns as in
-    /// [`PerformanceMetrics::sharpe_ratio`]. Annualisation uses
-    /// `sqrt(bars_per_year)`, which is only correct if trades occur every bar,
-    /// an assumption that is rarely satisfied. Use this field to *rank
+    /// [`PerformanceMetrics::sharpe_ratio`]. Annualisation uses the square
+    /// root of the trade count per calendar year of the backtest, which
+    /// assumes evenly spaced trades. Use this field to *rank
     /// simulations against each other*, not to compare against the
     /// `PerformanceMetrics` value.
     ///
@@ -1034,6 +1029,21 @@ mod tests {
             PercentileStats::from_defined(&mut [sharpe, sharpe]).p50,
             None
         );
+    }
+
+    #[test]
+    fn sharpe_annualises_by_trades_per_calendar_year() {
+        // Four trades over two calendar years: two per year.
+        let mut result = minimal_result(mixed_trades());
+        result.equity_curve = vec![
+            make_equity_point(0, 10_000.0),
+            make_equity_point(2 * 31_557_600, 10_000.0),
+        ];
+        let mc = MonteCarloConfig::default().num_simulations(5).run(&result);
+
+        // Returns 0.10, -0.10, 0.15, -0.05: mean 0.025, sample variance 0.0425 / 3.
+        let expected = 0.025 / (0.0425_f64 / 3.0).sqrt() * 2.0_f64.sqrt();
+        assert!((mc.sharpe_ratio.p50.unwrap() - expected).abs() < 1e-9);
     }
 
     #[test]

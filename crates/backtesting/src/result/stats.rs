@@ -209,7 +209,7 @@ const SECONDS_PER_YEAR: f64 = 365.25 * 24.0 * 3600.0;
 
 /// Calendar years between the first and last equity points, `0.0` for a curve
 /// with fewer than two points.
-pub(super) fn years_spanned(equity_curve: &[EquityPoint]) -> f64 {
+pub(crate) fn years_spanned(equity_curve: &[EquityPoint]) -> f64 {
     match equity_curve {
         [first, .., last] => (last.timestamp - first.timestamp) as f64 / SECONDS_PER_YEAR,
         _ => 0.0,
