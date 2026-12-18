@@ -22,10 +22,8 @@ impl TryFrom<finance_query_base::Frequency> for Period {
         match f {
             finance_query_base::Frequency::Annual => Ok(Self::Annual),
             finance_query_base::Frequency::Quarterly => Ok(Self::Quarter),
-            _ => Err(finance_query_base::error::FinanceError::invalid_parameter(
-                "frequency",
-                format!("{f:?} is not supported by FMP"),
-            )),
+            _ => Err(finance_query_base::providers::Operation::Financials
+                .not_supported(finance_query_base::Provider::Fmp)),
         }
     }
 }

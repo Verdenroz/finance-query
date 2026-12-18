@@ -86,8 +86,9 @@ fn insider_trade_columns() {
     .unwrap();
     let cols = columns(&InsiderTrade::vec_to_dataframe(&rows).unwrap());
 
-    assert_eq!(cols.len(), 19);
+    assert_eq!(cols.len(), 20);
     assert!(cols.contains(&"is_director:bool".to_string()));
+    assert!(cols.contains(&"filing_date:date".to_string()));
     assert!(cols.contains(&"shares:f64".to_string()));
     assert!(cols.contains(&"transaction_date:date".to_string()));
 }

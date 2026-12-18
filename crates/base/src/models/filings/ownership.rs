@@ -50,6 +50,11 @@ pub struct InsiderTrade {
     pub url: Option<String>,
     /// Security traded (e.g. `"Common Stock"`).
     pub security_title: Option<String>,
+    /// Date the reporting filing was made (`YYYY-MM-DD`), when the provider
+    /// supplies it. FMP fills it; EDGAR and Alpha Vantage leave it `None`.
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
     /// Transaction date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]

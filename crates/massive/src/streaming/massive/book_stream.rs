@@ -45,12 +45,12 @@ impl DepthStream {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::Stream`](finance_query_base::error::FinanceError::Stream) of kind `Connect` when the first
+    /// Returns `FinanceError::Stream` of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials
-    /// ([`FinanceError::AuthenticationFailed`](finance_query_base::error::FinanceError::AuthenticationFailed)),
+    /// (`FinanceError::AuthenticationFailed`),
     /// return at once. Once started, a dropped or server-closed
     /// connection reconnects in the background under the configured policy,
     /// and a failure the stream cannot recover from arrives as its last item.
@@ -84,12 +84,12 @@ impl DepthStreamBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::Stream`](finance_query_base::error::FinanceError::Stream) of kind `Connect` when the first
+    /// Returns `FinanceError::Stream` of kind `Connect` when the first
     /// connection cannot be made: it makes up to 3 attempts within 30
     /// seconds (`max_reconnect_attempts` + 1 when that is fewer), waiting the
     /// configured backoff between them. Failures a retry cannot
     /// fix, such as an invalid certificate or rejected credentials
-    /// ([`FinanceError::AuthenticationFailed`](finance_query_base::error::FinanceError::AuthenticationFailed)),
+    /// (`FinanceError::AuthenticationFailed`),
     /// return at once. Once started, a dropped or server-closed
     /// connection reconnects in the background under the configured policy,
     /// and a failure the stream cannot recover from arrives as its last item.
@@ -98,7 +98,7 @@ impl DepthStreamBuilder {
             ReconnectConfig::new(self.retry_delay).max_attempts(self.max_reconnect_attempts);
         Ok(DepthStream {
             inner: SourceStream::start(
-                Arc::new(MassiveBookSource),
+                Arc::new(MassiveBookSource::new()),
                 self.pairs,
                 reconnect,
                 CHANNEL_CAPACITY,

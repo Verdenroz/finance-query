@@ -57,7 +57,8 @@ pub struct PressReleaseDTO {
 // Canonical conversion functions
 // ============================================================================
 
-/// Convert stock news DTOs into canonical News items, skipping articles without a title or URL.
+/// Convert stock news DTOs into canonical News items, dropping articles with
+/// no title or link.
 fn stock_news_to_canonical(
     articles: Vec<StockNewsDTO>,
 ) -> Vec<finance_query_base::models::corporate::news::News> {
@@ -65,9 +66,11 @@ fn stock_news_to_canonical(
     articles
         .into_iter()
         .filter_map(|a| {
+            let present = |s: Option<String>| s.filter(|s| !s.trim().is_empty());
+            let (title, link) = (present(a.title)?, present(a.url)?);
             Some(init!(finance_query_base::models::corporate::news::News {
-                title: a.title?,
-                link: a.url?,
+                title,
+                link,
                 source: a.site.or(a.publisher),
                 image: a.image,
                 published_at: a.published_date.as_deref().and_then(|date| {
@@ -194,6 +197,21 @@ fn press_releases_to_canonical(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn articles_without_a_title_or_link_are_dropped() {
+        let articles: Vec<StockNewsDTO> = serde_json::from_value(serde_json::json!([
+            {"title": "Apple ships", "url": "https://example.com/a", "site": "Reuters"},
+            {"title": "", "url": "https://example.com/b"},
+            {"title": "No link"}
+        ]))
+        .unwrap();
+
+        let news = stock_news_to_canonical(articles);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].title, "Apple ships");
+        assert_eq!(news[0].source.as_deref(), Some("Reuters"));
+    }
 
     #[tokio::test]
     async fn test_stock_news_mock() {

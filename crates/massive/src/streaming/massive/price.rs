@@ -15,16 +15,22 @@ use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
-use super::{AssetClass, AssetClassExt, SessionHandler, prune_symbols, run_massive_session};
+use super::{
+    AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, run_massive_session,
+};
 
 /// Real-time price source backed by one Massive cluster.
 pub struct MassivePriceSource {
     class: AssetClass,
+    key: BuilderKey,
 }
 
 impl MassivePriceSource {
     pub fn new(class: AssetClass) -> Self {
-        Self { class }
+        Self {
+            class,
+            key: BuilderKey::capture(),
+        }
     }
 }
 
@@ -41,16 +47,17 @@ impl StreamSource<PriceUpdate> for MassivePriceSource {
         command_rx: &mut mpsc::Receiver<StreamCommand>,
         ready: &mut Ready,
     ) -> Result<()> {
-        run_massive_session(
-            self.class,
-            self.class.price_channels(),
-            subscriptions,
-            broadcast_tx,
-            command_rx,
-            ready,
-            PriceMerger::new(self.class),
-        )
-        .await
+        self.key
+            .scope(run_massive_session(
+                self.class,
+                self.class.price_channels(),
+                subscriptions,
+                broadcast_tx,
+                command_rx,
+                ready,
+                PriceMerger::new(self.class),
+            ))
+            .await
     }
 }
 
@@ -92,7 +99,7 @@ impl PriceMerger {
     ///
     /// Keyed by `&str` so a cache hit costs no allocation; borrowck needs the
     /// second lookup to hand back the mutable borrow.
-    fn entry(&mut self, symbol: &str) -> &mut PriceUpdate {
+    fn entry(&mut self, symbol: &str) -> Option<&mut PriceUpdate> {
         if !self.snapshots.contains_key(symbol) {
             let update = init!(PriceUpdate {
                 symbol: symbol.to_string(),
@@ -102,14 +109,14 @@ impl PriceMerger {
             });
             self.snapshots.insert(symbol.to_string(), update);
         }
-        self.snapshots.get_mut(symbol).expect("inserted above")
+        self.snapshots.get_mut(symbol)
     }
 
     /// Merge one event, returning the updated snapshot when it carried a price.
     pub(crate) fn apply(&mut self, msg: MassiveMessage) -> Option<PriceUpdate> {
         match msg {
             MassiveMessage::Trade(trade) => {
-                let snapshot = self.entry(trade.symbol()?);
+                let snapshot = self.entry(trade.symbol()?)?;
                 if let Some(p) = trade.p {
                     snapshot.price = p;
                 }
@@ -123,7 +130,7 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::Quote(quote) => {
-                let snapshot = self.entry(quote.symbol()?);
+                let snapshot = self.entry(quote.symbol()?)?;
                 snapshot.bid = quote.bp.or(snapshot.bid);
                 snapshot.ask = quote.ap.or(snapshot.ask);
                 snapshot.bid_size = quote.bs.or(snapshot.bid_size);
@@ -140,7 +147,7 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::ForexQuote(quote) => {
-                let snapshot = self.entry(quote.p.as_deref()?);
+                let snapshot = self.entry(quote.p.as_deref()?)?;
                 snapshot.bid = quote.b.or(snapshot.bid);
                 snapshot.ask = quote.a.or(snapshot.ask);
                 if let Some(t) = quote.t {
@@ -152,7 +159,7 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::Aggregate(agg) => {
-                let snapshot = self.entry(agg.symbol()?);
+                let snapshot = self.entry(agg.symbol()?)?;
                 if let Some(c) = agg.c {
                     snapshot.price = c;
                 }
@@ -167,7 +174,7 @@ impl PriceMerger {
                 Some(snapshot.clone())
             }
             MassiveMessage::IndexValue(index) => {
-                let snapshot = self.entry(index.ticker.as_deref()?);
+                let snapshot = self.entry(index.ticker.as_deref()?)?;
                 if let Some(val) = index.val {
                     snapshot.price = val;
                 }

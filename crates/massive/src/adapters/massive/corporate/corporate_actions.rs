@@ -68,34 +68,39 @@ fn parse_date(d: &Option<String>) -> Option<i64> {
 }
 
 /// Fetch chart events (dividends + splits, canonical) for a stock ticker.
+///
+/// Reads one page of each: at most 1,000 dividends and 1,000 splits.
 pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
-    let dividends = stock_dividends(&[("ticker", symbol)]).await?;
-    let splits = stock_splits(&[("ticker", symbol)]).await?;
+    let dividends = stock_dividends(&[("ticker", symbol), ("limit", "1000")]).await?;
+    let splits = stock_splits(&[("ticker", symbol), ("limit", "1000")]).await?;
+    Ok(chart_events(
+        dividends.results.unwrap_or_default(),
+        splits.results.unwrap_or_default(),
+    ))
+}
 
+/// Dividends are keyed by ex-dividend date, the date the price adjusts on.
+fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>) -> ChartEvents {
     let mut chart_events = ChartEvents::default();
     chart_events.dividends = dividends
-        .results
         .into_iter()
-        .flatten()
         .filter_map(|d| {
-            let date = parse_date(&d.pay_date)?;
+            let date = parse_date(&d.ex_dividend_date)?;
             Some((
                 date.to_string(),
                 init!(DividendEvent {
-                    amount: d.cash_amount.unwrap_or(0.0),
+                    amount: d.cash_amount?,
                     date,
                 }),
             ))
         })
         .collect();
     chart_events.splits = splits
-        .results
         .into_iter()
-        .flatten()
         .filter_map(|s| {
             let date = parse_date(&s.execution_date)?;
-            let numerator = s.split_to.unwrap_or(1.0);
-            let denominator = s.split_from.unwrap_or(1.0);
+            let numerator = s.split_to?;
+            let denominator = s.split_from?;
             Some((
                 date.to_string(),
                 init!(SplitEvent {
@@ -107,7 +112,7 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
             ))
         })
         .collect();
-    Ok(chart_events)
+    chart_events
 }
 
 #[cfg(test)]
@@ -119,5 +124,45 @@ mod tests {
         assert_eq!(parse_date(&None), None);
         assert_eq!(parse_date(&Some("not-a-date".to_string())), None);
         assert_eq!(parse_date(&Some("1970-01-02".to_string())), Some(86_400));
+    }
+
+    #[test]
+    fn dividends_are_dated_by_the_ex_dividend_date() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            {
+                "ticker": "AAPL",
+                "cash_amount": 0.25,
+                "currency": "USD",
+                "declaration_date": "2024-10-31",
+                "dividend_type": "CD",
+                "ex_dividend_date": "2024-11-08",
+                "frequency": 4,
+                "pay_date": "2024-11-14",
+                "record_date": "2024-11-11"
+            },
+            { "ticker": "AAPL", "cash_amount": 0.24, "pay_date": "2024-08-15" }
+        ]))
+        .unwrap();
+        let events = chart_events(dividends, Vec::new());
+        let ex_date = parse_date(&Some("2024-11-08".to_string())).unwrap();
+        assert_eq!(events.dividends.len(), 1);
+        assert_eq!(events.dividends[&ex_date.to_string()].date, ex_date);
+    }
+
+    #[test]
+    fn events_without_an_amount_or_ratio_are_dropped() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "ex_dividend_date": "2024-11-08" }
+        ]))
+        .unwrap();
+        let splits: Vec<Split> = serde_json::from_value(serde_json::json!([
+            { "ticker": "AAPL", "execution_date": "2020-08-31", "split_from": 1.0, "split_to": 4.0 },
+            { "ticker": "AAPL", "execution_date": "2014-06-09", "split_from": 1.0 }
+        ]))
+        .unwrap();
+        let events = chart_events(dividends, splits);
+        assert!(events.dividends.is_empty());
+        assert_eq!(events.splits.len(), 1);
+        assert!(events.splits.values().all(|s| s.split_ratio == "4:1"));
     }
 }
