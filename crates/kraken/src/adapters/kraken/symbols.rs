@@ -16,6 +16,8 @@ const ASSET_ALIASES: &[(&str, &str)] = &[
     ("DOGE", "XDG"),
     // Kraken lists Terra Classic under its original code.
     ("LUNC", "LUNA"),
+    // Nano rebranded its ticker to XNO; Kraken kept the original code.
+    ("XNO", "NANO"),
 ];
 
 /// Quote assets Kraken lists, longest first so a concatenated market splits
@@ -96,6 +98,17 @@ mod tests {
         assert_eq!(kraken_asset("doge"), "XDG");
         assert_eq!(kraken_asset("ETH"), "ETH");
         assert_eq!(kraken_asset("usd"), "USD");
+    }
+
+    #[test]
+    fn kraken_keeps_the_pre_rebrand_code_for_nano() {
+        assert_eq!(kraken_asset("XNO"), "NANO");
+        assert_eq!(from_kraken_asset("NANO"), "XNO");
+        assert_eq!(pair("nano", "usd").as_deref(), Some("NANOUSD"));
+        assert_eq!(parse_market("XNO-EUR").as_deref(), Some("NANOEUR"));
+        assert_eq!(parse_market("XNOUSD").as_deref(), Some("NANOUSD"));
+        // A market already spelled Kraken's way survives the round trip.
+        assert_eq!(parse_market("NANOUSD").as_deref(), Some("NANOUSD"));
     }
 
     #[test]

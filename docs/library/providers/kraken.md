@@ -55,6 +55,7 @@ Kraken predates most ticker conventions and kept its own:
 |---------------|--------|
 | `BTC` | `XBT` |
 | `DOGE` | `XDG` |
+| `XNO` | `NANO` |
 | `BTC/USD` | `XXBTZUSD` (legacy `X`/`Z` asset-class prefixes) |
 
 None of that reaches your call sites. Pass normal tickers, coin ids, or separated pairs and the adapter translates in both directions:

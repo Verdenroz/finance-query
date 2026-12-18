@@ -81,6 +81,7 @@ mod tests {
         assert_eq!(pair("ETH", "EUR").as_deref(), Some("ETHEUR"));
         assert_eq!(pair("avalanche-2", "usd").as_deref(), Some("AVAXUSDT"));
         assert_eq!(pair("shiba-inu", "usd").as_deref(), Some("SHIBUSDT"));
+        assert_eq!(pair("nano", "usd").as_deref(), Some("XNOUSDT"));
         assert_eq!(pair("usd-coin", "usd"), None);
     }
 
