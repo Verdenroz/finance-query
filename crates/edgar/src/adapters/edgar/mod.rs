@@ -402,6 +402,12 @@ fn is_archive_url(url: &str, origin: Option<&str>) -> bool {
 /// This provides the file list for a filing, which can be used to locate
 /// the primary HTML document and file sizes.
 ///
+/// The index is read from the folder of the CIK in the accession number's
+/// first ten digits, which names whoever submitted the filing. A filing
+/// submitted by a filing agent is not served there and returns
+/// [`FinanceError::SymbolNotFound`]; use [`filing_index_under`] with the
+/// company's CIK for those.
+///
 /// # Example
 ///
 /// ```no_run
@@ -416,6 +422,32 @@ fn is_archive_url(url: &str, origin: Option<&str>) -> bool {
 /// ```
 pub async fn filing_index(accession_number: &str) -> Result<EdgarFilingIndex> {
     attributed(async { build_client()?.filing_index(accession_number).await }).await
+}
+
+/// Fetch the filing index for an accession number from the folder of `cik`.
+///
+/// EDGAR serves a filing under the CIK of each company it belongs to: the
+/// issuer and reporting owner of a Form 4, the manager of a 13F, the
+/// registrant of an 8-K. Pass one of those CIKs for a filing submitted by a
+/// filing agent, whose accession number starts with the agent's CIK.
+///
+/// # Example
+///
+/// ```no_run
+/// use finance_query::edgar;
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// edgar::init("user@example.com")?;
+/// let cik = edgar::resolve_cik("AAPL").await?;
+/// let index = edgar::filing_index_under(cik, "0001193125-24-000001").await?;
+/// println!("Files: {}", index.directory.item.len());
+/// # Ok(())
+/// # }
+/// ```
+pub async fn filing_index_under(cik: u64, accession_number: &str) -> Result<EdgarFilingIndex> {
+    build_client()?
+        .filing_index_under(cik, accession_number)
+        .await
 }
 
 /// Search SEC EDGAR filings by text content.

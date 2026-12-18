@@ -146,7 +146,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Keyless EDGAR (best-effort heading detection over the filing's own HTML; see the recall caveat under [risk factors](#risk-factors)) or Massive serves this, whichever the `FILINGS` route resolves to first. The default route already puts EDGAR first, so no explicit `.route()` call is required.
+Keyless EDGAR (best-effort heading detection over the filing's own HTML; see the recall caveat under [risk factors](#risk-factors)) or Massive serves this, whichever the `FILINGS` route resolves to first. The default route already puts EDGAR first, so no explicit `.route()` call is required. EDGAR reads the filing from the folder of the CIK in the accession number. A filing submitted by a filing agent is not served there, so EDGAR then reads it from the folder of the handle's symbol; if neither folder has it, the call returns the first `SymbolNotFound`.
 
 Massive returns its parsed 10-K sections (such as `risk_factors`, `business` and `mda`) or an 8-K's Items text as a single `items` section. Massive indexes this text by issuer rather than accession number, so Massive searches the handle's symbol first and then the CIK in the accession number, which covers filings submitted by a filing agent as long as the handle names the issuer.
 
