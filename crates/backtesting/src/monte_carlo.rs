@@ -572,23 +572,30 @@ fn parametric_sample_into(trades: &[f64], rng: &mut Xorshift64, out: &mut [f64])
 // ── Equity-curve helpers ──────────────────────────────────────────────────────
 
 /// Each trade's P&L as a fraction of the equity realised before it opened:
-/// `initial_capital` plus the P&L of every trade that exited by its entry.
+/// `initial_capital` plus the P&L of every earlier trade in exit order that
+/// exited by its entry. A trade never counts its own P&L, so one opened and
+/// closed on the same bar divides by the equity it started with.
 fn returns_on_equity(trades: &[Trade], initial_capital: f64) -> Vec<f64> {
-    let mut realised: Vec<(i64, f64)> = trades.iter().map(|t| (t.exit_timestamp, t.pnl)).collect();
-    realised.sort_unstable_by_key(|&(timestamp, _)| timestamp);
-    let mut sum = 0.0;
-    for (_, pnl) in &mut realised {
-        sum += *pnl;
-        *pnl = sum;
+    if !trades.is_sorted_by_key(|t| t.exit_timestamp) {
+        let mut in_exit_order = trades.to_vec();
+        in_exit_order.sort_by_key(|t| t.exit_timestamp);
+        return returns_on_equity(&in_exit_order, initial_capital);
     }
-    trades
+    let mut out: Vec<f64> = trades
         .iter()
-        .map(|t| {
-            let closed = realised.partition_point(|&(timestamp, _)| timestamp <= t.entry_timestamp);
-            let equity = initial_capital + closed.checked_sub(1).map_or(0.0, |i| realised[i].1);
-            t.pnl / equity
+        .scan(0.0, |realised, t| {
+            *realised += t.pnl;
+            Some(*realised)
         })
-        .collect()
+        .collect();
+    // Backwards, so the realised sums a trade reads sit below it and are
+    // still unwritten.
+    for (j, t) in trades.iter().enumerate().rev() {
+        let closed = trades[..j].partition_point(|k| k.exit_timestamp <= t.entry_timestamp);
+        let equity = initial_capital + closed.checked_sub(1).map_or(0.0, |i| out[i]);
+        out[j] = t.pnl / equity;
+    }
+    out
 }
 
 /// Single-pass simulation: computes total return, max drawdown, Sharpe ratio, and profit factor
@@ -1104,6 +1111,26 @@ mod tests {
         // +1,000 on 10,000, then -550 on 11,000: +10% and -5% in either order.
         assert!((mc.total_return_dist.p50 - 0.045).abs() < 1e-12);
         assert!((mc.max_drawdown.p50 - 0.05).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_shuffle_reproduces_the_observed_return_with_a_same_bar_trade() {
+        let at = |entry_timestamp, exit_timestamp, trade: Trade| Trade {
+            entry_timestamp,
+            exit_timestamp,
+            ..trade
+        };
+        let result = minimal_result(vec![
+            at(0, 10, make_trade(100.0, 110.0, 100.0)),
+            at(10, 10, make_trade(100.0, 90.0, 100.0)),
+            at(10, 20, make_trade(100.0, 105.0, 100.0)),
+        ]);
+
+        let mc = MonteCarloConfig::default().seed(5).run(&result);
+
+        // +1,000 on 10,000, -1,000 on 11,000, +500 on 10,000.
+        assert!((mc.total_return_dist.p5 - 0.05).abs() < 1e-12);
+        assert!((mc.total_return_dist.p95 - 0.05).abs() < 1e-12);
     }
 
     #[test]
