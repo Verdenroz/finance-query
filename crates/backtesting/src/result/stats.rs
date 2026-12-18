@@ -182,6 +182,18 @@ pub(super) fn calculate_consecutive(trades: &[Trade]) -> (usize, usize) {
     (max_wins, max_losses)
 }
 
+/// Largest fall from a running peak to a later equity, in currency, with
+/// `initial_capital` as the first peak.
+pub(super) fn max_drawdown_amount(equity_curve: &[EquityPoint], initial_capital: f64) -> f64 {
+    equity_curve
+        .iter()
+        .fold((initial_capital, 0.0_f64), |(peak, worst), point| {
+            let peak = peak.max(point.equity);
+            (peak, worst.max(peak - point.equity))
+        })
+        .1
+}
+
 /// Calculate maximum drawdown duration in bars
 pub(super) fn calculate_max_drawdown_bars(equity_curve: &[EquityPoint]) -> usize {
     if equity_curve.is_empty() {

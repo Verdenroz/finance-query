@@ -5,7 +5,7 @@ use super::stats::{
     analyze_trades, calculate_consecutive, calculate_kelly, calculate_max_drawdown_bars,
     calculate_max_idle_secs, calculate_omega_ratio, calculate_periodic_returns,
     calculate_risk_ratios, calculate_sqn, calculate_tail_ratio, calculate_time_in_market,
-    calculate_ulcer_index, calculate_win_loss_durations, years_spanned,
+    calculate_ulcer_index, calculate_win_loss_durations, max_drawdown_amount, years_spanned,
 };
 use crate::position::Trade;
 
@@ -224,11 +224,12 @@ pub struct PerformanceMetrics {
     /// individual outliers.
     pub tail_ratio: Option<f64>,
 
-    /// Recovery Factor: net profit relative to maximum drawdown.
+    /// Recovery Factor: net profit over the largest peak-to-trough drawdown,
+    /// both in currency.
     ///
-    /// `total_return / max_drawdown`. Measures how
-    /// efficiently the strategy recovers from its worst drawdown. `None` when
-    /// there is no drawdown.
+    /// `(final_equity - initial_capital) / max(peak - equity)` over the equity
+    /// curve. Start 10,000, peak 20,000, trough 15,000 and end 18,000 gives
+    /// `8,000 / 5,000 = 1.6`. `None` when there is no drawdown.
     pub recovery_factor: Option<f64>,
 
     /// Ulcer Index: root-mean-square of drawdown depth across all bars,
@@ -387,7 +388,9 @@ impl PerformanceMetrics {
         // Omega uses the same bar-by-bar returns as Sharpe/Sortino; per-trade
         // returns vary by holding period and are incomparable across strategies.
         let omega_ratio = calculate_omega_ratio(&returns);
-        let recovery_factor = (max_drawdown > 0.0).then(|| total_return / max_drawdown);
+        let max_drawdown_amount = max_drawdown_amount(equity_curve, initial_capital);
+        let recovery_factor = (max_drawdown_amount > 0.0)
+            .then(|| (final_equity - initial_capital) / max_drawdown_amount);
         // ulcer_index is already in percentage units (see calculate_ulcer_index).
         let ulcer_index = calculate_ulcer_index(equity_curve);
         let serenity_ratio = annualized_return
@@ -761,6 +764,27 @@ mod tests {
         ];
         let m = PerformanceMetrics::calculate(&[], &equity, 10_000.0, 0, 0, 0.0, 252.0);
         assert!((m.annualized_return.unwrap() - 0.1).abs() < 1e-12);
+    }
+
+    #[test]
+    fn recovery_factor_divides_net_profit_by_the_currency_drawdown() {
+        let equity: Vec<EquityPoint> = [
+            (10_000.0, 0.0),
+            (20_000.0, 0.0),
+            (15_000.0, 0.25),
+            (18_000.0, 0.1),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(i, (equity, drawdown))| EquityPoint {
+            timestamp: i as i64,
+            equity,
+            drawdown,
+        })
+        .collect();
+        let trades = [make_trade(8_000.0, 0.8, true)];
+        let m = PerformanceMetrics::calculate(&trades, &equity, 10_000.0, 1, 1, 0.0, 252.0);
+        assert!((m.recovery_factor.unwrap() - 1.6).abs() < 1e-12);
     }
 
     #[test]
