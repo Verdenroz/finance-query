@@ -16,7 +16,7 @@ fn doc_block_line_72() {
             .route(Capability::QUOTE, [Provider::Massive, Provider::Yahoo])
             // Route fundamentals to FMP first, Yahoo as fallback
             .route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])
-            // Route corporate (news, recommendations) to Massive only
+            // Route corporate (news, events, similar symbols) to Massive only
             .route(Capability::CORPORATE, [Provider::Massive])
             .fetch(Fetch::Sequential)
             .build()

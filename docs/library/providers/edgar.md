@@ -6,7 +6,7 @@
 The EDGAR module provides access to SEC (Securities and Exchange Commission) EDGAR filings and XBRL financial data. All EDGAR APIs are free and public and require only a User-Agent header with a contact email. The module is always available and needs no feature flag.
 
 !!! info "Contact email required"
-    SEC EDGAR requires all automated requests to include a User-Agent header with a valid contact email address. Call `edgar::init(email)` once per process.
+    SEC EDGAR requires all automated requests to include a User-Agent header with a valid contact email address. Set `EDGAR_EMAIL`, or call `edgar::init(email)` once per process. A call made with neither returns `ProviderNotConfigured`.
 
 ## Initialization
 
@@ -406,6 +406,18 @@ Notes:
   13F returns an error rather than an empty list.
 - `value` on a holding is in dollars. Filings made before 2023-01-03 report
   thousands of dollars and are scaled up.
+
+## Routed capabilities
+
+Every provider set includes `Provider::Edgar`, and an unrouted `FILINGS` request tries it first. Routed, it serves:
+
+| Capability | What EDGAR serves |
+|------------|-------------------|
+| `FILINGS` | Filings, filing sections, risk factors, full-text search, insider trades, institutional holdings, and fails to deliver with the `secftd` feature |
+| `CORPORATE` | Press releases from 8-K `EX-99` exhibits, executive compensation, employee count |
+| `DISCOVERY` | `listing_status(true)` from SEC's ticker files |
+
+News, dividends and splits, symbol search and `listing_status(false)` return `NotSupported`, so dispatch moves on to the next routed provider.
 
 ## Limits
 
