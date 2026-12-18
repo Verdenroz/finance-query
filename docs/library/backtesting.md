@@ -1322,11 +1322,11 @@ println!("Sharpe p50:   {:.2?}", mc.sharpe_ratio.p50);
 
 Run the same strategy across multiple symbols with a shared capital pool. `PortfolioEngine` works on plain candle data, so this example runs as a real test.
 
-Margin, financing, and the `position_sizing` schemes all carry over from the single-symbol engine, applied at the account level. Buying power is portfolio equity times `max_leverage` minus the gross exposure of every open position, so a short's sale proceeds never fund another symbol's entry. Short borrow accrues per short position on its own bars; margin interest on a debit cash balance accrues once per portfolio bar, split across open positions by gross exposure so it exits through their trades. The maintenance check compares portfolio equity against `maintenance_margin_rate` of total gross exposure (after the bar's stops, at the close) and liquidates positions largest exposure first, ties alphabetical, until the requirement holds; an unlevered long-only book is never checked. Sizing schemes read each symbol's own ATR/volatility series and closed-trade history, and scale the rebalance mode's allocation by the fraction of the risk budget they ask for.
+Margin, financing, and the `position_sizing` schemes all carry over from the single-symbol engine, applied at the account level. Buying power is portfolio equity times `max_leverage` minus the gross exposure of every open position, so a short's sale proceeds never fund another symbol's entry. Short borrow accrues per short position on its own bars; margin interest on a debit cash balance accrues once per portfolio bar, split across open positions by gross exposure so it exits through their trades. The maintenance check compares portfolio equity against `maintenance_margin_rate` of total gross exposure (after the bar's stops, at the close) and liquidates positions largest exposure first, ties alphabetical, until the requirement holds; an unlevered long-only book is never checked. Sizing schemes read each symbol's own ATR/volatility series and closed-trade history, and scale the allocation mode's share by the fraction of the risk budget they ask for.
 
 ```rust feature=backtesting
 use finance_query::backtesting::portfolio::{
-    PortfolioConfig, PortfolioEngine, RebalanceMode, SymbolData,
+    PortfolioConfig, PortfolioEngine, AllocationMode, SymbolData,
 };
 use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 
@@ -1352,7 +1352,7 @@ let config = PortfolioConfig::new(BacktestConfig::builder()
     .unwrap()
 )
 .max_total_positions(3)
-.rebalance(RebalanceMode::EqualWeight);
+.allocation(AllocationMode::EqualWeight);
 
 let symbol_data = vec![
     SymbolData::new("AAPL", synthetic_candles(500, 100.0)),
@@ -1373,7 +1373,7 @@ for (sym, sym_result) in &result.symbols {
 }
 ```
 
-`RebalanceMode` variants:
+`AllocationMode` variants:
 
 | Mode | Description |
 |------|-------------|
@@ -1386,7 +1386,7 @@ Every mode sizes a position once, at entry. An open position is never traded bac
 `Tickers::backtest()` fetches charts and dividends automatically, then runs `PortfolioEngine`:
 
 ```rust no_run feature=backtesting
-use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
+use finance_query::backtesting::portfolio::{PortfolioConfig, AllocationMode};
 use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 use finance_query::{Interval, Tickers, TimeRange};
 
@@ -1395,7 +1395,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let tickers = Tickers::new(vec!["AAPL", "MSFT", "GOOGL"]).await?;
     let config = PortfolioConfig::new(BacktestConfig::default())
         .max_total_positions(3)
-        .rebalance(RebalanceMode::EqualWeight);
+        .allocation(AllocationMode::EqualWeight);
 
     let result = tickers.backtest(
         Interval::OneDay,

@@ -13,7 +13,7 @@ use crate::error::{BacktestError, Result};
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(tag = "type", content = "weights", rename_all = "snake_case")]
-pub enum RebalanceMode {
+pub enum AllocationMode {
     /// Use the base config's `position_size_fraction` of current available cash for each trade.
     ///
     /// Natural "greedy" allocation: new positions are funded from whatever cash is on hand.
@@ -38,7 +38,7 @@ pub enum RebalanceMode {
     ///   independently receives the full slot allocation. The `max_total_positions` cap
     ///   controls only *concurrent* open positions, not lifetime capital per symbol.
     ///
-    /// [`AvailableCapital`]: RebalanceMode::AvailableCapital
+    /// [`AvailableCapital`]: AllocationMode::AvailableCapital
     EqualWeight,
 
     /// Custom per-symbol weight as a fraction of initial capital (0.0 to 1.0).
@@ -69,7 +69,10 @@ pub struct PortfolioConfig {
     pub max_total_positions: Option<usize>,
 
     /// Capital allocation strategy when opening new positions.
-    pub rebalance: RebalanceMode,
+    ///
+    /// Serialized under the key `rebalance`.
+    #[serde(rename = "rebalance")]
+    pub allocation: AllocationMode,
 }
 
 impl PortfolioConfig {
@@ -94,8 +97,8 @@ impl PortfolioConfig {
     }
 
     /// Set the capital allocation strategy.
-    pub fn rebalance(mut self, mode: RebalanceMode) -> Self {
-        self.rebalance = mode;
+    pub fn allocation(mut self, mode: AllocationMode) -> Self {
+        self.allocation = mode;
         self
     }
 
@@ -119,7 +122,7 @@ impl PortfolioConfig {
             ));
         }
 
-        if let RebalanceMode::CustomWeights(ref weights) = self.rebalance {
+        if let AllocationMode::CustomWeights(ref weights) = self.allocation {
             for (sym, &w) in weights {
                 if !(0.0..=1.0).contains(&w) {
                     return Err(BacktestError::invalid_param(
@@ -149,7 +152,7 @@ impl PortfolioConfig {
     /// the unlevered share of buying power, the anchored modes scale their slot
     /// by the fraction's share of the budget (a no-op for `FixedFraction`).
     ///
-    /// [`AvailableCapital`]: RebalanceMode::AvailableCapital
+    /// [`AvailableCapital`]: AllocationMode::AvailableCapital
     pub(crate) fn allocation_target(
         &self,
         symbol: &str,
@@ -161,9 +164,9 @@ impl PortfolioConfig {
         let leverage = self.base.max_leverage;
         let budget = self.base.position_size_fraction * leverage;
         let utilization = if budget > 0.0 { fraction / budget } else { 0.0 };
-        let base = match &self.rebalance {
-            RebalanceMode::AvailableCapital => available * fraction / leverage,
-            RebalanceMode::EqualWeight => {
+        let base = match &self.allocation {
+            AllocationMode::AvailableCapital => available * fraction / leverage,
+            AllocationMode::EqualWeight => {
                 let slots = self
                     .max_total_positions
                     .unwrap_or(num_symbols)
@@ -171,7 +174,7 @@ impl PortfolioConfig {
                     .max(1);
                 initial_capital / slots as f64 * utilization
             }
-            RebalanceMode::CustomWeights(weights) => {
+            AllocationMode::CustomWeights(weights) => {
                 let weight = weights.get(symbol).copied().unwrap_or(0.0);
                 initial_capital * weight * utilization
             }
@@ -193,28 +196,40 @@ mod tests {
     use crate::config::PositionSizing;
 
     #[test]
-    fn rebalance_mode_serializes_snake_case_and_round_trips() {
+    fn allocation_mode_serializes_snake_case_and_round_trips() {
         for (mode, json) in [
             (
-                RebalanceMode::AvailableCapital,
+                AllocationMode::AvailableCapital,
                 serde_json::json!({"type": "available_capital"}),
             ),
             (
-                RebalanceMode::EqualWeight,
+                AllocationMode::EqualWeight,
                 serde_json::json!({"type": "equal_weight"}),
             ),
             (
-                RebalanceMode::CustomWeights(HashMap::from([("AAPL".to_string(), 0.5)])),
+                AllocationMode::CustomWeights(HashMap::from([("AAPL".to_string(), 0.5)])),
                 serde_json::json!({"type": "custom_weights", "weights": {"AAPL": 0.5}}),
             ),
         ] {
             assert_eq!(serde_json::to_value(&mode).unwrap(), json);
-            let back: RebalanceMode = serde_json::from_value(json).unwrap();
+            let back: AllocationMode = serde_json::from_value(json).unwrap();
             assert_eq!(
                 serde_json::to_value(&back).unwrap(),
                 serde_json::to_value(&mode).unwrap()
             );
         }
+    }
+
+    #[test]
+    fn allocation_keeps_the_rebalance_json_key() {
+        let config = PortfolioConfig::default().allocation(AllocationMode::EqualWeight);
+        let json = serde_json::to_value(&config).unwrap();
+        assert_eq!(
+            json["rebalance"],
+            serde_json::json!({"type": "equal_weight"})
+        );
+        let back: PortfolioConfig = serde_json::from_value(json).unwrap();
+        assert!(matches!(back.allocation, AllocationMode::EqualWeight));
     }
 
     #[test]
@@ -253,7 +268,7 @@ mod tests {
         let mut weights = HashMap::new();
         weights.insert("AAPL".to_string(), 0.5);
         weights.insert("MSFT".to_string(), 0.3);
-        let config = PortfolioConfig::default().rebalance(RebalanceMode::CustomWeights(weights));
+        let config = PortfolioConfig::default().allocation(AllocationMode::CustomWeights(weights));
 
         let target = config.allocation_target("AAPL", 10_000.0, 10_000.0, 2, 1.0);
         assert!((target - 5_000.0).abs() < 0.01);
@@ -268,7 +283,7 @@ mod tests {
         let config = PortfolioConfig::default().max_symbol_fraction(0.3);
         // EqualWeight would give 50% for 2 symbols; cap should reduce to 30%
         let config = config
-            .rebalance(RebalanceMode::EqualWeight)
+            .allocation(AllocationMode::EqualWeight)
             .max_total_positions(2);
         let target = config.allocation_target("AAPL", 10_000.0, 10_000.0, 2, 1.0);
         assert!((target - 3_000.0).abs() < 0.01, "got {target}");

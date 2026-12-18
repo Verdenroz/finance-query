@@ -1054,7 +1054,7 @@ fn doc_block_line_1273() {
 #[test]
 fn doc_block_line_1327() {
     use finance_query::backtesting::portfolio::{
-        PortfolioConfig, PortfolioEngine, RebalanceMode, SymbolData,
+        PortfolioConfig, PortfolioEngine, AllocationMode, SymbolData,
     };
     use finance_query::backtesting::{BacktestConfig, SmaCrossover};
 
@@ -1080,7 +1080,7 @@ fn doc_block_line_1327() {
         .unwrap()
     )
     .max_total_positions(3)
-    .rebalance(RebalanceMode::EqualWeight);
+    .allocation(AllocationMode::EqualWeight);
 
     let symbol_data = vec![
         SymbolData::new("AAPL", synthetic_candles(500, 100.0)),
@@ -1106,7 +1106,7 @@ fn doc_block_line_1327() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_1388() {
-    use finance_query::backtesting::portfolio::{PortfolioConfig, RebalanceMode};
+    use finance_query::backtesting::portfolio::{PortfolioConfig, AllocationMode};
     use finance_query::backtesting::{BacktestConfig, SmaCrossover};
     use finance_query::{Interval, Tickers, TimeRange};
 
@@ -1115,7 +1115,7 @@ fn doc_block_line_1388() {
         let tickers = Tickers::new(vec!["AAPL", "MSFT", "GOOGL"]).await?;
         let config = PortfolioConfig::new(BacktestConfig::default())
             .max_total_positions(3)
-            .rebalance(RebalanceMode::EqualWeight);
+            .allocation(AllocationMode::EqualWeight);
 
         let result = tickers.backtest(
             Interval::OneDay,
