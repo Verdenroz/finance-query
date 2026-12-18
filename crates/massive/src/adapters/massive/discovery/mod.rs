@@ -370,14 +370,25 @@ fn holiday_to_canonical(
     )
 }
 
-/// Massive lists US exchanges only and stamps early-close hours as UTC instants.
-fn new_york_wall_clock(instant: &str) -> Option<String> {
-    let utc = chrono::DateTime::from_timestamp(parse_instant(instant)?, 0)?;
-    Some(
-        utc.with_timezone(&chrono_tz::America::New_York)
-            .format("%H:%M")
-            .to_string(),
-    )
+/// Massive lists US exchanges only. Early-close hours arrive as UTC instants,
+/// zone-less New York datetimes or bare times of day.
+fn new_york_wall_clock(value: &str) -> Option<String> {
+    use chrono::{NaiveDateTime, NaiveTime};
+    let time = match parse_instant(value) {
+        Some(epoch) => chrono::DateTime::from_timestamp(epoch, 0)?
+            .with_timezone(&chrono_tz::America::New_York)
+            .time(),
+        None => ["%Y-%m-%dT%H:%M:%S%.f", "%Y-%m-%d %H:%M:%S%.f"]
+            .iter()
+            .find_map(|f| NaiveDateTime::parse_from_str(value, f).ok())
+            .map(|t| t.time())
+            .or_else(|| {
+                ["%H:%M:%S", "%H:%M"]
+                    .iter()
+                    .find_map(|f| NaiveTime::parse_from_str(value, f).ok())
+            })?,
+    };
+    Some(time.format("%H:%M").to_string())
 }
 
 #[cfg(test)]
@@ -474,6 +485,21 @@ mod tests {
         };
         assert_eq!(open.as_deref(), Some("09:30"));
         assert_eq!(close.as_deref(), Some("13:00"));
+    }
+
+    #[test]
+    fn early_close_times_without_a_zone_are_taken_as_new_york() {
+        assert_eq!(
+            new_york_wall_clock("2020-11-27T13:00:00").as_deref(),
+            Some("13:00")
+        );
+        assert_eq!(
+            new_york_wall_clock("2020-11-27 09:30:00").as_deref(),
+            Some("09:30")
+        );
+        assert_eq!(new_york_wall_clock("13:00:00").as_deref(), Some("13:00"));
+        assert_eq!(new_york_wall_clock("13:00").as_deref(), Some("13:00"));
+        assert_eq!(new_york_wall_clock("early"), None);
     }
 
     #[tokio::test]
