@@ -9,8 +9,8 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     for article in &news {
         println!("{}", article.title);
-        println!("  Source: {}", article.source);
-        println!("  Published: {}", article.time);
+        println!("  Source: {}", article.source.as_deref().unwrap_or("-"));
+        println!("  Published: {:?}", article.published_at);
         println!("  URL: {}", article.link);
         println!();
     }

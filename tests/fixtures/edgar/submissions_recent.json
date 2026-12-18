@@ -1,0 +1,31 @@
+{
+  "cik": "0000320193",
+  "name": "Apple Inc.",
+  "tickers": ["AAPL"],
+  "exchanges": ["Nasdaq"],
+  "website": "",
+  "insiderTransactionForOwnerExists": 0,
+  "insiderTransactionForIssuerExists": 1,
+  "filings": {
+    "recent": {
+      "accessionNumber": ["0000320193-24-000123", "0001140361-24-045678", "0000320193-24-000081"],
+      "filingDate": ["2024-11-01", "2024-10-15", "2024-08-02"],
+      "reportDate": ["2024-09-28", "", "2024-06-29"],
+      "acceptanceDateTime": ["2024-11-01T16:30:00.000Z", "2024-10-15T18:04:12.000Z", "2024-08-02T16:15:00.000Z"],
+      "act": ["34", "", "34"],
+      "form": ["10-K", "4", "10-Q"],
+      "fileNumber": ["001-36743", "", "001-36743"],
+      "filmNumber": ["241416806", "", "241168493"],
+      "items": ["", "", ""],
+      "core_type": ["10-K", "4", "10-Q"],
+      "size": [15000000, 4512, 8000000],
+      "isXBRL": [1, 0, 1],
+      "isInlineXBRL": [1, 0, 1],
+      "primaryDocument": ["aapl-20240928.htm", "xslF345X05/wk-form4_1729029849.xml", "aapl-20240629.htm"],
+      "primaryDocDescription": ["10-K", "", "10-Q"]
+    },
+    "files": [
+      {"name": "CIK0000320193-submissions-001.json", "filingCount": 1234, "filingFrom": "1994-01-26", "filingTo": "2015-05-11"}
+    ]
+  }
+}

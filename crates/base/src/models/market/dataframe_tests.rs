@@ -90,7 +90,7 @@ fn sector_data_nests_its_row_lists() {
         "topEtfs": [],
         "topMutualFunds": [],
         "industries": [{"name": "Software"}],
-        "researchReports": [{"id": "r1", "reportDate": "2026-06-12T22:40:58Z"}]
+        "researchReports": [{"id": "r1", "reportDate": 1_781_304_058}]
     }))
     .unwrap();
     let flat = columns(&sector.to_dataframe().unwrap());
@@ -122,7 +122,7 @@ fn industry_data_nests_its_row_lists() {
         "key": "software",
         "topCompanies": [{"symbol": "MSFT"}],
         "topGrowthCompanies": [{"symbol": "NOW"}, {"symbol": "CRM"}],
-        "researchReports": [{"reportDate": "2026-06-12T10:33:03Z"}]
+        "researchReports": [{"reportDate": 1_781_260_383}]
     }))
     .unwrap();
     let reports = columns(&industry.research_reports_dataframe().unwrap());
@@ -249,12 +249,12 @@ fn market_summary_quote_time_is_a_datetime() {
 }
 
 #[test]
-fn market_time_parses_the_rfc3339_time() {
+fn market_time_is_a_datetime_column() {
     use crate::models::market::hours::MarketTime;
 
     let rows: Vec<MarketTime> = serde_json::from_value(json!([
-        {"id": "us", "name": "U.S. markets", "status": "closed", "time": "2026-03-22T22:07:54Z"},
-        {"id": "jp", "name": "Japan", "status": "open", "time": "not a time"}
+        {"id": "us", "name": "U.S. markets", "status": "closed", "time": 1_774_217_274},
+        {"id": "jp", "name": "Japan", "status": "open"}
     ]))
     .unwrap();
     let df = MarketTime::vec_to_dataframe(&rows).unwrap();

@@ -248,6 +248,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
 pub struct GqlMarketCalendarEntry {
     pub symbol: Option<String>,
     pub date: Option<String>,
+    pub time: Option<i64>,
     pub detail: GqlMarketCalendarDetail,
 }
 
@@ -255,7 +256,8 @@ impl From<finance_query::MarketCalendarEntry> for GqlMarketCalendarEntry {
     fn from(entry: finance_query::MarketCalendarEntry) -> Self {
         GqlMarketCalendarEntry {
             symbol: entry.symbol,
-            date: entry.date,
+            date: entry.date.map(|d| d.to_string()),
+            time: entry.time,
             detail: entry.detail.into(),
         }
     }

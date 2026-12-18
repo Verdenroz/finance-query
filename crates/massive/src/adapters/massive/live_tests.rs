@@ -601,7 +601,7 @@ async fn all_routed_massive_endpoints_return_populated_data() {
         discovery::fetch_market_holidays_response(),
         |rows| {
             non_empty(rows, "holidays")?;
-            text(rows[0].date.as_deref(), "date")
+            present(rows[0].date, "date")
         },
     )
     .await;

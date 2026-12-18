@@ -266,8 +266,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Fetch all SEC filings metadata
     let submissions = edgar::submissions(cik).await?;
-    if let Some(recent) = submissions.filings.as_ref().and_then(|f| f.recent.as_ref()) {
-        println!("Recent filings: {}", recent.form.len());
+    if let Some(filings) = &submissions.filings {
+        println!("Recent filings: {}", filings.recent.len());
     }
 
     // Fetch structured XBRL financial data
