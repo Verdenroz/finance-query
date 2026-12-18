@@ -17,10 +17,10 @@ use finance_query_base::{
     StockBarsRequest,
 };
 
-const MINUTE_WINDOW_DAYS: i64 = 3;
+pub(crate) const MINUTE_WINDOW_DAYS: i64 = 3;
 /// About 4,800 trading days, inside the 5,000-row cap on daily history.
 const DAILY_WINDOW_DAYS: i64 = 7_000;
-const DAILY_ROW_CAP: usize = 5_000;
+pub(crate) const DAILY_ROW_CAP: usize = 5_000;
 
 #[derive(Serialize, Deserialize)]
 struct WindowCursor {
@@ -89,7 +89,7 @@ fn window(
 }
 
 /// FMP reports minute bars in New York local time.
-fn new_york_seconds(local: NaiveDateTime) -> Option<i64> {
+pub(crate) fn new_york_seconds(local: NaiveDateTime) -> Option<i64> {
     New_York
         .from_local_datetime(&local)
         .earliest()

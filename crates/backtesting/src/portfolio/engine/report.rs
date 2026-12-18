@@ -1,6 +1,6 @@
 //! Portfolio-level curve, metric, and result-assembly helpers.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use indexmap::IndexMap;
 
@@ -76,7 +76,7 @@ pub(super) fn sync_terminal_equity_point(
 /// Assemble per-symbol results and aggregate portfolio metrics.
 pub(super) fn build_portfolio_result<S: Strategy>(
     config: &PortfolioConfig,
-    mut states: HashMap<String, SymbolState<S>>,
+    mut states: BTreeMap<String, SymbolState<'_, S>>,
     symbol_data: &[SymbolData],
     portfolio_equity_curve: Vec<EquityPoint>,
     allocation_history: Vec<AllocationSnapshot>,
@@ -134,8 +134,10 @@ pub(super) fn build_portfolio_result<S: Strategy>(
         .collect();
 
     // ── Aggregate portfolio metrics ────────────────────────────────────────
-    let all_trades: Vec<Trade> = symbol_results
-        .values()
+    let mut by_symbol: Vec<&BacktestResult> = symbol_results.values().collect();
+    by_symbol.sort_by(|a, b| a.symbol.cmp(&b.symbol));
+    let all_trades: Vec<Trade> = by_symbol
+        .iter()
         .flat_map(|r| r.trades.iter().cloned())
         .collect();
 

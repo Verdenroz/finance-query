@@ -13,7 +13,11 @@ use serde::{Deserialize, Serialize};
     dataframe(crate = "crate")
 )]
 pub struct Dividend {
-    /// Timestamp (Unix)
+    /// Ex-dividend date (Unix).
+    ///
+    /// The backtesting engines pay `amount` per share to a position held
+    /// through the close of the last bar before this timestamp; a position
+    /// opened on or after it gets nothing.
     #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
     pub timestamp: i64,
     /// Dividend amount per share

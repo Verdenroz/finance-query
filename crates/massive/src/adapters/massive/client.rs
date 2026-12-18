@@ -203,29 +203,38 @@ impl MassiveClient {
         .transpose()
     }
     /// Plan refusals arrive as 401/403 with an explanatory body, so an
-    /// authentication error keeps the provider's message.
+    /// authentication error keeps the provider's message, as does a 400.
     async fn check_response(&self, response: reqwest::Response) -> Result<reqwest::Response> {
         let status = response.status();
-        if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
-            let body = bounded_body(
-                response,
-                ERROR_BODY_BYTE_LIMIT,
-                Provider::Massive,
-                self.timeout,
-            )
-            .await
-            .unwrap_or_default();
-            let message = serde_json::from_slice::<ErrorEnvelope>(&body)
-                .ok()
-                .and_then(|env| env.text().map(|text| redact_key(text, &self.api_key)));
-            return Err(match message {
-                Some(message) => refusal(message),
-                None => FinanceError::authentication_failed(MISSING_KEY.to_string())
-                    .with_provider(Provider::Massive),
-            });
+        if !matches!(
+            status,
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN | StatusCode::BAD_REQUEST
+        ) {
+            Self::check_status(status, response.headers())?;
+            return Ok(response);
         }
-        Self::check_status(status, response.headers())?;
-        Ok(response)
+        let body = bounded_body(
+            response,
+            ERROR_BODY_BYTE_LIMIT,
+            Provider::Massive,
+            self.timeout,
+        )
+        .await
+        .unwrap_or_default();
+        let message = serde_json::from_slice::<ErrorEnvelope>(&body)
+            .ok()
+            .and_then(|env| env.text().map(|text| redact_key(text, &self.api_key)));
+        Err(match (status, message) {
+            (StatusCode::BAD_REQUEST, Some(message)) => {
+                FinanceError::provider_error(Provider::Massive, message)
+            }
+            (StatusCode::BAD_REQUEST, None) => {
+                FinanceError::external_api(400).with_provider(Provider::Massive)
+            }
+            (_, Some(message)) => refusal(message),
+            (_, None) => FinanceError::authentication_failed(MISSING_KEY.to_string())
+                .with_provider(Provider::Massive),
+        })
     }
 
     fn check_status(status: StatusCode, headers: &HeaderMap) -> Result<()> {
@@ -250,7 +259,14 @@ impl MassiveClient {
         if status != "ERROR" && status != "NOT_FOUND" && status != "NOT_AUTHORIZED" {
             return Ok(());
         }
-        let msg = redact_key(env.text().unwrap_or("Unknown error"), api_key);
+        let Some(text) = env.text() else {
+            return Err(match status {
+                "NOT_FOUND" => FinanceError::not_found("Unknown error"),
+                "NOT_AUTHORIZED" => refusal("Unknown error".to_string()),
+                _ => FinanceError::external_api(400).with_provider(Provider::Massive),
+            });
+        };
+        let msg = redact_key(text, api_key);
         if status == "NOT_FOUND" {
             return Err(FinanceError::not_found(msg));
         }
@@ -263,7 +279,7 @@ impl MassiveClient {
         {
             return Err(refusal(msg));
         }
-        Err(FinanceError::external_api(400).with_provider(Provider::Massive))
+        Err(FinanceError::provider_error(Provider::Massive, msg))
     }
 
     /// Execute a GET request to a Massive REST path and return the raw response bytes.
@@ -432,6 +448,7 @@ mod tests {
         enum Want {
             Ok,
             NotFound(&'static str),
+            Provider(&'static str),
             External,
             Auth,
             NotEntitled,
@@ -440,11 +457,11 @@ mod tests {
         let cases = [
             (
                 r#"{"status":"ERROR","error":"bad request"}"#,
-                Want::External,
+                Want::Provider("bad request"),
             ),
             (
                 r#"{"status":"ERROR","message":"bad request msg"}"#,
-                Want::External,
+                Want::Provider("bad request msg"),
             ),
             (r#"{"status":"ERROR"}"#, Want::External),
             (
@@ -469,6 +486,7 @@ mod tests {
                 r#"{"status":"NOT_AUTHORIZED","message":"plan restriction"}"#,
                 Want::NotEntitled,
             ),
+            (r#"{"status":"NOT_AUTHORIZED"}"#, Want::Auth),
             (r#"{"status":"OK"}"#, Want::Ok),
             (r#"[{"ticker":"AAPL"}]"#, Want::Ok),
             (r#"{}"#, Want::Ok),
@@ -488,6 +506,15 @@ mod tests {
                     }),
                 ) => {
                     assert_eq!(symbol, None, "body {body}");
+                    assert_eq!(context, ctx, "body {body}");
+                }
+                (
+                    Want::Provider(ctx),
+                    Err(FinanceError::Provider {
+                        provider, context, ..
+                    }),
+                ) => {
+                    assert_eq!(provider, Provider::Massive, "body {body}");
                     assert_eq!(context, ctx, "body {body}");
                 }
                 (
@@ -608,6 +635,77 @@ mod tests {
         assert!(context("/plan").await.contains("not entitled"));
         assert_eq!(context("/echo").await, "API Key [redacted] is invalid");
         assert_eq!(context("/empty").await, MISSING_KEY);
+    }
+
+    #[tokio::test]
+    async fn http_errors_map_by_status_and_keep_the_message() {
+        let mut server = mockito::Server::new_async().await;
+        let bodies = [
+            (
+                "/bad-key",
+                401,
+                r#"{"status":"ERROR","request_id":"a1","error":"Unknown API Key"}"#,
+            ),
+            (
+                "/plan-401",
+                401,
+                r#"{"status":"ERROR","request_id":"a2","error":"Your plan doesn't include this data. Upgrade your plan at https://massive.com/pricing"}"#,
+            ),
+            (
+                "/plan-403",
+                403,
+                r#"{"status":"NOT_AUTHORIZED","request_id":"a3","message":"You are not entitled to this data. Please upgrade your plan at https://massive.com/pricing"}"#,
+            ),
+            (
+                "/rate",
+                429,
+                r#"{"status":"ERROR","request_id":"a4","error":"You've exceeded the maximum requests per minute, please wait or upgrade your subscription to continue. https://massive.com/pricing"}"#,
+            ),
+            (
+                "/bad-request",
+                400,
+                r#"{"status":"ERROR","request_id":"a5","error":"Could not parse the time parameter: 'from'"}"#,
+            ),
+        ];
+        for (path, status, body) in bodies {
+            server
+                .mock("GET", path)
+                .match_query(mockito::Matcher::Any)
+                .with_status(status)
+                .with_body(body)
+                .create_async()
+                .await;
+        }
+        let client = client("test-key", &server.url());
+        let err = |path: &'static str| {
+            let client = &client;
+            async move { client.get_raw(path, &[]).await.unwrap_err() }
+        };
+
+        assert!(matches!(
+            err("/bad-key").await,
+            FinanceError::AuthenticationFailed { context, .. } if context == "Unknown API Key"
+        ));
+        assert!(matches!(
+            err("/plan-401").await,
+            FinanceError::NotEntitled { .. }
+        ));
+        assert!(matches!(
+            err("/plan-403").await,
+            FinanceError::NotEntitled { context, .. } if context.contains("not entitled")
+        ));
+        assert!(matches!(
+            err("/rate").await,
+            FinanceError::RateLimited {
+                provider: Some(Provider::Massive),
+                ..
+            }
+        ));
+        assert!(matches!(
+            err("/bad-request").await,
+            FinanceError::Provider { provider: Provider::Massive, context, .. }
+                if context == "Could not parse the time parameter: 'from'"
+        ));
     }
 
     #[tokio::test]
