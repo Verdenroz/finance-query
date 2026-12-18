@@ -193,9 +193,8 @@ fn cfg_gated_field_is_left_out_of_the_strict_list() {
     let news = init!(News {
         title: "t".to_string(),
         link: "l".to_string(),
-        source: "s".to_string(),
-        image: "i".to_string(),
-        time: "now".to_string(),
+        source: None,
+        image: None,
         published_at: None,
         provider_id: None,
     });

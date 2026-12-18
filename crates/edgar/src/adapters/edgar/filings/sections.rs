@@ -223,21 +223,19 @@ pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>
     let subs = submissions_for_symbol(symbol).await?;
     let filing = subs
         .filings
-        .and_then(|f| f.recent)
-        .map(|r| r.to_filings())
+        .map(|f| f.recent)
         .unwrap_or_default()
         .into_iter()
-        .find(|f| f.form == "10-K" && !f.primary_document.is_empty());
+        .filter(|f| f.form == "10-K")
+        .find_map(|f| f.primary_document.clone().map(|document| (f, document)));
 
-    let Some(filing) = filing else {
+    let Some((filing, document)) = filing else {
         return Ok(Vec::new());
     };
 
     let (cik, accession_no_dashes) = accession_parts(&filing.accession_number)?;
-    let url = format!(
-        "https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{}",
-        filing.primary_document
-    );
+    let url =
+        format!("https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{document}");
     let client = build_client()?;
     let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));

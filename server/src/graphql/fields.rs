@@ -299,8 +299,14 @@ pub const GQL_SPARK_VALID_FIELDS: &[&str] = &[
 ];
 
 /// Valid GraphQL field names for `GqlNews`.
-pub const GQL_NEWS_VALID_FIELDS: &[&str] =
-    &["title", "link", "source", "image", "time", "sentiment"];
+pub const GQL_NEWS_VALID_FIELDS: &[&str] = &[
+    "title",
+    "link",
+    "source",
+    "image",
+    "publishedAt",
+    "sentiment",
+];
 
 /// `sentiment` is composite (`GqlSentiment`) and needs its own nested sub-selection.
 pub const NEWS_COMPOSITE_FIELDS: &[(&str, &str)] = &[("sentiment", "{ label score confidence }")];
@@ -393,7 +399,7 @@ pub const CALENDAR_EVENT_UNION_SELECTION: &str = "{ \
 /// `marketCalendar` (`GqlMarketCalendarEntry`): `detail` is a union
 /// (`GqlMarketCalendarDetail`), always expanded with inline fragments for
 /// all 6 variants, mirroring `GQL_CALENDAR_VALID_FIELDS` above.
-pub const GQL_MARKET_CALENDAR_VALID_FIELDS: &[&str] = &["symbol", "date", "detail"];
+pub const GQL_MARKET_CALENDAR_VALID_FIELDS: &[&str] = &["symbol", "date", "time", "detail"];
 
 /// Full inline-fragment selection for the `GqlMarketCalendarDetail` union,
 /// spliced in whenever `detail` is selected.
@@ -835,7 +841,7 @@ pub const GQL_FILING_SECTION_VALID_FIELDS: &[&str] = &["section", "content"];
 pub const GQL_RISK_FACTOR_VALID_FIELDS: &[&str] = &["title", "text", "category", "filingDate"];
 
 /// `pressReleases` (`[GqlPressRelease]`): flat, no composite fields.
-pub const GQL_PRESS_RELEASE_VALID_FIELDS: &[&str] = &["symbol", "date", "title", "text"];
+pub const GQL_PRESS_RELEASE_VALID_FIELDS: &[&str] = &["symbol", "publishedAt", "title", "text"];
 
 /// `earningsTranscript`, `transcript` and `transcripts` (`GqlEarningsTranscript`)
 /// without its paginated `paragraphs` connection.

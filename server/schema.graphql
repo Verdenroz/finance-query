@@ -882,9 +882,9 @@ type GqlEdgarFiling {
 	filingDate: String
 	reportDate: String
 	form: String!
-	size: Int!
-	primaryDocument: String!
-	primaryDocDescription: String!
+	size: Int
+	primaryDocument: String
+	primaryDocDescription: String
 }
 
 type GqlEdgarFilingConnection {
@@ -943,8 +943,8 @@ type GqlEdgarSubmissions {
 	entityType: String
 	stateOfIncorporation: String
 	website: String
-	insiderTransactionForOwnerExists: Int
-	insiderTransactionForIssuerExists: Int
+	insiderTransactionForOwnerExists: Boolean
+	insiderTransactionForIssuerExists: Boolean
 	"""
 	Filing history. Can be large (hundreds+ of filings for established
 	companies). Paginated.
@@ -1808,7 +1808,7 @@ type GqlIndustryResearchReport {
 	id: String
 	title: String
 	provider: String
-	reportDate: String
+	reportDate: Int
 	reportType: String
 	investmentRating: String
 	targetPrice: Float
@@ -2178,6 +2178,7 @@ A single market-wide calendar entry.
 type GqlMarketCalendarEntry {
 	symbol: String
 	date: String
+	time: Int
 	detail: GqlMarketCalendarDetail!
 }
 
@@ -2296,9 +2297,9 @@ type GqlMarketTime {
 	name: String!
 	status: String!
 	message: String
-	open: String
-	close: String
-	time: String
+	open: Int
+	close: Int
+	time: Int
 	timezone: String
 	timezoneShort: String
 	gmtOffset: Int
@@ -2335,9 +2336,12 @@ A scraped news article.
 type GqlNews {
 	title: String!
 	link: String!
-	source: String!
-	image: String!
-	time: String!
+	source: String
+	image: String
+	"""
+	Publication time in epoch seconds (UTC).
+	"""
+	publishedAt: Int
 	"""
 	Sentiment score for this article's title (VADER lexicon-based); `null`
 	if the `sentiment` feature isn't compiled in.
@@ -2543,7 +2547,7 @@ Mirrors `finance_query::PressRelease`.
 """
 type GqlPressRelease {
 	symbol: String
-	date: String
+	publishedAt: Int
 	title: String
 	text: String
 }
@@ -2967,7 +2971,7 @@ A research report result from `search`.
 type GqlResearchReport {
 	reportHeadline: String
 	author: String
-	reportDate: EpochMillis
+	reportDate: Int
 	id: String
 	provider: String
 }
@@ -3365,7 +3369,7 @@ type GqlSectorResearchReport {
 	id: String!
 	headline: String
 	provider: String
-	reportDate: String
+	reportDate: Int
 	reportTitle: String
 	reportType: String
 	targetPrice: Float

@@ -54,62 +54,23 @@ pub async fn fetch_news_response(symbol: &str) -> Result<Vec<News>> {
     let response = super::client()?
         .article_search(&query, TIMESPAN, MAX_RECORDS)
         .await?;
-    // One clock read for the batch, so every article's relative time is
-    // measured against the same instant.
-    let now = Utc::now();
-    Ok(response
-        .articles
-        .into_iter()
-        .map(|a| to_news_at(a, now))
-        .collect())
+    Ok(response.articles.into_iter().filter_map(to_news).collect())
 }
 
-/// Map one GDELT article onto the canonical [`News`] model, with `now` as the
-/// reference point for the relative `time` string.
-pub(crate) fn to_news_at(article: GdeltArticle, now: DateTime<Utc>) -> News {
-    init!(News {
-        title: article.title.unwrap_or_default(),
+/// Map one GDELT article onto the canonical [`News`] model; an untitled article is skipped.
+pub(crate) fn to_news(article: GdeltArticle) -> Option<News> {
+    Some(init!(News {
+        title: article.title?,
         link: article.url,
-        source: article.domain.unwrap_or_default(),
-        image: article.socialimage.unwrap_or_default(),
+        source: article.domain,
+        image: article.socialimage,
         published_at: article
             .seendate
             .as_deref()
             .and_then(parse_seendate)
             .map(|seen| seen.timestamp()),
-        time: article
-            .seendate
-            .as_deref()
-            .map(|d| relative_time_at(d, now))
-            .unwrap_or_default(),
         provider_id: Some(finance_query_base::Provider::Gdelt),
-    })
-}
-
-/// Convert a GDELT `seendate` into a relative time string (`"3 hours ago"`),
-/// matching the other `CORPORATE` providers' convention for [`News::time`].
-/// Falls back to the raw string when the timestamp doesn't parse, rather
-/// than dropping it silently.
-fn relative_time_at(seendate: &str, now: DateTime<Utc>) -> String {
-    let Some(seen) = parse_seendate(seendate) else {
-        return seendate.to_string();
-    };
-    let minutes = now.signed_duration_since(seen).num_minutes();
-    if minutes < 1 {
-        "just now".to_string()
-    } else if minutes < 60 {
-        format!("{minutes} minute{} ago", plural(minutes))
-    } else if minutes < 60 * 24 {
-        let hours = minutes / 60;
-        format!("{hours} hour{} ago", plural(hours))
-    } else {
-        let days = minutes / (60 * 24);
-        format!("{days} day{} ago", plural(days))
-    }
-}
-
-fn plural(n: i64) -> &'static str {
-    if n == 1 { "" } else { "s" }
+    }))
 }
 
 /// Parse GDELT's `seendate`. The documented form is `"YYYYMMDDTHHMMSSZ"`;
@@ -127,10 +88,6 @@ fn parse_seendate(seendate: &str) -> Option<DateTime<Utc>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn fixed_now() -> DateTime<Utc> {
-        "2026-08-05T12:00:00Z".parse().unwrap()
-    }
 
     #[test]
     fn query_wraps_the_symbol_in_quotes_for_an_exact_match() {
@@ -175,55 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn recent_article_reads_minutes_ago() {
-        // 30 minutes before fixed_now().
-        assert_eq!(
-            relative_time_at("20260805T113000Z", fixed_now()),
-            "30 minutes ago"
-        );
-    }
-
-    #[test]
-    fn single_minute_is_not_pluralised() {
-        assert_eq!(
-            relative_time_at("20260805T115900Z", fixed_now()),
-            "1 minute ago"
-        );
-    }
-
-    #[test]
-    fn same_minute_reads_just_now() {
-        assert_eq!(
-            relative_time_at("20260805T120000Z", fixed_now()),
-            "just now"
-        );
-    }
-
-    #[test]
-    fn hours_old_article_reads_hours_ago() {
-        // 3 hours before fixed_now().
-        assert_eq!(
-            relative_time_at("20260805T090000Z", fixed_now()),
-            "3 hours ago"
-        );
-    }
-
-    #[test]
-    fn days_old_article_reads_days_ago() {
-        // 2 days before fixed_now().
-        assert_eq!(
-            relative_time_at("20260803T120000Z", fixed_now()),
-            "2 days ago"
-        );
-    }
-
-    #[test]
-    fn unparseable_seendate_survives_as_the_raw_string() {
-        assert_eq!(relative_time_at("garbage", fixed_now()), "garbage");
-    }
-
-    #[test]
-    fn article_without_a_title_maps_to_an_empty_string_not_a_panic() {
+    fn an_untitled_article_is_skipped() {
         let article = GdeltArticle {
             url: "https://example.com/a".to_string(),
             title: None,
@@ -231,12 +140,21 @@ mod tests {
             domain: None,
             socialimage: None,
         };
-        let news = to_news_at(article, fixed_now());
-        assert_eq!(news.title, "");
-        assert_eq!(news.link, "https://example.com/a");
-        assert_eq!(news.source, "");
-        assert_eq!(news.image, "");
-        assert_eq!(news.time, "");
+        assert!(to_news(article).is_none());
+    }
+
+    #[test]
+    fn articles_carry_the_seen_instant_and_provider() {
+        let article = GdeltArticle {
+            url: "https://example.com/a".to_string(),
+            title: Some("Headline".to_string()),
+            seendate: Some("20260805T113000Z".to_string()),
+            domain: None,
+            socialimage: None,
+        };
+        let news = to_news(article).unwrap();
+        assert_eq!(news.source, None);
+        assert_eq!(news.published_at, Some(1_785_929_400));
         assert_eq!(news.provider_id, Some(finance_query_base::Provider::Gdelt));
     }
 }

@@ -68,16 +68,14 @@ fn stock_news_to_canonical(
         .filter_map(|a| {
             let present = |s: Option<String>| s.filter(|s| !s.trim().is_empty());
             let (title, link) = (present(a.title)?, present(a.url)?);
-            let time = a.published_date.unwrap_or_default();
             Some(init!(finance_query_base::models::corporate::news::News {
                 title,
                 link,
-                source: a.site.or(a.publisher).unwrap_or_default(),
-                image: a.image.unwrap_or_default(),
-                published_at: finance_query_base::models::corporate::news::News::parse_published_at(
-                    &time, now
-                ),
-                time,
+                source: a.site.or(a.publisher),
+                image: a.image,
+                published_at: a.published_date.as_deref().and_then(|date| {
+                    finance_query_base::models::corporate::news::News::parse_published_at(date, now)
+                }),
                 provider_id: Some(finance_query_base::providers::Provider::Fmp),
             }))
         })
@@ -167,20 +165,33 @@ pub async fn fetch_press_releases_response(
     symbol: &str,
     limit: u32,
 ) -> Result<Vec<finance_query_base::models::corporate::press_release::PressRelease>> {
-    let dtos = press_releases(symbol, limit).await?;
-    Ok(dtos
-        .into_iter()
+    Ok(press_releases_to_canonical(
+        symbol,
+        press_releases(symbol, limit).await?,
+    ))
+}
+
+fn press_releases_to_canonical(
+    symbol: &str,
+    dtos: Vec<PressReleaseDTO>,
+) -> Vec<finance_query_base::models::corporate::press_release::PressRelease> {
+    let now = chrono::Utc::now();
+    dtos.into_iter()
         .map(|d| {
             init!(
                 finance_query_base::models::corporate::press_release::PressRelease {
                     symbol: d.symbol.or_else(|| Some(symbol.to_string())),
-                    date: d.date,
+                    published_at: d.date.as_deref().and_then(|date| {
+                        finance_query_base::models::corporate::news::News::parse_published_at(
+                            date, now,
+                        )
+                    }),
                     title: d.title,
                     text: d.text,
                 }
             )
         })
-        .collect())
+        .collect()
 }
 
 #[cfg(test)]
@@ -199,7 +210,7 @@ mod tests {
         let news = stock_news_to_canonical(articles);
         assert_eq!(news.len(), 1);
         assert_eq!(news[0].title, "Apple ships");
-        assert_eq!(news[0].source, "Reuters");
+        assert_eq!(news[0].source.as_deref(), Some("Reuters"));
     }
 
     #[tokio::test]
@@ -241,9 +252,31 @@ mod tests {
         let news = stock_news_to_canonical(resp);
         assert_eq!(news[0].title, "Apple Reports Record Quarter");
         assert_eq!(news[0].link, "https://example.com/article");
-        assert_eq!(news[0].source, "Reuters");
-        assert_eq!(news[0].image, "https://example.com/image.jpg");
-        assert_eq!(news[0].time, "2024-01-15 12:00:00");
+        assert_eq!(news[0].source.as_deref(), Some("Reuters"));
+        assert_eq!(
+            news[0].image.as_deref(),
+            Some("https://example.com/image.jpg")
+        );
+        assert_eq!(news[0].published_at, Some(1_705_320_000));
+        assert_eq!(
+            news[0].provider_id,
+            Some(finance_query_base::providers::Provider::Fmp)
+        );
+    }
+
+    #[test]
+    fn articles_without_a_title_or_url_are_skipped() {
+        let articles: Vec<StockNewsDTO> = serde_json::from_str(
+            r#"[{"title": "No link"}, {"url": "https://example.com/x"}, {"title": "Kept", "url": "https://example.com/k"}]"#,
+        )
+        .unwrap();
+
+        let news = stock_news_to_canonical(articles);
+        assert_eq!(news.len(), 1);
+        assert_eq!(news[0].title, "Kept");
+        assert_eq!(news[0].source, None);
+        assert_eq!(news[0].image, None);
+        assert_eq!(news[0].published_at, None);
     }
 
     #[tokio::test]
@@ -282,5 +315,8 @@ mod tests {
         assert!(row.text.is_some());
         assert_eq!(row.publisher.as_deref(), Some("Business Wire"));
         assert_eq!(row.url.as_deref(), Some("https://example.com/pr"));
+
+        let releases = press_releases_to_canonical("AAPL", resp);
+        assert_eq!(releases[0].published_at, Some(1_705_306_500));
     }
 }

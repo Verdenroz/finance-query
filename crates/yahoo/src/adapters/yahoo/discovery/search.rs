@@ -4,7 +4,12 @@
 use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::api;
 use finance_query_base::error::Result;
+use finance_query_base::init;
 pub(crate) use finance_query_base::models::discovery::search::SearchOptions;
+use finance_query_base::models::discovery::search::{
+    ResearchReports, SearchNewsList, SearchQuotes, SearchResults,
+};
+use serde::Deserialize;
 use tracing::info;
 
 /// Search for quotes, news, and research reports
@@ -70,6 +75,47 @@ pub(crate) async fn fetch_bytes(
     YahooClient::bytes(response).await
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SearchResultsDTO {
+    count: Option<i32>,
+    #[serde(default)]
+    quotes: SearchQuotes,
+    #[serde(default)]
+    news: SearchNewsList,
+    #[serde(default, deserialize_with = "reports_in_seconds")]
+    research_reports: ResearchReports,
+    total_time: Option<i64>,
+}
+
+/// Yahoo dates research reports in epoch milliseconds.
+fn reports_in_seconds<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<ResearchReports, D::Error> {
+    let mut reports = ResearchReports::deserialize(deserializer)?;
+    for report in &mut reports.0 {
+        report.report_date = report.report_date.map(|ms| ms.div_euclid(1000));
+    }
+    Ok(reports)
+}
+
+impl From<SearchResultsDTO> for SearchResults {
+    fn from(dto: SearchResultsDTO) -> Self {
+        init!(SearchResults {
+            count: dto.count,
+            quotes: dto.quotes,
+            news: dto.news,
+            research_reports: dto.research_reports,
+            total_time: dto.total_time,
+        })
+    }
+}
+
+/// Parse a Yahoo search body into [`SearchResults`].
+pub(crate) fn parse(body: &[u8]) -> Result<SearchResults> {
+    Ok(serde_json::from_slice::<SearchResultsDTO>(body)?.into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +169,12 @@ mod tests {
         assert_eq!(parsed.quotes[0].symbol, "AAPL");
         assert_eq!(parsed.quotes[1].short_name, None);
         assert!(parsed.news.is_empty());
+    }
+
+    #[test]
+    fn research_report_dates_become_epoch_seconds() {
+        let body = br#"{"researchReports": [{"id": "r1", "reportDate": 1794603601000}]}"#;
+        let parsed = parse(body).unwrap();
+        assert_eq!(parsed.research_reports[0].report_date, Some(1_794_603_601));
     }
 }

@@ -24,9 +24,7 @@ pub use search::{
     EdgarSearchTotal,
 };
 pub use sections::{FilingSection, FilingSectionForm, RiskFactor};
-pub use submissions::{
-    EdgarFiling, EdgarFilingFile, EdgarFilingRecent, EdgarFilings, EdgarSubmissions,
-};
+pub use submissions::{EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSubmissions};
 
 #[cfg(all(test, feature = "dataframe"))]
 mod dataframe_tests;

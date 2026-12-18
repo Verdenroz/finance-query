@@ -279,9 +279,8 @@ pub use models::{
     },
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{
-        EdgarFiling, EdgarFilingFile, EdgarFilingRecent, EdgarFilings, EdgarSearchHit,
-        EdgarSearchHitsContainer, EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit,
-        FactsByTaxonomy,
+        EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSearchHit, EdgarSearchHitsContainer,
+        EdgarSearchSource, EdgarSearchTotal, FactConcept, FactUnit, FactsByTaxonomy,
     },
     market::hours::MarketTime,
     market::market_summary::SparkData,

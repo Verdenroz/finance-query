@@ -619,7 +619,7 @@ mod tests {
         let article = |title: &str| {
             serde_json::json!({
                 "title": title, "link": format!("https://example.com/{title}"),
-                "source": "Reuters", "image": "", "time": "1 hour ago"
+                "source": "Reuters", "publishedAt": 1700000000
             })
         };
         let mut batch = BatchNewsResponse::with_capacity(2);
@@ -634,7 +634,7 @@ mod tests {
 
         assert_eq!(
             names(&df)[..6],
-            ["symbol", "title", "link", "source", "image", "time"]
+            ["symbol", "title", "link", "source", "image", "published_at"]
         );
         assert_eq!(df.height(), 3);
         let column = |name: &str| -> Vec<String> {

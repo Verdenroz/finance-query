@@ -66,8 +66,8 @@ pub struct GqlEdgarSubmissions {
     pub entity_type: Option<String>,
     pub state_of_incorporation: Option<String>,
     pub website: Option<String>,
-    pub insider_transaction_for_owner_exists: Option<u8>,
-    pub insider_transaction_for_issuer_exists: Option<u8>,
+    pub insider_transaction_for_owner_exists: Option<bool>,
+    pub insider_transaction_for_issuer_exists: Option<bool>,
     #[graphql(skip)]
     pub filings: Vec<GqlEdgarFiling>,
 }
@@ -95,9 +95,9 @@ pub struct GqlEdgarFiling {
     pub filing_date: Option<String>,
     pub report_date: Option<String>,
     pub form: String,
-    pub size: i64,
-    pub primary_document: String,
-    pub primary_doc_description: String,
+    pub size: Option<i64>,
+    pub primary_document: Option<String>,
+    pub primary_doc_description: Option<String>,
 }
 
 // ── Search ─────────────────────────────────────────────────────────────────

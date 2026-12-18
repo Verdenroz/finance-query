@@ -74,3 +74,13 @@ pub fn parse_quote_summary(body: &[u8]) -> finance_query_base::Result<Quote> {
     )?;
     Ok(Quote::from_response(&response, None, None))
 }
+
+/// Parse a Yahoo search body into [`SearchResults`](finance_query_base::models::discovery::search::SearchResults).
+pub fn parse_search(
+    body: &str,
+) -> finance_query_base::Result<finance_query_base::models::discovery::search::SearchResults> {
+    Ok(
+        serde_json::from_str::<crate::adapters::yahoo::discovery::search::SearchResultsDTO>(body)?
+            .into(),
+    )
+}

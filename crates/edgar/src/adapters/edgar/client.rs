@@ -5,6 +5,7 @@
 
 use super::endpoints as urls;
 use super::search::EdgarSearchResultsDTO;
+use super::submissions::EdgarSubmissionsDTO;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::{
     CompanyFacts, EdgarFilingIndex, EdgarSearchResults, EdgarSubmissions, FilingSearchFilters,
@@ -294,7 +295,7 @@ impl EdgarClient {
     pub async fn submissions(&self, cik: u64) -> Result<EdgarSubmissions> {
         let url = urls::submissions(cik);
         let response = self.get(&url).await?;
-        Ok(response.json().await?)
+        Ok(response.json::<EdgarSubmissionsDTO>().await?.into())
     }
 
     // ========================================================================

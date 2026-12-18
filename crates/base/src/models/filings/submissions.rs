@@ -5,25 +5,7 @@
 
 use chrono::NaiveDate;
 use finance_query_derive::Init;
-use serde::{Deserialize, Deserializer, Serialize};
-
-/// Deserialize empty strings as None
-fn deserialize_empty_string_as_none<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let s = Option::<String>::deserialize(deserializer)?;
-    Ok(s.filter(|s| !s.is_empty()))
-}
-
-/// Deserialize Vec<String>, filtering out empty strings
-fn deserialize_vec_string_filter_empty<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let vec = Vec::<String>::deserialize(deserializer)?;
-    Ok(vec.into_iter().filter(|s| !s.is_empty()).collect())
-}
+use serde::{Deserialize, Serialize};
 
 /// Full submissions response for a company from SEC EDGAR.
 ///
@@ -36,23 +18,23 @@ where
 #[non_exhaustive]
 pub struct EdgarSubmissions {
     /// CIK number (as string)
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub cik: Option<String>,
 
     /// Company name
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub name: Option<String>,
 
     /// Entity type (e.g., "operating")
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub entity_type: Option<String>,
 
     /// Standard Industrial Classification code
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub sic: Option<String>,
 
     /// SIC description
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub sic_description: Option<String>,
 
     /// Ticker symbols associated with this entity
@@ -66,32 +48,32 @@ pub struct EdgarSubmissions {
     pub exchanges: Vec<String>,
 
     /// State of incorporation
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub state_of_incorporation: Option<String>,
 
     /// Fiscal year end (MMDD format, e.g., "0930" for September 30)
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub fiscal_year_end: Option<String>,
 
     /// Employer Identification Number
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub ein: Option<String>,
 
     /// Company website (often empty in SEC data)
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub website: Option<String>,
 
     /// Filer category (e.g., "Large accelerated filer")
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub category: Option<String>,
 
-    /// Whether insider transaction data exists for this entity as owner (0 or 1)
+    /// Whether insider transaction data exists for this entity as owner
     #[serde(default)]
-    pub insider_transaction_for_owner_exists: Option<u8>,
+    pub insider_transaction_for_owner_exists: Option<bool>,
 
-    /// Whether insider transaction data exists for this entity as issuer (0 or 1)
+    /// Whether insider transaction data exists for this entity as issuer
     #[serde(default)]
-    pub insider_transaction_for_issuer_exists: Option<u8>,
+    pub insider_transaction_for_issuer_exists: Option<bool>,
 
     /// Filing history
     #[serde(default)]
@@ -106,10 +88,10 @@ pub struct EdgarSubmissions {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EdgarFilings {
-    /// Recent filings (up to ~1000, inline in the response)
+    /// Recent filings (up to ~1000, inline in the response), newest first
     #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(nested))]
-    pub recent: Option<EdgarFilingRecent>,
+    pub recent: Vec<EdgarFiling>,
 
     /// Links to additional filing history JSON files
     #[serde(default)]
@@ -125,7 +107,7 @@ pub struct EdgarFilings {
 #[non_exhaustive]
 pub struct EdgarFilingFile {
     /// Filename of the additional filings JSON (relative to submissions URL)
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
+    #[serde(default)]
     pub name: Option<String>,
 
     /// Number of filings in this file
@@ -133,144 +115,23 @@ pub struct EdgarFilingFile {
     pub filing_count: Option<u32>,
 
     /// Earliest filing date in this file
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
-    pub filing_from: Option<String>,
+    #[cfg_attr(
+        feature = "dataframe",
+        dataframe(date, time_exempt = "SEC field name for the earliest filing date")
+    )]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_from: Option<NaiveDate>,
 
     /// Latest filing date in this file
-    #[serde(default, deserialize_with = "deserialize_empty_string_as_none")]
-    pub filing_to: Option<String>,
-}
-
-/// Recent filings data stored as parallel arrays.
-///
-/// EDGAR returns filing data as parallel arrays (each field is a `Vec` of the same length).
-/// Use [`to_filings()`](EdgarFilingRecent::to_filings) to convert to a `Vec<EdgarFiling>`.
-#[derive(Debug, Clone, Serialize, Deserialize, Init)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct EdgarFilingRecent {
-    /// Accession numbers (unique filing identifiers)
-    #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
-    pub accession_number: Vec<String>,
-
-    /// Filing dates; `None` where EDGAR sent a malformed value, so the list stays
-    /// index-aligned with the other arrays
-    #[serde(
-        default,
-        deserialize_with = "crate::kit::common::dates::lenient_date_vec"
+    #[cfg_attr(
+        feature = "dataframe",
+        dataframe(date, time_exempt = "SEC field name for the latest filing date")
     )]
-    pub filing_date: Vec<Option<NaiveDate>>,
-
-    /// Report dates, `None` for form types that have none
-    #[serde(
-        default,
-        deserialize_with = "crate::kit::common::dates::lenient_date_vec"
-    )]
-    pub report_date: Vec<Option<NaiveDate>>,
-
-    /// Acceptance date-times
-    #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
-    pub acceptance_date_time: Vec<String>,
-
-    /// Form types (10-K, 10-Q, 8-K, etc.)
-    #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
-    pub form: Vec<String>,
-
-    /// Filing sizes in bytes
-    #[serde(default)]
-    pub size: Vec<u64>,
-
-    /// Whether the filing is XBRL
-    #[serde(default, rename = "isXBRL")]
-    pub is_xbrl: Vec<u8>,
-
-    /// Whether the filing is Inline XBRL
-    #[serde(default, rename = "isInlineXBRL")]
-    pub is_inline_xbrl: Vec<u8>,
-
-    /// Primary document filenames
-    #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
-    pub primary_document: Vec<String>,
-
-    /// Primary document descriptions
-    #[serde(default, deserialize_with = "deserialize_vec_string_filter_empty")]
-    pub primary_doc_description: Vec<String>,
-}
-
-impl EdgarFilingRecent {
-    /// Convert parallel arrays into a vector of individual filings.
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// # use finance_query_base as finance_query;
-    /// # use finance_query::EdgarSubmissions;
-    /// # fn example(submissions: EdgarSubmissions) {
-    /// if let Some(filings) = &submissions.filings {
-    ///     if let Some(recent) = &filings.recent {
-    ///         for filing in recent.to_filings() {
-    ///             println!("{:?}: {} ({})", filing.filing_date, filing.form, filing.primary_doc_description);
-    ///         }
-    ///     }
-    /// }
-    /// # }
-    /// ```
-    pub fn to_filings(&self) -> Vec<EdgarFiling> {
-        let len = self.accession_number.len();
-        (0..len)
-            .map(|i| EdgarFiling {
-                accession_number: self.accession_number.get(i).cloned().unwrap_or_default(),
-                filing_date: self.filing_date.get(i).copied().flatten(),
-                report_date: self.report_date.get(i).copied().flatten(),
-                acceptance_date_time: self
-                    .acceptance_date_time
-                    .get(i)
-                    .cloned()
-                    .unwrap_or_default(),
-                form: self.form.get(i).cloned().unwrap_or_default(),
-                size: self.size.get(i).copied().unwrap_or(0),
-                is_xbrl: self.is_xbrl.get(i).copied().unwrap_or(0) != 0,
-                is_inline_xbrl: self.is_inline_xbrl.get(i).copied().unwrap_or(0) != 0,
-                primary_document: self.primary_document.get(i).cloned().unwrap_or_default(),
-                primary_doc_description: self
-                    .primary_doc_description
-                    .get(i)
-                    .cloned()
-                    .unwrap_or_default(),
-            })
-            .collect()
-    }
-
-    /// Convert filings to a polars DataFrame (requires `dataframe` feature).
-    ///
-    /// # Example
-    ///
-    /// ```no_run
-    /// # use finance_query_base as finance_query;
-    /// # #[cfg(feature = "dataframe")]
-    /// # use finance_query::EdgarSubmissions;
-    /// # #[cfg(feature = "dataframe")]
-    /// # fn example(submissions: EdgarSubmissions) -> Result<(), Box<dyn std::error::Error>> {
-    /// if let Some(filings) = &submissions.filings {
-    ///     if let Some(recent) = &filings.recent {
-    ///         let df = recent.to_dataframe()?;
-    ///         println!("Filings DataFrame: {:?}", df);
-    ///     }
-    /// }
-    /// # Ok(())
-    /// # }
-    /// ```
-    #[cfg(feature = "dataframe")]
-    pub fn to_dataframe(&self) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
-        let filings = self.to_filings();
-        EdgarFiling::vec_to_dataframe(&filings)
-    }
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_to: Option<NaiveDate>,
 }
 
 /// A single SEC filing with metadata.
-///
-/// Derived from the parallel arrays in [`EdgarFilingRecent`] via
-/// [`to_filings()`](EdgarFilingRecent::to_filings).
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -279,29 +140,33 @@ impl EdgarFilingRecent {
 pub struct EdgarFiling {
     /// Accession number (unique filing identifier, e.g., "0000320193-24-000123")
     pub accession_number: String,
-    /// Filing date (YYYY-MM-DD)
+    /// Filing date
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    #[serde(default)]
     pub filing_date: Option<NaiveDate>,
-    /// Report date (YYYY-MM-DD), empty for some form types
+    /// Report date, `None` for form types that have none
     #[cfg_attr(feature = "dataframe", dataframe(date))]
-    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    #[serde(default)]
     pub report_date: Option<NaiveDate>,
-    /// Acceptance date-time
-    #[cfg_attr(feature = "dataframe", dataframe(datetime))]
-    pub acceptance_date_time: String,
+    /// When EDGAR accepted the filing, Unix epoch seconds (UTC)
+    #[cfg_attr(feature = "dataframe", dataframe(datetime = "s"))]
+    #[serde(default)]
+    pub acceptance_date_time: Option<i64>,
     /// Form type (e.g., "10-K", "10-Q", "8-K")
     pub form: String,
     /// Filing size in bytes
-    pub size: u64,
+    #[serde(default)]
+    pub size: Option<u64>,
     /// Whether the filing contains XBRL data
     pub is_xbrl: bool,
     /// Whether the filing contains Inline XBRL data
     pub is_inline_xbrl: bool,
     /// Primary document filename
-    pub primary_document: String,
+    #[serde(default)]
+    pub primary_document: Option<String>,
     /// Primary document description
-    pub primary_doc_description: String,
+    #[serde(default)]
+    pub primary_doc_description: Option<String>,
 }
 
 impl EdgarFiling {
@@ -318,11 +183,8 @@ impl EdgarFiling {
     /// let submissions = edgar::submissions(cik).await?;
     ///
     /// if let Some(filings) = &submissions.filings {
-    ///     if let Some(recent) = &filings.recent {
-    ///         for filing in recent.to_filings() {
-    ///             let url = filing.edgar_url();
-    ///             println!("Filing URL: {}", url);
-    ///         }
+    ///     for filing in &filings.recent {
+    ///         println!("Filing URL: {}", filing.edgar_url());
     ///     }
     /// }
     /// # Ok(())
@@ -339,19 +201,16 @@ impl EdgarFiling {
             .trim_start_matches('0'); // Remove leading zeros for URL
         let accession_no_dashes = self.accession_number.replace('-', "");
 
-        if self.primary_document.is_empty() {
-            // For search results without primary_document, link to the filing directory
-            // SEC will show the file listing where users can click the report
-            format!(
+        match &self.primary_document {
+            // Without a primary document, link to the filing directory so SEC lists its files
+            None => format!(
                 "https://www.sec.gov/cgi-bin/viewer?action=view&cik={}&accession_number={}&xbrl_type=v",
                 cik, accession_no_dashes
-            )
-        } else {
-            // For submissions with primary_document, link directly to document
-            format!(
+            ),
+            Some(document) => format!(
                 "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
-                cik, accession_no_dashes, self.primary_document
-            )
+                cik, accession_no_dashes, document
+            ),
         }
     }
 }
@@ -360,179 +219,98 @@ impl EdgarFiling {
 mod tests {
     use super::*;
 
+    fn ten_k() -> EdgarFiling {
+        EdgarFiling {
+            accession_number: "0000320193-25-000079".to_string(),
+            filing_date: NaiveDate::from_ymd_opt(2025, 10, 30),
+            report_date: NaiveDate::from_ymd_opt(2025, 9, 27),
+            acceptance_date_time: Some(1_761_856_200),
+            form: "10-K".to_string(),
+            size: Some(15000000),
+            is_xbrl: true,
+            is_inline_xbrl: true,
+            primary_document: Some("aapl-20250927.htm".to_string()),
+            primary_doc_description: Some("10-K".to_string()),
+        }
+    }
+
     #[test]
     #[cfg(feature = "dataframe")]
     fn test_edgar_filing_dataframe_conversion() {
-        let filings_data = EdgarFilingRecent {
-            accession_number: vec!["0000320193-24-000123".to_string()],
-            filing_date: vec![NaiveDate::from_ymd_opt(2024, 11, 1)],
-            report_date: vec![NaiveDate::from_ymd_opt(2024, 9, 28)],
-            acceptance_date_time: vec!["2024-11-01T16:30:00.000Z".to_string()],
-            form: vec!["10-K".to_string()],
-            size: vec![15000000],
-            is_xbrl: vec![1],
-            is_inline_xbrl: vec![1],
-            primary_document: vec!["aapl-20240928.htm".to_string()],
-            primary_doc_description: vec!["10-K".to_string()],
-        };
-
-        let df = filings_data.to_dataframe().unwrap();
+        let df = EdgarFiling::vec_to_dataframe(&[ten_k()]).unwrap();
         assert_eq!(df.height(), 1);
-        let col_names = df.get_column_names_owned();
-        assert!(col_names.iter().any(|n| n.as_str() == "accession_number"));
-        assert!(col_names.iter().any(|n| n.as_str() == "filing_date"));
-        assert!(col_names.iter().any(|n| n.as_str() == "form"));
         let dtype = |name: &str| df.column(name).unwrap().dtype().to_string();
+        assert_eq!(dtype("accession_number"), "str");
         assert_eq!(dtype("filing_date"), "date");
         assert_eq!(dtype("report_date"), "date");
         assert_eq!(dtype("acceptance_date_time"), "datetime[μs, UTC]");
+        assert_eq!(dtype("is_xbrl"), "bool");
         let accepted = df
             .column("acceptance_date_time")
             .unwrap()
             .datetime()
             .unwrap();
-        assert_eq!(accepted.phys.get(0), Some(1_730_478_600_000_000));
+        assert_eq!(accepted.phys.get(0), Some(1_761_856_200_000_000));
     }
 
     #[test]
-    fn test_deserialize_submissions() {
-        let json = r#"{
-            "cik": "0000320193",
-            "entityType": "operating",
-            "sic": "3571",
-            "sicDescription": "Electronic Computers",
-            "name": "Apple Inc.",
-            "tickers": ["AAPL"],
-            "exchanges": ["Nasdaq"],
-            "stateOfIncorporation": "CA",
-            "fiscalYearEnd": "0930",
-            "website": "https://www.apple.com",
-            "category": "Large accelerated filer",
-            "filings": {
-                "recent": {
-                    "accessionNumber": ["0000320193-24-000123", "0000320193-24-000100"],
-                    "filingDate": ["2024-11-01", "2024-08-02"],
-                    "reportDate": ["2024-09-28", "2024-06-29"],
-                    "acceptanceDateTime": ["2024-11-01T16:30:00.000Z", "2024-08-02T16:15:00.000Z"],
-                    "form": ["10-K", "10-Q"],
-                    "size": [15000000, 8000000],
-                    "isXBRL": [1, 1],
-                    "isInlineXBRL": [1, 1],
-                    "primaryDocument": ["aapl-20240928.htm", "aapl-20240629.htm"],
-                    "primaryDocDescription": ["10-K", "10-Q"]
-                },
-                "files": []
-            }
-        }"#;
+    fn submissions_round_trip_through_their_own_json() {
+        let submissions = EdgarSubmissions {
+            cik: Some("0000320193".to_string()),
+            name: Some("Apple Inc.".to_string()),
+            entity_type: None,
+            sic: None,
+            sic_description: None,
+            tickers: vec!["AAPL".to_string()],
+            exchanges: vec![],
+            state_of_incorporation: None,
+            fiscal_year_end: None,
+            ein: None,
+            website: None,
+            category: None,
+            insider_transaction_for_owner_exists: Some(false),
+            insider_transaction_for_issuer_exists: Some(true),
+            filings: Some(EdgarFilings {
+                recent: vec![ten_k()],
+                files: vec![EdgarFilingFile {
+                    name: Some("CIK0000320193-submissions-001.json".to_string()),
+                    filing_count: Some(1234),
+                    filing_from: NaiveDate::from_ymd_opt(1994, 1, 26),
+                    filing_to: NaiveDate::from_ymd_opt(2015, 5, 11),
+                }],
+            }),
+        };
 
-        let submissions: EdgarSubmissions = serde_json::from_str(json).unwrap();
-        assert_eq!(submissions.name.as_deref(), Some("Apple Inc."));
-        assert_eq!(submissions.tickers, vec!["AAPL"]);
-        assert_eq!(submissions.sic.as_deref(), Some("3571"));
+        let json = serde_json::to_value(&submissions).unwrap();
+        let filing = &json["filings"]["recent"][0];
+        assert_eq!(filing["isXbrl"], true);
+        assert_eq!(filing["isInlineXbrl"], true);
+        assert_eq!(filing["acceptanceDateTime"], 1_761_856_200);
+        assert_eq!(filing["filingDate"], "2025-10-30");
+        assert_eq!(json["filings"]["files"][0]["filingFrom"], "1994-01-26");
+        assert_eq!(json["insiderTransactionForIssuerExists"], true);
 
-        let filings = submissions.filings.unwrap();
-        let recent = filings.recent.unwrap();
-        assert_eq!(recent.accession_number.len(), 2);
-
-        let individual = recent.to_filings();
-        assert_eq!(individual.len(), 2);
-        assert_eq!(individual[0].form, "10-K");
-        assert_eq!(individual[1].form, "10-Q");
-        assert!(individual[0].is_xbrl);
-    }
-
-    #[test]
-    fn test_empty_string_deserialization() {
-        let json = r#"{
-            "cik": "0000320193",
-            "name": "Test Company",
-            "website": "",
-            "ein": "",
-            "tickers": [],
-            "exchanges": [],
-            "filings": {
-                "recent": {
-                    "accessionNumber": ["123"],
-                    "filingDate": ["2024-01-01"],
-                    "reportDate": [""],
-                    "acceptanceDateTime": [""],
-                    "form": ["4"],
-                    "size": [100],
-                    "isXBRL": [0],
-                    "isInlineXBRL": [0],
-                    "primaryDocument": ["doc.xml"],
-                    "primaryDocDescription": [""]
-                }
-            }
-        }"#;
-
-        let submissions: EdgarSubmissions = serde_json::from_str(json).unwrap();
-        assert_eq!(submissions.name.as_deref(), Some("Test Company"));
-        // Empty strings should be None
-        assert_eq!(submissions.website, None);
-        assert_eq!(submissions.ein, None);
-
-        let filings = submissions.filings.as_ref().unwrap();
-        let recent = filings.recent.as_ref().unwrap();
-        // Empty strings should be filtered out from Vec<String>
-        assert_eq!(recent.accession_number, vec!["123"]);
-        assert_eq!(recent.report_date, vec![None]);
-        assert_eq!(recent.acceptance_date_time, Vec::<String>::new()); // Empty string filtered out
-        assert_eq!(recent.primary_doc_description, Vec::<String>::new()); // Empty string filtered out
-
-        // Test round-trip: serialize back to JSON and verify None becomes null
-        let serialized = serde_json::to_value(&submissions).unwrap();
-        assert_eq!(serialized["website"], serde_json::Value::Null);
-        assert_eq!(serialized["ein"], serde_json::Value::Null);
+        let back: EdgarSubmissions = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(serde_json::to_value(&back).unwrap(), json);
     }
 
     #[test]
     fn test_edgar_filing_url() {
-        let filing = EdgarFiling {
-            accession_number: "0000320193-25-000079".to_string(),
-            filing_date: NaiveDate::from_ymd_opt(2025, 10, 30),
-            report_date: Some(NaiveDate::from_ymd_opt(2025, 9, 27).unwrap()),
-            acceptance_date_time: String::new(),
-            form: "10-K".to_string(),
-            size: 15000000,
-            is_xbrl: true,
-            is_inline_xbrl: true,
-            primary_document: "aapl-20250927.htm".to_string(),
-            primary_doc_description: "10-K".to_string(),
-        };
-
-        let url = filing.edgar_url();
         assert_eq!(
-            url,
+            ten_k().edgar_url(),
             "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm"
         );
-
-        // Verify URL format is correct (can be manually verified in browser)
-        println!("Apple 10-K URL: {}", url);
     }
 
     #[test]
-    fn test_edgar_filing_url_with_different_cik() {
+    fn edgar_url_without_a_primary_document_links_the_viewer() {
         let filing = EdgarFiling {
-            accession_number: "0000950170-25-100235".to_string(),
-            filing_date: NaiveDate::from_ymd_opt(2025, 8, 1),
-            report_date: Some(NaiveDate::from_ymd_opt(2025, 6, 30).unwrap()),
-            acceptance_date_time: String::new(),
-            form: "10-K".to_string(),
-            size: 8000000,
-            is_xbrl: true,
-            is_inline_xbrl: true,
-            primary_document: "msft-20250630.htm".to_string(),
-            primary_doc_description: "10-K".to_string(),
+            primary_document: None,
+            ..ten_k()
         };
-
-        let url = filing.edgar_url();
         assert_eq!(
-            url,
-            "https://www.sec.gov/Archives/edgar/data/950170/000095017025100235/msft-20250630.htm"
+            filing.edgar_url(),
+            "https://www.sec.gov/cgi-bin/viewer?action=view&cik=320193&accession_number=000032019325000079&xbrl_type=v"
         );
-
-        // Verify URL format is correct (can be manually verified in browser)
-        println!("Microsoft 10-K URL: {}", url);
     }
 }
