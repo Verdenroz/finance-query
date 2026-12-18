@@ -32,45 +32,58 @@ fn chunk_permits() -> &'static tokio::sync::Semaphore {
     PERMITS.get_or_init(|| tokio::sync::Semaphore::new(MAX_CHUNK_CONCURRENCY * 2))
 }
 
-/// The ranges Yahoo serves for an intraday interval, or `None` when it serves
-/// every range.
+/// Days back Yahoo serves an intraday interval over, and the fixed ranges
+/// within it, or `None` when it serves every range.
 ///
 /// Yahoo keeps 1m bars for 30 days and serves 7 days of them per request,
 /// other sub-hour bars for 60 days, and hourly bars for 730 days. A `range=`
 /// outside those windows comes back 422.
-fn served_ranges(interval: Interval) -> Option<&'static [TimeRange]> {
+fn intraday_window(interval: Interval) -> Option<(u32, &'static [TimeRange])> {
     match interval {
-        Interval::OneMinute => Some(&[TimeRange::OneDay, TimeRange::FiveDays]),
+        Interval::OneMinute => Some((7, &[TimeRange::OneDay, TimeRange::FiveDays])),
         Interval::TwoMinutes
         | Interval::FiveMinutes
         | Interval::FifteenMinutes
         | Interval::ThirtyMinutes
-        | Interval::NinetyMinutes => {
-            Some(&[TimeRange::OneDay, TimeRange::FiveDays, TimeRange::OneMonth])
-        }
-        Interval::OneHour => Some(&[
-            TimeRange::OneDay,
-            TimeRange::FiveDays,
-            TimeRange::OneMonth,
-            TimeRange::ThreeMonths,
-            TimeRange::SixMonths,
-            TimeRange::OneYear,
-            TimeRange::TwoYears,
-            TimeRange::YearToDate,
-        ]),
+        | Interval::NinetyMinutes => Some((
+            60,
+            &[TimeRange::OneDay, TimeRange::FiveDays, TimeRange::OneMonth],
+        )),
+        Interval::OneHour => Some((
+            730,
+            &[
+                TimeRange::OneDay,
+                TimeRange::FiveDays,
+                TimeRange::OneMonth,
+                TimeRange::ThreeMonths,
+                TimeRange::SixMonths,
+                TimeRange::OneYear,
+                TimeRange::TwoYears,
+            ],
+        )),
         _ => None,
     }
 }
 
-/// `InvalidParameter` naming `range` for a pair Yahoo does not serve.
-pub(crate) fn check_served(interval: Interval, range: TimeRange) -> Result<()> {
-    match served_ranges(interval) {
-        Some(ranges) if !ranges.contains(&range) => Err(FinanceError::invalid_parameter(
-            "range",
-            format!("Yahoo does not serve {interval} bars over {range}"),
-        )),
-        _ => Ok(()),
+/// `InvalidParameter` naming `range` for a pair Yahoo does not serve on `today`.
+pub(crate) fn check_served(
+    interval: Interval,
+    range: TimeRange,
+    today: chrono::NaiveDate,
+) -> Result<()> {
+    use chrono::Datelike;
+    let served = match intraday_window(interval) {
+        None => true,
+        Some((days, _)) if range == TimeRange::YearToDate => today.ordinal() <= days,
+        Some((_, ranges)) => ranges.contains(&range),
+    };
+    if served {
+        return Ok(());
     }
+    Err(FinanceError::invalid_parameter(
+        "range",
+        format!("Yahoo does not serve {interval} bars over {range}"),
+    ))
 }
 
 /// Fetch chart data for a symbol
@@ -615,15 +628,70 @@ mod tests {
         assert!(json.get("chart").is_some());
     }
 
+    fn day(s: &str) -> chrono::NaiveDate {
+        s.parse().unwrap()
+    }
+
+    #[test]
+    fn year_to_date_is_served_while_the_elapsed_days_fit_the_lookback() {
+        assert!(
+            check_served(
+                Interval::FiveMinutes,
+                TimeRange::YearToDate,
+                day("2027-01-15")
+            )
+            .is_ok()
+        );
+        assert!(
+            check_served(
+                Interval::FiveMinutes,
+                TimeRange::YearToDate,
+                day("2027-03-15")
+            )
+            .is_err()
+        );
+        assert!(
+            check_served(
+                Interval::OneMinute,
+                TimeRange::YearToDate,
+                day("2027-01-05")
+            )
+            .is_ok()
+        );
+        assert!(
+            check_served(
+                Interval::OneMinute,
+                TimeRange::YearToDate,
+                day("2027-01-10")
+            )
+            .is_err()
+        );
+        assert!(check_served(Interval::OneHour, TimeRange::YearToDate, day("2026-12-31")).is_ok());
+    }
+
     #[test]
     fn served_pairs_pass_and_longer_intraday_ranges_fail() {
-        assert!(check_served(Interval::OneMinute, TimeRange::FiveDays).is_ok());
-        assert!(check_served(Interval::FifteenMinutes, TimeRange::OneMonth).is_ok());
-        assert!(check_served(Interval::OneHour, TimeRange::TwoYears).is_ok());
-        assert!(check_served(Interval::OneDay, TimeRange::Max).is_ok());
-        assert!(check_served(Interval::OneMinute, TimeRange::OneMonth).is_err());
-        assert!(check_served(Interval::ThirtyMinutes, TimeRange::ThreeMonths).is_err());
-        assert!(check_served(Interval::OneHour, TimeRange::FiveYears).is_err());
+        assert!(check_served(Interval::OneMinute, TimeRange::FiveDays, day("2026-12-17")).is_ok());
+        assert!(
+            check_served(
+                Interval::FifteenMinutes,
+                TimeRange::OneMonth,
+                day("2026-12-17")
+            )
+            .is_ok()
+        );
+        assert!(check_served(Interval::OneHour, TimeRange::TwoYears, day("2026-12-17")).is_ok());
+        assert!(check_served(Interval::OneDay, TimeRange::Max, day("2026-12-17")).is_ok());
+        assert!(check_served(Interval::OneMinute, TimeRange::OneMonth, day("2026-12-17")).is_err());
+        assert!(
+            check_served(
+                Interval::ThirtyMinutes,
+                TimeRange::ThreeMonths,
+                day("2026-12-17")
+            )
+            .is_err()
+        );
+        assert!(check_served(Interval::OneHour, TimeRange::FiveYears, day("2026-12-17")).is_err());
     }
 
     #[test]
