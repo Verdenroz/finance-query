@@ -128,20 +128,28 @@ impl ChartProvider for YahooProvider {
         interval: Interval,
         range: TimeRange,
     ) -> Result<Vec<(String, finance_query_base::models::chart::spark::Spark)>> {
+        use crate::adapters::yahoo::quote::spark;
         use crate::adapters::yahoo::wire::SparkResponse;
+        use futures::{StreamExt, TryStreamExt};
 
-        let json = crate::adapters::yahoo::quote::spark::fetch(
-            &*self.client().await?,
-            symbols,
-            interval,
-            range,
-        )
-        .await?;
-        let spark_response = SparkResponse::from_json(json)?;
+        let client = self.client().await?;
+        let client = &client;
+        let mut requests = Vec::new();
+        for chunk in symbols.chunks(spark::MAX_SYMBOLS) {
+            requests.push(spark::fetch(client, chunk, interval, range));
+        }
+        let pages: Vec<serde_json::Value> = futures::stream::iter(requests)
+            .buffered(spark::MAX_CONCURRENT_REQUESTS)
+            .try_collect()
+            .await?;
 
         let mut out = Vec::new();
-        if let Some(results) = spark_response.spark.result {
-            for result in &results {
+        for json in pages {
+            for result in SparkResponse::from_json(json)?
+                .spark
+                .result
+                .unwrap_or_default()
+            {
                 if let Some(spark) = result.into_spark(Some(interval), Some(range)) {
                     out.push((result.symbol.clone(), spark));
                 }
@@ -460,7 +468,7 @@ fn profile_and_price_to_symbol_details(
             composite_figi: None,
             share_class_figi: None,
             active: None,
-            delisted_utc: None,
+            delisted_at: None,
             provider_id: Some(finance_query_base::Provider::Yahoo),
         }
     )
@@ -749,7 +757,7 @@ impl MarketProvider for YahooProvider {
 
     /// Fans out over Yahoo's per-sector overview pages, one request per
     /// sector. There's no bulk sector-performance endpoint. A sector that
-    /// fails to fetch is dropped rather than failing the whole call.
+    /// fails to fetch is omitted; the call fails only when every sector does.
     async fn fetch_sector_performance(
         &self,
     ) -> Result<Vec<finance_query_base::models::market::performance::SectorPerformance>> {
@@ -758,19 +766,26 @@ impl MarketProvider for YahooProvider {
         let client = self.client().await?;
         let client = &client;
         let fetches = Sector::all().iter().map(|&sector| async move {
-            match crate::adapters::yahoo::market::sectors::fetch(client, sector).await {
-                Ok(data) => Some(sector_data_to_performance(data)),
-                Err(err) => {
+            crate::adapters::yahoo::market::sectors::fetch(client, sector)
+                .await
+                .inspect_err(|err| {
                     tracing::warn!(target: log_target!(), "failed to fetch {sector:?} sector performance: {err}");
-                    None
+                })
+        });
+        let mut performance = Vec::new();
+        let mut first_error = None;
+        for result in futures::future::join_all(fetches).await {
+            match result {
+                Ok(data) => performance.push(sector_data_to_performance(data)),
+                Err(err) => {
+                    first_error.get_or_insert(err);
                 }
             }
-        });
-        Ok(futures::future::join_all(fetches)
-            .await
-            .into_iter()
-            .flatten()
-            .collect())
+        }
+        match first_error {
+            Some(err) if performance.is_empty() => Err(err),
+            _ => Ok(performance),
+        }
     }
 
     async fn fetch_sector_performance_history(

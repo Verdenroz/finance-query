@@ -132,7 +132,7 @@ Each update yielded by the stream contains:
 | Field | Type | Description |
 |-------|------|-------------|
 | `symbol` | `String` | Ticker symbol (e.g., `"AAPL"`) |
-| `price` | `Option<f64>` | Last traded price, `None` on a tick that carries no price |
+| `price` | `Option<f64>` | Last traded price (on Massive, the quote midpoint until the symbol's first trade), `None` on a tick that carries no price |
 | `change` | `Option<f64>` | Price change from previous close |
 | `change_percent` | `Option<f64>` | Percent change from previous close |
 | `day_high` | `Option<f64>` | Day's high price |
@@ -149,7 +149,17 @@ Each update yielded by the stream contains:
 
 <!-- /soothfast:bind -->
 
-A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero and on a Massive tick that arrives before any nonzero trade, aggregate or two-sided quote for the symbol. A zero Massive price keeps the previous price. `option_type` and `mini_option` are set only on option ticks. The Massive stream never sets `previous_close`, `market_hours` or `price_hint`, and computes `change` and `change_percent` against the session open.
+A field the stream's provider does not send is `None`, and the JSON leaves it out, except `timestamp_ms`, which is `null`. `price` is `None` on a Yahoo tick whose price is zero. `option_type` and `mini_option` are set only on option ticks. `volume_24h`, set on Yahoo crypto ticks, is 24-hour volume in the quote currency named by `currency`, not in the base asset.
+
+On Massive streams a non-finite price carries no value, and neither does a price of exactly 0 on stocks, options, crypto and forex. On futures and indices 0 is a real price, since spreads and index values pass through zero, and a negative price is real on every class. A trade without a price is skipped, with no update to any field, and a quote side whose price carries no value sets that side's price and size to `None`. On stocks a quote that omits a side does the same, since that cluster omits a side with no bid or offer; other classes keep an omitted side's last value. `price` is `None` until the first priced trade, aggregate close, index value or two-sided quote for the symbol. Each Massive asset class fills these `PriceUpdate` fields:
+
+| Asset class | Fields |
+|-------------|--------|
+| Stocks, options, futures, crypto | `price` (the midpoint of each two-sided quote until the symbol's first trade, then the last trade), `last_size`, `exchange`, `bid`, `bid_size`, `ask`, `ask_size`, `currency`, `timestamp_ms` |
+| Forex | `price` (quote midpoint, or the per-minute aggregate close), `bid`, `ask`, `day_high` and `day_low` (the range of the aggregates received since subscribing), `currency`, `timestamp_ms` |
+| Indices | `price`, `currency`, `timestamp_ms` |
+
+No Massive price stream sets `day_volume`, `open_price`, `change`, `change_percent`, `previous_close`, `market_hours` or `price_hint`. A forex quote with one side missing keeps the previous `price`.
 
 ## Filtering updates
 
@@ -373,14 +383,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while let Some(trade) = trades.next().await {
         let trade = trade?;
-        println!("{} {} @ {} (notional {:.2})",
+        println!("{} {:?} @ {} (notional {:?})",
             trade.symbol, trade.size, trade.price, trade.notional());
     }
     Ok(())
 }
 ```
 
-`TradeStreamBuilder::asset_class` switches the feed to another `AssetClass`, and `add_symbols` / `remove_symbols` change the subscription after the stream starts.
+`TradeStreamBuilder::asset_class` switches the feed to another `AssetClass`, and `add_symbols` / `remove_symbols` change the subscription after the stream starts. A print with a missing or non-finite price is skipped, and so is a zero price except on futures; a negative price is kept.
 
 <!-- soothfast:bind finance_query::streaming::TradeTick -->
 
@@ -388,7 +398,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 |-------|------|-------------|
 | `symbol` | `String` | Symbol or pair the trade executed on |
 | `price` | `f64` | Execution price |
-| `size` | `f64` | Executed size (shares, contracts, or base-asset units) |
+| `size` | `Option<f64>` | Executed size (shares, contracts, or base-asset units), `None` when the print carries no size |
 | `exchange` | `Option<i32>` | Exchange identifier, where the venue reports one |
 | `conditions` | `Vec<i32>` | Trade condition codes |
 | `trade_id` | `Option<String>` | Provider trade identifier, where one is supplied |
@@ -398,7 +408,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Options chain streaming
 
-`OptionsChainStream` follows live options quotes. Subscribe by underlying (`"AAPL"`) to follow the whole chain, or by OCC symbol (`"O:AAPL250117C00150000"`) to follow single contracts. Bid, ask and last come from the WebSocket; greeks and open interest come from a REST snapshot refreshed every 60 seconds by default. It needs the `massive` feature and `MASSIVE_API_KEY`.
+`OptionsChainStream` follows live options quotes. Subscribe by underlying (`"AAPL"`) to follow the whole chain, or by OCC symbol (`"O:AAPL250117C00150000"`) to follow single contracts. Bid, ask and last come from the WebSocket; greeks and open interest come from a REST snapshot refreshed every 60 seconds by default. A trade without a price, zero included, is skipped, and a quote or snapshot side priced at 0 sets that price and its size to `None`. It needs the `massive` feature and `MASSIVE_API_KEY`.
 
 ```rust no_run feature=massive covers=finance_query::streaming::OptionContractUpdate
 use finance_query::streaming::OptionsChainStream;

@@ -70,8 +70,8 @@ pub mod edgar {
     //!
     //! Requires a one-time [`init`] call with a contact email address.
     pub use finance_query_edgar::adapters::edgar::{
-        EdgarOptions, archive, company_facts, filing_index, init, init_with, resolve_cik, search,
-        submissions,
+        EdgarOptions, archive, company_facts, filing_index, filing_index_under, init, init_with,
+        resolve_cik, search, submissions,
     };
 }
 
@@ -318,6 +318,8 @@ pub use tickers::{
     SymbolError, SymbolMap, Tickers, TickersBuilder,
 };
 
+#[cfg(feature = "backtesting")]
+pub use tickers::BatchBacktestResponse;
 #[cfg(feature = "indicators")]
 pub use tickers::BatchIndicatorsResponse;
 
@@ -441,7 +443,6 @@ pub use models::{
     filings::filing_index::{EdgarFilingIndex, EdgarFilingIndexDirectory, EdgarFilingIndexItem},
     filings::{EdgarFiling, EdgarFilingFile, EdgarFilings, FactConcept, FactUnit, FactsByTaxonomy},
     market::hours::MarketTime,
-    market::market_summary::SparkData,
     options::{Contracts, OptionChain, OptionContract},
     quote::FormattedValue,
     quote::{MarketState, QuoteType, RecommendationKey},

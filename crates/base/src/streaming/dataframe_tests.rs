@@ -308,6 +308,7 @@ fn zero_stream_times_are_null() {
     {
         let trade = TradeTick::default().to_dataframe().unwrap();
         assert_eq!(trade.column("timestamp").unwrap().null_count(), 1);
+        assert_eq!(trade.column("size").unwrap().null_count(), 1);
     }
     let price = PriceUpdate::default().to_dataframe().unwrap();
     assert_eq!(price.column("timestamp").unwrap().null_count(), 1);

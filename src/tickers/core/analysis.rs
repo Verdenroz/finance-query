@@ -11,6 +11,18 @@ use crate::indicators;
 #[cfg(feature = "indicators")]
 use std::sync::Arc;
 
+/// A portfolio backtest over multiple symbols, from [`Tickers::backtest`].
+#[cfg(feature = "backtesting")]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct BatchBacktestResponse {
+    /// The portfolio run over every symbol whose chart was fetched
+    pub result: backtesting::portfolio::PortfolioResult,
+    /// Symbols left out of the run because their chart failed to fetch, in input order
+    pub errors: crate::tickers::SymbolMap<crate::tickers::SymbolError>,
+}
+
 impl Tickers {
     /// Batch calculate all technical indicators for all symbols
     ///
@@ -125,6 +137,8 @@ impl Tickers {
     /// Fetches charts and dividends for each symbol concurrently, then runs
     /// the portfolio engine with the given strategy factory. Capital is shared
     /// across all symbols according to the [`PortfolioConfig`] allocation rules.
+    /// A symbol whose chart fails to fetch is left out of the run and reported
+    /// in [`BatchBacktestResponse::errors`].
     ///
     /// With `config` as `None`, each symbol's metrics and short borrow fee
     /// annualise `interval` on its own calendar: 365 days of 24 hours for
@@ -148,14 +162,18 @@ impl Tickers {
     ///     .max_total_positions(2)
     ///     .allocation(AllocationMode::EqualWeight);
     ///
-    /// let result = tickers.backtest(
+    /// let response = tickers.backtest(
     ///     Interval::OneDay,
     ///     TimeRange::TwoYears,
     ///     Some(config),
     ///     |_sym| SmaCrossover::new(10, 50),
     /// ).await?;
     ///
-    /// println!("Portfolio return: {:.2}%", result.portfolio_metrics.total_return * 100.0);
+    /// let metrics = &response.result.portfolio_metrics;
+    /// println!("Portfolio return: {:.2}%", metrics.total_return * 100.0);
+    /// for (symbol, error) in &response.errors {
+    ///     println!("{symbol} skipped: {error}");
+    /// }
     /// # Ok(())
     /// # }
     /// ```
@@ -168,7 +186,7 @@ impl Tickers {
         range: TimeRange,
         config: Option<backtesting::portfolio::PortfolioConfig>,
         factory: F,
-    ) -> backtesting::Result<backtesting::portfolio::PortfolioResult>
+    ) -> backtesting::Result<BatchBacktestResponse>
     where
         S: backtesting::Strategy,
         F: Fn(&str) -> S,
@@ -231,7 +249,10 @@ impl Tickers {
                 ));
             }
         }
-        Ok(result)
+        Ok(BatchBacktestResponse {
+            result,
+            errors: charts.errors,
+        })
     }
 }
 
@@ -247,6 +268,30 @@ fn shared_bars_per_year(mut calendars: impl Iterator<Item = f64>, interval: Inte
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    #[cfg(feature = "backtesting")]
+    async fn backtest_reports_symbols_whose_chart_failed() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL", "BAD"])
+            .with_provider_set(provider_set(CountingProvider::failing_chart("BAD")))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers
+            .backtest(Interval::OneDay, TimeRange::OneYear, None, |_| {
+                backtesting::SmaCrossover::new(2, 3)
+            })
+            .await
+            .unwrap();
+
+        assert!(response.result.symbols.contains_key("AAPL"));
+        assert!(!response.result.symbols.contains_key("BAD"));
+        let error = &response.errors["BAD"];
+        assert!(error.message.contains("chart upstream failed"), "{error}");
+    }
 
     #[tokio::test]
     #[ignore = "requires network access"]

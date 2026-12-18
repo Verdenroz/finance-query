@@ -2,7 +2,6 @@
 //!
 //! Represents individual stock/symbol search results
 
-use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
 use std::ops::Deref;
@@ -92,35 +91,12 @@ pub struct SearchQuote {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(alias = "sectorDisp")]
     pub sector_display: Option<String>,
-    /// Whether this is a Yahoo Finance listed symbol
-    #[serde(rename = "isYahooFinance")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub is_yahoo_finance: Option<bool>,
-    /// Display security industry flag
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub disp_sec_ind_flag: Option<bool>,
     /// Company logo URL (requires enableLogoUrl=true in search request)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub logo_url: Option<String>,
-    /// Search relevance score
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub score: Option<f64>,
-    /// Index identifier
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub index: Option<String>,
     /// Previous company name (for recent name changes)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub prev_name: Option<String>,
-    /// Yahoo's record date for this hit (`YYYY-MM-DD`).
-    ///
-    /// Yahoo sends a recent date on every hit, so this is not the date the name changed.
-    #[serde(
-        default,
-        skip_serializing_if = "Option::is_none",
-        deserialize_with = "crate::kit::common::dates::lenient_date"
-    )]
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    pub name_change_date: Option<NaiveDate>,
 }
 
 #[cfg(test)]
@@ -137,5 +113,28 @@ mod tests {
         .unwrap();
         assert_eq!(quote.short_name.as_deref(), Some("Apple Inc."));
         assert_eq!(quote.long_name.as_deref(), Some("Apple Inc."));
+    }
+
+    #[test]
+    fn a_search_hit_keeps_only_its_data_fields() {
+        let quote: SearchQuote = serde_json::from_value(serde_json::json!({
+            "exchange": "NMS", "shortname": "Meta Platforms, Inc.", "quoteType": "EQUITY",
+            "symbol": "META", "index": "quotes", "score": 1855675520.0, "typeDisp": "Equity",
+            "dispSecIndFlag": true, "isYahooFinance": true,
+            "prevName": "Facebook, Inc.", "nameChangeDate": "2026-12-17"
+        }))
+        .unwrap();
+        assert_eq!(quote.prev_name.as_deref(), Some("Facebook, Inc."));
+
+        let serialized = serde_json::to_value(&quote).unwrap();
+        for wire_only in [
+            "index",
+            "score",
+            "dispSecIndFlag",
+            "isYahooFinance",
+            "nameChangeDate",
+        ] {
+            assert!(serialized.get(wire_only).is_none(), "{wire_only}");
+        }
     }
 }

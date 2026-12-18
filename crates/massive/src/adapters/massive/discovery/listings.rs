@@ -1,7 +1,7 @@
 //! Dated stock-directory pages, dated ticker details, ticker changes and
 //! stock-type codes.
 
-use super::{TickerDetailsResponseDTO, TickerRefDTO, details_to_canonical};
+use super::{TickerDetailsResponseDTO, TickerRefDTO, delisting_seconds, details_to_canonical};
 use crate::adapters::massive::client::PathRule;
 use crate::adapters::massive::models::{PaginatedResponseDTO, StockTypeDTO};
 use crate::adapters::massive::{build_client, invalid_page};
@@ -13,14 +13,10 @@ use finance_query_base::{
     StockListing, StockListingRequest, StockType, SymbolDetails, TickerChange,
 };
 
-fn validate_delisting(value: Option<&str>) -> Result<()> {
-    if let Some(value) = value
-        && chrono::DateTime::parse_from_rfc3339(value).is_err()
-        && date(value).is_err()
-    {
-        return Err(invalid_page("delisted_utc"));
-    }
-    Ok(())
+fn delisting(value: Option<&str>) -> Result<Option<i64>> {
+    value
+        .map(|value| delisting_seconds(value).ok_or_else(|| invalid_page("delisted_utc")))
+        .transpose()
 }
 
 /// Rows keep the provider's reported status, locale and type rather than the
@@ -33,7 +29,7 @@ fn listing_to_canonical(row: TickerRefDTO) -> Result<StockListing> {
     if let Some(list_date) = &row.list_date {
         date(list_date).map_err(|_| invalid_page("list_date"))?;
     }
-    validate_delisting(row.delisted_utc.as_deref())?;
+    let delisted_at = delisting(row.delisted_utc.as_deref())?;
     Ok(init!(StockListing {
         symbol,
         name: row.name,
@@ -45,7 +41,7 @@ fn listing_to_canonical(row: TickerRefDTO) -> Result<StockListing> {
         composite_figi: row.composite_figi,
         share_class_figi: row.share_class_figi,
         list_date: row.list_date.as_deref().and_then(parse_date),
-        delisted_utc: row.delisted_utc,
+        delisted_at,
     }))
 }
 
@@ -156,9 +152,12 @@ pub(crate) async fn fetch_symbol_details_at(
     if let Some(list_date) = body.results.as_ref().and_then(|r| r.list_date.as_ref()) {
         date(list_date).map_err(|_| invalid_page("list_date"))?;
     }
-    let details = details_to_canonical(symbol, body)?;
-    validate_delisting(details.delisted_utc.as_deref())?;
-    Ok(details)
+    delisting(
+        body.results
+            .as_ref()
+            .and_then(|r| r.delisted_utc.as_deref()),
+    )?;
+    details_to_canonical(symbol, body)
 }
 
 #[derive(serde::Deserialize)]
