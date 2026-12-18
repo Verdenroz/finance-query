@@ -58,7 +58,7 @@ async fn filings_come_from_the_ticker_filtered_index() {
     );
     assert_eq!(filing.filing_type.as_deref(), Some("10-K"));
     assert_eq!(filing.company_name.as_deref(), Some("Apple Inc."));
-    assert_eq!(filing.cik.as_deref(), Some("0000320193"));
+    assert_eq!(filing.cik, Some(320193));
     index.assert_async().await;
 }
 

@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
-use crate::adapters::edgar::{build_client, submissions_for_symbol};
+use crate::adapters::edgar::build_client;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::corporate::governance::ExecutiveCompensation;
 use finance_query_base::support::scrapers::html;
@@ -195,8 +195,9 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
 pub async fn fetch_executive_compensation_response(
     symbol: &str,
 ) -> Result<Vec<ExecutiveCompensation>> {
-    let subs = submissions_for_symbol(symbol).await?;
-    let cik = subs.cik.clone().unwrap_or_default();
+    let client = build_client()?;
+    let cik = client.resolve_cik(symbol).await?;
+    let subs = client.submissions(cik).await?;
     let company_name = subs.name.clone();
     let filing = subs
         .filings
@@ -216,19 +217,15 @@ pub async fn fetch_executive_compensation_response(
     // Uses the registrant's own CIK, not the accession number's filer-agent
     // prefix. Proxy statements are often filed through a third-party agent.
     let accession_no_dashes = filing.accession_number.replace('-', "");
-    let url = format!(
-        "https://www.sec.gov/Archives/edgar/data/{}/{accession_no_dashes}/{}",
-        cik.trim_start_matches('0'),
-        document
-    );
-    let client = build_client()?;
+    let url =
+        format!("https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{document}");
     let bytes = client.get_document(&url).await?;
     let page = String::from_utf8_lossy(&bytes);
 
     let mut rows = parse_summary_compensation_table(&page)?;
     for row in &mut rows {
         row.symbol = Some(symbol.to_string());
-        row.cik = Some(cik.clone());
+        row.cik = Some(cik);
         row.company_name = company_name.clone();
         row.filing_date = filing.filing_date;
         row.url = Some(url.clone());
@@ -414,7 +411,7 @@ mod tests {
         assert_eq!(cook_2025.incentive_plan_compensation, Some(12_000_000.0));
         assert_eq!(cook_2025.other_compensation, Some(1_759_518.0));
         assert_eq!(cook_2025.total, Some(74_294_811.0));
-        assert_eq!(cook_2025.cik.as_deref(), Some("0000320193"));
+        assert_eq!(cook_2025.cik, Some(320193));
 
         let cook_2024 = rows
             .iter()

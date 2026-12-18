@@ -18,7 +18,7 @@ fn edgar_details(
     Box::pin(async move {
         match finance_query_edgar::adapters::edgar::submissions_for_symbol(&symbol).await {
             Ok(subs) => {
-                details.cik = subs.cik;
+                details.cik = subs.cik.map(|cik| format!("{cik:010}"));
                 details.sic_code = subs.sic;
                 details.sic_description = subs.sic_description;
             }

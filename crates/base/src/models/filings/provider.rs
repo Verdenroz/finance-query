@@ -40,8 +40,8 @@ pub struct ProviderFiling {
     pub filing_url: Option<String>,
     /// Company name at time of filing.
     pub company_name: Option<String>,
-    /// SEC CIK number.
-    pub cik: Option<String>,
+    /// SEC Central Index Key.
+    pub cik: Option<u64>,
 }
 
 #[cfg(feature = "dataframe")]

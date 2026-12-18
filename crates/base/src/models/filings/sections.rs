@@ -24,7 +24,13 @@ pub enum FilingSectionForm {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct FilingSection {
-    /// Section key/name (e.g. `"risk_factors"`, `"mdna"`).
+    /// Section key.
+    ///
+    /// EDGAR names 10-K Item 1A `"risk_factors"` and Item 7 `"mdna"`, and keys
+    /// every other 10-K item `item_<n>` (`"item_1"`, `"item_1b"`, `"item_7a"`)
+    /// and every 8-K item `item_<n>_<nn>` (`"item_5_02"`). Massive returns its
+    /// own section names (such as `"risk_factors"` and `"business"`) and an 8-K
+    /// as a single `"items"` section.
     pub section: Option<String>,
     /// Section text content.
     pub content: Option<String>,

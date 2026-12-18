@@ -17,9 +17,9 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct EdgarSubmissions {
-    /// CIK number (as string)
+    /// SEC Central Index Key
     #[serde(default)]
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
 
     /// Company name
     #[serde(default)]
@@ -256,7 +256,7 @@ mod tests {
     #[test]
     fn submissions_round_trip_through_their_own_json() {
         let submissions = EdgarSubmissions {
-            cik: Some("0000320193".to_string()),
+            cik: Some(320193),
             name: Some("Apple Inc.".to_string()),
             entity_type: None,
             sic: None,

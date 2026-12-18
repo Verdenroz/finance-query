@@ -116,7 +116,7 @@ fn filing_to_canonical(entry: FilingEntryDTO) -> ProviderFiling {
         filing_type: entry.form_type,
         filing_url: entry.filing_url,
         company_name: entry.issuer_name,
-        cik: entry.cik,
+        cik: entry.cik.and_then(|cik| cik.parse().ok()),
     })
 }
 
