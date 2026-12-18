@@ -353,7 +353,7 @@ Financials:
   Revenue: $318.27B
   Profit Margin: 39.34%
   ROE: 34.01%
-  Debt to Equity: 30.27%
+  Debt to Equity: 30.27
 
 Valuation:
   P/E Ratio: 0.00
