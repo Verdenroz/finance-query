@@ -113,7 +113,7 @@ pub async fn get_batch_recommendations(
     cache
         .get_or_fetch(&cache_key, cache::ttl::ANALYSIS, false, || async move {
             let tickers = finance_query::Tickers::new(symbols).await?;
-            let batch_response = tickers.recommendations(limit).await?;
+            let batch_response = tickers.similar_symbols(limit).await?;
             tracing::info!(
                 "Recommendations fetch complete: {} success, {} errors",
                 batch_response.success_count(),

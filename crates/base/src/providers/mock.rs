@@ -224,6 +224,19 @@ impl CorporateProvider for CountingProvider {
         }
         Ok(ChartEvents::default())
     }
+
+    async fn fetch_similar_symbols(
+        &self,
+        _: &str,
+        _: u32,
+    ) -> Result<Vec<crate::models::corporate::recommendation::SimilarSymbol>> {
+        Ok(vec![init!(
+            crate::models::corporate::recommendation::SimilarSymbol {
+                symbol: "PEER".to_string(),
+                score: 1.0,
+            }
+        )])
+    }
 }
 
 #[async_trait::async_trait]

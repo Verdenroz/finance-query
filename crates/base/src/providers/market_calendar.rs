@@ -4,7 +4,7 @@
 //! Christmas. Early closes (1:00 PM ET): day after Thanksgiving, Christmas Eve,
 //! July 3rd (when applicable).
 
-use chrono::{Datelike, Duration, NaiveDate, Utc, Weekday};
+use chrono::{Datelike, Duration, Months, NaiveDate, Utc, Weekday};
 
 use super::{CalendarProvider, ProviderAdapter, ProviderCore};
 use crate::error::Result;
@@ -32,12 +32,16 @@ impl CalendarProvider for LocalMarketCalendarProvider {
         if kind != CalendarKind::MarketHoliday {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
-        let (start, end) = range.unwrap_or_else(|| {
-            let today = Utc::now().date_naive();
-            (today, today.with_year(today.year() + 1).unwrap_or(today))
-        });
+        let (start, end) = range.unwrap_or_else(|| upcoming_year(Utc::now().date_naive()));
         Ok(holidays_in_range(start, end))
     }
+}
+
+fn upcoming_year(today: NaiveDate) -> (NaiveDate, NaiveDate) {
+    (
+        today,
+        today.checked_add_months(Months::new(12)).unwrap_or(today),
+    )
 }
 
 #[async_trait::async_trait]
@@ -291,6 +295,14 @@ mod tests {
             .await
             .unwrap();
         assert!(!entries.is_empty());
+    }
+
+    #[test]
+    fn the_default_range_from_a_leap_day_spans_twelve_months() {
+        let (start, end) = upcoming_year(ymd(2028, 2, 29));
+
+        assert_eq!((start, end), (ymd(2028, 2, 29), ymd(2029, 2, 28)));
+        assert!(!holidays_in_range(start, end).is_empty());
     }
 
     #[tokio::test]
