@@ -10,12 +10,14 @@ pub struct BenchmarkMetrics {
     /// Benchmark symbol (e.g. `"SPY"`)
     pub symbol: String,
 
-    /// Buy-and-hold return of the benchmark over the span both series cover,
-    /// as a fraction (`0.05` means +5%).
+    /// Buy-and-hold total return of the benchmark over the span both series
+    /// cover, as a fraction (`0.05` means +5%): the benchmark's dividends are
+    /// reinvested at the close of each ex-date bar.
     pub benchmark_return: f64,
 
-    /// Buy-and-hold return of the backtested symbol over the span both series
-    /// cover, as a fraction (`0.05` means +5%).
+    /// Buy-and-hold total return of the backtested symbol over the span both
+    /// series cover, as a fraction (`0.05` means +5%), with the dividends the
+    /// run was given reinvested the same way.
     pub buy_and_hold_return: f64,
 
     /// Jensen's Alpha: annualised strategy excess return over the benchmark (CAPM),

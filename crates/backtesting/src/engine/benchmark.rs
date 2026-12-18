@@ -4,7 +4,7 @@ use chrono::{DateTime, Datelike};
 
 use crate::error::{BacktestError, Result};
 use crate::result::{BenchmarkMetrics, EquityPoint};
-use finance_query_types::Candle;
+use finance_query_types::{Candle, Dividend};
 
 use super::BacktestEngine;
 
@@ -56,10 +56,13 @@ impl BacktestEngine {
 /// buy-and-hold returns run from the first to the last of those bars, and the
 /// strategy's `equity_curve` returns are paired with benchmark returns over
 /// the same two bars. Errors when the two series share no bar.
+///
+/// Buy-and-hold and benchmark returns are total returns: each series' closes
+/// are grown by the dividends going ex on each bar, reinvested at that close.
 pub(super) fn compute_benchmark_metrics(
     benchmark_symbol: &str,
-    symbol_candles: &[Candle],
-    benchmark_candles: &[Candle],
+    (symbol_candles, symbol_dividends): (&[Candle], &[Dividend]),
+    (benchmark_candles, benchmark_dividends): (&[Candle], &[Dividend]),
     equity_curve: &[EquityPoint],
     risk_free_rate: f64,
     bars_per_year: f64,
@@ -83,13 +86,15 @@ pub(super) fn compute_benchmark_metrics(
             "share no time span with the backtested candles",
         ));
     };
+    let symbol_index = total_return_index(symbol_candles, symbol_dividends);
+    let benchmark_index = total_return_index(benchmark_candles, benchmark_dividends);
     let symbol_closes = last_per_bar(
-        within(symbol_candles, start, end, |c| bar(c.timestamp)),
-        |c| (bar(c.timestamp), c.close),
+        within(&symbol_index, start, end, |p| bar(p.0)),
+        |&(timestamp, value)| (bar(timestamp), value),
     );
     let benchmark_closes = last_per_bar(
-        within(benchmark_candles, start, end, |c| bar(c.timestamp)),
-        |c| (bar(c.timestamp), c.close),
+        within(&benchmark_index, start, end, |p| bar(p.0)),
+        |&(timestamp, value)| (bar(timestamp), value),
     );
     let equity_closes = last_per_bar(
         within(equity_curve, start, end, |p| bar(p.timestamp)),
@@ -161,6 +166,27 @@ pub(super) fn compute_benchmark_metrics(
         information_ratio: ir,
         tracking_error: te,
     })
+}
+
+/// `(timestamp, value)` per candle of an index that starts at the first close
+/// and grows each bar by `(close + dividends going ex on it) / previous close`.
+fn total_return_index(candles: &[Candle], dividends: &[Dividend]) -> Vec<(i64, f64)> {
+    let mut dividends = dividends.iter().peekable();
+    let mut index = Vec::with_capacity(candles.len());
+    let mut value = candles.first().map_or(0.0, |c| c.close);
+    let mut prev_close = value;
+    for candle in candles {
+        let income: f64 =
+            std::iter::from_fn(|| dividends.next_if(|d| d.timestamp <= candle.timestamp))
+                .map(|d| d.amount)
+                .sum();
+        if !index.is_empty() && prev_close > 0.0 {
+            value *= (candle.close + income) / prev_close;
+        }
+        prev_close = candle.close;
+        index.push((candle.timestamp, value));
+    }
+    index
 }
 
 /// The run of an ascending `series` whose bars fall in `start..=end`.
@@ -339,6 +365,7 @@ mod tests {
                 &[],
                 "BENCH",
                 &candles,
+                &[],
             )
             .unwrap();
         let result_with_rf = engine_with_rf
@@ -349,6 +376,7 @@ mod tests {
                 &[],
                 "BENCH",
                 &candles,
+                &[],
             )
             .unwrap();
 
@@ -405,6 +433,7 @@ mod tests {
                 &dividends,
                 "BENCH",
                 &candles,
+                &[],
             )
             .unwrap();
 
@@ -415,6 +444,53 @@ mod tests {
         let total_div: f64 = result.trades.iter().map(|t| t.dividend_income).sum();
         // total_dividend_income is non-negative (either credited or not, never negative)
         assert!(total_div >= 0.0);
+    }
+
+    #[test]
+    fn holding_a_dividend_paying_benchmark_matches_it() {
+        use finance_query_types::Dividend;
+
+        let candles = make_candles(&[100.0, 100.0, 102.0, 101.0, 104.0, 103.0, 106.0, 105.0]);
+        let dividends = [
+            Dividend::__new(candles[3].timestamp, 1.0, None),
+            Dividend::__new(candles[6].timestamp, 1.5, None),
+        ];
+        let config = BacktestConfig {
+            reinvest_dividends: true,
+            ..BacktestConfig::zero_cost()
+        };
+
+        let result = BacktestEngine::new(config)
+            .run_with_benchmark(
+                "SPY",
+                &candles,
+                EnterLongHold,
+                &dividends,
+                "SPY",
+                &candles,
+                &dividends,
+            )
+            .unwrap();
+
+        let benchmark = result.benchmark.unwrap();
+        let total = [
+            100.0 / 100.0,
+            102.0 / 100.0,
+            (101.0 + 1.0) / 102.0,
+            104.0 / 101.0,
+            103.0 / 104.0,
+            (106.0 + 1.5) / 103.0,
+            105.0 / 106.0,
+        ]
+        .iter()
+        .product::<f64>()
+            - 1.0;
+        assert!((benchmark.benchmark_return - total).abs() < 1e-12);
+        assert!((benchmark.buy_and_hold_return - total).abs() < 1e-12);
+        assert!((result.metrics.total_return - total).abs() < 1e-12);
+        assert!(benchmark.jensens_alpha.unwrap().abs() < 1e-12);
+        assert!((benchmark.beta.unwrap() - 1.0).abs() < 1e-12);
+        assert!(benchmark.tracking_error.unwrap() < 1e-12);
     }
 
     #[test]
@@ -432,6 +508,7 @@ mod tests {
                 &[],
                 "BENCH",
                 &benchmark_candles,
+                &[],
             )
             .unwrap();
 
@@ -457,6 +534,7 @@ mod tests {
                     &[],
                     "BENCH",
                     &benchmark_candles,
+                    &[],
                 )
                 .unwrap()
                 .benchmark
@@ -493,8 +571,8 @@ mod tests {
 
         let metrics = compute_benchmark_metrics(
             "BENCH",
-            &symbol_candles,
-            &benchmark_candles,
+            (&symbol_candles, &[]),
+            (&benchmark_candles, &[]),
             &equity_curve,
             0.0,
             252.0,
@@ -521,8 +599,8 @@ mod tests {
             .collect();
         compute_benchmark_metrics(
             "BENCH",
-            &candles(symbol),
-            &candles(benchmark),
+            (&candles(symbol), &[]),
+            (&candles(benchmark), &[]),
             &equity_curve,
             0.0,
             252.0,
@@ -624,6 +702,7 @@ mod tests {
                 &[],
                 "BENCH",
                 &benchmark_candles,
+                &[],
             )
             .unwrap_err();
 

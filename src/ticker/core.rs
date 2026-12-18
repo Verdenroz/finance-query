@@ -1103,6 +1103,9 @@ impl Ticker {
     ///
     /// The comparison covers only the time span both charts share, and a
     /// benchmark whose chart shares none is an `InvalidParameter` error.
+    /// Buy-and-hold and benchmark returns include each symbol's dividends;
+    /// when the benchmark's dividends cannot be fetched they are left out and
+    /// `diagnostics` says so.
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
     /// `interval`. An explicit config's `bars_per_year` is used as given.
@@ -1123,19 +1126,24 @@ impl Ticker {
         config.validate()?;
         let bench_fut = async {
             let bench_ticker = Ticker::new(benchmark).await?;
-            bench_ticker.chart(interval, range).await
+            let (chart, dividends) = tokio::join!(
+                bench_ticker.chart(interval, range),
+                bench_ticker.dividends(range)
+            );
+            Result::Ok((chart?, dividends))
         };
         // `join!`, not `try_join!`: both charts are awaited to completion and the
         // errors resolved in a fixed order, so the surfaced error is always the
         // primary symbol's rather than whichever future happened to fail first.
-        let (chart, bench_chart, dividends) = tokio::join!(
+        let (chart, bench, dividends) = tokio::join!(
             self.chart(interval, range),
             bench_fut,
             self.dividends(range)
         );
         let chart = chart.map_err(backtesting::BacktestError::chart)?;
-        let bench_chart = bench_chart.map_err(backtesting::BacktestError::chart)?;
+        let (bench_chart, bench_dividends) = bench.map_err(backtesting::BacktestError::chart)?;
         let (dividends, dividend_error) = split_dividends(dividends);
+        let (bench_dividends, bench_dividend_error) = split_dividends(bench_dividends);
         let mut result = backtesting::BacktestEngine::new(config).run_with_benchmark(
             &self.symbol,
             &chart.candles,
@@ -1143,8 +1151,14 @@ impl Ticker {
             &dividends,
             benchmark,
             &bench_chart.candles,
+            &bench_dividends,
         )?;
         note_dividend_failure(&mut result, dividend_error);
+        if let Some(error) = bench_dividend_error {
+            result.diagnostics.push(format!(
+                "benchmark dividend fetch failed, benchmark returns exclude dividends: {error}"
+            ));
+        }
         Ok(result)
     }
 

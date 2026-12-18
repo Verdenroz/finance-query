@@ -126,8 +126,13 @@ impl BacktestEngine {
     /// same two bars. Returns
     /// [`BacktestError::InvalidParameter`] when the two series share no span.
     ///
-    /// `dividends` and `benchmark_candles` must be sorted ascending by
-    /// timestamp. Pass `&[]` to omit dividend processing.
+    /// Buy-and-hold and benchmark returns are total returns, so they compare
+    /// like for like with a strategy credited `dividends`: buy-and-hold
+    /// reinvests `dividends` and the benchmark reinvests `benchmark_dividends`,
+    /// each at the close of its ex-date bar. Pass `&[]` for price returns.
+    ///
+    /// Every series must be sorted ascending by timestamp.
+    #[allow(clippy::too_many_arguments)]
     pub fn run_with_benchmark<S: Strategy>(
         &self,
         symbol: &str,
@@ -136,15 +141,16 @@ impl BacktestEngine {
         dividends: &[Dividend],
         benchmark_symbol: &str,
         benchmark_candles: &[Candle],
+        benchmark_dividends: &[Dividend],
     ) -> Result<BacktestResult> {
         self.config.validate()?;
         validate_series_order(candles, dividends)?;
-        validate_series_order(benchmark_candles, &[])?;
+        validate_series_order(benchmark_candles, benchmark_dividends)?;
         let mut result = self.simulate(symbol, candles, strategy, dividends)?;
         result.benchmark = Some(compute_benchmark_metrics(
             benchmark_symbol,
-            candles,
-            benchmark_candles,
+            (candles, dividends),
+            (benchmark_candles, benchmark_dividends),
             &result.equity_curve,
             self.config.risk_free_rate,
             self.config.bars_per_year,
@@ -294,7 +300,8 @@ mod tests {
             SmaCrossover::new(3, 6),
             &[],
             "SPY",
-            &candles
+            &candles,
+            &[]
         )));
     }
 }
