@@ -132,7 +132,7 @@ Each update yielded by the stream contains:
 | Field | Type | Description |
 |-------|------|-------------|
 | `symbol` | `String` | Ticker symbol (e.g., `"AAPL"`) |
-| `price` | `Option<f64>` | Last traded price, `None` on a tick that carries no price |
+| `price` | `Option<f64>` | Last traded price (on Massive, the quote midpoint until the symbol's first trade), `None` on a tick that carries no price |
 | `change` | `Option<f64>` | Price change from previous close |
 | `change_percent` | `Option<f64>` | Percent change from previous close |
 | `day_high` | `Option<f64>` | Day's high price |
