@@ -3,6 +3,7 @@
 //! The submissions / company-facts / filing-index calls predate this directory
 //! and still live in the parent module; new routed operations land here.
 
+mod batch;
 pub mod employee_count;
 pub mod executive_compensation;
 #[cfg(feature = "secftd")]

@@ -905,8 +905,12 @@ impl Ticker {
     }
 
     /// Fetch the company's own press releases via the configured
-    /// [`Capability::CORPORATE`] provider (currently FMP only). Distinct from
-    /// [`news`](Self::news), which returns press coverage.
+    /// [`Capability::CORPORATE`] provider (FMP, or EDGAR's 8-K EX-99
+    /// exhibits). Distinct from [`news`](Self::news), which returns press
+    /// coverage.
+    ///
+    /// On EDGAR, `limit` caps how many 8-K filings are read. A missing or
+    /// unreadable filing is skipped; the call fails if every filing does.
     pub async fn press_releases(
         &self,
         limit: u32,
