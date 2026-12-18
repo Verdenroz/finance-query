@@ -46,8 +46,8 @@ pub enum MonteCarloMethod {
     ///
     /// Every simulation holds the same trades in a different order, so total
     /// return and Sharpe are identical in each one and only the path-dependent
-    /// max drawdown and currency profit factor vary. Use it to ask how deep the drawdown
-    /// could have been with the same trades; use [`Bootstrap`](Self::Bootstrap)
+    /// max drawdown and currency profit factor vary. Use it to ask how deep the
+    /// drawdown could have been with the same trades; use [`Bootstrap`](Self::Bootstrap)
     /// or a block bootstrap for a distribution of returns. Destroys
     /// autocorrelation, which may underestimate sustained drawdowns for
     /// trend-following strategies.
@@ -394,8 +394,8 @@ pub struct MonteCarloResult {
 
     /// Distribution of profit factor across simulations: gross profit over
     /// gross loss in currency, each trade's P&L being its return times the
-    /// simulated equity before it. A simulation with no losing trade has an unbounded profit factor, which sorts above every
-    /// finite one. A simulation with neither a gain nor a loss leaves it
+    /// simulated equity before it. A simulation with no losing trade has an
+    /// unbounded profit factor, which sorts above every finite one. A simulation with neither a gain nor a loss leaves it
     /// undefined: that path is left out and counted in
     /// `undefined_profit_factor_paths`.
     pub profit_factor: PercentileStats<Option<f64>>,
