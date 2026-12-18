@@ -72,6 +72,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 <!-- /soothfast:bind -->
 
+`.region()`, `.lang()`, `.region_code()`, `.timeout()` and `.proxy()` configure the session the builder opens. A builder from `providers.tickers()` or one given `.client()` opens none, so `.build()` returns `FinanceError::InvalidParameter` naming the setter. Set them on `ProvidersBuilder`, or on the handle the session came from.
+
 #### `max_concurrency`
 
 Controls parallelism for methods that fetch per-symbol (charts, financials, news, etc.). Lower values reduce the risk of rate limiting; higher values increase throughput for large symbol lists.
