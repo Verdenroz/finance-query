@@ -1,15 +1,16 @@
-//! Locally computed TTM metrics reusing cached financials + quote data.
+//! Locally computed TTM metrics from Yahoo's trailing series, quarterly
+//! balance sheet and quote data.
 
 use chrono::NaiveDate;
 use finance_query_base::init;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::adapters::yahoo::client::YahooClient;
 use finance_query_base::error::Result;
 use finance_query_base::models::fundamentals::{FinancialRatiosTtm, KeyMetricsTtm};
+use finance_query_base::models::quote::QuoteSummaryResponse;
 use finance_query_base::models::quote::price::Price;
 use finance_query_types::constants::fundamental_types::*;
-use finance_query_types::constants::{Frequency, StatementType};
 
 type Statement = BTreeMap<String, BTreeMap<NaiveDate, f64>>;
 
@@ -44,29 +45,54 @@ struct Facts {
     prior_payables: Option<f64>,
 }
 
-async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
-    let (quote, income, balance, cashflow) = tokio::try_join!(
-        crate::adapters::yahoo::quote::summary::fetch_summary(client, symbol),
-        crate::adapters::yahoo::fundamentals::fetch(
-            client,
-            symbol,
-            StatementType::Income,
-            Frequency::Annual
-        ),
-        crate::adapters::yahoo::fundamentals::fetch(
-            client,
-            symbol,
-            StatementType::Balance,
-            Frequency::Annual
-        ),
-        crate::adapters::yahoo::fundamentals::fetch(
-            client,
-            symbol,
-            StatementType::CashFlow,
-            Frequency::Annual
-        ),
-    )?;
+/// Income and cash-flow fields read from the trailing series.
+const TRAILING_FIELDS: &[&str] = &[
+    TOTAL_REVENUE,
+    COST_OF_REVENUE,
+    GROSS_PROFIT,
+    OPERATING_INCOME,
+    EBIT,
+    EBITDA,
+    RECONCILED_DEPRECIATION,
+    NET_INCOME,
+    INTEREST_EXPENSE,
+    DILUTED_EPS,
+    CAPITAL_EXPENDITURE,
+];
 
+/// Balance-sheet fields read at the trailing period end and a year before.
+const BALANCE_FIELDS: &[&str] = &[
+    TOTAL_ASSETS,
+    CURRENT_ASSETS,
+    CURRENT_LIABILITIES,
+    TOTAL_DEBT,
+    CASH_AND_CASH_EQUIVALENTS,
+    STOCKHOLDERS_EQUITY,
+    INVENTORY,
+    ACCOUNTS_RECEIVABLE,
+    ACCOUNTS_PAYABLE,
+];
+
+/// Days a period end may trail the newest trailing point: about one quarter.
+/// Yahoo keeps a stale fiscal-year-end point beside the latest one.
+const MAX_PERIOD_LAG_DAYS: i64 = 100;
+
+/// Days back a balance can sit and still be the year-ago one; the slack covers
+/// 52/53-week fiscal years, whose year-ago quarter is 364 or 371 days back.
+const YEAR_AGO_DAYS: std::ops::RangeInclusive<i64> = 350..=380;
+
+async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
+    let (quote, trailing, balance) = tokio::try_join!(
+        crate::adapters::yahoo::quote::summary::fetch_summary(client, symbol),
+        client.get_series(symbol, &[("trailing", "TTM")], TRAILING_FIELDS),
+        client.get_series(symbol, &[("quarterly", "3M")], BALANCE_FIELDS),
+    )?;
+    Ok(facts_from(&quote, &trailing, &balance))
+}
+
+/// Facts for the latest trailing period: income, cash-flow and balance values
+/// at its [`period_end`], plus balances a year before it.
+fn facts_from(quote: &QuoteSummaryResponse, trailing: &Statement, balance: &Statement) -> Facts {
     let shares_outstanding = quote
         .default_key_statistics
         .as_ref()
@@ -75,11 +101,16 @@ async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
         .map(|r| r as f64);
     let price_data: Option<&Price> = quote.price.as_deref();
 
-    let balance_dates = sorted_dates(&balance.statement, TOTAL_ASSETS);
-    let current_balance_date = balance_dates.first().copied();
-    let prior_balance_date = balance_dates.get(1).copied();
+    let current = period_end(trailing);
+    let flow = |metric| current.and_then(|d| value_at(trailing, metric, d));
+    let prior = current.and_then(|c| {
+        sorted_dates(balance, TOTAL_ASSETS)
+            .into_iter()
+            .find(|d| YEAR_AGO_DAYS.contains(&(c - *d).num_days()))
+    });
+    let at = |date: Option<NaiveDate>, metric| date.and_then(|d| value_at(balance, metric, d));
 
-    Ok(Facts {
+    Facts {
         price: price_data.and_then(Price::current_price),
         market_cap: price_data
             .and_then(|p| p.market_cap.as_ref())
@@ -91,41 +122,30 @@ async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
             .as_ref()
             .and_then(|s| s.dividend_yield.as_ref())
             .and_then(|v| v.raw),
-        revenue: latest(&income.statement, TOTAL_REVENUE),
-        cost_of_revenue: latest(&income.statement, COST_OF_REVENUE),
-        gross_profit: latest(&income.statement, GROSS_PROFIT),
-        operating_income: latest(&income.statement, OPERATING_INCOME),
-        ebit: latest(&income.statement, EBIT),
-        ebitda: ebitda(&income.statement),
-        net_income: latest(&income.statement, NET_INCOME),
-        interest_expense: latest(&income.statement, INTEREST_EXPENSE),
-        diluted_eps: latest(&income.statement, DILUTED_EPS),
-        capex: latest(&cashflow.statement, CAPITAL_EXPENDITURE).map(f64::abs),
-        total_assets: current_balance_date
-            .and_then(|d| value_at(&balance.statement, TOTAL_ASSETS, d)),
-        prior_total_assets: prior_balance_date
-            .and_then(|d| value_at(&balance.statement, TOTAL_ASSETS, d)),
-        current_assets: current_balance_date
-            .and_then(|d| value_at(&balance.statement, CURRENT_ASSETS, d)),
-        current_liabilities: current_balance_date
-            .and_then(|d| value_at(&balance.statement, CURRENT_LIABILITIES, d)),
-        total_debt: current_balance_date.and_then(|d| value_at(&balance.statement, TOTAL_DEBT, d)),
-        cash: current_balance_date
-            .and_then(|d| value_at(&balance.statement, CASH_AND_CASH_EQUIVALENTS, d)),
-        stockholders_equity: current_balance_date
-            .and_then(|d| value_at(&balance.statement, STOCKHOLDERS_EQUITY, d)),
-        inventory: current_balance_date.and_then(|d| value_at(&balance.statement, INVENTORY, d)),
-        prior_inventory: prior_balance_date
-            .and_then(|d| value_at(&balance.statement, INVENTORY, d)),
-        receivables: current_balance_date
-            .and_then(|d| value_at(&balance.statement, ACCOUNTS_RECEIVABLE, d)),
-        prior_receivables: prior_balance_date
-            .and_then(|d| value_at(&balance.statement, ACCOUNTS_RECEIVABLE, d)),
-        payables: current_balance_date
-            .and_then(|d| value_at(&balance.statement, ACCOUNTS_PAYABLE, d)),
-        prior_payables: prior_balance_date
-            .and_then(|d| value_at(&balance.statement, ACCOUNTS_PAYABLE, d)),
-    })
+        revenue: flow(TOTAL_REVENUE),
+        cost_of_revenue: flow(COST_OF_REVENUE),
+        gross_profit: flow(GROSS_PROFIT),
+        operating_income: flow(OPERATING_INCOME),
+        ebit: flow(EBIT),
+        ebitda: flow(EBITDA).or_else(|| add(flow(EBIT), flow(RECONCILED_DEPRECIATION))),
+        net_income: flow(NET_INCOME),
+        interest_expense: flow(INTEREST_EXPENSE),
+        diluted_eps: flow(DILUTED_EPS),
+        capex: flow(CAPITAL_EXPENDITURE).map(f64::abs),
+        total_assets: at(current, TOTAL_ASSETS),
+        prior_total_assets: at(prior, TOTAL_ASSETS),
+        current_assets: at(current, CURRENT_ASSETS),
+        current_liabilities: at(current, CURRENT_LIABILITIES),
+        total_debt: at(current, TOTAL_DEBT),
+        cash: at(current, CASH_AND_CASH_EQUIVALENTS),
+        stockholders_equity: at(current, STOCKHOLDERS_EQUITY),
+        inventory: at(current, INVENTORY),
+        prior_inventory: at(prior, INVENTORY),
+        receivables: at(current, ACCOUNTS_RECEIVABLE),
+        prior_receivables: at(prior, ACCOUNTS_RECEIVABLE),
+        payables: at(current, ACCOUNTS_PAYABLE),
+        prior_payables: at(prior, ACCOUNTS_PAYABLE),
+    }
 }
 
 pub(super) async fn fetch_key_metrics_ttm(
@@ -220,6 +240,35 @@ fn ratios_from_facts(symbol: &str, f: &Facts) -> FinancialRatiosTtm {
     })
 }
 
+/// The latest date with both revenue and net income, or else the latest date
+/// the most trailing series share; `None` when that date trails the newest
+/// trailing point by more than [`MAX_PERIOD_LAG_DAYS`].
+fn period_end(trailing: &Statement) -> Option<NaiveDate> {
+    let newest = *trailing.values().filter_map(|m| m.keys().max()).max()?;
+    shared_period_end(trailing).filter(|end| (newest - *end).num_days() <= MAX_PERIOD_LAG_DAYS)
+}
+
+fn shared_period_end(trailing: &Statement) -> Option<NaiveDate> {
+    let dates = |metric| {
+        trailing
+            .get(metric)
+            .map(|m| m.keys().copied().collect::<BTreeSet<_>>())
+    };
+    let both = dates(TOTAL_REVENUE)
+        .zip(dates(NET_INCOME))
+        .and_then(|(revenue, net_income)| revenue.intersection(&net_income).max().copied());
+    both.or_else(|| {
+        let mut shared: BTreeMap<NaiveDate, usize> = BTreeMap::new();
+        for date in trailing.values().flat_map(|m| m.keys()) {
+            *shared.entry(*date).or_default() += 1;
+        }
+        shared
+            .into_iter()
+            .max_by_key(|&(date, count)| (count, date))
+            .map(|(date, _)| date)
+    })
+}
+
 fn sorted_dates(stmt: &Statement, metric: &str) -> Vec<NaiveDate> {
     let mut dates: Vec<NaiveDate> = stmt
         .get(metric)
@@ -231,22 +280,6 @@ fn sorted_dates(stmt: &Statement, metric: &str) -> Vec<NaiveDate> {
 
 fn value_at(stmt: &Statement, metric: &str, date: NaiveDate) -> Option<f64> {
     stmt.get(metric).and_then(|m| m.get(&date)).copied()
-}
-
-fn latest(stmt: &Statement, metric: &str) -> Option<f64> {
-    let date = *sorted_dates(stmt, metric).first()?;
-    value_at(stmt, metric, date)
-}
-
-/// Reported EBITDA, or EBIT plus depreciation for the latest EBIT date when Yahoo omits it.
-fn ebitda(stmt: &Statement) -> Option<f64> {
-    latest(stmt, EBITDA).or_else(|| {
-        let date = *sorted_dates(stmt, EBIT).first()?;
-        add(
-            value_at(stmt, EBIT, date),
-            value_at(stmt, RECONCILED_DEPRECIATION, date),
-        )
-    })
 }
 
 fn add(a: Option<f64>, b: Option<f64>) -> Option<f64> {
@@ -264,11 +297,7 @@ fn div(a: Option<f64>, b: Option<f64>) -> Option<f64> {
 }
 
 fn average(a: Option<f64>, b: Option<f64>) -> Option<f64> {
-    match (a, b) {
-        (Some(a), Some(b)) => Some((a + b) / 2.0),
-        (Some(a), None) => Some(a),
-        _ => None,
-    }
+    Some((a? + b?) / 2.0)
 }
 
 /// `average / per_period * 365`, the standard days-outstanding formula.
@@ -389,34 +418,113 @@ mod tests {
     }
 
     #[test]
-    fn ebitda_prefers_the_reported_series() {
-        let stmt = statement(&[
-            (EBITDA, &[("2025-09-30", 40.0)]),
-            (EBIT, &[("2025-09-30", 30.0)]),
-            (RECONCILED_DEPRECIATION, &[("2025-09-30", 5.0)]),
+    fn flows_come_from_the_latest_trailing_period_only() {
+        let trailing = statement(&[
+            (TOTAL_REVENUE, &[("2026-09-30", 100.0)]),
+            (NET_INCOME, &[("2025-06-30", 20.0), ("2026-09-30", 25.0)]),
+            (DILUTED_EPS, &[("2026-06-30", 3.0)]),
+            (EBIT, &[("2026-09-30", 30.0)]),
+            (RECONCILED_DEPRECIATION, &[("2026-09-30", 5.0)]),
         ]);
-        assert_eq!(ebitda(&stmt), Some(40.0));
+        let f = facts_from(
+            &QuoteSummaryResponse::default(),
+            &trailing,
+            &Statement::new(),
+        );
+        assert_eq!(f.revenue, Some(100.0));
+        assert_eq!(f.net_income, Some(25.0));
+        assert_eq!(f.diluted_eps, None);
+        assert_eq!(f.ebitda, Some(35.0));
     }
 
     #[test]
-    fn ebitda_is_ebit_plus_depreciation_when_unreported() {
-        let stmt = statement(&[
-            (EBIT, &[("2024-09-30", 20.0), ("2025-09-30", 30.0)]),
+    fn one_series_a_quarter_ahead_does_not_move_the_period() {
+        let trailing = statement(&[
+            (TOTAL_REVENUE, &[("2026-06-30", 100.0)]),
+            (NET_INCOME, &[("2026-06-30", 20.0)]),
+            (EBIT, &[("2026-06-30", 30.0), ("2026-09-30", 35.0)]),
+        ]);
+        let balance = statement(&[(TOTAL_ASSETS, &[("2026-06-30", 4.0), ("2026-09-30", 5.0)])]);
+        let f = facts_from(&QuoteSummaryResponse::default(), &trailing, &balance);
+        assert_eq!(f.revenue, Some(100.0));
+        assert_eq!(f.ebit, Some(30.0));
+        assert_eq!(f.total_assets, Some(4.0));
+    }
+
+    #[test]
+    fn a_stale_shared_date_is_not_the_period() {
+        let trailing = statement(&[
             (
-                RECONCILED_DEPRECIATION,
-                &[("2024-09-30", 4.0), ("2025-09-30", 5.0)],
+                TOTAL_REVENUE,
+                &[("2025-06-30", 90.0), ("2026-12-31", 100.0)],
             ),
+            (NET_INCOME, &[("2025-06-30", 18.0), ("2026-09-30", 20.0)]),
         ]);
-        assert_eq!(ebitda(&stmt), Some(35.0));
+        let balance = statement(&[(TOTAL_ASSETS, &[("2025-06-30", 3.0)])]);
+        let f = facts_from(&QuoteSummaryResponse::default(), &trailing, &balance);
+        assert_eq!(f.revenue, None);
+        assert_eq!(f.net_income, None);
+        assert_eq!(f.total_assets, None);
     }
 
     #[test]
-    fn ebitda_does_not_mix_periods() {
-        let stmt = statement(&[
-            (EBIT, &[("2025-09-30", 30.0)]),
-            (RECONCILED_DEPRECIATION, &[("2024-09-30", 4.0)]),
+    fn without_revenue_and_net_income_the_most_shared_date_is_the_period() {
+        let trailing = statement(&[
+            (GROSS_PROFIT, &[("2026-06-30", 40.0)]),
+            (EBIT, &[("2026-06-30", 30.0)]),
+            (CAPITAL_EXPENDITURE, &[("2026-09-30", -5.0)]),
         ]);
-        assert_eq!(ebitda(&stmt), None);
+        let f = facts_from(
+            &QuoteSummaryResponse::default(),
+            &trailing,
+            &Statement::new(),
+        );
+        assert_eq!(f.gross_profit, Some(40.0));
+        assert_eq!(f.capex, None);
+    }
+
+    #[test]
+    fn balances_are_the_trailing_quarter_end_and_a_year_before() {
+        let trailing = statement(&[(TOTAL_REVENUE, &[("2026-09-26", 100.0)])]);
+        let balance = statement(&[(
+            TOTAL_ASSETS,
+            &[
+                ("2025-09-27", 1.0),
+                ("2025-12-27", 2.0),
+                ("2026-06-27", 3.0),
+                ("2026-09-26", 4.0),
+            ],
+        )]);
+        let f = facts_from(&QuoteSummaryResponse::default(), &trailing, &balance);
+        assert_eq!(f.total_assets, Some(4.0));
+        assert_eq!(f.prior_total_assets, Some(1.0));
+    }
+
+    fn fixture_series(name: &str) -> Statement {
+        let path = format!(
+            "{}/../../tests/fixtures/yahoo/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let json = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        crate::adapters::yahoo::fundamentals::parse::parse_series(json).unwrap()
+    }
+
+    #[test]
+    fn msft_fixture_facts_share_the_september_2026_trailing_period() {
+        let f = facts_from(
+            &QuoteSummaryResponse::default(),
+            &fixture_series("timeseries_trailing_msft.json"),
+            &fixture_series("timeseries_quarterly_balance_msft.json"),
+        );
+        assert_eq!(f.revenue, Some(346_445e6));
+        assert_eq!(f.gross_profit, Some(234_394e6));
+        assert_eq!(f.net_income, Some(142_631e6));
+        assert_eq!(f.diluted_eps, Some(19.16));
+        assert_eq!(f.ebitda, Some(180_809e6 + 42_131e6));
+        assert_eq!(f.capex, Some(135_921e6));
+        assert_eq!(f.total_assets, Some(779_403e6));
+        assert_eq!(f.prior_total_assets, Some(636_351e6));
+        assert_eq!(f.stockholders_equity, Some(470_509e6));
     }
 
     #[test]
@@ -427,9 +535,46 @@ mod tests {
     }
 
     #[test]
-    fn average_falls_back_to_the_single_available_period() {
+    fn average_needs_both_balances() {
         assert_eq!(average(Some(10.0), Some(20.0)), Some(15.0));
-        assert_eq!(average(Some(10.0), None), Some(10.0));
+        assert_eq!(average(Some(10.0), None), None);
         assert_eq!(average(None, None), None);
+    }
+
+    #[test]
+    fn a_prior_balance_outside_a_year_back_is_not_used() {
+        let trailing = statement(&[(TOTAL_REVENUE, &[("2026-09-30", 100.0)])]);
+        let balance = statement(&[(
+            TOTAL_ASSETS,
+            &[
+                ("2023-09-30", 1.0),
+                ("2025-12-31", 2.0),
+                ("2026-03-31", 3.0),
+                ("2026-06-30", 4.0),
+                ("2026-09-30", 5.0),
+            ],
+        )]);
+        let f = facts_from(&QuoteSummaryResponse::default(), &trailing, &balance);
+        assert_eq!(f.total_assets, Some(5.0));
+        assert_eq!(f.prior_total_assets, None);
+        assert_eq!(ratios_from_facts("X", &f).asset_turnover, None);
+    }
+
+    #[test]
+    fn averaged_ratios_are_none_without_the_year_ago_balance() {
+        let f = Facts {
+            prior_receivables: None,
+            prior_inventory: None,
+            prior_payables: None,
+            prior_total_assets: None,
+            ..fixture_facts()
+        };
+        let metrics = key_metrics_from_facts("X", &f);
+        assert_eq!(metrics.days_of_sales_outstanding, None);
+        assert_eq!(metrics.cash_conversion_cycle, None);
+        let ratios = ratios_from_facts("X", &f);
+        assert_eq!(ratios.receivables_turnover, None);
+        assert_eq!(ratios.inventory_turnover, None);
+        assert_eq!(ratios.asset_turnover, None);
     }
 }

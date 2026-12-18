@@ -1,0 +1,400 @@
+{
+ "timeseries": {
+  "result": [
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingGrossProfit"
+     ]
+    },
+    "timestamp": [
+     1751241600,
+     1790726400
+    ],
+    "trailingGrossProfit": [
+     {
+      "dataId": 20046,
+      "asOfDate": "2025-06-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 193893000000.0,
+       "fmt": "193.89B"
+      }
+     },
+     {
+      "dataId": 20046,
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 234394000000.0,
+       "fmt": "234.39B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingInterestExpense"
+     ]
+    },
+    "timestamp": [
+     1751241600,
+     1790726400
+    ],
+    "trailingInterestExpense": [
+     {
+      "dataId": 20057,
+      "asOfDate": "2025-06-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 2385000000.0,
+       "fmt": "2.38B"
+      }
+     },
+     {
+      "dataId": 20057,
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 3223000000.0,
+       "fmt": "3.22B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingReconciledDepreciation"
+     ]
+    },
+    "timestamp": [
+     1751241600,
+     1790726400
+    ],
+    "trailingReconciledDepreciation": [
+     {
+      "dataId": 20315,
+      "asOfDate": "2025-06-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 34153000000.0,
+       "fmt": "34.15B"
+      }
+     },
+     {
+      "dataId": 20315,
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 42131000000.0,
+       "fmt": "42.13B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingEBIT"
+     ]
+    },
+    "timestamp": [
+     1751241600,
+     1790726400
+    ],
+    "trailingEBIT": [
+     {
+      "dataId": 20189,
+      "asOfDate": "2025-06-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 126012000000.0,
+       "fmt": "126.01B"
+      }
+     },
+     {
+      "dataId": 20189,
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 180809000000.0,
+       "fmt": "180.81B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingOperatingIncome"
+     ]
+    },
+    "timestamp": [
+     1751241600,
+     1790726400
+    ],
+    "trailingOperatingIncome": [
+     {
+      "dataId": 20109,
+      "asOfDate": "2025-06-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 128528000000.0,
+       "fmt": "128.53B"
+      }
+     },
+     {
+      "dataId": 20109,
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 163191000000.0,
+       "fmt": "163.19B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingCostOfRevenue"
+     ]
+    },
+    "timestamp": [
+     1751241600,
+     1790726400
+    ],
+    "trailingCostOfRevenue": [
+     {
+      "dataId": 20013,
+      "asOfDate": "2025-06-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 87831000000.0,
+       "fmt": "87.83B"
+      }
+     },
+     {
+      "dataId": 20013,
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 112051000000.0,
+       "fmt": "112.05B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "EQ4P8_TTM"
+     ]
+    },
+    "timestamp": [
+     1790726400
+    ],
+    "EQ4P8_TTM": [
+     {
+      "dataIdV2": "EQ4P8",
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "restatedValue": {
+       "raw": 19.16,
+       "fmt": "19.16"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingNetIncome"
+     ]
+    },
+    "timestamp": [
+     1751241600,
+     1790726400
+    ],
+    "trailingNetIncome": [
+     {
+      "dataId": 20091,
+      "asOfDate": "2025-06-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 101832000000.0,
+       "fmt": "101.83B"
+      }
+     },
+     {
+      "dataId": 20091,
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 142631000000.0,
+       "fmt": "142.63B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "EQ46Q_TTM"
+     ]
+    },
+    "timestamp": [
+     1790726400
+    ],
+    "EQ46Q_TTM": [
+     {
+      "dataIdV2": "EQ46Q",
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "restatedValue": {
+       "raw": 234394000000.0,
+       "fmt": "234.39B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "EQT07_TTM"
+     ]
+    },
+    "timestamp": [
+     1790726400
+    ],
+    "EQT07_TTM": [
+     {
+      "dataIdV2": "EQT07",
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "restatedValue": {
+       "raw": 346445000000.0,
+       "fmt": "346.44B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingCapitalExpenditure"
+     ]
+    },
+    "timestamp": [
+     1751241600,
+     1790726400
+    ],
+    "trailingCapitalExpenditure": [
+     {
+      "dataId": 26005,
+      "asOfDate": "2025-06-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": -64551000000.0,
+       "fmt": "-64.55B"
+      }
+     },
+     {
+      "dataId": 26005,
+      "asOfDate": "2026-09-30",
+      "periodType": "TTM",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": -135921000000.0,
+       "fmt": "-135.92B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingEBITDA"
+     ]
+    }
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingDilutedEPS"
+     ]
+    }
+   },
+   {
+    "meta": {
+     "symbol": [
+      "MSFT"
+     ],
+     "type": [
+      "trailingTotalRevenue"
+     ]
+    }
+   }
+  ],
+  "error": null
+ }
+}
