@@ -303,10 +303,12 @@ impl Tickers {
             }
         }
 
-        let mut chunks = self
-            .symbols
-            .chunks(SPARK_CHUNK_SYMBOLS)
-            .map(|chunk| self.fetch_spark_chunk(chunk, interval, range));
+        // Collected first: a lazy `map` closure here is not `Send` for the server's resolvers.
+        let mut chunks = Vec::new();
+        for chunk in self.symbols.chunks(SPARK_CHUNK_SYMBOLS) {
+            chunks.push(self.fetch_spark_chunk(chunk, interval, range));
+        }
+        let mut chunks = chunks.into_iter();
         let mut fetched = Vec::new();
         if let Some(first) = chunks.next() {
             let first = first.await;
