@@ -504,3 +504,39 @@ async fn edgar_filing_sections_fall_back_to_the_accession_filer() {
 
     assert!(!sections.is_empty());
 }
+
+#[tokio::test]
+async fn edgar_filing_index_under_reads_the_named_cik() {
+    let mut server = Server::new_async().await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/1193125/000119312524000001/index.json",
+        )
+        .with_status(404)
+        .create_async()
+        .await;
+    server
+        .mock(
+            "GET",
+            "/Archives/edgar/data/320193/000119312524000001/index.json",
+        )
+        .with_body(r#"{"directory":{"item":[{"name":"aapl-10k.htm"}]}}"#)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+
+    let index = providers
+        .scope(edgar::filing_index_under(320193, "0001193125-24-000001"))
+        .await
+        .unwrap();
+    let agent = providers
+        .scope(edgar::filing_index("0001193125-24-000001"))
+        .await;
+
+    assert_eq!(index.directory.item.len(), 1);
+    assert!(
+        matches!(agent, Err(FinanceError::SymbolNotFound { .. })),
+        "{agent:?}"
+    );
+}
