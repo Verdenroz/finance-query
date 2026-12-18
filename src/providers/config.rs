@@ -103,7 +103,8 @@ impl Providers {
     /// # }
     /// ```
     pub async fn scope<F: std::future::Future>(&self, f: F) -> F::Output {
-        self.set.scope(f).await
+        // Boxed once so the nested scope futures move a pointer, not a copy of `f`.
+        self.set.scope(Box::pin(f)).await
     }
 
     /// Create a [`TickersBuilder`](crate::TickersBuilder) pre-wired to this provider set.

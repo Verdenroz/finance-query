@@ -24,7 +24,7 @@ fn doc_block_line_12() {
                     "{}: est. EPS {:?} ({})",
                     entry.symbol.as_deref().unwrap_or("?"),
                     eps_estimated,
-                    time.as_deref().unwrap_or("?")
+                    time.map_or("?", |t| t.as_str())
                 );
             }
         }

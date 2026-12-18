@@ -16,7 +16,7 @@ pub struct GqlEarningsEvent {
     pub eps_estimate_avg: Option<f64>,
     pub eps_estimate_high: Option<f64>,
     pub revenue_estimate_avg: Option<i64>,
-    pub is_estimate: bool,
+    pub is_estimate: Option<bool>,
 }
 
 /// Ex-dividend date: shares must be held before this date to receive the dividend.
@@ -47,7 +47,7 @@ pub struct GqlOptionsExpirationEvent {
 #[serde(rename_all = "camelCase")]
 pub struct GqlEconomicReleaseEvent {
     pub name: String,
-    pub series_id: String,
+    pub release_id: i64,
 }
 
 /// Fallback for `EventKind` variants added to the library after this schema
@@ -107,8 +107,8 @@ impl From<finance_query::EventKind> for GqlEventKind {
                     contract_count: contract_count.map(|c| c as i64),
                 })
             }
-            finance_query::EventKind::EconomicRelease { name, series_id } => {
-                GqlEventKind::EconomicRelease(GqlEconomicReleaseEvent { name, series_id })
+            finance_query::EventKind::EconomicRelease { name, release_id } => {
+                GqlEventKind::EconomicRelease(GqlEconomicReleaseEvent { name, release_id })
             }
             other => GqlEventKind::Unknown(GqlUnknownEvent {
                 raw: Json(serde_json::to_value(&other).unwrap_or(serde_json::Value::Null)),

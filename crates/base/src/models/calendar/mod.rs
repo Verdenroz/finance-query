@@ -77,8 +77,9 @@ pub enum EventKind {
         eps_estimate_high: Option<f64>,
         /// Average analyst revenue estimate for the quarter.
         revenue_estimate_avg: Option<i64>,
-        /// Whether the date is an estimate (Yahoo flags upcoming dates as such).
-        is_estimate: bool,
+        /// Whether the provider marks the date as an estimate rather than
+        /// confirmed. `None` when the provider does not say.
+        is_estimate: Option<bool>,
     },
     /// Ex-dividend date: shares must be held before this date to receive the dividend.
     ExDividend {
@@ -105,21 +106,22 @@ pub enum EventKind {
     EconomicRelease {
         /// Human-readable release name (e.g. "Consumer Price Index").
         name: String,
-        /// FRED release identifier as a string.
-        series_id: String,
+        /// FRED release identifier.
+        release_id: i64,
     },
 }
 
 impl CalendarEvent {
-    /// Construct an event, deriving the date from the timestamp.
+    /// Construct an event, deriving the date from the timestamp. `None` when
+    /// the timestamp has no calendar day.
     #[doc(hidden)]
-    pub fn new(timestamp: i64, symbol: Option<String>, event: EventKind) -> Self {
-        Self {
+    pub fn new(timestamp: i64, symbol: Option<String>, event: EventKind) -> Option<Self> {
+        Some(Self {
             timestamp,
-            date: epoch_day_of(timestamp).unwrap_or_default(),
+            date: epoch_day_of(timestamp)?,
             symbol,
             event,
-        }
+        })
     }
 }
 
@@ -152,15 +154,14 @@ impl CalendarEvent {
     /// and `event_type` (an enum of the event kinds), then one nullable column per payload field
     /// (`eps_estimate_low`, `eps_estimate_avg`, `eps_estimate_high`,
     /// `revenue_estimate_avg`, `is_estimate`, `amount`, `contract_count`, `name`
-    /// and `series_id`), null for the event types without it. `name` and
-    /// `series_id` are null for every other event type.
+    /// and `release_id`), null for the event types without it.
     pub fn vec_to_dataframe(
         events: &[Self],
     ) -> ::polars::prelude::PolarsResult<::polars::prelude::DataFrame> {
         use crate::__dataframe::{EpochUnit, enum_column, epoch_datetime, naive_date};
         use polars::prelude::*;
 
-        let (name, series_id) = release_fields(events);
+        let (name, release_id) = release_fields(events);
         DataFrame::new(
             events.len(),
             vec![
@@ -184,17 +185,7 @@ impl CalendarEvent {
                 payload_column!(events, event, EventKind, eps_estimate_avg: f64, Earnings),
                 payload_column!(events, event, EventKind, eps_estimate_high: f64, Earnings),
                 payload_column!(events, event, EventKind, revenue_estimate_avg: i64, Earnings),
-                Series::new(
-                    "is_estimate".into(),
-                    events
-                        .iter()
-                        .map(|e| match &e.event {
-                            EventKind::Earnings { is_estimate, .. } => Some(*is_estimate),
-                            _ => None,
-                        })
-                        .collect::<Vec<_>>(),
-                )
-                .into(),
+                payload_column!(events, event, EventKind, is_estimate: bool, Earnings),
                 payload_column!(events, event, EventKind, amount: f64, ExDividend | DividendPayment),
                 Series::new(
                     "contract_count".into(),
@@ -210,7 +201,7 @@ impl CalendarEvent {
                 )
                 .into(),
                 Series::new("name".into(), name).into(),
-                Series::new("series_id".into(), series_id).into(),
+                Series::new("release_id".into(), release_id).into(),
             ],
         )
     }
@@ -222,12 +213,12 @@ impl CalendarEvent {
 }
 
 #[cfg(feature = "dataframe")]
-fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<&str>>) {
+fn release_fields(events: &[CalendarEvent]) -> (Vec<Option<&str>>, Vec<Option<i64>>) {
     events
         .iter()
         .map(|e| match &e.event {
-            EventKind::EconomicRelease { name, series_id } => {
-                (Some(name.as_str()), Some(series_id.as_str()))
+            EventKind::EconomicRelease { name, release_id } => {
+                (Some(name.as_str()), Some(*release_id))
             }
             _ => (None, None),
         })
@@ -286,13 +277,14 @@ pub fn build_symbol_events(
             let eps_estimate_avg = earnings.earnings_average.as_ref().and_then(|v| v.raw);
             let eps_estimate_high = earnings.earnings_high.as_ref().and_then(|v| v.raw);
             let revenue_estimate_avg = earnings.revenue_average.as_ref().and_then(|v| v.raw);
+            let is_estimate = earnings.is_earnings_date_estimate;
             if let Some(dates) = &earnings.earnings_date {
                 for ts in dates
                     .iter()
                     .filter_map(|d| d.raw)
                     .filter(|&ts| in_window(ts))
                 {
-                    events.push(CalendarEvent::new(
+                    events.extend(CalendarEvent::new(
                         ts,
                         Some(symbol.to_string()),
                         EventKind::Earnings {
@@ -300,7 +292,7 @@ pub fn build_symbol_events(
                             eps_estimate_avg,
                             eps_estimate_high,
                             revenue_estimate_avg,
-                            is_estimate: true,
+                            is_estimate,
                         },
                     ));
                 }
@@ -308,7 +300,7 @@ pub fn build_symbol_events(
         }
 
         if let Some(ts) = cal.ex_dividend_timestamp().filter(|&ts| in_window(ts)) {
-            events.push(CalendarEvent::new(
+            events.extend(CalendarEvent::new(
                 ts,
                 Some(symbol.to_string()),
                 EventKind::ExDividend {
@@ -318,7 +310,7 @@ pub fn build_symbol_events(
         }
 
         if let Some(ts) = cal.dividend_timestamp().filter(|&ts| in_window(ts)) {
-            events.push(CalendarEvent::new(
+            events.extend(CalendarEvent::new(
                 ts,
                 Some(symbol.to_string()),
                 EventKind::DividendPayment {
@@ -337,7 +329,7 @@ pub fn build_symbol_events(
                 continue;
             }
             let contract_count = counts.get(&date).copied();
-            events.push(CalendarEvent::new(
+            events.extend(CalendarEvent::new(
                 ts,
                 Some(symbol.to_string()),
                 EventKind::OptionsExpiration { contract_count },
@@ -387,8 +379,21 @@ mod tests {
 
     #[test]
     fn new_derives_the_utc_date_from_the_timestamp() {
-        let event = CalendarEvent::new(1_772_000_000, None, EventKind::ExDividend { amount: None });
+        let event = CalendarEvent::new(1_772_000_000, None, EventKind::ExDividend { amount: None })
+            .unwrap();
         assert_eq!(event.date, NaiveDate::from_ymd_opt(2026, 2, 25).unwrap());
+    }
+
+    #[test]
+    fn events_without_a_calendar_day_are_dropped() {
+        let cal: CalendarEvents = serde_json::from_value(json!({
+            "exDividendDate": {"raw": i64::MAX},
+            "dividendDate": {"raw": 1_771_560_000_i64}
+        }))
+        .unwrap();
+        let events = build_symbol_events("AAPL", Some(&cal), None, &[], None, (0, i64::MAX));
+        assert_eq!(events.len(), 1);
+        assert!(matches!(events[0].event, EventKind::DividendPayment { .. }));
     }
 
     #[test]
@@ -412,7 +417,7 @@ mod tests {
             } => {
                 assert_eq!(*eps_estimate_avg, Some(1.52));
                 assert_eq!(*revenue_estimate_avg, Some(120_000_000_000));
-                assert!(*is_estimate);
+                assert_eq!(*is_estimate, None);
             }
             _ => unreachable!(),
         }
@@ -426,6 +431,27 @@ mod tests {
                 .iter()
                 .any(|e| matches!(e.event, EventKind::DividendPayment { .. }))
         );
+    }
+
+    #[test]
+    fn earnings_estimate_flag_follows_yahoo() {
+        let flag = |estimate: serde_json::Value| {
+            let cal: CalendarEvents = serde_json::from_value(json!({
+                "earnings": {
+                    "earningsDate": [{"raw": 1_801_170_000_i64, "fmt": "2027-01-28"}],
+                    "isEarningsDateEstimate": estimate
+                }
+            }))
+            .unwrap();
+            let window = (1_800_000_000, 1_802_000_000);
+            match build_symbol_events("AAPL", Some(&cal), None, &[], None, window)[0].event {
+                EventKind::Earnings { is_estimate, .. } => is_estimate,
+                _ => unreachable!(),
+            }
+        };
+        assert_eq!(flag(json!(false)), Some(false));
+        assert_eq!(flag(json!(true)), Some(true));
+        assert_eq!(flag(serde_json::Value::Null), None);
     }
 
     #[test]
@@ -554,9 +580,9 @@ mod tests {
     #[test]
     fn sort_events_orders_ascending() {
         let mut events = vec![
-            CalendarEvent::new(300, None, EventKind::ExDividend { amount: None }),
-            CalendarEvent::new(100, None, EventKind::ExDividend { amount: None }),
-            CalendarEvent::new(200, None, EventKind::ExDividend { amount: None }),
+            CalendarEvent::new(300, None, EventKind::ExDividend { amount: None }).unwrap(),
+            CalendarEvent::new(100, None, EventKind::ExDividend { amount: None }).unwrap(),
+            CalendarEvent::new(200, None, EventKind::ExDividend { amount: None }).unwrap(),
         ];
         sort_events(&mut events);
         assert_eq!(
@@ -573,7 +599,8 @@ mod tests {
             EventKind::OptionsExpiration {
                 contract_count: Some(312),
             },
-        );
+        )
+        .unwrap();
         let v = serde_json::to_value(&event).unwrap();
         assert_eq!(v["event"]["type"], "options_expiration");
         assert_eq!(v["event"]["contractCount"], 312);

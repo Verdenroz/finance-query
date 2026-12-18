@@ -567,7 +567,7 @@ mod tests {
 
         assert!(calendar.economic.iter().any(|e| matches!(
             &e.event,
-            crate::models::calendar::EventKind::EconomicRelease { series_id, .. } if series_id == "10"
+            crate::models::calendar::EventKind::EconomicRelease { release_id: 10, .. }
         )));
     }
 

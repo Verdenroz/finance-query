@@ -1032,7 +1032,7 @@ println!("{:?}", df.column("ciks").unwrap().dtype());
 
 A column that holds one of a small closed set is a Polars `Enum`, not a `String`. The values are lowercase snake_case, spelled the same in every frame, and the set of values is fixed in the schema, so filters and group-bys compare cheap category ids. An `Enum` column is `String`-compatible: `cast(&DataType::String)` gives the labels, and comparing with a string literal works in expressions.
 
-The dtype never depends on Cargo features. A frame has the same columns and dtypes whichever providers and features are compiled in, and a column whose data needs a feature is null without it: `name` and `series_id` of the `CalendarEvent` frame need `fred`, and the `sentiment_*` columns of the news and transcript frames need `sentiment`.
+The dtype never depends on Cargo features. A frame has the same columns and dtypes whichever providers and features are compiled in, and a column whose data needs a feature is null without it: `name` and `release_id` of the `CalendarEvent` frame need `fred`, and the `sentiment_*` columns of the news and transcript frames need `sentiment`.
 
 | Column | Frames | Values |
 |--------|--------|--------|
@@ -1057,6 +1057,8 @@ The dtype never depends on Cargo features. A frame has the same columns and dtyp
 | `event_type` | `CalendarEvent` | `earnings`, `ex_dividend`, `dividend_payment`, `options_expiration`, `economic_release` |
 | `event_type` | `MarketCalendarEntry` | `earnings`, `ipo`, `dividend`, `split`, `market_holiday`, `economic` |
 | `status` | `MarketCalendarEntry` | `closed`, `early_close`, `unknown` |
+| `time_of_day` | `MarketCalendarEntry` | `before_open`, `after_close`, `during_market`, `unknown` |
+| `actions` | `MarketCalendarEntry` | `filed`, `expected`, `priced`, `withdrawn`, `unknown` |
 | `classification` | `FearAndGreed` | `extreme_fear`, `fear`, `neutral`, `greed`, `extreme_greed` |
 | `sentiment_label` | `News`, `SearchNews`, transcript paragraphs | `bullish`, `neutral`, `bearish` |
 | `side` | `BacktestResult::trades_dataframe()` | `long`, `short` |
