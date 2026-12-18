@@ -445,7 +445,7 @@ Available time ranges:
 - `OneYear`, `TwoYears`, `FiveYears`, `TenYears`
 - `YearToDate`, `Max`
 
-Yahoo keeps intraday bars for a limited time: 30 days of one-minute bars, served 7 days per request, 60 days of the other sub-hour intervals, and 730 days of hourly bars. `chart()` rejects a range outside that window, and `chart_range(interval, start, end)` rejects a `start` older than it, with `FinanceError::InvalidParameter` before any request is sent. Other chart providers apply their own limits.
+Yahoo keeps intraday bars for a limited time: 30 days of one-minute bars, 60 days of the other sub-hour intervals, and 730 days of hourly bars. `chart()` rejects a range outside that window, and `chart_range(interval, start, end)` rejects a `start` older than it or a one-minute `start` to `end` span over 8 days, Yahoo's per-request limit, with `FinanceError::InvalidParameter` before any request is sent. Other chart providers apply their own limits.
 
 Chart structure:
 ```rust ignore

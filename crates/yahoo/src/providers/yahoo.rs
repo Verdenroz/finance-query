@@ -117,6 +117,7 @@ impl ChartProvider for YahooProvider {
             start,
             chrono::Utc::now().date_naive(),
         )?;
+        crate::adapters::yahoo::chart::check_span_served(interval, start, end)?;
         crate::adapters::yahoo::chart::fetch_chart_with_dates(
             &*self.client().await?,
             symbol,

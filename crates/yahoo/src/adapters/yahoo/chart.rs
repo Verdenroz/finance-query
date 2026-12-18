@@ -124,6 +124,21 @@ pub(crate) fn check_start_served(
     ))
 }
 
+/// Longest `period1` to `period2` span Yahoo serves 1m bars over in one request.
+const ONE_MINUTE_MAX_SPAN_SECONDS: i64 = 8 * 86_400;
+
+/// `InvalidParameter` naming `range` when `start` to `end` spans more 1m bars
+/// than Yahoo serves per request.
+pub(crate) fn check_span_served(interval: Interval, start: i64, end: i64) -> Result<()> {
+    if interval != Interval::OneMinute || end - start <= ONE_MINUTE_MAX_SPAN_SECONDS {
+        return Ok(());
+    }
+    Err(FinanceError::invalid_parameter(
+        "range",
+        format!("Yahoo serves at most 8 days of {interval} bars per request"),
+    ))
+}
+
 /// Fetch chart data for a symbol
 ///
 /// # Arguments
@@ -758,6 +773,25 @@ mod tests {
             .unwrap_err();
         assert!(
             matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "start"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn one_minute_spans_up_to_eight_days_pass_and_longer_ones_fail() {
+        let start = epoch("2026-12-01");
+        let eight_days = 8 * 86_400;
+        assert!(check_span_served(Interval::OneMinute, start, start + eight_days).is_ok());
+        assert!(check_span_served(Interval::OneMinute, start, start + eight_days + 60).is_err());
+        assert!(check_span_served(Interval::FiveMinutes, start, start + 30 * 86_400).is_ok());
+    }
+
+    #[test]
+    fn an_unserved_span_names_the_range_parameter() {
+        let start = epoch("2026-12-01");
+        let err = check_span_served(Interval::OneMinute, start, start + 9 * 86_400).unwrap_err();
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { ref param, .. } if param == "range"),
             "{err}"
         );
     }
