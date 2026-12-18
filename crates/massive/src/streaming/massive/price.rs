@@ -155,8 +155,8 @@ impl PriceMerger {
                 if let Some(t) = quote.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                if !traded {
-                    snapshot.price = midpoint(snapshot).or(snapshot.price);
+                if !traded && wire_price(quote.bp).is_some() && wire_price(quote.ap).is_some() {
+                    snapshot.price = midpoint(snapshot);
                 }
                 Some(snapshot.clone())
             }
@@ -516,6 +516,20 @@ mod tests {
                 Some(101.2)
             ]
         );
+    }
+
+    #[test]
+    fn a_one_sided_quote_leaves_the_pre_trade_price() {
+        let mut merger = PriceMerger::new(AssetClass::Crypto);
+        let frame = r#"[{"ev":"XQ","pair":"BTC-USD","bp":65000.0,"bs":1.0,"ap":65001.0,"as":1.0,"t":1},
+                        {"ev":"XQ","pair":"BTC-USD","bp":64000.0,"bs":1.0,"t":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("quote dropped");
+        assert_eq!(snapshot.bid, Some(64000.0));
+        assert_eq!(snapshot.price, Some(65000.5));
     }
 
     #[test]
