@@ -560,6 +560,32 @@ for hit in &results.hits { /* hit.form */ }
   `TreasurySecurityType` gains `Tips` and `Frn`, and `CongressionalTrade`
   gains `chamber: Option<Chamber>`. A custom provider's
   `FuturesProvider::fetch_commitments_of_traders` takes the range too.
+- Calendar events carry typed ids and closed sets (#1106):
+
+| 3.4 | 4.0 |
+|---|---|
+| `EventKind::EconomicRelease { name, series_id: String }`, JSON `seriesId` `"10"` | `{ name, release_id: i64 }`, JSON `releaseId` `10`, frame column `release_id` |
+| `EventKind::Earnings.is_estimate: bool`, always `true` | `Option<bool>`, Yahoo's flag |
+| `CalendarDetail::Earnings.time: Option<String>`, `"amc"` | `Option<EarningsTime>`: `BeforeOpen`, `AfterClose`, `DuringMarket` or `Unknown` |
+| `CalendarDetail::Ipo.actions: Option<String>` | `Option<IpoDealStatus>`: `Filed`, `Expected`, `Priced`, `Withdrawn` or `Unknown`; JSON lowercase |
+
+```rust
+// 3.4
+if let CalendarDetail::Earnings { time, .. } = entry.detail {
+    let after_close = time.as_deref() == Some("amc");
+}
+
+// 4.0
+if let CalendarDetail::Earnings { time, .. } = entry.detail {
+    let after_close = time == Some(EarningsTime::AfterClose);
+}
+```
+
+  The `MarketCalendarEntry` frame types `time_of_day` and `actions` as
+  `Enum` columns. A quote's earnings calendar gains
+  `is_earnings_date_estimate`. A calendar event whose timestamp has no
+  calendar day is left out where it was dated 1970-01-01, and Massive
+  holiday `open` and `close` are local `HH:MM` like Yahoo's.
 
 **Dates**
 
@@ -1279,7 +1305,7 @@ if let FinanceError::Http { source, .. } = &error { eprintln!("transport: {sourc
   `Vec<Option<f64>>`, and `MonteCarloResult.profit_factor` is
   `PercentileStats<Option<f64>>` (#1042).
 - The same holds for `sharpe_ratio`, `sortino_ratio`, `kelly_criterion`,
-  `recovery_factor` and `serenity_ratio` on `PerformanceMetrics`, and for
+  `recovery_factor` and `martin_ratio` on `PerformanceMetrics`, and for
   `sharpe_ratio`, `sortino_ratio` and `kelly_criterion` on `ComparisonRow`.
   `BacktestResult::rolling_sharpe` is `Vec<Option<f64>>`,
   `MonteCarloResult.sharpe_ratio` is `PercentileStats<Option<f64>>`, and
@@ -1312,7 +1338,7 @@ if let FinanceError::Http { source, .. } = &error { eprintln!("transport: {sourc
   (#1101):
   - `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`,
     `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and
-    `serenity_ratio` are `None` for no trades, a flat curve, fewer than 2
+    `martin_ratio` are `None` for no trades, a flat curve, fewer than 2
     returns, or a zero denominator over a zero numerator. A ranking puts
     an undefined `None` last and an unbounded one first.
   - `annualized_return` on `PerformanceMetrics` and `ComparisonRow` is
@@ -1320,7 +1346,7 @@ if let FinanceError::Http { source, .. } = &error { eprintln!("transport: {sourc
     rate and a period slice under half a year. It is computed from the
     first and last timestamps, so it changes wherever `bars_per_year` did
     not match the series' calendar span, and `calmar_ratio` and
-    `serenity_ratio` follow it.
+    `martin_ratio` follow it.
   - `win_rate`, `avg_trade_return`, `avg_trade_duration_secs` and
     `expectancy` are `Option<f64>`, `None` without trades.
     `avg_win_return`, `avg_win_duration_secs` and `largest_win` are `None`
@@ -1337,6 +1363,32 @@ let pct = result.metrics.annualized_return.map(|r| r * 100.0);
 let win = result.metrics.win_rate.map(|r| r * 100.0);
 ```
 
+- Backtest metrics use their textbook definitions, and two renames mark
+  the ones whose meaning moved (#1109):
+
+| 3.4 | 4.0 |
+|---|---|
+| `PerformanceMetrics.serenity_ratio`, JSON `serenityRatio` | `martin_ratio`, `martinRatio`: excess annualized return over the ulcer index |
+| `PerformanceMetrics.ulcer_index`, `RiskSummary.ulcer_index`, JSON `ulcerIndex` | `ulcer_index_percent`, `ulcerIndexPercent`, 0 to 100 as before |
+| `BacktestEngine::run_with_benchmark(.., benchmark_symbol, benchmark_candles)` | the same with `benchmark_dividends: &[Dividend]` after `benchmark_candles`; pass `&[]` for a price-only benchmark |
+
+```rust
+// 3.4
+let ulcer = result.metrics.ulcer_index;
+engine.run_with_benchmark("AAPL", &candles, strategy, &dividends, "SPY", &spy)?;
+
+// 4.0
+let ulcer = result.metrics.ulcer_index_percent;
+engine.run_with_benchmark("AAPL", &candles, strategy, &dividends, "SPY", &spy, &spy_dividends)?;
+```
+
+  `PerformanceMetrics` gains `annualized_volatility` and `payoff_ratio`,
+  `BacktestConfig` gains `benchmark_bars_per_year`, which the paired
+  benchmark metrics use when set, and a portfolio `SymbolData` gains
+  `bars_per_year` and `with_bars_per_year` for its own calendar.
+  `ChartMeta::bars_per_year(interval)` gives the calendar a chart's
+  instrument type implies, and `FinanceError::is_not_served` tells a
+  provider that does not serve the data from a failed fetch.
 - `RebalanceMode` is `AllocationMode`, and `PortfolioConfig::rebalance`,
   field and builder method, is `allocation`. The JSON key stays
   `rebalance`. Every mode sizes a position once, at entry (#1101).
@@ -1634,6 +1686,42 @@ change on your side. Each entry says what moved.
   `price` follows the midpoint of each two-sided quote until the first
   trade. `day_volume` and `open_price` come from the aggregate's day
   totals.
+- Backtest and risk figures follow the standard definitions (#1109):
+  - Buy-and-hold and benchmark returns, alpha, beta, tracking error and
+    information ratio are computed on a total-return index that reinvests
+    dividends at the ex-date close. `Ticker::backtest_with_benchmark`
+    fetches the benchmark's dividends. A bar whose close is zero or not
+    finite holds the index for that bar.
+  - A run without a config annualizes on the charted instrument's
+    calendar: crypto on 365 days of 24 hours (8760 hourly bars a year,
+    where it was 1638) and forex on 260 days of 24 hours (6240), in
+    `Ticker::backtest`, `backtest_with_benchmark`, `Tickers::backtest`,
+    `Ticker::risk` and the hosted backtests. Massive (`X:`, `C:`, `I:`),
+    CoinGecko and the crypto and forex handles report the instrument
+    type; Alpha Vantage and FMP charts use the exchange calendar.
+  - Tracking error, information ratio and Jensen's alpha annualize on the
+    sparser of the symbol's and the benchmark's calendars, 252 for daily
+    crypto against an equity index. A portfolio annualizes each symbol on
+    its own calendar and the portfolio metrics on the calendar the
+    symbols share, or on the measured rate of their combined bars.
+  - `recovery_factor` is net profit over the largest drawdown, both in
+    currency. `tail_ratio` interpolates its percentiles. Sortino divides
+    the downside sum by n. Jensen's alpha is the annualized intercept of
+    the excess-return regression, so a 2x levered benchmark has alpha 0.
+  - A take-profit fills at its level or better after slippage and the
+    spread. A single-symbol run stops when equity reaches zero at a valid
+    close, after that bar's stops, and the curve stays at zero through the
+    last bar, so `max_drawdown` stays within 0 to 1.
+  - Portfolio trades are ordered by exit time, so streaks follow exit
+    order, and `max_idle_secs` counts overlapping positions as held.
+  - Monte Carlo moves equity by each trade's P&L over the equity realised
+    just before it exited, sums currency P&L for its profit factor, stops
+    returns at -1 and keeps a path at zero once it gets there.
+  - Massive dividend amounts are split-adjusted to match its bars,
+    counting only splits already executed.
+  - A backtest records no dividend diagnostic when no routed provider
+    serves dividends, for the symbol or the benchmark. A fetch that fails
+    still records one.
 - The calendar (#1115): `providers.calendar().holidays()` with no
   `CALENDAR` route returns the local NYSE and NASDAQ holidays where it was
   `NotSupported`, and on February 29 the default range runs 12 months
@@ -1668,7 +1756,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `long`, `mutual_fund`, `quarterly`) instead of strings in each frame's own
   spelling. Cast to `String` to read them as text. Provider columns are
   `Categorical`. Frames no longer change shape with Cargo features:
-  `CalendarEvent` always has `name` and `series_id`, and news frames always
+  `CalendarEvent` always has `name` and `release_id`, and news frames always
   have the sentiment columns, null when the feature is off (#903).
 - Chart and options frames lead with a `symbol` column, and daily or longer
   chart frames add an exchange-local `date` next to the UTC `timestamp`.
@@ -1783,7 +1871,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
   `maxIdleSecs`, and `profitFactor`, `calmarRatio`, `omegaRatio` and
   `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
   `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
-  `serenityRatio` are nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
+  `martinRatio` are nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
   summary (#1048). The risk summary reads `sharpeRatio`, `sortinoRatio`,
   `calmarRatio`, `kellyCriterion` and `omegaRatio` where it read `sharpe`,
   `sortino`, `calmar`, `kelly` and `omega`, and its six VaR and CVaR fields
@@ -1880,6 +1968,15 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 - An indicator error answers 400 `BAD_REQUEST` where it answered 500
   `INTERNAL_ERROR`, and a provider with no API key configured answers 501
   `NOT_SUPPORTED` where it answered 400 `BAD_REQUEST` (#1110).
+- Calendar events read `releaseId`, a number, where they read `seriesId`,
+  a string; GraphQL `GqlEconomicReleaseEvent.seriesId: String!` is
+  `releaseId: Int!`. `isEstimate` on earnings events is nullable and
+  carries Yahoo's flag where it was always `true`, and IPO `actions` read
+  lowercase (#1106).
+- Backtest and risk responses read `martinRatio` where they read
+  `serenityRatio` and `ulcerIndexPercent` where they read `ulcerIndex`.
+  Backtest metrics gain `annualizedVolatility` and `payoffRatio`, and a
+  hosted backtest annualizes on the charted symbol's calendar (#1109).
 - Cached statements are keyed `financials-v2`, so none are served under the
   old metric names after a deploy (#784).
 <!-- /soothfast:notes -->
@@ -5721,7 +5818,7 @@ The adapter additions in this release were contributed by [@Johnson-f](https://g
   - `total_signals`, `executed_signals`
   - `avg_trade_return_pct`
   - `kelly_criterion`, `sqn` (System Quality Number), `expectancy`
-  - `omega_ratio`, `tail_ratio`, `recovery_factor`, `ulcer_index`, `serenity_ratio`
+  - `omega_ratio`, `tail_ratio`, `recovery_factor`, `ulcer_index`, `martin_ratio`
 - **`BacktestResult` extensions**:
   - `diagnostics: Vec<String>` — engine warnings and notes (e.g., rejected orders, skipped bars)
   - `rolling_sharpe(window)`, `drawdown_series()`, `rolling_win_rate(window)` — rolling analytics

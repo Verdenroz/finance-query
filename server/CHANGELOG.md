@@ -189,7 +189,7 @@ read the renamed fields must update; none are aliased.
   `maxIdleSecs`, and `profitFactor`, `calmarRatio`, `omegaRatio` and
   `tailRatio` are nullable: `Float` where they were `Float!` (#1042).
   `sharpeRatio`, `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and
-  `serenityRatio` are nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
+  `martinRatio` are nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
   summary (#1048). The risk summary reads `sharpeRatio`, `sortinoRatio`,
   `calmarRatio`, `kellyCriterion` and `omegaRatio` where it read `sharpe`,
   `sortino`, `calmar`, `kelly` and `omega`, and its six VaR and CVaR fields
@@ -275,6 +275,17 @@ read the renamed fields must update; none are aliased.
 - An indicator error answers 400 `BAD_REQUEST` where it answered 500
   `INTERNAL_ERROR`, and a provider with no API key configured answers 501
   `NOT_SUPPORTED` where it answered 400 `BAD_REQUEST` (#1110).
+- Calendar events read `releaseId`, a number, where they read `seriesId`,
+  a string; GraphQL `GqlEconomicReleaseEvent.seriesId: String!` is
+  `releaseId: Int!`. `isEstimate` on earnings events is nullable and
+  carries Yahoo's flag where it was always `true`, and IPO `actions` read
+  lowercase (#1106).
+- Backtest metrics read `martinRatio` where they read `serenityRatio`, and
+  backtest and risk responses read `ulcerIndexPercent` where they read
+  `ulcerIndex`. Backtest metrics gain `annualizedVolatility` and
+  `payoffRatio`. A backtest annualizes on the charted symbol's calendar,
+  8760 hourly bars a year for crypto and 6240 for forex, and its
+  benchmark figures are total-return (#1109).
 
 ### Fixed
 

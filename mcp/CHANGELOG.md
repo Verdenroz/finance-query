@@ -77,7 +77,7 @@ tools are new and no tool is renamed or removed.
 - `run_backtest` metrics read `maxDrawdownBars`, `avgTradeDurationSecs`,
   `avgWinDurationSecs`, `avgLossDurationSecs` and `maxIdleSecs`.
   `profitFactor`, `calmarRatio`, `omegaRatio`, `tailRatio`, `sharpeRatio`,
-  `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `serenityRatio`
+  `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `martinRatio`
   are `null` when the ratio is unbounded, as are `omegaRatio` and
   `kellyCriterion` from `get_risk` (#1042, #1048). `get_risk` reads
   `sharpeRatio`, `sortinoRatio`, `calmarRatio`, `kellyCriterion` and
@@ -162,6 +162,14 @@ tools are new and no tool is renamed or removed.
   where it was an internal error, and a provider with no API key
   configured is an internal error where it was an invalid-params error
   (#1110).
+- `get_market_calendar` economic events read `releaseId`, a number, where
+  they read `seriesId`, earnings `isEstimate` can be `null`, and IPO
+  `actions` read lowercase (#1106).
+- `run_backtest` reads `martinRatio` where it read `serenityRatio`, and
+  `run_backtest` and `get_risk` read `ulcerIndexPercent` where they read
+  `ulcerIndex`. `run_backtest` gains `annualizedVolatility` and
+  `payoffRatio`, annualizes on the charted symbol's calendar and reports
+  total-return benchmark figures (#1109).
 
 ### Fixed
 
