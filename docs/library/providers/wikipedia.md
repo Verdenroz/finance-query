@@ -5,7 +5,7 @@
     finance-query = { version = "...", features = ["wikipedia"] }
     ```
 
-This adapter scrapes the table in ["List of S&P 500 companies"](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) for the S&P 500's member list, with no key. The other providers for `Capability::INDICES`' `IndexConstituents` operation (FMP and Massive) are keyed.
+This adapter scrapes the table in ["List of S&P 500 companies"](https://en.wikipedia.org/wiki/List_of_S%26P_500_companies) for the S&P 500's member list, with no key. The other provider for `Capability::INDICES`' `IndexConstituents` operation, FMP, is keyed.
 
 ## Scope
 
@@ -53,5 +53,5 @@ Wikipedia documents no formal quota for article fetches. The pages are static an
 ## Next steps
 
 - [Indices](../indices.md): the `Index` handle, `.constituents()`, and the full field reference
-- [FMP Provider](fmp.md): keyed alternative covering all three major indices, constituents and constituent-change history
+- [FMP Provider](fmp.md): keyed alternative covering constituents of all three major indices and the S&P 500's constituent-change history
 - [Providers overview](index.md): routing and fallback
