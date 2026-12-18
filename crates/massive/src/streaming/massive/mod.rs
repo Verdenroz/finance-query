@@ -78,8 +78,8 @@ impl AssetClassExt for AssetClass {
             Self::Crypto => Ok(ClusterDTO::Crypto),
             Self::Futures => Ok(ClusterDTO::Futures),
             Self::Indices => Ok(ClusterDTO::Indices),
-            _ => Err(FinanceError::stream(
-                StreamErrorKind::Connect,
+            _ => Err(FinanceError::invalid_parameter(
+                "asset_class",
                 format!("{self:?} has no Massive cluster"),
             )),
         }

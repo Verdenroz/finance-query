@@ -6,7 +6,7 @@ use std::sync::Arc;
 use tokio::sync::{RwLock, broadcast, mpsc};
 
 use crate::adapters::massive::websocket::MassiveMessage;
-use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::trades::TradeTick;
@@ -25,9 +25,9 @@ impl MassiveTradeSource {
     pub(crate) fn new(class: AssetClass) -> Result<Self> {
         class.cluster()?;
         let channel = class.trade_channel().ok_or_else(|| {
-            FinanceError::stream(
-                StreamErrorKind::Connect,
-                format!("{} publishes no trade prints", class.label()),
+            FinanceError::invalid_parameter(
+                "asset_class",
+                format!("{class:?} publishes no trade prints"),
             )
         })?;
         Ok(Self {
