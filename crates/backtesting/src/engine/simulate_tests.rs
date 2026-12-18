@@ -817,3 +817,29 @@ fn an_entry_whose_order_type_trades_the_other_side_stops_the_run() {
     exit_with_limit.order_type = OrderType::buy_limit(95.0);
     assert_eq!(order_side_error(exit_with_limit), None);
 }
+
+#[test]
+fn a_run_stops_when_equity_reaches_zero() {
+    let candles = make_candles(&[100.0, 100.0, 250.0, 50.0, 50.0]);
+    let config = BacktestConfig {
+        allow_short: true,
+        ..BacktestConfig::zero_cost()
+    };
+
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EnterShortHold)
+        .unwrap();
+
+    // Short 100 shares at 100 from 10,000: the close of 250 leaves -5,000.
+    assert_eq!(result.trades.len(), 1);
+    assert_eq!(result.trades[0].exit_price, 250.0);
+    assert_eq!(result.final_equity, 0.0);
+    assert_eq!(result.metrics.max_drawdown, 1.0);
+    assert_eq!(result.metrics.total_return, -1.0);
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.contains("Equity reached zero"))
+    );
+}

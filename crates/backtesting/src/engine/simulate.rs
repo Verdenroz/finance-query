@@ -88,6 +88,7 @@ impl BacktestEngine {
         // Pending limit / stop orders placed by the strategy.
         // Checked each bar before strategy signal evaluation.
         let mut pending_orders: Vec<PendingOrder> = Vec::new();
+        let mut ruined_at: Option<i64> = None;
 
         // Main simulation loop
         for i in start..candles.len() {
@@ -105,6 +106,18 @@ impl BacktestEngine {
                 &mut peak_equity,
                 &mut equity_curve,
             );
+
+            if equity <= 0.0 {
+                self.liquidate_ruined(&mut position, &mut cash, &mut trades, &mut signals, candle);
+                Self::resync_equity_point(
+                    &mut equity_curve,
+                    &mut peak_equity,
+                    peak_before_bar,
+                    cash,
+                );
+                ruined_at = Some(candle.timestamp);
+                break;
+            }
 
             if track_extremes {
                 // Pending orders fill after this has run for their bar, so the
@@ -567,6 +580,12 @@ impl BacktestEngine {
 
         // Build diagnostics for likely misconfigurations
         let mut diagnostics = Vec::new();
+        if let Some(timestamp) = ruined_at {
+            diagnostics.push(format!(
+                "Equity reached zero at {timestamp}: the open position was closed at that \
+                 bar's close, equity was floored at zero and the run stopped."
+            ));
+        }
         if trades.is_empty() {
             if signals.is_empty() {
                 diagnostics.push(
@@ -616,6 +635,33 @@ impl BacktestEngine {
     }
 
     // ── Simulation helpers ────────────────────────────────────────────────────
+
+    /// Close any open position at `candle`'s close once equity is gone and
+    /// floor `cash` at zero: an account cannot lose more than it holds.
+    fn liquidate_ruined(
+        &self,
+        position: &mut Option<Position>,
+        cash: &mut f64,
+        trades: &mut Vec<Trade>,
+        signals: &mut Vec<SignalRecord>,
+        candle: &Candle,
+    ) {
+        if position.is_some() {
+            let signal =
+                Signal::exit(candle.timestamp, candle.close).with_reason("Equity exhausted");
+            self.close_position_at(position, cash, trades, candle, candle.close, None, &signal);
+            signals.push(SignalRecord {
+                timestamp: candle.timestamp,
+                price: candle.close,
+                direction: SignalDirection::Exit,
+                strength: 1.0,
+                reason: signal.reason,
+                executed: true,
+                tags: signal.tags,
+            });
+        }
+        *cash = cash.max(0.0);
+    }
 
     /// Compute current equity, track peak/drawdown, and append an equity curve point.
     ///
