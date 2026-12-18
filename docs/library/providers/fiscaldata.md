@@ -136,12 +136,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Auctions come back newest first; the schedule comes back soonest first.
 
-Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many auctions are fetched from Treasury (default 100, maximum 1,000). `from` and `to` bound the auction date, inclusive. `security_term` is rejected with `FinanceError::InvalidParameter` if it carries a `,` or `:`, which FiscalData's filter grammar reads as clause separators. `security_types` takes any number of `TreasurySecurityType` values; an `Unknown` one is rejected the same way.
+Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many auctions are fetched from Treasury (default 100, maximum 1,000). `from` and `to` bound the auction date, inclusive. `security_term` is rejected with `FinanceError::InvalidParameter` if it carries a `,` or `:`, which FiscalData's filter grammar reads as clause separators. `security_types` takes any number of `TreasurySecurityType` values; an `Unknown` one is rejected the same way. `Bill`, `Note` and `Bond` exclude cash management bills, TIPS and FRNs, which have their own classes.
 
 !!! warning "Result fields are empty until an auction settles"
-    `auctions_query` carries a row from the moment Treasury announces an auction, so the most recent rows have terms (`offering_amount`, `maturity_date`) but no results yet. Bills price off `high_discnt_rate` and `high_investment_rate` and leave `high_yield` unset; notes and bonds do the reverse.
+    `auctions_query` carries a row from the moment Treasury announces an auction, so the most recent rows have terms (`offering_amount`, `maturity_date`) but no results yet. Bills price off `high_discount_rate` and `high_investment_rate` and leave `high_yield` unset; notes and bonds do the reverse.
 
-`upcoming_auctions()` returns only the newest published schedule. The underlying dataset appends each week's snapshot without retiring the last, so its older rows describe auctions that have already been held.
+`upcoming_auctions()` returns the auctions of the newest published schedule dated today or later in US Eastern time. The underlying dataset appends each week's snapshot without retiring the last, so its older rows describe auctions that have already been held, and the list is empty when Treasury has not yet published the coming week's schedule.
 
 ## Response shape
 
@@ -161,7 +161,7 @@ FiscalData encodes every column as a string, including numbers, and marks a miss
 
 ## Pagination
 
-Series are fetched at the API's maximum page size (10,000 rows) and pagination is followed automatically, capped at 5 pages. A dataset larger than that logs a warning rather than silently returning a truncated series.
+Series are fetched newest first at the API's maximum page size (10,000 rows) and pagination is followed automatically, capped at 5 pages. A dataset larger than that keeps its newest 50,000 rows, drops the oldest, and logs a warning.
 
 Auction queries ask for a single page sized to `limit`, so `limit` bounds the request itself rather than trimming a larger response.
 

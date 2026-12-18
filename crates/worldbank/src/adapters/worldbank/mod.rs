@@ -112,6 +112,16 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn several_countries_in_one_series_are_rejected() {
+        for series_id in ["all/NY.GDP.MKTP.CD", "USA;CHN/NY.GDP.MKTP.CD"] {
+            assert!(matches!(
+                fetch_economic_series_response(series_id).await,
+                Err(FinanceError::InvalidParameter { .. })
+            ));
+        }
+    }
+
     #[test]
     fn bare_indicator_defaults_to_world_aggregate() {
         assert_eq!(

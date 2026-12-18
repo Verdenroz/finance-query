@@ -179,9 +179,18 @@ pub(crate) fn to_observations(dto: ObservationsResponseDTO) -> Result<Vec<MacroO
 // Query functions
 // ============================================================================
 
+/// FRED's `limit` ceiling on `series/search`.
+const MAX_SEARCH_RESULTS: u32 = 1000;
+
 /// Search the FRED series catalog by free text.
 pub async fn search(query: &str, limit: u32) -> Result<Vec<EconomicSeriesMatch>> {
-    let limit = limit.clamp(1, 1000).to_string();
+    if !(1..=MAX_SEARCH_RESULTS).contains(&limit) {
+        return Err(FinanceError::invalid_parameter(
+            "limit",
+            format!("FRED serves 1 to {MAX_SEARCH_RESULTS} search results, got {limit}"),
+        ));
+    }
+    let limit = limit.to_string();
     let resp: SeriesSearchResponseDTO = build_client()?
         .get_json(
             "series/search",
@@ -239,6 +248,16 @@ pub async fn series_as_of(series_id: &str, date: &str) -> Result<EconomicSeries>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn search_limit_outside_fred_range_is_rejected() {
+        for limit in [0, MAX_SEARCH_RESULTS + 1] {
+            assert!(matches!(
+                search("gdp", limit).await,
+                Err(FinanceError::InvalidParameter { .. })
+            ));
+        }
+    }
 
     #[test]
     fn maps_a_search_hit_including_fmts_misspelled_envelope_key() {

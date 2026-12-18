@@ -59,9 +59,9 @@ pub struct GqlIndexConstituent {
 #[serde(rename_all = "camelCase")]
 pub struct GqlIndexConstituentChange {
     pub date: Option<String>,
-    pub symbol: Option<String>,
+    pub added_symbol: Option<String>,
     pub added_security: Option<String>,
-    pub removed_ticker: Option<String>,
+    pub removed_symbol: Option<String>,
     pub removed_security: Option<String>,
     pub reason: Option<String>,
 }

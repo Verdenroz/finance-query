@@ -7,6 +7,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use finance_query_base::NaiveDate;
 use reqwest::{Client, StatusCode};
 use tracing::debug;
 
@@ -24,8 +25,13 @@ use finance_query_base::support::rate_limiter::RateLimiter;
 /// serve.
 pub(super) const CFTC_BASE: &str = "https://publicreporting.cftc.gov/resource/72hh-3qpy.json";
 
-/// Weekly reports; 104 rows covers roughly two years of history per call.
-const ROW_LIMIT: u32 = 104;
+/// Weekly reports; 104 rows covers roughly two years of history when the
+/// caller names no range.
+const DEFAULT_ROW_LIMIT: u32 = 104;
+
+/// Row cap for a dated range: weekly reports since 2006 are about 1,100 rows
+/// per contract, so this never truncates a real range.
+const RANGE_ROW_LIMIT: u32 = 10_000;
 
 pub(super) struct CftcClient {
     http: Client,
@@ -47,11 +53,26 @@ impl CftcClient {
     }
 
     /// Fetch weekly COT rows for one `cftc_contract_market_code`, newest
-    /// first (the order requested via Socrata's `$order`).
-    pub(super) async fn commitments_of_traders(&self, contract_code: &str) -> Result<Vec<CotRow>> {
+    /// first (the order requested via Socrata's `$order`): every report dated
+    /// within `range` (inclusive), or the latest 104 without one.
+    pub(super) async fn commitments_of_traders(
+        &self,
+        contract_code: &str,
+        range: Option<(NaiveDate, NaiveDate)>,
+    ) -> Result<Vec<CotRow>> {
         self.limiter.acquire().await;
 
-        let where_clause = format!("cftc_contract_market_code='{}'", escape_soql(contract_code));
+        let code_clause = format!("cftc_contract_market_code='{}'", escape_soql(contract_code));
+        let (where_clause, limit) = match range {
+            Some((start, end)) => (
+                format!(
+                    "{code_clause} AND report_date_as_yyyy_mm_dd between \
+                     '{start}T00:00:00' and '{end}T00:00:00'"
+                ),
+                RANGE_ROW_LIMIT,
+            ),
+            None => (code_clause, DEFAULT_ROW_LIMIT),
+        };
         debug!(target: log_target!(), "CFTC request: {where_clause}");
 
         let resp = self
@@ -60,7 +81,7 @@ impl CftcClient {
             .query(&[
                 ("$where", where_clause.as_str()),
                 ("$order", "report_date_as_yyyy_mm_dd DESC"),
-                ("$limit", &ROW_LIMIT.to_string()),
+                ("$limit", &limit.to_string()),
             ])
             .send()
             .await?;

@@ -133,7 +133,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 Fetch the current member list of a major index (S&P 500, Nasdaq-100, or Dow Jones, derived from the handle's symbol via `MajorIndex::from_symbol`). Two providers serve this:
 
 - Wikipedia (`wikipedia` feature, keyless) serves the S&P 500 only. The Nasdaq-100 and Dow Jones Wikipedia articles list constituents only inside a navbox template with no table, which this provider does not parse, so those two stay `NotSupported` on it.
-- FMP (`fmp` feature, keyed) serves all three major indices, plus [`constituent_changes()`](#constituent_changes) history, which Wikipedia does not serve.
+- FMP (`fmp` feature, keyed) serves all three major indices, plus [`constituent_changes()`](#constituent_changes) history, which Wikipedia serves for the S&P 500 only.
 
 ```rust no_run feature=wikipedia covers=finance_query::IndexConstituent
 use finance_query::{Capability, Provider, Providers};
@@ -172,7 +172,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### `constituent_changes()`
 
-Fetch historical additions and removals for a major index. Only FMP (`fmp` feature) serves this: Wikipedia carries no constituent-change history table for any index in this set.
+Fetch historical additions and removals for a major index. FMP (`fmp` feature) serves all three major indices; Wikipedia (`wikipedia` feature, keyless) serves the S&P 500 only.
 
 ```rust no_run feature=fmp covers=finance_query::IndexConstituentChange
 use finance_query::{Capability, Provider, Providers};
@@ -189,7 +189,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "{}: +{} -{}",
             change.date.map_or_else(|| "?".to_string(), |d| d.to_string()),
             change.added_security.as_deref().unwrap_or("-"),
-            change.removed_ticker.as_deref().unwrap_or("-")
+            change.removed_symbol.as_deref().unwrap_or("-")
         );
     }
     Ok(())
@@ -328,9 +328,9 @@ close: 5123.45
 | Field | Type | Description |
 |-------|------|-------------|
 | `date` | `Option<NaiveDate>` | Date of the change |
-| `symbol` | `Option<String>` | Ticker symbol the change concerns |
+| `added_symbol` | `Option<String>` | Ticker that was added; `None` on a removal-only change |
 | `added_security` | `Option<String>` | Security that was added |
-| `removed_ticker` | `Option<String>` | Ticker that was removed |
+| `removed_symbol` | `Option<String>` | Ticker that was removed; `None` on an addition-only change |
 | `removed_security` | `Option<String>` | Security that was removed |
 | `reason` | `Option<String>` | Reason for the change |
 
