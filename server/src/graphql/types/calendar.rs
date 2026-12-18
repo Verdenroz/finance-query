@@ -16,7 +16,7 @@ pub struct GqlEarningsEvent {
     pub eps_estimate_avg: Option<f64>,
     pub eps_estimate_high: Option<f64>,
     pub revenue_estimate_avg: Option<i64>,
-    pub is_estimate: bool,
+    pub is_estimate: Option<bool>,
 }
 
 /// Ex-dividend date: shares must be held before this date to receive the dividend.

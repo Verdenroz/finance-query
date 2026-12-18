@@ -77,8 +77,9 @@ pub enum EventKind {
         eps_estimate_high: Option<f64>,
         /// Average analyst revenue estimate for the quarter.
         revenue_estimate_avg: Option<i64>,
-        /// Whether the date is an estimate (Yahoo flags upcoming dates as such).
-        is_estimate: bool,
+        /// Whether the provider marks the date as an estimate rather than
+        /// confirmed. `None` when the provider does not say.
+        is_estimate: Option<bool>,
     },
     /// Ex-dividend date: shares must be held before this date to receive the dividend.
     ExDividend {
@@ -183,17 +184,7 @@ impl CalendarEvent {
                 payload_column!(events, event, EventKind, eps_estimate_avg: f64, Earnings),
                 payload_column!(events, event, EventKind, eps_estimate_high: f64, Earnings),
                 payload_column!(events, event, EventKind, revenue_estimate_avg: i64, Earnings),
-                Series::new(
-                    "is_estimate".into(),
-                    events
-                        .iter()
-                        .map(|e| match &e.event {
-                            EventKind::Earnings { is_estimate, .. } => Some(*is_estimate),
-                            _ => None,
-                        })
-                        .collect::<Vec<_>>(),
-                )
-                .into(),
+                payload_column!(events, event, EventKind, is_estimate: bool, Earnings),
                 payload_column!(events, event, EventKind, amount: f64, ExDividend | DividendPayment),
                 Series::new(
                     "contract_count".into(),
@@ -285,6 +276,7 @@ pub fn build_symbol_events(
             let eps_estimate_avg = earnings.earnings_average.as_ref().and_then(|v| v.raw);
             let eps_estimate_high = earnings.earnings_high.as_ref().and_then(|v| v.raw);
             let revenue_estimate_avg = earnings.revenue_average.as_ref().and_then(|v| v.raw);
+            let is_estimate = earnings.is_earnings_date_estimate;
             if let Some(dates) = &earnings.earnings_date {
                 for ts in dates
                     .iter()
@@ -299,7 +291,7 @@ pub fn build_symbol_events(
                             eps_estimate_avg,
                             eps_estimate_high,
                             revenue_estimate_avg,
-                            is_estimate: true,
+                            is_estimate,
                         },
                     ));
                 }
@@ -411,7 +403,7 @@ mod tests {
             } => {
                 assert_eq!(*eps_estimate_avg, Some(1.52));
                 assert_eq!(*revenue_estimate_avg, Some(120_000_000_000));
-                assert!(*is_estimate);
+                assert_eq!(*is_estimate, None);
             }
             _ => unreachable!(),
         }
@@ -425,6 +417,27 @@ mod tests {
                 .iter()
                 .any(|e| matches!(e.event, EventKind::DividendPayment { .. }))
         );
+    }
+
+    #[test]
+    fn earnings_estimate_flag_follows_yahoo() {
+        let flag = |estimate: serde_json::Value| {
+            let cal: CalendarEvents = serde_json::from_value(json!({
+                "earnings": {
+                    "earningsDate": [{"raw": 1_801_170_000_i64, "fmt": "2027-01-28"}],
+                    "isEarningsDateEstimate": estimate
+                }
+            }))
+            .unwrap();
+            let window = (1_800_000_000, 1_802_000_000);
+            match build_symbol_events("AAPL", Some(&cal), None, &[], None, window)[0].event {
+                EventKind::Earnings { is_estimate, .. } => is_estimate,
+                _ => unreachable!(),
+            }
+        };
+        assert_eq!(flag(json!(false)), Some(false));
+        assert_eq!(flag(json!(true)), Some(true));
+        assert_eq!(flag(serde_json::Value::Null), None);
     }
 
     #[test]

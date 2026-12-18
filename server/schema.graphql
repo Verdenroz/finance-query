@@ -787,7 +787,7 @@ type GqlEarningsEvent {
 	epsEstimateAvg: Float
 	epsEstimateHigh: Float
 	revenueEstimateAvg: Int
-	isEstimate: Boolean!
+	isEstimate: Boolean
 }
 
 type GqlEarningsHistory {
