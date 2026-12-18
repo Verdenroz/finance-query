@@ -2286,8 +2286,7 @@ type GqlMarketSummaryQuote {
 	regularMarketChange: JSON
 	regularMarketChangePercent: JSON
 	regularMarketPreviousClose: JSON
-	regularMarketTime: JSON
-	spark: JSON
+	regularMarketTime: Int
 }
 
 """
@@ -3233,10 +3232,7 @@ type GqlSearchQuote {
 	industryDisplay: String
 	sector: String
 	sectorDisplay: String
-	isYahooFinance: Boolean
-	dispSecIndFlag: Boolean
 	logoUrl: String
-	score: Float
 }
 
 type GqlSearchQuoteConnection {
@@ -3614,7 +3610,7 @@ type GqlSymbolDetails {
 	compositeFigi: String
 	shareClassFigi: String
 	active: Boolean
-	delistedUtc: String
+	delistedAt: Int
 	providerId: String
 }
 
