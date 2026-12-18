@@ -12,6 +12,9 @@ use tracing::info;
 /// Most symbols Yahoo accepts in one spark request; more get HTTP 400.
 pub const MAX_SYMBOLS: usize = 20;
 
+/// Spark requests in flight at once for one call; Yahoo answers bursts with 429s.
+pub const MAX_CONCURRENT_REQUESTS: usize = 4;
+
 /// Fetch spark data for up to [`MAX_SYMBOLS`] symbols in a single request.
 ///
 /// This endpoint is optimized for sparkline charts, returning only close prices

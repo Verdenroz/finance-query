@@ -2,8 +2,10 @@ use super::{BatchChartsResponse, BatchSparksResponse, Tickers};
 use crate::constants::{Interval, TimeRange};
 use crate::error::{FinanceError, Result};
 use crate::models::chart::Chart;
+use crate::models::chart::spark::Spark;
 use crate::providers::Capability;
 use crate::tickers::SymbolError;
+use finance_query_yahoo::adapters::yahoo::quote::spark::MAX_SYMBOLS as SPARK_CHUNK_SYMBOLS;
 use futures::stream::{self, StreamExt};
 use std::sync::Arc;
 
@@ -299,11 +301,78 @@ impl Tickers {
             }
         }
 
-        // Dispatch through the provider set under the CHART capability so spark
-        // honors routing like every other chart path (Yahoo is the default).
-        let providers = Arc::clone(&self.providers);
-        let syms: Vec<String> = self.symbols.iter().map(|s| s.to_string()).collect();
-        let spark_result = providers
+        let mut chunks = self
+            .symbols
+            .chunks(SPARK_CHUNK_SYMBOLS)
+            .map(|chunk| self.fetch_spark_chunk(chunk, interval, range));
+        let mut fetched = Vec::new();
+        if let Some(first) = chunks.next() {
+            let first = first.await;
+            let halted = first.1.as_ref().err().is_some_and(super::halts_batch);
+            fetched.push(first);
+            if !halted {
+                fetched.extend(
+                    stream::iter(chunks)
+                        .buffer_unordered(self.max_concurrency)
+                        .collect::<Vec<_>>()
+                        .await,
+                );
+            }
+        }
+
+        let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
+        let mut halt_error = None;
+        for (chunk, result) in fetched {
+            match result {
+                Ok(parsed_sparks) => {
+                    if self.cache_mode.enabled() {
+                        let mut cache = self.spark_cache.write().await;
+                        for (symbol, spark) in &parsed_sparks {
+                            let key: Arc<str> = symbol.as_str().into();
+                            self.cache_insert(&mut cache, (key, interval, range), spark.clone());
+                        }
+                    }
+                    for (symbol, spark) in parsed_sparks {
+                        response.sparks.insert(symbol, spark);
+                    }
+                }
+                Err(e) => {
+                    let error = SymbolError::from(&e);
+                    for symbol in chunk {
+                        response.errors.insert(symbol.to_string(), error.clone());
+                    }
+                    if super::halts_batch(&e) {
+                        halt_error = Some(error);
+                    }
+                }
+            }
+        }
+
+        for symbol in &self.symbols {
+            let symbol_str = &**symbol;
+            if !response.sparks.contains_key(symbol_str)
+                && !response.errors.contains_key(symbol_str)
+            {
+                let error = halt_error
+                    .clone()
+                    .unwrap_or_else(|| SymbolError::not_found("Symbol not found in response"));
+                response.errors.insert(symbol.to_string(), error);
+            }
+        }
+
+        Ok(response.in_symbol_order(&self.symbols))
+    }
+
+    /// One spark dispatch for `chunk`, routed under `CHART` like every other chart path.
+    async fn fetch_spark_chunk<'a>(
+        &self,
+        chunk: &'a [Arc<str>],
+        interval: Interval,
+        range: TimeRange,
+    ) -> (&'a [Arc<str>], Result<Vec<(String, Spark)>>) {
+        let syms: Vec<String> = chunk.iter().map(|s| s.to_string()).collect();
+        let result = self
+            .providers
             .fetch(Capability::CHART, |p| {
                 let syms = syms.clone();
                 let p = p.clone();
@@ -316,46 +385,7 @@ impl Tickers {
                 }
             })
             .await;
-
-        let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
-
-        match spark_result {
-            Ok(parsed_sparks) => {
-                // Cache all parsed sparks
-                if self.cache_mode.enabled() {
-                    let mut cache = self.spark_cache.write().await;
-                    for (symbol, spark) in &parsed_sparks {
-                        let key: Arc<str> = symbol.as_str().into();
-                        self.cache_insert(&mut cache, (key, interval, range), spark.clone());
-                    }
-                }
-
-                // Build response
-                for (symbol, spark) in parsed_sparks {
-                    response.sparks.insert(symbol, spark);
-                }
-
-                // Track missing symbols
-                for symbol in &self.symbols {
-                    let symbol_str = &**symbol;
-                    if !response.sparks.contains_key(symbol_str)
-                        && !response.errors.contains_key(symbol_str)
-                    {
-                        response.errors.insert(
-                            symbol.to_string(),
-                            SymbolError::not_found("Symbol not found in response"),
-                        );
-                    }
-                }
-            }
-            Err(e) => {
-                for symbol in &self.symbols {
-                    response.errors.insert(symbol.to_string(), (&e).into());
-                }
-            }
-        }
-
-        Ok(response.in_symbol_order(&self.symbols))
+        (chunk, result)
     }
 }
 

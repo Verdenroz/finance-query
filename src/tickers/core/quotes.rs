@@ -94,15 +94,6 @@ impl<F: Format> crate::translation::Translatable for BatchQuotesAs<F> {
     }
 }
 
-/// Per-symbol requests repeat a throttled or unauthorized batch's failure once per symbol.
-/// A plan that lacks only the batch endpoint ([`FinanceError::NotEntitled`]) still falls back.
-fn falls_back_per_symbol(error: &FinanceError) -> bool {
-    !matches!(
-        error,
-        FinanceError::RateLimited { .. } | FinanceError::AuthenticationFailed { .. }
-    )
-}
-
 impl Tickers {
     /// Batch fetch quotes in format `F`, e.g. `quotes_as::<Raw>()`.
     ///
@@ -208,7 +199,7 @@ impl Tickers {
             let (batch_result, logo_result) = tokio::join!(quote_future, logo_future);
             let quote_data = match batch_result {
                 Ok(data) => data,
-                Err(e) if !falls_back_per_symbol(&e) => return Err(e),
+                Err(e) if super::halts_batch(&e) => return Err(e),
                 Err(_) => {
                     self.fetch_quotes_per_symbol(&symbol_strings, &mut response)
                         .await
@@ -235,7 +226,7 @@ impl Tickers {
                 .await;
             let data = match batch_result {
                 Ok(data) => data,
-                Err(e) if !falls_back_per_symbol(&e) => return Err(e),
+                Err(e) if super::halts_batch(&e) => return Err(e),
                 Err(_) => {
                     self.fetch_quotes_per_symbol(&symbol_strings, &mut response)
                         .await

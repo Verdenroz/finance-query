@@ -115,6 +115,14 @@ define_batch_response! {
     BatchIndicatorsResponse => indicators: indicators::IndicatorsSummary
 }
 
+/// A throttled or unauthorized batch call fails the same way for every further request.
+fn halts_batch(error: &crate::FinanceError) -> bool {
+    matches!(
+        error,
+        crate::FinanceError::RateLimited { .. } | crate::FinanceError::AuthenticationFailed { .. }
+    )
+}
+
 /// Default maximum concurrent requests for batch operations.
 const DEFAULT_MAX_CONCURRENCY: usize = 10;
 

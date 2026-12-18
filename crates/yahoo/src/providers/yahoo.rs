@@ -125,14 +125,18 @@ impl ChartProvider for YahooProvider {
     ) -> Result<Vec<(String, finance_query_base::models::chart::spark::Spark)>> {
         use crate::adapters::yahoo::quote::spark;
         use crate::adapters::yahoo::wire::SparkResponse;
+        use futures::{StreamExt, TryStreamExt};
 
         let client = self.client().await?;
-        let pages = futures::future::try_join_all(
-            symbols
-                .chunks(spark::MAX_SYMBOLS)
-                .map(|chunk| spark::fetch(&client, chunk, interval, range)),
-        )
-        .await?;
+        let client = &client;
+        let mut requests = Vec::new();
+        for chunk in symbols.chunks(spark::MAX_SYMBOLS) {
+            requests.push(spark::fetch(client, chunk, interval, range));
+        }
+        let pages: Vec<serde_json::Value> = futures::stream::iter(requests)
+            .buffered(spark::MAX_CONCURRENT_REQUESTS)
+            .try_collect()
+            .await?;
 
         let mut out = Vec::new();
         for json in pages {

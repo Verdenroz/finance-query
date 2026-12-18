@@ -565,3 +565,77 @@ async fn sector_requests_carry_the_configured_region() {
 
     sectors.assert_async().await;
 }
+
+#[tokio::test]
+async fn a_failed_spark_chunk_keeps_the_other_chunks() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let symbols: Vec<String> = (0..41).map(|i| format!("S{i}")).collect();
+    for (index, chunk) in symbols.chunks(20).enumerate() {
+        let mock = server
+            .mock("GET", "/v7/finance/spark")
+            .match_query(Matcher::UrlEncoded("symbols".into(), chunk.join(",")));
+        let mock = if index == 1 {
+            mock.with_status(500)
+        } else {
+            mock.with_body(spark_body(chunk))
+        };
+        mock.create_async().await;
+    }
+    let providers = providers(&server).await;
+    let tickers = providers.tickers(symbols.clone()).build().await.unwrap();
+
+    let sparks = tickers
+        .sparks(Interval::OneDay, TimeRange::FiveDays)
+        .await
+        .unwrap();
+
+    let failed: Vec<String> = symbols[20..40].to_vec();
+    assert_eq!(sparks.errors.keys().cloned().collect::<Vec<_>>(), failed);
+    assert!(
+        sparks.errors["S20"].message.contains("500"),
+        "{}",
+        sparks.errors["S20"]
+    );
+    assert_eq!(sparks.success_count(), 21);
+    assert!(sparks.sparks.contains_key("S0") && sparks.sparks.contains_key("S40"));
+}
+
+#[tokio::test]
+async fn a_rate_limited_first_spark_chunk_stops_the_rest() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let symbols: Vec<String> = (0..41).map(|i| format!("S{i}")).collect();
+    let first = server
+        .mock("GET", "/v7/finance/spark")
+        .match_query(Matcher::UrlEncoded(
+            "symbols".into(),
+            symbols[..20].join(","),
+        ))
+        .with_status(429)
+        .expect(1)
+        .create_async()
+        .await;
+    let rest = server
+        .mock("GET", "/v7/finance/spark")
+        .match_query(Matcher::Any)
+        .with_body(spark_body(&symbols))
+        .expect(0)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let tickers = providers.tickers(symbols.clone()).build().await.unwrap();
+
+    let sparks = tickers
+        .sparks(Interval::OneDay, TimeRange::FiveDays)
+        .await
+        .unwrap();
+
+    assert_eq!(sparks.error_count(), 41);
+    assert_eq!(
+        sparks.errors["S40"].category,
+        finance_query::ErrorCategory::RateLimit
+    );
+    first.assert_async().await;
+    rest.assert_async().await;
+}
