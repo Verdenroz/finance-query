@@ -196,9 +196,11 @@ impl TickersBuilder {
     /// Default is 10.
     ///
     /// Lower values reduce the risk of rate limiting from Yahoo Finance.
-    /// Higher values increase throughput for large symbol lists.
+    /// Higher values increase throughput for large symbol lists. Zero makes
+    /// [`build`](Self::build) fail with
+    /// [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter).
     pub fn max_concurrency(mut self, n: usize) -> Self {
-        self.max_concurrency = n.max(1);
+        self.max_concurrency = n;
         self
     }
 
@@ -282,7 +284,18 @@ impl TickersBuilder {
     }
 
     /// Build the Tickers instance
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter)
+    /// when `max_concurrency` is zero.
     pub async fn build(self) -> Result<Tickers> {
+        if self.max_concurrency == 0 {
+            return Err(crate::FinanceError::invalid_parameter(
+                "max_concurrency",
+                "must be at least 1",
+            ));
+        }
         let providers = if let Some(set) = self.injected_providers {
             set
         } else if let Some(handle) = self.shared_client {
@@ -676,6 +689,22 @@ mod tests {
             .unwrap();
 
         assert_eq!(tickers.symbols(), ["A", "B"]);
+    }
+
+    #[tokio::test]
+    async fn zero_max_concurrency_is_rejected_at_build() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let err = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .max_concurrency(0)
+            .build()
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, crate::FinanceError::InvalidParameter { .. }),
+            "{err}"
+        );
     }
 
     #[tokio::test]
