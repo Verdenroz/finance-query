@@ -79,7 +79,7 @@ Charts, options chains and corporate events read one page per request and do not
 | Dividends | 1,000 |
 | Splits | 1,000 |
 
-A chart window holding more bars than the limit returns its earliest bars and reports no `range`. For complete minute or daily history, use `stock_bars_page` below, which pages.
+A chart window holding more bars than the limit returns its earliest bars and reports no `range`. Chart bars are split-adjusted, and dividend amounts are divided by every split after their ex-date to match, so they can be credited against the bars in a backtest. For complete minute or daily history, use `stock_bars_page` below, which pages.
 
 ## Historical stock downloads
 
