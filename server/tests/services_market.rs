@@ -103,8 +103,8 @@ async fn market_services_shape_fmp_responses_and_map_errors() {
     let value = market::get_index_constituent_changes(&cache, &providers, "^GSPC")
         .await
         .unwrap();
-    assert_eq!(value[0]["symbol"], "NEW");
-    assert_eq!(value[0]["removedTicker"], "OLD");
+    assert_eq!(value[0]["addedSymbol"], "NEW");
+    assert_eq!(value[0]["removedSymbol"], "OLD");
     changes.assert_async().await;
     changes.remove_async().await;
 

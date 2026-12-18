@@ -7,6 +7,26 @@
 
 use serde::Deserialize;
 
+/// The `status` block every Nasdaq response carries beside `data`.
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct NasdaqStatusEnvelope {
+    pub(super) status: Option<NasdaqStatus>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct NasdaqStatus {
+    pub(super) r_code: Option<i64>,
+    pub(super) b_code_message: Option<Vec<NasdaqStatusMessage>>,
+    pub(super) developer_message: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct NasdaqStatusMessage {
+    pub(super) error_message: Option<String>,
+}
+
 /// Shared `{ "rows": [...] }` shape most Nasdaq calendar endpoints use.
 #[derive(Debug, Clone, Deserialize)]
 pub(super) struct NasdaqRows<T> {

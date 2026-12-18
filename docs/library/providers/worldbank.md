@@ -48,7 +48,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-- Country: an ISO-2 (`US`) or ISO-3 (`USA`) code, a World Bank aggregate (`WLD`, `EMU`, `OED`), or `all`.
+- Country: an ISO-2 (`US`) or ISO-3 (`USA`) code, or a World Bank aggregate (`WLD`, `EMU`, `OED`). `all` and `;`-joined lists return `FinanceError::InvalidParameter`, since one series holds one country.
 - Indicator: a World Bank indicator code such as `NY.GDP.MKTP.CD`. Browse them at [data.worldbank.org/indicator](https://data.worldbank.org/indicator).
 
 Omitting the country resolves against the world aggregate:
@@ -115,7 +115,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The two use different identifier schemes (a FRED series id is not a World Bank series id), so a chain like this helps with availability but does not retry the same identifier on the second provider.
+Dispatch passes the same series id to each provider in turn, and the two use different identifier schemes. A FRED id such as `GDP` that FRED fails to serve reaches the World Bank as an indicator code and fails there too, so the chain helps only for an id the World Bank also reads.
 
 ## Rate limits
 

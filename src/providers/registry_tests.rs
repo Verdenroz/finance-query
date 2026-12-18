@@ -178,6 +178,16 @@ async fn an_empty_api_key_is_rejected_at_build() {
     assert!(matches!(err, FinanceError::InvalidParameter { .. }));
 }
 
+#[tokio::test]
+async fn a_retry_policy_of_zero_attempts_is_rejected_at_build() {
+    let err = crate::Providers::builder()
+        .retry(crate::RetryPolicy::new(0))
+        .build()
+        .await
+        .expect_err("zero attempts is refused");
+    assert!(matches!(err, FinanceError::InvalidParameter { .. }));
+}
+
 #[test]
 fn debug_names_keyed_providers_without_their_keys() {
     let builder = crate::Providers::builder().api_key(Provider::Yahoo, "super-secret");
