@@ -852,7 +852,9 @@ type GqlEarningsTrend {
 }
 
 type GqlEarningsTrendPeriod {
+	period: String
 	endDate: String
+	growth: JSON
 	earningsEstimate: GqlEarningsEstimate
 	revenueEstimate: GqlRevenueEstimate
 	epsTrend: GqlEpsTrend
@@ -2389,8 +2391,7 @@ type GqlOptionContract {
 	openInterest: Float
 	bid: Float
 	ask: Float
-	contractSize: String
-	expiration: Int
+	expiration: String
 	lastTradeDate: Int
 	impliedVolatility: Float
 	inTheMoney: Boolean
@@ -2430,9 +2431,9 @@ Options chain data for a symbol.
 """
 type GqlOptions {
 	"""
-	Available expiration dates (Unix timestamps).
+	Available expiration dates (YYYY-MM-DD).
 	"""
-	expirationDates: [Int!]!
+	expirationDates: [String!]!
 	"""
 	Available strike prices.
 	"""
@@ -2797,12 +2798,6 @@ type GqlQuote {
 	majorHoldersBreakdown: JSON
 	netSharePurchaseActivity: JSON
 	secFilings: JSON
-	balanceSheetHistory: JSON
-	balanceSheetHistoryQuarterly: JSON
-	cashflowStatementHistory: JSON
-	cashflowStatementHistoryQuarterly: JSON
-	incomeStatementHistory: JSON
-	incomeStatementHistoryQuarterly: JSON
 	equityPerformance: JSON
 	indexTrend: JSON
 	industryTrend: JSON
@@ -3846,9 +3841,9 @@ type GqlTicker {
 	): [GqlPressRelease!]!
 	options(
 		"""
-		Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration.
+		Expiration date (YYYY-MM-DD), as listed in expirationDates. Unix seconds are also accepted and read as the UTC calendar day they fall on. Omitted = nearest expiration.
 		"""
-		date: Int
+		date: String
 	): GqlOptions!
 	"""
 	Similar-stock recommendations for this symbol.
@@ -4525,9 +4520,9 @@ type QueryRoot {
 	"""
 	optionsBatch(		symbols: [String!]!,
 		"""
-		Expiration as Unix timestamp (seconds), read as the UTC calendar day it falls on, so a local-midnight epoch east of UTC lands on the previous day. Omitted = nearest expiration.
+		Expiration date (YYYY-MM-DD), as listed in expirationDates. Unix seconds are also accepted and read as the UTC calendar day they fall on. Omitted = nearest expiration.
 		"""
-		date: Int
+		date: String
 	): GqlOptionsBatch!
 	"""
 	Batch stock splits: one upstream call for multiple symbols.
@@ -4772,7 +4767,7 @@ type QueryRoot {
 	"""
 	cryptoCoins(		vsCurrency: String! = "usd",
 		"""
-		Overall cap on coins fetched
+		Coins to fetch by market cap, 1 to 250
 		"""
 		count: Int! = 50,
 		"""

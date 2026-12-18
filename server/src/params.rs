@@ -193,7 +193,7 @@ fn default_vs_currency() -> String {
     "usd".to_string()
 }
 
-fn default_crypto_count() -> usize {
+fn default_crypto_count() -> u32 {
     50
 }
 
@@ -377,9 +377,9 @@ pub struct CryptoCoinsQuery {
     /// Currency to compare against (default: "usd")
     #[serde(default = "default_vs_currency", alias = "vs_currency")]
     pub vs_currency: String,
-    /// Number of coins to return (default: 50)
+    /// Number of coins to return, 1 to 250 (default: 50)
     #[serde(default = "default_crypto_count")]
-    pub count: usize,
+    pub count: u32,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max coins per page; omitted (with cursor also omitted) = every fetched
@@ -1016,8 +1016,8 @@ fn default_market_news_limit() -> u32 {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OptionsQuery {
-    /// Optional expiration (Unix timestamp), read as the UTC calendar day it falls on
-    pub date: Option<i64>,
+    /// Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+    pub date: Option<String>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max contracts per side per page; omitted (with cursor also omitted) =
@@ -1034,8 +1034,8 @@ pub struct OptionsQuery {
 pub struct BatchOptionsQuery {
     /// Comma-separated symbols (required)
     pub symbols: String,
-    /// Expiration (Unix timestamp, optional), read as the UTC calendar day it falls on
-    pub date: Option<i64>,
+    /// Optional expiration date (YYYY-MM-DD); Unix seconds are read as the UTC calendar day
+    pub date: Option<String>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
     /// Max symbols per page; omitted (with cursor also omitted) = every requested

@@ -27,8 +27,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Capability | What Kraken serves |
 |------------|-------------------|
-| `CRYPTO` | 24-hour ticker per spot pair |
-| `CHART` | OHLC candles |
+| `CRYPTO` | 24-hour ticker per spot pair (`CryptoCoin::quote`) |
+| `CHART` | OHLCV candles by range or by start and end time, at the [intervals below](#intervals-and-history-depth) |
 
 ```rust no_run feature=kraken
 use finance_query::{Capability, Provider, Providers};
@@ -66,6 +66,8 @@ None of that reaches your call sites. Pass normal tickers, coin ids, or separate
 | chart symbol `BTC-USD` | `XBTUSD` |
 | chart symbol `SOLUSD` | `SOLUSD` |
 
+Coin ids resolve the same way as on [Binance](binance.md#symbols): about 25 majors by CoinGecko id, other letter-and-digit ids as tickers, and any other id (`usd-coin`) as `NotSupported`.
+
 Kraken also answers with a pair name that differs from the one requested (`XBTUSD` comes back keyed as `XXBTZUSD`), so the adapter reads the response positionally rather than looking up the name it sent.
 
 ## Response notes
@@ -74,8 +76,10 @@ Kraken also answers with a pair name that differs from the one requested (`XBTUS
 `CryptoQuote`:
 
 - `volume_24h`, `high_24h`, `low_24h` come from the rolling 24-hour half of Kraken's `[today, last 24 hours]` arrays, not today's figures.
+- `volume_24h` is in the quote currency, matching Binance and CoinGecko. Kraken reports base-asset volume, so it is multiplied by Kraken's 24-hour volume-weighted average price.
 - `change` and `change_percent` are measured against today's opening price (00:00 UTC). Kraken publishes no price from exactly 24 hours ago, so early in the UTC day this is a shorter-window change than a full 24 hours.
 - `market_cap` and `circulating_supply` are always `None`. An exchange sees its own trades and has no figure for how much of an asset exists; route `CRYPTO` to CoinGecko for supply-side figures.
+- `name` is the full coin name for the recognised majors, and `None` otherwise.
 <!-- /soothfast:bind -->
 
 `Chart`:
@@ -85,10 +89,10 @@ Kraken also answers with a pair name that differs from the one requested (`XBTUS
 
 ## Intervals and history depth
 
-Every library interval maps to a Kraken bucket except `ThreeMonths`, which returns `NotSupported` so sequential routing falls through. `OneMonth` maps to Kraken's longest bucket, 15 days.
+Kraken serves 1, 5, 15 and 30 minute, 1 hour, 1 day and 1 week candles. `TwoMinutes`, `NinetyMinutes`, `FiveDays`, `OneMonth` and `ThreeMonths` return `NotSupported`, so sequential routing falls through. Kraken has no monthly bucket; its longest is 15 days, which no library interval matches.
 
 !!! warning "Roughly 720 candles maximum"
-    Kraken's `/OHLC` endpoint returns at most ~720 candles ending at the present, and its `since` parameter only moves the window's *start* forward, so there is no way to page further back. A range wider than 720 candles returns the most recent 720, not the full window. For deep history, route `CHART` to Binance (which is paged automatically) or to a keyed provider.
+    Kraken's `/OHLC` endpoint returns at most 720 candles ending at the present, and its `since` parameter only moves the window's *start* forward, so there is no way to page further back. A range wider than 720 candles returns the most recent 720, not the full window, and the chart reports `range: None`. For deep history, route `CHART` to Binance (which is paged automatically) or to a keyed provider.
 
 ## Errors
 

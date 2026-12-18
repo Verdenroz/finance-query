@@ -20,8 +20,7 @@ pub struct GqlOptionContract {
     pub open_interest: Option<f64>,
     pub bid: Option<f64>,
     pub ask: Option<f64>,
-    pub contract_size: Option<String>,
-    pub expiration: Option<i64>,
+    pub expiration: Option<String>,
     pub last_trade_date: Option<i64>,
     pub implied_volatility: Option<f64>,
     pub in_the_money: Option<bool>,
@@ -32,8 +31,8 @@ pub struct GqlOptionContract {
 #[graphql(rename_fields = "camelCase", complex)]
 #[serde(rename_all = "camelCase")]
 pub struct GqlOptions {
-    /// Available expiration dates (Unix timestamps).
-    pub expiration_dates: Vec<i64>,
+    /// Available expiration dates (YYYY-MM-DD).
+    pub expiration_dates: Vec<String>,
     /// Available strike prices.
     pub strikes: Vec<f64>,
     /// All call contracts across expirations.

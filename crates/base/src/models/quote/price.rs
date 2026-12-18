@@ -132,7 +132,7 @@ pub struct Price<F: Format = Both> {
     #[serde(default)]
     pub exchange_name: Option<String>,
 
-    /// Exchange data delay in seconds
+    /// Exchange data delay, in minutes
     #[serde(default)]
     pub exchange_data_delayed_by: Option<i32>,
 
@@ -246,23 +246,55 @@ impl Price<Both> {
 
     /// Returns the most relevant current price based on market state
     ///
-    /// Returns post-market price if in post-market, pre-market price if in pre-market,
-    /// otherwise regular market price.
+    /// Returns the post-market price in post-market and the pre-market price in pre-market.
+    /// Between sessions (`PostPost`, `PrePre`) it returns whichever of the two was quoted
+    /// later, but only when that is later than the regular market price. Falls back to the
+    /// regular market price.
     pub fn live_price(&self) -> Option<f64> {
-        if self.is_post_market() {
-            self.post_market_price
-                .as_ref()
-                .and_then(|p| p.raw)
-                .or_else(|| self.regular_market_price.as_ref()?.raw)
-        } else if self.is_pre_market() {
-            self.pre_market_price
-                .as_ref()
-                .and_then(|p| p.raw)
-                .or_else(|| self.regular_market_price.as_ref()?.raw)
-        } else {
-            self.regular_market_price.as_ref()?.raw
-        }
+        live_price(
+            self.market_state.as_ref(),
+            (raw(&self.regular_market_price), self.regular_market_time),
+            (raw(&self.pre_market_price), self.pre_market_time),
+            (raw(&self.post_market_price), self.post_market_time),
+        )
     }
+}
+
+/// A price and the Unix time it was quoted at.
+pub(crate) type Quoted = (Option<f64>, Option<i64>);
+
+pub(crate) fn raw(value: &Option<FormattedValue<f64>>) -> Option<f64> {
+    value.as_ref()?.raw
+}
+
+/// The live price shared by [`Price::live_price`] and `Quote::live_price`.
+pub(crate) fn live_price(
+    state: Option<&MarketState>,
+    regular: Quoted,
+    pre: Quoted,
+    post: Quoted,
+) -> Option<f64> {
+    match state {
+        Some(MarketState::Post) => post.0.or(regular.0),
+        Some(MarketState::Pre) => pre.0.or(regular.0),
+        Some(MarketState::PostPost) => latest_extended(regular, [pre, post]),
+        Some(MarketState::PrePre) => latest_extended(regular, [post, pre]),
+        _ => regular.0,
+    }
+}
+
+/// The later-quoted extended-hours price when it postdates the regular price; on equal or
+/// missing times the last entry of `extended` wins.
+fn latest_extended((regular, regular_time): Quoted, extended: [Quoted; 2]) -> Option<f64> {
+    extended
+        .into_iter()
+        .filter_map(|(price, time)| Some((price?, time)))
+        .filter(|(_, time)| {
+            regular.is_none() || time.is_some_and(|t| regular_time.is_none_or(|r| t > r))
+        })
+        .max_by_key(|(_, time)| *time)
+        .map(|(price, _)| price)
+        .or(regular)
 }
 
 #[cfg(test)]
@@ -332,6 +364,69 @@ mod tests {
 
         assert_eq!(price.live_price(), Some(101.0));
         assert!(price.is_post_market());
+    }
+
+    #[test]
+    fn live_price_after_hours_keeps_a_later_regular_price() {
+        use super::super::FormattedValue;
+
+        let price = Price {
+            regular_market_price: Some(FormattedValue::new(100.0)),
+            regular_market_time: Some(1_784_232_000),
+            pre_market_price: Some(FormattedValue::new(99.0)),
+            pre_market_time: Some(1_784_203_200),
+            market_state: Some(MarketState::PostPost),
+            ..Default::default()
+        };
+        assert_eq!(price.live_price(), Some(100.0));
+    }
+
+    #[test]
+    fn live_price_without_times_breaks_ties_by_session() {
+        use super::super::FormattedValue;
+
+        let price = |state| Price {
+            post_market_price: Some(FormattedValue::new(101.0)),
+            pre_market_price: Some(FormattedValue::new(99.0)),
+            market_state: Some(state),
+            ..Default::default()
+        };
+        assert_eq!(price(MarketState::PostPost).live_price(), Some(101.0));
+        assert_eq!(price(MarketState::PrePre).live_price(), Some(99.0));
+    }
+
+    #[test]
+    fn live_price_between_sessions_takes_the_later_extended_price() {
+        use super::super::FormattedValue;
+
+        let price = |state, post_time, pre_time| Price {
+            regular_market_price: Some(FormattedValue::new(100.0)),
+            post_market_price: Some(FormattedValue::new(101.0)),
+            post_market_time: post_time,
+            pre_market_price: Some(FormattedValue::new(99.0)),
+            pre_market_time: pre_time,
+            market_state: Some(state),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            price(MarketState::PostPost, Some(200), Some(100)).live_price(),
+            Some(101.0)
+        );
+        assert_eq!(
+            price(MarketState::PrePre, Some(100), Some(200)).live_price(),
+            Some(99.0)
+        );
+        assert_eq!(
+            price(MarketState::PrePre, Some(100), None).live_price(),
+            Some(101.0)
+        );
+        let regular_only = Price {
+            regular_market_price: Some(FormattedValue::new(100.0)),
+            market_state: Some(MarketState::PostPost),
+            ..Default::default()
+        };
+        assert_eq!(regular_only.live_price(), Some(100.0));
     }
 
     #[test]

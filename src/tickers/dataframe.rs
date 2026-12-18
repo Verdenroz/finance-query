@@ -485,10 +485,10 @@ mod tests {
             "options": {
                 "AAPL": {
                     "underlyingSymbol": "AAPL",
-                    "expirationDates": [1],
+                    "expirationDates": ["1970-01-01"],
                     "strikes": [100.0],
                     "chains": [{
-                        "expirationDate": 1,
+                        "expirationDate": "1970-01-01",
                         "calls": [contract("AAPL1C")],
                         "puts": [contract("AAPL1P")]
                     }]

@@ -5,11 +5,12 @@ use serde::{Deserialize, Serialize};
 ///
 /// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
 /// deserializing (axum path/query extraction, JSON) takes the same spellings parsing does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
 pub enum StatementType {
     /// Income statement
+    #[default]
     #[serde(alias = "income-statement")]
     Income,
     /// Balance sheet

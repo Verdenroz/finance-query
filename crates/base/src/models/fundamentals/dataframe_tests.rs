@@ -161,7 +161,7 @@ fn default_key_statistics_columns() {
         "short_percent_of_float:f64",
         "short_ratio:f64",
         "three_year_average_return:f64",
-        "total_assets:f64",
+        "total_assets:i64",
         "trailing_eps:f64",
         "yield_value:f64",
         "ytd_return:f64",
@@ -461,7 +461,7 @@ fn analyst_estimate_columns() {
         "estimated_eps_avg:f64",
         "estimated_eps_high:f64",
         "estimated_eps_low:f64",
-        "number_analyst_estimated_revenue:i32",
+        "number_analysts_estimated_revenue:i32",
         "number_analysts_estimated_eps:i32",
     ];
     let df = row.to_dataframe().unwrap();

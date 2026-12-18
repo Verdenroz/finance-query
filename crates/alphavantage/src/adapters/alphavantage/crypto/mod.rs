@@ -115,42 +115,41 @@ pub async fn fetch_crypto_quote_response(
 
 /// Map a daily time series to the canonical [`CryptoQuote`](finance_query_base::models::crypto::CryptoQuote),
 /// deriving 24h change from the two most recent entries.
+///
+/// `volume_24h` is `None`: the daily series reports volume only in the base asset.
 fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::crypto::CryptoQuote {
-    let (price, change, change_percent, high_24h, low_24h, volume_24h) =
-        if series.entries.len() >= 2 {
-            let latest = &series.entries[0];
-            let prev = &series.entries[1];
-            let chg = latest.close - prev.close;
-            let pct = (prev.close != 0.0).then(|| (chg / prev.close) * 100.0);
-            (
-                Some(latest.close),
-                Some(chg),
-                pct,
-                Some(latest.high),
-                Some(latest.low),
-                latest.volume,
-            )
-        } else if series.entries.len() == 1 {
-            let latest = &series.entries[0];
-            (
-                Some(latest.close),
-                None,
-                None,
-                Some(latest.high),
-                Some(latest.low),
-                latest.volume,
-            )
-        } else {
-            (None, None, None, None, None, None)
-        };
+    let (price, change, change_percent, high_24h, low_24h) = if series.entries.len() >= 2 {
+        let latest = &series.entries[0];
+        let prev = &series.entries[1];
+        let chg = latest.close - prev.close;
+        let pct = (prev.close != 0.0).then(|| (chg / prev.close) * 100.0);
+        (
+            Some(latest.close),
+            Some(chg),
+            pct,
+            Some(latest.high),
+            Some(latest.low),
+        )
+    } else if series.entries.len() == 1 {
+        let latest = &series.entries[0];
+        (
+            Some(latest.close),
+            None,
+            None,
+            Some(latest.high),
+            Some(latest.low),
+        )
+    } else {
+        (None, None, None, None, None)
+    };
 
     init!(finance_query_base::models::crypto::CryptoQuote {
         id: series.symbol.clone(),
         symbol: series.symbol,
-        name: String::new(),
+        name: None,
         price,
         market_cap: None,
-        volume_24h,
+        volume_24h: None,
         change,
         change_percent,
         high_24h,
@@ -188,7 +187,6 @@ mod tests {
         assert!((pct - (1200.0 / 42000.0 * 100.0)).abs() < 1e-9);
         assert_eq!(quote.high_24h, Some(43500.0));
         assert_eq!(quote.low_24h, Some(41800.0));
-        assert_eq!(quote.volume_24h, Some(12345.67));
     }
 
     #[test]
@@ -209,7 +207,6 @@ mod tests {
         assert_eq!(quote.price, Some(43200.0));
         assert!(quote.change.is_none());
         assert!(quote.change_percent.is_none());
-        assert_eq!(quote.volume_24h, Some(12345.67));
     }
 
     #[test]
@@ -231,7 +228,7 @@ mod tests {
             .match_query(mockito::Matcher::AllOf(vec![
                 mockito::Matcher::UrlEncoded("function".into(), "DIGITAL_CURRENCY_DAILY".into()),
                 mockito::Matcher::UrlEncoded("symbol".into(), "BTC".into()),
-                mockito::Matcher::UrlEncoded("market".into(), "USD".into()),
+                mockito::Matcher::UrlEncoded("market".into(), "EUR".into()),
             ]))
             .with_status(200)
             .with_header("content-type", "application/json")
@@ -240,18 +237,22 @@ mod tests {
                     "Meta Data": {
                         "1. Information": "Daily Prices and Volumes for Digital Currency",
                         "2. Digital Currency Code": "BTC",
-                        "6. Last Refreshed": "2024-01-15 00:00:00"
+                        "3. Digital Currency Name": "Bitcoin",
+                        "4. Market Code": "EUR",
+                        "5. Market Name": "Euro",
+                        "6. Last Refreshed": "2026-12-18 00:00:00",
+                        "7. Time Zone": "UTC"
                     },
                     "Time Series (Digital Currency Daily)": {
-                        "2024-01-15": {
-                            "1. open": "42500.00", "2. high": "43500.00",
-                            "3. low": "41800.00", "4. close": "43200.00",
-                            "5. volume": "12345.67"
+                        "2026-12-18": {
+                            "1. open": "41732.23000000", "2. high": "42331.04000000",
+                            "3. low": "41713.61000000", "4. close": "42253.84000000",
+                            "5. volume": "10.61840395"
                         },
-                        "2024-01-14": {
-                            "1. open": "41800.00", "2. high": "42600.00",
-                            "3. low": "41500.00", "4. close": "42000.00",
-                            "5. volume": "11000.00"
+                        "2026-12-17": {
+                            "1. open": "41226.38000000", "2. high": "43369.99000000",
+                            "3. low": "41065.54000000", "4. close": "41735.69000000",
+                            "5. volume": "367.47130537"
                         }
                     }
                 })
@@ -264,22 +265,25 @@ mod tests {
         let json = client
             .get(
                 "DIGITAL_CURRENCY_DAILY",
-                &[("symbol", "BTC"), ("market", "USD")],
+                &[("symbol", "BTC"), ("market", "EUR")],
             )
             .await
             .unwrap();
 
-        let series = parse_crypto_series(&json, "BTC", "USD").unwrap();
+        let series = parse_crypto_series(&json, "BTC", "EUR").unwrap();
         assert_eq!(series.entries.len(), 2);
         assert_eq!(
-            series.entries[0].timestamp, "2024-01-15",
+            series.entries[0].timestamp, "2026-12-18",
             "sorted newest first"
         );
 
         let quote = series_to_quote(series);
         assert_eq!(quote.symbol, "BTC");
-        assert_eq!(quote.price, Some(43200.0));
-        assert_eq!(quote.change, Some(1200.0));
-        assert_eq!(quote.volume_24h, Some(12345.67));
+        assert_eq!(quote.price, Some(42253.84));
+        assert_eq!(quote.high_24h, Some(42331.04));
+        assert_eq!(
+            quote.volume_24h, None,
+            "the series volume is in BTC, not EUR"
+        );
     }
 }
