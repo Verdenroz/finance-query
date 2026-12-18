@@ -197,12 +197,12 @@ impl BacktestEngine {
                     peak_before_bar,
                     cash,
                 );
-                equity = cash;
                 hwm = None;
                 extremes = None;
             }
 
-            if equity <= 0.0 {
+            let equity_after_exits = if exited { cash } else { equity };
+            if equity_after_exits <= 0.0 {
                 self.liquidate_ruined(&mut position, &mut cash, &mut trades, &mut signals, candle);
                 Self::resync_equity_point(
                     &mut equity_curve,
@@ -627,6 +627,8 @@ impl BacktestEngine {
 
     /// Close any open position at `candle`'s close once equity is gone and
     /// floor `cash` at zero: an account cannot lose more than it holds.
+    #[cold]
+    #[inline(never)]
     fn liquidate_ruined(
         &self,
         position: &mut Option<Position>,
