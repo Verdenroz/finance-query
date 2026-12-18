@@ -160,7 +160,9 @@ pub struct PriceUpdate {
     /// Decimal places the price is quoted to, absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub price_hint: Option<u8>,
-    /// 24-hour volume. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other.
+    /// 24-hour traded volume in the quote currency (`currency`), `None` when the provider
+    /// reports only base-asset volume. A zero on the wire is `Some(0.0)` on a crypto tick and
+    /// `None` on any other.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub volume_24h: Option<f64>,
     /// Volume across all currencies. A zero on the wire is `Some(0.0)` on a crypto tick and `None` on any other.
