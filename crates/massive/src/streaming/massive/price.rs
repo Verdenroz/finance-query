@@ -156,7 +156,9 @@ impl PriceMerger {
             MassiveMessage::Aggregate(agg) => {
                 let snapshot = self.entry(agg.symbol()?)?;
                 snapshot.price = wire_price(agg.c).or(snapshot.price);
-                snapshot.open_price = agg.op.or(snapshot.open_price);
+                snapshot.open_price = agg
+                    .op
+                    .map_or(snapshot.open_price, |op| wire_price(Some(op)));
                 snapshot.day_high = extreme(snapshot.day_high, agg.h, f64::max);
                 snapshot.day_low = extreme(snapshot.day_low, agg.l, f64::min);
                 snapshot.day_volume = agg.av.or(snapshot.day_volume);
@@ -182,14 +184,14 @@ impl PriceMerger {
 /// Intraday change against the official open. Massive's real-time feed carries
 /// no previous close, so that field stays absent.
 fn recompute_change(snapshot: &mut PriceUpdate) {
-    if let Some(open) = snapshot.open_price
-        && open > 0.0
-        && let Some(price) = snapshot.price
-    {
-        let change = price - open;
-        snapshot.change = Some(change);
-        snapshot.change_percent = Some(change / open * 100.0);
-    }
+    let change = snapshot
+        .price
+        .zip(snapshot.open_price)
+        .map(|(price, open)| price - open);
+    snapshot.change = change;
+    snapshot.change_percent = change
+        .zip(snapshot.open_price.filter(|open| *open > 0.0))
+        .map(|(change, open)| change / open * 100.0);
 }
 
 fn midpoint(snapshot: &PriceUpdate) -> Option<f64> {
@@ -426,6 +428,22 @@ mod tests {
             assert_eq!(snapshot.ask, None);
         }
         assert_eq!(snapshots[2].bid, Some(1.0960));
+    }
+
+    #[test]
+    fn a_zero_official_open_clears_the_change() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":186.0,"av":100,"e":1},
+                        {"ev":"AM","sym":"AAPL","op":0,"c":187.0,"av":200,"e":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("aggregate dropped");
+        assert_eq!(snapshot.price, Some(187.0));
+        assert_eq!(snapshot.open_price, None);
+        assert_eq!(snapshot.change, None);
+        assert_eq!(snapshot.change_percent, None);
     }
 
     #[test]
