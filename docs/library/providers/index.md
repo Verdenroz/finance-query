@@ -91,7 +91,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 If no `.route()` is set for a capability, Yahoo Finance is used by default. EDGAR is auto-injected for `FILINGS` when no other provider is configured.
 
-An unrouted `CALENDAR` request tries Yahoo, then the keyless local market calendar, so `providers.calendar().holidays()` returns NYSE and NASDAQ holidays and early closes with no configuration. A `CALENDAR` route replaces both.
+An unrouted `CALENDAR` request tries Yahoo, then the keyless local market calendar, so `providers.calendar().holidays()` returns NYSE and NASDAQ holidays and early closes with no configuration. A set without Yahoo gets neither, and a `CALENDAR` route replaces both.
 
 ### Available capabilities
 

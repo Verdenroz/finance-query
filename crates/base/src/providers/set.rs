@@ -1,7 +1,7 @@
 //! [`ProviderSet`]: the ordered adapters plus the routing table, and the
 //! dispatch that walks them.
 
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use futures::stream::StreamExt;
 
@@ -11,10 +11,6 @@ use super::health::HealthTracker;
 use super::retry::RetryPolicy;
 use super::{Capability, Fetch, Provider, ProviderHealth, Routes};
 use crate::error::{FinanceError, Result};
-
-// Shared rather than built per set, so a set that never asks for a calendar pays nothing.
-static LOCAL_MARKET_CALENDAR: LazyLock<Arc<dyn ProviderAdapter>> =
-    LazyLock::new(|| Arc::new(super::market_calendar::LocalMarketCalendarProvider));
 
 /// Not part of the stable API, no semver guarantees.
 #[doc(hidden)]
@@ -137,12 +133,13 @@ impl ProviderSet {
                 .iter()
                 .filter(|p| p.id() == Provider::Yahoo)
                 .collect();
-            v.push(
-                self.providers
-                    .iter()
-                    .find(|p| p.id() == Provider::LocalMarketCalendar)
-                    .unwrap_or(&LOCAL_MARKET_CALENDAR),
-            );
+            if !v.is_empty() {
+                v.extend(
+                    self.providers
+                        .iter()
+                        .filter(|p| p.id() == Provider::LocalMarketCalendar),
+                );
+            }
             v
         } else {
             // Default: Yahoo only
