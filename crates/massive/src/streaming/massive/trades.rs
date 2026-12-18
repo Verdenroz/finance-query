@@ -74,7 +74,7 @@ pub(crate) fn to_tick(msg: MassiveMessage) -> Option<TradeTick> {
     Some(init!(TradeTick {
         symbol,
         price: trade.p?,
-        size: trade.s.unwrap_or_default(),
+        size: trade.s,
         exchange: trade.x,
         conditions: trade.c.unwrap_or_default(),
         trade_id: trade.i,
@@ -99,9 +99,13 @@ mod tests {
 
         assert_eq!(ticks.len(), 3, "no print may be coalesced away");
         assert_eq!(ticks[0].conditions, vec![12, 37]);
-        assert_eq!(ticks[1].size, 50.0);
+        assert_eq!(ticks[1].size, Some(50.0));
         assert_eq!(ticks[2].exchange, Some(11));
-        assert!((ticks[0].notional() - 18619.0).abs() < 1e-6);
+        assert!(
+            ticks[0]
+                .notional()
+                .is_some_and(|n| (n - 18619.0).abs() < 1e-6)
+        );
     }
 
     #[test]
@@ -113,6 +117,21 @@ mod tests {
             .expect("crypto print dropped");
         assert_eq!(tick.symbol, "BTC-USD");
         assert_eq!(tick.trade_id.as_deref(), Some("t-1"));
+    }
+
+    #[test]
+    fn a_print_without_a_size_has_no_size() {
+        let frame = r#"[{"ev":"T","sym":"AAPL","p":186.19,"x":4,"t":1}]"#;
+        let tick = parse_messages(frame)
+            .into_iter()
+            .find_map(to_tick)
+            .expect("print dropped");
+        assert_eq!(tick.size, None);
+        assert_eq!(tick.notional(), None);
+        assert_eq!(
+            serde_json::to_value(&tick).unwrap()["size"],
+            serde_json::Value::Null
+        );
     }
 
     #[test]

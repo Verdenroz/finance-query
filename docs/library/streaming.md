@@ -373,7 +373,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     while let Some(trade) = trades.next().await {
         let trade = trade?;
-        println!("{} {} @ {} (notional {:.2})",
+        println!("{} {:?} @ {} (notional {:?})",
             trade.symbol, trade.size, trade.price, trade.notional());
     }
     Ok(())
@@ -388,7 +388,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 |-------|------|-------------|
 | `symbol` | `String` | Symbol or pair the trade executed on |
 | `price` | `f64` | Execution price |
-| `size` | `f64` | Executed size (shares, contracts, or base-asset units) |
+| `size` | `Option<f64>` | Executed size (shares, contracts, or base-asset units), `None` when the print carries no size |
 | `exchange` | `Option<i32>` | Exchange identifier, where the venue reports one |
 | `conditions` | `Vec<i32>` | Trade condition codes |
 | `trade_id` | `Option<String>` | Provider trade identifier, where one is supplied |

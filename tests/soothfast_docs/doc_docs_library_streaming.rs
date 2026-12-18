@@ -270,7 +270,7 @@ fn doc_block_line_366() {
 
         while let Some(trade) = trades.next().await {
             let trade = trade?;
-            println!("{} {} @ {} (notional {:.2})",
+            println!("{} {:?} @ {} (notional {:?})",
                 trade.symbol, trade.size, trade.price, trade.notional());
         }
         Ok(())
