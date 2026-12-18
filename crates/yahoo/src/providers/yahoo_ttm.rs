@@ -3,7 +3,7 @@
 
 use chrono::NaiveDate;
 use finance_query_base::init;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::adapters::yahoo::client::YahooClient;
 use finance_query_base::error::Result;
@@ -86,9 +86,8 @@ async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
     Ok(facts_from(&quote, &trailing, &balance))
 }
 
-/// Facts for the latest trailing period: income and cash-flow values from the
-/// trailing series at its latest date, balances at that quarter end and a year
-/// before it.
+/// Facts for the latest trailing period: income, cash-flow and balance values
+/// at its [`period_end`], plus balances a year before it.
 fn facts_from(quote: &QuoteSummaryResponse, trailing: &Statement, balance: &Statement) -> Facts {
     let shares_outstanding = quote
         .default_key_statistics
@@ -98,21 +97,11 @@ fn facts_from(quote: &QuoteSummaryResponse, trailing: &Statement, balance: &Stat
         .map(|r| r as f64);
     let price_data: Option<&Price> = quote.price.as_deref();
 
-    let period_end = trailing
-        .values()
-        .filter_map(|m| m.keys().max())
-        .max()
-        .copied();
-    let flow = |metric| period_end.and_then(|d| value_at(trailing, metric, d));
-    let balance_dates = sorted_dates(balance, TOTAL_ASSETS);
-    let current = balance_dates
-        .iter()
-        .copied()
-        .find(|d| period_end.is_some_and(|end| *d <= end));
+    let current = period_end(trailing);
+    let flow = |metric| current.and_then(|d| value_at(trailing, metric, d));
     let prior = current.and_then(|c| {
-        balance_dates
-            .iter()
-            .copied()
+        sorted_dates(balance, TOTAL_ASSETS)
+            .into_iter()
             .find(|d| YEAR_AGO_DAYS.contains(&(c - *d).num_days()))
     });
     let at = |date: Option<NaiveDate>, metric| date.and_then(|d| value_at(balance, metric, d));
@@ -244,6 +233,29 @@ fn ratios_from_facts(symbol: &str, f: &Facts) -> FinancialRatiosTtm {
         revenue_per_share: div(f.revenue, f.shares_outstanding),
         net_income_per_share: div(f.net_income, f.shares_outstanding),
         ..Default::default()
+    })
+}
+
+/// The latest date with both revenue and net income, or else the latest date
+/// the most trailing series share.
+fn period_end(trailing: &Statement) -> Option<NaiveDate> {
+    let dates = |metric| {
+        trailing
+            .get(metric)
+            .map(|m| m.keys().copied().collect::<BTreeSet<_>>())
+    };
+    let both = dates(TOTAL_REVENUE)
+        .zip(dates(NET_INCOME))
+        .and_then(|(revenue, net_income)| revenue.intersection(&net_income).max().copied());
+    both.or_else(|| {
+        let mut shared: BTreeMap<NaiveDate, usize> = BTreeMap::new();
+        for date in trailing.values().flat_map(|m| m.keys()) {
+            *shared.entry(*date).or_default() += 1;
+        }
+        shared
+            .into_iter()
+            .max_by_key(|&(date, count)| (count, date))
+            .map(|(date, _)| date)
     })
 }
 
@@ -413,6 +425,36 @@ mod tests {
         assert_eq!(f.net_income, Some(25.0));
         assert_eq!(f.diluted_eps, None);
         assert_eq!(f.ebitda, Some(35.0));
+    }
+
+    #[test]
+    fn one_series_a_quarter_ahead_does_not_move_the_period() {
+        let trailing = statement(&[
+            (TOTAL_REVENUE, &[("2026-06-30", 100.0)]),
+            (NET_INCOME, &[("2026-06-30", 20.0)]),
+            (EBIT, &[("2026-06-30", 30.0), ("2026-09-30", 35.0)]),
+        ]);
+        let balance = statement(&[(TOTAL_ASSETS, &[("2026-06-30", 4.0), ("2026-09-30", 5.0)])]);
+        let f = facts_from(&QuoteSummaryResponse::default(), &trailing, &balance);
+        assert_eq!(f.revenue, Some(100.0));
+        assert_eq!(f.ebit, Some(30.0));
+        assert_eq!(f.total_assets, Some(4.0));
+    }
+
+    #[test]
+    fn without_revenue_and_net_income_the_most_shared_date_is_the_period() {
+        let trailing = statement(&[
+            (GROSS_PROFIT, &[("2026-06-30", 40.0)]),
+            (EBIT, &[("2026-06-30", 30.0)]),
+            (CAPITAL_EXPENDITURE, &[("2026-09-30", -5.0)]),
+        ]);
+        let f = facts_from(
+            &QuoteSummaryResponse::default(),
+            &trailing,
+            &Statement::new(),
+        );
+        assert_eq!(f.gross_profit, Some(40.0));
+        assert_eq!(f.capex, None);
     }
 
     #[test]
