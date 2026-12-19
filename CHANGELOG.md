@@ -17,7 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- screener: Drop an empty peer group value (#1125)
+- server: Spec nested lists as array or page (#1124)
 - backtesting: Skip bad closes in margin calls (#1120)
+
+---
+
+### 🔍 API surface
+
+```
+CHANGED  finance_query::ScreenerPeerGroup (signature)
+```
 
 
 ## [4.0.0-rc.1] - 2026-12-18
