@@ -6686,6 +6686,9 @@ components:
         annualizedReturn:
           type: number
           format: double
+        annualizedVolatility:
+          type: number
+          format: double
         avgLossDurationSecs:
           type: number
           format: double
@@ -6731,6 +6734,9 @@ components:
           type: integer
           format: int32
           minimum: 0
+        martinRatio:
+          type: number
+          format: double
         maxConsecutiveLosses:
           type: integer
           format: int32
@@ -6752,13 +6758,13 @@ components:
         omegaRatio:
           type: number
           format: double
+        payoffRatio:
+          type: number
+          format: double
         profitFactor:
           type: number
           format: double
         recoveryFactor:
-          type: number
-          format: double
-        serenityRatio:
           type: number
           format: double
         sharpeRatio:
@@ -6800,7 +6806,7 @@ components:
           type: integer
           format: int32
           minimum: 0
-        ulcerIndex:
+        ulcerIndexPercent:
           type: number
           format: double
         winRate:
@@ -6828,7 +6834,7 @@ components:
         - timeInMarket
         - maxIdleSecs
         - totalDividendIncome
-        - ulcerIndex
+        - ulcerIndexPercent
     GqlBacktestResult:
       description: A completed backtest.
       type: object
@@ -9987,7 +9993,7 @@ components:
         trackingError:
           type: number
           format: double
-        ulcerIndex:
+        ulcerIndexPercent:
           type: number
           format: double
         var95:
@@ -9998,7 +10004,7 @@ components:
           format: double
       required:
         - maxDrawdown
-        - ulcerIndex
+        - ulcerIndexPercent
     GqlScreenerField:
       description: A field a custom screener accepts.
       type: object
