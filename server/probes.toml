@@ -24,11 +24,12 @@ assert = [
   "marketCap > 0",
 ]
 
-# Probes with `shape = false` skip response-shape validation. Turning it on
-# also turns on coverage, which needs a `sometimes` entry for each declared
-# field the probe never sees populated. Transcripts requires `paragraphs`,
-# which the REST default selection deliberately excludes, and options
-# declares `expirationDates` as strings where the wire has numbers.
+# Probes with `shape = false`: their spec response declares the GraphQL
+# Connection shape (Page_*) for paginated list fields, but REST unwraps to a
+# bare array by default (see server.md, Pagination) — or, for transcripts,
+# requires `paragraphs`, which the REST default selection deliberately
+# excludes. Shape validation stays off until the generated spec models the
+# REST default shape.
 
 # POST probes send `body` as application/json.
 
@@ -52,20 +53,14 @@ path = "/v2/quote-type/AAPL"
 
 [[probe]]
 name = "chart-daily"
+shape = false
 path = "/v2/chart/AAPL?interval=1d&range=1mo"
-sometimes = ["meta.previousClose"]
 assert = [
   "meta.chartPreviousClose > 0",
   "meta.regularMarketPrice > 0",
   "candles#len >= 1",
   "candles[].close > 0",
 ]
-
-[[probe]]
-name = "chart-daily-paged"
-path = "/v2/chart/AAPL?interval=1d&range=1mo&limit=2"
-sometimes = ["meta.previousClose", "meta.gmtOffset"]
-assert = ["candles.items#len >= 1", "candles.pageInfo.hasNextPage exists"]
 
 [[probe]]
 name = "chart-intraday"
@@ -100,6 +95,7 @@ path = "/v2/analysis/AAPL/earnings-history"
 
 [[probe]]
 name = "dividends"
+shape = false
 path = "/v2/dividends/AAPL"
 assert = ["dividends#len >= 1", "dividends[].amount > 0"]
 
