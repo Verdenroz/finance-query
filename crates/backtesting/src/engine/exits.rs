@@ -55,6 +55,19 @@ pub(crate) fn check_sl_tp(
         }
     }
 
+    // Trailing level from the water mark through the prior bar; this bar's own
+    // high/low can't arm and fire its own trail.
+    let trail_stop = trail_rate.zip(hwm).and_then(|(trail_rate, extreme)| {
+        (extreme > 0.0).then(|| {
+            let level = if position.is_long() {
+                extreme * (1.0 - trail_rate)
+            } else {
+                extreme * (1.0 + trail_rate)
+            };
+            (extreme, level)
+        })
+    });
+
     // Stop-loss: intrabar breach via low (long) or high (short)
     if let Some(sl_rate) = sl_rate {
         let stop_price = if position.is_long() {
@@ -85,6 +98,19 @@ pub(crate) fn check_sl_tp(
         }
     }
 
+    // A trail the bar opens through fills at the open before the range can
+    // reach a take-profit, like any other level the open gaps past.
+    if let Some((extreme, level)) = trail_stop {
+        let opened_through = if position.is_long() {
+            candle.open <= level
+        } else {
+            candle.open >= level
+        };
+        if opened_through {
+            return Some(trailing_exit(position, candle, extreme, candle.open));
+        }
+    }
+
     // Take-profit: intrabar breach via high (long) or low (short)
     if let Some(tp_price) = tp_price {
         let triggered = if position.is_long() {
@@ -97,44 +123,33 @@ pub(crate) fn check_sl_tp(
         }
     }
 
-    // Trailing stop: checked after SL/TP so explicit levels take priority.
-    //    `hwm` is the water mark through the prior bar; this bar's own
-    //    high/low can't arm and fire its own trail.
-    if let Some(trail_rate) = trail_rate
-        && let Some(extreme) = hwm
-        && extreme > 0.0
-    {
-        let trail_stop_price = if position.is_long() {
-            extreme * (1.0 - trail_rate)
-        } else {
-            extreme * (1.0 + trail_rate)
-        };
+    // Trailing stop touched intrabar: checked after SL/TP so explicit levels
+    // take priority.
+    if let Some((extreme, level)) = trail_stop {
         let triggered = if position.is_long() {
-            candle.low <= trail_stop_price
+            candle.low <= level
         } else {
-            candle.high >= trail_stop_price
+            candle.high >= level
         };
         if triggered {
-            let fill_price = if position.is_long() {
-                candle.open.min(trail_stop_price)
-            } else {
-                candle.open.max(trail_stop_price)
-            };
-            let adverse_move_rate = if position.is_long() {
-                (extreme - fill_price) / extreme
-            } else {
-                (fill_price - extreme) / extreme
-            };
-            return Some(
-                Signal::exit(candle.timestamp, fill_price).with_reason(format!(
-                    "Trailing stop triggered ({:.1}% adverse move)",
-                    adverse_move_rate * 100.0
-                )),
-            );
+            return Some(trailing_exit(position, candle, extreme, level));
         }
     }
 
     None
+}
+
+/// Exit at `fill_price` for a trailing stop whose water mark is `extreme`.
+fn trailing_exit(position: &Position, candle: &Candle, extreme: f64, fill_price: f64) -> Signal {
+    let adverse_move_rate = if position.is_long() {
+        (extreme - fill_price) / extreme
+    } else {
+        (fill_price - extreme) / extreme
+    };
+    Signal::exit(candle.timestamp, fill_price).with_reason(format!(
+        "Trailing stop triggered ({:.1}% adverse move)",
+        adverse_move_rate * 100.0
+    ))
 }
 
 /// A take-profit is a limit order at `tp_price`, so costs never fill it worse.
@@ -846,5 +861,35 @@ mod tests {
             "a bar's own high must not arm a trail that its own low then fires"
         );
         assert!(result.open_position.is_some());
+    }
+
+    #[test]
+    fn a_trail_the_bar_opens_through_fills_at_the_open_before_take_profit() {
+        // Bar 2 lifts the water mark to 120, so the 5% trail sits at 114.
+        // Bar 3 opens at 110, already through the trail, then rallies to the
+        // 125 take-profit; the stop was hit first, at the open.
+        let candles = vec![
+            make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(1, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(2, 100.0, 120.0, 100.0, 118.0),
+            make_candle_ohlc(3, 110.0, 126.0, 109.0, 125.0),
+        ];
+
+        let config = BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .trailing_stop_rate(0.05)
+            .take_profit_rate(0.25)
+            .close_at_end(false)
+            .build()
+            .unwrap();
+
+        let engine = BacktestEngine::new(config);
+        let result = engine.run("TEST", &candles, EnterLongHold).unwrap();
+
+        let trade = result.trades.first().expect("the trail should have fired");
+        assert_eq!(trade.exit_price, 110.0);
+        assert_eq!(trade.exit_timestamp, 3);
     }
 }
