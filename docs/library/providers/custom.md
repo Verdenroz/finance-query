@@ -4,7 +4,7 @@ A crate outside this repository can serve data through the same handles the buil
 
 ```toml
 [dependencies]
-finance-query = "4"
+finance-query = "4.0.0-rc.1"
 ```
 
 A provider is a type that implements three things:

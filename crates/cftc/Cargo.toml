@@ -2,6 +2,10 @@
 name = "finance-query-cftc"
 version.workspace = true
 description = "CFTC provider for finance-query. Internal crate: enable the matching finance-query feature instead"
+documentation = "https://docs.rs/finance-query"
+readme = "../../README.md"
+keywords = ["finance", "market-data"]
+categories = ["api-bindings", "finance"]
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true

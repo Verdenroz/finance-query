@@ -5,14 +5,1999 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (draft vs v3.4.0)
+## [4.0.0-rc.1] - 2026-12-18
 
 <!-- soothfast:notes -->
-<!-- ### Overview -->
-<!-- What this release means for someone using it. One paragraph. -->
+### 📖 Overview
 
-<!-- ### Upgrade notes -->
-<!-- What a consumer has to do. "Nothing" is a useful answer. -->
+The library is split into a facade and 25 crates under `crates/`:
+`finance-query-types`, `finance-query-base`, `finance-query-backtesting`,
+`finance-query-derive` and one crate per provider, Yahoo, EDGAR and FRED
+included. `finance-query` re-exports them, so a dependency on
+`finance-query` alone still works. The provider traits are a public
+contract: implement `ProviderCore` and the capability traits you serve,
+register the adapter with `Providers::builder().with_adapter(..)`, and it
+routes like a built-in provider. Every provider feature and module is named
+after its provider: Polygon.io is `massive`, its current name, and `crypto`
+and `defi` are `coingecko` and `defillama`. Serialized JSON uses camelCase
+field names on every model. DataFrames are reworked so a frame
+means the same thing whichever provider or feature set produced it: time
+columns are typed, closed sets are `Enum` columns, per-symbol frames carry a
+`symbol` key, and statement metrics use one snake_case vocabulary. Units
+follow one rule: a name containing `pct` or `percent` holds percent points
+(`15.0` is 15%), and a name without it holds a fraction. Volumes are `f64`
+everywhere, streaming prices are `f64`, and backtest outputs are fractions
+with renamed fields. The custom screener is built from typed fields and
+filters, and an indicator and its outputs carry one name in the library,
+JSON and frames. Polars moves to 0.55. REST, GraphQL and MCP follow the
+library names.
+
+### ⬆️ Upgrade notes
+
+Most changes are compile errors or renamed columns, so the compiler or a
+failing column lookup finds them. The value changes that do not fail to
+compile are the percent and fraction ones, the spelling of some serialized
+values, and a few indicator arguments and defaults. Each is named below;
+check those by hand.
+
+**Crates and build**
+
+- Keep depending on `finance-query` alone. A crate that depended on
+  `finance-query-derive` directly keeps the same package name. The other 24
+  crates, including `finance-query-types` and `finance-query-backtesting`,
+  are new on crates.io and are not meant to be depended on directly.
+- Three features are renamed, and the modules follow (#989, #990):
+
+| 3.4 | 4.0 |
+|---|---|
+| feature `polygon`, `finance_query::polygon`, `Provider::Polygon` | `massive`, `finance_query::massive`, `Provider::Massive` |
+| feature `crypto`, `finance_query::crypto` | `coingecko`, `finance_query::coingecko` |
+| feature `defi`, `finance_query::defi` | `defillama`, `finance_query::defillama` |
+
+  `polygon` remains as an alias of the `massive` feature; `crypto` and
+  `defi` are removed. The provider id serializes as `massive`, and
+  `"polygon"` is still read on input. The key is read from
+  `MASSIVE_API_KEY`, then `POLYGON_API_KEY`. The routed crypto handle (`Providers::crypto()`,
+  `Capability::CRYPTO`, `CryptoQuote`) keeps its name.
+- The MCP server moved from `finance-query-mcp/` to `mcp/`. A local `.env`
+  for it now lives at `mcp/.env`.
+- polars is re-exported, so a project that depends on polars directly moves
+  to 0.55 (`polars = { version = "0.55", ... }`). A lazy `collect()` now
+  works inside `#[tokio::main]` because the `streaming` feature is on; on a
+  `current_thread` runtime such as `#[tokio::test]`, run it in
+  `spawn_blocking` (#772).
+- Every crate declares `rust-version = "1.99"`, so a build needs Rust 1.99
+  or newer (#1043).
+- Provider-specific functions left the crate root for their provider's
+  module, and provider setup takes one options value (#986, #1031):
+
+| 3.4 | 4.0 |
+|---|---|
+| `finance_query::analyst_estimates(symbol, period)` | `finance_query::fmp::analyst_estimates(symbol, frequency, limit)`, where `limit` of 0 is `InvalidParameter` (#1092) |
+| `finance_query::analyst_recommendations` | `finance_query::fmp::analyst_recommendations` |
+| `finance_query::insider_trading(symbol, limit)` | `providers.filings(symbol).insider_trades(limit)` on a set that routes `Capability::FILINGS` to `Provider::Fmp` (#1092) |
+| `finance_query::earnings_calendar()`, `ipo_calendar()` | `finance_query::alphavantage::earnings_calendar(EarningsHorizon)`, `alphavantage::ipo_calendar()`; `EarningsHorizon::default()` is three months (#1087) |
+| `finance_query::symbol_sentiment(symbol)` | `ticker.symbol_sentiment()` |
+| `edgar::init_with_config(email, app, timeout)`, `edgar::init_with_rate(..)` | `edgar::init_with(EdgarOptions::new(email).app_name(app).timeout(timeout))` |
+| `init_with_timeout(key, timeout)` in `fmp`, `polygon`, `alphavantage` and `fred` | `init_with(key, InitOptions::new().timeout(timeout))` in `fmp`, `massive`, `alphavantage` and `fred` |
+| `finance_query::InsiderTransaction`, the FMP type | removed; `insider_trades` returns `InsiderTrade` (#1092) |
+
+- More entry points are renamed or take a typed argument (#1031):
+
+| 3.4 | 4.0 |
+|---|---|
+| `finance::earnings_transcript`, `finance::earnings_transcripts` | `finance::yahoo_transcript`, `finance::yahoo_transcripts`, whose `limit` is `Option<u32>` |
+| `Tickers::spark` | `Tickers::sparks` |
+| `finance::industry("semiconductors")` | `finance::industry(Industry::Semiconductors)` |
+| `edgar::search(query, forms, start_date, end_date, from, size)` | `edgar::search(query, &FilingSearchFilters::default().forms(["10-K"]).from("2024-01-01".parse()?))`, where `from` and `to` take a `NaiveDate`, with `offset` and `limit` for `from` and `size` |
+| `Filings::search(query, filters)`, `search_all(query, filters)` | the same with `&filters` |
+
+- These model types a provider module re-exported are at the crate root
+  only. Use `finance_query::GlobalCryptoStats` and `TrendingCoin` where the
+  `crypto` module had them, `News` for `gdelt::News`, `CommitmentsOfTraders`
+  and `CotObservation` for the `cftc` paths, `ProtocolTvl` and `TvlPoint`
+  for the `defi` paths, `MacroObservation` and `ReleaseDate` for the `fred`
+  paths, and `QuoteType` for `streaming::QuoteType`.
+  `streaming::StreamResult` is removed; `subscribe()` and `build()` return
+  `finance_query::Result` (#1031).
+- Four types moved the other way, off the crate root and `finance` to the
+  provider module that serves them, and are there only:
+  `fmp::AnalystEstimate` and `fmp::AnalystRecommendation`,
+  `alphavantage::EarningsCalendarEntry` and
+  `alphavantage::IpoCalendarEntry` (#986).
+
+- `Providers::from_set`, `provider_set`, `ProviderSet`, `Routes` and
+  `Route` are hidden and carry no semver guarantee, and
+  `from_set_with_lang` is removed. Build with `Providers::builder()` and
+  its `route`, `route_with` and `with_adapter` methods, and read health
+  from `Providers::health` (#982, #1112).
+- Connection settings belong to one place. A `Ticker` or `Tickers`
+  builder from `providers.ticker(..)` or `providers.tickers(..)`, or one
+  given `.client(handle)`, fails `build()` with `InvalidParameter` naming
+  the setter when `.region()`, `.lang()`, `.region_code()`, `.timeout()` or
+  `.proxy()` is also called, and naming `client` when a provider set and a
+  client are both given. 3.4 built a handle that ignored the setter. Set
+  them on `Providers::builder()` instead (#1104, #1112):
+
+```rust
+// 3.4
+let ticker = providers.ticker("AAPL").timeout(Duration::from_secs(5)).build().await?;
+
+// 4.0
+let providers = Providers::builder().timeout(Duration::from_secs(5)).build().await?;
+let ticker = providers.ticker("AAPL").build().await?;
+```
+
+- A missing FMP, Massive or Alpha Vantage key, or a missing EDGAR contact
+  email, is `FinanceError::ProviderNotConfigured`, naming the provider and
+  its environment variable, where it was `InvalidParameter`. A builder
+  that routes one of these providers with no key fails `build()` with it.
+  An empty key passed to `init` stays `InvalidParameter` (#1110).
+- `RetryPolicy::new(0)` fails `Providers::builder().build()` with
+  `InvalidParameter` (#1095).
+
+**Constructing models**
+
+- Build `#[non_exhaustive]` models with `finance_query::init!`, which takes
+  struct-literal syntax and works from any crate. It requires every field,
+  like a struct literal; write `..Default::default()` or another base to
+  leave fields out (#806, #812).
+
+```rust
+let q = init!(ForexQuote { symbol, bid, ..Default::default() });
+```
+
+- More models are `#[non_exhaustive]`: 67 response structs in the corporate,
+  fundamentals, discovery, options and market models (`Options`,
+  `ScreenerQuote`, `FinancialStatement` and the earnings, holder, filing and
+  transcript types among them), `IndicatorsSummary` with its ten `*Data`
+  structs, `IndicatorError`, and `PriceUpdate`. Replace a struct literal
+  with `init!`. `IndicatorsSummary` and the `*Data` structs take the base
+  form, `init!(MacdData { line, ..Default::default() })` (#950, #951).
+- `Interval`, `TimeRange`, `Frequency`, `StatementType`, `ValueFormat` and
+  the nine indicator result structs (`MacdResult`, `BollingerBandsResult`
+  and the rest) are `#[non_exhaustive]` too: add a wildcard arm to a
+  `match`, and get indicator results from the indicator functions (#985).
+- `FormattedValue` is `#[non_exhaustive]`: build one with
+  `FormattedValue::new(raw)`. `EdgarFiling::new` is removed; build an
+  `EdgarFiling` with `init!` (#1031).
+- Four `Operation` variants are renamed: `IndicesQuote` and
+  `CommoditiesQuote` are `IndexQuote` and `CommodityQuote`,
+  `GradingHistory` is `GradingActions` and `Recommendations` is
+  `SimilarSymbols`. A set whose `ECONOMIC` route returns release dates from
+  a provider other than FRED now uses that provider's dates (#807, #986).
+
+- Enums an upstream can extend are `#[non_exhaustive]`:
+  `QuoteType`, `streaming::MarketHoursType`, `LookupType`,
+  `StreamCommand`, `EnsembleMode` and `ScreenerQuoteType`. A `match` on one
+  needs a wildcard arm (#956).
+
+**Types**
+
+- `Candle.volume` and `StrategyContext::volume()` are `f64`, as are volume,
+  open interest and bid/ask size on `Price`, `SummaryDetail`, `Quote`,
+  `ScreenerQuote`, `ChartMeta`, `OptionContract` and `FuturesQuote`. Sum
+  into an `f64`. JSON volume serializes as `1234.0`, and the GraphQL
+  `volume` fields are `Float` (#808, #904).
+- `PriceUpdate` price fields and `AlertEvent.previous_price` are `f64`.
+  Yahoo's `f32` values are widened by their shortest decimal form, so
+  `189.98` stays `189.98` (#740).
+- `FormattedValue.fmt` and `long_fmt` are `Option<Box<str>>`. Read them with
+  `value.fmt.as_deref()` (#751).
+- The `QuoteSummaryResponse` modules are `Option<Box<T>>`. Read them with
+  `response.price.as_deref()`; a `match` on `Some(price)` binds a `Box`
+  (#904).
+- Eight `summaryDetail` fields that were `serde_json::Value` are `f64`, and
+  four date fields on `SummaryDetail` and `DefaultKeyStatistics` are typed.
+  With `Raw` or `Pretty` formatting those four serialize as a bare integer or
+  the `fmt` string, not Yahoo's `{raw, fmt}` object. `QuarterlyEarnings`
+  `difference` and `surprise_percent` are `f64` (#762, #904).
+- The `DefaultKeyStatistics` fields that were `serde_json::Value` are
+  `f64`, and its two Morningstar ratings are `i64`.
+  `TopHoldings.bond_holdings` is `Option<BondHoldings>`. Fields Yahoo never
+  fills are removed: `funding_to_date`, `latest_amount_raised`,
+  `latest_implied_valuation` and `total_funding_rounds` on
+  `DefaultKeyStatistics`, `algorithm` and `coin_market_cap_link` on
+  `SummaryDetail`, `company_officers` and `executive_team` on
+  `SummaryProfile`, and `projection_values` and `projection_values_cat` on
+  the fund fee structs (#1031).
+- `ChartMeta.data_granularity` and `Spark.interval` are `Option<Interval>`,
+  and `range` on both is `Option<TimeRange>`, where they were strings.
+  `EconomicSeriesMatch.frequency` is `Option<SeriesFrequency>`.
+  `MarketTime.status` is a `MarketState`, so its JSON reads `REGULAR` or
+  `CLOSED` where it read `open` or `closed` (#1031).
+- `FinancialStatement.statement_type` and `frequency` are the `StatementType`
+  and `Frequency` enums, not `String`; compare with
+  `StatementType::Income` (#903).
+- Batch response fields and `BatchQuotesAs` are `finance_query::SymbolMap`
+  in the order the symbols were requested, instead of `HashMap`. Its
+  `remove` keeps the order. `FinancialStatement.statement`,
+  `CompanyFacts` maps and backtest `by_year` and `by_month` are `BTreeMap`.
+  `PortfolioResult.symbols` and `AllocationSnapshot.positions` are
+  `IndexMap` (#745, #903).
+- `BatchQuotesResponse` is an alias of `BatchQuotesAs<Both>`, the struct
+  `Tickers::quotes_as::<F>()` returns for any format (#1102).
+- `Market::grouped_daily`, `crypto_grouped_daily` and `forex_grouped_daily`
+  return `GroupedBars`, which derefs to the old `Vec<(String, Candle)>` and
+  adds `to_dataframe()` (#900).
+- `TreasuryYield.date` is a `NaiveDate` that serializes as `YYYY-MM-DD`,
+  and `fred::treasury_yields` returns rows oldest first, so the latest row
+  is `yields.last()`. REST follows the library; GraphQL and MCP stay newest
+  first (#759).
+- The two 52-week change fields on `Quote` and `DefaultKeyStatistics` are
+  `fifty_two_week_change_percent` and `sp500_fifty_two_week_change_percent`,
+  in percent points (#904).
+
+- The screener enum `QuoteType` is `ScreenerQuoteType`, so it no longer
+  shares a name with the `QuoteType` of quotes and streams. It serializes in
+  lowercase, `equity` and `mutualfund`, where it wrote `EQUITY` and
+  `MUTUALFUND`, and reads every spelling its `FromStr` accepts (#956, #1038).
+- `finance::Period` is removed. `fmp::analyst_estimates` takes `Frequency`:
+  `Period::Quarter` becomes `Frequency::Quarterly` (#956).
+- Fields that carried Yahoo's auto-cased names use the names their frame
+  columns already had. REST, GraphQL and MCP keys are the camelCase forms
+  (`averageDailyVolume10d`, `gmtOffsetMs`, `sectorDisplay`), with no
+  aliases on output; Yahoo's keys are still read on input (#957):
+
+| 3.4 | 4.0 |
+|---|---|
+| `average_daily_volume10_day`, `average_daily_volume3_month` | `average_daily_volume_10d`, `average_daily_volume_3m` |
+| `average_volume10days` | `average_volume_10d` |
+| `price_to_sales_trailing12_months` | `price_to_sales_ttm` |
+| `gmt_off_set_milliseconds` | `gmt_offset_ms` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
+| `sector_disp`, `industry_disp`, `exch_disp`, `type_disp` | `sector_display`, `industry_display`, `exchange_display`, `type_display` |
+| `address1`, `address2`, `address3` | `address_line1`, `address_line2`, `address_line3` |
+| `volume24_hr`, `beta3_year` | `volume_24h`, `beta_3y` |
+| `governance_epoch_date`, `compensation_as_of_epoch_date`, `epoch_grade_date` | `governance_date`, `compensation_as_of_date`, `grade_date` |
+| `up_last7days`, `up_last30days`, `down_last7_days`, `down_last30days`, `down_last90days` | `up_last_7d`, `up_last_30d`, `down_last_7d`, `down_last_30d`, `down_last_90d` |
+
+- `quote_type`, `market_state` and `recommendation_key` are the enums
+  `QuoteType`, `MarketState` and `RecommendationKey` where they were
+  strings, on `Quote`, `Price`, `QuoteTypeData`, `FinancialData`,
+  `MarketSummaryQuote` and the search, lookup and screener quotes. Compare
+  with `Some(QuoteType::Etf)`, and use `as_str()` for Yahoo's text. A value
+  the library does not know reads as `Unknown`. The frame columns are
+  `Enum` columns with lowercase values (`mutual_fund`, `strong_buy`).
+  Streams use the same type, so stream JSON now spells `MUTUALFUND`,
+  `MONEYMARKET`, `ALTSYMBOL` and `ECNQUOTE` without the underscore, as REST
+  does (#960).
+
+- `FromStr` on the library's enums returns `ParseEnumError`, which names
+  the enum and the rejected input, where the error was `()`. `QuoteType`,
+  `MarketHoursType` and `OptionType` no longer implement `From<i32>`
+  (#985).
+- There is one `AssetClass`. `AssetClass::Fx` is `AssetClass::Forex`, and
+  it reads `"forex"` where it read `"fx"` in JSON, `as_str` and frames
+  (#985).
+- More closed sets are enums where they were `Option<String>`; JSON keeps
+  the filed spelling (#988):
+
+| Field | 4.0 type |
+|---|---|
+| `InsiderTrade.transaction_code`, `acquired_disposed` | `TransactionCode`, `AcquiredDisposed` |
+| `InstitutionalHolding.share_type`, `put_call` | `ShareType`, `OptionType` |
+| `CongressionalTrade.trade_type` | `TradeType` |
+| `EconomicSeries.frequency` | `SeriesFrequency` (Alpha Vantage's `annual` reads `Annual`) |
+| `TreasuryAuction.security_type`, `UpcomingAuction.security_type` | `TreasurySecurityType` |
+| `MarketSnapshot.market_status` | `market_state: Option<MarketState>` |
+
+- `TreasuryAuctionQuery::security_type(&str)` is
+  `security_types([TreasurySecurityType::Bill])`. `TreasuryAuction.int_rate`
+  is `interest_rate`, and `offering_amt` is `offering_amount` on both
+  auction types (#988).
+- `CoinQuote` renames `current_price`, `price_change_percentage_24h` and
+  `total_volume` to `price`, `change_percent_24h` and `volume_24h`.
+  `GlobalCryptoStats.market_cap_change_percentage_24h_usd` is
+  `market_cap_change_percent_24h_usd` (#988).
+- Share counts are `Option<i64>`: `ShareFloat.float_shares` and
+  `shares_outstanding` (was `outstanding_shares`), and
+  `SymbolDetails.shares_outstanding` (#988).
+- Massive bar and forex quote timestamps are epoch seconds, like every
+  other provider's, where they were milliseconds. Stream timestamps stay
+  milliseconds (#737).
+- Percent fields are spelled `*_percent`. The JSON keys follow, as in
+  `heldPercent` and `changePercent1d`; `pctHeld`, `pctChange`,
+  `ytdReturnPct`, `fiveYrAvgReturnPct` and `surprisePct` are still read on
+  input (#1031):
+
+| 3.4 | 4.0 |
+|---|---|
+| `pct_held`, `pct_change` on institution and fund owners | `held_percent`, `change_percent` |
+| `ytd_return_pct`, `five_yr_avg_return_pct` on fund and equity performance | `ytd_return_percent`, `five_yr_avg_return_percent` |
+| `QuarterlyEarnings.surprise_pct` | `surprise_percent` |
+| `ProtocolTvl.change_1d_percent`, `change_7d_percent` | `change_percent_1d`, `change_percent_7d` |
+| `OptionContract.percent_change` | `change_percent` |
+
+- `SortType` is removed. `SortOrder::Ascending` and `SortOrder::Descending`
+  replace `Asc` and `Desc`, and serialize as `asc` and `desc` where they
+  were `ASC` and `DESC` (#1016, #1031).
+- `StockListingRequest::new` takes a `ListingStatus`, `Active` or
+  `Delisted`, where it took `active: bool`, and the `active()` getter is
+  `status()`. `StockBarsRequest` and `StockListingRequest` keep their
+  `with_*` setters and plain getters, and their fields are private, so
+  build them with `new`; neither implements `Serialize` (#993).
+  `LookupOptions` and `SearchOptions` fields are private and write-only:
+  set them with the builder methods (#1031, #1081).
+- `ProviderPage.request_id`, `query_count`, `reported_symbol` and
+  `adjusted` move to `page.metadata`, an `Option<PageMetadata>` that only
+  providers reporting them fill. In JSON they sit under `metadata`, and a
+  page stored with the flat keys reads back with `metadata: None` (#1081).
+- `Discovery::delisted_stocks_page_at` and
+  `DiscoveryProvider::fetch_delisted_stocks_page_at` take `(limit, page)`
+  where they took `(page, limit)`. Both are `u32`, so a 3.4 call compiles
+  and asks for the wrong page: exchange the arguments (#1081).
+- `Provider::custom` with a built-in id or alias, such as `"fmp"` or
+  `"polygon"`, is rejected by `ProvidersBuilder::build`. Pick an id no
+  built-in provider uses (#1081).
+- `SearchResults::from_json` and `LookupResults::from_json` are removed.
+  They parsed Yahoo's response envelope, not the JSON these types
+  serialize to; use `serde_json::from_value` for the latter (#1081).
+- Three more string fields are enums, and their frame columns are `Enum`
+  columns (#1041):
+
+| 3.4 | 4.0 |
+|---|---|
+| `SymbolSentiment.label: Option<String>` | `Option<SentimentLabel>`; Massive labels read `Bullish`, `Bearish` and `Neutral` where they read `positive`, `negative` and `neutral` |
+| `ChartMeta.instrument_type: Option<String>` | `Option<QuoteType>`; a type Yahoo adds later reads `QuoteType::Unknown`, `"UNKNOWN"` in JSON |
+| `EarningsTranscript.quarter: Option<String>` | `Option<FiscalQuarter>`; JSON stays `"Q1"` to `"Q4"`, and a quarter outside that range is `null` |
+| `Ticker::earnings_transcript(Some("Q4"), year)`, `finance::yahoo_transcript(symbol, Some("Q4"), year)` | the same with `Some(FiscalQuarter::Q4)` |
+
+  A custom provider's `CorporateProvider::fetch_earnings_transcript` takes
+  `Option<FiscalQuarter>` as well.
+- `CalendarDetail` variants are `#[non_exhaustive]`. Build one with
+  `init!(<CalendarDetail>::Economic { actual, ..CalendarDetail::economic() })`,
+  or `earnings()`, `ipo()`, `dividend()`, `split()` and `market_holiday()`
+  for the other variants, and add `..` to a pattern. `Economic.change_percentage` is
+  `change_percent`: JSON `changePercent`, frame column `change_percent`
+  (#1041).
+- `CalendarDetail::MarketHoliday.status` held two things in one string and
+  is now two typed fields. A holiday entry's `status` is
+  `Option<HolidayStatus>`, `CLOSED` or `EARLY_CLOSE` in JSON where it read
+  `closed` or `early-close`. A live market status entry leaves `status`
+  empty and fills the new `market_state: Option<MarketState>`, so Yahoo's
+  `REGULAR` moves from `status` to `marketState` and Alpha Vantage's `open`
+  and `closed` read `REGULAR` and `CLOSED` there. The frame has an `Enum`
+  column for each (#1047):
+
+```rust
+// 3.4
+let early = status.as_deref() == Some("early-close");
+let open = status.as_deref() == Some("open");
+
+// 4.0
+let early = *status == Some(HolidayStatus::EarlyClose);
+let open = *market_state == Some(MarketState::Regular);
+```
+
+- `FeedEntry.url` is `link`, and `published`, an RFC 3339 string, is
+  `published_at: Option<i64>` in epoch seconds. JSON reads `link` and
+  `publishedAt`, a number, and the frame columns are `link` and
+  `published_at` (#1041).
+- Asset-class news moved to the market handle: `CryptoCoin::news(limit)` is
+  `Market::crypto_news(limit)` and `ForexPair::news(limit)` is
+  `Market::forex_news(limit)`, as in
+  `providers.market().crypto_news(10)` (#1041).
+- `OptionType` and `AssetClass` are at the crate root where they were under
+  `streaming`, and `LookupOptions`, `LookupType` and `SearchOptions` are at
+  the root where they were under `finance` (#1041).
+
+- The raw Yahoo transcript types are gone: `Transcript`,
+  `TranscriptWithMeta`, `TranscriptContent`, `TranscriptData`,
+  `TranscriptMetadata`, `SpeakerMapping`, `SpeakerData`, `Paragraph`,
+  `Sentence` and `Word`. `finance::yahoo_transcript` returns
+  `EarningsTranscript` and `finance::yahoo_transcripts` a
+  `Vec<EarningsTranscript>`, the type `Ticker::earnings_transcript` already
+  returned. `EarningsTranscript` gains `title`, `url` and `paragraphs`, a
+  `Vec<TranscriptParagraph>` with `speaker`, `role`, `company`, `start`,
+  `end`, `text` and `sentiment`. Each paragraph names its speaker, so the
+  speaker mapping and its integer indices are not needed. Sentence and word
+  timing, the Yahoo ids and `s3_url` have no replacement.
+  `overall_sentiment` is on `EarningsTranscript` (#1062):
+
+```rust
+// 3.4
+let t = finance::earnings_transcript("AAPL", None, None).await?;
+println!("{} {}", t.quarter(), t.year());
+for (p, name) in t.paragraphs_with_speakers() { /* ... */ }
+
+// 4.0
+let t = finance::yahoo_transcript("AAPL", None, None).await?;
+println!("{:?} {:?}", t.quarter, t.year);
+for p in &t.paragraphs { /* p.speaker: Option<String> */ }
+```
+
+- A few names now match their siblings (#1058):
+
+| 3.4 | 4.0 |
+|---|---|
+| `Ticker::key_stats()` | `default_key_statistics()` |
+| `Ticker::major_holders()` | `major_holders_breakdown()` |
+| `Ticker::share_purchase_activity()` | `net_share_purchase_activity()` |
+| `Ticker::grading_history()` | `upgrade_downgrade_history()` |
+| `News.img`, JSON and frame column `img` | `image` |
+| `MarketSnapshot.last_price`, JSON `lastPrice` | `price` |
+| `CryptoQuote.change_24h`, `change_percent_24h`, JSON `change24h`, `changePercent24h` | `change`, `change_percent`, JSON `change`, `changePercent`; still the trailing 24 hours |
+| `risk::win_loss_stats(..)` returning `(f64, f64, f64)` | `WinLossStats { win_rate, avg_win_percent, avg_loss_percent }` |
+
+  `CoinQuote` keeps `change_percent_24h`.
+- Translation is requested, not implied. On 3.4 with the `translation`
+  feature on, `.lang("fr")` on a `Ticker` or `Tickers` builder translated
+  text fields. `.lang(..)` is now only the language hint sent to the
+  provider, and `.translate_to(Lang::parse("fr")?)` asks for translation.
+  Enabling the feature alone translates nothing, and an unknown tag passed
+  to `.lang(..)` no longer fails `build()`. The hosted quote and news
+  endpoints still translate on `lang` (#1078):
+
+```rust
+// 3.4
+let ticker = Ticker::builder("AAPL").lang("fr").build().await?;
+
+// 4.0
+let ticker = Ticker::builder("AAPL")
+    .translate_to(Lang::parse("fr")?)
+    .build()
+    .await?;
+```
+
+- `Ticker::calendar` and `Tickers::calendar` take an end date,
+  `until: NaiveDate`, where they took a `TimeRange`. The window runs from
+  the start of the current UTC day through the end of `until`. Yesterday
+  in UTC is read as today, and an earlier date is `InvalidParameter`.
+  `Tickers::calendar` returns `BatchCalendarResponse` with `events` per
+  symbol, the shared `economic` events and per-symbol `errors`, where it
+  returned one flat list and dropped a symbol that failed. REST
+  `/v2/calendar` and GraphQL `calendar` are unchanged (#1078).
+
+- Similar symbols are named after what they return. REST, GraphQL and MCP
+  names are unchanged (#1104, #1115):
+
+| 3.4 | 4.0 |
+|---|---|
+| `Ticker::recommendations(limit)` | `Ticker::similar_symbols(limit)`, returning `Recommendation` |
+| `Tickers::recommendations(limit)` | `Tickers::similar_symbols(limit)`, returning `BatchRecommendationsResponse` |
+| `Quote::week_52_range()` | `Quote::fifty_two_week_range()` |
+
+- `Tickers::backtest` returns `BatchBacktestResponse` with the run in
+  `result` and the symbols whose chart failed in `errors`, where it
+  returned the `PortfolioResult` and left those symbols out silently.
+  `TickersBuilder::build` with `max_concurrency(0)` is `InvalidParameter`
+  where it ran with 1 (#1102):
+
+```rust
+// 3.4
+let result = tickers.backtest(interval, range, None, factory).await?;
+let ret = result.portfolio_metrics.total_return;
+
+// 4.0
+let response = tickers.backtest(interval, range, None, factory).await?;
+let ret = response.result.portfolio_metrics.total_return;
+```
+
+- EDGAR submissions list one filing per row. `EdgarFilings::recent` is a
+  `Vec<EdgarFiling>` where it was an `Option<EdgarFilingRecent>` of
+  parallel columns, and `EdgarFilingRecent` and `to_filings()` are
+  removed. On `EdgarFiling`, `size` is `Option<u64>` and
+  `primary_document` and `primary_doc_description` are `Option<String>`.
+  The two `insider_transaction_for_*_exists` flags on `EdgarSubmissions`
+  are `Option<bool>` where they were `Option<u8>`. In JSON
+  `filings.recent` is an array of filing objects (#1080):
+
+```rust
+// 3.4
+for i in 0..recent.accession_number.len() {
+    println!("{} {}", recent.form[i], recent.filing_date[i]);
+}
+
+// 4.0
+for filing in &submissions.filings.unwrap().recent {
+    println!("{} {:?}", filing.form, filing.filing_date);
+}
+```
+
+- CIKs are numbers. `FilingSearchFilters::cik` takes a `u64`, and
+  `EdgarSubmissions.cik`, `ProviderFiling.cik`, `InsiderTrade.insider_cik`,
+  `ExecutiveCompensation.cik` and `EmployeeCount.cik` are `Option<u64>`,
+  JSON numbers where they were strings. `edgar::search` returns
+  `FilingSearchResults { hits, total }`; `EdgarSearchResults`,
+  `EdgarSearchHitsContainer`, `EdgarSearchHit`, `EdgarSearchSource` and
+  `EdgarSearchTotal` are removed. EDGAR `FilingSection.section` keys are
+  `risk_factors` and `mdna` where they were `item_1a` and `item_7`
+  (#1094):
+
+```rust
+// 3.4
+let results = edgar::search("iphone", &FilingSearchFilters::default().cik("320193")).await?;
+if let Some(hits) = &results.hits {
+    for hit in &hits.hits { /* hit._source */ }
+}
+
+// 4.0
+let results = edgar::search("iphone", &FilingSearchFilters::default().cik(320193)).await?;
+for hit in &results.hits { /* hit.form */ }
+```
+
+- `News.source` and `News.image` are `Option<String>`.
+  `ReleaseDate.release_id` is an `i64` like `EconomicRelease::id` (#1080).
+- Quote, options and chart models drop what never held data and settle
+  sibling names (#1084):
+
+| 3.4 | 4.0 |
+|---|---|
+| `FinancialStatement.statement`, inner maps keyed by `String` | keyed by `NaiveDate`; JSON unchanged |
+| `ChartEvents.dividends`, `splits`, `capital_gains` maps | private; use `to_dividends()`, `to_splits()` and `to_capital_gains()`, sorted |
+| `DefaultKeyStatistics.total_assets: Option<FormattedValue<f64>>` | `Option<FormattedValue<i64>>`, as on `SummaryDetail` and `Quote` |
+| `AnalystEstimate.number_analyst_estimated_revenue` | `number_analysts_estimated_revenue` |
+| `OptionContract.contract_size` | removed |
+| `Quote.income_statement_history`, `balance_sheet_history`, `cashflow_statement_history` and their `_quarterly` forms, always `None` | removed; use `ticker.financials(..)` |
+| `OptionsQuote`, `CikEntry` | removed; no function returned them |
+
+- `MarketSummaryQuote.spark` and `SparkData` are removed; the field was
+  always empty. `SearchQuote` drops `is_yahoo_finance`,
+  `disp_sec_ind_flag`, `score`, `index` and `name_change_date`, which
+  Yahoo stamps with the current day on every hit (#1102).
+- `CryptoQuote.name` is `Option<String>`: `None` where a provider has no
+  name, where 3.4 held `""`, the pair id or the ticker.
+  `coingecko::coins(vs_currency, limit)` takes a `u32` and rejects 0 and
+  values above 250 (#1093).
+- Treasury auction fields are spelled out, in Rust, JSON, GraphQL and MCP,
+  and every rate field is in percent points (#1095):
+
+| 3.4 | 4.0 |
+|---|---|
+| `high_discnt_rate`, JSON `highDiscntRate` | `high_discount_rate`, `highDiscountRate` |
+| `comp_accepted`, `noncomp_accepted` | `competitive_accepted`, `noncompetitive_accepted` |
+| `soma_accepted` | `federal_reserve_accepted` |
+
+- More fields are renamed or optional (#1095):
+
+| 3.4 | 4.0 |
+|---|---|
+| `IndexConstituentChange.symbol`, `removed_ticker` | `added_symbol`, `removed_symbol`; JSON `addedSymbol`, `removedSymbol` |
+| `CommitmentsOfTraders.market_and_exchange_name`, `cftc_contract_market_code: String` | `Option<String>` |
+| `futures(sym).commitments_of_traders()`, `cftc::commitments_of_traders(sym)` | the same with a `range: Option<(NaiveDate, NaiveDate)>` argument; pass `None` for the 3.4 behaviour |
+| `Exchange.suffix: String`, `"N/A"` when there is none | `Option<String>` |
+
+  `TreasurySecurityType` gains `Tips` and `Frn`, and `CongressionalTrade`
+  gains `chamber: Option<Chamber>`. A custom provider's
+  `FuturesProvider::fetch_commitments_of_traders` takes the range too.
+- Calendar events carry typed ids and closed sets (#1106):
+
+| 3.4 | 4.0 |
+|---|---|
+| `EventKind::EconomicRelease { name, series_id: String }`, JSON `seriesId` `"10"` | `{ name, release_id: i64 }`, JSON `releaseId` `10`, frame column `release_id` |
+| `EventKind::Earnings.is_estimate: bool`, always `true` | `Option<bool>`, Yahoo's flag |
+| `CalendarDetail::Earnings.time: Option<String>`, `"amc"` | `Option<EarningsTime>`: `BeforeOpen`, `AfterClose`, `DuringMarket` or `Unknown` |
+| `CalendarDetail::Ipo.actions: Option<String>` | `Option<IpoDealStatus>`: `Filed`, `Expected`, `Priced`, `Withdrawn` or `Unknown`; JSON lowercase |
+
+```rust
+// 3.4
+if let CalendarDetail::Earnings { time, .. } = entry.detail {
+    let after_close = time.as_deref() == Some("amc");
+}
+
+// 4.0
+if let CalendarDetail::Earnings { time, .. } = entry.detail {
+    let after_close = time == Some(EarningsTime::AfterClose);
+}
+```
+
+  The `MarketCalendarEntry` frame types `time_of_day` and `actions` as
+  `Enum` columns. A quote's earnings calendar gains
+  `is_earnings_date_estimate`. A calendar event whose timestamp has no
+  calendar day is left out where it was dated 1970-01-01, and Massive
+  holiday `open` and `close` are local `HH:MM` like Yahoo's.
+
+**Dates**
+
+- A calendar date is a `chrono::NaiveDate`, re-exported as
+  `finance_query::NaiveDate`. It was a `YYYY-MM-DD` string in most places
+  and epoch seconds for option expirations. An instant, such as a quote
+  time or a candle timestamp, is still `i64` epoch seconds. Parameters
+  that took a date now take one (#1061):
+
+| Item | 3.4 | 4.0 |
+|---|---|---|
+| `Ticker::options`, `Tickers::options` | `date: Option<i64>` | `Option<NaiveDate>` |
+| `Market::grouped_daily`, `crypto_grouped_daily`, `forex_grouped_daily` | `date: &str` | `NaiveDate` |
+| `Discovery::details_at`, `EconomicIndicator::as_of` | `date: &str` | `NaiveDate` |
+| `StockBarsRequest::new`, and its `from()` and `to()` getters | `&str` | `NaiveDate` |
+| `StockListingRequest::new` | `(&str, bool) -> Result<Self>` | `(NaiveDate, ListingStatus) -> Self` |
+| `StockListingRequest::as_of` | `&str` | `NaiveDate` |
+| `FilingSearchFilters::from`, `to` | `impl Into<String>` | `NaiveDate` |
+| `FilingSearchFilters::start_date`, `end_date` | `Option<String>` | `Option<NaiveDate>` |
+
+```rust
+// 3.4
+let vintage = gdp.as_of("2020-06-30").await?;
+// 4.0
+let vintage = gdp.as_of("2020-06-30".parse()?).await?;
+```
+
+  A custom provider updates the same parameters on
+  `OptionsProvider::fetch_options`, `ChartProvider::fetch_grouped_daily`,
+  `fetch_crypto_grouped_daily` and `fetch_forex_grouped_daily`,
+  `DiscoveryProvider::fetch_symbol_details_at` and
+  `EconomicProvider::fetch_economic_series_as_of`. `chart_range` still
+  takes epoch seconds.
+
+- Date fields on the models are `NaiveDate`, `Option<NaiveDate>` where a
+  provider can leave the date out, and DataFrame date columns as before.
+  A date serializes as `YYYY-MM-DD`, as it did, and an option expiration
+  does too where it was UTC-midnight epoch seconds (#1084). An optional
+  date that a provider sends blank or malformed reads as `None`; it used
+  to pass through as text (#1063, #1064, #1066):
+
+| Area | Fields |
+|---|---|
+| Options | `Options.expiration_dates` and `expiration_dates()` are `Vec<NaiveDate>`; `OptionContract.expiration`, `OptionChain.expiration_date`, `Options::loaded_expiration()`, `OptionContractUpdate.expiration` and `PriceUpdate.expiration` are `Option<NaiveDate>`; `Options::from_contracts` takes `Vec<NaiveDate>` |
+| Economic and futures | `MacroObservation.date`, `TreasuryYield.date`, the treasury auction dates, `CotObservation.report_date`, `SeriesUpdate.date`; `EconomicSeriesMatch.observation_start` and `observation_end`, `FuturesQuote.expiration_date` |
+| Filings | `EdgarFiling.filing_date` and `report_date`, `FactUnit.start`, `end` and `filed`, `FilingSearchHit.filed_date` and `period_ending`, `ProviderFiling.filing_date`, `RiskFactor.filing_date`, `FailToDeliver.date`, `CongressionalTrade.transaction_date` and `disclosure_date`, the `ExecutiveCompensation`, `EmployeeCount` and `InstitutionalHolding` dates, `EdgarFilingFile.filing_from` and `filing_to` (#1080) |
+| Fundamentals and corporate | `AnalystEstimate.date`, `AnalystRecommendation.date`, `GradingAction.date`, `EarningsSurprise.date`, `CompanyProfile.ipo_date`, `EtfProfile.inception_date`, `ShortInterest.settlement_date`, `ShortVolume.date`, `ShareFloat.date`, `InsiderTrade.transaction_date`, `EarningsTrendPeriod.end_date`, `SecFiling.date`, `EarningsTranscript.date` |
+| Indices and market | `IndexConstituent.date_first_added`, `IndexConstituentChange.date`, `SectorPerformanceHistory.date`, `SectorPe.date`, `IndustryPe.date` |
+| Calendar | `MarketCalendarEntry.date`, `ReleaseDate.date` (#1080), `CalendarEvent.date`, `IpoCalendarEntry.ipo_date`, `EarningsCalendarEntry.report_date` and `fiscal_date_ending`, and the dates inside `CalendarDetail::Earnings` and `CalendarDetail::Dividend` |
+| Discovery and search | `StockListing.list_date`, `TickerChange.date`, `SymbolMatch.ipo_date` and `delisted_date`, `SymbolDetails.list_date` |
+
+```rust
+// 3.4
+let date: Option<&str> = surprise.date.as_deref();
+let expiry: i64 = options.expiration_dates()[0];
+let chain = ticker.options(Some(expiry)).await?;
+
+// 4.0
+let date: Option<NaiveDate> = surprise.date;
+let expiry: NaiveDate = options.expiration_dates()[0];
+let chain = ticker.options(Some(expiry)).await?;
+```
+
+  Period and quarter labels stay strings. Fields that held a date-time
+  string are epoch seconds (#1080, #1102):
+
+| 3.4 | 4.0 |
+|---|---|
+| `PressRelease.date: Option<String>` | `published_at: Option<i64>` |
+| `News.time: String` | removed; read `published_at` |
+| `MarketTime.open`, `close`, `time`, ISO 8601 strings | `Option<i64>` |
+| `EdgarFiling.acceptance_date_time: String` | `Option<i64>` |
+| `SectorData` and `IndustryData` `research_reports[i].report_date`, strings | `Option<i64>`; the item types are named `SectorResearchReport` and `IndustryResearchReport` |
+| `ResearchReport.report_date`, epoch milliseconds | epoch seconds |
+| `StockListing.delisted_utc`, `SymbolDetails.delisted_utc`, RFC 3339 strings | `delisted_at: Option<i64>` |
+| `MarketSummaryQuote.regular_market_time: Option<FormattedValue<i64>>` | `Option<i64>` |
+
+  `MarketCalendarEntry` gains `time: Option<i64>` for an entry with a time
+  of day. `TreasuryAuctionQuery::from` and `to` take a `NaiveDate`, and
+  `dates(from, to)` is removed; chain `.from(date).to(date)`. A market
+  holiday's `open` and `close` from Yahoo's market status are local
+  `HH:MM` at the market's UTC offset where they were ISO 8601 strings
+  (#1080).
+- `OptionChain.expiration_date` is `None`, JSON `null`, for contracts a
+  provider did not date. It was `0`. An Alpha Vantage contract with an
+  unparseable expiration carries `None` where it carried the epoch
+  (#1063).
+- `StockBar.timestamp_ms`, in milliseconds, is `timestamp`, in epoch
+  seconds like every other bar. The JSON key `timestampMs` and the frame
+  column follow (#1063).
+- A required date that a provider sends malformed is now a
+  response-structure error where it passed through as text: FRED and
+  FiscalData series observations, World Bank series (a label such as
+  `FY2023` included), Massive and Alpha Vantage economic series, CFTC
+  `report_date` and FINRA `tradeReportDate`. Rows that were skipped for a
+  missing date are still skipped (#1063).
+- `MarketCalendar::fetch`, `earnings`, `ipos`, `dividends`, `splits` and
+  `economic` take `NaiveDate` for `from` and `to`, and a `to` before
+  `from` is `InvalidParameter`. A custom provider's
+  `CalendarProvider::fetch_market_calendar` takes
+  `range: Option<(NaiveDate, NaiveDate)>` in place of two strings; `None`
+  is what `holidays()` and `market_status()` pass (#1064).
+
+**Screeners**
+
+- `finance::custom_screener` takes a typed `&ScreenerQuery` and returns
+  `CustomScreenerResults`, a page of `ScreenerRow`s with `total`, `offset`
+  and `records`, where it returned `ScreenerResults`. Numeric fields keep `gt`,
+  `gte`, `lt`, `lte`, `eq` and `between`, and conditions combine with `and`,
+  `or`, `ScreenerFilter::all` and `ScreenerFilter::any`. `Operator`,
+  `LogicalOperator`, `ConditionValue`, `QueryCondition`, `QueryGroup`,
+  `QueryOperand` and `ScreenerFieldExt` are removed, and `ScreenerField` is
+  sealed (#1016, #1029, #1059).
+
+```rust
+// 3.4
+let query = EquityScreenerQuery::new()
+    .size(25)
+    .sort_by(EquityField::IntradayMarketCap, false)
+    .add_condition(EquityField::Region.eq_str("us"))
+    .add_condition(EquityField::AvgDailyVol3M.gt(500_000.0));
+let page = finance::custom_screener(query).await?;
+let symbol = &page.quotes[0].symbol;
+
+// 4.0
+let query = EquityScreenerQuery::new()
+    .count(25)?
+    .sort_by(EquityField::MarketCap, SortOrder::Descending)
+    .filter(EquityRegion.is(Region::UnitedStates))
+    .filter(EquityField::AvgVolume3M.gt(500_000.0));
+let page = finance::custom_screener(&query).await?;
+let symbol = &page.rows[0].quote().symbol;
+```
+
+| 3.4 | 4.0 |
+|---|---|
+| `add_condition(c)`, `add_or_conditions(vec)` | `filter(c)`, `filter(ScreenerFilter::any(vec))` |
+| `sort_by(field, ascending)` with a `bool` | `sort_by(field, SortOrder)` |
+| `include_fields(vec)`, `add_include_field(field)` | `columns(fields)`; read a value with `row.get(field)` |
+| `size(n)`, capped at 250 | `count(n)?`; above 250 (`MAX_COUNT`) is `InvalidParameter`. `ScreenerQuery` serializes the page size as `count` and still reads `size` |
+| `top_operator(op)` | removed; nest `and` and `or` |
+| Public fields `size`, `offset`, `sort_field`, `sort_type`, `include_fields`, `query` | `get_count()`, `get_offset()`, `get_sort_field()`, `get_sort_order()`, `get_columns()`, `get_filter()` |
+| Public field `quote_type` | removed; the query type sets it. Build an `EquityScreenerQuery` or a `FundScreenerQuery`, and read the quote type as `F::QUOTE_TYPE`, a `ScreenerQuoteType` |
+| `EquityField::Region`, `Sector`, `Industry`, `Exchange`, `PeerGroup` with `eq_str` | `EquityRegion`, `EquitySector`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup` with `is` and `any_of` over `Region`, `Sector`, `Industry`, `ExchangeCode` and `ScreenerPeerGroup` |
+| `FundField::CategoryName`, `FundField::Exchange` | `FundCategory`, `FundExchange` |
+| `EquityField::as_str()`, the Yahoo key | `name()`, the camelCase name every surface uses, such as `marketCap` |
+
+- `EquityField` and `FundField` hold numeric fields only, under new names.
+  `Ticker`, `CompanyShortName` and `PriceEarnings` are removed; the symbol
+  and name are on `row.quote()`, and `PeRatio` stays. Fields not listed keep
+  their name (#1016):
+
+| 3.4 | 4.0 |
+|---|---|
+| `IntradayPrice`, `EodPrice`, `IntradayPriceChange`, `PercentChange` | `Price`, `ClosePrice`, `Change`, `ChangePercent` |
+| `IntradayMarketCap`, `LastcloseMarketCap` | `MarketCap`, `MarketCapAtClose` |
+| `Lastclose52WkHigh`, `Lastclose52WkLow`, `FiftyTwoWkPctChange` | `FiftyTwoWeekHigh`, `FiftyTwoWeekLow`, `FiftyTwoWeekChangePercent` |
+| `DayVolume`, `EodVolume`, `AvgDailyVol3M` | `Volume`, `CloseVolume`, `AvgVolume3M` |
+| `PctHeldInsider`, `PctHeldInst` | `InsiderOwnershipPercent`, `InstitutionalOwnershipPercent` |
+| `ShortPctSharesOut`, `ShortPctFloat`, `ShortInterestPctChange` | `ShortPercentOfSharesOutstanding`, `ShortPercentOfFloat`, `ShortInterestChangePercent` |
+| `BookValueShare`, `PriceBookRatio`, `PriceTangibleBook`, `MarketCapToRevenue` | `BookValuePerShare`, `PriceToBook`, `PriceToTangibleBook`, `PriceToSales` |
+| `TevToRevenue`, `TevEbit`, `TevEbitda` | `EvToRevenue`, `EvToEbit`, `EvToEbitda` |
+| `Roa`, `Roe`, `ReturnOnCapital` | `ReturnOnAssets`, `ReturnOnEquity`, `ReturnOnTotalCapital` |
+| `ForwardDivPerShare`, `ForwardDivYield`, `ConsecutiveDivYears` | `ForwardDividendPerShare`, `ForwardDividendYield`, `ConsecutiveDividendGrowthYears` |
+| `NetDebtEbitda`, `TotalDebtEbitda`, `TotalDebtEquity`, `LtDebtEquity` | `NetDebtToEbitda`, `TotalDebtToEbitda`, `TotalDebtToEquity`, `LongTermDebtToEquity` |
+| `EbitInterestExp`, `EbitdaInterestExp`, `OcfToCurrentLiab` | `EbitToInterestExpense`, `EbitdaToInterestExpense`, `OperatingCashFlowToCurrentLiabilities` |
+| `TotalRevenues`, `Revenue1YrGrowth`, `QuarterlyRevGrowth` | `TotalRevenue`, `RevenueGrowth1Y`, `QuarterlyRevenueGrowth` |
+| `Ebitda1YrGrowth`, `NetIncome1YrGrowth`, `DilutedEps1YrGrowth` | `EbitdaGrowth1Y`, `NetIncomeGrowth1Y`, `EpsDilutedGrowth1Y` |
+| `NetEpsBasic`, `NetEpsDiluted`, `BasicEpsContOps`, `DilutedEpsContOps` | `EpsBasic`, `EpsDiluted`, `EpsBasicContinuingOps`, `EpsDilutedContinuingOps` |
+| `CommonSharesOut`, `TotalSharesOut`, `TotalCommonEquity` | `CommonSharesOutstanding`, `SharesOutstanding`, `CommonEquity` |
+| `CashAndStInvestments`, `TotalCurrentLiab` | `CashAndShortTermInvestments`, `TotalCurrentLiabilities` |
+| `LeveredFcf`, `UnleveredFcf`, `LeveredFcf1YrGrowth` | `LeveredFreeCashFlow`, `UnleveredFreeCashFlow`, `LeveredFreeCashFlowGrowth1Y` |
+| `Capex`, `CashFromOps`, `CashFromOps1YrGrowth` | `CapitalExpenditure`, `CashFromOperations`, `CashFromOperationsGrowth1Y` |
+| `FundField::InitialInvestment`, `FundField::AnnualReturnRank` | `MinInitialInvestment`, `AnnualReturnCategoryRank1Y` |
+
+- Predefined screeners take options and report a typed screener (#1029):
+
+| 3.4 | 4.0 |
+|---|---|
+| `finance::screener(Screener::DayGainers, 25)` | `finance::screener(Screener::DayGainers, &ScreenerOptions::new().count(25)?)` |
+| `ScreenerResults.screener_type`, a `String` | `screener`, a `Screener`; JSON `type` reads `most-actives` where it read `MOST_ACTIVES` |
+| `ScreenerResults.total`, an `Option<i64>` that was `None` for a predefined screener | `Option<u64>` holding Yahoo's count |
+| `Screener::parse(s)`, `Screener::valid_types()` | `s.parse::<Screener>()`, `Screener::all()` |
+| `Screener::as_scr_id()`, the Yahoo id such as `day_gainers` | `as_str()` or `to_string()`, the kebab-case name every surface uses, such as `day-gainers` |
+
+- `ScreenerOptions` fields are private; read them with `get_count()` and
+  `get_offset()`. `ScreenerOptions::count` returns a `Result`: a `count`
+  above 250 is `InvalidParameter { param: "count", .. }` when the options
+  are built, where 3.4 passed it on to Yahoo (#1038, #1059).
+- `ScreenerQuote.short_name` and `exchange` are `Option<String>`. 3.4
+  filled a missing name with the symbol and a missing exchange with `""`.
+  `CustomScreenerResults.total` is `Option<u64>`: a total Yahoo does not
+  send is `None` where it read `0`, and `next_offset` then keeps paging
+  until a page comes back empty (#1059).
+- A routed Yahoo screen returns `NotSupported` for criteria it cannot
+  apply: a `country` that is not a region, `actively_trading`, `is_etf` and
+  `is_fund`. 3.4 ignored them and returned rows the criteria should have
+  excluded (#1038).
+- `ScreenerQuoteType` no longer reads the `fund` and `funds` spellings; use
+  `mutualfund` (#1029).
+- The routed screen types `ScreenerFilters` and `ScreenerMatch` are
+  `ScreenCriteria` and `ScreenMatch`, and `ScreenCriteria::sector` takes a
+  `Sector` where it took a string (#1029).
+- `discovery().screener(&criteria)` returns `ScreenResults` with `rows`,
+  `total` and `offset`, where it returned a `Vec<ScreenMatch>`.
+  `ScreenCriteria` fields are private, and the setters are unchanged. On
+  Yahoo a `limit` above 250 is `InvalidParameter`, where it was clamped to
+  250, and `ScreenMatch.exchange` is `None` where it was `Some("")`
+  (#1059).
+- Screener values were checked against the lists Yahoo publishes. The
+  changes below still compile for a variant that survived, so a screen that
+  matched nothing in 3.4 can start matching (#1014, #1024):
+  - `Industry::screener_value()` joins a two-part name with the em dash
+    Yahoo matches on, without spaces, where it wrote a spaced hyphen. This
+    changes 31 values, `Industry::BanksDiversified` among them.
+  - `Industry` drops `Coal`, `ForestProducts`, `ChemicalManufacturing`,
+    `ManufacturingDiversified`, `MarinePortsAndServices`, `DataAnalytics`,
+    `HardwareAndSoftwareDistribution`, `ClosedEndFundDebt`,
+    `ClosedEndFundEquity`, `ClosedEndFundForeign` and `ExchangeTradedFund`,
+    and their slugs no longer parse as an `Industry` or resolve on the
+    industry routes. It gains `CokingCoal`, `RecreationalVehicles`,
+    `PackagingAndContainers`, `FinancialConglomerates`,
+    `EducationAndTrainingServices`, `AdvertisingAgencies`,
+    `AirportsAndAirServices` and `Airlines`.
+  - `ScreenerFundCategory` drops 32 variants: every `Eaa*` one,
+    `UsAllocation15To30Equity` to `UsAllocation85PlusEquity`,
+    `UsTargetDate2060`, `UsTargetDate2065Plus` and others Yahoo has no
+    category for. It gains 35.
+  - `ScreenerPeerGroup` keeps 17 of its 86 variants and gains 62, the fund
+    peer groups that match equity rows among them.
+  The field listing (`ScreenerFieldInfo::all`, `GET /v2/screeners/fields`)
+  names every value that is accepted.
+
+**Serialized JSON**
+
+- Every public model serializes its field names in camelCase. Models that
+  serialized their Rust names (`CompanyProfile`, `CryptoQuote`, the
+  filings, economic, auction and provider models) change:
+  `market_cap` is `marketCap`, `change_percent_24h` is `changePercent24h`.
+  There is no snake_case fallback on read, so JSON you stored from these
+  models, saved page cursors included, must be refetched or rewritten.
+  Enum values and DataFrame column names do not change (#991, #993).
+- EDGAR full-text search hits serialize `index`, `id`, `score` and `source`
+  where they kept the wire's underscore keys.
+  `TopHoldings.sector_weightings` deserializes from one flat object only
+  (#993).
+- REST and GraphQL responses already used camelCase and do not change.
+- `Options` serializes a flat object where it serialized Yahoo's
+  `optionChain.result[].options[]` envelope. The accessors (`calls()`,
+  `puts()`, `expiration_dates()`, `strikes()`) are unchanged, and the same
+  data is in the public fields `underlying_symbol`, `expiration_dates`,
+  `strikes` and `chains`. `has_mini_options` is gone from `OptionChain` and
+  from the JSON, as are the raw `quote` and `error` values. Stored `Options`
+  JSON must be refetched. REST, GraphQL and MCP option responses keep their
+  shape (#1028).
+
+```json
+{"underlyingSymbol": "AAPL", "expirationDates": ["2026-07-20"],
+ "strikes": [215.0],
+ "chains": [{"expirationDate": "2026-07-20", "calls": [], "puts": []}],
+ "providerId": "yahoo"}
+```
+
+- Option contracts serialize `changePercent` where they wrote
+  `percentChange` (#1031).
+- Backtest enums change spelling. `SignalDirection` and `PositionSide`
+  serialize in snake_case, `"long"` and `"scale_in"` where they wrote
+  `"Long"` and `"ScaleIn"`, and `Display` prints the same lowercase text
+  where it printed `LONG` and `SCALE_IN`. `OrderType` and `PositionSizing`
+  carry a `type` tag, as in `{"type": "buy_limit", "limitPrice": 1.0}`,
+  where the variant name was the key (#1030).
+- Indicator summary JSON follows the renamed fields: `macd.line` for
+  `macd.macd`, `aroon.up` and `aroon.down` for `aroonUp` and `aroonDown`,
+  and `supertrend.isUptrend`, a boolean, for `supertrend.trend`.
+  `StochasticData` writes `k` and `d` where it wrote `%K` and `%D` (#1030).
+
+- `SecurityIdKind` serializes as the OpenFIGI `idType`, `"ID_CUSIP"`
+  where it wrote `"Cusip"`, matching its `Display`. The 3.4 spellings
+  still deserialize (#1081).
+
+**Streaming**
+
+- `subscribe()` and a stream builder's `build()` connect before returning,
+  so an invalid URL, a TLS failure or a rejected key is an `Err` there
+  instead of a stream that ends at once. The first connect retries up to
+  three times within 30 seconds (#731).
+- `NewsStream::subscribe`, `NewsStreamBuilder::build`,
+  `EconomicStream::subscribe` and `EconomicStreamBuilder::build` return
+  `Result` like the other streams; add `?`. An `EconomicStream` with no
+  FRED key configured is `ProviderNotConfigured` there. A Massive-backed
+  `subscribe()` or `build()` returns `AuthenticationFailed` for a rejected
+  key where it returned `Stream { kind: Connect }` (#1040, #1041).
+- Every stream yields `finance_query::Result<T>` where it yielded `T`:
+  `PriceStream`, `TradeStream`, `DepthStream`, `OptionsChainStream`,
+  `NewsStream`, `EconomicStream` and `AlertStream`, and a batched stream
+  yields `Result<Vec<T>>`. A stream that fails for good yields one `Err`
+  and then ends; one closed with `close()` or by dropping every handle ends
+  with no error (#1040):
+
+```rust
+// 3.4
+while let Some(price) = stream.next().await {
+    println!("{} {}", price.symbol, price.price);
+}
+
+// 4.0
+while let Some(price) = stream.next().await {
+    let price = price?;
+    println!("{} {}", price.symbol, price.price);
+}
+```
+
+  The terminal errors are `Stream { kind: Connect }` once
+  `max_reconnect_attempts` reconnects have failed, `AuthenticationFailed`
+  when a Massive reconnect is rejected, and `AuthenticationFailed`,
+  `NotEntitled` or `ProviderNotConfigured` from an `EconomicStream` poll. A
+  dropped connection or a server close frame that reconnects, an
+  undecodable frame, a news source that fails to load and any other failed
+  poll are logged and not yielded (#1040, #1049).
+  One error does not end the stream: a consumer that falls more than the
+  channel capacity behind gets `Stream { kind: Lagged }` in place of the
+  updates it missed, where 3.x skipped them silently. A loop that returns
+  on every `Err` stops there, so match `StreamErrorKind::Lagged` and
+  continue when a gap is acceptable (#1052).
+  `AlertExt` and `StreamBatchExt` take streams of `Result` items.
+- `OptionsChainStream::add` and `remove` are `add_underlyings` and
+  `remove_underlyings`. `Tickers::remove_symbols` is no longer `async`;
+  drop the `.await` (#1041).
+
+- `PriceUpdate` field renames, with the JSON keys on REST and WebSocket
+  following the struct (#924, #1079):
+
+| 3.4 | 4.0 |
+|---|---|
+| `id` | `symbol` |
+| `time` | `timestamp_ms` (`Option<i64>`; JSON `timestampMs`) |
+| `expire_date` | `expiration` (`Option<NaiveDate>`) |
+| `options_type` (field and frame column) | `option_type` |
+| `strike_price`, JSON `strikePrice` | `strike` |
+| `vol_24hr`, JSON `vol24hr` | `volume_24h`, JSON `volume24h` |
+| `vol_all_currencies`, JSON `volAllCurrencies` | `volume_all_currencies`, JSON `volumeAllCurrencies` |
+
+- `PriceUpdate::timestamp_ms`, `expiration`, `strike` and
+  `underlying_symbol` are `Option`. They were `0` or `""` when absent; the
+  last three are now left out of the JSON. Volume, size and open interest
+  fields are `f64` (were `i64`), `mini_option` is `bool` and serializes as
+  `true` or `false`, and `price_hint` is `u8` (#924).
+- `PriceUpdate::currency`, `exchange`, `short_name`, `from_currency` and
+  `last_market` are `Option<String>`, and `open_interest` is `Option<f64>`.
+  They were `""` or `0.0` when the feed left them out; the JSON keys are now
+  omitted and the GraphQL fields are nullable. A zero open interest is kept
+  as `Some(0.0)` on an option tick and is `None` on any other quote type
+  (#951).
+- Every other `PriceUpdate` field a feed can leave out is `Option` as
+  well: `market_hours`, `change`, `change_percent`, `day_volume`,
+  `day_high`, `day_low`, `open_price`, `previous_close`, `last_size`,
+  `bid`, `bid_size`, `ask`, `ask_size`, `price_hint`, `volume_24h`,
+  `volume_all_currencies`, `circulating_supply`, `market_cap`,
+  `option_type` and `mini_option`. They were `0.0`, `false` or `Call` when
+  absent, and the JSON key is now omitted. `OptionType` and
+  `MarketHoursType` no longer implement `Default` (#1079).
+- `PriceUpdate.price` is `Option<f64>` too, `None` on a tick with no
+  price where it was `0.0`. The JSON key is omitted, the GraphQL field is
+  `Float`, and the frame column is null (#1099):
+
+```rust
+// 3.4
+println!("{}: {:.2}", update.symbol, update.price);
+
+// 4.0
+if let Some(price) = update.price {
+    println!("{}: {price:.2}", update.symbol);
+}
+```
+
+- `TradeTick.size` is `Option<f64>` and `TradeTick::notional()` returns
+  `Option<f64>`, `None` (JSON `null`) for a print without a size where
+  both were `0.0` (#1108).
+- `TradeStreamBuilder::build` with `AssetClass::Forex` or
+  `AssetClass::Indices` is `InvalidParameter` for `asset_class`, where it
+  was `Stream { kind: Connect }` (#1110).
+- GraphQL `GqlPriceUpdate.timestampMs` is the new `EpochMillis` scalar, a
+  JSON number of milliseconds since the Unix epoch, where it was `Int`. A
+  generated client needs a 64-bit mapping for the scalar (#951).
+- `OptionContractUpdate` renames `contract_symbol`, `underlying` and `time`
+  to `symbol`, `underlying_symbol` and `timestamp_ms`, and its `volume` and
+  `open_interest` are `Option<f64>`. `TradeTick` and `OrderBookUpdate`
+  rename `time` to `timestamp_ms: Option<i64>`. The frame column is still
+  `timestamp` (#924).
+- `AlertCondition::VolumeAbove` holds an `f64`: write
+  `VolumeAbove(1_000.0)`. `CotObservation` open interest and position
+  fields are `Option<f64>` (#924).
+- `AlertEvent` drops `symbol`, `price`, `change_percent` and `time`; read
+  them from `event.update`, the triggering `PriceUpdate` (#740).
+- `PriceSource::Polygon(AssetClass)` is `PriceSource::Massive(AssetClass)`,
+  behind the `massive` feature (#989).
+
+**Errors**
+
+- `FinanceError` variants drop the `Error` suffix and carry typed fields
+  (#926):
+
+| 3.4 | 4.0 |
+|---|---|
+| `HttpError(e)`, `JsonParseError(e)` | `Http { source, .. }`, `Json { source, .. }`, with boxed sources and a `provider` field (#1110) |
+| `RuntimeError(e)` | `Io(e)` |
+| `NetworkError { api }` | `Network { provider }` |
+| `ExternalApiError { api, status }` | `ExternalApi { provider, service, status }` |
+| `MacroDataError { provider, context }` | `Provider { provider, context }` |
+| `Timeout { timeout_ms }` | `Timeout { timeout }`, a `Duration` |
+| `RateLimited { retry_after: Some(secs) }` | `retry_after` is an `Option<Duration>` |
+| `ResponseStructureError`, `FeedParseError`, `IndicatorError`, `TranslationError`, `InternalError`, `ServerError` | `ResponseStructure`, `FeedParse`, `Indicator`, `Translation`, `Internal`, `Server` |
+| `ApiError(msg)`, `UnexpectedResponse(msg)` | `Provider { provider, context }` |
+| `NoProviderAvailable { operation, .. }` | `NoProviderAvailable { capability, .. }` |
+| `StreamError::ConnectionFailed(msg)` and the other `StreamError` variants | `FinanceError::Stream { kind, context }` with `StreamErrorKind::{Connect, Protocol, Closed}` |
+
+- Provider fields are the `Provider` enum where they were `String`
+  (`Option<Provider>` on `ExternalApi`), and error messages print the
+  provider id: `fred`, not `FRED`. To test an HTTP error for a timeout,
+  downcast the source:
+  `source.downcast_ref::<reqwest::Error>().is_some_and(|e| e.is_timeout())`.
+- `Ticker::client_handle` and `Tickers::client_handle` return
+  `Result<ClientHandle>`; add `?` (#926).
+- `errors` on batch responses is `SymbolMap<SymbolError>`, where the values
+  were strings. Read `error.category` and `error.message`; in JSON each
+  entry is `{"category": "not_found", "message": "..."}` (#984).
+- `ErrorCategory` gains `Provider`, which `FinanceError::Provider` reports
+  where it reported `Parsing` or `Other`. Yahoo auth failures are
+  `Provider` errors where they were `Internal`, and an invalid proxy URL is
+  `InvalidParameter` (#984).
+- `AuthenticationFailed`, `NotEntitled`, `RateLimited`, `Timeout` and
+  `Server` gain a `provider: Option<Provider>` field, which routed calls
+  fill in, and `SymbolNotFound` and `ResponseStructure` gain the same
+  field. `FinanceError::provider()` reads it from any variant. `ErrorCategory`
+  gains `Network`, which `Http`, `Network`, `Stream` and `Io` report where
+  they reported `Other` (#1031).
+- `ErrorCategory` is `#[non_exhaustive]`; a `match` on it needs a `_` arm
+  (#926).
+- A custom screener query that Yahoo rejects is
+  `InvalidParameter { param: "query", .. }`, which the server answers with
+  400. An empty `all`, `any` or `any_of`, a non-finite operand and a
+  `between` whose bounds are reversed are `InvalidParameter` when the query
+  runs (#1029).
+- Every `FinanceError` variant with named fields is `#[non_exhaustive]`.
+  Add `..` to a pattern, and build an error through its constructor, which
+  is the variant name in snake_case: `invalid_parameter(param, reason)`,
+  `timeout(duration)`, `stream(kind, context)`. Two differ:
+  `FinanceError::Provider` is built with `provider_error(provider, context)`
+  because `provider()` is the accessor, and a `SymbolNotFound` with no
+  symbol is `not_found(context)`. A `provider: Some(p)` field becomes
+  `.with_provider(p)`, and `service: Some(s)` on `ExternalApi` becomes
+  `.with_service(s)` (#1039):
+
+```rust
+// 3.4
+let err = FinanceError::AuthenticationFailed { context: "missing API key".to_string() };
+if let FinanceError::SymbolNotFound { symbol, context } = &err {}
+
+// 4.0
+let err = FinanceError::authentication_failed("missing API key");
+if let FinanceError::SymbolNotFound { symbol, context, .. } = &err {}
+```
+
+- `FinanceError::retry_after_secs()`, an `Option<u64>`, is `retry_after()`,
+  an `Option<Duration>` (#1041).
+- `FinanceError::Http` and `FinanceError::Json` are struct variants with
+  `provider: Option<Provider>` and `source`. Match `Http { source, .. }`,
+  and build one with `FinanceError::http(source)` or
+  `FinanceError::json(source)`, then `.with_provider(p)`. Errors from the
+  provider functions at the crate root and in the provider modules
+  (`edgar`, `fred`, `coingecko`, `fmp`, `alphavantage` and the others)
+  report that provider from `provider()`, where they reported `None`
+  (#1110):
+
+```rust
+// 3.4
+if let FinanceError::Http(source) = &error { eprintln!("transport: {source}") }
+
+// 4.0
+if let FinanceError::Http { source, .. } = &error { eprintln!("transport: {source}") }
+```
+
+- Error categories moved for these cases, in `category()` and in a batch
+  response's `SymbolError.category` (#1110):
+
+| Error | 3.4 | 4.0 |
+|---|---|---|
+| `ProviderNotConfigured`, `ProviderNotRegistered`, `Indicator` | `Other` | `Validation` |
+| `Http` that timed out | `Network`, no `retry_after()` | `Timeout`, `retry_after()` of 2 seconds |
+| `Http` whose body is not valid JSON | `Network`, retriable | `Parsing`, not retriable |
+
+- In a set that holds Yahoo and has no `CALENDAR` route, the calendar
+  falls back to the local NYSE and NASDAQ calendar after Yahoo. A calendar
+  kind neither serves (earnings, IPOs, dividends, splits, economic)
+  returns `NoProviderSupports` naming both, where it returned
+  `NotSupported` from Yahoo, and `Providers::health()` lists
+  `LocalMarketCalendar` (#1115).
+- `BacktestError` variants drop the `Error` suffix (#1030):
+
+| 3.4 | 4.0 |
+|---|---|
+| `StrategyError(msg)`, `PositionError(msg)`, `IndicatorError(e)` | `Strategy(msg)`, `Position(msg)`, `Indicator(e)` |
+| `ChartError(msg)`, a `String` | `Chart(source)`, the upstream error boxed as its `source()` |
+
+**Percent points and fractions**
+
+- Stop multiplying by 100 on these Yahoo fields, which are now percent
+  points: `EarningsSurprise.surprise_percent` from Yahoo (#747); and, in
+  `quoteSummary`, earnings history `surprise_percent`, institution and fund
+  `held_percent` and `change_percent`, major holders, key statistics
+  `held_percent_*`, `short_percent_of_float` and `shares_percent_shares_out`,
+  net share purchase activity, top holdings, fund and equity performance
+  returns, and the screener moving-average change percents. ETF holding
+  `weight` stays a fraction. REST, GraphQL and MCP change the same way
+  (#904).
+- Backtest outputs are fractions (`0.05` is 5%). Fields whose value changed
+  are renamed so old code fails to compile; multiply by 100 where you
+  printed percents (#741):
+
+| 3.4 | 4.0 |
+|---|---|
+| `total_return_pct`, `annualized_return_pct` | `total_return`, `annualized_return` |
+| `avg_trade_return_pct`, `avg_win_pct`, `avg_loss_pct` | `avg_trade_return`, `avg_win_return`, `avg_loss_return` |
+| `Trade.return_pct` | `net_return` |
+| `benchmark_return_pct`, `buy_and_hold_return_pct` | `benchmark_return`, `buy_and_hold_return` |
+| `BenchmarkMetrics.alpha` | `jensens_alpha` |
+| `MonteCarloResult.total_return` | `total_return_dist` |
+| `Position::unrealized_return_pct()` | `unrealized_return()` |
+| `max_drawdown_pct`, `EquityPoint.drawdown_pct`, `time_in_market_pct` | `max_drawdown`, `drawdown`, `time_in_market` (same value) |
+| `max_drawdown_percentage()` | removed; use `max_drawdown * 100.0` |
+| REST and GraphQL `totalReturnPct`, `annualizedReturnPct`, `avgTradeReturnPct`, `avgWinPct`, `avgLossPct`, `returnPct`, `maxDrawdownPct`, `drawdownPct`, `timeInMarketPct` | `totalReturn`, `annualizedReturn`, `avgTradeReturn`, `avgWinReturn`, `avgLossReturn`, `netReturn`, `maxDrawdown`, `drawdown`, `timeInMarket` |
+
+- Backtest inputs that held fractions under a `_pct` name are renamed `_rate`
+  or `_fraction`, with no aliases in the library, REST, GraphQL or MCP
+  (#914):
+
+| 3.4 | 4.0 |
+|---|---|
+| `commission_pct`, `slippage_pct`, `spread_pct`, `transaction_tax_pct` | `commission_rate`, `slippage_rate`, `spread_rate`, `transaction_tax_rate` |
+| `maintenance_margin_pct` | `maintenance_margin_rate` |
+| `stop_loss_pct`, `take_profit_pct`, `trailing_stop_pct` | `stop_loss_rate`, `take_profit_rate`, `trailing_stop_rate` |
+| `bracket_stop_loss_pct`, `bracket_take_profit_pct`, `bracket_trailing_stop_pct` | `bracket_stop_loss_rate`, `bracket_take_profit_rate`, `bracket_trailing_stop_rate` |
+| `trail_pct` (`TrailingStop`, `TrailingTakeProfit`) | `trail_rate` |
+| `position_size_pct` | `position_size_fraction` |
+| `PositionSizing::Atr` `risk_pct` | `risk_fraction` |
+| `PositionSizing::VolatilityTarget` `target_vol_pct` | `target_vol` |
+
+- The `StopLoss` and `TakeProfit` conditions name their field
+  `stop_loss_rate` and `take_profit_rate`, where both were `pct`. The value
+  is still a fraction (#949).
+- `five_year_avg_dividend_yield` on `SummaryDetail` and `Quote` is a
+  fraction like `dividend_yield`: `0.46` becomes `0.0046`, and its `fmt`
+  string reads `0.46%`. Yahoo sends this one field in percent points. REST,
+  GraphQL, MCP and frames carry the new value (#949).
+- `dividend_yield` on a predefined screener's `ScreenerQuote` is a fraction
+  like `Quote.dividend_yield`: `0.78` becomes `0.0078`. REST, GraphQL, MCP
+  and frames carry the new value. Custom screener filters and columns stay
+  in percent points, so `EquityField::ForwardDividendYield.gt(3.0)` means
+  a yield above 3% (#1029).
+- The strategy refs `price_change_pct()` and `gap_pct()` are
+  `price_change_rate()` and `gap_rate()` and return fractions: write
+  `price_change_rate().above(0.02)` where it was
+  `price_change_pct().above(2.0)` (#1030).
+- ZigZag takes its reversal threshold as a fraction under the same names:
+  `zigzag(&highs, &lows, 0.05)` and `Indicator::zigzag(0.05)` where the
+  argument was `5.0`. A `5.0` still compiles and now means 500% (#1030).
+
+**Backtesting and indicators**
+
+- `Indicator` variants are `#[non_exhaustive]` struct variants built through
+  constructors, and the enum is no longer `Copy`: clone it where it was
+  copied. `Indicator::with_defaults` and the `IndicatorType` alias are
+  removed (#1030):
+
+| 3.4 | 4.0 |
+|---|---|
+| `Indicator::Sma(20)`, `Indicator::Rsi(14)`, `Indicator::Obv` | `Indicator::sma(20)`, `Indicator::rsi(14)`, `Indicator::obv()` |
+| `Indicator::PivotPointsStandard`, `Indicator::PivotPointsFibonacci` | `Indicator::pivot_points()`, `Indicator::fibonacci_pivot_points()`, the variants `PivotPoints` and `FibonacciPivotPoints` (#1077) |
+| `Indicator::Macd { fast: 12, slow: 26, signal: 9 }` | `Indicator::macd(12, 26, 9)` |
+| `Indicator::Bollinger { period, std_dev }` | `Indicator::bollinger_bands(period, std_dev)`, the variant `BollingerBands` |
+| `Indicator::Ichimoku { conversion, base, lagging, displacement }` | `Indicator::ichimoku(conversion, base, span_b, lagging, displacement)` |
+
+- Indicator results and their fields use one name each (#1030):
+
+| 3.4 | 4.0 |
+|---|---|
+| `BollingerBands` | `BollingerBandsResult` |
+| `SuperTrendResult`, `SuperTrendData`, `SuperTrendFollow` | `SupertrendResult`, `SupertrendData`, `SupertrendFollow` |
+| `IndicatorResult::Bollinger`, `Keltner`, `Donchian`, `SuperTrend` | `IndicatorResult::BollingerBands`, `KeltnerChannels`, `DonchianChannels`, `Supertrend` |
+| `MacdResult.macd_line`, `signal_line` | `line`, `signal` |
+| `AroonResult.aroon_up`, `aroon_down` | `up`, `down` |
+| `MacdData.macd` | `line` |
+| `AroonData.aroon_up`, `aroon_down` | `up`, `down` |
+| `SuperTrendData.trend`, `"up"` or `"down"` | `SupertrendData.is_uptrend`, a `bool` |
+
+- `indicators::sma` and `ema`, and `Chart::sma` and `Chart::ema`, return a
+  `Result` and reject a zero period; add `?` (#1030).
+- Ichimoku takes the Span B period as `span_b`, after `base`:
+  `ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26)`. 3.4 used twice
+  the `base` period for Span B. `Indicator::warmup_bars` for the default Ichimoku is 78 where it
+  was 52, so a `StrategyBuilder` strategy that reads Ichimoku warms up for
+  26 more bars (#1030).
+- Strategy refs are renamed like their indicators, and one comparison
+  method takes either a ref or an `f64` (#1030, #1076):
+
+| 3.4 | 4.0 |
+|---|---|
+| `above_ref(r)`, `below_ref(r)`, `crosses_above_ref(r)`, `crosses_below_ref(r)` | `above(r)`, `below(r)`, `crosses_above(r)`, `crosses_below(r)` |
+| `bollinger(..)`, `donchian(..)`, `mcginley(..)` | `bollinger_bands(..)`, `donchian_channels(..)`, `mcginley_dynamic(..)` |
+| `keltner(period, multiplier, atr_period)` | `keltner_channels(period, atr_period, multiplier)` |
+| `coppock_curve(wma_period, long_roc, short_roc)` | `coppock_curve(long_roc, short_roc, wma_period)` |
+| `ichimoku()`, `ichimoku_custom(conversion, base, lagging, displacement)` | `ichimoku(conversion, base, span_b, lagging, displacement)`; the 3.4 default is `ichimoku(9, 26, 52, 26, 26)` |
+| `macd(..).signal_line()` | `macd(..).signal()` |
+| `StochasticRsiRef` | `StochasticRsiKRef` |
+| `supertrend(..).uptrend()` | `supertrend(..).is_uptrend()` |
+| `SupertrendUptrendRef` | `SupertrendIsUptrendRef` |
+| `BollingerConfig`, `DonchianConfig`, `KeltnerConfig` | `BollingerBandsConfig`, `DonchianChannelsConfig`, `KeltnerChannelsConfig` |
+| `PriceChangePct`, `GapPct` | `PriceChangeRate`, `GapRate` |
+| `BullPowerRef`, `BearPowerRef` | `ElderBullPowerRef`, `ElderBearPowerRef`, from `elder_ray(p).bull_power()` and `bear_power()` |
+
+  `coppock_curve` keeps its name and its three arguments are all `usize`,
+  so a call in the 3.4 order compiles and computes a different curve. The
+  conditions `AboveRef`, `BelowRef`, `CrossesAboveRef` and `CrossesBelowRef`
+  are removed, and `Above`, `Below`, `CrossesAbove` and `CrossesBelow` take
+  two type parameters. Ref structs and their config types no longer expose
+  fields, and `AlmaConfig` and `ParabolicSarConfig` are removed.
+  `AccumulationDistributionRef`, `ChaikinOscillatorRef`, `ObvRef`,
+  `TrueRangeRef` and `VwapRef` are no longer `Copy`; clone one to reuse it.
+- `required_indicators` on `Strategy`, `Condition` and `IndicatorRef`
+  returns `Vec<Indicator>` where it returned `Vec<(String, Indicator)>`.
+  The engine stores each series under `Indicator::keys()`, so a strategy
+  that named its own series reads the fixed key, as in
+  `ctx.indicator("sma_20")`; a key no required indicator produces reads
+  `None`. Four key families changed: `supertrend_uptrend_10_3` is
+  `supertrend_is_uptrend_10_3`, Keltner keys end
+  `{period}_{atr_period}_{multiplier}` where the multiplier came second,
+  Coppock keys end `{long_roc}_{short_roc}_{wma_period}` where
+  `wma_period` came first, and Ichimoku keys carry `span_b` after `base`,
+  as in `ichimoku_base_line_9_26_52_26_26` (#1030).
+- Every built-in series key now starts with its indicator function name,
+  and a multi-output key is `{function}_{output}_{params}`. Keys that
+  already matched (`sma_`, `ema_`, `rsi_`, `macd_`, `supertrend_`, `aroon_`,
+  `stochastic_` and others) are unchanged. `{p}` is the parameter list,
+  in the order given above. Fibonacci retracement keys gain the period;
+  3.4 had none (#1060):
+
+| 3.4 | 4.0 |
+|---|---|
+| `mcginley_{p}` | `mcginley_dynamic_{p}` |
+| `stoch_rsi_k_{p}`, `stoch_rsi_d_{p}` | `stochastic_rsi_k_{p}`, `stochastic_rsi_d_{p}` |
+| `ao_{p}` | `awesome_oscillator_{p}` |
+| `coppock_{p}` | `coppock_curve_{p}` |
+| `psar_{p}` | `parabolic_sar_{p}` |
+| `chop_{p}` | `choppiness_index_{p}` |
+| `chaikin_osc` | `chaikin_oscillator` |
+| `ad` | `accumulation_distribution` |
+| `bop`, `bop_{p}` | `balance_of_power`, `balance_of_power_{p}` |
+| `bollinger_{upper,middle,lower}_{p}` | `bollinger_bands_{upper,middle,lower}_{p}` |
+| `keltner_{upper,middle,lower}_{p}` | `keltner_channels_{upper,middle,lower}_{p}` |
+| `donchian_{upper,middle,lower}_{p}` | `donchian_channels_{upper,middle,lower}_{p}` |
+| `elder_bull_{p}`, `elder_bear_{p}` | `elder_ray_bull_power_{p}`, `elder_ray_bear_power_{p}` |
+| `ichimoku_conversion_{p}` | `ichimoku_conversion_line_{p}` |
+| `ichimoku_base_{p}` | `ichimoku_base_line_{p}` |
+| `ichimoku_leading_a_{p}` | `ichimoku_leading_span_a_{p}` |
+| `ichimoku_leading_b_{p}` | `ichimoku_leading_span_b_{p}` |
+| `ichimoku_lagging_{p}` | `ichimoku_lagging_span_{p}` |
+| `pivot`, `pivot_{r1,r2,r3,s1,s2,s3}` | `pivot_points_{pivot,r1,r2,r3,s1,s2,s3}` |
+| `fib_pivot`, `fib_pivot_{r1,r2,r3,s1,s2,s3}` | `fibonacci_pivot_points_{pivot,r1,r2,r3,s1,s2,s3}` |
+| `ha_{open,high,low,close}` | `heikin_ashi_{open,high,low,close}` |
+| `fib_{swing_high,swing_low}` | `fibonacci_retracement_{swing_high,swing_low}_{p}` |
+| `fib_{23_6,38_2,50,61_8,78_6}` | `fibonacci_retracement_level_{23_6,38_2,50,61_8,78_6}_{p}` |
+
+  The indicator summary frame columns `elder_ray_bull_power` and
+  `elder_ray_bear_power` are a separate namespace from these keys.
+- `Strategy::setup` takes `IndicatorSeries<'_>`, read with `get(key)`,
+  where it took the `HashMap`. `StrategyContext::indicators` and
+  `indicator_index` are private; use `ctx.indicator(key)` and
+  `ctx.indicator_prev(key)` (#1030).
+- `PositionExtremes` and `HtfIndicatorSpec` are `#[non_exhaustive]`.
+  `PendingOrder`, `SizingContext`, `PerformanceMetrics::calculate` and the
+  cost and sizing helpers on `BacktestConfig`, such as
+  `calculate_commission`, `calculate_position_size` and
+  `apply_entry_slippage`, are no longer public (#1030, #1042).
+- A backtest run without a config annualizes on the chart interval:
+  `Ticker::backtest(.., None)`, `Ticker::backtest_with_benchmark` and
+  `Tickers::backtest` set `bars_per_year` from `interval.bars_per_year()`,
+  1638 for `OneHour` and 52 for `OneWeek`, where they used 252 for every
+  interval. Sharpe, Sortino and the annualized figures of an intraday or
+  weekly run change; a daily run is unaffected (#1042).
+- `atr`, `patterns`, `MacdResult` and `BollingerBandsResult` are under
+  `finance_query::indicators` where they were also at the crate root.
+  `IndicatorSeries::get` returns `Option<&[Option<f64>]>` where it returned
+  a `&Vec` (#1042).
+- `IndicatorError::InvalidPeriod` is removed. A bad period, a bad
+  `deviation_rate` and an unsupported indicator are all
+  `InvalidParameter { param, reason }`, and inputs of different lengths are
+  `LengthMismatch`. The enum gains `Custom`, which boxes an error from a
+  custom indicator (#1042, #1077).
+- The struct variants of `PositionSizing`, `OrderType` and
+  `MonteCarloMethod` are `#[non_exhaustive]`; a pattern needs `..`, and a
+  literal becomes a constructor (#1042):
+
+| 3.4 | 4.0 |
+|---|---|
+| `PositionSizing::Atr { risk_fraction, atr_period, atr_multiple }` | `PositionSizing::atr(risk_fraction, atr_period, atr_multiple)` |
+| `PositionSizing::VolatilityTarget { .. }`, `FractionalKelly { .. }` | `PositionSizing::volatility_target(target_vol, lookback)`, `fractional_kelly(kelly_fraction, lookback_trades)` |
+| `OrderType::BuyLimit { .. }`, `BuyStop`, `SellLimit`, `SellStop`, `BuyStopLimit` | `OrderType::buy_limit(limit_price)`, `buy_stop(stop_price)`, `sell_limit(limit_price)`, `sell_stop(stop_price)`, `buy_stop_limit(stop_price, limit_price)` |
+| `MonteCarloMethod::BlockBootstrap { .. }`, `StationaryBootstrap { .. }` | `MonteCarloMethod::block_bootstrap(block_size)`, `stationary_bootstrap(mean_block_size)` |
+
+- A `SignalStrength` outside `0.0..=1.0` fails to deserialize (#1042).
+- Bull/Bear Power and Elder Ray were the same calculation under two names.
+  One indicator remains, Elder Ray (#1042):
+
+| 3.4 | 4.0 |
+|---|---|
+| `indicators::bull_bear_power(h, l, c, p)`, `BullBearPowerResult` | `indicators::elder_ray(h, l, c, p)`, `ElderRayResult` with the same `bull_power` and `bear_power` fields |
+| `Indicator::BullBearPower(p)`, `IndicatorResult::BullBearPower` | `Indicator::elder_ray(p)`, `IndicatorResult::ElderRay` |
+| Series keys `bull_power_{p}`, `bear_power_{p}` | `elder_ray_bull_power_{p}`, `elder_ray_bear_power_{p}` |
+| `IndicatorsSummary.bull_bear_power`, `BullBearPowerData`; JSON `bullBearPower` | `elder_ray`, `ElderRayData`; JSON `elderRay` |
+| `IndicatorsSummary.elder_ray_index`, JSON `elderRayIndex`, which held the same values | `elder_ray`, JSON `elderRay` (#1077) |
+| `refs::bull_power(p)`, `refs::bear_power(p)`, `refs::elder_bull_power(p)`, `refs::elder_bear_power(p)` | `refs::elder_ray(p).bull_power()`, `refs::elder_ray(p).bear_power()` |
+| Strategy spec names `bullPower`, `bearPower`, `elderBullPower`, `elderBearPower` | `{"elderRay": {"period": 13, "output": "bullPower"}}`, or `"bearPower"` |
+
+- A ratio with no finite value is `None` where it was `f64::MAX`:
+  `PerformanceMetrics.profit_factor`, `calmar_ratio`, `omega_ratio` and
+  `tail_ratio` are `Option<f64>`, `null` in JSON and frames, so a run with
+  no losing trade has no profit factor. The same fields on `ComparisonRow`,
+  with `rank_score`, are `Option<f64>`, `ParetoPoint.scores` is
+  `Vec<Option<f64>>`, and `MonteCarloResult.profit_factor` is
+  `PercentileStats<Option<f64>>` (#1042).
+- The same holds for `sharpe_ratio`, `sortino_ratio`, `kelly_criterion`,
+  `recovery_factor` and `martin_ratio` on `PerformanceMetrics`, and for
+  `sharpe_ratio`, `sortino_ratio` and `kelly_criterion` on `ComparisonRow`.
+  `BacktestResult::rolling_sharpe` is `Vec<Option<f64>>`,
+  `MonteCarloResult.sharpe_ratio` is `PercentileStats<Option<f64>>`, and
+  `BenchmarkMetrics.information_ratio` is `None` where it was `0.0` for a
+  zero tracking error. In the risk module, `risk::omega_ratio`,
+  `risk::kelly_criterion`, `RiskSummary.omega_ratio` and
+  `RiskSummary.kelly_criterion` are `Option<f64>`. `None` means unbounded upward, such as a positive return
+  with no volatility, so rankings and the optimizer place it first
+  (#1048).
+- `RiskSummary` names its ratios like `PerformanceMetrics`: `sharpe`,
+  `sortino`, `calmar`, `kelly` and `omega` are `sharpe_ratio`,
+  `sortino_ratio`, `calmar_ratio`, `kelly_criterion` and `omega_ratio`, in
+  Rust, JSON (`sharpeRatio`), frames, GraphQL, REST and MCP, with no
+  aliases. `var_95`, `var_99`, `parametric_var_95`, `cvar_95`, `cvar_99`
+  and `parametric_cvar_95` are `Option<f64>`, `None` (`null`) where they
+  were `0.0` for too little data. The `risk` feature no longer enables
+  `indicators`; add it if you relied on that (#1083).
+- `BenchmarkMetrics.tracking_error` is `Option<f64>`, and `None` (`null`
+  in JSON) where it was `0.0` because fewer than 2 bars aligned with the
+  benchmark (#1051). `beta` and `jensens_alpha` are `Option<f64>` too:
+  `beta` is `None` in the same case and for a benchmark with no variance,
+  and `jensens_alpha` is `None` whenever `beta` is (#1054).
+- `PerformanceMetrics.sqn` and `ComparisonRow.sqn` are `Option<f64>`, and
+  `tail_ratio` is `None` where it was `Some(0.0)` for fewer than 2 trades.
+  For these two fields `None` covers two cases: unbounded upward (a zero
+  5th-percentile return with a positive 95th, or zero deviation) and
+  undefined (fewer than 2 trades). `ComparisonReport::winner()` returns
+  `Option<&str>` (#1060).
+- Every metric with no defined value is `None`, where several were `0.0`
+  (#1101):
+  - `sharpe_ratio`, `sortino_ratio`, `calmar_ratio`, `profit_factor`,
+    `kelly_criterion`, `omega_ratio`, `tail_ratio`, `recovery_factor` and
+    `martin_ratio` are `None` for no trades, a flat curve, fewer than 2
+    returns, or a zero denominator over a zero numerator. A ranking puts
+    an undefined `None` last and an unbounded one first.
+  - `annualized_return` on `PerformanceMetrics` and `ComparisonRow` is
+    `Option<f64>`: `None` for a curve spanning no time, an overflowing
+    rate and a period slice under half a year. It is computed from the
+    first and last timestamps, so it changes wherever `bars_per_year` did
+    not match the series' calendar span, and `calmar_ratio` and
+    `martin_ratio` follow it.
+  - `win_rate`, `avg_trade_return`, `avg_trade_duration_secs` and
+    `expectancy` are `Option<f64>`, `None` without trades.
+    `avg_win_return`, `avg_win_duration_secs` and `largest_win` are `None`
+    without a winning trade, and the loss fields without a losing trade.
+    `ComparisonRow.win_rate` and `expectancy` follow.
+
+```rust
+// 3.4
+let pct = result.metrics.annualized_return * 100.0;
+let win = result.metrics.win_rate * 100.0;
+
+// 4.0
+let pct = result.metrics.annualized_return.map(|r| r * 100.0);
+let win = result.metrics.win_rate.map(|r| r * 100.0);
+```
+
+- Backtest metrics use their textbook definitions, and two renames mark
+  the ones whose meaning moved (#1109):
+
+| 3.4 | 4.0 |
+|---|---|
+| `PerformanceMetrics.serenity_ratio`, JSON `serenityRatio` | `martin_ratio`, `martinRatio`: excess annualized return over the ulcer index |
+| `PerformanceMetrics.ulcer_index`, `RiskSummary.ulcer_index`, JSON `ulcerIndex` | `ulcer_index_percent`, `ulcerIndexPercent`, 0 to 100 as before |
+| `BacktestEngine::run_with_benchmark(.., benchmark_symbol, benchmark_candles)` | the same with `benchmark_dividends: &[Dividend]` after `benchmark_candles`; pass `&[]` for a price-only benchmark |
+
+```rust
+// 3.4
+let ulcer = result.metrics.ulcer_index;
+engine.run_with_benchmark("AAPL", &candles, strategy, &dividends, "SPY", &spy)?;
+
+// 4.0
+let ulcer = result.metrics.ulcer_index_percent;
+engine.run_with_benchmark("AAPL", &candles, strategy, &dividends, "SPY", &spy, &spy_dividends)?;
+```
+
+  `PerformanceMetrics` gains `annualized_volatility` and `payoff_ratio`,
+  `BacktestConfig` gains `benchmark_bars_per_year`, which the paired
+  benchmark metrics use when set, and a portfolio `SymbolData` gains
+  `bars_per_year` and `with_bars_per_year` for its own calendar.
+  `ChartMeta::bars_per_year(interval)` gives the calendar a chart's
+  instrument type implies, and `FinanceError::is_not_served` tells a
+  provider that does not serve the data from a failed fetch.
+- `RebalanceMode` is `AllocationMode`, and `PortfolioConfig::rebalance`,
+  field and builder method, is `allocation`. The JSON key stays
+  `rebalance`. Every mode sizes a position once, at entry (#1101).
+- `WalkForwardConfig.grid` is private; keep your own copy of the
+  `GridSearch`. `WalkForwardConfig::run` with `step_bars` below
+  `out_of_sample_bars` is `InvalidParameter`, and `run_with_benchmark`
+  and `Ticker::backtest_with_benchmark` are `InvalidParameter` when the
+  benchmark shares no time span with the candles. `MonteCarloMethod`
+  gains `Bootstrap` (#1101).
+- `StrategyContext::indicator_at(name, i)` for a bar after the current one
+  is `None` where it returned the future value (#1088).
+- An order on the wrong side of its signal is an error:
+  `OrderType::SellLimit` or `SellStop` on a long signal, or a `Buy*` order
+  on a short, returns `BacktestError::InvalidParameter { param:
+  "order_type" }` where it filled as an entry. `PortfolioEngine::run`
+  returns the same for any non-market `order_type`, which it filled at the
+  next open, and `InvalidParameter` for duplicate symbols, an empty or
+  unsorted series, custom weights that fund no symbol and
+  `max_total_positions(0)` (#1088).
+- An indicator that has too few bars for any value returns
+  `IndicatorError::InsufficientData` where it returned a series of
+  `None`: `sma`, `ema`, `coppock_curve`, `stochastic`, `stochastic_rsi`,
+  `parabolic_sar` and `balance_of_power`. A backtest whose SMA or EMA is
+  longer than its candle history fails with that error where it ran with
+  no signals. `choppiness_index` with a period below 2 is
+  `InvalidParameter` (#1103):
+
+```rust
+// 3.4
+let sma_200 = sma(&closes, 200)?; // all None when closes.len() < 200
+
+// 4.0
+let sma_200 = match sma(&closes, 200) {
+    Ok(values) => values,
+    Err(IndicatorError::InsufficientData { .. }) => vec![None; closes.len()],
+    Err(e) => return Err(e.into()),
+};
+```
+- `Strategy::setup` returns `Result<()>` and `Strategy::on_candle` returns
+  `Result<Signal>`; an error ends the run with that error and no partial
+  result, for every symbol in a portfolio run. `Signal::scale_in`,
+  `Signal::scale_out` and `Position::partial_close` return `Result` and
+  reject an out-of-range or non-finite fraction where they clamped it.
+  `scale_in` and `scale_out` take `(timestamp, price, fraction)` where the
+  fraction came first. The bracket builders `stop_loss`, `take_profit` and
+  `trailing_stop` on `Signal` return `Result<Signal>` and reject a rate
+  outside the ranges below, where they took its absolute value.
+  `EnsembleStrategy::add` returns `Result` for the same reason, and
+  `EnsembleStrategy::build` is removed (#1060, #1076):
+
+```rust
+// 3.4
+impl Strategy for MyStrategy {
+    fn on_candle(&self, ctx: &StrategyContext) -> Signal {
+        Signal::scale_in(0.25, ctx.timestamp(), ctx.close())
+    }
+}
+let ensemble = EnsembleStrategy::new("mix")
+    .add(SmaCrossover::new(10, 50), 0.6)
+    .build();
+
+// 4.0
+impl Strategy for MyStrategy {
+    fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
+        Signal::scale_in(ctx.timestamp(), ctx.close(), 0.25)
+    }
+}
+let ensemble = EnsembleStrategy::new("mix").add(SmaCrossover::new(10, 50), 0.6)?;
+```
+
+- `BacktestConfig::max_positions`, with the builder's `max_positions()` and
+  `unlimited_positions()`, is removed; no engine read it.
+  `PortfolioConfig::max_allocation_per_symbol` and its builder method are
+  `max_symbol_fraction`. The parameter fields of the prebuilt strategies
+  (`SmaCrossover`, `RsiReversal`, `MacdSignal`, `BollingerMeanReversion`,
+  `SupertrendFollow`, `DonchianBreakout`) are private and read through
+  getters: `SmaCrossover::fast_period` and `slow_period` are `fast()` and
+  `slow()`, and `exit_at_middle` reads as `exits_at_middle()` (#1060).
+- Four backtest enums serialize differently, so stored JSON must be
+  rewritten (#1060):
+
+| Type | 3.4 JSON | 4.0 JSON |
+|---|---|---|
+| `OptimizeMetric` | `"SharpeRatio"` | `"sharpe_ratio"` |
+| `RebalanceMode`, now `AllocationMode` | externally tagged, PascalCase | `{"type": "equal_weight"}`, `{"type": "custom_weights", "weights": {..}}` |
+| `MonteCarloMethod` | externally tagged, PascalCase | `{"type": "block_bootstrap", "blockSize": 3}` |
+| `ParamValue` | `{"Int": 10}`, `{"Float": 0.5}` | `10`, `0.5`; a whole number without a decimal point reads as `Int`, so compare through `as_float()` |
+
+- `Ticker::backtest`, `Ticker::backtest_with_benchmark` and
+  `Tickers::backtest` record a failed dividend fetch in
+  `BacktestResult.diagnostics`, per symbol for `Tickers`. 3.4 ran without
+  dividend income and said nothing (#1060).
+- Duration metrics carry their unit, in Rust, JSON, GraphQL and frames
+  (#1042):
+
+| 3.4 | 4.0 |
+|---|---|
+| `max_drawdown_duration: i64`, a bar count | `max_drawdown_bars: usize` |
+| `avg_trade_duration`, `avg_win_duration`, `avg_loss_duration` | `avg_trade_duration_secs`, `avg_win_duration_secs`, `avg_loss_duration_secs` |
+| `max_idle_period` | `max_idle_secs` |
+
+- Parameter maps are `BTreeMap<String, ParamValue>` where they were
+  `HashMap`: `OptimizationResult.params`, `ParetoPoint.params`,
+  `WindowResult.optimized_params` and the factory closure every optimizer,
+  walk-forward and Pareto run takes. `SignalMetadata.indicators` is a
+  `BTreeMap<String, f64>`. Keys now iterate and serialize in sorted order
+  (#1042).
+- The condition structs `StopLoss`, `TakeProfit`, `HeldForBars`,
+  `TrailingStop` and `TrailingTakeProfit` are `#[non_exhaustive]`; build
+  them through the condition functions (#1076).
+
+**Results that change**
+
+Code that ran on 3.4 can fail or report different numbers on 4.0 with no
+change on your side. Each entry says what moved.
+
+- `BacktestConfig` is validated before a run, in `BacktestEngine::run`,
+  grid search, Bayesian search and walk-forward. A stop-loss or
+  trailing-stop rate must be in `(0, 1]`, and a take-profit or
+  trailing-take-profit rate finite and above 0. `Some(0.0)` ran on 3.4 and
+  is an error now (#1076).
+- `between(low, high)` is true at both bounds, so a condition such as
+  `rsi(14).between(30.0, 70.0)` also holds at exactly 30 and 70 (#1076).
+- A prebuilt strategy with contradictory parameters fails in `setup`
+  where it ran and traded nothing or nonsense: `SmaCrossover` with
+  `fast >= slow`, `RsiReversal` with thresholds out of order or NaN, and
+  a Bollinger or Supertrend multiplier at or below 0 (#1076).
+- Indicator functions reject parameters they used to compute with: a
+  zero, negative, NaN or infinite `std_dev`, `multiplier`, `sigma`, `step`,
+  `max` or `deviation_rate`, an ALMA `offset` outside `0..=1`, and a
+  Parabolic SAR `max` below `step`. Each is
+  `IndicatorError::InvalidParameter`, and a backtest that uses one fails
+  when its indicators are computed (#1077).
+- A Yahoo price tick with a zero size, volume, supply or market cap
+  decodes that field to `None`, and an unknown session code is `None`
+  where it read as pre-market. A Massive snapshot no longer sets
+  `market_hours`. Alert price conditions (`PriceAbove`, `PriceBelow`,
+  `CrossesAbove`, `CrossesBelow`) skip a tick whose price is zero;
+  `PriceBelow` and `CrossesBelow` used to fire on such heartbeats (#1079).
+- Risk figures change where 3.4 approximated. The normal quantile is
+  computed (Wichura's AS241) where it was read from a step table, so a
+  confidence between the table's steps no longer uses the step below it:
+  parametric VaR at 0.97 used the 0.95 z-score of 1.645 and now uses
+  1.881, and 0.9999 used the 0.999 value. Historical VaR picks the same
+  tail rank at every confidence, where float error moved it by one
+  observation at some levels. `Ticker::risk` pairs benchmark returns by
+  date, where a benchmark with a missing bar gave no beta or one computed
+  on shifted days (#1083).
+- `ChartMeta.gmt_offset` is populated; it was always `None` (#1083).
+- Alpha Vantage returns what was asked for or an error. Dividends and
+  splits are parsed, where they came back empty. Intraday timestamps are
+  read as US Eastern, where they were read as UTC. A chart honours its
+  range and interval, an unknown symbol is an error where it was a
+  zero-filled quote, and options come from the historical chain, with
+  `NotSupported` when no expiration is given. A spent daily quota is
+  `RateLimited` with a 24 hour hint, and a premium-only `outputsize=full`
+  is `NotEntitled` (#1087).
+- For every provider, a `RateLimited` hint longer than
+  `RetryPolicy::max_retry_after` (300 seconds by default) returns the
+  error at once, so dispatch moves to the next provider. It used to sleep
+  (#1087).
+- URL path segments built from a symbol or id are percent-encoded, and a
+  Yahoo error no longer carries the request URL. The Senate trades
+  scraper starts Chromium with its sandbox; a non-root process that
+  cannot start the sandbox needs `FINANCE_QUERY_CHROMIUM_NO_SANDBOX=1`,
+  where it ran unsandboxed (#1082).
+- `ScreenerResults::last_updated` is epoch seconds where it was
+  milliseconds: JSON `lastUpdated` reads `1747133602` where it read
+  `1747133602605` (#1077).
+- Backtest fills follow the bar that fills them (#1088):
+  - The first equity point is the starting capital. A $10,000 long
+    signalled at a close of 100 and filled at the next open of 110 read
+    9,090.91 there and reads 10,000.00.
+  - A bar that opens beyond a stop or target exits at the open: a long
+    with a 95 stop and a 110 target, on a bar opening at 112 with a low of
+    90, exits at 112.00 where it exited at 95.00.
+  - A dividend whose ex-date is the bar that filled the entry pays
+    nothing, and one on the bar that filled the exit pays.
+  - A limit order fills at its limit with no slippage: a buy limit at 98
+    with 1% slippage fills at 98.00 where it filled at 98.98.
+  - A portfolio's `max_leverage_used` counts a position opened and closed
+    on one bar, and a portfolio run gives bit-identical results whatever
+    the order of its symbols.
+- Backtest analysis changes with the metric fixes (#1101). Walk-forward
+  out-of-sample windows trade from their first bar, with the warmup bars
+  before the window as lookback. `by_year` and `by_month` periods open at
+  the previous period's last bar and measure drawdown from their own peak,
+  and `by_day_of_week` compounds only that weekday's bars. A benchmark is
+  compared over the span both series share, bar by bar at the coarser
+  series' period. Monte Carlo leaves paths with an undefined Sharpe or
+  profit factor out of those distributions and counts them in
+  `undefined_sharpe_paths` and `undefined_profit_factor_paths`.
+  `BacktestResult::summary` prints `n/a` where it printed `unbounded`.
+- Indicator values follow their published definitions (#1103):
+  - `warmup_bars` is the first bar where every output is defined, plus
+    one, so backtest warmups move: RSI(14) 14 to 15, ADX(14) 14 to 28,
+    DEMA(20) 20 to 39, TEMA(20) 20 to 58, MACD(12,26,9) 35 to 34 and
+    Stochastic(14,3,3) 20 to 18, among others.
+  - Aroon looks back over the current bar and `period` prior bars, and
+    Parabolic SAR stays outside the two prior bars and reverses when price
+    reaches it, so both lines change.
+  - MFI no longer flips sign from rounding residue, Coppock is `None` for
+    a window holding a ROC over a zero price, `sma` and `vwma` are `None`
+    only for windows holding a NaN or infinite input where every later
+    value was NaN, and `atr` accepts exactly `period` bars.
+- Yahoo charts are checked before the request. An intraday interval and
+  range Yahoo does not keep (1m beyond 5d, other sub-hour intervals beyond
+  1mo, 1h beyond 2y) is `InvalidParameter` naming `range`, where it was
+  Yahoo's 422; `YearToDate` is allowed while the elapsed days fit the
+  interval's lookback. `Ticker::chart_range` and `Tickers::charts_range`
+  with a `start` more than 30 days back on 1m, 60 days on other sub-hour
+  intervals or 730 days on 1h are `InvalidParameter` naming `start`, and a
+  1m span over 8 days names `range`. `Chart.range` is set on Yahoo charts
+  where it was `None` (#1104, #1112).
+- Yahoo `key_metrics_ttm` and `ratios_ttm` are computed over the trailing
+  twelve months where they used the last fiscal year. Ratios built on an
+  averaged balance are `None` when no quarterly balance sits 350 to 380
+  days before the period end, and a symbol with no statements returns the
+  quote-derived fields where it returned `SymbolNotFound` (#1104).
+- `Tickers` batches (#1102):
+  - Symbols match case-insensitively: a quote Yahoo returns as `BRK-B`
+    for a request of `brk-b` lands in `quotes` where it landed in
+    `errors`, and `Tickers::quote` and `Tickers::chart` find it.
+  - `Tickers::sparks` sends groups of 20 symbols, so a request of more
+    than 20 returns them all, with only a failed group's symbols in
+    `errors`.
+  - `Tickers::quotes` returns `RateLimited` or `AuthenticationFailed` when
+    every routed quote provider fails that way, where it fell back to one
+    request per symbol.
+  - `dividends`, `splits` and `capital_gains` honour the handle's cache
+    setting.
+- `Market::sector_performance` returns the error when every Yahoo sector
+  fails, where it returned an empty list, and
+  `sector_performance_history` returns the error from a failed sector
+  chart and `InvalidParameter` for a limit of 0 (#1102).
+- FMP charts at intervals FMP does not serve (2m, 90m, 5d, 1wk, 1mo, 3mo)
+  and 1m charts over three or more days are `NotSupported`, so the next
+  routed provider answers; FMP returned daily candles under the requested
+  interval or a partial window. Daily charts return the whole range where
+  they stopped at 5,000 rows, and daily timestamps are midnight New York
+  where they were midnight UTC. An unknown symbol is `SymbolNotFound`
+  where it was a quote of `None` fields. A spent daily allowance is
+  `RateLimited` with a 24 hour hint, and HTTP 402 and a 403 that is not a
+  key error are `NotEntitled` (#1092).
+- Crypto (#1093, #1100):
+  - CoinGecko symbols are uppercase: `"btc"` is `"BTC"`.
+  - Kraken `volume_24h` is in the quote currency, about 264.5 million USD
+    where it was about 5,701 BTC, and Alpha Vantage `volume_24h` is
+    `None`, where it was in the base asset.
+  - CoinGecko charts serve `ThirtyMinutes` over the last day and `OneDay`
+    up to 30 days, built from 4-hour bars into UTC days and stamped at bar
+    open; every other request is `NotSupported`. Kraken `OneMonth` is
+    `NotSupported`.
+  - Binance and Kraken resolve hyphenated ids such as `avalanche-2`, and
+    an id with no ticker such as `usd-coin` is `NotSupported`. Binance
+    returns the newest 10,000 bars of a longer range, and `YearToDate`
+    starts on January 1 UTC where it started 365 days back.
+- EDGAR (#1094, #1107):
+  - `edgar::search` pages past 100 hits up to `limit`; a `limit` of 0 or
+    above 10,000, or an `offset` of 10,000 or more, is `InvalidParameter`.
+  - `insider_trades` reads each filing under the issuer's CIK, skips a
+    filing it cannot read and fails only when every filing does or on a
+    rate block, authentication or network error. Holdings, risk factors
+    and sections of a filing made through an agent are found where they
+    were `SymbolNotFound`.
+  - `InsiderTrade.shares` is `None` where it held a dollar total, and
+    `InstitutionalHolding.value` is in dollars for 13F filings made
+    before 2023-01-03, where it was in thousands. `FailToDeliver`
+    carries SEC's description in `description` where it was in `name`.
+  - SEC's request-rate block is `RateLimited` with a 600 second hint
+    where it was `AuthenticationFailed`. `BRK.B`, `BRK/B` and `BRKB`
+    resolve to `BRK-B`.
+  - `Ticker::press_releases` from EDGAR returns the readable releases
+    when one 8-K is missing, and `FinanceError::Provider` when every one
+    is, where it returned `SymbolNotFound`.
+- Treasury, Nasdaq, congress and COT data (#1095):
+  - TIPS, FRN and cash management bill auctions report `TIPS`, `FRN` and
+    `CMB`, and the `Bill`, `Note` and `Bond` filters leave them out.
+    `upcoming_auctions()` leaves out auctions dated before today.
+  - `TreasuryAuctionQuery::limit` 0 or above 1,000, FRED search limits 0
+    or above 1,000 and GDELT news limits 0 or above 250 are
+    `InvalidParameter` where they were clamped. A World Bank series id for
+    `all` countries or a `;`-joined list is `InvalidParameter`.
+  - A Nasdaq calendar range where every request fails is an error where
+    it was an empty list. Congressional trades return the other source's
+    rows when one source fails, and House `S (partial)` rows read
+    `SalePartial`.
+  - The local market calendar no longer marks 2021-12-31 and 2027-12-31
+    closed.
+- Streams (#1099, #1108): a Yahoo tick with a zero price has `price:
+  None`. On Massive, a zero price is no value on stocks, options, crypto
+  and forex and is kept on futures and indices, and negative prices are
+  kept. A trade with no price emits no update, a quote that prices a side
+  at 0 clears that side, a stocks quote that omits a side clears it, and
+  `price` follows the midpoint of each two-sided quote until the first
+  trade. `day_volume` and `open_price` come from the aggregate's day
+  totals.
+- Backtest and risk figures follow the standard definitions (#1109):
+  - Buy-and-hold and benchmark returns, alpha, beta, tracking error and
+    information ratio are computed on a total-return index that reinvests
+    dividends at the ex-date close. `Ticker::backtest_with_benchmark`
+    fetches the benchmark's dividends. A bar whose close is zero or not
+    finite holds the index for that bar.
+  - A run without a config annualizes on the charted instrument's
+    calendar: crypto on 365 days of 24 hours (8760 hourly bars a year,
+    where it was 1638) and forex on 260 days of 24 hours (6240), in
+    `Ticker::backtest`, `backtest_with_benchmark`, `Tickers::backtest`,
+    `Ticker::risk` and the hosted backtests. Massive (`X:`, `C:`, `I:`),
+    CoinGecko and the crypto and forex handles report the instrument
+    type; Alpha Vantage and FMP charts use the exchange calendar.
+  - Tracking error, information ratio and Jensen's alpha annualize on the
+    sparser of the symbol's and the benchmark's calendars, 252 for daily
+    crypto against an equity index. A portfolio annualizes each symbol on
+    its own calendar and the portfolio metrics on the calendar the
+    symbols share, or on the measured rate of their combined bars.
+  - `recovery_factor` is net profit over the largest drawdown, both in
+    currency. `tail_ratio` interpolates its percentiles. Sortino divides
+    the downside sum by n. Jensen's alpha is the annualized intercept of
+    the excess-return regression, so a 2x levered benchmark has alpha 0.
+  - A take-profit fills at its level or better after slippage and the
+    spread. A single-symbol run stops when equity reaches zero at a valid
+    close, after that bar's stops, and the curve stays at zero through the
+    last bar, so `max_drawdown` stays within 0 to 1.
+  - Portfolio trades are ordered by exit time, so streaks follow exit
+    order, and `max_idle_secs` counts overlapping positions as held.
+  - Monte Carlo moves equity by each trade's P&L over the equity realised
+    just before it exited, sums currency P&L for its profit factor, stops
+    returns at -1 and keeps a path at zero once it gets there.
+  - Massive dividend amounts are split-adjusted to match its bars,
+    counting only splits already executed.
+  - A backtest records no dividend diagnostic when no routed provider
+    serves dividends, for the symbol or the benchmark. A fetch that fails
+    still records one.
+- The calendar (#1115): `providers.calendar().holidays()` with no
+  `CALENDAR` route returns the local NYSE and NASDAQ holidays where it was
+  `NotSupported`, and on February 29 the default range runs 12 months
+  where it was empty.
+
+**Statements**
+
+- Statement metric keys are one snake_case vocabulary across providers, built
+  from Yahoo's names with Yahoo's signs: `TotalRevenue` and `totalRevenue`
+  become `total_revenue`. This reaches the library, `/v2/financials`,
+  GraphQL, MCP and the SDKs, and the `metrics` filter matches exactly, so
+  `?metrics=TotalRevenue,NetIncome` becomes
+  `?metrics=total_revenue,net_income`. Keys with no shared name keep the
+  provider's name in snake_case (#784).
+- Statement frames name metrics in snake_case and type `date` as `Date`
+  (#758).
+
+**DataFrames**
+
+- Time columns are typed. Epoch `i64` and string date columns become `Date`
+  or `Datetime(us, UTC)` across quotes, charts, dividends, splits, backtest
+  equity and trades, streams, filings, economic, corporate and discovery
+  frames. Filter with a typed literal (#759, #762, #764):
+
+```rust
+let cutoff = lit((Utc::now() - Duration::days(30)).timestamp_micros())
+    .cast(DataType::Datetime(TimeUnit::Microseconds, Some(TimeZone::UTC)));
+df.lazy().filter(col("timestamp").gt_eq(cutoff));
+```
+
+- Closed sets are `Enum` columns with lowercase snake_case values (`call`,
+  `long`, `mutual_fund`, `quarterly`) instead of strings in each frame's own
+  spelling. Cast to `String` to read them as text. Provider columns are
+  `Categorical`. Frames no longer change shape with Cargo features:
+  `CalendarEvent` always has `name` and `release_id`, and news frames always
+  have the sentiment columns, null when the feature is off (#903).
+- Chart and options frames lead with a `symbol` column, and daily or longer
+  chart frames add an exchange-local `date` next to the UTC `timestamp`.
+  Option-only and crypto-only stream columns are null for other quote
+  types (#900).
+- Stream frames: `id` and `contract_symbol` are `symbol`, `time` is
+  `timestamp`, `underlying` is `underlying_symbol`, `expire_date` is an
+  `expiration` `Date`, and size and volume columns are `f64`. Alert frames
+  lead with `symbol`, drop `update_id`, and `update_time` is
+  `update_timestamp` (#900).
+- Column renames (#779, #904, #1030, #1031):
+
+| 3.4 | 4.0 |
+|---|---|
+| `timestamp_ms` (`StockBar`) | `timestamp` |
+| `governance_epoch_date`, `compensation_as_of_epoch_date`, `epoch_grade_date` | `governance_date`, `compensation_as_of_date`, `grade_date` |
+| `first_trade_date_epoch_utc` | `first_trade_date` |
+| `date` on yearly and quarterly financials and earnings | `year`, `quarter` |
+| `earnings_earnings_*`, `aroon_aroon_*` | `earnings_*`, `aroon_*` |
+| `bull_bear_power_bull_power`, `bull_bear_power_bear_power` | `elder_ray_bull_power`, `elder_ray_bear_power` |
+| `week_52_change`, `sand_p_52_week_change` | `fifty_two_week_change_percent`, `sp500_fifty_two_week_change_percent` |
+| `average_volume10days`, `average_daily_volume10_day`, `average_daily_volume3_month` | `average_volume_10d`, `average_daily_volume_10d`, `average_daily_volume_3m` |
+| `price_to_sales_trailing12_months`, `gmt_off_set_milliseconds` | `price_to_sales_ttm`, `gmt_offset_ms` |
+| `address1` to `address3`, `sector_disp`, `industry_disp`, `volume24_hr` | `address_line1` to `address_line3`, `sector_display`, `industry_display`, `volume_24h` |
+| `pct_held`, `pct_change`, `surprise_pct` | `held_percent`, `change_percent`, `surprise_percent` |
+| Columns ending `ytd_return_pct`, `five_yr_avg_return_pct` | The same ending `ytd_return_percent`, `five_yr_avg_return_percent` |
+| `change_1d_percent`, `change_7d_percent` (`ProtocolTvl`) | `change_percent_1d`, `change_percent_7d` |
+| `macd_macd` | `macd_line` |
+| `supertrend_trend`, a string | `supertrend_is_uptrend`, a boolean |
+
+  `SecFiling.epoch_date` is gone from the frame.
+- `EconomicSeriesMatch` frames type `frequency` as an `Enum` column, the
+  `DefaultKeyStatistics` columns that held JSON are `f64` or `i64`, and
+  `TopHoldings` frames add six `bond_holdings_*` columns. `Spark` frames
+  and chart metadata frames type `interval`, `range` and
+  `data_granularity` as `Enum` columns where they were strings (#1031).
+- `SparkData` frames order their columns `close`, `timestamp`, `symbol`.
+  Select by name, not position (#798).
+- Batch frames follow the requested symbol order instead of sorting by
+  symbol (#745).
+
+**REST, GraphQL and MCP**
+
+- Each rename and unit change above applies to the matching route, field and
+  tool parameter on all three surfaces, without aliases.
+- The provider id in responses is `massive` where it was `polygon`. A
+  `provider` parameter accepts both.
+- Crypto and auction keys follow the library: `currentPrice`,
+  `priceChangePercentage24H` and `totalVolume` are `price`,
+  `changePercent24h` and `volume24h`; `intRate` and `offeringAmt` are
+  `interestRate` and `offeringAmount` (#988).
+- The MCP `run_backtest` tool returns its metrics, trades and equity points
+  with camelCase keys (#991), and names the strategy `strategyName` where
+  the key was `strategy` (#1030).
+- `POST /v2/backtest/{symbol}` and GraphQL `backtest` take a prebuilt
+  strategy as `strategy: {id, params}` and the execution settings in a
+  separate `config`, where `strategy` was the id and one `params` object
+  held both: `{"strategy": {"id": "sma_crossover", "params":
+  {"fastPeriod": 5}}, "config": {"initialCapital": 25000}}`. GraphQL
+  `GqlBacktestParams` is split into `GqlStrategyParams` and
+  `GqlBacktestConfig`. On REST a body with an unknown or misplaced field,
+  the 3.4 body included, answers 400; a body that did not parse answered
+  422. MCP keeps its flat arguments (#1030).
+- Backtest trades and signals report `side` and `direction` in lowercase
+  (`long`, `scale_in`); in GraphQL they are the enums `GqlPositionSide` and
+  `GqlSignalDirection`. The GraphQL type `GqlSuperTrendData` is
+  `GqlSupertrendData` (#1030).
+- `POST /v2/screeners/custom` takes `filter`, a tree of `and` and `or`
+  nodes over `{field, op, value}` leaves, with `sort: {field, order}` and
+  `columns`, where it took `filters`, `sortField` and `sortType`. Fields
+  use their camelCase names, and a Yahoo key such as `intradaymarketcap`
+  is a 400 that points at `GET /v2/screeners/fields`. The response is
+  `rows[].quote`, `rows[].values` and `rows[].categories` with `total`,
+  `offset`, `size` and `skipped`, where it was `quotes` (#1016, #1029).
+
+```json
+{"quoteType": "equity", "size": 25,
+ "sort": {"field": "marketCap", "order": "desc"},
+ "filter": {"and": [
+   {"field": "region", "op": "is", "value": "us"},
+   {"field": "avgVolume3m", "op": "gt", "value": 500000}]}}
+```
+
+- GraphQL `customScreener` takes the same input: `sort` and `filter`
+  replace `sortAscending`, `sortField` and `filters`, `GqlFilterCondition`
+  is removed, and `quoteType` and `sort.order` are the enums
+  `GqlScreenerQuoteType` and `GqlSortOrder`. It returns
+  `GqlCustomScreenerResults`, which has no `pageInfo`; page with `offset`
+  and `total` (#1016, #1029).
+- GraphQL `GqlScreenerResults`, the predefined `screener` result, drops
+  `pageInfo`, which it always returned as `null`. Page with the new
+  `offset` argument and `total` (#1016, #1029).
+- Alert events on `/v2/stream` and GraphQL `GqlAlertEvent` drop `symbol`,
+  `price`, `changePercent` and `time`; read them from `update` (#740).
+- The predefined screener's `type` reads `most-actives` where it read
+  `MOST_ACTIVES`. GraphQL `screener(type: ..)` is `screener(screener: ..)`,
+  and the MCP `screener` tool names its parameter `screener` where it was
+  `screener_type` (#1029).
+- Holder rows use `heldPercent` and `changePercent` for `pctHeld` and
+  `pctChange`, option contracts `changePercent` for `percentChange`, and
+  protocol TVL `changePercent1d` and `changePercent7d` for
+  `change1DPercent` and `change7DPercent`. A market time's `status` reads
+  `REGULAR` or `CLOSED` where it read `open` or `closed`. GraphQL
+  `industry` rejects a slug outside `Industry` with `Invalid industry`
+  (#1031).
+- The market calendar's economic detail reads `changePercent` where it read
+  `changePercentage`, and a feed entry reads `link` and `publishedAt`, a
+  number of epoch seconds, where it read `url` and `published`; the MCP
+  `get_feeds` default fields follow. GraphQL `earningsTranscript(quarter:)`
+  and `transcript(quarter:)` reject a quarter outside `Q1` to `Q4`, and
+  `instrumentType` reads `UNKNOWN` for a type the library does not know
+  (#1041).
+- The indicator summary reads `elderRay` where it read
+  `bullBearPower` or `elderRayIndex`, and GraphQL drops
+  `GqlBullBearPowerData` for `GqlElderRayData` (#1042, #1077). Backtest
+  metrics read `maxDrawdownBars`, `avgTradeDurationSecs`,
+  `avgWinDurationSecs`, `avgLossDurationSecs` and `maxIdleSecs`, and
+  `profitFactor`, `calmarRatio`, `omegaRatio` and `tailRatio` are
+  nullable: `Float` where they were `Float!` (#1042). `sharpeRatio`,
+  `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `martinRatio` are
+  nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
+  summary (#1048). The risk summary reads `sharpeRatio`, `sortinoRatio`,
+  `calmarRatio`, `kellyCriterion` and `omegaRatio` where it read `sharpe`,
+  `sortino`, `calmar`, `kelly` and `omega`, and its six VaR and CVaR fields
+  are nullable (#1083). `sqn` is nullable, and `tailRatio` is `null` for fewer
+  than 2 trades (#1060).
+- A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
+  market status entry reports the session in `marketState` where it used
+  `status` (#1047).
+- News items read `image` where they read `img`, on `/v2/news`,
+  `/v2/news/{symbol}`, `/v2/crypto/news`, `/v2/forex/news`,
+  `/v2/gdelt/news/{symbol}`, GraphQL `GqlNews` and the MCP news tools
+  (#1058).
+- On `POST /v2/screeners/custom` and GraphQL `customScreener`, `total` is
+  nullable (`Int` where it was `Int!`): it is `null` when Yahoo sends no
+  total, where it read `0`. `shortName` and `exchange` on a screener quote
+  are nullable too. The request key stays `size` (#1059).
+- `GET /v2/transcripts/{symbol}`, `/v2/transcripts/{symbol}/all`, GraphQL
+  `transcript` and `transcripts`, and the MCP `get_transcripts` tool return
+  the same flat transcript as `/v2/earnings-transcript/{symbol}`:
+  `symbol`, `quarter`, `year`, `date`, `title`, `url` and `text`. The
+  `transcriptContent` and `transcriptMetadata` trees are gone, with
+  `s3Url`, `transcriptId`, `eventId`, `companyId`, `version`, `isLatest`,
+  `updated`, `eventType`, `transcriptType`, `numberOfSpeakers` and
+  `speakerMapping`. GraphQL and MCP page through `paragraphs`, each with
+  the speaker's `speaker`, `role` and `company` where it had an integer
+  index; REST returns the whole-call `text` only, as before.
+  `/v2/earnings-transcript/{symbol}`, `earningsTranscript` and
+  `get_earnings_transcript` gain `title` and `url` (#1062).
+
+```json
+// 3.4, GET /v2/transcripts/{symbol}
+{"transcriptContent": {"companyId": 1, "eventId": 2, "version": "1.0.0",
+  "speakerMapping": [{"speaker": 0, "speakerData": {"company": "Apple", "name": "Tim Cook", "role": "CEO"}}],
+  "transcript": {"numberOfSpeakers": 12, "text": "..."}},
+ "transcriptMetadata": {"date": 1761858000, "fiscalPeriod": "Q4", "fiscalYear": 2025, "title": "Q4 2025"}}
+
+// 4.0
+{"symbol": "AAPL", "quarter": "Q4", "year": 2025, "date": "2025-10-30", "title": "Q4 2025",
+ "url": "https://finance.yahoo.com/quote/AAPL/earnings/...", "text": "..."}
+```
+
+- A date argument that is not a valid date is a 400: `asOf` on
+  `fredSeries`, `startDate` and `endDate` on `edgarSearch`, and an options
+  `date` that is neither a date nor a valid timestamp. A blank value still
+  means the argument was not given (#1061).
+- Option expirations are `YYYY-MM-DD` strings: `expirationDates`,
+  `expirationDate` and a contract's `expiration` read `"2026-07-20"` where
+  they read `1784505600`. The options `date` argument on `/v2/options`,
+  GraphQL `options` and `optionsBatch`, and the MCP `get_options`
+  `expiration` take the same string; REST and GraphQL still accept epoch
+  seconds sent as a string, so a GraphQL `Int` literal must be quoted.
+  `contractSize` is removed from option contracts (#1084).
+- EDGAR `filingDate` and `reportDate` are nullable in GraphQL and are
+  `null` in REST and MCP output where they were `""`. EDGAR leaves the
+  report date blank for many form types (#1063).
+- `from` and `to` on the market calendar that are not dates are a 400. A
+  blank value keeps its default (#1064).
+- An EDGAR filing's `size`, `primaryDocument` and `primaryDocDescription`
+  are nullable. A CIK is a
+  JSON number where it was a string, and GraphQL
+  `GqlEdgarSubmissions.cik` and `GqlExecutiveCompensation.cik` are `Int`
+  where they were `String`. GraphQL `edgarSearch` rejects a `size`
+  outside 1 to 100 (#1080, #1094).
+- Fields that held a date-time string are epoch seconds: a press
+  release's `publishedAt` replaces `date`, a market time's `open`, `close`
+  and `time` are numbers, sector and industry research `reportDate` is a
+  number, and GraphQL `GqlResearchReport.reportDate` is an `Int` of
+  seconds where it was `EpochMillis`. A market calendar entry gains `time`
+  (#1080).
+- News items' `source` and `image` are nullable, and `time` is gone; read
+  `publishedAt` (#1080).
+- `marketSummary` `regularMarketTime` is a number of epoch seconds where it
+  was a `{raw, fmt}` object, and `spark` is removed. Search quotes drop
+  `isYahooFinance`, `dispSecIndFlag` and `score`. A listing's or symbol
+  detail's `delistedUtc` string is `delistedAt`, a number of epoch seconds
+  (#1102).
+- Backtest metrics `annualizedReturn`, `winRate`, `avgTradeReturn`,
+  `avgWinReturn`, `avgLossReturn`, the three duration averages,
+  `largestWin`, `largestLoss` and `expectancy` are nullable. A server
+  backtest whose dividend fetch fails runs without dividends and records
+  it in `diagnostics` (#1101).
+- Treasury auctions read `highDiscountRate`, `competitiveAccepted`,
+  `noncompetitiveAccepted` and `federalReserveAccepted`, index changes
+  `addedSymbol` and `removedSymbol`, and an exchange's `suffix` is `null`
+  where it was `"N/A"`. `GET /v2/cftc/cot/{symbol}` and GraphQL
+  `commitmentsOfTraders` take `from` and `to`, and
+  `marketAndExchangeName` and `cftcContractMarketCode` are nullable. A
+  treasury auction `count` of 0 is a 400 (#1095).
+- Crypto coin `symbol` values are uppercase, and a `count` of 0 is a 400
+  (#1093).
+- `GqlPriceUpdate.price` is `Float`, `null` on a tick with no price, and a
+  stream tick leaves `price` out. A trade tick's `size` is `null` for a
+  print without one (#1099, #1108).
+- An indicator error answers 400 `BAD_REQUEST` where it answered 500
+  `INTERNAL_ERROR`, and a provider with no API key configured answers 501
+  `NOT_SUPPORTED` where it answered 400 `BAD_REQUEST` (#1110).
+- Calendar events read `releaseId`, a number, where they read `seriesId`,
+  a string; GraphQL `GqlEconomicReleaseEvent.seriesId: String!` is
+  `releaseId: Int!`. `isEstimate` on earnings events is nullable and
+  carries Yahoo's flag where it was always `true`, and IPO `actions` read
+  lowercase (#1106).
+- Backtest and risk responses read `martinRatio` where they read
+  `serenityRatio` and `ulcerIndexPercent` where they read `ulcerIndex`.
+  Backtest metrics gain `annualizedVolatility` and `payoffRatio`, and a
+  hosted backtest annualizes on the charted symbol's calendar (#1109).
+- Cached statements are keyed `financials-v2`, so none are served under the
+  old metric names after a deploy (#784).
 <!-- /soothfast:notes -->
 
 ### 💥 Breaking changes
@@ -3861,7 +5846,7 @@ The adapter additions in this release were contributed by [@Johnson-f](https://g
   - `total_signals`, `executed_signals`
   - `avg_trade_return_pct`
   - `kelly_criterion`, `sqn` (System Quality Number), `expectancy`
-  - `omega_ratio`, `tail_ratio`, `recovery_factor`, `ulcer_index`, `serenity_ratio`
+  - `omega_ratio`, `tail_ratio`, `recovery_factor`, `ulcer_index`, `martin_ratio`
 - **`BacktestResult` extensions**:
   - `diagnostics: Vec<String>` — engine warnings and notes (e.g., rejected orders, skipped bars)
   - `rolling_sharpe(window)`, `drawdown_series()`, `rolling_win_rate(window)` — rolling analytics

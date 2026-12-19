@@ -10,6 +10,301 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0-rc.1] - 2026-12-18
+
+Response units and names follow the library's 4.0 rules: `pct` and `percent`
+fields are percent points, backtest outputs are fractions, volumes are
+floats, and statement metrics use one snake_case vocabulary. Clients that
+read the renamed fields must update; none are aliased.
+
+### Changed
+
+- **Statement metric keys are snake_case.** `/v2/financials` and the
+  GraphQL statement fields return `total_revenue` where they returned
+  `TotalRevenue`, `totalRevenue` or `revenue`, the same for every provider.
+  The `metrics` filter matches exactly, so
+  `?metrics=TotalRevenue,NetIncome` becomes `?metrics=total_revenue,net_income`.
+  Cached statements are keyed `financials-v2`, so none are served under the
+  old names after a deploy (#784).
+- **Backtest result keys are fractions and renamed.** `totalReturnPct`,
+  `annualizedReturnPct`, `avgTradeReturnPct`, `avgWinPct`, `avgLossPct` and
+  `returnPct` are `totalReturn`, `annualizedReturn`, `avgTradeReturn`,
+  `avgWinReturn`, `avgLossReturn` and `netReturn`, and their values are 100
+  times smaller (`16.52` is now `0.1652`). `maxDrawdownPct`, `drawdownPct`
+  and `timeInMarketPct` are `maxDrawdown`, `drawdown` and `timeInMarket`
+  with the same values (#741).
+- **Backtest request parameters are renamed** with no aliases, on REST,
+  GraphQL and MCP: `commission_pct`, `slippage_pct`,
+  `maintenance_margin_pct`, `stop_loss_pct` and `take_profit_pct` become
+  `*_rate`, and `position_size_pct` becomes `position_size_fraction`
+  (camelCase on GraphQL). Values are unchanged (#914).
+- **Percent fields from Yahoo's `quoteSummary` are percent points.**
+  Earnings history `surprisePercent`, institution and fund `heldPercent` and
+  `changePercent`, major holders, key statistics `heldPercent*` and
+  `shortPercentOfFloat`, net share purchase activity, top holdings, and
+  fund and equity performance returns no longer arrive as fractions. The
+  earnings surprise from the Yahoo provider is percent points too (#904,
+  #747).
+- **The 52-week change fields are `fiftyTwoWeekChangePercent` and
+  `sp500FiftyTwoWeekChangePercent`**, in percent points. On REST quotes and
+  key statistics they were `52WeekChange` and `SandP52WeekChange`, and on
+  GraphQL `GqlQuote` `week52Change` and `sandP52WeekChange`. Screener
+  quotes keep `fiftyTwoWeekChange` (#904).
+- **Candle, quote, option and futures volume is a float.** REST returns
+  `1234.0` where it returned `1234`, and the GraphQL `volume` fields are
+  `Float` where they were `Int`. Open interest and bid/ask sizes follow
+  (#808, #904).
+- **Quote, profile, search and screener keys drop Yahoo's casing.**
+  `averageDailyVolume10Day` and `averageDailyVolume3Month` are
+  `averageDailyVolume10d` and `averageDailyVolume3m`, `averageVolume10days`
+  is `averageVolume10d`, `priceToSalesTrailing12Months` is
+  `priceToSalesTtm`, `gmtOffSetMilliseconds` is `gmtOffsetMs`,
+  `firstTradeDateEpochUtc` is `firstTradeDate`, `sectorDisp`,
+  `industryDisp`, `exchDisp` and `typeDisp` end in `Display`, `address1`
+  to `address3` are `addressLine1` to `addressLine3`, `epochGradeDate` is
+  `gradeDate`, and the EPS revision counts are `upLast7d`, `upLast30d`,
+  `downLast7d`, `downLast30d` and `downLast90d`. GraphQL fields change the
+  same way (#957).
+- **`quoteType` is spelled one way everywhere.** `/v2/lookup` returns
+  `EQUITY` where it returned `equity`, and `/v2/stream` sends `MUTUALFUND`,
+  `MONEYMARKET`, `ALTSYMBOL` and `ECNQUOTE` where it sent the underscored
+  forms. A `quoteType` or `marketState` the server does not know is
+  `UNKNOWN`, and an unknown `recommendationKey` is `unknown` (#960).
+- **`/v2/fred/treasury-yields`** returns `YYYY-MM-DD` dates oldest first.
+  GraphQL stays newest first (#759).
+- The `/v2/stream` price and alert fields are doubles in the AsyncAPI spec
+  (#740).
+- **Alert events drop `symbol`, `price`, `changePercent` and `time`**, on
+  `/v2/stream` and GraphQL `GqlAlertEvent`. Read them from `update`, the
+  triggering price tick (#740).
+
+- **Stream messages follow the library's stream models.** On
+  `/v2/stream`, `id` is `symbol`, `time` is `timestampMs`, `expireDate` is
+  `expiration` and `optionsType` is `optionType`. `expiration`,
+  `strikePrice` and `underlyingSymbol` are left out when absent instead of
+  being `0` or `""`, volumes and sizes are floats, and `miniOption` is a
+  boolean. GraphQL `GqlPriceUpdate` changes the same way, and
+  `GqlCotObservation` open interest and positions are `Float` (#924).
+- **Absent stream fields are omitted.** `currency`, `exchange`,
+  `shortName`, `fromCurrency`, `lastMarket` and `openInterest` are left out
+  of `/v2/stream` messages when the feed does not send them, and are
+  nullable on `GqlPriceUpdate`. A zero `openInterest` is still sent on
+  option ticks (#951).
+- **Request limits.** A batch of symbols, a subscription set or an alert
+  set over 100 is rejected. A WebSocket message over 64 KiB closes the
+  socket, a client may hold 10 sockets with 10 operations each, and an
+  idle socket closes after 90 seconds. Each `/graphql/ws` operation and
+  stream command counts against `RATE_LIMIT_PER_MINUTE`. GraphQL
+  complexity is capped at 2,000, about 200 symbols, and a free-text
+  argument over 128 characters is rejected. An IPv6 /64 shares one rate
+  bucket (#1086).
+- A provider's authentication or entitlement failure answers 502 where
+  it answered 401 or 403; those codes now refer only to the caller's own
+  credentials. An unknown `region`, treasury `securityType` or feed
+  `formType` is rejected where it was ignored (#1086).
+- On `/v2/stream`, `strikePrice` is `strike`, `vol24hr` is `volume24h`
+  and `volAllCurrencies` is `volumeAllCurrencies`. `marketHours`, `change`,
+  `changePercent`, the day and bid and ask fields, `priceHint`, the volume,
+  supply and market cap fields, `optionType` and `miniOption` are left out
+  when the feed does not send them, where they were `0`, `false` or
+  `CALL`, and are nullable on `GqlPriceUpdate`. Price alerts no longer
+  fire on a tick with no price (#1079).
+- **GraphQL `timestampMs` is `EpochMillis`**, a 64-bit scalar serialized
+  as a JSON number, where it was `Int` (#951).
+- **`fiveYearAvgDividendYield` is a fraction** like `dividendYield`: `0.46`
+  becomes `0.0046` (#949).
+- **Error messages name providers by id** (`fred`, not `FRED`). Status
+  codes and GraphQL error codes are unchanged (#926).
+- **Crypto keys follow the library.** On `/v2/crypto/coins` and the
+  GraphQL coin types, `currentPrice`, `priceChangePercentage24H` and
+  `totalVolume` are `price`, `changePercent24h` and `volume24h`. On
+  `/v2/crypto/global`, `marketCapChangePercentage24HUsd` is
+  `marketCapChangePercent24hUsd` (#988).
+- **Treasury auction keys are spelled out.** `intRate` and `offeringAmt`
+  are `interestRate` and `offeringAmount`. `securityType` still takes a
+  comma-separated list, and a value that is not a security type is a 400
+  (#988).
+- **Polygon.io is named Massive.** The provider id in responses is
+  `massive`, and a `provider` parameter accepts `massive` or `polygon`.
+  The server reads `MASSIVE_API_KEY`, then `POLYGON_API_KEY`, so a
+  deployment that sets the old variable keeps working (#989).
+- **Cache keys carry a format segment** (`v2:f7:`), so entries written by a
+  3.x server are never read after a deploy (#991, #1028, #1058, #1062).
+- `POST /v2/backtest/{symbol}` and GraphQL `backtest` take a prebuilt
+  strategy as `strategy: {id, params}` and the execution settings in a
+  separate `config`, where `strategy` was the id and one `params` object
+  held both: `{"strategy": {"id": "sma_crossover", "params":
+  {"fastPeriod": 5}}, "config": {"initialCapital": 25000}}`. GraphQL
+  `GqlBacktestParams` is split into `GqlStrategyParams` and
+  `GqlBacktestConfig`. On REST a body with an unknown or misplaced field,
+  the 3.4 body included, answers 400; a body that did not parse answered
+  422. MCP keeps its flat arguments (#1030).
+- Backtest trades and signals report `side` and `direction` in lowercase
+  (`long`, `scale_in`); in GraphQL they are the enums `GqlPositionSide` and
+  `GqlSignalDirection`. The GraphQL type `GqlSuperTrendData` is
+  `GqlSupertrendData` (#1030).
+- `POST /v2/screeners/custom` takes `filter`, a tree of `and` and `or`
+  nodes over `{field, op, value}` leaves, with `sort: {field, order}` and
+  `columns`, where it took `filters`, `sortField` and `sortType`. Fields
+  use their camelCase names, and a Yahoo key such as `intradaymarketcap`
+  is a 400 that points at `GET /v2/screeners/fields`. The response is
+  `rows[].quote`, `rows[].values` and `rows[].categories` with `total`,
+  `offset`, `size` and `skipped`, where it was `quotes` (#1016, #1029).
+
+```json
+{"quoteType": "equity", "size": 25,
+ "sort": {"field": "marketCap", "order": "desc"},
+ "filter": {"and": [
+   {"field": "region", "op": "is", "value": "us"},
+   {"field": "avgVolume3m", "op": "gt", "value": 500000}]}}
+```
+
+- GraphQL `customScreener` takes the same input: `sort` and `filter`
+  replace `sortAscending`, `sortField` and `filters`, `GqlFilterCondition`
+  is removed, and `quoteType` and `sort.order` are the enums
+  `GqlScreenerQuoteType` and `GqlSortOrder`. It returns
+  `GqlCustomScreenerResults`, which has no `pageInfo`; page with `offset`
+  and `total` (#1016, #1029).
+- GraphQL `GqlScreenerResults`, the predefined `screener` result, drops
+  `pageInfo`, which it always returned as `null`. Page with the new
+  `offset` argument and `total` (#1016, #1029).
+- The predefined screener's `type` reads `most-actives` where it read
+  `MOST_ACTIVES`. GraphQL `screener(type: ..)` is `screener(screener: ..)`,
+  and the MCP `screener` tool names its parameter `screener` where it was
+  `screener_type` (#1029).
+- Holder rows use `heldPercent` and `changePercent` for `pctHeld` and
+  `pctChange`, option contracts `changePercent` for `percentChange`, and
+  protocol TVL `changePercent1d` and `changePercent7d` for
+  `change1DPercent` and `change7DPercent`. A market time's `status` reads
+  `REGULAR` or `CLOSED` where it read `open` or `closed`. GraphQL
+  `industry` rejects a slug outside `Industry` with `Invalid industry`
+  (#1031).
+- The market calendar's economic detail reads `changePercent` where it read
+  `changePercentage`, and a feed entry reads `link` and `publishedAt`, a
+  number of epoch seconds, where it read `url` and `published`; the MCP
+  `get_feeds` default fields follow. GraphQL `earningsTranscript(quarter:)`
+  and `transcript(quarter:)` reject a quarter outside `Q1` to `Q4`, and
+  `instrumentType` reads `UNKNOWN` for a type the library does not know
+  (#1041).
+- The indicator summary reads `elderRay` where it read
+  `bullBearPower` or `elderRayIndex`, and GraphQL drops
+  `GqlBullBearPowerData` for `GqlElderRayData` (#1042, #1077). Backtest
+  metrics read `maxDrawdownBars`, `avgTradeDurationSecs`,
+  `avgWinDurationSecs`, `avgLossDurationSecs` and `maxIdleSecs`, and
+  `profitFactor`, `calmarRatio`, `omegaRatio` and `tailRatio` are
+  nullable: `Float` where they were `Float!` (#1042). `sharpeRatio`,
+  `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `martinRatio` are
+  nullable too, as are `omegaRatio` and `kellyCriterion` on the risk
+  summary (#1048). The risk summary reads `sharpeRatio`, `sortinoRatio`,
+  `calmarRatio`, `kellyCriterion` and `omegaRatio` where it read `sharpe`,
+  `sortino`, `calmar`, `kelly` and `omega`, and its six VaR and CVaR fields
+  are nullable (#1083). `sqn` is nullable, and `tailRatio` is `null` for fewer
+  than 2 trades (#1060).
+- A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
+  market status entry reports the session in `marketState` where it used
+  `status` (#1047).
+- News items read `image` where they read `img`, on `/v2/news`,
+  `/v2/news/{symbol}`, `/v2/crypto/news`, `/v2/forex/news`,
+  `/v2/gdelt/news/{symbol}` and GraphQL `GqlNews` (#1058).
+- On `POST /v2/screeners/custom` and GraphQL `customScreener`, `total` is
+  nullable (`Int` where it was `Int!`): it is `null` when Yahoo sends no
+  total, where it read `0`. `shortName` and `exchange` on a screener quote
+  are nullable too. The request key stays `size` (#1059).
+- `GET /v2/transcripts/{symbol}`, `/v2/transcripts/{symbol}/all` and
+  GraphQL `transcript` and `transcripts` return the flat transcript that
+  `/v2/earnings-transcript/{symbol}` returns: `symbol`, `quarter`, `year`,
+  `date`, `title`, `url` and `text`. The `transcriptContent` and
+  `transcriptMetadata` trees are gone, with `s3Url`, `transcriptId`,
+  `eventId`, `companyId`, `version`, `isLatest`, `updated`, `eventType`,
+  `transcriptType`, `numberOfSpeakers` and `speakerMapping`. GraphQL pages
+  through `paragraphs`, each with `speaker`, `role` and `company`; REST
+  returns the whole-call `text` only, as before. `/v2/transcripts` is
+  always Yahoo and `/v2/earnings-transcript` is provider-routed.
+  `/v2/earnings-transcript/{symbol}` and `earningsTranscript` gain `title`
+  and `url` (#1062).
+- A date argument that is not a valid date is a 400: `asOf` on
+  `fredSeries` and `/v2/fred/series/{id}`, `startDate` and `endDate` on
+  the EDGAR search, and an options `date` that is neither a date nor a
+  valid timestamp. A blank value still means the argument was not given
+  (#1061).
+- EDGAR `filingDate` and `reportDate` are nullable in GraphQL and are
+  `null` in REST output where they were `""`. EDGAR leaves the report
+  date blank for many form types (#1063).
+- `from` and `to` on the market calendar that are not dates are a 400. A
+  blank value keeps its default (#1064).
+- Option expirations are `YYYY-MM-DD` strings: `expirationDates`,
+  `expirationDate` and a contract's `expiration` read `"2026-07-20"` where
+  they read `1784505600`. The `date` argument on `/v2/options`, GraphQL
+  `options` and `optionsBatch` takes the same string and still accepts
+  epoch seconds sent as a string, so a GraphQL `Int` literal must be
+  quoted. `contractSize` is removed, and so are the six always-null
+  statement-history fields on GraphQL quotes (#1084).
+- An EDGAR filing's `size`, `primaryDocument` and `primaryDocDescription`
+  are nullable. A CIK is a
+  JSON number where it was a string, and GraphQL
+  `GqlEdgarSubmissions.cik` and `GqlExecutiveCompensation.cik` are `Int`
+  where they were `String`. GraphQL `edgarSearch` rejects a `size`
+  outside 1 to 100, and the 10-K sections are keyed `risk_factors` and
+  `mdna` where they were `item_1a` and `item_7` (#1080, #1094).
+- Fields that held a date-time string are epoch seconds: a press
+  release's `publishedAt` replaces `date`, a market time's `open`, `close`
+  and `time` are numbers, sector and industry research `reportDate` is a
+  number, and GraphQL `GqlResearchReport.reportDate` is an `Int` of
+  seconds where it was `EpochMillis`. A market calendar entry gains `time`
+  (#1080).
+- News items' `source` and `image` are nullable, and the `time` string is
+  gone; read `publishedAt`, an integer of epoch seconds (#956, #1080).
+- `marketSummary` `regularMarketTime` is a number of epoch seconds where it
+  was a `{raw, fmt}` object, and `spark` is removed. Search quotes drop
+  `isYahooFinance`, `dispSecIndFlag` and `score`. A listing's or symbol
+  detail's `delistedUtc` string is `delistedAt`, a number of epoch seconds
+  (#1102).
+- Backtest metrics `annualizedReturn`, `winRate`, `avgTradeReturn`,
+  `avgWinReturn`, `avgLossReturn`, the three duration averages,
+  `largestWin`, `largestLoss` and `expectancy` are nullable, and the
+  ratios are `null` where they were `0.0` for a run with no defined
+  value. A backtest whose dividend fetch fails runs without dividends and
+  records it in `diagnostics` (#1101).
+- Treasury auctions read `highDiscountRate`, `competitiveAccepted`,
+  `noncompetitiveAccepted` and `federalReserveAccepted`, index changes
+  `addedSymbol` and `removedSymbol`, and an exchange's `suffix` is `null`
+  where it was `"N/A"`. `GET /v2/cftc/cot/{symbol}` and GraphQL
+  `commitmentsOfTraders` take `from` and `to`, and
+  `marketAndExchangeName` and `cftcContractMarketCode` are nullable. A
+  treasury auction `count` of 0 is a 400 (#1095).
+- Crypto coin `symbol` values are uppercase, and a `count` of 0 is a 400
+  (#1093).
+- `GqlPriceUpdate.price` is `Float`, `null` on a tick with no price, and a
+  stream tick leaves `price` out. A trade tick's `size` is `null` for a
+  print without one (#1099, #1108).
+- An indicator error answers 400 `BAD_REQUEST` where it answered 500
+  `INTERNAL_ERROR`, and a provider with no API key configured answers 501
+  `NOT_SUPPORTED` where it answered 400 `BAD_REQUEST` (#1110).
+- Calendar events read `releaseId`, a number, where they read `seriesId`,
+  a string; GraphQL `GqlEconomicReleaseEvent.seriesId: String!` is
+  `releaseId: Int!`. `isEstimate` on earnings events is nullable and
+  carries Yahoo's flag where it was always `true`, and IPO `actions` read
+  lowercase (#1106).
+- Backtest metrics read `martinRatio` where they read `serenityRatio`, and
+  backtest and risk responses read `ulcerIndexPercent` where they read
+  `ulcerIndex`. Backtest metrics gain `annualizedVolatility` and
+  `payoffRatio`. A backtest annualizes on the charted symbol's calendar,
+  8760 hourly bars a year for crypto and 6240 for forex, and its
+  benchmark figures are total-return (#1109).
+
+### Fixed
+
+- `/v2/quotes` escapes its symbol list before it builds the query, and the
+  Redis connect log no longer prints the connection URL (#1074).
+- The feeds stream answers a bad request with an error reply instead of
+  closing (#776).
+- Batch cache keys ignore symbol case (#788).
+- Rate-limit bucket eviction no longer scans every entry (#902).
+- An unrecognised `format` value answers 400 where it fell back to raw, a
+  malformed custom screener body answers 400 where it answered 422, and a
+  server-side shape failure answers 500 where it answered 400. Unknown
+  routes and methods answer with the JSON error body (#1033).
+
 ## [3.4.0] - 2026-11-18
 
 A data-quality pass across the REST routes: batch quotes are fully populated,

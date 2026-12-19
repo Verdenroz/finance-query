@@ -12,6 +12,173 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0-rc.1] - 2026-12-18
+
+Tool parameters and results follow the library's 4.0 names and units. Two
+tools are new and no tool is renamed or removed.
+
+### Added
+
+- `custom_screener` runs a stock or mutual fund screener from a boolean
+  filter tree, with sorting and extra columns, and `screener_fields` lists
+  the fields, units, operators and allowed values it accepts for a quote
+  type (#1017).
+
+### Changed
+
+- **`run_backtest` parameters are renamed** with no aliases:
+  `commission_pct`, `slippage_pct`, `maintenance_margin_pct`,
+  `stop_loss_pct` and `take_profit_pct` become `*_rate`, and
+  `position_size_pct` becomes `position_size_fraction`. Values are
+  unchanged (#914).
+- **`run_backtest` results are fractions with camelCase keys.**
+  `total_return_pct`, `annualized_return_pct`, `avg_trade_return_pct`,
+  `avg_win_pct`, `avg_loss_pct` and `return_pct` are `totalReturn`,
+  `annualizedReturn`, `avgTradeReturn`, `avgWinReturn`, `avgLossReturn` and
+  `netReturn`, with values 100 times smaller. `max_drawdown_pct`,
+  `drawdown_pct` and `time_in_market_pct` are `maxDrawdown`, `drawdown` and
+  `timeInMarket` with the same values. Every other key in the metrics,
+  trades and equity points is camelCase too (#741, #991).
+- **`get_quote`, `get_company_profile`, `search`, `lookup` and `screener`
+  results drop Yahoo's casing**, with the same renames as the REST API:
+  `averageDailyVolume10d`, `gmtOffsetMs`, `firstTradeDate`, `sectorDisplay`,
+  `exchangeDisplay`, `addressLine1` and the rest (#957).
+- **`get_financials` metric keys are snake_case**, the same for every
+  provider (`total_revenue`, not `TotalRevenue`), and its `metrics` filter
+  takes those names (#784).
+- **Percent fields from `get_quote`, `get_holders` and `get_analysis` are
+  percent points.** Earnings surprise, institution and fund holdings,
+  key-statistics percents and performance returns are no longer fractions
+  (#904, #747).
+- **Volume in candles and quotes is a float** (`1234.0`) (#808, #904).
+- **`fiveYearAvgDividendYield` from `get_quote` is a fraction** like
+  `dividendYield`: `0.46` becomes `0.0046` (#949).
+- **The 52-week change fields are renamed.** In `get_quote`,
+  `week52Change` and `sandP52WeekChange` are `fiftyTwoWeekChangePercent`
+  and `sp500FiftyTwoWeekChangePercent`, in percent points. `screener` rows
+  keep `fiftyTwoWeekChange` (#904).
+- **`quoteType` is spelled one way.** `lookup` returns `EQUITY` where it
+  returned `equity`. A `quoteType` or `marketState` the server does not
+  know is `UNKNOWN` (#960).
+- **`get_crypto` keys follow the library.** `currentPrice`,
+  `priceChangePercentage24H` and `totalVolume` are `price`,
+  `changePercent24h` and `volume24h`, and the global
+  `marketCapChangePercentage24HUsd` is `marketCapChangePercent24hUsd`
+  (#988).
+- **`get_treasury_auctions` keys are spelled out.** `intRate` and
+  `offeringAmt` are `interestRate` and `offeringAmount` (#988).
+- **Polygon.io is named Massive.** A `provider` value in a result is
+  `massive`, and the server reads `MASSIVE_API_KEY`, then
+  `POLYGON_API_KEY` (#989).
+- **Error messages name providers by id** (`fred`, not `FRED`) (#926).
+- `run_backtest` names the strategy `strategyName` where the key was
+  `strategy`, and reports trade `side` and signal `direction` in lowercase
+  (`long`, `scale_in`) (#1030).
+- `run_backtest` metrics read `maxDrawdownBars`, `avgTradeDurationSecs`,
+  `avgWinDurationSecs`, `avgLossDurationSecs` and `maxIdleSecs`.
+  `profitFactor`, `calmarRatio`, `omegaRatio`, `tailRatio`, `sharpeRatio`,
+  `sortinoRatio`, `kellyCriterion`, `recoveryFactor` and `martinRatio`
+  are `null` when the ratio is unbounded, as are `omegaRatio` and
+  `kellyCriterion` from `get_risk` (#1042, #1048). `get_risk` reads
+  `sharpeRatio`, `sortinoRatio`, `calmarRatio`, `kellyCriterion` and
+  `omegaRatio` where it read `sharpe`, `sortino`, `calmar`, `kelly` and
+  `omega`, and its VaR and CVaR fields can be `null` (#1083).
+- The HTTP transport is rate-limited per client address and answers 429
+  over the limit. A symbol list over 100 is rejected, and `run_backtest`
+  rejects an interval or range it cannot parse where it used a default
+  (#1086).
+- `run_backtest` reports `sqn` as `null` for fewer than 2 trades or
+  identical trade returns, and `tailRatio` as `null` for fewer than 2
+  trades (#1060).
+- `get_indicators` reads `elderRay` where it read `bullBearPower` or
+  `elderRayIndex` (#1042, #1077).
+- The `screener` tool names its parameter `screener` where it was
+  `screener_type`, and the result's `type` reads `most-actives` where it
+  read `MOST_ACTIVES` (#1029).
+- `get_holders` rows use `heldPercent` and `changePercent` for `pctHeld`
+  and `pctChange`, `get_options` contracts `changePercent` for
+  `percentChange`, and `get_protocol_tvl` `changePercent1d` and
+  `changePercent7d` for `change1DPercent` and `change7DPercent`. A market
+  time's `status` reads `REGULAR` or `CLOSED` where it read `open` or
+  `closed` (#1031).
+- `get_market_calendar` economic detail reads `changePercent` where it
+  read `changePercentage`. `get_feeds` entries read `link` and
+  `publishedAt`, a number of epoch seconds, where they read `url` and
+  `published`, and the default fields follow (#1041).
+- A market holiday entry's `status` reads `CLOSED` or `EARLY_CLOSE`, and a
+  market status entry reports the session in `marketState` where it used
+  `status` (#1047).
+- `get_news`, `get_crypto_news` and `get_forex_news` items read `image`
+  where they read `img`. It is not among the default fields (#1058).
+- `custom_screener` results report `total` as `null` when Yahoo sends no
+  total, where it read `0`, and a screener quote's `shortName` and
+  `exchange` can be `null` (#1059).
+- `get_transcripts` returns flat transcripts: `symbol`, `quarter`, `year`,
+  `date`, `title`, `url`, and `paragraphs` paged with `paragraph_limit` and
+  `paragraph_cursor`. A paragraph carries the speaker's `speaker`, `role`
+  and `company` where it carried an integer index into `speakerMapping`.
+  The `transcript` tree, `eventId` and the metadata block are gone, and
+  `fields` takes `symbol`, `quarter`, `year`, `date`, `title`, `url`,
+  `text` and `paragraphs`. `get_earnings_transcript` gains `title` and
+  `url` (#1062).
+- `get_fred_series` with an `as_of` that is not a `YYYY-MM-DD` date, and
+  `get_edgar_search` with such a `start_date` or `end_date`, return an
+  invalid-params error where the value used to go to the provider (#1061).
+- `get_edgar_submissions` returns `null` for a filing's `filingDate` or
+  `reportDate` where it returned `""` (#1063).
+- `get_market_calendar` with a `from` or `to` that is not a date returns
+  an invalid-params error (#1064).
+- `get_options` takes `expiration` as a `YYYY-MM-DD` string where it took
+  epoch seconds, and returns expirations in the same form: `"2026-07-20"`
+  where it returned `1784505600`. `contractSize` is removed from
+  contracts (#1084).
+- `get_edgar_submissions` filings can have a `null` `size`,
+  `primaryDocument` or `primaryDocDescription`. A CIK is a number where it
+  was a string, and `get_filing_sections` keys the 10-K sections
+  `risk_factors` and `mdna` where they were `item_1a` and `item_7`
+  (#1080, #1094).
+- `get_press_releases` items read `publishedAt`, epoch seconds, where they
+  read `date`. `get_market_hours` reports `open`, `close` and `time` as
+  epoch seconds where they were ISO 8601 strings, and `get_sector` and
+  `get_industry` research `reportDate` is epoch seconds (#1080).
+- `get_news`, `get_crypto_news` and `get_forex_news` items can have a
+  `null` `source` or `image`, and `time` is gone; read `publishedAt`
+  (#1080).
+- `get_market_summary` reports `regularMarketTime` as epoch seconds and
+  has no `spark`. `search` quotes drop `isYahooFinance`, `dispSecIndFlag`
+  and `score`, and `get_symbol_details` reads `delistedAt`, epoch seconds,
+  where it read `delistedUtc` (#1102).
+- `run_backtest` reports `annualizedReturn`, `winRate`, the trade return
+  and duration averages, `largestWin`, `largestLoss` and `expectancy` as
+  `null` when the run has no value for them, and its ratios as `null`
+  where they were `0.0` (#1101).
+- `get_treasury_auctions` reads `highDiscountRate`, `competitiveAccepted`,
+  `noncompetitiveAccepted` and `federalReserveAccepted`, and
+  `get_index_constituent_changes` reads `addedSymbol` and `removedSymbol`
+  (#1095).
+- `get_crypto` returns uppercase `symbol` values, and a `count` of 0
+  is an invalid-params error (#1093).
+- An indicator error from `get_indicators` is an invalid-params error
+  where it was an internal error, and a provider with no API key
+  configured is an internal error where it was an invalid-params error
+  (#1110).
+- `get_market_calendar` economic events read `releaseId`, a number, where
+  they read `seriesId`, earnings `isEstimate` can be `null`, and IPO
+  `actions` read lowercase (#1106).
+- `run_backtest` reads `martinRatio` where it read `serenityRatio`, and
+  `run_backtest` and `get_risk` read `ulcerIndexPercent` where they read
+  `ulcerIndex`. `run_backtest` gains `annualizedVolatility` and
+  `payoffRatio`, annualizes on the charted symbol's calendar and reports
+  total-return benchmark figures (#1109).
+
+### Fixed
+
+- `get_crypto` escapes `vs_currency` before it builds the query (#1074).
+- The hosted image is built with the backtesting feature, so `run_backtest`
+  is served (#777).
+- A bad argument answers with an invalid-params error, and a server-side
+  failure with an internal error (#1033).
+
 ## [3.4.0] - 2026-11-18
 
 Every tool advertises a title and read-only hints, `fq-mcp` is listed on the
