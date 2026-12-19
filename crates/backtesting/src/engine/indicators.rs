@@ -241,11 +241,14 @@ fn compute_one(
                 .collect()
         }
         Indicator::ZigZag { deviation_rate, .. } => {
-            let pivots = indicators::zigzag(highs, lows, deviation_rate)?;
+            // A pivot is only known at the bar whose reversal confirms it, so
+            // it lands there; writing it at the pivot bar would let a
+            // strategy trade on a swing before price had turned.
+            let pivots = indicators::zigzag_confirmations(highs, lows, deviation_rate)?;
             let mut series = vec![None; closes.len()];
-            for p in &pivots {
-                if let Some(slot) = series.get_mut(p.index) {
-                    *slot = Some(p.price);
+            for (pivot, confirmed_at) in &pivots {
+                if let Some(slot) = series.get_mut(*confirmed_at) {
+                    *slot = Some(pivot.price);
                 }
             }
             vec![series]
@@ -497,6 +500,18 @@ mod tests {
     use crate::engine::fixtures::make_candles;
     use crate::refs::{IndicatorRef, IndicatorRefExt, aliased};
     use crate::strategy::{StrategyBuilder, StrategyContext};
+
+    #[test]
+    fn a_zigzag_pivot_appears_only_at_the_bar_that_confirms_it() {
+        // Bar 2's high (110 * 1.01) is confirmed when bar 4's low falls 5%
+        // below it.
+        let candles = make_candles(&[100.0, 104.0, 110.0, 108.0, 103.0, 101.0]);
+        let map = compute_for_candles(&candles, vec![Indicator::zigzag(0.05)]).unwrap();
+        let series = &map["zigzag_0.05"];
+        assert_eq!(series[2], None, "the pivot is not known at its own bar");
+        assert!((series[4].unwrap() - 111.1).abs() < 1e-9, "{series:?}");
+        assert_eq!(series.iter().flatten().count(), 1);
+    }
 
     #[test]
     fn differently_parameterized_fibonacci_retracements_coexist() {

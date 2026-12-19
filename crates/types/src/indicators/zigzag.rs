@@ -55,6 +55,33 @@ pub struct ZigZagPoint {
 /// assert!(!pivots[1].is_high);
 /// ```
 pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<ZigZagPoint>> {
+    let (confirmed, in_progress) = swings(highs, lows, deviation_rate)?;
+    Ok(confirmed
+        .into_iter()
+        .map(|(point, _)| point)
+        .chain(in_progress)
+        .collect())
+}
+
+/// Confirmed ZigZag pivots, each with the index of the bar that confirmed it.
+///
+/// A pivot is only known once price reverses by the threshold, some bars
+/// after the pivot itself. Strategies must read it at that confirming bar,
+/// not at [`ZigZagPoint::index`], or they see the swing before it happened.
+/// The swing still in progress is left out, since nothing has confirmed it.
+#[doc(hidden)]
+pub fn zigzag_confirmations(
+    highs: &[f64],
+    lows: &[f64],
+    deviation_rate: f64,
+) -> Result<Vec<(ZigZagPoint, usize)>> {
+    Ok(swings(highs, lows, deviation_rate)?.0)
+}
+
+/// Confirmed pivots with their confirming bar, then the swing in progress.
+type Swings = (Vec<(ZigZagPoint, usize)>, Option<ZigZagPoint>);
+
+fn swings(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Swings> {
     ensure_positive("deviation_rate", deviation_rate)?;
     if highs.len() != lows.len() {
         return Err(IndicatorError::LengthMismatch);
@@ -92,11 +119,14 @@ pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<Zi
                     extreme_price = highs[i];
                     extreme_idx = i;
                 } else if lows[i] <= extreme_price * (1.0 - threshold) {
-                    pivots.push(ZigZagPoint {
-                        index: extreme_idx,
-                        price: extreme_price,
-                        is_high: true,
-                    });
+                    pivots.push((
+                        ZigZagPoint {
+                            index: extreme_idx,
+                            price: extreme_price,
+                            is_high: true,
+                        },
+                        i,
+                    ));
                     trend = Some(false);
                     extreme_price = lows[i];
                     extreme_idx = i;
@@ -107,11 +137,14 @@ pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<Zi
                     extreme_price = lows[i];
                     extreme_idx = i;
                 } else if highs[i] >= extreme_price * (1.0 + threshold) {
-                    pivots.push(ZigZagPoint {
-                        index: extreme_idx,
-                        price: extreme_price,
-                        is_high: false,
-                    });
+                    pivots.push((
+                        ZigZagPoint {
+                            index: extreme_idx,
+                            price: extreme_price,
+                            is_high: false,
+                        },
+                        i,
+                    ));
                     trend = Some(true);
                     extreme_price = highs[i];
                     extreme_idx = i;
@@ -120,15 +153,13 @@ pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<Zi
         }
     }
 
-    if let Some(is_high) = trend {
-        pivots.push(ZigZagPoint {
-            index: extreme_idx,
-            price: extreme_price,
-            is_high,
-        });
-    }
+    let in_progress = trend.map(|is_high| ZigZagPoint {
+        index: extreme_idx,
+        price: extreme_price,
+        is_high,
+    });
 
-    Ok(pivots)
+    Ok((pivots, in_progress))
 }
 
 #[cfg(test)]
