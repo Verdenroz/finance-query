@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Install nightly (rustdoc JSON)
-        run: rustup toolchain install nightly --profile minimal
+        run: rustup toolchain install nightly-2026-12-12 --profile minimal
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           enable-cache: false
@@ -36,4 +36,6 @@ jobs:
           labels: "false"
           changelog: false
       - name: Publish
+        env:
+          SOOTHFAST_RUSTDOC_TOOLCHAIN: nightly-2026-12-12
         run: cargo soothfast sdk publish -p finance-query-server --target soothfast-routes --only python
