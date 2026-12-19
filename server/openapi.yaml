@@ -7456,8 +7456,6 @@ components:
         revenueEstimateAvg:
           type: integer
           format: int64
-      required:
-        - isEstimate
     GqlEarningsSurprise:
       type: object
       properties:
@@ -7492,11 +7490,12 @@ components:
       properties:
         name:
           type: string
-        seriesId:
-          type: string
+        releaseId:
+          type: integer
+          format: int64
       required:
         - name
-        - seriesId
+        - releaseId
     GqlEdgarCik:
       description: Result of resolving a ticker symbol to its SEC CIK number.
       type: object
