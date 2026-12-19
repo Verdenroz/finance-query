@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - server: Spec nested lists as array or page (#1124)
 - backtesting: Skip bad closes in margin calls (#1120)
 
+### 🔧 Internal
+
+- Pin the rustdoc toolchain for SDK publish (#1128)
+- Accept named probe drift from a manual run (#1119)
+
 ---
 
 ### 🔍 API surface
