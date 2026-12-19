@@ -129,9 +129,10 @@ class GqlBacktestMetrics:
     total_return: float
     total_signals: int
     total_trades: int
-    ulcer_index: float
+    ulcer_index_percent: float
     winning_trades: int
     annualized_return: float | None = None
+    annualized_volatility: float | None = None
     avg_loss_duration_secs: float | None = None
     avg_loss_return: float | None = None
     avg_trade_duration_secs: float | None = None
@@ -143,10 +144,11 @@ class GqlBacktestMetrics:
     kelly_criterion: float | None = None
     largest_loss: float | None = None
     largest_win: float | None = None
+    martin_ratio: float | None = None
     omega_ratio: float | None = None
+    payoff_ratio: float | None = None
     profit_factor: float | None = None
     recovery_factor: float | None = None
-    serenity_ratio: float | None = None
     sharpe_ratio: float | None = None
     sortino_ratio: float | None = None
     sqn: float | None = None
@@ -155,6 +157,7 @@ class GqlBacktestMetrics:
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "annualized_return": "annualizedReturn",
+        "annualized_volatility": "annualizedVolatility",
         "avg_loss_duration_secs": "avgLossDurationSecs",
         "avg_loss_return": "avgLossReturn",
         "avg_trade_duration_secs": "avgTradeDurationSecs",
@@ -168,15 +171,16 @@ class GqlBacktestMetrics:
         "largest_win": "largestWin",
         "long_trades": "longTrades",
         "losing_trades": "losingTrades",
+        "martin_ratio": "martinRatio",
         "max_consecutive_losses": "maxConsecutiveLosses",
         "max_consecutive_wins": "maxConsecutiveWins",
         "max_drawdown": "maxDrawdown",
         "max_drawdown_bars": "maxDrawdownBars",
         "max_idle_secs": "maxIdleSecs",
         "omega_ratio": "omegaRatio",
+        "payoff_ratio": "payoffRatio",
         "profit_factor": "profitFactor",
         "recovery_factor": "recoveryFactor",
-        "serenity_ratio": "serenityRatio",
         "sharpe_ratio": "sharpeRatio",
         "short_trades": "shortTrades",
         "sortino_ratio": "sortinoRatio",
@@ -188,7 +192,7 @@ class GqlBacktestMetrics:
         "total_return": "totalReturn",
         "total_signals": "totalSignals",
         "total_trades": "totalTrades",
-        "ulcer_index": "ulcerIndex",
+        "ulcer_index_percent": "ulcerIndexPercent",
         "win_rate": "winRate",
         "winning_trades": "winningTrades",
     }
@@ -2529,7 +2533,7 @@ class GqlRiskSummary:
     """Risk/performance summary for a symbol."""
 
     max_drawdown: float
-    ulcer_index: float
+    ulcer_index_percent: float
     beta: float | None = None
     calmar_ratio: float | None = None
     cvar95: float | None = None
@@ -2558,7 +2562,7 @@ class GqlRiskSummary:
         "sharpe_ratio": "sharpeRatio",
         "sortino_ratio": "sortinoRatio",
         "tracking_error": "trackingError",
-        "ulcer_index": "ulcerIndex",
+        "ulcer_index_percent": "ulcerIndexPercent",
     }
 
 

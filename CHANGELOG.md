@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- backtesting: Standard metric definitions, total-return benchmark (#1109)
 - Calendar release ids, earnings time, IPO status, holiday hours (#1106)
 - Tickers::similar_symbols, unrouted local holiday calendar (#1115)
 - Tickers connection setters and Yahoo intraday date ranges (#1112)
@@ -1007,6 +1008,7 @@ ADDED    finance_query::streaming::update::MarketHoursType
 ADDED    finance_query::streaming::update::OptionType
 ADDED    finance_query::streaming::update::PriceUpdate
 ADDED    finance_query::streaming::update::PriceUpdate::to_dataframe
+ADDED    finance_query::ticker::core::Ticker::backtest
 ADDED    finance_query::ticker::core::Ticker::chart_range
 ADDED    finance_query::ticker::core::Ticker::earnings_transcript
 ADDED    finance_query::ticker::core::Ticker::nearest_expiration
@@ -1858,7 +1860,9 @@ CHANGED  finance_query::backtesting::optimizer::pareto::ParetoReport (body)
 CHANGED  finance_query::backtesting::portfolio::AllocationSnapshot (signature)
 CHANGED  finance_query::backtesting::portfolio::PortfolioConfig (signature)
 CHANGED  finance_query::backtesting::portfolio::PortfolioResult (signature)
+CHANGED  finance_query::backtesting::portfolio::SymbolData (signature)
 CHANGED  finance_query::backtesting::portfolio::config::PortfolioConfig (signature)
+CHANGED  finance_query::backtesting::portfolio::engine::SymbolData (signature)
 CHANGED  finance_query::backtesting::portfolio::result::AllocationSnapshot (signature)
 CHANGED  finance_query::backtesting::portfolio::result::PortfolioResult (signature)
 CHANGED  finance_query::backtesting::position::Position (signature)
