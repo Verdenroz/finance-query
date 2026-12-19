@@ -43,12 +43,17 @@ pub(crate) fn yahoo_factory(
     Ok(Arc::new(yahoo_provider(session)))
 }
 
-/// A set over an already-open Yahoo session. FRED rides along uninitialized so
-/// `calendar()` can merge release dates without requiring a key.
+/// A set over an already-open Yahoo session, with the adapters
+/// [`build_providers`] adds beside Yahoo: EDGAR for filings and the local
+/// market calendar. FRED rides along uninitialized so `calendar()` can merge
+/// release dates without requiring a key.
 pub(crate) fn shared_yahoo_set(session: Arc<LazySession>) -> ProviderSet {
     #[allow(unused_mut)]
-    let mut providers: Vec<Arc<dyn ProviderAdapter>> =
-        vec![Arc::new(yahoo_provider(Arc::clone(&session)))];
+    let mut providers: Vec<Arc<dyn ProviderAdapter>> = vec![
+        Arc::new(yahoo_provider(Arc::clone(&session))),
+        Arc::new(finance_query_edgar::providers::edgar::EdgarProvider),
+        Arc::new(market_calendar::LocalMarketCalendarProvider),
+    ];
     #[cfg(feature = "fred")]
     providers.push(Arc::new(finance_query_fred::providers::fred::FredProvider));
     let mut extensions = Extensions::new();
@@ -110,6 +115,13 @@ mod tests {
     async fn default_registry_injects_fred() {
         let set = built(&[Provider::Yahoo]).await.unwrap();
         assert!(set.adapter(Provider::Fred).is_some());
+    }
+
+    #[test]
+    fn shared_yahoo_set_carries_the_adapters_built_beside_yahoo() {
+        let set = shared_yahoo_set(Arc::new(LazySession::new(ClientConfig::default())));
+        assert!(set.adapter(Provider::Edgar).is_some());
+        assert!(set.adapter(Provider::LocalMarketCalendar).is_some());
     }
 
     #[cfg(feature = "fred")]
