@@ -122,10 +122,9 @@ pub async fn get_chart(
     }
 }
 
-/// Build the single-symbol `chart(...)` query text: absolute `start`/`end`
-/// timestamps take priority over `interval`/`range` (mirrors the original
-/// inline branching in `get_one_chart` exactly, including the "now" fallback
-/// for a missing `end`).
+/// Build the single-symbol `chart(...)` query text. Absolute `start`/`end`
+/// timestamps take priority over `range`, with `end` defaulting to now;
+/// `interval` applies either way.
 fn build_chart_query(
     selection: &str,
     interval: Option<Interval>,
@@ -133,6 +132,7 @@ fn build_chart_query(
     start: Option<i64>,
     end: Option<i64>,
 ) -> Result<String, McpError> {
+    let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
     if let Some(start) = start {
         let end = end.unwrap_or_else(|| {
             std::time::SystemTime::now()
@@ -141,10 +141,9 @@ fn build_chart_query(
                 .as_secs() as i64
         });
         Ok(format!(
-            "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(start: {start}, end: {end}) {selection} }} }}"
+            "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(interval: {gql_interval}, start: {start}, end: {end}) {selection} }} }}"
         ))
     } else {
-        let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
         let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
         Ok(format!(
             "query GetChart($symbol: String!) {{ ticker(symbol: $symbol) {{ chart(interval: {gql_interval}, range: {gql_range}) {selection} }} }}"
@@ -379,7 +378,24 @@ mod tests {
 
         assert!(query.contains("start: 100"));
         assert!(query.contains("end:"));
-        assert!(!query.contains("interval:"));
+        assert!(query.contains("interval: ONE_DAY"));
+        assert!(!query.contains("range:"));
+    }
+
+    #[test]
+    fn build_chart_query_with_start_keeps_the_interval() {
+        let query = build_chart_query(
+            "{ symbol }",
+            Some(Interval::OneHour),
+            None,
+            Some(100),
+            Some(200),
+        )
+        .unwrap();
+
+        assert!(query.contains("interval: ONE_HOUR"));
+        assert!(query.contains("start: 100"));
+        assert!(query.contains("end: 200"));
     }
 
     #[test]
