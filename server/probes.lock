@@ -758,16 +758,14 @@
     "feeds": {
       "fields": {
         "[]": "sometimes",
+        "[].link": "always",
         "[].published": "sometimes",
+        "[].publishedAt": "always",
         "[].source": "sometimes",
         "[].summary": "sometimes",
         "[].title": "sometimes",
         "[].url": "sometimes"
-      },
-      "uncovered": [
-        "[].link",
-        "[].publishedAt"
-      ]
+      }
     },
     "filing-risk-factors": {
       "fields": {
