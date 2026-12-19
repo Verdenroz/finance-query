@@ -16,6 +16,14 @@ fn statements_key(subject: &str, statement_str: &str, frequency_str: &str) -> St
     )
 }
 
+fn batch_statements_key(symbols: &[&str], statement_str: &str, frequency_str: &str) -> String {
+    Cache::batch_key(
+        STATEMENTS_ENDPOINT,
+        symbols,
+        &[statement_str, frequency_str],
+    )
+}
+
 pub async fn get_financials(
     cache: &Cache,
     symbol: &str,
@@ -49,10 +57,7 @@ pub async fn get_batch_financials(
     frequency: Frequency,
     frequency_str: &str,
 ) -> ServiceResult {
-    let mut symbols = symbols;
-    symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
-    let cache_key = statements_key(&symbols_key, statement_str, frequency_str);
+    let cache_key = batch_statements_key(&symbols, statement_str, frequency_str);
 
     cache
         .get_or_fetch(&cache_key, cache::ttl::FINANCIALS, false, || async move {
@@ -121,5 +126,13 @@ mod tests {
         let old = Cache::key("financials", &["AAPL", "income", "annual"]);
         let new = statements_key("AAPL", "income", "annual");
         assert_ne!(old, new);
+    }
+
+    #[test]
+    fn a_one_symbol_batch_never_shares_the_single_symbol_entry() {
+        assert_ne!(
+            batch_statements_key(&["aapl"], "income", "annual"),
+            statements_key("AAPL", "income", "annual")
+        );
     }
 }
