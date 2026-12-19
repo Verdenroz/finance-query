@@ -7,6 +7,13 @@ on:
   schedule:
     - cron: "17 7 * * *"
   workflow_dispatch:
+    inputs:
+      accept:
+        description: >-
+          Probe names to accept into probes.lock whatever their drift,
+          space separated. Empty runs the nightly behavior.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -81,7 +88,7 @@ jobs:
         # `--filter` is a substring match, so an accept run also sweeps in
         # names the eligible one is a prefix of. That is refused only when a
         # swept-in probe is tainted, since re-locking a clean one is a no-op.
-        if: always()
+        if: always() && inputs.accept == ''
         id: accept
         shell: bash
         env:
@@ -161,8 +168,57 @@ jobs:
             echo '```'
             echo "SUMMARY_EOF"
           } >> "$GITHUB_OUTPUT"
+      - name: Accept the named probes
+        # A named probe is accepted whatever its drift, so a rename that the
+        # nightly step refuses can land. `--filter` is a substring match, so a
+        # run that reaches any probe not named is not landed.
+        if: always() && inputs.accept != ''
+        id: accept_named
+        shell: bash
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          NAMES: ${{ inputs.accept }}
+        run: |
+          [ -f probe.out ] || exit 0
+          for name in $NAMES; do
+            [[ "$name" =~ ^[a-z0-9-]+$ ]] || { echo "Not a probe name: $name"; exit 1; }
+          done
+          : > accept.out
+          for name in $NAMES; do
+            status=0
+            cargo soothfast spec probe -p finance-query-server --accept --filter "$name" \
+              | tee -a accept.out || status=$?
+            if [ "$status" -gt 1 ]; then
+              echo "spec probe --filter $name exited $status; not landing."
+              exit 1
+            fi
+          done
+          accepted=$(awk '$1 == "probe:" && / accepted \(/ { print $2 }' accept.out | sort -u)
+          for name in $NAMES; do
+            grep -Fxq "$name" <<<"$accepted" || { echo "Not accepted: $name"; exit 1; }
+          done
+          extra=$(grep -Fvx -f <(tr ' ' '\n' <<<"$NAMES") <<<"$accepted" || true)
+          if [ -n "$extra" ]; then
+            echo "The accept reached probes that were not named; not landing:"
+            echo "$extra"
+            exit 1
+          fi
+          {
+            echo "landed=true"
+            echo "summary<<SUMMARY_EOF"
+            echo "Probe drift accepted into \`probes.lock\` by a manual run."
+            echo
+            echo '```'
+            awk -v names=" $NAMES " '
+              /^FAIL  / { n = $2; sub(/:$/, "", n); p = index(names, " " n " ") > 0 }
+              /^probe:|^spec probe/ { p = 0 }
+              p
+            ' probe.out
+            echo '```'
+            echo "SUMMARY_EOF"
+          } >> "$GITHUB_OUTPUT"
       - name: Mint a soothfast-bot token
-        if: always() && steps.accept.outputs.landed == 'true'
+        if: always() && (steps.accept.outputs.landed == 'true' || steps.accept_named.outputs.landed == 'true')
         id: bot
         run: soothfast-action/action/bot-token.sh
       - name: Land the accepted probes.lock
@@ -170,13 +226,13 @@ jobs:
         # populated and this one sees empty still demotes to `sometimes`, for
         # swept-in clean probes as much as for eligible ones. That residual is
         # accepted; the bot PR diff is where it stays reviewable.
-        if: always() && steps.accept.outputs.landed == 'true'
+        if: always() && (steps.accept.outputs.landed == 'true' || steps.accept_named.outputs.landed == 'true')
         env:
           TOKEN: ${{ steps.bot.outputs.token }}
           APP_SLUG: ${{ steps.bot.outputs.app_slug }}
           BRANCH: bot/probes-lock
-          TITLE: "chore: accept new probe fields into probes.lock"
-          BODY: ${{ steps.accept.outputs.summary }}
+          TITLE: "${{ inputs.accept != '' && 'chore: accept probe drift into probes.lock' || 'chore: accept new probe fields into probes.lock' }}"
+          BODY: ${{ steps.accept.outputs.summary || steps.accept_named.outputs.summary }}
           PATHS: server/probes.lock
         run: soothfast-action/action/land.sh
       - name: Revoke the soothfast-bot token
