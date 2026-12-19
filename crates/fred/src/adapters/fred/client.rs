@@ -205,41 +205,69 @@ impl FredClient {
     }
 
     /// Fetch scheduled economic-data release dates over `[from, to]`.
+    ///
+    /// FRED returns at most 1000 dates per request, so this follows `offset`
+    /// until the response's `count` is reached. More than
+    /// 20 pages is reported as an error rather than cut short.
     pub async fn release_dates(&self, from: &str, to: &str) -> Result<Vec<ReleaseDate>> {
-        let json: serde_json::Value = self
-            .get_json(
-                "releases/dates",
-                &[
-                    ("include_release_dates_with_no_data", "true"),
-                    ("sort_order", "asc"),
-                    ("realtime_start", from),
-                    ("realtime_end", to),
-                ],
-            )
-            .await?;
-
-        let dates = json
-            .get("release_dates")
-            .and_then(|v| v.as_array())
-            .ok_or_else(|| {
-                FinanceError::response_structure(
-                    "release_dates",
-                    "FRED response missing release_dates array",
+        let mut dates = Vec::new();
+        for page in 0..MAX_RELEASE_DATE_PAGES {
+            let offset = (page * RELEASE_DATES_PAGE_SIZE).to_string();
+            let limit = RELEASE_DATES_PAGE_SIZE.to_string();
+            let json: serde_json::Value = self
+                .get_json(
+                    "releases/dates",
+                    &[
+                        ("include_release_dates_with_no_data", "true"),
+                        ("sort_order", "asc"),
+                        ("realtime_start", from),
+                        ("realtime_end", to),
+                        ("limit", &limit),
+                        ("offset", &offset),
+                    ],
                 )
-            })?
-            .iter()
-            .filter_map(|rd| {
+                .await?;
+
+            let rows = json
+                .get("release_dates")
+                .and_then(|v| v.as_array())
+                .ok_or_else(|| {
+                    FinanceError::response_structure(
+                        "release_dates",
+                        "FRED response missing release_dates array",
+                    )
+                })?;
+            dates.extend(rows.iter().filter_map(|rd| {
                 Some(init!(ReleaseDate {
                     release_id: rd.get("release_id")?.as_i64()?,
                     release_name: rd.get("release_name")?.as_str()?.to_string(),
                     date: parse_date(rd.get("date")?.as_str()?)?,
                 }))
-            })
-            .collect();
+            }));
 
-        Ok(dates)
+            let fetched = page * RELEASE_DATES_PAGE_SIZE + rows.len();
+            let total = json
+                .get("count")
+                .and_then(serde_json::Value::as_u64)
+                .map_or(fetched, |count| count as usize);
+            if rows.len() < RELEASE_DATES_PAGE_SIZE || fetched >= total {
+                return Ok(dates);
+            }
+        }
+        Err(FinanceError::response_structure(
+            "release_dates",
+            format!(
+                "FRED release dates span more than {} pages of {}",
+                MAX_RELEASE_DATE_PAGES, RELEASE_DATES_PAGE_SIZE
+            ),
+        ))
     }
 }
+
+/// FRED's maximum `limit` for `releases/dates`.
+const RELEASE_DATES_PAGE_SIZE: usize = 1000;
+/// Pages followed before giving up.
+const MAX_RELEASE_DATE_PAGES: usize = 20;
 
 #[derive(serde::Deserialize)]
 struct FredErrorEnvelope {
@@ -300,5 +328,31 @@ mod tests {
             assert!(!format!("{err}").contains(KEY), "{err}");
             assert!(!format!("{err:?}").contains(KEY), "{err:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn release_dates_follow_every_page() {
+        let row = |id: usize| serde_json::json!({"release_id": id, "release_name": "R", "date": "2027-01-04"});
+        let first: Vec<_> = (0..RELEASE_DATES_PAGE_SIZE).map(row).collect();
+        let mut server = mockito::Server::new_async().await;
+        let _second = server
+            .mock("GET", "/releases/dates")
+            .match_query(mockito::Matcher::UrlEncoded("offset".into(), "1000".into()))
+            .with_body(serde_json::json!({"count": 1001, "release_dates": [row(7)]}).to_string())
+            .create_async()
+            .await;
+        let _first = server
+            .mock("GET", "/releases/dates")
+            .match_query(mockito::Matcher::UrlEncoded("offset".into(), "0".into()))
+            .with_body(serde_json::json!({"count": 1001, "release_dates": first}).to_string())
+            .create_async()
+            .await;
+
+        let dates = client("test-key", &server.url())
+            .release_dates("2027-01-01", "9999-12-31")
+            .await
+            .unwrap();
+        assert_eq!(dates.len(), 1001);
+        assert_eq!(dates.last().unwrap().release_id, 7);
     }
 }
