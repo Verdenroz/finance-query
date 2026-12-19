@@ -209,6 +209,9 @@ prod: ## Start production stack (docker compose -f ... -f docker-compose.prod.ym
 # Version bumping
 # =============================================================================
 
+publish-crates: ## Publish unpublished library crates to crates.io by hand (DRY_RUN=1 to package only)
+	@bash .github/scripts/publish_crates.sh $(if $(DRY_RUN),--dry-run)
+
 BUMP_DOC_FILES := README.md crates/derive/README.md crates/derive/src/lib.rs $(shell find docs/library -name '*.md')
 
 bump: soothfast-cli ## Bump version for the whole workspace (usage: make bump VERSION=x.y.z)
