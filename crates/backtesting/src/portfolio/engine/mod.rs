@@ -317,16 +317,19 @@ impl PortfolioEngine {
             // stop on the same bar outranks the liquidation. Positions close
             // at the bar's close, largest exposure first, until equity covers
             // the requirement. An unlevered long-only book is never checked.
+            // A symbol whose close is not finite and positive is marked at its
+            // last valid close.
             if margin_enabled {
                 loop {
-                    let equity = compute_portfolio_equity(cash, &states, timestamp);
+                    let mut equity = cash;
                     let mut gross_total = 0.0;
                     let mut any_short = false;
                     let mut largest: Option<(String, f64, f64)> = None;
                     for (sym, s) in &states {
                         if let Some(pos) = s.position.as_ref()
-                            && let Some(close) = close_at_or_before(s, timestamp)
+                            && let Some(close) = last_valid_close(s, timestamp)
                         {
+                            equity += pos.current_value(close) + pos.unreinvested_dividends;
                             let gross = pos.quantity * close;
                             gross_total += gross;
                             any_short |= pos.is_short();
@@ -600,7 +603,9 @@ use self::entries::open_pending_entries;
 use self::exits::execute_forced_exit;
 use self::report::{build_portfolio_result, sync_terminal_equity_point};
 use self::signals::dispatch_bar_signals;
-use self::state::{SymbolState, close_at_or_before, compute_portfolio_equity, symbol_state_mut};
+use self::state::{
+    SymbolState, close_at_or_before, compute_portfolio_equity, last_valid_close, symbol_state_mut,
+};
 use crate::engine::check_sl_tp;
 
 #[cfg(test)]

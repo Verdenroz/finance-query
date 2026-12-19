@@ -332,3 +332,64 @@ fn test_volatility_sizing_shrinks_portfolio_entry() {
         "vol-sized {vol_sized} vs fixed {fixed}"
     );
 }
+
+fn levered_pair_config() -> PortfolioConfig {
+    PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .max_leverage(2.0)
+            .position_size_fraction(0.5)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .close_at_end(false)
+            .build()
+            .unwrap(),
+    )
+}
+
+fn margin_calls(result: &crate::portfolio::PortfolioResult) -> usize {
+    result
+        .symbols
+        .values()
+        .flat_map(|s| &s.trades)
+        .filter(|t| {
+            t.exit_signal
+                .reason
+                .as_deref()
+                .is_some_and(|r| r.contains("Margin call"))
+        })
+        .count()
+}
+
+#[test]
+fn test_a_zero_close_on_one_symbol_does_not_liquidate_a_healthy_one() {
+    let mut a = make_candles(&[100.0, 100.0, 100.0]);
+    a[2].close = 0.0;
+    let data = vec![
+        SymbolData::new("A", a),
+        SymbolData::new("B", make_candles(&[100.0, 100.0, 100.0])),
+    ];
+
+    let result = PortfolioEngine::new(levered_pair_config())
+        .run(&data, |_| FirstBarLongElseHold { enabled: true })
+        .unwrap();
+
+    assert_eq!(margin_calls(&result), 0);
+    assert!(result.symbols["B"].open_position.is_some());
+}
+
+#[test]
+fn test_a_nan_close_on_one_symbol_does_not_hide_a_margin_call() {
+    let mut b = make_candles(&[100.0, 100.0, 100.0]);
+    b[2].close = f64::NAN;
+    let data = vec![
+        SymbolData::new("A", make_candles(&[100.0, 100.0, 1.0])),
+        SymbolData::new("B", b),
+    ];
+
+    let result = PortfolioEngine::new(levered_pair_config())
+        .run(&data, |_| FirstBarLongElseHold { enabled: true })
+        .unwrap();
+
+    assert_eq!(margin_calls(&result), 1);
+}

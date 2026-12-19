@@ -95,6 +95,18 @@ pub(super) fn compute_portfolio_equity<S: Strategy>(
         .sum::<f64>()
 }
 
+pub(super) fn last_valid_close<S: Strategy>(
+    state: &SymbolState<'_, S>,
+    timestamp: i64,
+) -> Option<f64> {
+    let end = state.candles.partition_point(|c| c.timestamp <= timestamp);
+    state.candles[..end]
+        .iter()
+        .rev()
+        .map(|c| c.close)
+        .find(|close| close.is_finite() && *close > 0.0)
+}
+
 pub(super) fn close_at_or_before<S: Strategy>(
     state: &SymbolState<'_, S>,
     timestamp: i64,
