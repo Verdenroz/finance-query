@@ -104,6 +104,37 @@ pub async fn news_sentiment(
         .collect())
 }
 
+/// Join the `transcript` field into one text.
+///
+/// Alpha Vantage sends the call as an array of `{speaker, title, content}`
+/// entries; each becomes a `Speaker (Title): content` paragraph. A plain
+/// string is taken as is, and anything else is empty.
+fn transcript_text(value: Option<&serde_json::Value>) -> String {
+    match value {
+        Some(serde_json::Value::String(text)) => text.clone(),
+        Some(serde_json::Value::Array(entries)) => entries
+            .iter()
+            .filter_map(|entry| {
+                let field = |key: &str| {
+                    entry
+                        .get(key)
+                        .and_then(serde_json::Value::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                };
+                let content = field("content")?;
+                Some(match (field("speaker"), field("title")) {
+                    (Some(speaker), Some(title)) => format!("{speaker} ({title}): {content}"),
+                    (Some(speaker), None) => format!("{speaker}: {content}"),
+                    _ => content.to_string(),
+                })
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n"),
+        _ => String::new(),
+    }
+}
+
 /// Fetch earnings call transcript for a symbol and quarter.
 ///
 /// # Arguments
@@ -122,11 +153,7 @@ pub async fn earnings_call_transcript(
         )
         .await?;
 
-    let transcript = json
-        .get("transcript")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
+    let transcript = transcript_text(json.get("transcript"));
 
     Ok(EarningsCallTranscriptDTO {
         symbol: symbol.to_string(),
@@ -321,6 +348,27 @@ fn movers_to_canonical(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn transcript_entries_join_into_speaker_paragraphs() {
+        let value = serde_json::json!([
+            { "speaker": "Olympia McNerney", "title": "Investor Relations", "content": "Welcome.", "sentiment": "0.6" },
+            { "speaker": "Operator", "content": "First question." },
+            { "speaker": "Analyst", "title": "Bank", "content": "  " }
+        ]);
+        assert_eq!(
+            transcript_text(Some(&value)),
+            "Olympia McNerney (Investor Relations): Welcome.\n\nOperator: First question."
+        );
+    }
+
+    #[test]
+    fn a_string_transcript_is_kept_and_anything_else_is_empty() {
+        assert_eq!(transcript_text(Some(&serde_json::json!("Hello"))), "Hello");
+        assert_eq!(transcript_text(Some(&serde_json::json!(null))), "");
+        assert_eq!(transcript_text(None), "");
+    }
+
     use crate::adapters::alphavantage::models::{TopMoverTickerDTO, TopMoversDTO};
     use finance_query_base::models::market::performance::MoverDirection;
 
