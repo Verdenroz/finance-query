@@ -202,8 +202,10 @@ impl Tickers {
 
         // Charts and dividends hit disjoint caches and disjoint capabilities
         // (CHART vs CORPORATE), so neither warms the other.
-        let (charts, dividends_map) =
-            tokio::join!(self.charts(interval, range), self.dividends(range));
+        let (charts, (dividends_map, dividend_failures)) = tokio::join!(
+            self.charts(interval, range),
+            self.dividends_with_failures(range)
+        );
         let charts = charts.map_err(backtesting::BacktestError::chart)?;
         let own_calendars = config.is_none();
         let config = match config {
@@ -217,11 +219,6 @@ impl Tickers {
                     .build()?,
             ),
         };
-        let (dividends_map, dividend_error) = match dividends_map {
-            Ok(batch) => (batch.dividends, None),
-            Err(error) => (Default::default(), Some(error)),
-        };
-
         // Assemble SymbolData slices: skip symbols with no chart data
         let symbol_data: Vec<SymbolData> = self
             .symbols
@@ -242,8 +239,8 @@ impl Tickers {
 
         let engine = PortfolioEngine::new(config);
         let mut result = engine.run(&symbol_data, factory)?;
-        if let Some(error) = dividend_error {
-            for symbol in result.symbols.values_mut() {
+        for (symbol, error) in dividend_failures {
+            if let Some(symbol) = result.symbols.get_mut(symbol.as_ref()) {
                 symbol.diagnostics.push(format!(
                     "dividend fetch failed, dividend income omitted: {error}"
                 ));
@@ -318,6 +315,34 @@ mod tests {
         assert!(!response.result.symbols.contains_key("BAD"));
         let error = &response.errors["BAD"];
         assert!(error.message.contains("chart upstream failed"), "{error}");
+    }
+
+    #[tokio::test]
+    #[cfg(feature = "backtesting")]
+    async fn backtest_flags_only_the_symbol_whose_dividends_failed() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL", "BAD"])
+            .with_provider_set(provider_set(CountingProvider::failing_events("BAD")))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers
+            .backtest(Interval::OneDay, TimeRange::OneYear, None, |_| {
+                backtesting::SmaCrossover::new(2, 3)
+            })
+            .await
+            .unwrap();
+
+        let flagged = |symbol: &str| {
+            response.result.symbols[symbol]
+                .diagnostics
+                .iter()
+                .any(|d| d.contains("dividend fetch failed"))
+        };
+        assert!(flagged("BAD"));
+        assert!(!flagged("AAPL"));
     }
 
     #[tokio::test]

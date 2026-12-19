@@ -332,16 +332,54 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Events for every symbol, from the cache when fresh and fetched otherwise.
-    ///
-    /// Uses `TimeRange::Max` to get full event history (Yahoo returns all
-    /// dividends/splits/capital gains regardless of chart range). Returns why
-    /// each failed symbol failed alongside the events.
+    /// [`Self::load_events_raw`], with each failure as a [`SymbolError`].
     async fn load_events(
         &self,
     ) -> (
         HashMap<Arc<str>, ChartEvents>,
         HashMap<Arc<str>, SymbolError>,
+    ) {
+        let (events, failures) = self.load_events_raw().await;
+        let failures = failures
+            .iter()
+            .map(|(symbol, error)| (Arc::clone(symbol), error.into()))
+            .collect();
+        (events, failures)
+    }
+
+    /// Dividends in `range` for every symbol whose events loaded, and the
+    /// symbols whose events failed to load. A symbol no provider serves
+    /// events for gets no dividends and no failure.
+    #[cfg(feature = "backtesting")]
+    pub(super) async fn dividends_with_failures(
+        &self,
+        range: TimeRange,
+    ) -> (
+        HashMap<Arc<str>, Vec<crate::models::chart::Dividend>>,
+        Vec<(Arc<str>, crate::error::FinanceError)>,
+    ) {
+        let (events, failures) = self.load_events_raw().await;
+        let dividends = events
+            .into_iter()
+            .map(|(symbol, events)| (symbol, filter_by_range(events.to_dividends(), range)))
+            .collect();
+        let failures = failures
+            .into_iter()
+            .filter(|(_, error)| !error.is_not_served())
+            .collect();
+        (dividends, failures)
+    }
+
+    /// Events for every symbol, from the cache when fresh and fetched otherwise.
+    ///
+    /// Uses `TimeRange::Max` to get full event history (Yahoo returns all
+    /// dividends/splits/capital gains regardless of chart range). Returns why
+    /// each failed symbol failed alongside the events.
+    async fn load_events_raw(
+        &self,
+    ) -> (
+        HashMap<Arc<str>, ChartEvents>,
+        HashMap<Arc<str>, crate::error::FinanceError>,
     ) {
         let (events, missing) = self.fresh_events().await;
         if missing.is_empty() {
@@ -396,7 +434,7 @@ impl Tickers {
                     events.insert(symbol, fetched);
                 }
                 Err(e) => {
-                    failures.insert(symbol, (&e).into());
+                    failures.insert(symbol, e);
                 }
             }
         }
