@@ -17,6 +17,7 @@ servers = ["https://finance-query.com", "http://localhost:8000"]
 # rather than erasing every formatted value to an open schema.
 [spec.types]
 "async_graphql::types::json::Json" = { transparent = true }
+
 [[spec]]
 path = "asyncapi.yaml"
 mode = "generate"
