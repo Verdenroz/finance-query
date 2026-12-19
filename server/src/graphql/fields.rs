@@ -106,11 +106,15 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     "postMarketTime",
     // Volume & market cap
     "averageVolume",
+    "averageVolume10d",
+    "averageDailyVolume10d",
+    "averageDailyVolume3m",
     "marketCap",
     "enterpriseValue",
     "enterpriseToRevenue",
     "enterpriseToEbitda",
     "priceToBook",
+    "priceToSalesTtm",
     // Valuation ratios
     "forwardPe",
     "trailingPe",
@@ -160,6 +164,9 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     "recommendationKey",
     // Financials (key metrics)
     "totalDebt",
+    "totalCash",
+    "totalCashPerShare",
+    "ebitda",
     "totalRevenue",
     "netIncomeToCommon",
     "debtToEquity",
@@ -192,6 +199,7 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     "website",
     "irWebsite",
     "city",
+    "addressLine1",
     "state",
     "zip",
     "country",
@@ -214,6 +222,7 @@ pub const GQL_QUOTE_VALID_FIELDS: &[&str] = &[
     "timeZoneShortName",
     "gmtOffsetMs",
     "firstTradeDate",
+    "messageBoardId",
     "exchangeDataDelayedBy",
     "financialCurrency",
     "tradeable",
@@ -1383,6 +1392,7 @@ mod valid_field_tests {
     fn every_valid_field_name_exists_in_the_schema() {
         let schema = include_str!("../../schema.graphql");
         for (type_name, fields) in [
+            ("GqlQuote", super::GQL_QUOTE_VALID_FIELDS),
             ("GqlProtocolTvl", super::GQL_PROTOCOL_TVL_VALID_FIELDS),
             ("GqlTvlPoint", super::GQL_TVL_POINT_VALID_FIELDS),
             ("GqlShortVolume", super::GQL_SHORT_VOLUME_VALID_FIELDS),

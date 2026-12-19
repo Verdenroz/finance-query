@@ -67,11 +67,18 @@ pub struct GqlQuote {
 
     // ── Volume & market cap ─────────────────────────────────────────────────
     pub average_volume: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "averageVolume10d")]
+    pub average_volume_10d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "averageDailyVolume10d")]
+    pub average_daily_volume_10d: Option<Json<GqlFormattedValue>>,
+    #[graphql(name = "averageDailyVolume3m")]
+    pub average_daily_volume_3m: Option<Json<GqlFormattedValue>>,
     pub market_cap: Option<Json<GqlFormattedValue>>,
     pub enterprise_value: Option<Json<GqlFormattedValue>>,
     pub enterprise_to_revenue: Option<Json<GqlFormattedValue>>,
     pub enterprise_to_ebitda: Option<Json<GqlFormattedValue>>,
     pub price_to_book: Option<Json<GqlFormattedValue>>,
+    pub price_to_sales_ttm: Option<Json<GqlFormattedValue>>,
 
     // ── Valuation ratios ────────────────────────────────────────────────────
     #[serde(alias = "forwardPE")]
@@ -130,6 +137,9 @@ pub struct GqlQuote {
 
     // ── Financials (key metrics) ────────────────────────────────────────────
     pub total_debt: Option<Json<GqlFormattedValue>>,
+    pub total_cash: Option<Json<GqlFormattedValue>>,
+    pub total_cash_per_share: Option<Json<GqlFormattedValue>>,
+    pub ebitda: Option<Json<GqlFormattedValue>>,
     pub total_revenue: Option<Json<GqlFormattedValue>>,
     pub net_income_to_common: Option<Json<GqlFormattedValue>>,
     pub debt_to_equity: Option<Json<GqlFormattedValue>>,
@@ -162,6 +172,7 @@ pub struct GqlQuote {
     pub long_business_summary: Option<String>,
     pub website: Option<String>,
     pub ir_website: Option<String>,
+    pub address_line1: Option<String>,
     pub city: Option<String>,
     pub state: Option<String>,
     pub zip: Option<String>,
@@ -189,6 +200,7 @@ pub struct GqlQuote {
     pub time_zone_short_name: Option<String>,
     pub gmt_offset_ms: Option<i64>,
     pub first_trade_date: Option<i64>,
+    pub message_board_id: Option<String>,
     pub exchange_data_delayed_by: Option<i32>,
     pub financial_currency: Option<String>,
     pub tradeable: Option<bool>,
@@ -247,5 +259,41 @@ impl GqlQuotesBatch {
         after: Option<String>,
     ) -> Result<Page<GqlQuote>> {
         pagination::paginate(&self.quotes, first, after).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Field names exactly as the library `Quote` serializes them.
+    #[test]
+    fn quote_fields_the_library_serializes_reach_the_graphql_type() {
+        let value = |raw: f64| serde_json::json!({ "raw": raw, "fmt": raw.to_string() });
+        let quote: GqlQuote = serde_json::from_value(serde_json::json!({
+            "averageVolume10d": value(1.0),
+            "averageDailyVolume10d": value(2.0),
+            "averageDailyVolume3m": value(3.0),
+            "priceToSalesTtm": value(4.0),
+            "totalCash": value(5.0),
+            "totalCashPerShare": value(6.0),
+            "ebitda": value(7.0),
+            "addressLine1": "One Apple Park Way",
+            "messageBoardId": "finmb_24937",
+        }))
+        .unwrap();
+        for field in [
+            &quote.average_volume_10d,
+            &quote.average_daily_volume_10d,
+            &quote.average_daily_volume_3m,
+            &quote.price_to_sales_ttm,
+            &quote.total_cash,
+            &quote.total_cash_per_share,
+            &quote.ebitda,
+        ] {
+            assert!(field.is_some());
+        }
+        assert_eq!(quote.address_line1.as_deref(), Some("One Apple Park Way"));
+        assert_eq!(quote.message_board_id.as_deref(), Some("finmb_24937"));
     }
 }

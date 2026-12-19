@@ -2686,11 +2686,15 @@ type GqlQuote {
 	postMarketChangePercent: JSON
 	postMarketTime: Int
 	averageVolume: JSON
+	averageVolume10d: JSON
+	averageDailyVolume10d: JSON
+	averageDailyVolume3m: JSON
 	marketCap: JSON
 	enterpriseValue: JSON
 	enterpriseToRevenue: JSON
 	enterpriseToEbitda: JSON
 	priceToBook: JSON
+	priceToSalesTtm: JSON
 	forwardPe: JSON
 	trailingPe: JSON
 	beta: JSON
@@ -2733,6 +2737,9 @@ type GqlQuote {
 	numberOfAnalystOpinions: JSON
 	recommendationKey: String
 	totalDebt: JSON
+	totalCash: JSON
+	totalCashPerShare: JSON
+	ebitda: JSON
 	totalRevenue: JSON
 	netIncomeToCommon: JSON
 	debtToEquity: JSON
@@ -2763,6 +2770,7 @@ type GqlQuote {
 	longBusinessSummary: String
 	website: String
 	irWebsite: String
+	addressLine1: String
 	city: String
 	state: String
 	zip: String
@@ -2783,6 +2791,7 @@ type GqlQuote {
 	timeZoneShortName: String
 	gmtOffsetMs: Int
 	firstTradeDate: Int
+	messageBoardId: String
 	exchangeDataDelayedBy: Int
 	financialCurrency: String
 	tradeable: Boolean
