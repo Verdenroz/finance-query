@@ -2079,106 +2079,112 @@ export interface HealthResponse {
   version: string;
 }
 
-export interface Page_GqlCandle {
-  edges: Record<string, unknown>[];
-  nodes: GqlCandle[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlCotObservation {
-  edges: Record<string, unknown>[];
-  nodes: GqlCotObservation[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlDividend {
-  edges: Record<string, unknown>[];
-  nodes: GqlDividend[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlEdgarFiling {
-  edges: Record<string, unknown>[];
-  nodes: GqlEdgarFiling[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlEquityPoint {
-  edges: Record<string, unknown>[];
-  nodes: GqlEquityPoint[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlFactDataPoint {
-  edges: Record<string, unknown>[];
-  nodes: GqlFactDataPoint[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlMacroObservation {
-  edges: Record<string, unknown>[];
-  nodes: GqlMacroObservation[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlOptionContract {
-  edges: Record<string, unknown>[];
-  nodes: GqlOptionContract[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlQuote {
-  edges: Record<string, unknown>[];
-  nodes: GqlQuote[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlRecommendation {
-  edges: Record<string, unknown>[];
-  nodes: GqlRecommendation[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlSearchQuote {
-  edges: Record<string, unknown>[];
-  nodes: GqlSearchQuote[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlSymbolChart {
-  edges: Record<string, unknown>[];
-  nodes: GqlSymbolChart[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlSymbolDividends {
-  edges: Record<string, unknown>[];
-  nodes: GqlSymbolDividends[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlSymbolIndicators {
-  edges: Record<string, unknown>[];
-  nodes: GqlSymbolIndicators[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlSymbolOptions {
-  edges: Record<string, unknown>[];
-  nodes: GqlSymbolOptions[];
-  pageInfo: Record<string, unknown>;
-}
-
-export interface Page_GqlTrade {
-  edges: Record<string, unknown>[];
-  nodes: GqlTrade[];
-  pageInfo: Record<string, unknown>;
-}
-
 /** Body of `GET /v2/ping`. */
 export interface PingResponse {
   /** Always "pong". */
   message: string;
+}
+
+/** The cursor fields a REST list reports, as selected by `build_connection_selection`. */
+export interface RestPageInfo {
+  endCursor?: string;
+  hasNextPage: boolean;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlCandle {
+  items: GqlCandle[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlCotObservation {
+  items: GqlCotObservation[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlDividend {
+  items: GqlDividend[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlEdgarFiling {
+  items: GqlEdgarFiling[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlEquityPoint {
+  items: GqlEquityPoint[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlFactDataPoint {
+  items: GqlFactDataPoint[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlMacroObservation {
+  items: GqlMacroObservation[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlOptionContract {
+  items: GqlOptionContract[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlQuote {
+  items: GqlQuote[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlRecommendation {
+  items: GqlRecommendation[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlSearchQuote {
+  items: GqlSearchQuote[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlSymbolChart {
+  items: GqlSymbolChart[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlSymbolDividends {
+  items: GqlSymbolDividends[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlSymbolIndicators {
+  items: GqlSymbolIndicators[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlSymbolOptions {
+  items: GqlSymbolOptions[];
+  pageInfo: RestPageInfo;
+}
+
+/** The `{items, pageInfo}` envelope of a paged REST list. */
+export interface RestPage_GqlTrade {
+  items: GqlTrade[];
+  pageInfo: RestPageInfo;
 }
 
 export type AnalysisResponse = unknown;
@@ -2213,11 +2219,75 @@ export type Industry = "agricultural-inputs" | "aluminum" | "copper" | "farm-pro
 
 export type Interval = "1m" | "2m" | "5m" | "15m" | "30m" | "1h" | "90m" | "1d" | "5d" | "1wk" | "1mo" | "3mo";
 
+export type List_GqlCandle = GqlCandle[] | RestPage_GqlCandle;
+
+export type List_GqlCotObservation = GqlCotObservation[] | RestPage_GqlCotObservation;
+
+export type List_GqlDividend = GqlDividend[] | RestPage_GqlDividend;
+
+export type List_GqlEdgarFiling = GqlEdgarFiling[] | RestPage_GqlEdgarFiling;
+
+export type List_GqlEquityPoint = GqlEquityPoint[] | RestPage_GqlEquityPoint;
+
+export type List_GqlFactDataPoint = GqlFactDataPoint[] | RestPage_GqlFactDataPoint;
+
+export type List_GqlMacroObservation = GqlMacroObservation[] | RestPage_GqlMacroObservation;
+
+export type List_GqlOptionContract = GqlOptionContract[] | RestPage_GqlOptionContract;
+
+export type List_GqlQuote = GqlQuote[] | RestPage_GqlQuote;
+
+export type List_GqlRecommendation = GqlRecommendation[] | RestPage_GqlRecommendation;
+
+export type List_GqlSearchQuote = GqlSearchQuote[] | RestPage_GqlSearchQuote;
+
+export type List_GqlSymbolChart = GqlSymbolChart[] | RestPage_GqlSymbolChart;
+
+export type List_GqlSymbolDividends = GqlSymbolDividends[] | RestPage_GqlSymbolDividends;
+
+export type List_GqlSymbolIndicators = GqlSymbolIndicators[] | RestPage_GqlSymbolIndicators;
+
+export type List_GqlSymbolOptions = GqlSymbolOptions[] | RestPage_GqlSymbolOptions;
+
+export type List_GqlTrade = GqlTrade[] | RestPage_GqlTrade;
+
 export type LookupType = "all" | "equity" | "mutualfund" | "etf" | "index" | "future" | "currency" | "cryptocurrency";
 
 export type MarketCalendarKindParam = "earnings" | "ipo" | "dividend" | "split" | "economic" | "market-holiday" | "market-status";
 
 export type MetricsText = string;
+
+export type Page_GqlCandle = List_GqlCandle;
+
+export type Page_GqlCotObservation = List_GqlCotObservation;
+
+export type Page_GqlDividend = List_GqlDividend;
+
+export type Page_GqlEdgarFiling = List_GqlEdgarFiling;
+
+export type Page_GqlEquityPoint = List_GqlEquityPoint;
+
+export type Page_GqlFactDataPoint = List_GqlFactDataPoint;
+
+export type Page_GqlMacroObservation = List_GqlMacroObservation;
+
+export type Page_GqlOptionContract = List_GqlOptionContract;
+
+export type Page_GqlQuote = List_GqlQuote;
+
+export type Page_GqlRecommendation = List_GqlRecommendation;
+
+export type Page_GqlSearchQuote = List_GqlSearchQuote;
+
+export type Page_GqlSymbolChart = List_GqlSymbolChart;
+
+export type Page_GqlSymbolDividends = List_GqlSymbolDividends;
+
+export type Page_GqlSymbolIndicators = List_GqlSymbolIndicators;
+
+export type Page_GqlSymbolOptions = List_GqlSymbolOptions;
+
+export type Page_GqlTrade = List_GqlTrade;
 
 export type Region = "AR" | "AU" | "BR" | "CA" | "CN" | "DK" | "FI" | "FR" | "DE" | "GR" | "HK" | "IN" | "IL" | "IT" | "JP" | "KR" | "MY" | "MX" | "NZ" | "NO" | "PT" | "QA" | "RU" | "SG" | "ES" | "SE" | "TW" | "TH" | "TR" | "GB" | "US" | "VN";
 
