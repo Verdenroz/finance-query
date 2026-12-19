@@ -165,7 +165,7 @@ impl ChartProvider for CountingProvider {
         &self,
         symbol: &str,
         _: crate::Interval,
-        _: crate::TimeRange,
+        range: crate::TimeRange,
     ) -> Result<Chart> {
         self.chart_calls.fetch_add(1, Ordering::SeqCst);
         tokio::task::yield_now().await;
@@ -197,7 +197,7 @@ impl ChartProvider for CountingProvider {
                 })
                 .collect(),
             interval: None,
-            range: None,
+            range: Some(range),
             provider_id: Some(Provider::Yahoo),
         }))
     }

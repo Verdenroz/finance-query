@@ -488,13 +488,19 @@ impl Ticker {
         Ok(quote.into())
     }
 
+    /// Stamp the requested interval and range on a provider's chart.
+    ///
+    /// A provider that serves less than the requested range reports
+    /// `range: None` (Binance past 10,000 candles, Kraken past 720, Massive
+    /// past one page), so the range is only stamped where the provider kept
+    /// one.
     fn chart_from_provider_data(
         mut data: Chart,
         interval: Option<Interval>,
         range: Option<TimeRange>,
     ) -> Chart {
         data.interval = interval;
-        data.range = range;
+        data.range = data.range.and(range);
         data
     }
 
@@ -1496,6 +1502,29 @@ super::macros::define_quote_accessors! {
 mod tests {
     use super::*;
     use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+    #[test]
+    fn a_chart_cut_short_by_its_provider_keeps_no_range() {
+        let chart = |range| {
+            let mut chart = Chart::default();
+            chart.range = range;
+            chart
+        };
+        let full = Ticker::chart_from_provider_data(
+            chart(Some(TimeRange::OneYear)),
+            Some(Interval::OneHour),
+            Some(TimeRange::OneYear),
+        );
+        assert_eq!(full.range, Some(TimeRange::OneYear));
+        assert_eq!(full.interval, Some(Interval::OneHour));
+
+        let cut = Ticker::chart_from_provider_data(
+            chart(None),
+            Some(Interval::OneHour),
+            Some(TimeRange::OneYear),
+        );
+        assert_eq!(cut.range, None);
+    }
 
     #[cfg(feature = "backtesting")]
     #[test]
