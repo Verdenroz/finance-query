@@ -94,6 +94,7 @@ export interface GqlBacktestConfig {
 /** Performance summary over the whole run. */
 export interface GqlBacktestMetrics {
   annualizedReturn?: number;
+  annualizedVolatility?: number;
   avgLossDurationSecs?: number;
   avgLossReturn?: number;
   avgTradeDurationSecs?: number;
@@ -108,15 +109,16 @@ export interface GqlBacktestMetrics {
   largestWin?: number;
   longTrades: number;
   losingTrades: number;
+  martinRatio?: number;
   maxConsecutiveLosses: number;
   maxConsecutiveWins: number;
   maxDrawdown: number;
   maxDrawdownBars: number;
   maxIdleSecs: number;
   omegaRatio?: number;
+  payoffRatio?: number;
   profitFactor?: number;
   recoveryFactor?: number;
-  serenityRatio?: number;
   sharpeRatio?: number;
   shortTrades: number;
   sortinoRatio?: number;
@@ -129,7 +131,7 @@ export interface GqlBacktestMetrics {
   totalReturn: number;
   totalSignals: number;
   totalTrades: number;
-  ulcerIndex: number;
+  ulcerIndexPercent: number;
   winRate?: number;
   winningTrades: number;
 }
@@ -1547,7 +1549,7 @@ export interface GqlRiskSummary {
   sharpeRatio?: number;
   sortinoRatio?: number;
   trackingError?: number;
-  ulcerIndex: number;
+  ulcerIndexPercent: number;
   var95?: number;
   var99?: number;
 }
