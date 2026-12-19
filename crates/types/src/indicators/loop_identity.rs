@@ -142,10 +142,17 @@ fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 
     for i in (period + 1)..data.len() {
         let old_change = changes[i - period];
+        let mut kept = changes[(i - period + 1)..i].iter();
         if old_change > 0.0 {
             gains_sum -= old_change;
-        } else {
+            if !kept.clone().any(|&c| c > 0.0) {
+                gains_sum = 0.0;
+            }
+        } else if old_change < 0.0 || old_change.is_nan() {
             losses_sum -= -old_change;
+            if !kept.any(|&c| c < 0.0 || c.is_nan()) {
+                losses_sum = 0.0;
+            }
         }
 
         let new_change = changes[i];

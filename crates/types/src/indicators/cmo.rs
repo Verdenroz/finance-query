@@ -5,7 +5,7 @@ use super::{IndicatorError, Result, ensure_period};
 /// Calculate Chande Momentum Oscillator (CMO).
 ///
 /// Similar to RSI but uses sum of gains - sum of losses.
-/// Returns value between -100 and 100.
+/// Returns value between -100 and 100, and 0 for a window with no change.
 ///
 /// # Arguments
 ///
@@ -35,12 +35,16 @@ pub fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 
     let mut gains_sum = 0.0;
     let mut losses_sum = 0.0;
+    let mut up_bars = 0usize;
+    let mut down_bars = 0usize;
 
     for &change in &changes[..period] {
         if change > 0.0 {
             gains_sum += change;
-        } else {
+            up_bars += 1;
+        } else if falls(change) {
             losses_sum += -change;
+            down_bars += 1;
         }
     }
     result[period] = Some(chande_momentum(gains_sum, losses_sum));
@@ -50,22 +54,42 @@ pub fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
         .zip(&changes)
         .zip(&changes[period..])
     {
+        // A sum emptied by subtraction keeps rounding residue that would turn a
+        // flat window into a full reading, so it resets to 0 with its last bar.
         if old_change > 0.0 {
-            gains_sum -= old_change;
-        } else {
-            losses_sum -= -old_change;
+            up_bars -= 1;
+            gains_sum = if up_bars == 0 {
+                0.0
+            } else {
+                gains_sum - old_change
+            };
+        } else if falls(old_change) {
+            down_bars -= 1;
+            losses_sum = if down_bars == 0 {
+                0.0
+            } else {
+                losses_sum - -old_change
+            };
         }
 
         if new_change > 0.0 {
             gains_sum += new_change;
-        } else {
+            up_bars += 1;
+        } else if falls(new_change) {
             losses_sum += -new_change;
+            down_bars += 1;
         }
 
         *out = Some(chande_momentum(gains_sum, losses_sum));
     }
 
     Ok(result)
+}
+
+/// A change that counts on the loss side: a fall, or NaN, which then carries
+/// into the reading as it did before the sums were counted.
+fn falls(change: f64) -> bool {
+    change < 0.0 || change.is_nan()
 }
 
 fn chande_momentum(gains_sum: f64, losses_sum: f64) -> f64 {
@@ -80,6 +104,12 @@ fn chande_momentum(gains_sum: f64, losses_sum: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_flat_window_after_moves_reads_zero() {
+        let prices = [19.433, 12.015, 19.79, 10.981, 10.981, 10.981, 10.981];
+        assert_eq!(cmo(&prices, 3).unwrap()[6], Some(0.0));
+    }
 
     #[test]
     fn test_cmo() {
