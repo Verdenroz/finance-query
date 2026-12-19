@@ -222,6 +222,16 @@ mod tests {
         assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
     }
 
+    #[tokio::test]
+    async fn a_range_older_than_the_candle_cap_is_not_supported() {
+        let now = chrono::Utc::now().timestamp();
+        let two_years_ago = now - 2 * 365 * 86_400;
+        let err = fetch_chart_range_response("BTC-USD", Interval::OneDay, two_years_ago, now)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err}");
+    }
+
     #[test]
     fn an_unrecognised_coin_has_no_name() {
         let envelope: super::models::KrakenEnvelope<super::models::TickerResult> =

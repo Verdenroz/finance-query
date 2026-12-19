@@ -116,7 +116,9 @@ pub(crate) async fn fetch_chart_response(
 /// Fetch candles for `symbol` between two unix-second timestamps.
 ///
 /// Kraken has no window end parameter, so candles after `end` are filtered out
-/// locally.
+/// locally. `/OHLC` only reaches the latest 720 candles, so a window starting
+/// before them is `NotSupported` (dispatch tries the next provider) rather than
+/// an empty or partial chart.
 pub(crate) async fn fetch_chart_range_response(
     symbol: &str,
     interval: Interval,
@@ -127,6 +129,9 @@ pub(crate) async fn fetch_chart_range_response(
     let minutes = interval_minutes(interval)
         .ok_or_else(|| Operation::ChartRange.not_supported(Provider::Kraken))?;
 
+    if exceeds_cap(chrono::Utc::now().timestamp() - start, interval) {
+        return Err(Operation::ChartRange.not_supported(Provider::Kraken));
+    }
     let raw = super::client()?.ohlc(&pair, minutes, start).await?;
     let candles = to_candles(raw)
         .into_iter()
