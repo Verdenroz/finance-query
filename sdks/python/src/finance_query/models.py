@@ -3444,186 +3444,215 @@ class HealthResponse:
 
 
 @dataclasses.dataclass(frozen=True)
-class Page_GqlCandle:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlCandle]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlCotObservation:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlCotObservation]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlDividend:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlDividend]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlEdgarFiling:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlEdgarFiling]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlEquityPoint:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlEquityPoint]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlFactDataPoint:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlFactDataPoint]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlMacroObservation:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlMacroObservation]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlOptionContract:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlOptionContract]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlQuote:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlQuote]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlRecommendation:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlRecommendation]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlSearchQuote:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlSearchQuote]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlSymbolChart:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlSymbolChart]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlSymbolDividends:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlSymbolDividends]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlSymbolIndicators:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlSymbolIndicators]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlSymbolOptions:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlSymbolOptions]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
-class Page_GqlTrade:
-    edges: list[dict[str, typing.Any]]
-    nodes: list[GqlTrade]
-    page_info: dict[str, typing.Any]
-
-    _WIRE: typing.ClassVar[dict[str, str]] = {
-        "page_info": "pageInfo",
-    }
-
-
-@dataclasses.dataclass(frozen=True)
 class PingResponse:
     """Body of `GET /v2/ping`."""
 
     message: str
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPageInfo:
+    """The cursor fields a REST list reports, as selected by `build_connection_selection`."""
+
+    has_next_page: bool
+    end_cursor: str | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "end_cursor": "endCursor",
+        "has_next_page": "hasNextPage",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlCandle:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlCandle]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlCotObservation:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlCotObservation]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlDividend:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlDividend]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlEdgarFiling:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlEdgarFiling]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlEquityPoint:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlEquityPoint]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlFactDataPoint:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlFactDataPoint]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlMacroObservation:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlMacroObservation]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlOptionContract:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlOptionContract]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlQuote:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlQuote]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlRecommendation:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlRecommendation]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlSearchQuote:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlSearchQuote]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlSymbolChart:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlSymbolChart]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlSymbolDividends:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlSymbolDividends]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlSymbolIndicators:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlSymbolIndicators]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlSymbolOptions:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlSymbolOptions]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class RestPage_GqlTrade:
+    """The `{items, pageInfo}` envelope of a paged REST list."""
+
+    items: list[GqlTrade]
+    page_info: RestPageInfo
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "page_info": "pageInfo",
+    }
 
 
 AnalysisResponse = typing.Any
@@ -3658,11 +3687,75 @@ Industry = typing.Literal["agricultural-inputs", "aluminum", "copper", "farm-pro
 
 Interval = typing.Literal["1m", "2m", "5m", "15m", "30m", "1h", "90m", "1d", "5d", "1wk", "1mo", "3mo"]
 
+List_GqlCandle = list[GqlCandle] | RestPage_GqlCandle
+
+List_GqlCotObservation = list[GqlCotObservation] | RestPage_GqlCotObservation
+
+List_GqlDividend = list[GqlDividend] | RestPage_GqlDividend
+
+List_GqlEdgarFiling = list[GqlEdgarFiling] | RestPage_GqlEdgarFiling
+
+List_GqlEquityPoint = list[GqlEquityPoint] | RestPage_GqlEquityPoint
+
+List_GqlFactDataPoint = list[GqlFactDataPoint] | RestPage_GqlFactDataPoint
+
+List_GqlMacroObservation = list[GqlMacroObservation] | RestPage_GqlMacroObservation
+
+List_GqlOptionContract = list[GqlOptionContract] | RestPage_GqlOptionContract
+
+List_GqlQuote = list[GqlQuote] | RestPage_GqlQuote
+
+List_GqlRecommendation = list[GqlRecommendation] | RestPage_GqlRecommendation
+
+List_GqlSearchQuote = list[GqlSearchQuote] | RestPage_GqlSearchQuote
+
+List_GqlSymbolChart = list[GqlSymbolChart] | RestPage_GqlSymbolChart
+
+List_GqlSymbolDividends = list[GqlSymbolDividends] | RestPage_GqlSymbolDividends
+
+List_GqlSymbolIndicators = list[GqlSymbolIndicators] | RestPage_GqlSymbolIndicators
+
+List_GqlSymbolOptions = list[GqlSymbolOptions] | RestPage_GqlSymbolOptions
+
+List_GqlTrade = list[GqlTrade] | RestPage_GqlTrade
+
 LookupType = typing.Literal["all", "equity", "mutualfund", "etf", "index", "future", "currency", "cryptocurrency"]
 
 MarketCalendarKindParam = typing.Literal["earnings", "ipo", "dividend", "split", "economic", "market-holiday", "market-status"]
 
 MetricsText = str
+
+Page_GqlCandle = List_GqlCandle
+
+Page_GqlCotObservation = List_GqlCotObservation
+
+Page_GqlDividend = List_GqlDividend
+
+Page_GqlEdgarFiling = List_GqlEdgarFiling
+
+Page_GqlEquityPoint = List_GqlEquityPoint
+
+Page_GqlFactDataPoint = List_GqlFactDataPoint
+
+Page_GqlMacroObservation = List_GqlMacroObservation
+
+Page_GqlOptionContract = List_GqlOptionContract
+
+Page_GqlQuote = List_GqlQuote
+
+Page_GqlRecommendation = List_GqlRecommendation
+
+Page_GqlSearchQuote = List_GqlSearchQuote
+
+Page_GqlSymbolChart = List_GqlSymbolChart
+
+Page_GqlSymbolDividends = List_GqlSymbolDividends
+
+Page_GqlSymbolIndicators = List_GqlSymbolIndicators
+
+Page_GqlSymbolOptions = List_GqlSymbolOptions
+
+Page_GqlTrade = List_GqlTrade
 
 Region = typing.Literal["AR", "AU", "BR", "CA", "CN", "DK", "FI", "FR", "DE", "GR", "HK", "IN", "IL", "IT", "JP", "KR", "MY", "MX", "NZ", "NO", "PT", "QA", "RU", "SG", "ES", "SE", "TW", "TH", "TR", "GB", "US", "VN"]
 

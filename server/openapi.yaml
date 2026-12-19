@@ -11419,6 +11419,118 @@ components:
         - 1wk
         - 1mo
         - 3mo
+    List_GqlCandle:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlCandle"
+        - $ref: "#/components/schemas/RestPage_GqlCandle"
+    List_GqlCotObservation:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlCotObservation"
+        - $ref: "#/components/schemas/RestPage_GqlCotObservation"
+    List_GqlDividend:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlDividend"
+        - $ref: "#/components/schemas/RestPage_GqlDividend"
+    List_GqlEdgarFiling:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlEdgarFiling"
+        - $ref: "#/components/schemas/RestPage_GqlEdgarFiling"
+    List_GqlEquityPoint:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlEquityPoint"
+        - $ref: "#/components/schemas/RestPage_GqlEquityPoint"
+    List_GqlFactDataPoint:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlFactDataPoint"
+        - $ref: "#/components/schemas/RestPage_GqlFactDataPoint"
+    List_GqlMacroObservation:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlMacroObservation"
+        - $ref: "#/components/schemas/RestPage_GqlMacroObservation"
+    List_GqlOptionContract:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlOptionContract"
+        - $ref: "#/components/schemas/RestPage_GqlOptionContract"
+    List_GqlQuote:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlQuote"
+        - $ref: "#/components/schemas/RestPage_GqlQuote"
+    List_GqlRecommendation:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlRecommendation"
+        - $ref: "#/components/schemas/RestPage_GqlRecommendation"
+    List_GqlSearchQuote:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlSearchQuote"
+        - $ref: "#/components/schemas/RestPage_GqlSearchQuote"
+    List_GqlSymbolChart:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlSymbolChart"
+        - $ref: "#/components/schemas/RestPage_GqlSymbolChart"
+    List_GqlSymbolDividends:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlSymbolDividends"
+        - $ref: "#/components/schemas/RestPage_GqlSymbolDividends"
+    List_GqlSymbolIndicators:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlSymbolIndicators"
+        - $ref: "#/components/schemas/RestPage_GqlSymbolIndicators"
+    List_GqlSymbolOptions:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlSymbolOptions"
+        - $ref: "#/components/schemas/RestPage_GqlSymbolOptions"
+    List_GqlTrade:
+      description: "A paginated list on the REST wire: a bare array, or `{items, pageInfo}`\nwhen the caller passes `limit` or `cursor`."
+      oneOf:
+        - type: array
+          items:
+            $ref: "#/components/schemas/GqlTrade"
+        - $ref: "#/components/schemas/RestPage_GqlTrade"
     LookupQuery:
       description: "Query parameters for `GET /v2/lookup`."
       type: object
@@ -11570,661 +11682,37 @@ components:
           format: int32
           minimum: 0
     Page_GqlCandle:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlCandle"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlCandle"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlCandle"
     Page_GqlCotObservation:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlCotObservation"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlCotObservation"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlCotObservation"
     Page_GqlDividend:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlDividend"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlDividend"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlDividend"
     Page_GqlEdgarFiling:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlEdgarFiling"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlEdgarFiling"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlEdgarFiling"
     Page_GqlEquityPoint:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlEquityPoint"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlEquityPoint"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlEquityPoint"
     Page_GqlFactDataPoint:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlFactDataPoint"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlFactDataPoint"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlFactDataPoint"
     Page_GqlMacroObservation:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlMacroObservation"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlMacroObservation"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlMacroObservation"
     Page_GqlOptionContract:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlOptionContract"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlOptionContract"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlOptionContract"
     Page_GqlQuote:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlQuote"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlQuote"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlQuote"
     Page_GqlRecommendation:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlRecommendation"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlRecommendation"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlRecommendation"
     Page_GqlSearchQuote:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlSearchQuote"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSearchQuote"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlSearchQuote"
     Page_GqlSymbolChart:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlSymbolChart"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSymbolChart"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlSymbolChart"
     Page_GqlSymbolDividends:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlSymbolDividends"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSymbolDividends"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlSymbolDividends"
     Page_GqlSymbolIndicators:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlSymbolIndicators"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSymbolIndicators"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlSymbolIndicators"
     Page_GqlSymbolOptions:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlSymbolOptions"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlSymbolOptions"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlSymbolOptions"
     Page_GqlTrade:
-      type: object
-      properties:
-        edges:
-          type: array
-          items:
-            type: object
-            properties:
-              cursor:
-                type: string
-              node:
-                $ref: "#/components/schemas/GqlTrade"
-            required:
-              - cursor
-              - node
-        nodes:
-          type: array
-          items:
-            $ref: "#/components/schemas/GqlTrade"
-        pageInfo:
-          type: object
-          properties:
-            endCursor:
-              type:
-                - string
-                - "null"
-            hasNextPage:
-              type: boolean
-            hasPreviousPage:
-              type: boolean
-            startCursor:
-              type:
-                - string
-                - "null"
-          required:
-            - hasPreviousPage
-            - hasNextPage
-      required:
-        - pageInfo
-        - edges
-        - nodes
+      $ref: "#/components/schemas/List_GqlTrade"
     PingResponse:
       description: "Body of `GET /v2/ping`."
       type: object
@@ -12381,6 +11869,224 @@ components:
         - GB
         - US
         - VN
+    RestPageInfo:
+      description: "The cursor fields a REST list reports, as selected by `build_connection_selection`."
+      type: object
+      properties:
+        endCursor:
+          type: string
+        hasNextPage:
+          type: boolean
+      required:
+        - hasNextPage
+    RestPage_GqlCandle:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlCandle"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlCotObservation:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlCotObservation"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlDividend:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlDividend"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlEdgarFiling:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlEdgarFiling"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlEquityPoint:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlEquityPoint"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlFactDataPoint:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlFactDataPoint"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlMacroObservation:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlMacroObservation"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlOptionContract:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlOptionContract"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlQuote:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlQuote"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlRecommendation:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlRecommendation"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlSearchQuote:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlSearchQuote"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlSymbolChart:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlSymbolChart"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlSymbolDividends:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlSymbolDividends"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlSymbolIndicators:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlSymbolIndicators"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlSymbolOptions:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlSymbolOptions"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
+    RestPage_GqlTrade:
+      description: "The `{items, pageInfo}` envelope of a paged REST list."
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlTrade"
+        pageInfo:
+          $ref: "#/components/schemas/RestPageInfo"
+      required:
+        - items
+        - pageInfo
     RiskFactorsQuery:
       description: "Query parameters for `GET /v2/filings/{symbol}/risk-factors`."
       type: object
