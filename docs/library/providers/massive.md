@@ -68,16 +68,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The client paces each API key at 5 requests per second. Paid Massive plans do not meter requests for the asset classes they cover. The free Basic plan allows [5 requests per minute per asset class](https://massive.com/knowledge-base/article/what-is-the-request-limit-for-massives-restful-apis), and requests past that fail with `FinanceError::RateLimited`. With a free key, set the budget on the builder with `.api_key(Provider::Massive, key)` and `.requests_per_minute(Provider::Massive, 5)`; see [Configuration](../configuration.md).
 
-Charts, options chains and corporate events read one page per request and do not follow Massive's continuation links:
+Charts and corporate events read one page per request and do not follow Massive's continuation links:
 
 | Data | Rows per request |
 |------|------------------|
 | Chart (`chart`, `chart_range`) | 50,000 base aggregates, so 50,000 minute bars for a minute interval |
-| Options chain | 250 contracts |
 | Dividends | 1,000 |
 | Splits | 1,000 |
 
 A chart window holding more bars than the limit returns its earliest bars and reports no `range`. Chart bars are split-adjusted, and dividend amounts are divided by every split executed after their ex-date to match, so they can be credited against the bars in a backtest. For complete minute or daily history, use `stock_bars_page` below, which pages.
+
+An options chain follows every page, 250 contracts per request, so `expiration_dates` lists every expiration. A chain longer than 10,000 contracts is an error. On the free plan's 5 requests per minute, a large chain such as AAPL's without a `date` can take several minutes or fail with `FinanceError::RateLimited`; pass an expiration date to read one page or a few.
 
 ## Historical stock downloads
 
