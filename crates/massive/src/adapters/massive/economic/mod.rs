@@ -84,9 +84,15 @@ pub async fn treasury_yields(
     client.get("/fed/v1/treasury-yields", params).await
 }
 
+/// Rows requested per series: Massive's maximum page size.
+const SERIES_LIMIT: &str = "50000";
+
 /// Fetch economic series (canonical) by series ID.
 pub async fn fetch_economic_series_response(series_id: &str) -> Result<EconomicSeries> {
-    let params: &[(&str, &str)] = &[];
+    // Massive sorts by date ascending and returns 100 rows by default, which is
+    // the oldest 100 observations. One request at the 50,000 maximum holds the
+    // whole history of every series here (daily Treasury yields since 1962).
+    let params: &[(&str, &str)] = &[("limit", SERIES_LIMIT), ("sort", "date.asc")];
     let paginated = match series_id {
         "inflation" => inflation(params).await?,
         "inflation_expectations" => inflation_expectations(params).await?,
@@ -118,7 +124,9 @@ fn points_to_series(
             Ok(init!(MacroObservation {
                 date,
                 value: match series_id {
-                    "inflation" => d.cpi_year_over_year.or(d.cpi),
+                    // `cpi` is the index level, not a rate, so it can't stand in
+                    // for a missing year-over-year change.
+                    "inflation" => d.cpi_year_over_year,
                     "inflation_expectations" => d.market_10_year.or(d.model_10_year),
                     "labor_market" => d.unemployment_rate,
                     "treasury_yields" => d.yield_10_year,
@@ -153,6 +161,10 @@ mod tests {
         assert_eq!(series.observations.len(), 2);
         assert_eq!(series.observations[0].date.to_string(), "2024-01-01");
         assert_eq!(series.observations[0].value, Some(3.4));
+        assert_eq!(
+            series.observations[1].value, None,
+            "the CPI index level is not a year-over-year rate"
+        );
     }
 
     #[test]
