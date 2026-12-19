@@ -54,6 +54,9 @@ pub trait ChartProvider: ProviderCore {
         Err(self.not_supported(Operation::StockBarsPage))
     }
     /// Fetch OHLCV candles at one interval over one range.
+    ///
+    /// Set the returned chart's `range` to the requested range when the
+    /// candles cover it, and to `None` when the provider serves less.
     async fn fetch_chart(
         &self,
         symbol: &str,
