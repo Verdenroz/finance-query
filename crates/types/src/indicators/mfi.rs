@@ -2,11 +2,17 @@
 
 use super::{IndicatorError, Result, ensure_period};
 
+/// Two typical prices within this fraction of their combined magnitude are a
+/// tie, matching TA-Lib: dividing by 3 can split prices that are equal in
+/// decimal by one bit.
+const TIE_TOLERANCE: f64 = 1e-14;
+
 /// Calculate Money Flow Index (MFI).
 ///
 /// Volume-weighted RSI. Returns value between 0-100.
 ///
-/// A bar whose typical price equals the previous bar's adds no flow. A window
+/// A bar whose typical price equals the previous bar's, to within 1e-14 of
+/// their combined magnitude, adds no flow. A window
 /// with no negative flow, including a window with no flow at all, reads 100.
 /// The first value is at index `period`.
 ///
@@ -56,10 +62,10 @@ pub fn mfi(
         .collect();
 
     let flows = || {
-        typical_prices
-            .windows(2)
-            .zip(&volumes[1..])
-            .map(|(w, &v)| (w[1] > w[0], w[1] < w[0], w[1] * v))
+        typical_prices.windows(2).zip(&volumes[1..]).map(|(w, &v)| {
+            let tie = (w[1] - w[0]).abs() <= TIE_TOLERANCE * (w[1].abs() + w[0].abs());
+            (!tie && w[1] > w[0], !tie && w[1] < w[0], w[1] * v)
+        })
     };
 
     let mut result = vec![None; len];
@@ -153,5 +159,11 @@ mod tests {
 
         assert_eq!(result[7], Some(100.0));
         assert!(result.iter().flatten().all(|v| (0.0..=100.0).contains(v)));
+    }
+
+    #[test]
+    fn tied_typical_prices_add_no_flow() {
+        let (h, l, c) = ([9.95, 9.97, 9.98], [9.95, 9.95, 9.95], [9.95, 9.96, 9.95]);
+        assert_eq!(mfi(&h, &l, &c, &[100.0; 3], 2).unwrap()[2], Some(100.0));
     }
 }

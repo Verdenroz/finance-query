@@ -19,6 +19,21 @@ fn ema_raw(data: &[f64], period: usize) -> Vec<f64> {
     result
 }
 
+/// Bar `i` moved up or down from bar `i - 1`, beyond the tie tolerance mfi uses.
+fn moved(tp: &[f64], i: usize) -> bool {
+    (tp[i] - tp[i - 1]).abs() > 1e-14 * (tp[i].abs() + tp[i - 1].abs())
+}
+
+fn rises(tp: &[f64], i: usize) -> bool {
+    moved(tp, i) && tp[i] > tp[i - 1]
+}
+
+fn falls(tp: &[f64], i: usize) -> bool {
+    moved(tp, i) && tp[i] < tp[i - 1]
+}
+
+// Indexed on purpose: the reference mirrors the original loop.
+#[allow(clippy::needless_range_loop)]
 fn mfi(
     highs: &[f64],
     lows: &[f64],
@@ -56,9 +71,9 @@ fn mfi(
     let mut negative_flow = 0.0;
 
     for i in 1..=period {
-        if typical_prices[i] > typical_prices[i - 1] {
+        if rises(&typical_prices, i) {
             positive_flow += raw_money_flow[i];
-        } else if typical_prices[i] < typical_prices[i - 1] {
+        } else if falls(&typical_prices, i) {
             negative_flow += raw_money_flow[i];
         }
     }
@@ -73,24 +88,21 @@ fn mfi(
     for i in (period + 1)..len {
         let old_idx = i - period;
         let mut kept = (old_idx + 1)..i;
-        if typical_prices[old_idx] > typical_prices[old_idx - 1] {
+        if rises(&typical_prices, old_idx) {
             positive_flow -= raw_money_flow[old_idx];
-            if !kept
-                .clone()
-                .any(|j| typical_prices[j] > typical_prices[j - 1])
-            {
+            if !kept.clone().any(|j| rises(&typical_prices, j)) {
                 positive_flow = 0.0;
             }
-        } else if typical_prices[old_idx] < typical_prices[old_idx - 1] {
+        } else if falls(&typical_prices, old_idx) {
             negative_flow -= raw_money_flow[old_idx];
-            if !kept.any(|j| typical_prices[j] < typical_prices[j - 1]) {
+            if !kept.any(|j| falls(&typical_prices, j)) {
                 negative_flow = 0.0;
             }
         }
 
-        if typical_prices[i] > typical_prices[i - 1] {
+        if rises(&typical_prices, i) {
             positive_flow += raw_money_flow[i];
-        } else if typical_prices[i] < typical_prices[i - 1] {
+        } else if falls(&typical_prices, i) {
             negative_flow += raw_money_flow[i];
         }
 

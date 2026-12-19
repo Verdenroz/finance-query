@@ -2,12 +2,19 @@
 
 use super::{IndicatorError, Result, ensure_period};
 
+/// A window whose mean deviation is at most this fraction of its mean is flat
+/// and reads 0, matching TA-Lib.
+const FLAT_TOLERANCE: f64 = 1e-14;
+
 /// Calculate Commodity Channel Index (CCI).
 ///
 /// CCI measures the variation of a security's price from its statistical mean.
 /// Formula: CCI = (Typical Price - SMA of Typical Price) / (0.015 * Mean Deviation)
 ///
 /// Typical Price = (High + Low + Close) / 3
+///
+/// A flat window, one whose mean deviation is at most 1e-14 times its mean,
+/// reads 0.
 ///
 /// # Arguments
 ///
@@ -46,25 +53,19 @@ pub fn cci(highs: &[f64], lows: &[f64], closes: &[f64], period: usize) -> Result
 
     let mut result = vec![None; len];
 
-    // Sliding window sum for SMA, O(N) instead of O(N * period) for the sum pass.
-    // Mean deviation still requires O(period) per step (depends on current window mean).
+    // Each window is summed afresh: the deviation pass is O(period) anyway, and a
+    // running sum would carry rounding residue from earlier price levels into a
+    // flat window, turning a zero mean deviation into a tiny one.
     let period_f = period as f64;
-    let mut window_sum: f64 = typical_prices[..period].iter().sum();
+    for (i, window) in typical_prices.windows(period).enumerate() {
+        let end = i + period - 1;
+        let sma = window.iter().sum::<f64>() / period_f;
+        let mean_deviation = window.iter().map(|&tp| (tp - sma).abs()).sum::<f64>() / period_f;
 
-    for i in (period - 1)..len {
-        if i > period - 1 {
-            window_sum += typical_prices[i] - typical_prices[i - period];
-        }
-        let sma = window_sum / period_f;
-        let start_idx = i + 1 - period;
-        let slice = &typical_prices[start_idx..=i];
-        let deviations_sum: f64 = slice.iter().map(|&tp| (tp - sma).abs()).sum();
-        let mean_deviation = deviations_sum / period_f;
-
-        result[i] = Some(if mean_deviation == 0.0 {
+        result[end] = Some(if mean_deviation <= FLAT_TOLERANCE * sma.abs() {
             0.0
         } else {
-            (typical_prices[i] - sma) / (0.015 * mean_deviation)
+            (typical_prices[end] - sma) / (0.015 * mean_deviation)
         });
     }
 
@@ -87,5 +88,17 @@ mod tests {
         assert!(result[1].is_none());
         assert!(result[2].is_some());
         assert!(result[3].is_some());
+    }
+
+    #[test]
+    fn flat_window_reads_zero() {
+        let p = [0.1, 0.1, 0.7, 0.7];
+        assert_eq!(cci(&p, &p, &p, 2).unwrap()[3], Some(0.0));
+
+        let p = [100.0, 100.3, 60.0, 60.0];
+        assert_eq!(cci(&p, &p, &p, 2).unwrap()[3], Some(0.0));
+
+        let p = [10.1, 10.2, 10.3, 9.7, 9.7, 9.7];
+        assert_eq!(cci(&p, &p, &p, 3).unwrap()[5], Some(0.0));
     }
 }
