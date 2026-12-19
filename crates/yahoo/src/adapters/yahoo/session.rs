@@ -42,13 +42,17 @@ fn sessions() -> &'static Mutex<HashMap<SessionKey, Arc<YahooClient>>> {
     SESSIONS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+fn cached(key: &SessionKey) -> Option<Arc<YahooClient>> {
+    sessions().lock().unwrap().get(key).map(Arc::clone)
+}
+
 /// Return the cached session for this runtime and config, authenticating once
 /// if there isn't one yet.
 pub async fn get_or_auth(config: &ClientConfig) -> Result<Arc<YahooClient>> {
     let key = key_for(config);
 
-    if let Some(client) = sessions().lock().unwrap().get(&key) {
-        return Ok(Arc::clone(client));
+    if let Some(client) = cached(&key) {
+        return Ok(client);
     }
 
     let client = Arc::new(
@@ -76,26 +80,32 @@ pub async fn get_or_auth(config: &ClientConfig) -> Result<Arc<YahooClient>> {
 
 /// A Yahoo session that authenticates on first use rather than at construction.
 ///
-/// Clones of the owning `Arc` share one handshake: the first caller to need the
-/// client runs [`get_or_auth`], and a failed attempt is retried on the next call.
+/// Every call resolves the client through the runtime-keyed cache, so a handle
+/// used from a new runtime gets a client that runtime owns, and a session
+/// dropped by [`invalidate_key`] is replaced instead of reused. Holding one
+/// client for the handle's whole life failed every request once its runtime
+/// was gone. Concurrent first calls on a handle share one handshake.
 pub struct LazySession {
     config: ClientConfig,
-    client: tokio::sync::OnceCell<Arc<YahooClient>>,
+    handshake: tokio::sync::Mutex<()>,
 }
 
 impl LazySession {
     pub fn new(config: ClientConfig) -> Self {
         Self {
             config,
-            client: tokio::sync::OnceCell::new(),
+            handshake: tokio::sync::Mutex::new(()),
         }
     }
 
     pub(crate) async fn client(&self) -> Result<Arc<YahooClient>> {
-        self.client
-            .get_or_try_init(|| get_or_auth(&self.config))
-            .await
-            .map(Arc::clone)
+        if let Some(client) = cached(&key_for(&self.config)) {
+            return Ok(client);
+        }
+        // Callers that miss together wait here, then find the first one's
+        // session in the cache instead of each authenticating.
+        let _handshake = self.handshake.lock().await;
+        get_or_auth(&self.config).await
     }
 }
 
@@ -178,5 +188,45 @@ mod tests {
         invalidate(&config);
         let b = get_or_auth(&config).await.unwrap();
         assert!(!Arc::ptr_eq(&a, &b));
+    }
+
+    fn mock_yahoo() -> (mockito::ServerGuard, ClientConfig) {
+        let mut server = mockito::Server::new();
+        server
+            .mock("GET", mockito::Matcher::Any)
+            .with_body("crumb")
+            .expect_at_least(1)
+            .create();
+        let config = ClientConfig {
+            origin: Some(Arc::from(server.url())),
+            ..ClientConfig::default()
+        };
+        (server, config)
+    }
+
+    #[test]
+    fn a_session_used_from_a_new_runtime_gets_that_runtimes_client() {
+        let (_server, config) = mock_yahoo();
+        let session = LazySession::new(config);
+        let first = tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(session.client())
+            .unwrap();
+        let second = tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(session.client())
+            .unwrap();
+        assert!(!Arc::ptr_eq(&first, &second));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_invalidated_session_is_replaced() {
+        let (_server, config) = tokio::task::spawn_blocking(mock_yahoo).await.unwrap();
+        let session = LazySession::new(config.clone());
+        let first = session.client().await.unwrap();
+        assert!(Arc::ptr_eq(&first, &session.client().await.unwrap()));
+        invalidate(&config);
+        let second = session.client().await.unwrap();
+        assert!(!Arc::ptr_eq(&first, &second));
     }
 }
