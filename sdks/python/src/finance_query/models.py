@@ -633,10 +633,10 @@ class GqlDonchianChannelsData:
 class GqlEarningsEvent:
     """Upcoming earnings report with analyst estimate data."""
 
-    is_estimate: bool
     eps_estimate_avg: float | None = None
     eps_estimate_high: float | None = None
     eps_estimate_low: float | None = None
+    is_estimate: bool | None = None
     revenue_estimate_avg: int | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
@@ -674,10 +674,10 @@ class GqlEconomicReleaseEvent:
     """Economic data release (requires the `fred` feature)."""
 
     name: str
-    series_id: str
+    release_id: int
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
-        "series_id": "seriesId",
+        "release_id": "releaseId",
     }
 
 

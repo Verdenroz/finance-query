@@ -2002,6 +2002,8 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 💥 Breaking changes
 
+- Calendar release ids, earnings time, IPO status, holiday hours (#1106)
+- Tickers::similar_symbols, unrouted local holiday calendar (#1115)
 - Tickers connection setters and Yahoo intraday date ranges (#1112)
 - Error provider on Http/Json, categories, missing-key variant (#1110)
 - streaming: Absent trade size, Massive zero prices and day totals (#1108)
@@ -2173,6 +2175,7 @@ df.lazy().filter(col("timestamp").gt_eq(cutoff));
 
 ### 📝 Documentation
 
+- Match provider capability docs to the bridges (#1114)
 - Absolute README links and a valid install snippet (#1075)
 - Plain list separators and corrected tool text (#1071)
 - Plain prose in rustdoc comments (#1068)
@@ -2354,6 +2357,7 @@ ADDED    finance_query::Dividend::to_dataframe
 ADDED    finance_query::DividendAnalytics::to_dataframe
 ADDED    finance_query::DonchianChannelsData::to_dataframe
 ADDED    finance_query::EarningsSurprise::to_dataframe
+ADDED    finance_query::EarningsTime
 ADDED    finance_query::EarningsTranscript::to_dataframe
 ADDED    finance_query::EarningsTranscript::to_nested_dataframe
 ADDED    finance_query::EconomicCategory::to_dataframe
@@ -2448,6 +2452,7 @@ ADDED    finance_query::InitOptions
 ADDED    finance_query::InsiderTrade::to_dataframe
 ADDED    finance_query::InstitutionalHolding::to_dataframe
 ADDED    finance_query::Interval::as_str
+ADDED    finance_query::IpoDealStatus
 ADDED    finance_query::KeltnerChannelsData::to_dataframe
 ADDED    finance_query::KeyMetricsTtm::to_dataframe
 ADDED    finance_query::ListingStatus
@@ -3658,7 +3663,7 @@ CHANGED  finance_query::EmployeeCount (signature)
 CHANGED  finance_query::EquityField (signature)
 CHANGED  finance_query::ErrorCategory (signature)
 CHANGED  finance_query::EtfProfile (signature)
-CHANGED  finance_query::EventKind (body)
+CHANGED  finance_query::EventKind (signature)
 CHANGED  finance_query::Exchange (signature)
 CHANGED  finance_query::ExchangeCode (body)
 CHANGED  finance_query::ExecutiveCompensation (signature)
