@@ -12,13 +12,80 @@
 //! case, so callers of the two builders below always pass `None` for them.
 
 use async_graphql::connection::{Connection, CursorType, Edge, OpaqueCursor, query};
-use async_graphql::{OutputType, Result};
+use async_graphql::parser::types::Field;
+use async_graphql::registry::Registry;
+use async_graphql::{ContextSelectionSet, OutputType, Positioned, Result, ServerResult, Value};
+use std::borrow::Cow;
 use std::future::Future;
 
 use super::error::bad_request;
 
-/// The `Connection` type every paginated GraphQL field returns.
-pub type Page<T> = Connection<OpaqueCursor<usize>, T>;
+type Conn<T> = Connection<OpaqueCursor<usize>, T>;
+
+/// The type every paginated GraphQL field returns: a `Connection` in GraphQL.
+///
+/// `list` is never read. The spec generator reads it, so the OpenAPI schema is
+/// the REST shape the handlers reshape this connection into. `List` must sort
+/// before `Page`: the generated Python emits aliases alphabetically.
+#[derive(serde::Serialize)]
+#[serde(transparent)]
+pub struct Page<T: OutputType> {
+    list: List<T>,
+    #[serde(skip)]
+    connection: Conn<T>,
+}
+
+/// A paginated list on the REST wire: a bare array, or `{items, pageInfo}`
+/// when the caller passes `limit` or `cursor`.
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub enum List<T> {
+    Bare(Vec<T>),
+    Paged(RestPage<T>),
+}
+
+/// The `{items, pageInfo}` envelope of a paged REST list.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestPage<T> {
+    pub items: Vec<T>,
+    pub page_info: RestPageInfo,
+}
+
+/// The cursor fields a REST list reports, as selected by `build_connection_selection`.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RestPageInfo {
+    pub has_next_page: bool,
+    pub end_cursor: Option<String>,
+}
+
+impl<T: OutputType> Page<T> {
+    fn new(connection: Conn<T>) -> Self {
+        Self {
+            list: List::Bare(Vec::new()),
+            connection,
+        }
+    }
+}
+
+impl<T: OutputType> OutputType for Page<T> {
+    fn type_name() -> Cow<'static, str> {
+        Conn::<T>::type_name()
+    }
+
+    fn create_type_info(registry: &mut Registry) -> String {
+        Conn::<T>::create_type_info(registry)
+    }
+
+    fn resolve(
+        &self,
+        ctx: &ContextSelectionSet<'_>,
+        field: &Positioned<Field>,
+    ) -> impl Future<Output = ServerResult<Value>> + Send {
+        self.connection.resolve(ctx, field)
+    }
+}
 
 /// The offset a page resumes from: the item after the `after` cursor.
 fn page_start(after: Option<OpaqueCursor<usize>>) -> Result<usize> {
@@ -65,6 +132,7 @@ pub async fn paginate<T: OutputType + Clone>(
         },
     )
     .await
+    .map(Page::new)
 }
 
 /// Paginate via an upstream fetcher that itself supports offset/limit and
@@ -105,6 +173,7 @@ where
         },
     )
     .await
+    .map(Page::new)
 }
 
 /// Pagination metadata for fields whose pagination genuinely happens at the
@@ -277,8 +346,8 @@ mod tests {
     use super::*;
     use async_graphql::connection::CursorType;
 
-    async fn page(items: Vec<i32>, first: Option<i32>, after: Option<String>) -> Page<i32> {
-        paginate(&items, first, after).await.unwrap()
+    async fn page(items: Vec<i32>, first: Option<i32>, after: Option<String>) -> Conn<i32> {
+        paginate(&items, first, after).await.unwrap().connection
     }
 
     #[tokio::test]
