@@ -74,31 +74,33 @@ pub async fn realtime_bulk_quotes(symbols: &str) -> Result<Vec<BulkQuoteDTO>> {
         FinanceError::response_structure("data", "Missing data array in bulk quotes response")
     })?;
 
-    Ok(data
-        .iter()
-        .filter_map(|item| {
-            Some(BulkQuoteDTO {
-                symbol: item.get("symbol")?.as_str()?.to_string(),
-                open: item.get("open").and_then(|v| v.as_str()?.parse().ok()),
-                high: item.get("high").and_then(|v| v.as_str()?.parse().ok()),
-                low: item.get("low").and_then(|v| v.as_str()?.parse().ok()),
-                price: item.get("price").and_then(|v| v.as_str()?.parse().ok()),
-                volume: item.get("volume").and_then(|v| v.as_str()?.parse().ok()),
-                latest_trading_day: item
-                    .get("latest_trading_day")
-                    .and_then(|v| v.as_str())
-                    .map(String::from),
-                previous_close: item
-                    .get("previous_close")
-                    .and_then(|v| v.as_str()?.parse().ok()),
-                change: item.get("change").and_then(|v| v.as_str()?.parse().ok()),
-                change_percent: item
-                    .get("change_percent")
-                    .and_then(|v| v.as_str())
-                    .map(String::from),
-            })
-        })
-        .collect())
+    Ok(data.iter().filter_map(bulk_quote_from).collect())
+}
+
+/// Map one `REALTIME_BULK_QUOTES` row, whose numbers are all strings.
+///
+/// The last price is the row's `close`, and its `timestamp` (a
+/// `YYYY-MM-DD HH:MM:SS.mmm` string) gives the trading day.
+fn bulk_quote_from(item: &serde_json::Value) -> Option<BulkQuoteDTO> {
+    let number = |key: &str| item.get(key).and_then(|v| v.as_str()?.parse().ok());
+    Some(BulkQuoteDTO {
+        symbol: item.get("symbol")?.as_str()?.to_string(),
+        open: number("open"),
+        high: number("high"),
+        low: number("low"),
+        price: number("close"),
+        volume: number("volume"),
+        latest_trading_day: item
+            .get("timestamp")
+            .and_then(|v| v.as_str()?.split_whitespace().next())
+            .map(String::from),
+        previous_close: number("previous_close"),
+        change: number("change"),
+        change_percent: item
+            .get("change_percent")
+            .and_then(|v| v.as_str())
+            .map(String::from),
+    })
 }
 
 /// Search for symbols matching the given keywords.
@@ -281,6 +283,36 @@ pub async fn fetch_quotes_batch_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_bulk_quote_row_takes_its_price_from_close() {
+        let row = serde_json::json!({
+            "symbol": "MSFT",
+            "timestamp": "2024-10-18 19:59:55.291",
+            "open": "417.61",
+            "high": "419.649",
+            "low": "416.2601",
+            "close": "418.16",
+            "volume": "17145307",
+            "previous_close": "416.72",
+            "change": "1.44",
+            "change_percent": "0.3456",
+            "extended_hours_quote": "418.1",
+            "extended_hours_change": "-0.06",
+            "extended_hours_change_percent": "-0.01435"
+        });
+        let quote = bulk_quote_from(&row).unwrap();
+        assert_eq!(quote.price, Some(418.16));
+        assert_eq!(quote.latest_trading_day.as_deref(), Some("2024-10-18"));
+        assert_eq!(quote.previous_close, Some(416.72));
+
+        let price = bulk_quote_to_canonical(&quote).price.unwrap();
+        assert_eq!(price.regular_market_price.and_then(|v| v.raw), Some(418.16));
+        assert_eq!(
+            price.regular_market_change_percent.and_then(|v| v.raw),
+            Some(0.3456)
+        );
+    }
 
     #[test]
     fn market_status_maps_region_and_type_into_name() {
