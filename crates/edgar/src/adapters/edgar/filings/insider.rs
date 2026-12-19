@@ -59,13 +59,35 @@ fn transaction_to_trade(tx: &XmlNode, header: &InsiderTrade, is_derivative: bool
 ///
 /// A Form 3 (initial statement of holdings) reports positions rather than
 /// transactions, so it legitimately yields no rows.
-pub(crate) fn parse_ownership_document(
+#[cfg(test)]
+fn parse_ownership_document(
     bytes: &[u8],
     accession_number: Option<String>,
     url: Option<String>,
 ) -> Result<Vec<InsiderTrade>> {
-    let doc = xml::parse(bytes)?;
+    Ok(ownership_trades(&xml::parse(bytes)?, accession_number, url))
+}
 
+/// The issuer CIK an ownership document reports on.
+fn issuer_cik(doc: &XmlNode) -> Option<u64> {
+    doc.text_at(&["issuer", "issuerCik"])?.trim().parse().ok()
+}
+
+/// Whether an ownership document reports on the company with `cik`.
+///
+/// A company's submissions list every Form 3/4/5 it is a party to, so a
+/// company that is itself a director or 10% owner elsewhere also lists the
+/// filings about that other issuer's stock. A document without an issuer CIK
+/// is kept.
+fn reports_on(doc: &XmlNode, cik: u64) -> bool {
+    issuer_cik(doc).is_none_or(|issuer| issuer == cik)
+}
+
+fn ownership_trades(
+    doc: &XmlNode,
+    accession_number: Option<String>,
+    url: Option<String>,
+) -> Vec<InsiderTrade> {
     let owner = doc.child("reportingOwner");
     let header = init!(InsiderTrade {
         symbol: doc.text_at(&["issuer", "issuerTradingSymbol"]),
@@ -102,7 +124,7 @@ pub(crate) fn parse_ownership_document(
                 .map(|tx| transaction_to_trade(tx, &header, derivative)),
         );
     }
-    Ok(trades)
+    trades
 }
 
 /// Pick the filed ownership XML from a filing's index listing.
@@ -118,6 +140,10 @@ pub(crate) fn pick_ownership_xml(names: &[String]) -> Option<&String> {
 }
 
 /// Fetch and parse recent Form 3/4/5 filings for a symbol, newest first.
+///
+/// Only transactions in the symbol's own stock come back. Filings in which
+/// the company is the reporting owner of another issuer's stock are read,
+/// and count against `limit`, but yield no rows.
 pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<Vec<InsiderTrade>> {
     // One client for the whole call: `limit` filings cost two requests each, and
     // a fresh client per request discards the pool before it is ever reused.
@@ -157,7 +183,15 @@ async fn fetch_one(client: &EdgarClient, cik: u64, accession: &str) -> Result<Ve
         accession.replace('-', "")
     );
     let bytes = client.get_document(&url).await?;
-    parse_ownership_document(&bytes, Some(accession.to_string()), Some(url))
+    let doc = xml::parse(&bytes)?;
+    if !reports_on(&doc, cik) {
+        return Ok(Vec::new());
+    }
+    Ok(ownership_trades(
+        &doc,
+        Some(accession.to_string()),
+        Some(url),
+    ))
 }
 
 #[cfg(test)]
@@ -213,6 +247,22 @@ mod tests {
         </derivativeTransaction>
       </derivativeTable>
     </ownershipDocument>"#;
+
+    #[test]
+    fn a_filing_about_another_issuer_is_not_reported() {
+        let doc = xml::parse(FORM4).unwrap();
+        assert!(reports_on(&doc, 320193));
+        assert!(!reports_on(&doc, 1067983));
+    }
+
+    #[test]
+    fn a_filing_without_an_issuer_cik_is_kept() {
+        let doc = xml::parse(
+            br#"<ownershipDocument><issuer><issuerTradingSymbol>AAPL</issuerTradingSymbol></issuer></ownershipDocument>"#,
+        )
+        .unwrap();
+        assert!(reports_on(&doc, 1067983));
+    }
 
     #[test]
     fn parses_both_transaction_tables_with_shared_header() {
