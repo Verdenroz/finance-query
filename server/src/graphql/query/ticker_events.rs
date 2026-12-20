@@ -66,8 +66,8 @@ impl TickerEventsQuery {
     async fn indicators(
         &self,
         ctx: &Context<'_>,
-        interval: GqlInterval,
-        range: GqlTimeRange,
+        #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
+        #[graphql(default_with = "GqlTimeRange::OneYear")] range: GqlTimeRange,
     ) -> Result<GqlIndicatorsSummary> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::indicators::get_indicators(

@@ -28,7 +28,7 @@ impl RootDiscoveryQuery {
         &self,
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxLength"))] query: String,
-        #[graphql(default = 6, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] quotes: u32,
+        #[graphql(default = 10, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] quotes: u32,
         #[graphql(default = 0, validator(custom = "AtMost(MAX_SEARCH_RESULTS)"))] news: u32,
         #[graphql(default)] fuzzy: bool,
         #[graphql(default = true)] logo: bool,
