@@ -205,14 +205,17 @@ impl OptimizationReport {
 
     /// Converts the convergence trace to a polars DataFrame, one row per evaluation.
     ///
-    /// Columns are `evaluation` (u64, 1-based) and `best_metric` (f64). Empty for grid search.
+    /// Columns are `evaluation` (u64, 1-based) and `best_metric` (f64,
+    /// `ObjectiveScore::rank`: infinite for an unbounded or undefined score). Empty for grid
+    /// search.
     pub fn convergence_dataframe(&self) -> PolarsResult<DataFrame> {
         let n = self.convergence_curve.len();
+        let best: Vec<f64> = self.convergence_curve.iter().map(|s| s.rank()).collect();
         DataFrame::new(
             n,
             vec![
                 column("evaluation", (1..=n as u64).collect()),
-                Series::new("best_metric".into(), self.convergence_curve.as_slice()).into(),
+                Series::new("best_metric".into(), best).into(),
             ],
         )
     }
@@ -263,8 +266,8 @@ impl ParetoReport {
     /// Converts the front's scores to a long-format polars DataFrame.
     ///
     /// Columns are `point` (u64, 1-based position in the front), `objective` (enum, the
-    /// `OptimizeMetric` in snake_case) and `score` (f64, null for a ratio with no finite value), one
-    /// row per point and objective.
+    /// `OptimizeMetric` in snake_case) and `score` (f64, `ObjectiveScore::rank`: infinite for an
+    /// unbounded or undefined score), one row per point and objective.
     /// Scores are the optimizer's maximised values, so `MinDrawdown` is the negated drawdown.
     pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
         let (mut points, mut objectives, mut scores) = (Vec::new(), Vec::new(), Vec::new());
@@ -272,7 +275,7 @@ impl ParetoReport {
             for (objective, score) in self.objectives.iter().zip(&p.scores) {
                 points.push(point);
                 objectives.push(objective);
-                scores.push(*score);
+                scores.push(score.rank());
             }
         }
         DataFrame::new(
@@ -309,7 +312,7 @@ mod tests {
 
     use super::*;
     use crate::monte_carlo::{MonteCarloMethod, PercentileStats};
-    use crate::optimizer::{OptimizationResult, OptimizeMetric, ParetoPoint};
+    use crate::optimizer::{ObjectiveScore, OptimizationResult, OptimizeMetric, ParetoPoint};
     use crate::portfolio::AllocationSnapshot;
     use crate::result::fixtures::{equity_point, make_result, make_trade};
     use crate::walk_forward::WindowResult;
@@ -361,11 +364,11 @@ mod tests {
         };
         OptimizationReport {
             strategy_name: "S".into(),
-            total_combinations: 2,
             results: vec![best.clone(), best.clone()],
             best,
+            insufficient_data: 0,
             skipped_errors: 0,
-            convergence_curve: vec![1.0, 2.0],
+            convergence_curve: vec![ObjectiveScore::Value(1.0), ObjectiveScore::Value(2.0)],
             n_evaluations: 2,
         }
     }
@@ -552,7 +555,10 @@ mod tests {
         let point = |score: f64| ParetoPoint {
             params: params(&[("fast", ParamValue::Int(5))]),
             result: result(),
-            scores: vec![Some(score), Some(score + 1.0)],
+            scores: vec![
+                ObjectiveScore::Value(score),
+                ObjectiveScore::Value(score + 1.0),
+            ],
         };
         let mut report = ParetoReport {
             strategy_name: "S".into(),
