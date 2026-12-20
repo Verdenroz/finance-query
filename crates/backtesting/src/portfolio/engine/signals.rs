@@ -15,8 +15,8 @@ use super::state::{SymbolState, compute_buying_power, compute_portfolio_equity, 
 /// It fills when that bar comes up on the portfolio timeline, not when the
 /// signal fires: on a mixed calendar other symbols trade in between, and
 /// until then the account must not hold the fill's cash or position.
-pub(super) struct QueuedOrder {
-    pub(super) symbol: String,
+pub(super) struct QueuedOrder<'a> {
+    pub(super) symbol: &'a str,
     pub(super) signal: Signal,
     /// The bar the signal fired on; the order fills at the open of the next.
     pub(super) signal_ts: i64,
@@ -26,7 +26,7 @@ pub(super) struct QueuedOrder {
     pub(super) buying_power: f64,
 }
 
-impl QueuedOrder {
+impl QueuedOrder<'_> {
     pub(super) fn is_entry(&self) -> bool {
         matches!(
             self.signal.direction,
@@ -50,27 +50,29 @@ fn record(signal: Signal, price: f64, executed: bool) -> SignalRecord {
 /// Record a queued order whose symbol has no bar left to fill it on.
 pub(super) fn record_unfilled<S: Strategy>(
     states: &mut BTreeMap<String, SymbolState<'_, S>>,
-    order: QueuedOrder,
+    order: QueuedOrder<'_>,
 ) -> Result<()> {
     let price = order.signal.price;
-    symbol_state_mut(states, &order.symbol)?
+    symbol_state_mut(states, order.symbol)?
         .signals
         .push(record(order.signal, price, false));
     Ok(())
 }
 
 /// Evaluate each active strategy on the current bar. Every signal to act on
-/// is returned as a [`QueuedOrder`] that fills at the symbol's next open.
-pub(super) fn dispatch_bar_signals<S: Strategy>(
+/// is pushed onto `orders` as a [`QueuedOrder`] that fills at the symbol's
+/// next open.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
     config: &PortfolioConfig,
     states: &mut BTreeMap<String, SymbolState<'_, S>>,
-    active_symbols: &[&String],
+    active_symbols: &[&'a String],
     exited_this_bar: &HashSet<String>,
     timestamp: i64,
     cash: f64,
-) -> Result<Vec<QueuedOrder>> {
+    orders: &mut Vec<QueuedOrder<'a>>,
+) -> Result<()> {
     // --- Step 2: Collect strategy signals --------------------------------
-    let mut orders: Vec<QueuedOrder> = Vec::new();
 
     for &sym in active_symbols {
         // Skip symbols that already auto-exited this bar
@@ -139,7 +141,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
         }
         if signal.direction != SignalDirection::Hold {
             orders.push(QueuedOrder {
-                symbol: sym.clone(),
+                symbol: sym,
                 signal,
                 signal_ts: timestamp,
                 portfolio_equity,
@@ -148,7 +150,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
         }
     }
 
-    Ok(orders)
+    Ok(())
 }
 
 /// Fill a queued exit or scale order at the open of its symbol's bar that
@@ -156,7 +158,7 @@ pub(super) fn dispatch_bar_signals<S: Strategy>(
 pub(super) fn fill_order<S: Strategy>(
     config: &PortfolioConfig,
     states: &mut BTreeMap<String, SymbolState<'_, S>>,
-    order: QueuedOrder,
+    order: QueuedOrder<'_>,
     cash: &mut f64,
 ) -> Result<()> {
     let QueuedOrder {
@@ -166,7 +168,7 @@ pub(super) fn fill_order<S: Strategy>(
         portfolio_equity,
         buying_power,
     } = order;
-    let state = symbol_state_mut(states, &symbol)?;
+    let state = symbol_state_mut(states, symbol)?;
     let candle_idx = state.ts_index[&signal_ts];
     let fill_candle = state.candles.get(candle_idx + 1).cloned();
 

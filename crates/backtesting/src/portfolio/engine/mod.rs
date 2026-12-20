@@ -204,6 +204,7 @@ impl PortfolioEngine {
         let mut active_symbols: Vec<&String> = Vec::with_capacity(symbols.len());
         // Signals waiting for their symbol's next bar, and the last bar closed.
         let mut queued: Vec<QueuedOrder> = Vec::new();
+        let mut due_entries: Vec<QueuedOrder> = Vec::new();
         let mut prev_timestamp: Option<i64> = None;
 
         // ── Main simulation loop ───────────────────────────────────────────────
@@ -218,14 +219,16 @@ impl PortfolioEngine {
             // --- Step 0: fill orders whose symbol trades on this bar ---------
             // At this bar's open: exits and scales first, then entries ranked
             // against the buying power marked at the last close.
-            let (due, waiting): (Vec<_>, Vec<_>) = std::mem::take(&mut queued)
-                .into_iter()
-                .partition(|order| states[&order.symbol].ts_index.contains_key(&timestamp));
-            queued = waiting;
-            let (due_entries, due_others): (Vec<_>, Vec<_>) =
-                due.into_iter().partition(QueuedOrder::is_entry);
-            for order in due_others {
-                fill_order(&self.config, &mut states, order, &mut cash)?;
+            let mut i = 0;
+            while i < queued.len() {
+                let order = &queued[i];
+                if !states[order.symbol].ts_index.contains_key(&timestamp) {
+                    i += 1;
+                } else if order.is_entry() {
+                    due_entries.push(queued.remove(i));
+                } else {
+                    fill_order(&self.config, &mut states, queued.remove(i), &mut cash)?;
+                }
             }
             if let Some(marks_ts) = prev_timestamp
                 && !due_entries.is_empty()
@@ -234,7 +237,7 @@ impl PortfolioEngine {
                     &self.config,
                     &helper_engine,
                     &mut states,
-                    due_entries,
+                    &mut due_entries,
                     marks_ts,
                     initial_capital,
                     n_symbols,
@@ -479,14 +482,15 @@ impl PortfolioEngine {
             }
 
             // --- Step 2: strategy signals queue to fill at each symbol's next open
-            queued.extend(dispatch_bar_signals(
+            dispatch_bar_signals(
                 &self.config,
                 &mut states,
                 &active_symbols,
                 &exited_this_bar,
                 timestamp,
                 cash,
-            )?);
+                &mut queued,
+            )?;
             prev_timestamp = Some(timestamp);
         }
 
