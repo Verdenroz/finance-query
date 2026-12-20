@@ -368,6 +368,24 @@ mod tests {
     }
 
     #[test]
+    fn stepped_ranges_sample_only_their_grid_values() {
+        let ints = ParamRange::int_range(5, 50, 5);
+        let floats = ParamRange::float_range(1.0, 2.0, 0.25);
+        let int_grid = ints.expand();
+        let float_grid = floats.expand();
+
+        for i in 0..=1000 {
+            let t = i as f64 / 1000.0;
+            assert!(int_grid.contains(&ints.sample_at(t)), "t = {t}");
+            assert!(float_grid.contains(&floats.sample_at(t)), "t = {t}");
+        }
+        assert_eq!(ints.sample_at(0.0), ParamValue::Int(5));
+        assert_eq!(ints.sample_at(1.0), ParamValue::Int(50));
+        assert_eq!(floats.sample_at(0.0), ParamValue::Float(1.0));
+        assert_eq!(floats.sample_at(1.0), ParamValue::Float(2.0));
+    }
+
+    #[test]
     fn test_float_bounds_sample_at() {
         let r = ParamRange::float_bounds(0.3, 0.7);
         assert!((r.sample_at(0.0).as_float() - 0.3).abs() < 1e-12);
