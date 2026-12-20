@@ -9,10 +9,29 @@ use chrono::NaiveDate;
 use finance_query_base::OptionType;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
-use finance_query_base::models::filings::InstitutionalHolding;
+use finance_query_base::models::filings::{EdgarFiling, InstitutionalHolding};
 
-/// Forms carrying an information table. `13F-NT` (notice) never does.
-const HOLDINGS_FORMS: [&str; 2] = ["13F-HR", "13F-HR/A"];
+/// The form carrying a full information table. `13F-NT` (notice) never has
+/// one, and a `13F-HR/A` may list only the holdings it adds.
+const HOLDINGS_FORM: &str = "13F-HR";
+const HOLDINGS_AMENDMENT: &str = "13F-HR/A";
+
+/// The newest original 13F-HR among `recent` (newest first). An amendment is
+/// taken only when the filer has no original in the list: a "new holdings"
+/// amendment lists just the positions it adds, so it can't stand in for the
+/// full table.
+fn latest_holdings_filing(recent: Vec<EdgarFiling>) -> Option<EdgarFiling> {
+    let mut amendment = None;
+    for filing in recent {
+        if filing.form == HOLDINGS_FORM {
+            return Some(filing);
+        }
+        if amendment.is_none() && filing.form == HOLDINGS_AMENDMENT {
+            amendment = Some(filing);
+        }
+    }
+    amendment
+}
 
 /// SEC switched the information table `value` from thousands of dollars to
 /// dollars for filings made from this date.
@@ -108,12 +127,7 @@ pub async fn fetch_institutional_holdings_response(
     let client = build_client()?;
     let cik = client.resolve_cik(symbol).await?;
     let subs = client.submissions(cik).await?;
-    let filing = subs
-        .filings
-        .map(|f| f.recent)
-        .unwrap_or_default()
-        .into_iter()
-        .find(|f| HOLDINGS_FORMS.contains(&f.form.as_str()))
+    let filing = latest_holdings_filing(subs.filings.map(|f| f.recent).unwrap_or_default())
         .ok_or_else(|| {
             FinanceError::symbol_not_found(
                 symbol,
@@ -267,6 +281,36 @@ mod tests {
             pick_information_table(&["primary_doc.xml".to_string()]),
             None
         );
+    }
+
+    fn filing(form: &str, accession: &str) -> EdgarFiling {
+        serde_json::from_value(serde_json::json!({
+            "accessionNumber": accession,
+            "form": form,
+            "isXbrl": false,
+            "isInlineXbrl": false,
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn an_amendment_does_not_stand_in_for_the_latest_full_table() {
+        let recent = vec![
+            filing("13F-HR/A", "amendment"),
+            filing("13F-NT", "notice"),
+            filing("13F-HR", "original"),
+            filing("13F-HR", "older"),
+        ];
+        let picked = latest_holdings_filing(recent).map(|f| f.accession_number);
+        assert_eq!(picked.as_deref(), Some("original"));
+    }
+
+    #[test]
+    fn an_amendment_is_used_when_there_is_no_original() {
+        let recent = vec![filing("13F-NT", "notice"), filing("13F-HR/A", "amendment")];
+        let picked = latest_holdings_filing(recent).map(|f| f.accession_number);
+        assert_eq!(picked.as_deref(), Some("amendment"));
+        assert!(latest_holdings_filing(vec![filing("10-K", "x")]).is_none());
     }
 
     #[test]
