@@ -167,6 +167,13 @@ pub struct EdgarFiling {
     /// Primary document description
     #[serde(default)]
     pub primary_doc_description: Option<String>,
+    /// CIK of the company whose submissions list this filing came from.
+    ///
+    /// [`edgar_url`](Self::edgar_url) links under this CIK. The accession
+    /// number's prefix is the filer's CIK, which for a filing made through a
+    /// filing agent is the agent's, not the company's.
+    #[serde(default)]
+    pub cik: Option<u64>,
 }
 
 impl EdgarFiling {
@@ -191,14 +198,18 @@ impl EdgarFiling {
     /// # }
     /// ```
     pub fn edgar_url(&self) -> String {
-        // Accession number format: CIK-YY-SEQUENCE (e.g., "0000320193-24-000123")
-        // Extract CIK (digits before first dash) and remove all dashes for URL path
-        let cik = self
-            .accession_number
-            .split('-')
-            .next()
-            .unwrap_or("")
-            .trim_start_matches('0'); // Remove leading zeros for URL
+        // Accession number format: FILER-YY-SEQUENCE (e.g., "0000320193-24-000123").
+        // The filer prefix is only the company's CIK when the company filed itself.
+        let cik = match self.cik {
+            Some(cik) => cik.to_string(),
+            None => self
+                .accession_number
+                .split('-')
+                .next()
+                .unwrap_or("")
+                .trim_start_matches('0')
+                .to_string(),
+        };
         let accession_no_dashes = self.accession_number.replace('-', "");
 
         match &self.primary_document {
@@ -231,6 +242,7 @@ mod tests {
             is_inline_xbrl: true,
             primary_document: Some("aapl-20250927.htm".to_string()),
             primary_doc_description: Some("10-K".to_string()),
+            cik: Some(320193),
         }
     }
 
@@ -298,6 +310,32 @@ mod tests {
     fn test_edgar_filing_url() {
         assert_eq!(
             ten_k().edgar_url(),
+            "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm"
+        );
+    }
+
+    #[test]
+    fn edgar_url_of_an_agent_filed_filing_links_under_the_company() {
+        let filing = EdgarFiling {
+            accession_number: "0000950170-24-087843".to_string(),
+            primary_document: Some("msft-20240630.htm".to_string()),
+            cik: Some(789019),
+            ..ten_k()
+        };
+        assert_eq!(
+            filing.edgar_url(),
+            "https://www.sec.gov/Archives/edgar/data/789019/000095017024087843/msft-20240630.htm"
+        );
+    }
+
+    #[test]
+    fn edgar_url_without_a_cik_falls_back_to_the_accession_prefix() {
+        let filing = EdgarFiling {
+            cik: None,
+            ..ten_k()
+        };
+        assert_eq!(
+            filing.edgar_url(),
             "https://www.sec.gov/Archives/edgar/data/320193/000032019325000079/aapl-20250927.htm"
         );
     }

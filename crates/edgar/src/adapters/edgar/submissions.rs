@@ -48,8 +48,15 @@ pub(crate) struct EdgarSubmissionsDTO {
 
 impl From<EdgarSubmissionsDTO> for EdgarSubmissions {
     fn from(d: EdgarSubmissionsDTO) -> Self {
+        let cik = d.cik.and_then(|cik| cik.parse().ok());
+        let mut filings: Option<EdgarFilings> = d.filings.map(Into::into);
+        if let Some(filings) = &mut filings {
+            for filing in &mut filings.recent {
+                filing.cik = cik;
+            }
+        }
         init!(EdgarSubmissions {
-            cik: d.cik.and_then(|cik| cik.parse().ok()),
+            cik,
             name: non_empty(d.name),
             entity_type: non_empty(d.entity_type),
             sic: non_empty(d.sic),
@@ -67,7 +74,7 @@ impl From<EdgarSubmissionsDTO> for EdgarSubmissions {
             insider_transaction_for_issuer_exists: d
                 .insider_transaction_for_issuer_exists
                 .map(|v| v != 0),
-            filings: d.filings.map(Into::into),
+            filings,
         })
     }
 }
@@ -232,6 +239,7 @@ fn blank_filing() -> EdgarFiling {
         is_inline_xbrl: false,
         primary_document: None,
         primary_doc_description: None,
+        cik: None,
     })
 }
 
@@ -267,6 +275,20 @@ mod tests {
         assert_eq!(recent[2].acceptance_date_time, Some(1_722_615_300));
         assert!(recent[2].is_xbrl);
         assert!(!recent[1].is_inline_xbrl);
+    }
+
+    #[test]
+    fn a_filing_made_by_an_agent_links_under_the_company() {
+        let recent = fixture().filings.unwrap().recent;
+        assert_eq!(recent[1].accession_number, "0001140361-24-045678");
+        assert!(recent.iter().all(|f| f.cik == Some(320193)));
+        assert!(
+            recent[1]
+                .edgar_url()
+                .contains("/edgar/data/320193/000114036124045678/"),
+            "{}",
+            recent[1].edgar_url()
+        );
     }
 
     #[test]
