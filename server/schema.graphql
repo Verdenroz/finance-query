@@ -1391,17 +1391,17 @@ type GqlFinancialRatiosTtm {
 	quickRatio: Float
 	solvencyRatio: Float
 	cashRatio: Float
-	priceEarningsRatio: Float
+	priceToEarningsRatio: Float
 	pegRatio: Float
 	forwardPegRatio: Float
 	priceToEarningsDilutedRatio: Float
 	priceToEarningsDilutedGrowthRatio: Float
 	priceToBookRatio: Float
 	priceToSalesRatio: Float
-	priceToFreeCashFlowsRatio: Float
+	priceToFreeCashFlowRatio: Float
 	priceToOperatingCashFlowRatio: Float
-	debtRatio: Float
-	debtEquityRatio: Float
+	debtToAssetsRatio: Float
+	debtToEquityRatio: Float
 	debtToCapitalRatio: Float
 	longTermDebtToCapitalRatio: Float
 	financialLeverageRatio: Float
@@ -1410,7 +1410,7 @@ type GqlFinancialRatiosTtm {
 	operatingCashFlowSalesRatio: Float
 	freeCashFlowOperatingCashFlowRatio: Float
 	debtServiceCoverageRatio: Float
-	interestCoverage: Float
+	interestCoverageRatio: Float
 	shortTermOperatingCashFlowCoverageRatio: Float
 	operatingCashFlowCoverageRatio: Float
 	capitalExpenditureCoverageRatio: Float

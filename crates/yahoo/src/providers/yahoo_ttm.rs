@@ -241,11 +241,11 @@ fn ratios_from_facts(symbol: &str, f: &Facts) -> FinancialRatiosTtm {
         current_ratio: div(f.current_assets, f.current_liabilities),
         quick_ratio: sub(f.current_assets, f.inventory)
             .and_then(|qa| div(Some(qa), f.current_liabilities)),
-        price_earnings_ratio: div(f.comparable_price(), f.diluted_eps),
+        price_to_earnings_ratio: div(f.comparable_price(), f.diluted_eps),
         price_to_book_ratio: div(f.comparable_price(), book_value_per_share),
         price_to_sales_ratio: div(f.comparable_market_cap(), f.revenue),
-        debt_equity_ratio: div(f.total_debt, f.stockholders_equity),
-        interest_coverage: f
+        debt_to_equity_ratio: div(f.total_debt, f.stockholders_equity),
+        interest_coverage_ratio: f
             .interest_expense
             .filter(|v| *v != 0.0)
             .and_then(|ie| div(f.ebit, Some(ie.abs()))),
@@ -409,11 +409,11 @@ mod tests {
         approx(ratios.net_profit_margin, 0.25);
         approx(ratios.current_ratio, 2.0);
         approx(ratios.quick_ratio, 110.0 / 60.0);
-        approx(ratios.price_earnings_ratio, 8.0);
+        approx(ratios.price_to_earnings_ratio, 8.0);
         approx(ratios.price_to_book_ratio, 200.0 / 150.0);
         approx(ratios.price_to_sales_ratio, 2.0);
-        approx(ratios.debt_equity_ratio, 80.0 / 150.0);
-        approx(ratios.interest_coverage, 30.0);
+        approx(ratios.debt_to_equity_ratio, 80.0 / 150.0);
+        approx(ratios.interest_coverage_ratio, 30.0);
         approx(ratios.dividend_yield, 0.005);
         approx(ratios.book_value_per_share, 150.0);
         approx(ratios.revenue_per_share, 100.0);
@@ -431,7 +431,7 @@ mod tests {
         assert_eq!(metrics.graham_number, None);
         let ratios = ratios_from_facts("AAPL", &empty);
         assert_eq!(ratios.gross_profit_margin, None);
-        assert_eq!(ratios.price_earnings_ratio, None);
+        assert_eq!(ratios.price_to_earnings_ratio, None);
     }
 
     fn statement(series: &[(&str, &[(&str, f64)])]) -> Statement {
@@ -591,7 +591,7 @@ mod tests {
             ..fixture_facts()
         };
         let ratios = ratios_from_facts("TSM", &f);
-        assert_eq!(ratios.price_earnings_ratio, None);
+        assert_eq!(ratios.price_to_earnings_ratio, None);
         assert_eq!(ratios.price_to_book_ratio, None);
         assert_eq!(ratios.price_to_sales_ratio, None);
         assert_eq!(ratios.book_value_per_share, None);
