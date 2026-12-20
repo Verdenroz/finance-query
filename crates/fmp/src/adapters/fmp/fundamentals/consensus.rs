@@ -77,16 +77,16 @@ pub struct RatingConsensusDTO {
     pub symbol: Option<String>,
     /// Strong-buy ratings.
     #[serde(rename = "strongBuy")]
-    pub strong_buy: Option<i64>,
+    pub strong_buy: Option<i32>,
     /// Buy ratings.
-    pub buy: Option<i64>,
+    pub buy: Option<i32>,
     /// Hold ratings.
-    pub hold: Option<i64>,
+    pub hold: Option<i32>,
     /// Sell ratings.
-    pub sell: Option<i64>,
+    pub sell: Option<i32>,
     /// Strong-sell ratings.
     #[serde(rename = "strongSell")]
-    pub strong_sell: Option<i64>,
+    pub strong_sell: Option<i32>,
     /// Headline consensus label.
     pub consensus: Option<String>,
 }

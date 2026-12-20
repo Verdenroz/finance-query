@@ -50,7 +50,7 @@ fn transaction_to_trade(tx: &XmlNode, header: &InsiderTrade, is_derivative: bool
             "sharesOwnedFollowingTransaction",
             "value",
         ]),
-        is_derivative,
+        is_derivative: Some(is_derivative),
         ..header.clone()
     })
 }
@@ -96,10 +96,10 @@ fn ownership_trades(
         insider_cik: owner
             .and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerCik"]))
             .and_then(|cik| cik.parse().ok()),
-        is_director: owner.is_some_and(|o| flag(o, &["reportingOwnerRelationship", "isDirector"])),
-        is_officer: owner.is_some_and(|o| flag(o, &["reportingOwnerRelationship", "isOfficer"])),
+        is_director: owner.map(|o| flag(o, &["reportingOwnerRelationship", "isDirector"])),
+        is_officer: owner.map(|o| flag(o, &["reportingOwnerRelationship", "isOfficer"])),
         is_ten_percent_owner: owner
-            .is_some_and(|o| flag(o, &["reportingOwnerRelationship", "isTenPercentOwner"])),
+            .map(|o| flag(o, &["reportingOwnerRelationship", "isTenPercentOwner"])),
         officer_title: owner
             .and_then(|o| o.text_at(&["reportingOwnerRelationship", "officerTitle"])),
         form_type: doc.text_at(&["documentType"]),
@@ -275,7 +275,9 @@ mod tests {
             assert_eq!(t.insider_name.as_deref(), Some("COOK TIMOTHY D"));
             assert_eq!(t.form_type.as_deref(), Some("4"));
             assert_eq!(t.accession_number.as_deref(), Some("0000320193-24-000123"));
-            assert!(t.is_director && t.is_officer && !t.is_ten_percent_owner);
+            assert_eq!(t.is_director, Some(true));
+            assert_eq!(t.is_officer, Some(true));
+            assert_eq!(t.is_ten_percent_owner, Some(false));
             assert_eq!(t.officer_title.as_deref(), Some("Chief Executive Officer"));
         }
     }
@@ -285,7 +287,7 @@ mod tests {
         let trades = parse_ownership_document(FORM4, None, None).unwrap();
 
         let sale = &trades[0];
-        assert!(!sale.is_derivative);
+        assert_eq!(sale.is_derivative, Some(false));
         assert_eq!(sale.security_title.as_deref(), Some("Common Stock"));
         assert_eq!(sale.transaction_date, NaiveDate::from_ymd_opt(2024, 4, 1));
         assert_eq!(sale.transaction_code, Some(TransactionCode::Sale));
@@ -295,7 +297,7 @@ mod tests {
         assert_eq!(sale.shares_owned_after, Some(3_280_000.0));
 
         let exercise = &trades[1];
-        assert!(exercise.is_derivative);
+        assert_eq!(exercise.is_derivative, Some(true));
         assert_eq!(exercise.transaction_code, Some(TransactionCode::Exercise));
         assert_eq!(exercise.acquired_disposed, Some(AcquiredDisposed::Acquired));
         assert_eq!(exercise.price_per_share, None);
@@ -363,7 +365,7 @@ mod tests {
         let trades = parse_ownership_document(doc, None, None).unwrap();
         assert_eq!(trades.len(), 1);
         assert_eq!(trades[0].insider_name, None);
-        assert!(!trades[0].is_officer);
+        assert_eq!(trades[0].is_officer, None);
         assert_eq!(trades[0].shares, Some(5.0));
     }
 }

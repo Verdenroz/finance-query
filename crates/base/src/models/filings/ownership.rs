@@ -34,12 +34,15 @@ pub struct InsiderTrade {
     pub insider_name: Option<String>,
     /// Reporting insider's CIK.
     pub insider_cik: Option<u64>,
-    /// Whether the insider is a director of the issuer.
-    pub is_director: bool,
-    /// Whether the insider is an officer of the issuer.
-    pub is_officer: bool,
-    /// Whether the insider holds 10% or more of a class of equity.
-    pub is_ten_percent_owner: bool,
+    /// Whether the insider is a director of the issuer, or `None` when the
+    /// provider doesn't report the insider's relationship.
+    pub is_director: Option<bool>,
+    /// Whether the insider is an officer of the issuer, or `None` when the
+    /// provider doesn't report the insider's relationship.
+    pub is_officer: Option<bool>,
+    /// Whether the insider holds 10% or more of a class of equity, or `None`
+    /// when the provider doesn't report the insider's relationship.
+    pub is_ten_percent_owner: Option<bool>,
     /// Officer title, when one was filed.
     pub officer_title: Option<String>,
     /// Form the transaction was reported on (`"3"`, `"4"`, `"5"`).
@@ -69,8 +72,9 @@ pub struct InsiderTrade {
     pub price_per_share: Option<f64>,
     /// Shares beneficially owned after the transaction.
     pub shares_owned_after: Option<f64>,
-    /// Whether the line came from the derivative rather than non-derivative table.
-    pub is_derivative: bool,
+    /// Whether the line came from the derivative rather than non-derivative
+    /// table, or `None` when the provider doesn't say.
+    pub is_derivative: Option<bool>,
 }
 
 /// One position from a 13F-HR information table.

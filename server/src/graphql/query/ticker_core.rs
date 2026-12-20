@@ -17,6 +17,7 @@ use crate::graphql::types::{
     quote::GqlQuote,
     recommendation::GqlRecommendation,
 };
+use crate::limits::SYMBOL_COMPLEXITY;
 
 pub(super) struct TickerCoreQuery {
     pub(super) symbol: String,
@@ -28,6 +29,7 @@ impl TickerCoreQuery {
         &self.symbol
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn quote(
         &self,
         ctx: &Context<'_>,
@@ -49,6 +51,7 @@ impl TickerCoreQuery {
 
     // async-graphql requires each field to be an explicit function parameter, preventing a params struct
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn chart(
         &self,
         ctx: &Context<'_>,
@@ -84,6 +87,7 @@ impl TickerCoreQuery {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn news(
         &self,
         ctx: &Context<'_>,
@@ -115,6 +119,7 @@ impl TickerCoreQuery {
     /// This company's own press releases, distinct from `news` (press
     /// coverage). Routes through EDGAR 8-K exhibits, falling back to
     /// FMP/Alpha Vantage when configured.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn press_releases(
         &self,
         ctx: &Context<'_>,
@@ -132,6 +137,7 @@ impl TickerCoreQuery {
         from_gql_json(json)
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn options(
         &self,
         ctx: &Context<'_>,
@@ -150,6 +156,7 @@ impl TickerCoreQuery {
     }
 
     /// Similar-stock recommendations for this symbol.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn recommendations(
         &self,
         ctx: &Context<'_>,
@@ -164,6 +171,7 @@ impl TickerCoreQuery {
         .await
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn financials(
         &self,
         ctx: &Context<'_>,

@@ -415,9 +415,9 @@ Every provider set includes `Provider::Edgar`, and an unrouted `FILINGS` request
 |------------|-------------------|
 | `FILINGS` | Filings, filing sections, risk factors, full-text search, insider trades, institutional holdings, and fails to deliver with the `secftd` feature |
 | `CORPORATE` | Press releases from 8-K `EX-99` exhibits, executive compensation, employee count |
-| `DISCOVERY` | `listing_status(true)` from SEC's ticker files |
+| `DISCOVERY` | `listing_status(ListingStatus::Active)` from SEC's ticker files |
 
-News, dividends and splits, symbol search and `listing_status(false)` return `NotSupported`, so dispatch moves on to the next routed provider.
+News, dividends and splits, symbol search and `listing_status(ListingStatus::Delisted)` return `NotSupported`, so dispatch moves on to the next routed provider.
 
 ## Limits
 

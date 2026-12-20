@@ -228,7 +228,10 @@ impl PortfolioEngine {
                 } else if order.is_entry() {
                     due_entries.push(queued.remove(i));
                 } else {
-                    fill_order(&self.config, &mut states, queued.remove(i), &mut cash)?;
+                    let order = queued.remove(i);
+                    // An order waits at least one bar, so a last close exists.
+                    let marks_ts = prev_timestamp.unwrap_or(order.signal_ts);
+                    fill_order(&self.config, &mut states, order, marks_ts, &mut cash)?;
                 }
             }
             if let Some(marks_ts) = prev_timestamp

@@ -13,6 +13,7 @@ use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::filings::{
     GqlCongressionalTrade, GqlFailToDeliver, GqlFilingSection, GqlFilingSectionForm, GqlRiskFactor,
 };
+use crate::limits::SYMBOL_COMPLEXITY;
 
 pub(super) struct TickerFilingsQuery {
     pub(super) symbol: String,
@@ -23,6 +24,7 @@ impl TickerFilingsQuery {
     /// Congressional trading disclosures for this symbol (FMP when
     /// `FMP_API_KEY` is set, falling back to keyless House PTR disclosures
     /// otherwise).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn congressional_trades(
         &self,
         ctx: &Context<'_>,
@@ -45,6 +47,7 @@ impl TickerFilingsQuery {
 
     /// Fails-to-deliver records for this symbol. Routes through FMP when
     /// `FMP_API_KEY` is set, EDGAR otherwise (keyless).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn fails_to_deliver(
         &self,
         ctx: &Context<'_>,
@@ -67,6 +70,7 @@ impl TickerFilingsQuery {
 
     /// Sectioned text of one filing by accession number. Routes through EDGAR
     /// (best-effort HTML extraction) or Massive when configured.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn filing_sections(
         &self,
         ctx: &Context<'_>,
@@ -89,6 +93,7 @@ impl TickerFilingsQuery {
 
     /// Risk factors extracted from this symbol's SEC filings. Routes through
     /// EDGAR (best-effort HTML extraction) or Massive when configured.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn risk_factors(&self, ctx: &Context<'_>) -> Result<Vec<GqlRiskFactor>> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::filings::get_risk_factors(

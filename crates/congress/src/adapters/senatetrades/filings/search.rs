@@ -12,19 +12,32 @@ use super::super::client::{
 use super::super::models::SenateFilingEntry;
 use super::cell_text;
 
-/// Rows per DataTable page once bumped up via its own JS API. The default
-/// is 25; the largest built-in option is 100, which keeps every recent
-/// filing to one page load instead of walking pagination.
-const PAGE_LENGTH: &str = "100";
+/// Redraw the results newest filing first, 100 rows per page, and resolve
+/// once that draw has landed.
+///
+/// The table is server-side: each draw asks the site for one page in the
+/// requested order. Its default order is alphabetical by filer, so without
+/// re-sorting on the filed-date column (index 4) the first page holds the
+/// filers whose names sort first rather than the most recent filings. 100 is
+/// the largest built-in page length. Waiting for the `draw` event keeps the
+/// rows read afterwards from being the stale first draw; the timer resolves
+/// anyway if the event never fires.
+const DRAW_NEWEST_FIRST: &str = "new Promise((resolve) => {
+    const table = $('#filedReports').DataTable();
+    table.one('draw', () => resolve(true));
+    setTimeout(() => resolve(false), 15000);
+    table.order([[4, 'desc']]).page.len(100).draw();
+})";
 
 /// `MM/DD/YYYY` to `NaiveDate`.
 pub(super) fn parse_us_date(raw: &str) -> Option<NaiveDate> {
     NaiveDate::parse_from_str(raw.trim(), "%m/%d/%Y").ok()
 }
 
-/// Run the search and return every filer/report row found, newest filing
-/// first. Order isn't guaranteed by the site (its default sort is
-/// alphabetical by filer name), so this always sorts explicitly.
+/// Run the search and return the newest filer/report rows (one 100-row page),
+/// newest filing first. The page is requested in filed-date order, and the
+/// rows are still sorted here, since rows filed on the same day come back in
+/// no particular order.
 pub(super) async fn search_recent_ptrs(
     client: &SenateTradesClient,
 ) -> Result<Vec<SenateFilingEntry>> {
@@ -53,11 +66,7 @@ pub(super) async fn search_recent_ptrs(
         .ok();
 
     wait_for_elements(&page, "#filedReports tbody tr").await?;
-    page.evaluate(format!(
-        "$('#filedReports').DataTable().page.len({PAGE_LENGTH}).draw();"
-    ))
-    .await
-    .ok();
+    page.evaluate(DRAW_NEWEST_FIRST).await.ok();
     let rows = wait_for_elements(&page, "#filedReports tbody tr").await?;
 
     let mut entries = Vec::with_capacity(rows.len());
@@ -125,6 +134,13 @@ mod tests {
         let mut row = cells(["Jane", "Doe", "03/14/2025"]);
         row[1] = None;
         assert!(entry_from_cells(&row, Some("/x/".into())).is_none());
+    }
+
+    #[test]
+    fn the_redraw_orders_by_the_filed_date_column_newest_first() {
+        assert!(DRAW_NEWEST_FIRST.contains("order([[4, 'desc']])"));
+        assert!(DRAW_NEWEST_FIRST.contains("page.len(100)"));
+        assert!(DRAW_NEWEST_FIRST.contains("table.one('draw'"));
     }
 
     #[test]

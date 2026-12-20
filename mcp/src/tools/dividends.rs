@@ -5,9 +5,9 @@ use rmcp::{ErrorData as McpError, model::CallToolResult};
 use crate::error::ser_err;
 use crate::tools::gql::{
     DEFAULT_MCP_PAGE_SIZE, DIVIDENDS_COMPOSITE_FIELDS, GQL_DIVIDENDS_DEFAULT_FIELDS,
-    GQL_DIVIDENDS_VALID_FIELDS, build_paginated_composite_selection, execute_query,
-    gql_string_list_literal, parse_fields, unwrap_field, unwrap_ticker_field,
-    wrap_nested_connection,
+    GQL_DIVIDENDS_VALID_FIELDS, build_connection_selection, build_paginated_composite_selection,
+    connection_nodes, execute_query, gql_string_list_literal, parse_fields, unwrap_field,
+    unwrap_ticker_field, wrap_nested_connection,
 };
 use crate::tools::helpers::split_symbols;
 
@@ -99,16 +99,16 @@ async fn get_one_dividends(
     ]))
 }
 
-/// Build the outer `{ symbol [dividends { timestamp amount }] }` selection
-/// for a batch dividends response, omitting the nested `dividends` block
-/// entirely when not requested.
+/// Build the selection for a batch dividends response: `dividends` is a
+/// connection of `{ symbol [dividends { timestamp amount }] }` nodes, and the
+/// nested `dividends` block is left out entirely when not requested.
 fn build_batch_dividends_selection(want_dividends: bool) -> String {
-    let mut selection = String::from("{ symbol ");
+    let mut node = String::from("{ symbol ");
     if want_dividends {
-        selection.push_str("dividends { timestamp amount } ");
+        node.push_str("dividends { timestamp amount } ");
     }
-    selection.push('}');
-    selection
+    node.push('}');
+    build_connection_selection(&node)
 }
 
 fn batch_dividends_query(
@@ -143,7 +143,10 @@ async fn get_many_dividends(
 ) -> Result<CallToolResult, McpError> {
     let query = batch_dividends_query(&syms, range, fields)?;
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
-    let data = unwrap_field(json, "dividendsBatch");
+    let mut data = unwrap_field(json, "dividendsBatch");
+    if let Some(conn) = data.get("dividends") {
+        data["dividends"] = serde_json::Value::Array(connection_nodes(conn));
+    }
     let text = serde_json::to_string(&data).map_err(ser_err)?;
     Ok(CallToolResult::success(vec![
         rmcp::model::ContentBlock::text(text),
@@ -197,13 +200,19 @@ mod tests {
     fn build_batch_dividends_selection_includes_dividends_block_when_requested() {
         let selection = build_batch_dividends_selection(true);
 
-        assert_eq!(selection, "{ symbol dividends { timestamp amount } }");
+        assert_eq!(
+            selection,
+            "{ edges { node { symbol dividends { timestamp amount } } } pageInfo { hasNextPage endCursor } }"
+        );
     }
 
     #[test]
     fn build_batch_dividends_selection_omits_dividends_block_when_not_requested() {
         let selection = build_batch_dividends_selection(false);
 
-        assert_eq!(selection, "{ symbol }");
+        assert_eq!(
+            selection,
+            "{ edges { node { symbol } } pageInfo { hasNextPage endCursor } }"
+        );
     }
 }

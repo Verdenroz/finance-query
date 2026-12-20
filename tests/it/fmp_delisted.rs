@@ -1,7 +1,7 @@
 #![cfg(feature = "fmp")]
 
 use chrono::NaiveDate;
-use finance_query::{Capability, Provider, Providers, SymbolMatch};
+use finance_query::{Capability, ListingStatus, Provider, Providers, SymbolMatch};
 use mockito::{Matcher, Mock, Server};
 use serde_json::json;
 
@@ -57,7 +57,10 @@ async fn fmp_delisted_listing_status_reads_one_page_and_preserves_dates_and_reus
         .create_async()
         .await;
     let client = discovery(&server).await;
-    let result = client.listing_status(false).await.unwrap();
+    let result = client
+        .listing_status(ListingStatus::Delisted)
+        .await
+        .unwrap();
     assert_eq!(result.len(), 100);
     assert_eq!(result[0].symbol, "T0");
     assert_eq!(result[0].ipo_date, NaiveDate::from_ymd_opt(1980, 12, 12));
@@ -76,7 +79,14 @@ async fn fmp_delisted_listing_status_reads_one_page_and_preserves_dates_and_reus
     let encoded = serde_json::to_value(&result[98]).unwrap();
     assert_eq!(encoded["ipoDate"], "2009-02-03");
     assert_eq!(encoded["delistedDate"], "2025-06-07");
-    assert_eq!(client.listing_status(false).await.unwrap().len(), 100);
+    assert_eq!(
+        client
+            .listing_status(ListingStatus::Delisted)
+            .await
+            .unwrap()
+            .len(),
+        100
+    );
     first.assert_async().await;
     second.assert_async().await;
 }
@@ -93,7 +103,10 @@ async fn fmp_delisted_failure_is_not_cached() {
             .await;
         let client = discovery(&server).await;
         assert!(
-            client.listing_status(false).await.is_err(),
+            client
+                .listing_status(ListingStatus::Delisted)
+                .await
+                .is_err(),
             "status {status}"
         );
         failure.assert_async().await;
@@ -103,7 +116,10 @@ async fn fmp_delisted_failure_is_not_cached() {
             .expect(1)
             .create_async()
             .await;
-        let result = client.listing_status(false).await.unwrap();
+        let result = client
+            .listing_status(ListingStatus::Delisted)
+            .await
+            .unwrap();
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].ipo_date, NaiveDate::from_ymd_opt(1980, 1, 1));
         recovered.assert_async().await;
@@ -117,7 +133,7 @@ async fn fmp_delisted_empty_first_page_is_a_complete_empty_result() {
     assert!(
         discovery(&server)
             .await
-            .listing_status(false)
+            .listing_status(ListingStatus::Delisted)
             .await
             .unwrap()
             .is_empty()

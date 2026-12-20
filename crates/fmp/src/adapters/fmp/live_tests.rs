@@ -382,10 +382,10 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         fundamentals::ttm::ratios_ttm("AAPL"),
         |rows| {
             let r = first(rows, "TTM ratios")?;
-            number(r.price_earnings_ratio, "priceToEarningsRatioTTM")?;
-            number(r.debt_ratio, "debtToAssetsRatioTTM")?;
-            number(r.debt_equity_ratio, "debtToEquityRatioTTM")?;
-            number(r.interest_coverage, "interestCoverageRatioTTM")?;
+            number(r.price_to_earnings_ratio, "priceToEarningsRatioTTM")?;
+            number(r.debt_to_assets_ratio, "debtToAssetsRatioTTM")?;
+            number(r.debt_to_equity_ratio, "debtToEquityRatioTTM")?;
+            number(r.interest_coverage_ratio, "interestCoverageRatioTTM")?;
             number(r.revenue_per_share, "revenuePerShareTTM")?;
             number(r.free_cash_flow_per_share, "freeCashFlowPerShareTTM")?;
             number(r.gross_profit_margin, "grossProfitMarginTTM")
@@ -409,7 +409,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
         fundamentals::ttm::fetch_ratios_ttm_response("AAPL"),
         |r| {
             text(r.symbol.as_deref(), "symbol")?;
-            number(r.price_earnings_ratio, "priceToEarningsRatioTTM")?;
+            number(r.price_to_earnings_ratio, "priceToEarningsRatioTTM")?;
             number(r.net_profit_margin, "netProfitMarginTTM")
         },
     )
@@ -521,6 +521,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             let total = [c.strong_buy, c.buy, c.hold, c.sell, c.strong_sell]
                 .into_iter()
                 .flatten()
+                .map(i64::from)
                 .sum::<i64>();
             count(Some(total), "grade counts (all five)")
         },

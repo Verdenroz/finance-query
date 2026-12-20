@@ -20,10 +20,8 @@ pub(super) struct QueuedOrder<'a> {
     pub(super) signal: Signal,
     /// The bar the signal fired on; the order fills at the open of the next.
     pub(super) signal_ts: i64,
-    /// Portfolio equity and buying power at the signal bar's close, which
-    /// size a scale-in.
+    /// Portfolio equity at the signal bar's close, which sizes a scale-in.
     pub(super) portfolio_equity: f64,
-    pub(super) buying_power: f64,
 }
 
 impl QueuedOrder<'_> {
@@ -93,7 +91,6 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
 
         // Compute portfolio equity with an immutable borrow (no conflict now)
         let portfolio_equity = compute_portfolio_equity(cash, states, timestamp);
-        let buying_power = compute_buying_power(cash, states, timestamp, config.base.max_leverage);
 
         // Re-acquire the mutable borrow for strategy evaluation and signal dispatch
         let state = symbol_state_mut(states, sym)?;
@@ -145,7 +142,6 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
                 signal,
                 signal_ts: timestamp,
                 portfolio_equity,
-                buying_power,
             });
         }
     }
@@ -155,10 +151,14 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
 
 /// Fill a queued exit or scale order at the open of its symbol's bar that
 /// follows the signal, the bar now on the timeline.
+///
+/// A scale-in is checked against the buying power marked at `marks_ts`, the
+/// last close, with the cash left after every fill before it on this bar.
 pub(super) fn fill_order<S: Strategy>(
     config: &PortfolioConfig,
     states: &mut BTreeMap<String, SymbolState<'_, S>>,
     order: QueuedOrder<'_>,
+    marks_ts: i64,
     cash: &mut f64,
 ) -> Result<()> {
     let QueuedOrder {
@@ -166,8 +166,12 @@ pub(super) fn fill_order<S: Strategy>(
         signal,
         signal_ts,
         portfolio_equity,
-        buying_power,
     } = order;
+    let buying_power = if signal.direction == SignalDirection::ScaleIn {
+        compute_buying_power(*cash, states, marks_ts, config.base.max_leverage)
+    } else {
+        0.0
+    };
     let state = symbol_state_mut(states, symbol)?;
     let candle_idx = state.ts_index[&signal_ts];
     let fill_candle = state.candles.get(candle_idx + 1).cloned();

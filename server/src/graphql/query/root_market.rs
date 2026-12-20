@@ -17,6 +17,7 @@ use crate::graphql::types::{
     sector::GqlSectorData,
 };
 use crate::limits::{MaxBatch, SYMBOL_COMPLEXITY};
+use crate::services::feeds::DEFAULT_FEED_SOURCES;
 
 #[derive(Default)]
 pub(super) struct RootMarketQuery;
@@ -100,7 +101,9 @@ impl RootMarketQuery {
 
     /// RSS/Atom feed entries aggregated from one or more named financial
     /// publishers (see `finance_query::feeds::FeedSource` for the full list).
-    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
+    #[graphql(
+        complexity = "sources.as_ref().map_or(DEFAULT_FEED_SOURCES, Vec::len) * SYMBOL_COMPLEXITY + child_complexity"
+    )]
     async fn feeds(
         &self,
         ctx: &Context<'_>,

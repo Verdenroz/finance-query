@@ -79,13 +79,23 @@ pub(crate) async fn fetch_bytes(
 #[serde(rename_all = "camelCase")]
 pub(crate) struct SearchResultsDTO {
     count: Option<i32>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "quotes_with_symbols")]
     quotes: SearchQuotes,
     #[serde(default)]
     news: SearchNewsList,
     #[serde(default, deserialize_with = "reports_in_seconds")]
     research_reports: ResearchReports,
     total_time: Option<i64>,
+}
+
+/// Yahoo also matches entities with no listing, such as private companies,
+/// and sends them without a symbol. Those hits are left out.
+fn quotes_with_symbols<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<SearchQuotes, D::Error> {
+    let mut quotes = SearchQuotes::deserialize(deserializer)?;
+    quotes.0.retain(|quote| !quote.symbol.trim().is_empty());
+    Ok(quotes)
 }
 
 /// Yahoo dates research reports in epoch milliseconds.
@@ -176,5 +186,17 @@ mod tests {
         let body = br#"{"researchReports": [{"id": "r1", "reportDate": 1794603601000}]}"#;
         let parsed = parse(body).unwrap();
         assert_eq!(parsed.research_reports[0].report_date, Some(1_794_603_601));
+    }
+
+    #[test]
+    fn a_hit_without_a_symbol_is_left_out() {
+        let body = br#"{"quotes": [
+            {"symbol": "AAPL", "shortName": "Apple Inc.", "quoteType": "EQUITY"},
+            {"name": "Apple Private Co", "permalink": "apple-private"},
+            {"symbol": null, "name": "Other Private Co"}
+        ]}"#;
+        let parsed = parse(body).unwrap();
+        assert_eq!(parsed.quotes.len(), 1);
+        assert_eq!(parsed.quotes[0].symbol, "AAPL");
     }
 }

@@ -1391,17 +1391,17 @@ type GqlFinancialRatiosTtm {
 	quickRatio: Float
 	solvencyRatio: Float
 	cashRatio: Float
-	priceEarningsRatio: Float
+	priceToEarningsRatio: Float
 	pegRatio: Float
 	forwardPegRatio: Float
 	priceToEarningsDilutedRatio: Float
 	priceToEarningsDilutedGrowthRatio: Float
 	priceToBookRatio: Float
 	priceToSalesRatio: Float
-	priceToFreeCashFlowsRatio: Float
+	priceToFreeCashFlowRatio: Float
 	priceToOperatingCashFlowRatio: Float
-	debtRatio: Float
-	debtEquityRatio: Float
+	debtToAssetsRatio: Float
+	debtToEquityRatio: Float
 	debtToCapitalRatio: Float
 	longTermDebtToCapitalRatio: Float
 	financialLeverageRatio: Float
@@ -1410,7 +1410,7 @@ type GqlFinancialRatiosTtm {
 	operatingCashFlowSalesRatio: Float
 	freeCashFlowOperatingCashFlowRatio: Float
 	debtServiceCoverageRatio: Float
-	interestCoverage: Float
+	interestCoverageRatio: Float
 	shortTermOperatingCashFlowCoverageRatio: Float
 	operatingCashFlowCoverageRatio: Float
 	capitalExpenditureCoverageRatio: Float
@@ -3893,7 +3893,7 @@ type GqlTicker {
 	dividends(range: GqlTimeRange! = MAX): GqlDividends!
 	splits(range: GqlTimeRange! = MAX): [GqlSplit!]!
 	capitalGains(range: GqlTimeRange! = MAX): [GqlCapitalGain!]!
-	indicators(interval: GqlInterval!, range: GqlTimeRange!): GqlIndicatorsSummary!
+	indicators(interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR): GqlIndicatorsSummary!
 	risk(interval: GqlInterval!, range: GqlTimeRange!, benchmark: String): GqlRiskSummary!
 	majorHolders: GqlMajorHoldersBreakdown!
 	institutionalHolders: GqlInstitutionOwnership!
@@ -4574,7 +4574,7 @@ type QueryRoot {
 	"""
 	Batch indicators: one upstream call for multiple symbols.
 	"""
-	indicatorsBatch(symbols: [String!]!, interval: GqlInterval!, range: GqlTimeRange!): GqlIndicatorsBatch!
+	indicatorsBatch(symbols: [String!]!, interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR): GqlIndicatorsBatch!
 	"""
 	Batch similar-stock recommendations: one upstream call for multiple symbols.
 	"""
@@ -4735,7 +4735,7 @@ type QueryRoot {
 	"""
 	Search for quotes, news, and research reports matching a query string.
 	"""
-	search(		query: String!,		quotes: Int! = 6,		news: Int! = 0,		fuzzy: Boolean! = false,		logo: Boolean! = true,		research: Boolean! = false,		cultural: Boolean! = false,
+	search(		query: String!,		quotes: Int! = 10,		news: Int! = 0,		fuzzy: Boolean! = false,		logo: Boolean! = true,		research: Boolean! = false,		cultural: Boolean! = false,
 		"""
 		Region code for localization (e.g. "US", "JP", "GB")
 		"""

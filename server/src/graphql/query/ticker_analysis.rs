@@ -16,6 +16,7 @@ use crate::graphql::types::{
     edgar::{GqlEdgarFiling, GqlEdgarSubmissions, GqlFactConcept, GqlFactDataPoint},
     transcript::GqlEarningsTranscript,
 };
+use crate::limits::SYMBOL_COMPLEXITY;
 
 pub(super) struct TickerAnalysisQuery {
     pub(super) symbol: String,
@@ -23,6 +24,7 @@ pub(super) struct TickerAnalysisQuery {
 
 #[Object]
 impl TickerAnalysisQuery {
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn recommendation_trend(&self, ctx: &Context<'_>) -> Result<GqlRecommendationTrend> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_recommendation_trend(
@@ -32,6 +34,7 @@ impl TickerAnalysisQuery {
         .await
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn grading_history(&self, ctx: &Context<'_>) -> Result<GqlUpgradeDowngradeHistory> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_grading_history(
@@ -41,6 +44,7 @@ impl TickerAnalysisQuery {
         .await
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn earnings_estimate(&self, ctx: &Context<'_>) -> Result<GqlEarningsTrend> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_earnings_trend(
@@ -50,6 +54,7 @@ impl TickerAnalysisQuery {
         .await
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn earnings_history(&self, ctx: &Context<'_>) -> Result<GqlEarningsHistory> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_earnings_history(
@@ -60,6 +65,7 @@ impl TickerAnalysisQuery {
     }
 
     /// Company identity/classification profile from the configured fundamentals provider.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn company_profile(&self, ctx: &Context<'_>) -> Result<GqlCompanyProfile> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_company_profile(
@@ -71,6 +77,7 @@ impl TickerAnalysisQuery {
     }
 
     /// Earnings-surprise history (currently FMP and Alpha Vantage).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn earnings_surprises(&self, ctx: &Context<'_>) -> Result<GqlEarningsSurpriseHistory> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_earnings_surprises(
@@ -84,6 +91,7 @@ impl TickerAnalysisQuery {
     /// Earnings call transcript from the routed corporate provider (Yahoo or
     /// Alpha Vantage). Unlike [`transcript`](Self::transcript), which is
     /// always Yahoo, it has no paragraphs for providers that only return text.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn earnings_transcript(
         &self,
         ctx: &Context<'_>,
@@ -105,6 +113,7 @@ impl TickerAnalysisQuery {
     }
 
     /// SEC EDGAR company facts (XBRL) for this symbol.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn edgar_facts(
         &self,
         ctx: &Context<'_>,
@@ -183,6 +192,7 @@ impl TickerAnalysisQuery {
     }
 
     /// SEC EDGAR filing submissions for this symbol.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn edgar_submissions(&self, ctx: &Context<'_>) -> Result<GqlEdgarSubmissions> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::edgar::get_submissions(&state.cache, &self.symbol)
@@ -225,6 +235,7 @@ impl TickerAnalysisQuery {
     }
 
     /// Latest earnings call transcript for this symbol (or a specific quarter/year).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn transcript(
         &self,
         ctx: &Context<'_>,
@@ -249,6 +260,7 @@ impl TickerAnalysisQuery {
     }
 
     /// Earnings call transcripts for this symbol.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn transcripts(
         &self,
         ctx: &Context<'_>,
