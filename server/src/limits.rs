@@ -131,6 +131,10 @@ pub const MAX_CRYPTO_RESULTS: u32 = 250;
 /// Most auctions one Treasury request returns.
 pub const MAX_TREASURY_AUCTIONS: u32 = 1_000;
 
+/// Most press releases one request may ask for; each EDGAR release costs two
+/// SEC requests (the 8-K index and its exhibit).
+pub const MAX_PRESS_RELEASES: u32 = 50;
+
 /// GraphQL argument validator capping a count at the value it holds.
 pub struct AtMost(pub u32);
 
