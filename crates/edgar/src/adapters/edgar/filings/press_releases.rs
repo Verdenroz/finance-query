@@ -75,10 +75,10 @@ fn published_at(filing: &EdgarFiling) -> Option<i64> {
 
 /// index.json's `type` field is a file-icon class (e.g. "text.gif"), not the
 /// exhibit number, so EX-99 exhibits are identified by filename instead
-/// (e.g. "a8-kex991q3202606272026.htm", "msft-ex99_1.htm").
+/// (e.g. "a8-kex991q3202606272026.htm", "msft-ex99_1.htm", "exhibit991.htm").
 fn is_ex99_exhibit(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
-    name.contains("ex99") || name.contains("ex-99")
+    name.contains("ex99") || name.contains("ex-99") || name.contains("exhibit99")
 }
 
 /// Some filers split the exhibit across multiple ex99-named entries (an
@@ -219,6 +219,7 @@ mod tests {
         assert!(is_ex99_exhibit("a8-kex991q3202606272026.htm"));
         assert!(is_ex99_exhibit("msft-ex99_1.htm"));
         assert!(is_ex99_exhibit("EX-99.1.htm"));
+        assert!(is_ex99_exhibit("exhibit991.htm"));
         assert!(!is_ex99_exhibit("aapl-20260730.htm"));
         assert!(!is_ex99_exhibit("aapl-20260730_g1.jpg"));
     }
