@@ -34,10 +34,12 @@ static TEN_K_ITEM: LazyLock<Regex> =
 static EIGHT_K_ITEM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?mi)^[ \t]*item[ \t]+(\d{1,2}\.\d{2})\b").unwrap());
 
-/// Matches an exhibit filename ("ex99_1.htm", "a8-kex991...htm"). The
-/// directory listing's `type` field is a file-icon class, not the exhibit
-/// number, so exhibits are excluded by filename instead.
-static EXHIBIT_NAME: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)ex-?\d").unwrap());
+/// Matches an exhibit filename ("ex99_1.htm", "a8-kex991...htm",
+/// "exhibit991.htm"). The directory listing's `type` field is a file-icon
+/// class, not the exhibit number, so exhibits are excluded by filename
+/// instead.
+static EXHIBIT_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)ex(?:hibit)?[-_]?\d").unwrap());
 
 /// Matches SEC's auto-generated per-fact XBRL viewer pages ("R1.htm",
 /// "R23.htm"). These can be larger than the actual filed document.
@@ -83,7 +85,10 @@ fn decode_entities(text: &str) -> String {
                 .map(String::from)
                 .unwrap_or_else(|| caps[0].to_string())
         })
-        .into_owned()
+        // A non-breaking space, written `&#160;` or as the raw character, is
+        // the usual gap in "Item 1A." headings; the heading patterns match on
+        // plain spaces.
+        .replace('\u{a0}', " ")
 }
 
 fn heading_matches(text: &str, heading: &Regex) -> Vec<(String, usize)> {
@@ -337,6 +342,7 @@ mod tests {
             directory: init!(EdgarFilingIndexDirectory {
                 item: vec![
                     item("a8-kex991q3202606272026.htm", 173_484),
+                    item("exhibit991.htm", 120_000),
                     item("aapl-20260730.htm", 38_350),
                     item("R1.htm", 55_284),
                 ],
@@ -345,6 +351,22 @@ mod tests {
         assert_eq!(
             primary_document_name(&index),
             Some("aapl-20260730.htm".to_string())
+        );
+    }
+
+    #[test]
+    fn a_heading_spaced_with_a_non_breaking_space_is_a_section() {
+        let html = "<p>Item&#160;1A.&#160;Risk Factors</p><p>Competition is intense.</p>\
+                    <p>ITEM\u{a0}7. Management's Discussion</p><p>Revenue grew.</p>";
+        let sections = slice_sections(&html_to_text(html), &TEN_K_ITEM);
+        let keys: Vec<_> = sections
+            .iter()
+            .filter_map(|s| s.section.as_deref())
+            .collect();
+        assert_eq!(keys, ["risk_factors", "mdna"]);
+        assert_eq!(
+            sections[0].content.as_deref(),
+            Some("Competition is intense.")
         );
     }
 
