@@ -55,7 +55,9 @@ impl SearchQuotes {
 #[non_exhaustive]
 #[serde(rename_all = "camelCase")]
 pub struct SearchQuote {
-    /// Stock symbol
+    /// Stock symbol. Reads as empty when the source sends none, which a
+    /// provider adapter leaves out of its results.
+    #[serde(default)]
     pub symbol: String,
     /// Short name
     #[serde(alias = "shortname", skip_serializing_if = "Option::is_none")]

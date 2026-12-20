@@ -93,16 +93,9 @@ pub(crate) struct SearchResultsDTO {
 fn quotes_with_symbols<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> std::result::Result<SearchQuotes, D::Error> {
-    let hits = Vec::<serde_json::Value>::deserialize(deserializer)?;
-    hits.into_iter()
-        .filter(|hit| {
-            hit.get("symbol")
-                .and_then(serde_json::Value::as_str)
-                .is_some_and(|symbol| !symbol.trim().is_empty())
-        })
-        .map(|hit| serde_json::from_value(hit).map_err(serde::de::Error::custom))
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map(SearchQuotes)
+    let mut quotes = SearchQuotes::deserialize(deserializer)?;
+    quotes.0.retain(|quote| !quote.symbol.trim().is_empty());
+    Ok(quotes)
 }
 
 /// Yahoo dates research reports in epoch milliseconds.
