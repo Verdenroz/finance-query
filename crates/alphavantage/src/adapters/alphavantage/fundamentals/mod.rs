@@ -96,7 +96,7 @@ pub(crate) async fn fetch_company_profile_response(
             country: dto.country,
             sector: dto.sector,
             industry: dto.industry,
-            market_capitalization: dto.market_capitalization,
+            market_cap: dto.market_capitalization,
             isin: None,
             cusip: None,
             active: None,

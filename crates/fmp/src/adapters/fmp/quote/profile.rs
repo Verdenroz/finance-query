@@ -150,7 +150,7 @@ fn into_profile(row: Profile) -> Result<CompanyProfile> {
         country: row.country,
         sector: row.sector,
         industry: row.industry,
-        market_capitalization: row.market_cap,
+        market_cap: row.market_cap,
         asset_type: None,
         isin: row.isin,
         cusip: row.cusip,

@@ -21,7 +21,7 @@ fn company_profile_columns() {
         "country:str",
         "sector:str",
         "industry:str",
-        "market_capitalization:f64",
+        "market_cap:f64",
         "isin:str",
         "cusip:str",
         "active:bool",

@@ -17,7 +17,7 @@ pub struct GqlCompanyProfile {
     pub country: Option<String>,
     pub sector: Option<String>,
     pub industry: Option<String>,
-    pub market_capitalization: Option<f64>,
+    pub market_cap: Option<f64>,
     pub isin: Option<String>,
     pub cusip: Option<String>,
     pub active: Option<bool>,
