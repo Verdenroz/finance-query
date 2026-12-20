@@ -306,6 +306,25 @@ type GqlChart {
 	"""
 	range: String
 	"""
+	Candlestick pattern per candle (e.g. "Doji"), aligned 1:1 with the full
+	candle list; `null` where no pattern was detected. Filled only when the
+	chart is requested with `patterns: true`.
+	"""
+	patterns: [String]
+	"""
+	Dividends paid over the chart's range. Filled only with `events: true`.
+	"""
+	dividends: [GqlDividend!]
+	"""
+	Stock splits over the chart's range. Filled only with `events: true`.
+	"""
+	splits: [GqlSplit!]
+	"""
+	Capital gain distributions over the chart's range. Filled only with
+	`events: true`.
+	"""
+	capitalGains: [GqlCapitalGain!]
+	"""
 	OHLCV candles for the requested interval/range.
 	"""
 	candles(

@@ -1,6 +1,7 @@
 //! GraphQL types for chart / OHLCV candle data.
 
 use super::batch::GqlBatchError;
+use super::events::{GqlCapitalGain, GqlDividend, GqlSplit};
 use crate::graphql::pagination::{self, Page};
 use async_graphql::{ComplexObject, Result, SimpleObject};
 use serde::Deserialize;
@@ -61,6 +62,21 @@ pub struct GqlChart {
     pub interval: Option<String>,
     /// Time range used for this chart (e.g. "1mo").
     pub range: Option<String>,
+    /// Candlestick pattern per candle (e.g. "Doji"), aligned 1:1 with the full
+    /// candle list; `null` where no pattern was detected. Filled only when the
+    /// chart is requested with `patterns: true`.
+    #[serde(default)]
+    pub patterns: Option<Vec<Option<String>>>,
+    /// Dividends paid over the chart's range. Filled only with `events: true`.
+    #[serde(default)]
+    pub dividends: Option<Vec<GqlDividend>>,
+    /// Stock splits over the chart's range. Filled only with `events: true`.
+    #[serde(default)]
+    pub splits: Option<Vec<GqlSplit>>,
+    /// Capital gain distributions over the chart's range. Filled only with
+    /// `events: true`.
+    #[serde(default)]
+    pub capital_gains: Option<Vec<GqlCapitalGain>>,
 }
 
 #[ComplexObject(rename_fields = "camelCase")]
@@ -130,4 +146,43 @@ pub struct GqlSpark {
 pub struct GqlSparkBatch {
     pub sparks: Vec<GqlSpark>,
     pub errors: Vec<GqlBatchError>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_chart_with_patterns_and_events_keeps_them() {
+        let json = serde_json::json!({
+            "symbol": "AAPL",
+            "meta": { "symbol": "AAPL" },
+            "candles": [],
+            "patterns": ["Doji", null],
+            "dividends": [{ "timestamp": 1_700_000_000, "amount": 0.24 }],
+            "splits": [{
+                "timestamp": 1_598_832_000,
+                "numerator": 4.0,
+                "denominator": 1.0,
+                "ratio": "4:1"
+            }],
+            "capitalGains": [{ "timestamp": 1_700_000_000, "amount": 1.5 }]
+        });
+        let chart: GqlChart = serde_json::from_value(json).unwrap();
+        assert_eq!(chart.patterns, Some(vec![Some("Doji".to_string()), None]));
+        assert_eq!(chart.dividends.unwrap()[0].amount, 0.24);
+        assert_eq!(chart.splits.unwrap()[0].ratio, "4:1");
+        assert_eq!(chart.capital_gains.unwrap()[0].amount, 1.5);
+    }
+
+    #[test]
+    fn a_chart_without_them_leaves_them_null() {
+        let json = serde_json::json!({
+            "symbol": "AAPL",
+            "meta": { "symbol": "AAPL" },
+            "candles": []
+        });
+        let chart: GqlChart = serde_json::from_value(json).unwrap();
+        assert!(chart.patterns.is_none() && chart.dividends.is_none());
+    }
 }
