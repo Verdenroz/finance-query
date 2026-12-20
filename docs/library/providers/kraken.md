@@ -92,7 +92,7 @@ Kraken also answers with a pair name that differs from the one requested (`XBTUS
 Kraken serves 1, 5, 15 and 30 minute, 1 hour, 1 day and 1 week candles. `TwoMinutes`, `NinetyMinutes`, `FiveDays`, `OneMonth` and `ThreeMonths` return `NotSupported`, so sequential routing falls through. Kraken has no monthly bucket; its longest is 15 days, which no library interval matches.
 
 !!! warning "Roughly 720 candles maximum"
-    Kraken's `/OHLC` endpoint returns at most 720 candles ending at the present, and its `since` parameter only moves the window's *start* forward, so there is no way to page further back. A range wider than 720 candles returns the most recent 720, not the full window, and the chart reports `range: None`. For deep history, route `CHART` to Binance (which is paged automatically) or to a keyed provider.
+    Kraken's `/OHLC` endpoint returns at most 720 candles ending at the present, and its `since` parameter only moves the window's *start* forward, so there is no way to page further back. A range wider than 720 candles returns the most recent 720, not the full window, and the chart reports `range: None`. A `chart_range` window starting before those 720 candles returns `FinanceError::NotSupported`, so a route with another provider falls through to it. For deep history, route `CHART` to Binance (which is paged automatically) or to a keyed provider.
 
 ## Errors
 
