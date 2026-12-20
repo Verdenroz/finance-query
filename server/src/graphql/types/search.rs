@@ -122,7 +122,7 @@ pub struct GqlSymbolDetails {
     pub description: Option<String>,
     pub exchange: Option<String>,
     pub asset_type: Option<String>,
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
     pub sic_code: Option<String>,
     pub sic_description: Option<String>,
     pub homepage_url: Option<String>,

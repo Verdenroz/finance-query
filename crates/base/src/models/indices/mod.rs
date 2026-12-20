@@ -105,8 +105,8 @@ pub struct IndexConstituent {
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
     pub date_first_added: Option<NaiveDate>,
-    /// SEC CIK number
-    pub cik: Option<String>,
+    /// SEC Central Index Key, when the source lists one.
+    pub cik: Option<u64>,
     /// Year the company was founded
     pub founded: Option<String>,
 }

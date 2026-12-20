@@ -105,7 +105,7 @@ pub mod derive {
         ChunkedArray, Column, DataFrame, DataType, FrozenCategories, Int32Type, Int64Chunked,
         Int64Type, IntoColumn, IntoSeries, ListBuilderTrait, ListStringChunkedBuilder, NamedFrom,
         NewChunkedArray, PlSmallStr, PolarsNumericType, PolarsResult, Scalar, Series, TimeUnit,
-        TimeZone, UInt8Type,
+        TimeZone, UInt8Type, UInt64Type,
     };
 
     use super::ToDataFrame;
@@ -455,6 +455,21 @@ pub mod derive {
 
     pub trait Columns {
         fn columns(rows: &[Option<&Self>], prefix: &str) -> Vec<Column>;
+    }
+
+    pub fn u64_list<'a>(
+        name: String,
+        values: impl Iterator<Item = Option<&'a Vec<u64>>>,
+    ) -> Column {
+        let mut builder =
+            ListPrimitiveChunkedBuilder::<UInt64Type>::new(name.into(), 0, 0, DataType::UInt64);
+        for value in values {
+            match value {
+                Some(list) => builder.append_slice(list),
+                None => builder.append_null(),
+            }
+        }
+        Column::from(builder.finish().into_series())
     }
 
     pub fn string_list<'a>(

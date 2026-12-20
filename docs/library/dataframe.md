@@ -749,7 +749,7 @@ CsvWriter::new(&mut file)
     .finish(&mut df)?;
 ```
 
-CSV has no list type, so `CsvWriter` returns an error for a frame with a `List(String)` column. Frames from `SearchNews`, `FilingSearchHit`, `ProtocolTvl` and `FundProfile` have such columns (for example `related_tickers`, `ciks`, `chains` and `brokerages`). Drop the column, or cast or join it to a `String`, before writing CSV. Parquet and JSON handle list columns as they are.
+CSV has no list type, so `CsvWriter` returns an error for a frame with a list column. Frames from `SearchNews`, `FilingSearchHit`, `ProtocolTvl` and `FundProfile` have such columns (for example `related_tickers`, `ciks`, `chains` and `brokerages`). Drop the column, or cast or join it to a `String`, before writing CSV. Parquet and JSON handle list columns as they are.
 
 ### Parquet export
 
@@ -1014,13 +1014,13 @@ Nested and list columns cannot be written to CSV. Write the flat parent frame or
 
 ### List columns
 
-A `Vec<String>` field marked as a list becomes a `List(String)` column. EDGAR submissions and full-text search hits use this for `tickers`, `exchanges`, `ciks` and similar fields.
+A `Vec<String>` field marked as a list becomes a `List(String)` column, and a `Vec<u64>` one a `List(UInt64)` column. EDGAR submissions and full-text search hits use this for `tickers`, `exchanges`, `ciks` and similar fields.
 
 ```rust feature=dataframe
 use finance_query::FilingSearchHit;
 
 let hit: FilingSearchHit = serde_json::from_str(
-    r#"{"form": "10-K", "ciks": ["0000320193"], "companyNames": ["Apple Inc. (AAPL)"]}"#,
+    r#"{"form": "10-K", "ciks": [320193], "companyNames": ["Apple Inc. (AAPL)"]}"#,
 )
 .unwrap();
 

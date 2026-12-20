@@ -15,6 +15,7 @@ enum Mapping {
     Isize,
     Raw,
     StrList,
+    U64List,
     Probe,
     Skip,
 }
@@ -378,13 +379,16 @@ fn field_columns(
         Mapping::StrList if attrs.list => {
             quote! { [#krate::__dataframe::string_list(#name, #values)] }
         }
+        Mapping::U64List if attrs.list => {
+            quote! { [#krate::__dataframe::u64_list(#name, #values)] }
+        }
         _ if attrs.list => {
             return Err(syn::Error::new_spanned(
                 &field.ty,
-                "`list` requires a `Vec<String>` field",
+                "`list` requires a `Vec<String>` or `Vec<u64>` field",
             ));
         }
-        Mapping::StrList => return Ok(None),
+        Mapping::StrList | Mapping::U64List => return Ok(None),
         Mapping::Probe => quote! {{
             use #krate::__dataframe::{ViaDisplay as _, ViaEnum as _, ViaSkip as _};
             (&&&#krate::__dataframe::Probe::<#inner>(::core::marker::PhantomData))
@@ -569,6 +573,7 @@ fn mapping(ty: &Type, format_param: Option<&Ident>) -> Mapping {
         "isize" => Mapping::Isize,
         "FormattedValue" => Mapping::Raw,
         "Vec" if first_generic(&last.arguments).is_some_and(is_string) => Mapping::StrList,
+        "Vec" if first_generic(&last.arguments).is_some_and(is_u64) => Mapping::U64List,
         "DateTime" | "NaiveDate" | "NaiveDateTime" | "NaiveTime" => Mapping::Skip,
         "Value"
             if type_path
@@ -868,6 +873,10 @@ fn is_naive_date(ty: &Type) -> bool {
 
 fn is_string(ty: &Type) -> bool {
     matches!(ty, Type::Path(tp) if tp.path.segments.last().is_some_and(|s| s.ident == "String"))
+}
+
+fn is_u64(ty: &Type) -> bool {
+    matches!(ty, Type::Path(tp) if tp.path.is_ident("u64"))
 }
 
 /// Matches `PARAM::Value<T>`, the associated type a `F: Format` struct uses for formatted values.
