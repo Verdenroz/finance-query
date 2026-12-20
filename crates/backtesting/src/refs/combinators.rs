@@ -168,6 +168,10 @@ impl<A: IndicatorRef, B: IndicatorRef> IndicatorRef for Arith<A, B> {
         specs
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.left.warmup_bars().max(self.right.warmup_bars())
+    }
+
     fn value(&self, ctx: &StrategyContext) -> Option<f64> {
         self.op.apply(self.left.value(ctx), self.right.value(ctx))
     }
@@ -207,6 +211,10 @@ impl<R: IndicatorRef> IndicatorRef for Abs<R> {
 
     fn custom_indicators(&self) -> Vec<CustomSeries> {
         self.inner.custom_indicators()
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.inner.warmup_bars()
     }
 
     fn value(&self, ctx: &StrategyContext) -> Option<f64> {
@@ -434,6 +442,17 @@ mod tests {
             indicator_index: None,
         };
         r.value(&ctx)
+    }
+
+    #[test]
+    fn arith_and_abs_keep_their_operands_warmup() {
+        let rvol = relative_volume(20);
+        assert_eq!(rvol.warmup_bars(), 21);
+
+        assert_eq!(rvol.clone().sub(1.0).warmup_bars(), 21);
+        assert_eq!(constant(1.0).add(rvol.clone()).warmup_bars(), 21);
+        assert_eq!(rvol.clone().sub(1.0).abs().warmup_bars(), 21);
+        assert_eq!(sma(50).sub(rvol).warmup_bars(), 50);
     }
 
     #[test]
