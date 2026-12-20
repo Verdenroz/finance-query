@@ -143,7 +143,7 @@ pub use vwap::vwap;
 pub use vwma::vwma;
 pub use williams_r::williams_r;
 pub use wma::wma;
-pub use zigzag::{ZigZagPoint, zigzag};
+pub use zigzag::{ZigZagPoint, zigzag, zigzag_confirmations};
 
 // Re-export summary types
 pub use summary::{

@@ -55,6 +55,39 @@ pub struct ZigZagPoint {
 /// assert!(!pivots[1].is_high);
 /// ```
 pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<ZigZagPoint>> {
+    let mut pivots = Vec::new();
+    let in_progress = swings(highs, lows, deviation_rate, |point, _| pivots.push(point))?;
+    pivots.extend(in_progress);
+    Ok(pivots)
+}
+
+/// Confirmed ZigZag pivots, each with the index of the bar that confirmed it.
+///
+/// A pivot is only known once price reverses by the threshold, some bars
+/// after the pivot itself. Strategies must read it at that confirming bar,
+/// not at [`ZigZagPoint::index`], or they see the swing before it happened.
+/// The swing still in progress is left out, since nothing has confirmed it.
+#[doc(hidden)]
+pub fn zigzag_confirmations(
+    highs: &[f64],
+    lows: &[f64],
+    deviation_rate: f64,
+) -> Result<Vec<(ZigZagPoint, usize)>> {
+    let mut pivots = Vec::new();
+    swings(highs, lows, deviation_rate, |point, confirmed_at| {
+        pivots.push((point, confirmed_at));
+    })?;
+    Ok(pivots)
+}
+
+/// Walks the swings, passing each confirmed pivot and the index of the bar
+/// that confirmed it to `on_pivot`, and returns the swing still in progress.
+fn swings(
+    highs: &[f64],
+    lows: &[f64],
+    deviation_rate: f64,
+    mut on_pivot: impl FnMut(ZigZagPoint, usize),
+) -> Result<Option<ZigZagPoint>> {
     ensure_positive("deviation_rate", deviation_rate)?;
     if highs.len() != lows.len() {
         return Err(IndicatorError::LengthMismatch);
@@ -67,7 +100,6 @@ pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<Zi
     }
 
     let threshold = deviation_rate;
-    let mut pivots = Vec::new();
 
     let start_price = (highs[0] + lows[0]) / 2.0;
     let mut trend: Option<bool> = None; // Some(true) = uptrend (tracking a high), Some(false) = downtrend
@@ -92,11 +124,14 @@ pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<Zi
                     extreme_price = highs[i];
                     extreme_idx = i;
                 } else if lows[i] <= extreme_price * (1.0 - threshold) {
-                    pivots.push(ZigZagPoint {
-                        index: extreme_idx,
-                        price: extreme_price,
-                        is_high: true,
-                    });
+                    on_pivot(
+                        ZigZagPoint {
+                            index: extreme_idx,
+                            price: extreme_price,
+                            is_high: true,
+                        },
+                        i,
+                    );
                     trend = Some(false);
                     extreme_price = lows[i];
                     extreme_idx = i;
@@ -107,11 +142,14 @@ pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<Zi
                     extreme_price = lows[i];
                     extreme_idx = i;
                 } else if highs[i] >= extreme_price * (1.0 + threshold) {
-                    pivots.push(ZigZagPoint {
-                        index: extreme_idx,
-                        price: extreme_price,
-                        is_high: false,
-                    });
+                    on_pivot(
+                        ZigZagPoint {
+                            index: extreme_idx,
+                            price: extreme_price,
+                            is_high: false,
+                        },
+                        i,
+                    );
                     trend = Some(true);
                     extreme_price = highs[i];
                     extreme_idx = i;
@@ -120,15 +158,11 @@ pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<Zi
         }
     }
 
-    if let Some(is_high) = trend {
-        pivots.push(ZigZagPoint {
-            index: extreme_idx,
-            price: extreme_price,
-            is_high,
-        });
-    }
-
-    Ok(pivots)
+    Ok(trend.map(|is_high| ZigZagPoint {
+        index: extreme_idx,
+        price: extreme_price,
+        is_high,
+    }))
 }
 
 #[cfg(test)]
