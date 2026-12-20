@@ -6,6 +6,7 @@
 //! `Stream` adapter, so it composes with every handle in this module instead
 //! of being a per-stream delivery mode.
 
+use std::collections::VecDeque;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -13,7 +14,7 @@ use std::time::Duration;
 use futures::stream::Stream;
 use tokio_stream::adapters::ChunksTimeout;
 
-use crate::error::{FinanceError, Result};
+use crate::error::Result;
 
 /// Default cap on items per batch when none is given.
 const DEFAULT_MAX_BATCH: usize = 512;
@@ -23,7 +24,8 @@ const DEFAULT_MAX_BATCH: usize = 512;
 /// A batch is emitted when the window since the batch's first item elapses, or
 /// as soon as `max_items` is reached, whichever comes first. Empty batches are
 /// never emitted, and any partial batch is flushed when the source ends. An
-/// error from the source is yielded after the items that preceded it.
+/// error from the source is yielded on its own, after the items that preceded
+/// it and before the items that followed it in the same window.
 ///
 /// Boxed rather than a plain newtype so the handle stays `Unpin`. Callers
 /// `.next()` it directly, without pinning it first.
@@ -32,8 +34,13 @@ where
     S: Stream,
 {
     inner: Pin<Box<ChunksTimeout<S>>>,
-    failure: Option<FinanceError>,
+    /// The rest of a window that an error split, delivered before the next.
+    pending: VecDeque<S::Item>,
 }
+
+// Nothing is pinned structurally: `inner` is already boxed and `pending` is
+// only moved by value, so the handle is `Unpin` whatever the item type.
+impl<S> Unpin for Batched<S> where S: Stream {}
 
 impl<S> Batched<S>
 where
@@ -48,7 +55,7 @@ where
             // `chunks_timeout` panics on a zero cap; a zero-sized batch is
             // meaningless, so clamp rather than propagate the panic.
             inner: Box::pin(inner.chunks_timeout(max_items.max(1), window)),
-            failure: None,
+            pending: VecDeque::new(),
         }
     }
 }
@@ -61,19 +68,21 @@ where
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
-        if let Some(e) = this.failure.take() {
-            return Poll::Ready(Some(Err(e)));
+        if this.pending.is_empty() {
+            let Some(chunk) = std::task::ready!(this.inner.as_mut().poll_next(cx)) else {
+                return Poll::Ready(None);
+            };
+            this.pending.extend(chunk);
         }
-        let Some(chunk) = std::task::ready!(this.inner.as_mut().poll_next(cx)) else {
-            return Poll::Ready(None);
-        };
-        let mut items = Vec::with_capacity(chunk.len());
-        for item in chunk {
+        let mut items = Vec::with_capacity(this.pending.len());
+        while let Some(item) = this.pending.pop_front() {
             match item {
                 Ok(item) => items.push(item),
                 Err(e) if items.is_empty() => return Poll::Ready(Some(Err(e))),
                 Err(e) => {
-                    this.failure = Some(e);
+                    // Yield the items before the error now; the error and the
+                    // items after it go out on the next polls.
+                    this.pending.push_front(Err(e));
                     break;
                 }
             }
@@ -120,7 +129,7 @@ impl<S, T> StreamBatchExt<T> for S where S: Stream<Item = Result<T>> + Sized + U
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::StreamErrorKind;
+    use crate::error::{FinanceError, StreamErrorKind};
     use futures::StreamExt;
     use tokio::sync::mpsc;
     use tokio_stream::wrappers::ReceiverStream;
@@ -207,6 +216,28 @@ mod tests {
             batched.next().await,
             Some(Err(FinanceError::Stream { .. }))
         ));
+        assert!(batched.next().await.is_none());
+    }
+
+    #[tokio::test]
+    async fn items_after_an_error_in_the_same_window_are_delivered() {
+        let (tx, rx) = mpsc::channel(16);
+        let mut batched = ReceiverStream::new(rx).batched(Duration::from_millis(60));
+        tx.send(Err(FinanceError::stream(StreamErrorKind::Closed, "blip")))
+            .await
+            .unwrap();
+        tx.send(Ok(1)).await.unwrap();
+        tx.send(Ok(2)).await.unwrap();
+        tx.send(Err(FinanceError::stream(StreamErrorKind::Closed, "again")))
+            .await
+            .unwrap();
+        tx.send(Ok(3)).await.unwrap();
+        drop(tx);
+
+        assert!(matches!(batched.next().await, Some(Err(_))));
+        assert_eq!(batched.next().await.unwrap().unwrap(), vec![1, 2]);
+        assert!(matches!(batched.next().await, Some(Err(_))));
+        assert_eq!(batched.next().await.unwrap().unwrap(), vec![3]);
         assert!(batched.next().await.is_none());
     }
 }
