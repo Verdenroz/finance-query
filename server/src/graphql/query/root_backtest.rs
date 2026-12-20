@@ -13,6 +13,7 @@ use crate::graphql::types::backtest::{
     GqlStrategyChoice,
 };
 use crate::graphql::types::enums::{GqlInterval, GqlTimeRange};
+use crate::limits::SYMBOL_COMPLEXITY;
 
 #[derive(Default)]
 pub(super) struct RootBacktestQuery;
@@ -29,6 +30,7 @@ impl RootBacktestQuery {
     /// `equityCurve` and `trades` paginate independently; both are ordered
     /// oldest first.
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn backtest(
         &self,
         ctx: &Context<'_>,

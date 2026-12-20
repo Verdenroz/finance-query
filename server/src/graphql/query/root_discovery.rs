@@ -14,7 +14,7 @@ use crate::graphql::types::{
     },
     search::{GqlLookupResults, GqlSearchResults},
 };
-use crate::limits::{AtMost, MAX_SEARCH_RESULTS, MaxLength};
+use crate::limits::{AtMost, MAX_SEARCH_RESULTS, MaxLength, SYMBOL_COMPLEXITY};
 
 #[derive(Default)]
 pub(super) struct RootDiscoveryQuery;
@@ -23,6 +23,7 @@ pub(super) struct RootDiscoveryQuery;
 impl RootDiscoveryQuery {
     /// Search for quotes, news, and research reports matching a query string.
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn search(
         &self,
         ctx: &Context<'_>,
@@ -63,6 +64,7 @@ impl RootDiscoveryQuery {
 
     /// Type-filtered symbol lookup (equity/ETF/mutual fund/index/future/currency/crypto).
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn lookup(
         &self,
         ctx: &Context<'_>,
@@ -95,6 +97,7 @@ impl RootDiscoveryQuery {
 
     /// Reference detail for one symbol, provider-routed
     /// (Capability::DISCOVERY).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn symbol_details(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlSymbolDetails> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::keyless::get_symbol_details(
@@ -106,6 +109,7 @@ impl RootDiscoveryQuery {
     }
 
     /// Listed or delisted symbols, provider-routed (Capability::DISCOVERY).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn listing_status(
         &self,
         ctx: &Context<'_>,
@@ -126,6 +130,7 @@ impl RootDiscoveryQuery {
     }
 
     /// Predefined stock screener results.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn screener(
         &self,
         ctx: &Context<'_>,
@@ -147,6 +152,7 @@ impl RootDiscoveryQuery {
     }
 
     /// Custom stock/fund screener with a boolean filter tree.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn custom_screener(
         &self,
         ctx: &Context<'_>,

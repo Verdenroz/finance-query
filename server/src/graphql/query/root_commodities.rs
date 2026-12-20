@@ -14,6 +14,7 @@ use crate::graphql::types::{
     market::{GqlMarketSectorPe, GqlMarketSectorPerformance},
     market_calendar::{GqlCalendarKind, GqlMarketCalendarEntry},
 };
+use crate::limits::SYMBOL_COMPLEXITY;
 
 #[derive(Default)]
 pub(super) struct RootCommodityQuery;
@@ -24,6 +25,7 @@ impl RootCommodityQuery {
     /// holiday/status) over `[from, to]` (`YYYY-MM-DD`). `from`/`to` are
     /// ignored by `MARKET_HOLIDAY`/`MARKET_STATUS`, which return providers'
     /// upcoming/live sets regardless.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn market_calendar(
         &self,
         ctx: &Context<'_>,
@@ -49,6 +51,7 @@ impl RootCommodityQuery {
 
     /// A commodity's current quote (e.g. gold, silver, crude oil),
     /// provider-routed via `Providers::commodity()` (Yahoo, keyless).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn commodity(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlCommodityQuote> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_commodity_quote(
@@ -63,6 +66,7 @@ impl RootCommodityQuery {
 
     /// A futures contract's current quote, provider-routed via
     /// `Providers::futures()` (Yahoo, keyless).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn futures(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlFuturesQuote> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_futures_quote(
@@ -77,6 +81,7 @@ impl RootCommodityQuery {
 
     /// An index's current constituent list, provider-routed via
     /// `Providers::index()` (Wikipedia, S&P 500 only).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn index_constituents(
         &self,
         ctx: &Context<'_>,
@@ -97,6 +102,7 @@ impl RootCommodityQuery {
     /// `Providers::market()` (Yahoo screener fan-out, keyless). Distinct from
     /// `sector`, a per-sector Yahoo-only shortcut.
     /// Additions and removals from an index's constituent list.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn index_constituent_changes(
         &self,
         ctx: &Context<'_>,
@@ -120,6 +126,7 @@ impl RootCommodityQuery {
     }
 
     /// Sector performance per session, most recent first.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn sector_performance_history(
         &self,
         ctx: &Context<'_>,
@@ -136,6 +143,7 @@ impl RootCommodityQuery {
         from_gql_json(json)
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn sector_performance(
         &self,
         ctx: &Context<'_>,
@@ -149,6 +157,7 @@ impl RootCommodityQuery {
 
     /// Price/earnings ratios by sector, provider-routed via
     /// `Providers::market()` (Yahoo screener fan-out, keyless).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn sector_pe(&self, ctx: &Context<'_>) -> Result<Vec<GqlMarketSectorPe>> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::market::get_sector_pe(&state.cache, &state.providers)

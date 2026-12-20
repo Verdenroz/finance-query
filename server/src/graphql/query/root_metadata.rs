@@ -34,6 +34,7 @@ pub(super) struct RootMetadataQuery;
 #[Object]
 impl RootMetadataQuery {
     /// Top N cryptocurrency quotes by market cap (CoinGecko).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn crypto_coins(
         &self,
         ctx: &Context<'_>,
@@ -61,6 +62,7 @@ impl RootMetadataQuery {
     }
 
     /// A single cryptocurrency quote by CoinGecko ID (e.g. "bitcoin").
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn crypto_coin(
         &self,
         ctx: &Context<'_>,
@@ -80,11 +82,13 @@ impl RootMetadataQuery {
     /// A DeFi protocol's current total value locked by DefiLlama slug (e.g.
     /// "aave"), provider-routed (DefiLlama, keyless). Unlike `cryptoCoin { tvl }`
     /// it needs no CoinGecko coin by the same id.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn protocol_tvl(&self, ctx: &Context<'_>, id: String) -> Result<GqlProtocolTvl> {
         crate::graphql::types::crypto::protocol_tvl(ctx, &id).await
     }
 
     /// A DeFi protocol's TVL history by DefiLlama slug, oldest first.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn protocol_tvl_history(
         &self,
         ctx: &Context<'_>,
@@ -101,6 +105,7 @@ impl RootMetadataQuery {
     ///
     /// Distinct from the Yahoo-sourced `ticker { news }`: GDELT indexes news
     /// across 65 languages, matched on the ticker as an exact phrase.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn gdelt_news(
         &self,
         ctx: &Context<'_>,
@@ -121,6 +126,7 @@ impl RootMetadataQuery {
     /// Weekly CFTC Commitments of Traders positioning for a futures contract
     /// (keyless). Accepts a Yahoo-style continuous futures root (`"GC=F"`,
     /// `"CL=F"`, …) or a raw CFTC contract market code.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn commitments_of_traders(
         &self,
         ctx: &Context<'_>,
@@ -151,6 +157,7 @@ impl RootMetadataQuery {
     }
 
     /// Coins trending on CoinGecko over the last 24h, most trending first.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn crypto_trending(
         &self,
         ctx: &Context<'_>,
@@ -168,6 +175,7 @@ impl RootMetadataQuery {
     }
 
     /// Search CoinGecko's coin universe by free-text query.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn crypto_search(
         &self,
         ctx: &Context<'_>,
@@ -188,6 +196,7 @@ impl RootMetadataQuery {
     }
 
     /// Aggregate global cryptocurrency market statistics (CoinGecko).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn crypto_global(&self, ctx: &Context<'_>) -> Result<GqlGlobalCryptoStats> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::crypto::get_global(
@@ -199,6 +208,7 @@ impl RootMetadataQuery {
 
     /// Market-wide crypto news (currently FMP only, requires `FMP_API_KEY`).
     /// Distinct from [`gdelt_news`](Self::gdelt_news)'s per-symbol shape.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn crypto_news(
         &self,
         ctx: &Context<'_>,
@@ -225,6 +235,7 @@ impl RootMetadataQuery {
 
     /// A currency pair's current exchange rate, provider-routed via
     /// `Providers::forex()`.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn forex(&self, ctx: &Context<'_>, from: String, to: String) -> Result<GqlForexQuote> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::forex::get_quote(&state.cache, &state.providers, &from, &to)
@@ -234,6 +245,7 @@ impl RootMetadataQuery {
     }
 
     /// Market-wide forex news (currently FMP only, requires `FMP_API_KEY`).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn forex_news(
         &self,
         ctx: &Context<'_>,
@@ -254,12 +266,14 @@ impl RootMetadataQuery {
     }
 
     /// Resolve a ticker symbol to its SEC CIK number. Requires `EDGAR_EMAIL`.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn edgar_cik(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlEdgarCik> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::edgar::get_cik(&state.cache, &symbol)).await
     }
 
     /// Market open/close hours, optionally for a specific region.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn market_hours(
         &self,
         ctx: &Context<'_>,
@@ -271,6 +285,7 @@ impl RootMetadataQuery {
     }
 
     /// Quote type metadata (exchange, timezone, identifiers) for a symbol.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn quote_type(
         &self,
         ctx: &Context<'_>,
@@ -285,12 +300,14 @@ impl RootMetadataQuery {
     }
 
     /// Currency pairs available from Yahoo Finance.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn currencies(&self, ctx: &Context<'_>) -> Result<Vec<GqlCurrency>> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::metadata::get_currencies(&state.cache)).await
     }
 
     /// Supported stock exchanges with their symbol suffixes and data providers.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn exchanges(&self, ctx: &Context<'_>) -> Result<Vec<GqlExchange>> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::metadata::get_exchanges(&state.cache)).await
@@ -321,6 +338,7 @@ impl RootMetadataQuery {
     }
 
     /// A FRED economic data series (e.g. "FEDFUNDS", "CPIAUCSL"). Requires `FRED_API_KEY`.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn fred_series(
         &self,
         ctx: &Context<'_>,
@@ -348,6 +366,7 @@ impl RootMetadataQuery {
     }
 
     /// US Treasury yield curve rates for a calendar year, most recent day first (keyless).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn treasury_yields(
         &self,
         ctx: &Context<'_>,
@@ -376,6 +395,7 @@ impl RootMetadataQuery {
     /// US Treasury securities auctions, most recent auction date first
     /// (keyless).
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn treasury_auctions(
         &self,
         ctx: &Context<'_>,
@@ -436,6 +456,7 @@ impl RootMetadataQuery {
 
     /// US Treasury auctions scheduled but not yet held, soonest first
     /// (keyless).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn upcoming_auctions(
         &self,
         ctx: &Context<'_>,
@@ -454,6 +475,7 @@ impl RootMetadataQuery {
 
     /// SEC EDGAR full-text search.
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn edgar_search(
         &self,
         ctx: &Context<'_>,

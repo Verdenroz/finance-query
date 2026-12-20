@@ -89,3 +89,15 @@ async fn one_full_batch_fits_the_complexity_limit_but_aliased_batches_do_not() {
     let response = schema().await.execute(aliased).await;
     assert_eq!(response.errors[0].message, "Query is too complex.");
 }
+
+#[tokio::test]
+async fn aliasing_a_single_fetch_root_field_hits_the_same_limit_as_aliased_batches() {
+    let aliased = |n: usize| {
+        let fields: Vec<String> = (0..n)
+            .map(|i| format!("c{i}: commodity(symbol: \"GC=F\") {{ symbol }}"))
+            .collect();
+        format!("{{ {} }}", fields.join(" "))
+    };
+    let response = schema().await.execute(aliased(2 * MAX_BATCH)).await;
+    assert_eq!(response.errors[0].message, "Query is too complex.");
+}
