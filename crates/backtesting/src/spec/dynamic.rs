@@ -98,6 +98,7 @@ pub(crate) trait ErasedCondition: Send + Sync {
     fn series_keys(&self, visit: &mut dyn FnMut(&str));
     fn tracks_position_extremes(&self) -> bool;
     fn validate(&self) -> Result<()>;
+    fn warmup_bars(&self) -> usize;
     fn description(&self) -> String;
 }
 
@@ -128,6 +129,10 @@ impl<C: Condition> ErasedCondition for C {
 
     fn validate(&self) -> Result<()> {
         Condition::validate(self)
+    }
+
+    fn warmup_bars(&self) -> usize {
+        Condition::warmup_bars(self)
     }
 
     fn description(&self) -> String {
@@ -171,6 +176,10 @@ impl Condition for DynCondition {
 
     fn validate(&self) -> Result<()> {
         self.0.validate()
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.0.warmup_bars()
     }
 
     fn description(&self) -> String {

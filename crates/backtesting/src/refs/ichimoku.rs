@@ -155,6 +155,10 @@ impl IndicatorRef for IchimokuLaggingRef {
         vec![] // computed directly from candle history, not the plot-aligned array
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.lagging + 1
+    }
+
     fn value(&self, ctx: &StrategyContext) -> Option<f64> {
         let idx = ctx.index.checked_sub(self.lagging)?;
         Some(ctx.candles[idx].close)
@@ -229,6 +233,21 @@ mod tests {
         assert_eq!(lagging_ref.value(&ctx_at(10)), Some(closes[5]));
         assert_eq!(lagging_ref.prev_value(&ctx_at(5)), None);
         assert_eq!(lagging_ref.prev_value(&ctx_at(10)), Some(closes[4]));
+    }
+
+    #[test]
+    fn builder_warmup_covers_the_lagging_span() {
+        use crate::strategy::Strategy;
+        let ich = ichimoku(9, 26, 52, 26, 26);
+        let strategy = StrategyBuilder::new("Chikou")
+            .entry(price().above(ich.lagging_span()))
+            .exit(price().below(ich.lagging_span()))
+            .build();
+        assert!(
+            strategy.warmup_period() >= 28,
+            "{}",
+            strategy.warmup_period()
+        );
     }
 
     #[test]

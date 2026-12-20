@@ -274,9 +274,14 @@ impl WalkForwardConfig {
 
         // Preceding bars serve as indicator lookback so the window trades from its first bar.
         let oos_strategy = factory(&best_params);
+        let htf = crate::engine::htf_warmup(
+            &oos_strategy,
+            &crate::engine::precompute(&candles[..oos_end], &oos_strategy)?,
+        );
         let lookback = oos_strategy
             .warmup_period()
             .max(self.config.sizing_warmup())
+            .max(htf)
             .saturating_sub(1)
             .min(is_end);
         let oos_result = crate::BacktestEngine::new(self.config.clone())

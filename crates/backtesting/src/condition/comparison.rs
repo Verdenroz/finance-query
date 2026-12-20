@@ -68,6 +68,10 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Above<R1, R2> {
         self.other.series_keys(visit);
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.indicator.warmup_bars().max(self.other.warmup_bars())
+    }
+
     fn description(&self) -> String {
         describe(self.indicator.key(), ">", self.other.key())
     }
@@ -114,6 +118,10 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for Below<R1, R2> {
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         self.indicator.series_keys(visit);
         self.other.series_keys(visit);
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.indicator.warmup_bars().max(self.other.warmup_bars())
     }
 
     fn description(&self) -> String {
@@ -176,6 +184,10 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesAbove<R1, R2> {
         self.other.series_keys(visit);
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.indicator.warmup_bars().max(self.other.warmup_bars())
+    }
+
     fn description(&self) -> String {
         describe(self.indicator.key(), "crosses above", self.other.key())
     }
@@ -236,6 +248,10 @@ impl<R1: IndicatorRef, R2: IndicatorRef> Condition for CrossesBelow<R1, R2> {
         self.other.series_keys(visit);
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.indicator.warmup_bars().max(self.other.warmup_bars())
+    }
+
     fn description(&self) -> String {
         describe(self.indicator.key(), "crosses below", self.other.key())
     }
@@ -280,6 +296,10 @@ impl<R: IndicatorRef> Condition for Between<R> {
 
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         self.indicator.series_keys(visit);
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.indicator.warmup_bars()
     }
 
     fn description(&self) -> String {
@@ -329,6 +349,10 @@ impl<R: IndicatorRef> Condition for Equals<R> {
 
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         self.indicator.series_keys(visit);
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.indicator.warmup_bars()
     }
 
     fn description(&self) -> String {
