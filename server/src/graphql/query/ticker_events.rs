@@ -11,6 +11,7 @@ use crate::graphql::types::{
     indicators::GqlIndicatorsSummary,
     risk::GqlRiskSummary,
 };
+use crate::limits::SYMBOL_COMPLEXITY;
 
 pub(super) struct TickerEventsQuery {
     pub(super) symbol: String,
@@ -18,6 +19,7 @@ pub(super) struct TickerEventsQuery {
 
 #[Object]
 impl TickerEventsQuery {
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn dividends(
         &self,
         ctx: &Context<'_>,
@@ -33,6 +35,7 @@ impl TickerEventsQuery {
         .await
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn splits(
         &self,
         ctx: &Context<'_>,
@@ -48,6 +51,7 @@ impl TickerEventsQuery {
         .await
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn capital_gains(
         &self,
         ctx: &Context<'_>,
@@ -63,6 +67,7 @@ impl TickerEventsQuery {
         .await
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn indicators(
         &self,
         ctx: &Context<'_>,
@@ -81,6 +86,7 @@ impl TickerEventsQuery {
         .await
     }
 
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn risk(
         &self,
         ctx: &Context<'_>,

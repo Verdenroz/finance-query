@@ -11,6 +11,7 @@ use crate::graphql::types::fundamentals_ttm::{
     GqlExecutiveCompensation, GqlFinancialRatiosTtm, GqlGradingAction, GqlKeyMetricsTtm,
     GqlPriceTargetSummary, GqlShortVolume,
 };
+use crate::limits::SYMBOL_COMPLEXITY;
 
 pub(super) struct TickerFundamentalsTtmQuery {
     pub(super) symbol: String,
@@ -19,6 +20,7 @@ pub(super) struct TickerFundamentalsTtmQuery {
 #[Object]
 impl TickerFundamentalsTtmQuery {
     /// Daily FINRA short-sale volume, oldest first. Keyless.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn short_volume(
         &self,
         ctx: &Context<'_>,
@@ -41,6 +43,7 @@ impl TickerFundamentalsTtmQuery {
 
     /// Analyst upgrades and downgrades, provider-routed. Distinct from
     /// `gradingHistory`, which is Yahoo's own quote-summary module.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn grading_actions(
         &self,
         ctx: &Context<'_>,
@@ -62,6 +65,7 @@ impl TickerFundamentalsTtmQuery {
     }
 
     /// Disclosed executive compensation by year.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn executive_compensation(
         &self,
         ctx: &Context<'_>,
@@ -83,6 +87,7 @@ impl TickerFundamentalsTtmQuery {
     }
 
     /// Analyst price-target publication counts and averages per window.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn price_target_summary(&self, ctx: &Context<'_>) -> Result<GqlPriceTargetSummary> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_price_target_summary(
@@ -94,6 +99,7 @@ impl TickerFundamentalsTtmQuery {
     }
 
     /// Trailing-twelve-month key metrics.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn key_metrics_ttm(&self, ctx: &Context<'_>) -> Result<GqlKeyMetricsTtm> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::financials::get_key_metrics_ttm(
@@ -105,6 +111,7 @@ impl TickerFundamentalsTtmQuery {
     }
 
     /// Trailing-twelve-month financial ratios.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn ratios_ttm(&self, ctx: &Context<'_>) -> Result<GqlFinancialRatiosTtm> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::financials::get_ratios_ttm(

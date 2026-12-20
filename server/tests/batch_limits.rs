@@ -101,3 +101,41 @@ async fn aliasing_a_single_fetch_root_field_hits_the_same_limit_as_aliased_batch
     let response = schema().await.execute(aliased(2 * MAX_BATCH)).await;
     assert_eq!(response.errors[0].message, "Query is too complex.");
 }
+
+#[tokio::test]
+async fn aliasing_a_ticker_field_hits_the_same_limit_as_aliased_batches() {
+    let fields: Vec<String> = (0..2 * MAX_BATCH)
+        .map(|i| format!("c{i}: chart(start: {}) {{ symbol }}", 1_600_000_000 + i))
+        .collect();
+    let query = format!("{{ ticker(symbol: \"AAPL\") {{ {} }} }}", fields.join(" "));
+    let response = schema().await.execute(query).await;
+    assert_eq!(response.errors[0].message, "Query is too complex.");
+}
+
+#[tokio::test]
+async fn feeds_is_charged_per_source() {
+    let sources = |n: usize| {
+        let slugs: Vec<String> = ["bloomberg", "marketwatch", "cnbc"]
+            .iter()
+            .cycle()
+            .take(n)
+            .map(|s| format!("\"{s}\""))
+            .collect();
+        slugs.join(", ")
+    };
+    // 70 requests of 3 sources each read 210 feeds; one source each would
+    // fit.
+    let aliased: Vec<String> = (0..70)
+        .map(|i| {
+            format!(
+                "f{i}: feeds(sources: [{}]) {{ pageInfo {{ hasNextPage }} }}",
+                sources(3)
+            )
+        })
+        .collect();
+    let response = schema()
+        .await
+        .execute(format!("{{ {} }}", aliased.join(" ")))
+        .await;
+    assert_eq!(response.errors[0].message, "Query is too complex.");
+}
