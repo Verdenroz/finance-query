@@ -1,6 +1,6 @@
 //! Volume Weighted Moving Average (VWMA) indicator.
 
-use super::{IndicatorError, Result, ensure_period};
+use super::{IndicatorError, Result, empty_volume_windows, ensure_period};
 
 /// Calculate Volume Weighted Moving Average (VWMA).
 ///
@@ -65,17 +65,7 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
             pv_sum -= data[drop] * volumes[drop];
             volume_sum -= volumes[drop];
         }
-        // A window with no volume left holds only rounding residue in the
-        // rolling sums, which would divide into an arbitrary price. Only a bar
-        // without volume can end such a window, so only then is it scanned.
-        if volumes[i] == 0.0
-            && volumes[(i + 1).saturating_sub(period)..=i]
-                .iter()
-                .all(|&v| v == 0.0)
-        {
-            saw_non_finite |= !(pv_sum.is_finite() && volume_sum.is_finite());
-            (pv_sum, volume_sum) = (0.0, 0.0);
-        } else if i + 1 >= period {
+        if i + 1 >= period {
             // Volumes and price*volume terms are non-negative, so a non-positive
             // running sum can only come from cancellation; the same is true of a
             // sum that has shrunk below the bar's own contribution.
@@ -93,6 +83,11 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
     // A NaN or infinity stays in the running sums until a rebuild replaces them.
     if saw_non_finite || !(pv_sum.is_finite() && volume_sum.is_finite()) {
         return Ok(vwma_of_finite_windows(data, volumes, period));
+    }
+    // A window with no volume has no weighted average; the rolling sums may
+    // still hold rounding residue there, which would divide into any price.
+    for i in empty_volume_windows(volumes, period) {
+        result[i] = None;
     }
     Ok(result)
 }

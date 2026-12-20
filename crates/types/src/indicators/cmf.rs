@@ -1,6 +1,6 @@
 //! Chaikin Money Flow (CMF) indicator.
 
-use super::{IndicatorError, Result, ensure_period};
+use super::{IndicatorError, Result, empty_volume_windows, ensure_period};
 
 /// Calculate Chaikin Money Flow (CMF).
 ///
@@ -59,6 +59,25 @@ pub fn cmf(
         }
     }
 
+    rolling_cmf(&mf_volumes, volumes, period, &mut result);
+
+    // A window with no volume reads zero, like the first window does when it
+    // has none, rather than the ratio of the residue left in the rolling sums.
+    for i in empty_volume_windows(volumes, period) {
+        result[i] = Some(0.0);
+    }
+
+    Ok(result)
+}
+
+/// Rolls the money-flow and volume sums across every full window.
+///
+/// Kept out of line so the caller's zero-volume patch doesn't change how this
+/// loop is compiled.
+#[inline(never)]
+fn rolling_cmf(mf_volumes: &[f64], volumes: &[f64], period: usize, result: &mut [Option<f64>]) {
+    let len = volumes.len();
+    let (mf_volumes, result) = (&mf_volumes[..len], &mut result[..len]);
     let mut mf_volume_sum = 0.0;
     let mut volume_sum = 0.0;
 
@@ -81,22 +100,12 @@ pub fn cmf(
         mf_volume_sum += mf_volumes[i];
         volume_sum += volumes[i];
 
-        // A window with no volume left holds only rounding residue in the
-        // rolling sums, which would divide into an arbitrary value. Only a bar
-        // without volume can end such a window, so only then is it scanned.
-        if volumes[i] == 0.0 && volumes[old_idx + 1..=i].iter().all(|&v| v == 0.0) {
-            mf_volume_sum = 0.0;
-            volume_sum = 0.0;
-        }
-
         if volume_sum != 0.0 {
             result[i] = Some(mf_volume_sum / volume_sum);
         } else {
             result[i] = Some(0.0);
         }
     }
-
-    Ok(result)
 }
 
 #[cfg(test)]
