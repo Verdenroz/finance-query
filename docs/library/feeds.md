@@ -52,7 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-`fetch_all` fetches all sources concurrently, deduplicates by link, and sorts newest-first where dates are available. Individual feed failures are silently skipped.
+`fetch_all` fetches all sources concurrently, deduplicates by link, and sorts newest-first where dates are available. A source that fails is skipped as long as another one answers; when every source fails, `fetch_all` returns the first error.
 
 ## Custom feed URLs
 
