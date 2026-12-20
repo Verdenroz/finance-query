@@ -29,7 +29,8 @@ pub async fn fetch_crypto_quote_response(from: &str, to: &str) -> Result<CryptoQ
 }
 
 /// Map a single-ticker snapshot response to the canonical [`CryptoQuote`];
-/// `price` prefers the day close, falling back to the last trade.
+/// `price` prefers the day close, falling back to the last trade; a zero
+/// close (a day with no trades yet) is no price.
 ///
 /// The day bar's `v` counts base-asset units, so the quote-currency volume is
 /// `v * vw`. A zero `vw`, as in Massive's own sample, means no volume weight.
@@ -46,11 +47,15 @@ fn snapshot_to_quote(ticker: String, resp: SingleSnapshotResponseDTO) -> CryptoQ
             .and_then(|s| s.ticker.clone())
             .unwrap_or_else(|| ticker.clone()),
         name: None,
-        price: day.and_then(|d| d.close).or_else(|| {
-            snap.as_ref()
-                .and_then(|s| s.last_trade.as_ref())
-                .and_then(|t| t.price)
-        }),
+        price: day
+            .and_then(|d| d.close)
+            .filter(|close| *close > 0.0)
+            .or_else(|| {
+                snap.as_ref()
+                    .and_then(|s| s.last_trade.as_ref())
+                    .and_then(|t| t.price)
+                    .filter(|price| *price > 0.0)
+            }),
         market_cap: None,
         volume_24h: day
             .and_then(|d| d.volume.zip(d.vwap))
@@ -180,6 +185,21 @@ mod tests {
         let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
         assert_eq!(quote.price, Some(43150.0));
         assert!(quote.volume_24h.is_none());
+    }
+
+    #[test]
+    fn reads_the_documented_last_trade_shape() {
+        let resp: SingleSnapshotResponseDTO = serde_json::from_value(serde_json::json!({
+            "status": "OK",
+            "ticker": {
+                "ticker": "X:BTCUSD",
+                "day": { "c": 0, "h": 0, "l": 0, "o": 0, "v": 0, "vw": 0 },
+                "lastTrade": { "c": [2], "i": "464569520", "p": 16242.31, "s": 0.001933, "t": 1605294230780_i64, "x": 4 }
+            }
+        }))
+        .unwrap();
+        let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
+        assert_eq!(quote.price, Some(16242.31));
     }
 
     #[test]

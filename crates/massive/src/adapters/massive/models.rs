@@ -157,19 +157,22 @@ pub struct LastTradeDTO {
     pub conditions: Option<Vec<i32>>,
     /// Correction.
     pub correction: Option<i32>,
-    /// Exchange ID.
+    /// Exchange ID (`x` in v2 snapshots).
+    #[serde(alias = "x")]
     pub exchange: Option<i32>,
     /// TradeDTO ID.
     pub id: Option<String>,
     /// Participant timestamp.
     pub participant_timestamp: Option<i64>,
-    /// Price.
+    /// Price (`p` in v2 snapshots).
+    #[serde(alias = "p")]
     pub price: Option<f64>,
     /// Sequence number.
     pub sequence_number: Option<i64>,
     /// SIP timestamp.
     pub sip_timestamp: Option<i64>,
-    /// Size.
+    /// Size (`s` in v2 snapshots).
+    #[serde(alias = "s")]
     pub size: Option<f64>,
     /// Tape.
     pub tape: Option<i32>,
