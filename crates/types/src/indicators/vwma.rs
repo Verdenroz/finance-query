@@ -1,6 +1,6 @@
 //! Volume Weighted Moving Average (VWMA) indicator.
 
-use super::{IndicatorError, Result, ensure_period};
+use super::{IndicatorError, Result, empty_volume_windows, ensure_period};
 
 /// Calculate Volume Weighted Moving Average (VWMA).
 ///
@@ -83,6 +83,11 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
     // A NaN or infinity stays in the running sums until a rebuild replaces them.
     if saw_non_finite || !(pv_sum.is_finite() && volume_sum.is_finite()) {
         return Ok(vwma_of_finite_windows(data, volumes, period));
+    }
+    // A window with no volume has no weighted average; the rolling sums may
+    // still hold rounding residue there, which would divide into any price.
+    for i in empty_volume_windows(volumes, period) {
+        result[i] = None;
     }
     Ok(result)
 }
@@ -218,5 +223,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_window_without_volume_is_none() {
+        let prices = [108.85, 104.8, 108.45, 90.58, 99.31, 108.87];
+        let volumes = [3.11, 3.71, 3.98, 0.0, 0.0, 0.0];
+        let result = vwma(&prices, &volumes, 3).unwrap();
+
+        assert!(result[4].is_some());
+        assert_eq!(result[5], None);
     }
 }
