@@ -368,11 +368,6 @@ pub(crate) fn compute_for_candles(
     Ok(groups?.into_iter().flatten().collect())
 }
 
-/// Pre-compute every series the strategy reads: built-in indicators, stretched
-/// HTF arrays, then custom series.
-///
-/// Built-ins run first on their own path, so a strategy with no custom series
-/// returns before touching anything custom.
 /// Warmup that covers the strategy's higher-timeframe series, counted like
 /// [`Strategy::warmup_period`]: one past the last of their first defined bars,
 /// so the first bar the strategy sees has every one of them. A strategy's own
@@ -389,6 +384,11 @@ pub(crate) fn htf_warmup<S: Strategy>(strategy: &S, indicators: &SeriesMap) -> u
         .unwrap_or(0)
 }
 
+/// Pre-compute every series the strategy reads: built-in indicators, stretched
+/// HTF arrays, then custom series.
+///
+/// Built-ins run first on their own path, so a strategy with no custom series
+/// returns before touching anything custom.
 pub(crate) fn precompute<S: Strategy>(candles: &[Candle], strategy: &S) -> Result<SeriesMap> {
     let (scoped, base): (Vec<_>, Vec<_>) = strategy
         .custom_indicators()
