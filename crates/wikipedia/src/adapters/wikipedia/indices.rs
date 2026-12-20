@@ -110,6 +110,9 @@ fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
     Ok(constituents)
 }
 
+/// Date, added ticker and security, removed ticker and security, reason.
+const CHANGE_COLUMNS: usize = 6;
+
 fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
     let table = html::find_all(page, "table")
         .into_iter()
@@ -121,23 +124,45 @@ fn parse_sp500_changes(page: &str) -> Result<Vec<IndexConstituentChange>> {
             )
         })?;
 
-    let changes: Vec<IndexConstituentChange> = html::find_all(table.inner, "tr")
-        .into_iter()
-        .filter_map(|row| {
-            let cells = html::find_all(row.inner, "td");
-            (cells.len() >= 6).then(|| {
-                let text: Vec<String> = cells.iter().map(|c| c.text().trim().to_string()).collect();
-                init!(IndexConstituentChange {
-                    date: parse_wiki_date(&text[0]),
-                    added_symbol: non_empty(&text[1]),
-                    added_security: non_empty(&text[2]),
-                    removed_symbol: non_empty(&text[3]),
-                    removed_security: non_empty(&text[4]),
-                    reason: non_empty(&text[5]),
-                })
-            })
-        })
-        .collect();
+    // Rows that share a date (or a reason) span those cells across several
+    // `<tr>`s, so later rows carry fewer `<td>`s. Each column remembers a
+    // spanning cell's text and how many more rows it covers.
+    let mut carried: Vec<Option<(String, usize)>> = vec![None; CHANGE_COLUMNS];
+    let mut changes = Vec::new();
+    for row in html::find_all(table.inner, "tr") {
+        let cells = html::find_all(row.inner, "td");
+        if cells.is_empty() {
+            continue;
+        }
+        let mut cells = cells.iter();
+        let mut text: Vec<String> = Vec::with_capacity(CHANGE_COLUMNS);
+        for carry in &mut carried {
+            if let Some((value, remaining)) = carry.as_mut().filter(|(_, left)| *left > 0) {
+                text.push(value.clone());
+                *remaining -= 1;
+                continue;
+            }
+            let Some(cell) = cells.next() else { break };
+            let value = cell.text().trim().to_string();
+            let span = cell
+                .attr("rowspan")
+                .and_then(|span| span.trim().parse::<usize>().ok())
+                .unwrap_or(1);
+            *carry = (span > 1).then(|| (value.clone(), span - 1));
+            text.push(value);
+        }
+        if text.len() < CHANGE_COLUMNS {
+            continue;
+        }
+        changes.push(init!(IndexConstituentChange {
+            date: parse_wiki_date(&text[0]),
+            added_symbol: non_empty(&text[1]),
+            added_security: non_empty(&text[2]),
+            removed_symbol: non_empty(&text[3]),
+            removed_security: non_empty(&text[4]),
+            reason: non_empty(&text[5]),
+        }));
+    }
 
     if changes.is_empty() {
         return Err(FinanceError::response_structure(
@@ -295,6 +320,45 @@ mod tests {
         let changes = parse_sp500_changes(&page).unwrap();
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].date, NaiveDate::from_ymd_opt(2015, 3, 23));
+    }
+
+    #[test]
+    fn rows_sharing_a_spanned_date_and_reason_all_parse() {
+        let page = changes_fixture_page(
+            r#"<tr>
+            <td rowspan="2">June 22, 2026</td>
+            <td>AAA</td><td>Aaa Inc</td><td>BBB</td><td>Bbb Inc</td>
+            <td rowspan="2">Quarterly rebalance.</td><td>[1]</td>
+            </tr>
+            <tr>
+            <td>CCC</td><td>Ccc Inc</td><td>DDD</td><td>Ddd Inc</td><td>[2]</td>
+            </tr>
+            <tr>
+            <td>June 1, 2026</td><td>EEE</td><td>Eee Inc</td><td></td><td></td>
+            <td>Spin-off.</td><td>[3]</td>
+            </tr>"#,
+        );
+
+        let changes = parse_sp500_changes(&page).unwrap();
+        let rows: Vec<_> = changes
+            .iter()
+            .map(|c| (c.date, c.added_symbol.as_deref(), c.reason.as_deref()))
+            .collect();
+        let june_22 = NaiveDate::from_ymd_opt(2026, 6, 22);
+        assert_eq!(
+            rows,
+            [
+                (june_22, Some("AAA"), Some("Quarterly rebalance.")),
+                (june_22, Some("CCC"), Some("Quarterly rebalance.")),
+                (
+                    NaiveDate::from_ymd_opt(2026, 6, 1),
+                    Some("EEE"),
+                    Some("Spin-off.")
+                ),
+            ]
+        );
+        assert_eq!(changes[1].removed_symbol.as_deref(), Some("DDD"));
+        assert_eq!(changes[2].removed_symbol, None);
     }
 
     #[test]
