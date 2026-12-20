@@ -9,6 +9,7 @@ use finance_query_base::support::common::dates;
 use serde::Deserialize;
 use serde::de::{DeserializeSeed, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use std::fmt;
+use std::num::NonZeroU64;
 
 /// Top-level `submissions/CIK{padded}.json` response.
 #[derive(Debug, Deserialize)]
@@ -52,7 +53,7 @@ impl From<EdgarSubmissionsDTO> for EdgarSubmissions {
         let mut filings: Option<EdgarFilings> = d.filings.map(Into::into);
         if let Some(filings) = &mut filings {
             for filing in &mut filings.recent {
-                filing.cik = cik;
+                filing.cik = cik.and_then(NonZeroU64::new);
             }
         }
         init!(EdgarSubmissions {
@@ -281,7 +282,11 @@ mod tests {
     fn a_filing_made_by_an_agent_links_under_the_company() {
         let recent = fixture().filings.unwrap().recent;
         assert_eq!(recent[1].accession_number, "0001140361-24-045678");
-        assert!(recent.iter().all(|f| f.cik == Some(320193)));
+        assert!(
+            recent
+                .iter()
+                .all(|f| f.cik.map(NonZeroU64::get) == Some(320193))
+        );
         assert!(
             recent[1]
                 .edgar_url()

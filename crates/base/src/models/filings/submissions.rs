@@ -3,6 +3,8 @@
 //! Models for the filing history and company metadata from
 //! `https://data.sec.gov/submissions/CIK{padded}.json`.
 
+use std::num::NonZeroU64;
+
 use chrono::NaiveDate;
 use finance_query_derive::Init;
 use serde::{Deserialize, Serialize};
@@ -172,8 +174,10 @@ pub struct EdgarFiling {
     /// [`edgar_url`](Self::edgar_url) links under this CIK. The accession
     /// number's prefix is the filer's CIK, which for a filing made through a
     /// filing agent is the agent's, not the company's.
+    ///
+    /// A CIK is never zero, so this costs no space beyond the CIK itself.
     #[serde(default)]
-    pub cik: Option<u64>,
+    pub cik: Option<NonZeroU64>,
 }
 
 impl EdgarFiling {
@@ -201,7 +205,7 @@ impl EdgarFiling {
         // Accession number format: FILER-YY-SEQUENCE (e.g., "0000320193-24-000123").
         // The filer prefix is only the company's CIK when the company filed itself.
         let cik = match self.cik {
-            Some(cik) => cik.to_string(),
+            Some(cik) => cik.get().to_string(),
             None => self
                 .accession_number
                 .split('-')
@@ -242,7 +246,7 @@ mod tests {
             is_inline_xbrl: true,
             primary_document: Some("aapl-20250927.htm".to_string()),
             primary_doc_description: Some("10-K".to_string()),
-            cik: Some(320193),
+            cik: NonZeroU64::new(320193),
         }
     }
 
@@ -319,7 +323,7 @@ mod tests {
         let filing = EdgarFiling {
             accession_number: "0000950170-24-087843".to_string(),
             primary_document: Some("msft-20240630.htm".to_string()),
-            cik: Some(789019),
+            cik: NonZeroU64::new(789019),
             ..ten_k()
         };
         assert_eq!(
