@@ -619,7 +619,7 @@ mod tests {
             "greeks": {"delta": 0.55, "gamma": 0.02, "theta": -0.03, "vega": 0.11},
             "implied_volatility": 0.28,
             "open_interest": 4200,
-            "day": {"v": 1500.0},
+            "day": {"volume": 1500.0, "previous_close": 3.1},
             "last_quote": {"bid": 3.2, "ask": 3.4, "last_updated": 1705363200123456789_i64}
         }))
         .expect("fixture should deserialize");
