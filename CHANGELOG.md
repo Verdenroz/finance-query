@@ -22,13 +22,14 @@ reads, CMO, CMF, VWMA and Coppock stop reading rounding residue, and the
 Massive, EDGAR, Alpha Vantage, FRED, Kraken and Wikipedia adapters return
 the data their endpoints send instead of a page of it, an empty answer or
 another issuer's. A provider that has nothing for a request now says so
-with an error, so dispatch moves on to the next provider.
+with an error, so dispatch moves on to the next provider, and a rejected
+API key is no longer retried.
 
 ### ⬆️ Upgrade notes
 
-The type changes below fail to compile. The rest change results with no
-change on your side; each entry under "Results that change" says what
-moved.
+Coming from 3.4, apply the rc.1 Upgrade notes first, then these. The type
+changes below fail to compile. The rest change results with no change on
+your side; each entry under "Results that change" says what moved.
 
 **Types**
 
@@ -70,6 +71,13 @@ moved.
   take `ListingStatus` where they took `active: bool`:
   `listing_status(ListingStatus::Delisted)` for `listing_status(false)`.
   A custom provider changes its signature the same way (#1181).
+- `FinanceError::is_retriable` is false for an `AuthenticationFailed`
+  from any provider but Yahoo. A bad FMP, Massive, Alpha Vantage or FRED
+  key, or an EDGAR User-Agent the SEC refuses, fails the same way on every
+  attempt, so a retry loop built on `is_retriable` now returns it at once.
+  Yahoo's stays retriable, since a new cookie and crumb handshake recovers
+  its session. To keep retrying a rejected key, match
+  `FinanceError::AuthenticationFailed { .. }` yourself (#1201).
 - `ScreenerPeerGroup::UsFundLargeBlend` is removed. Yahoo lists the value
   but no equity matches it, so a screen on it was always empty (#1125).
 
@@ -171,7 +179,9 @@ moved.
   companies, where one failed the whole search (#1174).
 - `feeds::fetch` returns an error for a source that answers with a non-2xx
   status, where it returned an empty feed, and `fetch_all` skips it
-  (#1183).
+  (#1183). When every source fails, `fetch_all` returns the first error,
+  where it returned an empty list that read as no news. `NewsStream` still
+  skips a failed source for that poll and keeps polling (#1200).
 - A news, economic or options chain stream built with a zero poll interval
   fails `build()` with `InvalidParameter`, where its poll task panicked
   (#1187).
@@ -207,6 +217,7 @@ fixes.
 
 ### 💥 Breaking changes
 
+- error: Stop treating a rejected credential as retriable (#1201)
 - Type PastQuarterlyReturns entries as QuarterlyReturn (#1182)
 - Select listing status with the ListingStatus enum (#1181)
 - Name the TTM ratios consistently (#1180)
@@ -220,6 +231,7 @@ fixes.
 
 ### 🐛 Fixes
 
+- feeds: Return an error when every feed source fails (#1200)
 - calendar: Keep a monthly expiration moved to Thursday by a holiday (#1198)
 - alphavantage: Report a missing transcript as not found (#1197)
 - edgar: Pick a text exhibit for an 8-K press release (#1196)

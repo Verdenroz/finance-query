@@ -58,6 +58,10 @@ company profile's market cap must update; none are aliased.
 
 ### Fixed
 
+- `feeds` returns an error when every requested source fails, where it
+  answered an empty list that was cached as no news (#1200).
+- A provider with a rejected API key fails startup at once instead of
+  after three build attempts (#1201).
 - Chart events for a `start` and `end` window are only those inside it,
   where every event since listing came back (#1192).
 - A one-symbol batch financials request no longer shares a cache key with
