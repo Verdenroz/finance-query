@@ -4,6 +4,11 @@ use tracing::info;
 
 use super::{ServiceError, ServiceResult};
 
+/// Keep the events whose timestamp falls within `[start, end]`.
+fn retain_within<T>(events: &mut Vec<T>, timestamp: impl Fn(&T) -> i64, start: i64, end: i64) {
+    events.retain(|event| (start..=end).contains(&timestamp(event)));
+}
+
 fn now_unix_secs() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -43,25 +48,29 @@ pub async fn get_chart(
         }
 
         if events && let serde_json::Value::Object(ref mut map) = json {
-            // Use max range so events aren't clipped when an absolute window is requested
+            // Named ranges count back from today, so fetch every event and keep
+            // the ones inside the requested window.
             let (div_res, splits_res, cg_res) = tokio::join!(
                 ticker.dividends(TimeRange::Max),
                 ticker.splits(TimeRange::Max),
                 ticker.capital_gains(TimeRange::Max),
             );
-            if let Ok(dividends) = div_res {
+            if let Ok(mut dividends) = div_res {
+                retain_within(&mut dividends, |d| d.timestamp, start, end);
                 map.insert(
                     "dividends".to_string(),
                     serde_json::to_value(dividends).unwrap_or_default(),
                 );
             }
-            if let Ok(splits) = splits_res {
+            if let Ok(mut splits) = splits_res {
+                retain_within(&mut splits, |s| s.timestamp, start, end);
                 map.insert(
                     "splits".to_string(),
                     serde_json::to_value(splits).unwrap_or_default(),
                 );
             }
-            if let Ok(capital_gains) = cg_res {
+            if let Ok(mut capital_gains) = cg_res {
+                retain_within(&mut capital_gains, |g| g.timestamp, start, end);
                 map.insert(
                     "capitalGains".to_string(),
                     serde_json::to_value(capital_gains).unwrap_or_default(),
@@ -222,4 +231,18 @@ pub async fn get_spark(
             },
         )
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn retain_within_keeps_only_the_requested_window() {
+        let mut timestamps = vec![100, 199, 200, 250, 300, 301];
+
+        retain_within(&mut timestamps, |&t| t, 200, 300);
+
+        assert_eq!(timestamps, [200, 250, 300]);
+    }
 }
