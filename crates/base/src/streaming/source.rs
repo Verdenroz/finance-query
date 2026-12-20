@@ -280,13 +280,43 @@ where
                     delay.as_secs_f32(),
                     attempt + 1
                 );
-                tokio::time::sleep(delay).await;
+                if !wait_out_backoff(delay, &mut command_rx, &subscriptions).await {
+                    info!(target: log_target!(), "{} stream closed during backoff", source.id());
+                    break;
+                }
                 attempt += 1;
             }
         }
     }
 
     Ok(())
+}
+
+/// Sleep through a reconnect backoff while still serving commands.
+///
+/// A session that cannot connect never reads its command channel, so a
+/// [`StreamCommand::Close`] sent between attempts would wait for the next
+/// successful connect. Subscribes and unsubscribes are applied to the shared
+/// set so the next session starts with them. Returns `false` when the stream
+/// was closed, or every handle dropped, during the wait.
+async fn wait_out_backoff(
+    delay: Duration,
+    command_rx: &mut mpsc::Receiver<StreamCommand>,
+    subscriptions: &Arc<RwLock<HashSet<String>>>,
+) -> bool {
+    let sleep = tokio::time::sleep(delay);
+    tokio::pin!(sleep);
+    loop {
+        tokio::select! {
+            () = &mut sleep => return true,
+            command = command_rx.recv() => match command {
+                Some(StreamCommand::Close) | None => return false,
+                Some(command) => {
+                    apply_command(&command, subscriptions).await;
+                }
+            },
+        }
+    }
 }
 
 /// Apply a [`StreamCommand`] to the shared subscription set.
@@ -747,6 +777,26 @@ mod tests {
         let items: Vec<_> = tokio::time::timeout(Duration::from_secs(5), stream.collect())
             .await
             .expect("stream did not end");
+        assert!(items.iter().all(Result::is_ok), "{items:?}");
+    }
+
+    #[tokio::test]
+    async fn close_during_a_reconnect_backoff_ends_the_stream() {
+        // The session drops after ~20ms and the backoff is far longer than
+        // the test, so only a close served during the wait can end it.
+        let stream = subscribe(
+            Arc::new(BrieflyUpThenFailSource),
+            Vec::<String>::new(),
+            ReconnectConfig::new(Duration::from_secs(30)),
+        )
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        stream.close().await;
+
+        let items: Vec<_> = tokio::time::timeout(Duration::from_secs(2), stream.collect())
+            .await
+            .expect("close during backoff did not end the stream");
         assert!(items.iter().all(Result::is_ok), "{items:?}");
     }
 
