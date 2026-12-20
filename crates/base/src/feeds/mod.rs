@@ -281,15 +281,31 @@ pub async fn fetch(source: FeedSource) -> Result<Vec<FeedEntry>> {
 /// A single `reqwest::Client` is shared across all concurrent fetches within
 /// this call, reusing connection pools and TLS state.
 pub async fn fetch_all(sources: impl IntoIterator<Item = FeedSource>) -> Result<Vec<FeedEntry>> {
+    merge_results(fetch_each(sources).await?)
+}
+
+/// Like [`fetch_all`], but a poll where every source fails is an empty list,
+/// so a polling caller tries the sources again on its next tick.
+pub(crate) async fn fetch_answering(sources: Vec<FeedSource>) -> Result<Vec<FeedEntry>> {
+    merge_results(
+        fetch_each(sources)
+            .await?
+            .into_iter()
+            .filter(Result::is_ok)
+            .collect(),
+    )
+}
+
+async fn fetch_each(
+    sources: impl IntoIterator<Item = FeedSource>,
+) -> Result<Vec<Result<Vec<FeedEntry>>>> {
     let client = build_feed_client()?;
     let pairs: Vec<(String, String)> = sources.into_iter().map(|s| (s.url(), s.name())).collect();
     let futures: Vec<_> = pairs
         .iter()
         .map(|(url, name)| fetch_with_client(&client, url, name))
         .collect();
-
-    let results = join_all(futures).await;
-    merge_results(results)
+    Ok(join_all(futures).await)
 }
 
 /// Merges per-source results: failures are skipped unless every source

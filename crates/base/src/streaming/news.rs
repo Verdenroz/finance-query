@@ -14,7 +14,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use super::subscription::Subscription;
 use crate::error::{FinanceError, Result, StreamErrorKind};
-use crate::feeds::{FeedEntry, FeedSource, fetch_all};
+use crate::feeds::{FeedEntry, FeedSource, fetch_answering};
 
 /// Default interval between polls of all subscribed sources.
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(300);
@@ -78,7 +78,13 @@ impl NewsStream {
 
     fn start(sources: Vec<FeedSource>, poll_interval: Duration) -> Self {
         let inner = Subscription::start(CHANNEL_CAPACITY, 32, move |broadcast_tx, command_rx| {
-            run_feed_loop(sources, poll_interval, fetch_all, broadcast_tx, command_rx)
+            run_feed_loop(
+                sources,
+                poll_interval,
+                fetch_answering,
+                broadcast_tx,
+                command_rx,
+            )
         });
         NewsStream { inner }
     }
