@@ -169,13 +169,25 @@ impl NewsStreamBuilder {
     }
 
     /// Set the interval between polls of all subscribed sources (default: 5 minutes).
+    ///
+    /// The interval must be greater than zero; [`build`](Self::build) rejects zero.
     pub fn poll_interval(mut self, interval: Duration) -> Self {
         self.poll_interval = interval;
         self
     }
 
     /// Start the news stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] if the poll interval is zero.
     pub async fn build(self) -> Result<NewsStream> {
+        if self.poll_interval.is_zero() {
+            return Err(FinanceError::invalid_parameter(
+                "poll_interval",
+                "must be greater than zero",
+            ));
+        }
         Ok(NewsStream::start(self.sources, self.poll_interval))
     }
 }
@@ -284,6 +296,19 @@ fn forget_least_recent(seen: &mut HashMap<String, u64>, poll: u64) {
 mod tests {
     use super::*;
     use futures::StreamExt;
+
+    #[tokio::test]
+    async fn a_zero_poll_interval_is_rejected() {
+        let result = NewsStreamBuilder::new()
+            .poll_interval(Duration::ZERO)
+            .build()
+            .await;
+
+        assert!(matches!(
+            result,
+            Err(FinanceError::InvalidParameter { ref param, .. }) if param == "poll_interval"
+        ));
+    }
 
     #[tokio::test]
     async fn add_and_remove_sources_are_accepted() {
