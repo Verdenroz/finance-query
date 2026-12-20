@@ -78,7 +78,7 @@ jobs:
           fi
 
       # Trusted publishing cannot do a crate's first publish: publish a new crate
-      # by hand before the tag (CONTRIBUTING.md, "Release process").
+      # by hand before the tag (see .github/scripts/publish_crates.sh).
       - name: Publish finance-query-derive
         run: bash .github/scripts/publish_crates.sh finance-query-derive
         env:
