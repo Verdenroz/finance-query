@@ -333,9 +333,9 @@ impl DiscoveryProvider for FmpProvider {
 
     async fn fetch_listing_status(
         &self,
-        active: bool,
+        status: finance_query_base::ListingStatus,
     ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
-        if active {
+        if status == finance_query_base::ListingStatus::Active {
             crate::adapters::fmp::discovery::stocks::fetch_stock_list(true).await
         } else {
             crate::adapters::fmp::quote::fetch_delisted_listing_status_response().await

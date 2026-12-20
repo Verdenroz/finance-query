@@ -46,7 +46,7 @@ fn doc_block_line_48() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_86() {
-    use finance_query::{Capability, Provider, Providers};
+    use finance_query::{Capability, ListingStatus, Provider, Providers};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -55,7 +55,7 @@ fn doc_block_line_86() {
             .route(Capability::DISCOVERY, [Provider::Fmp])
             .build()
             .await?;
-        let delisted = providers.discovery().listing_status(false).await?;
+        let delisted = providers.discovery().listing_status(ListingStatus::Delisted).await?;
         for stock in delisted {
             println!(
                 "{}: IPO {:?}, delisted {:?}",
@@ -71,7 +71,7 @@ fn doc_block_line_86() {
 #[rustfmt::skip]
 #[allow(dead_code)]
 fn doc_block_line_161() {
-    use finance_query::{Capability, Provider, Providers};
+    use finance_query::{Capability, ListingStatus, Provider, Providers};
 
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -81,7 +81,7 @@ fn doc_block_line_161() {
             .build()
             .await?;
         let directory = providers.discovery().stock_list().await?;
-        let active = providers.discovery().listing_status(true).await?;
+        let active = providers.discovery().listing_status(ListingStatus::Active).await?;
         let profiles = providers.discovery().company_profiles_bulk(0).await?;
         println!("{} listed, {} active, {} profiles", directory.len(), active.len(), profiles.len());
         Ok(())

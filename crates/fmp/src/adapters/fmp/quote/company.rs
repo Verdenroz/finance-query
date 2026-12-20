@@ -267,7 +267,7 @@ fn to_delisted_symbol_match(dto: DelistedCompanyDTO) -> Option<SymbolMatch> {
 }
 
 /// Fetch canonical delisted-security listing status
-/// (`DiscoveryProvider::fetch_listing_status(active: false)`).
+/// (`DiscoveryProvider::fetch_listing_status(ListingStatus::Delisted)`).
 pub async fn fetch_delisted_listing_status_response() -> Result<Vec<SymbolMatch>> {
     Ok(delisted_companies(None)
         .await?

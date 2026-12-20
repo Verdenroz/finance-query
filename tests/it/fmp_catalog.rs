@@ -42,7 +42,11 @@ async fn directories_use_stock_routes_and_preserve_unknown_classification() {
     assert_eq!(rows[0].active, None);
     assert_eq!(rows[0].exchange, None);
     assert_eq!(rows[0].asset_type, None);
-    let rows = client.discovery().listing_status(true).await.unwrap();
+    let rows = client
+        .discovery()
+        .listing_status(finance_query::ListingStatus::Active)
+        .await
+        .unwrap();
     assert_eq!(rows.len(), 2);
     assert!(rows.iter().all(|row| row.active == Some(true)));
     assert_eq!(rows[1].asset_type, None);

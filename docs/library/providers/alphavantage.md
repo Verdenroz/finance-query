@@ -112,15 +112,15 @@ for h in etf.holdings.iter().take(10) {
 
 let disco = providers.discovery();
 let hits = disco.search("tesco", 10).await?;
-let listed = disco.listing_status(true).await?;   // every active listing
-let delisted = disco.listing_status(false).await?;
+let listed = disco.listing_status(ListingStatus::Active).await?; // every active listing
+let delisted = disco.listing_status(ListingStatus::Delisted).await?;
 ```
 
 | Method | Returns | Alpha Vantage function |
 |--------|---------|------------------------|
 | `Ticker::etf_profile()` | `EtfProfile` | `ETF_PROFILE` |
 | `Discovery::search(query, limit)` | `Vec<SymbolMatch>` | `SYMBOL_SEARCH` |
-| `Discovery::listing_status(active)` | `Vec<SymbolMatch>` | `LISTING_STATUS` |
+| `Discovery::listing_status(status)` | `Vec<SymbolMatch>` | `LISTING_STATUS` |
 | `Discovery::exchanges()` | `Vec<ExchangeInfo>` | `LISTING_STATUS` (derived) |
 
 `search` leaves `exchange` unset: Alpha Vantage reports a region, such as
