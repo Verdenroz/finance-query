@@ -344,12 +344,20 @@ pub fn build_symbol_events(
 }
 
 /// Whether a timestamp falls on a standard monthly options expiration, the
-/// third Friday of the month (a Friday with day-of-month in 15..=21).
+/// third Friday of the month (a Friday with day-of-month in 15..=21), or the
+/// Thursday before it when that Friday is a market holiday.
 fn is_monthly_expiration(timestamp: i64) -> bool {
-    use chrono::{Datelike, Weekday};
+    use chrono::{Datelike, Days, Weekday};
+    let is_third_friday =
+        |d: chrono::NaiveDate| d.weekday() == Weekday::Fri && (15..=21).contains(&d.day());
     DateTime::<Utc>::from_timestamp(timestamp, 0).is_some_and(|dt| {
         let d = dt.date_naive();
-        d.weekday() == Weekday::Fri && (15..=21).contains(&d.day())
+        is_third_friday(d)
+            || (d.weekday() == Weekday::Thu
+                && d.checked_add_days(Days::new(1)).is_some_and(|friday| {
+                    is_third_friday(friday)
+                        && crate::providers::market_calendar::is_full_holiday(friday)
+                }))
     })
 }
 
@@ -363,6 +371,24 @@ pub fn sort_events(events: &mut [CalendarEvent]) {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn a_holiday_on_the_third_friday_moves_expiration_to_thursday() {
+        let ts = |y, m, d| {
+            chrono::NaiveDate::from_ymd_opt(y, m, d)
+                .unwrap()
+                .and_hms_opt(0, 0, 0)
+                .unwrap()
+                .and_utc()
+                .timestamp()
+        };
+        // Juneteenth 2026 and Good Friday 2025 fall on the third Friday.
+        assert!(is_monthly_expiration(ts(2026, 6, 18)));
+        assert!(is_monthly_expiration(ts(2025, 4, 17)));
+        // An ordinary third Friday, and the Thursday before it.
+        assert!(is_monthly_expiration(ts(2026, 7, 17)));
+        assert!(!is_monthly_expiration(ts(2026, 7, 16)));
+    }
 
     fn sample_calendar() -> CalendarEvents {
         serde_json::from_value(json!({

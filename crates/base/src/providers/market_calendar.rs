@@ -89,6 +89,14 @@ fn holiday_entry(
 
 type Holidays = Vec<(NaiveDate, &'static str)>;
 
+/// Whether the market is closed all day on `date` for a holiday.
+pub(crate) fn is_full_holiday(date: NaiveDate) -> bool {
+    year_calendar(date.year())
+        .0
+        .iter()
+        .any(|(day, _)| *day == date)
+}
+
 fn year_calendar(year: i32) -> (Holidays, Holidays) {
     let mut full = vec![
         (
