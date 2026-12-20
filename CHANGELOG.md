@@ -17,12 +17,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- backtesting: Count every reference a condition reads in warmup (#1159)
+- backtesting: Fill portfolio orders when their symbol's next bar comes (#1162)
+- edgar: Link agent-filed filings under the company's CIK (#1155)
+- server: Charge an upstream fetch on every GraphQL root field (#1154)
+- edgar: Find section headings spaced with non-breaking spaces (#1160)
+- backtesting: Show ZigZag pivots only once they are confirmed (#1151)
+- yahoo: Leave out TTM ratios that mix listing and reporting currency (#1158)
+- edgar: Read 13F holdings from the latest original filing (#1161)
+- server: Return chart events and patterns that were requested (#1156)
+- format: Show a raw-only value in the Pretty format (#1157)
+- server: Expose the quote fields GqlQuote dropped (#1153)
+- yahoo: Resolve the session per call instead of pinning one client (#1152)
+- calendar: Emit one event for an estimated earnings window (#1149)
+- massive: Read full economic series and keep inflation a rate (#1150)
+- massive: Follow every page of an options chain (#1137)
+- kraken: Report chart ranges older than the candle cap as not supported (#1148)
+- wikipedia: Keep S&P 500 changes that share a spanned date (#1147)
+- fred: Follow every page of release dates (#1146)
+- massive: Report unknown index and futures tickers as not found (#1145)
+- streaming: Stop reconnecting when closed during a backoff (#1143)
+- backtesting: Fill a trailing stop gapped through at the open first (#1144)
+- streaming: Keep items that follow an error in a batch window (#1142)
+- mcp: Keep the chart interval when start is set (#1136)
+- alphavantage: Read transcripts sent as speaker entries (#1134)
+- edgar: Keep only insider trades in the requested issuer (#1133)
+- providers: Add EDGAR and the local calendar to shared-client sets (#1140)
+- ticker: Keep a provider's empty range on a cut-short chart (#1139)
+- tickers: Report per-symbol dividend failures in batch backtests (#1141)
+- indicators: Reset CMO sums when their last bar leaves the window (#1138)
+- alphavantage: Read the bulk quote price from close (#1135)
+- server: Key batch financials apart from single-symbol financials (#1131)
 - screener: Drop an empty peer group value (#1125)
 - server: Spec nested lists as array or page (#1124)
 - backtesting: Skip bad closes in margin calls (#1120)
 
 ### 🔧 Internal
 
+- Run soothfast tests on the desktop pool (#1163)
 - Pin the rustdoc toolchain for SDK publish (#1128)
 - Accept named probe drift from a manual run (#1119)
 
@@ -31,8 +63,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🔍 API surface
 
 ```
+ADDED    finance_query::EdgarFiling::edgar_url
+CHANGED  finance_query::ChartProvider (body)
+CHANGED  finance_query::EdgarFiling (signature)
 CHANGED  finance_query::ScreenerPeerGroup (signature)
+CHANGED  finance_query::ValueFormat (body)
+CHANGED  finance_query::backtesting::condition::Condition (body)
+CHANGED  finance_query::indicators::cmo (body)
+CHANGED  finance_query::indicators::cmo::cmo (body)
+CHANGED  finance_query::indicators::zigzag (body)
+CHANGED  finance_query::indicators::zigzag::zigzag (body)
+CHANGED  finance_query::streaming::Batched (body)
+CHANGED  finance_query::streaming::batch::Batched (body)
+CHANGED  finance_query::tickers::core::Tickers::backtest (body)
 ```
+
+### 📊 Gate movement
+
+| item | metric | was | now | delta |
+|---|---|---:|---:|---:|
+| `finance_query::bt_portfolio_3_symbols` | allocs | 33863.0 | 30630.0 | -9.5% |
+| `finance_query::ind_cmo` | instructions | 40985.0 | 35557.0 | -13.2% |
+| `finance_query::ind_zigzag` | instructions | 18113.0 | 17134.0 | -5.4% |
 
 
 ## [4.0.0-rc.1] - 2026-12-18
