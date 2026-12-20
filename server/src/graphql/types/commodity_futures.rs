@@ -49,7 +49,7 @@ pub struct GqlIndexConstituent {
     pub sub_sector: Option<String>,
     pub headquarters: Option<String>,
     pub date_first_added: Option<String>,
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
     pub founded: Option<String>,
 }
 

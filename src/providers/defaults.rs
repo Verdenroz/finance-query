@@ -18,7 +18,7 @@ fn edgar_details(
     Box::pin(async move {
         match finance_query_edgar::adapters::edgar::submissions_for_symbol(&symbol).await {
             Ok(subs) => {
-                details.cik = subs.cik.map(|cik| format!("{cik:010}"));
+                details.cik = subs.cik;
                 details.sic_code = subs.sic;
                 details.sic_description = subs.sic_description;
             }
@@ -105,7 +105,7 @@ mod tests {
         let provider = yahoo_provider(Arc::new(LazySession::new(ClientConfig::default())));
         let details = provider.fetch_symbol_details("AAPL").await.unwrap();
         assert_eq!(details.name.as_deref(), Some("Apple Inc."));
-        assert_eq!(details.cik.as_deref(), Some("0000320193"));
+        assert_eq!(details.cik, Some(320193));
         assert!(details.sic_description.is_some());
         assert!(details.list_date.is_none());
     }

@@ -515,7 +515,7 @@ type GqlCompanyProfile {
 	isEtf: Boolean
 	isAdr: Boolean
 	isFund: Boolean
-	cik: String
+	cik: Int
 	ipoDate: String
 	providerId: String
 }
@@ -943,7 +943,7 @@ type GqlEdgarSearchHit {
 	form: String
 	adsh: String
 	displayNames: [String!]!
-	ciks: [String!]!
+	ciks: [Int!]!
 }
 
 type GqlEdgarSearchResults {
@@ -1642,7 +1642,7 @@ type GqlIndexConstituent {
 	subSector: String
 	headquarters: String
 	dateFirstAdded: String
-	cik: String
+	cik: Int
 	founded: String
 }
 
@@ -3629,7 +3629,7 @@ type GqlSymbolDetails {
 	description: String
 	exchange: String
 	assetType: String
-	cik: String
+	cik: Int
 	sicCode: String
 	sicDescription: String
 	homepageUrl: String

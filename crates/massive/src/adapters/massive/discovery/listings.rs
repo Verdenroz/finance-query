@@ -8,6 +8,7 @@ use crate::adapters::massive::{build_client, invalid_page};
 use finance_query_base::init;
 use finance_query_base::providers::stock_listing::date;
 use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::common::numbers::parse_cik;
 use finance_query_base::{
     FinanceError, ListingStatus, PageCursor, PageMetadata, Provider, ProviderPage, Result,
     StockListing, StockListingRequest, StockType, SymbolDetails, TickerChange,
@@ -37,7 +38,7 @@ fn listing_to_canonical(row: TickerRefDTO) -> Result<StockListing> {
         stock_type: row.asset_type,
         locale: row.locale,
         active: row.active,
-        cik: row.cik,
+        cik: row.cik.as_deref().and_then(parse_cik),
         composite_figi: row.composite_figi,
         share_class_figi: row.share_class_figi,
         list_date: row.list_date.as_deref().and_then(parse_date),

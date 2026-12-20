@@ -42,7 +42,7 @@ fn listing_frames() {
             "stock_type:str",
             "locale:str",
             "active:bool",
-            "cik:str",
+            "cik:u64",
             "composite_figi:str",
             "share_class_figi:str",
             "list_date:date",

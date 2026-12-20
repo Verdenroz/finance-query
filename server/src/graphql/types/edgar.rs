@@ -119,7 +119,7 @@ pub struct GqlEdgarSearchHit {
     pub form: Option<String>,
     pub adsh: Option<String>,
     pub display_names: Vec<String>,
-    pub ciks: Vec<String>,
+    pub ciks: Vec<u64>,
 }
 
 // ── CIK resolution ──────────────────────────────────────────────────────────

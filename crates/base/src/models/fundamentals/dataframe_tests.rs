@@ -28,7 +28,7 @@ fn company_profile_columns() {
         "is_etf:bool",
         "is_adr:bool",
         "is_fund:bool",
-        "cik:str",
+        "cik:u64",
         "ipo_date:date",
         "provider_id:cat",
     ];

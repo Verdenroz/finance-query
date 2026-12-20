@@ -75,8 +75,8 @@ pub struct SymbolDetails {
     pub exchange: Option<String>,
     /// Asset type.
     pub asset_type: Option<String>,
-    /// SEC Central Index Key.
-    pub cik: Option<String>,
+    /// SEC Central Index Key, when the provider reports one.
+    pub cik: Option<u64>,
     /// SIC classification code.
     pub sic_code: Option<String>,
     /// SIC classification description.
