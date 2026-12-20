@@ -76,6 +76,7 @@ pub mod quote {
     pub use crate::models::corporate::fund_performance::AnnualTotalReturns;
     pub use crate::models::corporate::fund_performance::PastQuarterlyReturns;
     pub use crate::models::corporate::fund_performance::PerformanceOverviewCat;
+    pub use crate::models::corporate::fund_performance::QuarterlyReturn;
     pub use crate::models::corporate::fund_performance::RiskOverviewStatistics;
     pub use crate::models::corporate::fund_performance::RiskOverviewStatisticsCat;
     pub use crate::models::corporate::fund_performance::RiskStatistic;
