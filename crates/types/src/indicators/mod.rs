@@ -202,7 +202,6 @@ pub(crate) fn invalid_parameter(param: &str, reason: std::fmt::Arguments<'_>) ->
     }
 }
 
-#[inline]
 /// The last index of every `period`-bar window whose volumes are all zero.
 ///
 /// Rolling volume sums leave rounding residue once the last traded bar leaves
@@ -225,6 +224,7 @@ pub(crate) fn empty_volume_windows(
         .flatten()
 }
 
+#[inline]
 pub(crate) fn ensure_period(param: &str, period: usize) -> Result<()> {
     if period > 0 {
         return Ok(());
