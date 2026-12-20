@@ -11,11 +11,11 @@ use serde::Deserialize;
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlRatingConsensus {
     pub symbol: Option<String>,
-    pub strong_buy: Option<i64>,
-    pub buy: Option<i64>,
-    pub hold: Option<i64>,
-    pub sell: Option<i64>,
-    pub strong_sell: Option<i64>,
+    pub strong_buy: Option<i32>,
+    pub buy: Option<i32>,
+    pub hold: Option<i32>,
+    pub sell: Option<i32>,
+    pub strong_sell: Option<i32>,
     pub consensus: Option<String>,
 }
 
