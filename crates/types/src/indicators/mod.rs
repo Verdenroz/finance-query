@@ -914,9 +914,9 @@ impl Indicator {
             Self::AwesomeOscillator { slow, .. } => slow,
             Self::CoppockCurve {
                 long_roc,
+                short_roc,
                 wma_period,
-                ..
-            } => long_roc + wma_period,
+            } => long_roc.max(short_roc) + wma_period,
             Self::Adx { period } => 2 * period,
             Self::Aroon { period } => period + 1,
             Self::Supertrend { period, .. } => period,
@@ -994,6 +994,17 @@ mod tests {
             .into_iter()
             .all(|series| first_defined(series).is_some_and(|i| i < warmup))
         );
+    }
+
+    #[test]
+    fn coppock_warmup_uses_the_longer_roc() {
+        let closes: Vec<f64> = (0..60).map(|i| 100.0 + (i % 7) as f64).collect();
+        let indicator = Indicator::coppock_curve(5, 14, 10);
+
+        let result = coppock_curve(&closes, 5, 14, 10).unwrap();
+        let first_defined = result.iter().position(Option::is_some).unwrap();
+
+        assert_eq!(indicator.warmup_bars(), first_defined + 1);
     }
 
     #[test]
