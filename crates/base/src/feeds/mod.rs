@@ -274,26 +274,65 @@ pub async fn fetch(source: FeedSource) -> Result<Vec<FeedEntry>> {
 /// Fetch multiple feed sources concurrently and merge the results.
 ///
 /// Results are deduplicated by URL and sorted newest-first when dates are available.
-/// Feeds that fail individually are skipped (not propagated as errors).
+/// Feeds that fail individually are skipped, as long as at least one source
+/// answers. When every source fails, the first source's error is returned
+/// rather than an empty list that reads as "no news".
 ///
 /// A single `reqwest::Client` is shared across all concurrent fetches within
 /// this call, reusing connection pools and TLS state.
 pub async fn fetch_all(sources: impl IntoIterator<Item = FeedSource>) -> Result<Vec<FeedEntry>> {
+    merge_results(fetch_each(sources).await?)
+}
+
+/// Like [`fetch_all`], but a poll where every source fails is an empty list,
+/// so a polling caller tries the sources again on its next tick.
+pub(crate) async fn fetch_answering(sources: Vec<FeedSource>) -> Result<Vec<FeedEntry>> {
+    merge_results(
+        fetch_each(sources)
+            .await?
+            .into_iter()
+            .filter(Result::is_ok)
+            .collect(),
+    )
+}
+
+async fn fetch_each(
+    sources: impl IntoIterator<Item = FeedSource>,
+) -> Result<Vec<Result<Vec<FeedEntry>>>> {
     let client = build_feed_client()?;
     let pairs: Vec<(String, String)> = sources.into_iter().map(|s| (s.url(), s.name())).collect();
     let futures: Vec<_> = pairs
         .iter()
         .map(|(url, name)| fetch_with_client(&client, url, name))
         .collect();
+    Ok(join_all(futures).await)
+}
 
-    let results = join_all(futures).await;
-
+/// Merges per-source results: failures are skipped unless every source
+/// failed, in which case the first error is returned.
+fn merge_results(results: Vec<Result<Vec<FeedEntry>>>) -> Result<Vec<FeedEntry>> {
+    let mut first_error = None;
+    let mut any_ok = false;
     let mut seen_urls: HashSet<String> = HashSet::new();
-    let mut entries: Vec<FeedEntry> = results
-        .into_iter()
-        .flat_map(|r| r.unwrap_or_default())
-        .filter(|e| seen_urls.insert(e.link.clone()))
-        .collect();
+    let mut entries: Vec<FeedEntry> = Vec::new();
+    for result in results {
+        match result {
+            Ok(batch) => {
+                any_ok = true;
+                entries.extend(
+                    batch
+                        .into_iter()
+                        .filter(|e| seen_urls.insert(e.link.clone())),
+                );
+            }
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    if !any_ok && let Some(e) = first_error {
+        return Err(e);
+    }
 
     // Sort newest-first where dates are present
     entries.sort_by_key(|e| std::cmp::Reverse(e.published_at));
@@ -324,6 +363,49 @@ pub fn parse_bytes(bytes: &[u8], source_name: &str) -> Result<Vec<FeedEntry>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::FinanceError;
+
+    fn entry(link: &str, published_at: i64) -> FeedEntry {
+        FeedEntry {
+            title: link.to_string(),
+            link: link.to_string(),
+            published_at: Some(published_at),
+            summary: None,
+            source: "test".to_string(),
+        }
+    }
+
+    #[test]
+    fn every_source_failing_returns_the_first_error() {
+        let results = vec![
+            Err(FinanceError::timeout(Duration::from_secs(1))),
+            Err(FinanceError::not_found("HTTP 404 Not Found")),
+        ];
+        let err = merge_results(results).unwrap_err();
+        assert!(matches!(err, FinanceError::Timeout { .. }));
+    }
+
+    #[test]
+    fn one_answering_source_skips_the_failures() {
+        let results = vec![
+            Err(FinanceError::timeout(Duration::from_secs(1))),
+            Ok(vec![entry("https://a", 1), entry("https://b", 2)]),
+            Ok(vec![entry("https://a", 1)]),
+        ];
+        let entries = merge_results(results).unwrap();
+        let links: Vec<_> = entries.iter().map(|e| e.link.as_str()).collect();
+        assert_eq!(links, ["https://b", "https://a"]);
+    }
+
+    #[test]
+    fn an_empty_answer_is_not_an_error() {
+        let results = vec![
+            Err(FinanceError::not_found("HTTP 404 Not Found")),
+            Ok(vec![]),
+        ];
+        assert!(merge_results(results).unwrap().is_empty());
+        assert!(merge_results(vec![]).unwrap().is_empty());
+    }
 
     #[test]
     fn test_feed_source_urls() {

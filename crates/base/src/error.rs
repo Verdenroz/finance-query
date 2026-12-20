@@ -556,13 +556,20 @@ impl FinanceError {
     }
 
     /// Check if this error is retriable
+    ///
+    /// A rejected credential is not: retrying a bad API key or an undeclared
+    /// User-Agent fails the same way. Yahoo is the exception, since its cookie
+    /// + crumb session expires and a new handshake recovers it.
     pub fn is_retriable(&self) -> bool {
         matches!(
             self,
             FinanceError::Timeout { .. }
                 | FinanceError::RateLimited { .. }
                 | FinanceError::Network { .. }
-                | FinanceError::AuthenticationFailed { .. }
+                | FinanceError::AuthenticationFailed {
+                    provider: Some(Provider::Yahoo),
+                    ..
+                }
                 | FinanceError::Server { .. }
         ) || matches!(self, FinanceError::ExternalApi { status, .. } if *status >= 500)
             || matches!(self, FinanceError::Http { .. } if !self.is_body_decode())
@@ -816,7 +823,17 @@ mod tests {
     fn test_error_is_retriable() {
         assert!(FinanceError::timeout(Duration::from_secs(5)).is_retriable());
         assert!(FinanceError::rate_limited(None).is_retriable());
-        assert!(FinanceError::authentication_failed("test").is_retriable());
+        assert!(!FinanceError::authentication_failed("test").is_retriable());
+        assert!(
+            !FinanceError::authentication_failed("bad key")
+                .with_provider(Provider::Fmp)
+                .is_retriable()
+        );
+        assert!(
+            FinanceError::authentication_failed("HTTP 401")
+                .with_provider(Provider::Yahoo)
+                .is_retriable()
+        );
         assert!(FinanceError::server(500, "test").is_retriable());
         assert!(!FinanceError::symbol_not_found("AAPL", "test").is_retriable());
         assert!(!FinanceError::invalid_parameter("test", "invalid").is_retriable());
