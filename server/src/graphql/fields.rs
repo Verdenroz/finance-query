@@ -785,7 +785,7 @@ pub const GQL_COMPANY_PROFILE_VALID_FIELDS: &[&str] = &[
     "country",
     "sector",
     "industry",
-    "marketCapitalization",
+    "marketCap",
     "isin",
     "cusip",
     "active",

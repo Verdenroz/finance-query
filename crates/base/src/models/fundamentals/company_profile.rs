@@ -36,7 +36,7 @@ pub struct CompanyProfile {
     /// GICS industry.
     pub industry: Option<String>,
     /// Market capitalization.
-    pub market_capitalization: Option<f64>,
+    pub market_cap: Option<f64>,
     /// Provider-reported ISIN, preserving its exact text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub isin: Option<String>,

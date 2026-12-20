@@ -86,7 +86,7 @@ async fn bulk_csv_handles_bom_quotes_newlines_optional_cells_and_exact_identifie
     assert_eq!(rows[0].ipo_date, Some(crate::day("1980-12-12")));
     assert_eq!(rows[0].active, Some(true));
     assert_eq!(rows[0].is_etf, Some(false));
-    assert_eq!(rows[0].market_capitalization, Some(100.5));
+    assert_eq!(rows[0].market_cap, Some(100.5));
     assert_eq!(rows[0].provider_id, Some(Provider::Fmp));
     assert_eq!(rows[1].cik, None);
     assert_eq!(rows[1].ipo_date, None);

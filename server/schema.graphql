@@ -508,7 +508,7 @@ type GqlCompanyProfile {
 	country: String
 	sector: String
 	industry: String
-	marketCapitalization: Float
+	marketCap: Float
 	isin: String
 	cusip: String
 	active: Boolean

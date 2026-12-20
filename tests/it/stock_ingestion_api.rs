@@ -332,7 +332,7 @@ async fn stock_ingestion_fmp_profile_preserves_identity_and_rejects_mismatches()
         .unwrap();
     assert_eq!(row.cik, Some(42));
     assert_eq!(row.ipo_date, Some(crate::day("1996-05-09")));
-    assert_eq!(row.market_capitalization, Some(123.5));
+    assert_eq!(row.market_cap, Some(123.5));
     assert!(
         client
             .ticker("WRONG")
