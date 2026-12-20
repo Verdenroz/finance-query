@@ -53,6 +53,10 @@ macro_rules! indicator_ref {
                 vec![Indicator::$ctor($(self.$field),*)]
             }
 
+            fn warmup_bars(&self) -> usize {
+                Indicator::$ctor($(self.$field),*).warmup_bars()
+            }
+
             fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
                 visit(self.key());
             }
