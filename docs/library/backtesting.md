@@ -1214,8 +1214,7 @@ let report = GridSearch::new()
 ```
 
 `ParetoReport` carries the `front` (sorted best-first on the first objective, each
-point holding its `params`, `result`, and per-objective `scores`, each an
-`ObjectiveScore` that is a finite `Value`, `Unbounded` or `Undefined`) alongside three
+point holding its `params`, `result`, and per-objective `scores`, each an `ObjectiveScore` that is a finite `Value`, `Unbounded` or `Undefined`) alongside three
 counts that partition every evaluation: `front.len()`, `dominated_count`, and
 `non_finite_count`.
 
