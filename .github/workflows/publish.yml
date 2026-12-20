@@ -77,10 +77,8 @@ jobs:
             exit 1
           fi
 
-      # Trusted publishing cannot do a crate's first publish. A new crate goes
-      # out either by hand before the tag (`make publish-crates`), which the
-      # script then skips, or with CARGO_REGISTRY_TOKEN scoped to publish-new
-      # on finance-query-*.
+      # Trusted publishing cannot do a crate's first publish: publish a new crate
+      # by hand before the tag (CONTRIBUTING.md, "Release process").
       - name: Publish finance-query-derive
         run: bash .github/scripts/publish_crates.sh finance-query-derive
         env:
@@ -91,7 +89,7 @@ jobs:
           bash .github/scripts/publish_crates.sh
           --except finance-query --except finance-query-derive
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN || steps.auth.outputs.token }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
 
       # The first OIDC token can expire while the library crates index.
       - name: Authenticate to crates.io again (OIDC)
