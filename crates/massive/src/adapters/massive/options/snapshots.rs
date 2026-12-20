@@ -101,14 +101,43 @@ pub struct OptionsSnapshotTradeDTO {
     pub timeframe: Option<String>,
 }
 
+/// The session aggregate inside an options snapshot. Unlike the stock
+/// snapshot's single-letter bar keys, options snapshots spell the fields out.
+/// A contract that hasn't traded yet in the session carries only `volume` and
+/// `previous_close`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct OptionsSnapshotDayDTO {
+    /// Change from the previous close.
+    pub change: Option<f64>,
+    /// Percent change from the previous close.
+    pub change_percent: Option<f64>,
+    /// Session close (latest price while the session is open).
+    pub close: Option<f64>,
+    /// Session high.
+    pub high: Option<f64>,
+    /// When the aggregate last changed (nanoseconds).
+    pub last_updated: Option<i64>,
+    /// Session low.
+    pub low: Option<f64>,
+    /// Session open.
+    pub open: Option<f64>,
+    /// Previous session's close.
+    pub previous_close: Option<f64>,
+    /// Session volume.
+    pub volume: Option<f64>,
+    /// Session volume-weighted average price.
+    pub vwap: Option<f64>,
+}
+
 /// A single options contract snapshot from the chain or individual lookup.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct OptionsSnapshotDTO {
     /// Break-even price for the contract.
     pub break_even_price: Option<f64>,
-    /// Current day aggregate data.
-    pub day: Option<SnapshotAggDTO>,
+    /// Current session's aggregate for the contract.
+    pub day: Option<OptionsSnapshotDayDTO>,
     /// Contract details (strike, expiration, type).
     pub details: Option<OptionsSnapshotDetailsDTO>,
     /// Option greeks (delta, gamma, theta, vega).
@@ -157,11 +186,8 @@ fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> Option<OptionContract> {
         last_price: last_trade
             .and_then(|t| t.price)
             .or_else(|| day.and_then(|d| d.close)),
-        change: last_trade
-            .and_then(|t| t.price)
-            .zip(day.and_then(|d| d.open))
-            .map(|(price, open)| price - open),
-        change_percent: None,
+        change: day.and_then(|d| d.change),
+        change_percent: day.and_then(|d| d.change_percent),
         volume: day.and_then(|d| d.volume),
         open_interest: s.open_interest.map(|v| v as f64),
         bid: last_quote.and_then(|q| q.bid),
@@ -314,7 +340,12 @@ mod tests {
                     "results": [
                         {
                             "break_even_price": 155.30,
-                            "day": { "o": 5.10, "h": 5.50, "l": 4.90, "c": 5.30, "v": 1200.0 },
+                            "day": {
+                                "change": 0.25, "change_percent": 4.95, "close": 5.30,
+                                "high": 5.50, "last_updated": 1705363200000000000_i64,
+                                "low": 4.90, "open": 5.10, "previous_close": 5.05,
+                                "volume": 1200.0, "vwap": 5.21
+                            },
                             "details": {
                                 "contract_type": "call",
                                 "exercise_style": "american",
@@ -379,6 +410,11 @@ mod tests {
         assert!((details.strike_price.unwrap() - 150.0).abs() < 0.01);
 
         assert_eq!(results[0].open_interest, Some(25000));
+
+        let contract = map_snapshot_to_contract(&results[0]).unwrap();
+        assert_eq!(contract.volume, Some(1200.0));
+        assert_eq!(contract.change, Some(0.25));
+        assert_eq!(contract.change_percent, Some(4.95));
     }
 
     fn chain_page(ticker: &str, next_url: Option<String>) -> String {
