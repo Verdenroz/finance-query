@@ -137,6 +137,7 @@ impl PriceMerger {
                 if let Some(t) = trade.t {
                     snapshot.timestamp_ms = Some(t);
                 }
+                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             MassiveMessage::Quote(quote) => {
@@ -161,6 +162,7 @@ impl PriceMerger {
                     && wire_price(class, quote.ap).is_some()
                 {
                     snapshot.price = midpoint(snapshot);
+                    recompute_change(snapshot);
                 }
                 Some(snapshot.clone())
             }
@@ -172,6 +174,7 @@ impl PriceMerger {
                     snapshot.timestamp_ms = Some(t);
                 }
                 snapshot.price = midpoint(snapshot).or(snapshot.price);
+                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             MassiveMessage::Aggregate(agg) => {
@@ -180,8 +183,8 @@ impl PriceMerger {
                 snapshot.open_price = agg
                     .op
                     .map_or(snapshot.open_price, |op| wire_price(class, Some(op)));
-                snapshot.day_high = extreme(snapshot.day_high, agg.h, f64::max);
-                snapshot.day_low = extreme(snapshot.day_low, agg.l, f64::min);
+                snapshot.day_high = extreme(snapshot.day_high, wire_price(class, agg.h), f64::max);
+                snapshot.day_low = extreme(snapshot.day_low, wire_price(class, agg.l), f64::min);
                 snapshot.day_volume = agg.av.or(snapshot.day_volume);
                 if let Some(e) = agg.e {
                     snapshot.timestamp_ms = Some(e);
@@ -195,6 +198,7 @@ impl PriceMerger {
                 if let Some(t) = index.t {
                     snapshot.timestamp_ms = Some(t);
                 }
+                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             _ => None,
@@ -584,6 +588,35 @@ mod tests {
             .expect("aggregate dropped");
         assert_eq!(snapshot.price, Some(186.19));
         assert!(snapshot.change.is_some_and(|c| (c - 6.19).abs() < 1e-9));
+    }
+
+    #[test]
+    fn a_trade_after_the_aggregate_moves_the_change() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":185.0,"e":1},
+                        {"ev":"T","sym":"AAPL","p":189.0,"t":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("trade dropped");
+        assert_eq!(snapshot.price, Some(189.0));
+        assert_eq!(snapshot.change, Some(9.0));
+        assert_eq!(snapshot.change_percent, Some(5.0));
+    }
+
+    #[test]
+    fn a_zero_aggregate_low_or_high_leaves_the_day_range() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"h":190.0,"l":175.0,"c":185.0,"e":1},
+                        {"ev":"AM","sym":"AAPL","h":0,"l":0,"c":186.0,"e":2}]"#;
+        let snapshot = events(frame)
+            .into_iter()
+            .filter_map(|msg| merger.apply(msg))
+            .last()
+            .expect("aggregate dropped");
+        assert_eq!(snapshot.day_low, Some(175.0));
+        assert_eq!(snapshot.day_high, Some(190.0));
     }
 
     #[test]
