@@ -8,7 +8,7 @@ use finance_query_types::{Candle, Dividend};
 
 use super::exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
 use super::sizing::SizingSeries;
-use super::{BacktestEngine, precompute};
+use super::{BacktestEngine, htf_warmup, precompute};
 
 impl BacktestEngine {
     // ── Core simulation ───────────────────────────────────────────────────────
@@ -49,6 +49,7 @@ impl BacktestEngine {
 
         // Pre-compute all required indicators (base timeframe + HTF stretched arrays)
         let indicators = precompute(candles, &strategy)?;
+        let warmup = warmup.max(htf_warmup(&strategy, &indicators));
 
         let sink = SlotSink::new();
         strategy.setup(IndicatorSeries::new(&indicators, &sink))?;

@@ -191,6 +191,12 @@ impl<C: Condition> Condition for HtfCondition<C> {
         self.inner.validate()
     }
 
+    /// The inner condition's warmup in base bars. Its higher-timeframe series
+    /// span more bars than that; the engine waits for those to be defined.
+    fn warmup_bars(&self) -> usize {
+        self.inner.warmup_bars()
+    }
+
     fn description(&self) -> String {
         format!("htf({}, {})", self.interval, self.inner.description())
     }
@@ -420,6 +426,37 @@ mod tests {
                 )
             })
             .collect()
+    }
+
+    #[test]
+    fn a_negated_htf_condition_waits_for_its_higher_timeframe_series() {
+        let candles = daily_candles(&zigzag_prices(180));
+        let strategy = StrategyBuilder::new("Not HTF")
+            .entry(htf(Interval::OneWeek, price().above(sma(10))).not())
+            .exit(price().below(0.0))
+            .build();
+        let result = BacktestEngine::new(BacktestConfig::zero_cost())
+            .run("TEST", &candles, strategy)
+            .unwrap();
+        // Ten completed weeks before the weekly SMA exists.
+        let first_entry = result.trades.first().map(|t| t.entry_timestamp);
+        assert!(
+            first_entry.is_none_or(|ts| ts >= 63 * 86_400),
+            "entered at {first_entry:?}, before the weekly SMA is defined"
+        );
+    }
+
+    #[test]
+    fn builder_warmup_covers_relative_volume() {
+        let strategy = StrategyBuilder::new("RVOL")
+            .entry(relative_volume(20).above(1.5))
+            .exit(relative_volume(20).below(0.5))
+            .build();
+        assert!(
+            strategy.warmup_period() >= 22,
+            "{}",
+            strategy.warmup_period()
+        );
     }
 
     /// Golden trade sequence. Precomputing the HTF lookup keys must not change

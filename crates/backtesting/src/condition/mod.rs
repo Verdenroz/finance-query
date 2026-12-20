@@ -152,6 +152,29 @@ pub trait Condition: Clone + Send + Sync + 'static {
         Ok(())
     }
 
+    /// Bars of history this condition needs before every reference it reads
+    /// has a value: one past the first bar where all of them are defined.
+    ///
+    /// The default covers the built-in and custom series it requires.
+    /// Conditions over references that look back over candles on their own,
+    /// such as `relative_volume`, report those references' warmup, so
+    /// [`StrategyBuilder`](crate::StrategyBuilder) waits for them too.
+    fn warmup_bars(&self) -> usize {
+        let built_in = self
+            .required_indicators()
+            .iter()
+            .map(Indicator::warmup_bars)
+            .max()
+            .unwrap_or(0);
+        let custom = self
+            .custom_indicators()
+            .iter()
+            .map(CustomSeries::warmup_bars)
+            .max()
+            .unwrap_or(0);
+        built_in.max(custom)
+    }
+
     /// Get a human-readable description of this condition.
     ///
     /// This is used for logging, debugging, and signal reporting.

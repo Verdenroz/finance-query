@@ -62,6 +62,10 @@ impl<C1: Condition, C2: Condition> Condition for And<C1, C2> {
         self.right.series_keys(visit);
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.left.warmup_bars().max(self.right.warmup_bars())
+    }
+
     fn description(&self) -> String {
         format!(
             "({} AND {})",
@@ -124,6 +128,10 @@ impl<C1: Condition, C2: Condition> Condition for Or<C1, C2> {
         self.right.series_keys(visit);
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.left.warmup_bars().max(self.right.warmup_bars())
+    }
+
     fn description(&self) -> String {
         format!(
             "({} OR {})",
@@ -173,6 +181,10 @@ impl<C: Condition> Condition for Not<C> {
 
     fn series_keys(&self, visit: &mut dyn FnMut(&str)) {
         self.inner.series_keys(visit);
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.inner.warmup_bars()
     }
 
     fn description(&self) -> String {
@@ -277,6 +289,14 @@ impl<C: Condition> Condition for All<C> {
         }
     }
 
+    fn warmup_bars(&self) -> usize {
+        self.conditions
+            .iter()
+            .map(Condition::warmup_bars)
+            .max()
+            .unwrap_or(0)
+    }
+
     fn description(&self) -> String {
         let descs: Vec<_> = self.conditions.iter().map(|c| c.description()).collect();
         format!("ALL({})", descs.join(" AND "))
@@ -332,6 +352,14 @@ impl<C: Condition> Condition for Any<C> {
         for c in &self.conditions {
             c.series_keys(visit);
         }
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.conditions
+            .iter()
+            .map(Condition::warmup_bars)
+            .max()
+            .unwrap_or(0)
     }
 
     fn description(&self) -> String {

@@ -371,6 +371,22 @@ pub(crate) fn compute_for_candles(
     Ok(groups?.into_iter().flatten().collect())
 }
 
+/// Warmup that covers the strategy's higher-timeframe series, counted like
+/// [`Strategy::warmup_period`]: one past the last of their first defined bars,
+/// so the first bar the strategy sees has every one of them. A strategy's own
+/// warmup can't know it, since an HTF series spans a number of base bars that
+/// depends on the candles. A series never defined is left out.
+pub(crate) fn htf_warmup<S: Strategy>(strategy: &S, indicators: &SeriesMap) -> usize {
+    strategy
+        .htf_requirements()
+        .iter()
+        .filter_map(|spec| indicators.get(&spec.htf_key))
+        .filter_map(|series| series.iter().position(Option::is_some))
+        .map(|first| first + 1)
+        .max()
+        .unwrap_or(0)
+}
+
 /// Pre-compute every series the strategy reads: built-in indicators, stretched
 /// HTF arrays, then custom series.
 ///

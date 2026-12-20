@@ -4,8 +4,8 @@ use indexmap::IndexMap;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use crate::engine::{
-    BacktestEngine, credit_dividends, precompute, update_position_extremes, update_trailing_hwm,
-    validate_series_order,
+    BacktestEngine, credit_dividends, htf_warmup, precompute, update_position_extremes,
+    update_trailing_hwm, validate_series_order,
 };
 use crate::error::{BacktestError, Result};
 use crate::result::EquityPoint;
@@ -132,7 +132,8 @@ impl PortfolioEngine {
         for ((data, mut strategy), indicators) in symbol_data.iter().zip(strategies).zip(&maps) {
             let warmup = strategy
                 .warmup_period()
-                .max(self.config.base.sizing_warmup());
+                .max(self.config.base.sizing_warmup())
+                .max(htf_warmup(&strategy, indicators));
             let track_extremes = strategy.tracks_position_extremes();
             let strategy_name = strategy.name().to_string();
             strategy.setup(IndicatorSeries::new(indicators, &sink))?;

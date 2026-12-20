@@ -59,6 +59,7 @@ struct BoxedCondition {
     htf_requirements: Vec<HtfIndicatorSpec>,
     custom_indicators: Vec<CustomSeries>,
     tracks_position_extremes: bool,
+    warmup_bars: usize,
     description: String,
 }
 
@@ -68,6 +69,7 @@ impl BoxedCondition {
         let htf_requirements = cond.htf_requirements();
         let custom_indicators = cond.custom_indicators();
         let tracks_position_extremes = cond.tracks_position_extremes();
+        let warmup_bars = cond.warmup_bars();
         let description = cond.description();
         Self {
             condition: Box::new(cond),
@@ -75,6 +77,7 @@ impl BoxedCondition {
             htf_requirements,
             custom_indicators,
             tracks_position_extremes,
+            warmup_bars,
             description,
         }
     }
@@ -105,6 +108,10 @@ impl BoxedCondition {
 
     fn tracks_position_extremes(&self) -> bool {
         self.tracks_position_extremes
+    }
+
+    fn warmup_bars(&self) -> usize {
+        self.warmup_bars
     }
 
     fn description(&self) -> &str {
@@ -444,8 +451,23 @@ impl<E: Condition, X: Condition> Strategy for CustomStrategy<E, X> {
                     .iter()
                     .map(CustomSeries::warmup_bars),
             )
+            .chain([
+                self.entry_condition.warmup_bars(),
+                self.exit_condition.warmup_bars(),
+            ])
+            .chain(
+                [
+                    &self.short_entry_condition,
+                    &self.short_exit_condition,
+                    &self.regime_filter,
+                ]
+                .into_iter()
+                .flatten()
+                .map(BoxedCondition::warmup_bars),
+            )
             .max()
-            .unwrap_or(1);
+            .unwrap_or(1)
+            .max(1);
 
         max_warmup + 1
     }
