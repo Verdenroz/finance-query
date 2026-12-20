@@ -182,6 +182,22 @@ pub(crate) async fn fetch_earnings_transcript_response(
     };
     let av_quarter = format!("{year}{quarter}");
     let dto = earnings_call_transcript(symbol, &av_quarter).await?;
+    to_transcript(dto, quarter, year)
+}
+
+/// Alpha Vantage answers a quarter it has no transcript for with an empty
+/// `transcript`; report that as not found so another provider can answer.
+fn to_transcript(
+    dto: EarningsCallTranscriptDTO,
+    quarter: finance_query_base::FiscalQuarter,
+    year: i32,
+) -> Result<finance_query_base::models::corporate::earnings_transcript::EarningsTranscript> {
+    if dto.transcript.trim().is_empty() {
+        return Err(FinanceError::symbol_not_found(
+            dto.symbol,
+            format!("no earnings call transcript for {}", dto.quarter),
+        ));
+    }
     Ok(init!(
         finance_query_base::models::corporate::earnings_transcript::EarningsTranscript {
             symbol: Some(dto.symbol),
@@ -360,6 +376,21 @@ mod tests {
             transcript_text(Some(&value)),
             "Olympia McNerney (Investor Relations): Welcome.\n\nOperator: First question."
         );
+    }
+
+    #[test]
+    fn an_empty_transcript_is_not_found() {
+        let dto = |transcript: &str| EarningsCallTranscriptDTO {
+            symbol: "AAPL".to_string(),
+            quarter: "2024Q1".to_string(),
+            transcript: transcript.to_string(),
+        };
+        let q1 = finance_query_base::FiscalQuarter::Q1;
+
+        let err = to_transcript(dto(""), q1, 2024).unwrap_err();
+        assert!(err.is_not_found(), "{err:?}");
+        let transcript = to_transcript(dto("Operator: Welcome."), q1, 2024).unwrap();
+        assert_eq!(transcript.text, "Operator: Welcome.");
     }
 
     #[test]
