@@ -3,6 +3,7 @@
 use finance_query_base::init;
 use finance_query_base::models::filings::{FilingSearchHit, FilingSearchResults};
 use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::common::numbers::parse_cik;
 use serde::Deserialize;
 
 /// Top-level `search-index` response.
@@ -70,15 +71,16 @@ struct EdgarSearchSourceDTO {
 impl From<EdgarSearchHitDTO> for FilingSearchHit {
     fn from(d: EdgarSearchHitDTO) -> Self {
         let source = d.source.unwrap_or_default();
+        let ciks: Vec<u64> = source.ciks.iter().filter_map(|c| parse_cik(c)).collect();
         init!(FilingSearchHit {
             accession_number: source.adsh,
             form: source.form,
             filed_date: source.file_date.as_deref().and_then(parse_date),
             period_ending: source.period_ending.as_deref().and_then(parse_date),
             score: d.score,
-            url: hit_url(d.id.as_deref(), &source.ciks),
+            url: hit_url(d.id.as_deref(), &ciks),
             company_names: source.display_names,
-            ciks: source.ciks,
+            ciks,
         })
     }
 }
@@ -86,15 +88,12 @@ impl From<EdgarSearchHitDTO> for FilingSearchHit {
 /// EFTS hit ids are `"{accession}:{document}"`; the document half is what makes
 /// a direct archive URL possible, so a hit without it gets no URL rather than a
 /// guessed one.
-fn hit_url(id: Option<&str>, ciks: &[String]) -> Option<String> {
+fn hit_url(id: Option<&str>, ciks: &[u64]) -> Option<String> {
     let (accession, document) = id?.split_once(':')?;
     if document.is_empty() {
         return None;
     }
-    let cik = ciks.first()?.trim_start_matches('0');
-    if cik.is_empty() {
-        return None;
-    }
+    let cik = ciks.first()?;
     Some(format!(
         "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
         cik,
@@ -183,11 +182,10 @@ mod tests {
 
     #[test]
     fn hit_url_declines_incomplete_inputs() {
-        let ciks = vec!["0000320193".to_string()];
+        let ciks = [320193];
         assert_eq!(hit_url(None, &ciks), None);
         assert_eq!(hit_url(Some("0000320193-24-000123:"), &ciks), None);
         assert_eq!(hit_url(Some("a:b.htm"), &[]), None);
-        assert_eq!(hit_url(Some("a:b.htm"), &["0000".to_string()]), None);
     }
 
     #[test]

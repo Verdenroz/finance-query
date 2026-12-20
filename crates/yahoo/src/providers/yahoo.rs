@@ -425,7 +425,7 @@ fn profile_and_price_to_company_profile(
         country: profile.as_ref().and_then(|p| p.country.clone()),
         sector: profile.as_ref().and_then(|p| p.sector.clone()),
         industry: profile.as_ref().and_then(|p| p.industry.clone()),
-        market_capitalization: price
+        market_cap: price
             .as_ref()
             .and_then(|p| p.market_cap.as_ref())
             .and_then(|v| v.raw)
@@ -457,7 +457,7 @@ fn profile_and_price_to_symbol_details(
             description: company_profile.description,
             exchange: company_profile.exchange,
             asset_type: company_profile.asset_type,
-            market_cap: company_profile.market_capitalization,
+            market_cap: company_profile.market_cap,
             cik: None,
             sic_code: None,
             sic_description: None,
@@ -1587,7 +1587,7 @@ mod tests {
         assert_eq!(company.country.as_deref(), Some("United States"));
         assert_eq!(company.sector.as_deref(), Some("Technology"));
         assert_eq!(company.industry.as_deref(), Some("Consumer Electronics"));
-        assert_eq!(company.market_capitalization, Some(3_000_000_000_000.0));
+        assert_eq!(company.market_cap, Some(3_000_000_000_000.0));
     }
 
     #[test]

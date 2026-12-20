@@ -80,13 +80,13 @@ async fn bulk_csv_handles_bom_quotes_newlines_optional_cells_and_exact_identifie
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].name.as_deref(), Some("Apple, Inc."));
     assert_eq!(rows[0].description.as_deref(), Some("Line one\nLine two"));
-    assert_eq!(rows[0].cik.as_deref(), Some("0000320193"));
+    assert_eq!(rows[0].cik, Some(320193));
     assert_eq!(rows[0].cusip.as_deref(), Some("037833100"));
     assert_eq!(rows[0].isin.as_deref(), Some("US0378331005"));
     assert_eq!(rows[0].ipo_date, Some(crate::day("1980-12-12")));
     assert_eq!(rows[0].active, Some(true));
     assert_eq!(rows[0].is_etf, Some(false));
-    assert_eq!(rows[0].market_capitalization, Some(100.5));
+    assert_eq!(rows[0].market_cap, Some(100.5));
     assert_eq!(rows[0].provider_id, Some(Provider::Fmp));
     assert_eq!(rows[1].cik, None);
     assert_eq!(rows[1].ipo_date, None);

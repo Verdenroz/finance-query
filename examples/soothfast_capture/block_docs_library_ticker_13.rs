@@ -10,7 +10,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Similar stocks to {}:", ticker.symbol());
 
     for similar in &rec.recommendations {
-        println!("  {} - {}", similar.symbol, similar.score);
+        println!("  {} - {:?}", similar.symbol, similar.score);
     }
     Ok(())
 }

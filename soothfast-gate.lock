@@ -1,5 +1,18 @@
 {
   "entries": {
+    "finance_query::de_recommendations": {
+      "base_fingerprint": "7d8583a20bd716fe",
+      "head_fingerprint": "7d8583a20bd716fe",
+      "justifications": [
+        {
+          "accepted_unix": 1797789363,
+          "text": "SimilarSymbol::score is Option<f64>, so each similar symbol is 8 bytes larger (32 to 40)"
+        }
+      ],
+      "metrics": {
+        "alloc_bytes": 504.0
+      }
+    },
     "finance_query::dispatch_all_unsupported": {
       "base_fingerprint": "7b3e87b0cde1b713",
       "head_fingerprint": "7b3e87b0cde1b713",

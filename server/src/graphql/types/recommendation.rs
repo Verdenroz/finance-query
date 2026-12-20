@@ -10,7 +10,7 @@ use serde::Deserialize;
 #[graphql(rename_fields = "camelCase")]
 pub struct GqlSimilarSymbol {
     pub symbol: String,
-    pub score: f64,
+    pub score: Option<f64>,
 }
 
 /// Similar-stock recommendations for one symbol, mirroring

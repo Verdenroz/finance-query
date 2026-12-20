@@ -23,8 +23,8 @@ pub struct StockListing {
     pub locale: Option<String>,
     /// Provider-reported listing status.
     pub active: Option<bool>,
-    /// Company identifier, preserving leading zeros.
-    pub cik: Option<String>,
+    /// SEC Central Index Key, when the provider reports one.
+    pub cik: Option<u64>,
     /// Composite security identifier.
     pub composite_figi: Option<String>,
     /// Share-class identifier.

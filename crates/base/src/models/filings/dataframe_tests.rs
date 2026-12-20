@@ -131,7 +131,7 @@ fn search_hit_and_file_columns() {
             "score:f64",
             "url:str",
             "company_names:list[str]",
-            "ciks:list[str]",
+            "ciks:list[u64]",
         ]
     );
 

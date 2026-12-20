@@ -62,7 +62,7 @@ async fn profile_round_trip() {
     assert_eq!(
         response.data.into_json().unwrap(),
         json!({"ticker":{"companyProfile":{
-            "symbol":"AAPL","cik":"0000320193","cusip":"037833100","isin":"US0378331005",
+            "symbol":"AAPL","cik":320193,"cusip":"037833100","isin":"US0378331005",
             "ipoDate":"1980-12-12","active":true,"isEtf":false,"isAdr":false,"isFund":false
         }}})
     );

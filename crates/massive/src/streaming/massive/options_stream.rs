@@ -1,4 +1,4 @@
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -92,7 +92,8 @@ impl OptionsChainStreamBuilder {
     /// Interval between greeks/open-interest snapshot refreshes.
     ///
     /// `None` disables them, leaving only WebSocket bid/ask/last (one REST
-    /// call per underlying per interval otherwise). Default: 60s.
+    /// call per underlying per interval otherwise). Default: 60s. A zero
+    /// interval is rejected by [`build`](Self::build).
     pub fn greeks_refresh(mut self, interval: Option<Duration>) -> Self {
         self.greeks_refresh = interval;
         self
@@ -111,7 +112,19 @@ impl OptionsChainStreamBuilder {
     /// return at once. Once started, a dropped or server-closed
     /// connection reconnects in the background under the configured policy,
     /// and a failure the stream cannot recover from arrives as its last item.
+    ///
+    /// Returns `FinanceError::InvalidParameter` if the greeks refresh interval
+    /// is zero.
     pub async fn build(self) -> Result<OptionsChainStream> {
+        if self
+            .greeks_refresh
+            .is_some_and(|interval| interval.is_zero())
+        {
+            return Err(FinanceError::invalid_parameter(
+                "greeks_refresh",
+                "must be greater than zero",
+            ));
+        }
         let source = Arc::new(MassiveOptionsSource::new(self.greeks_refresh));
         let reconnect =
             ReconnectConfig::new(self.retry_delay).max_attempts(self.max_reconnect_attempts);
@@ -126,3 +139,21 @@ stream_builder!(
     OptionsChainStreamBuilder,
     underlyings = "Add underlyings (or full OCC contract symbols) to follow."
 );
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_zero_greeks_refresh_is_rejected() {
+        let result = OptionsChainStreamBuilder::new()
+            .greeks_refresh(Some(Duration::ZERO))
+            .build()
+            .await;
+
+        assert!(matches!(
+            result,
+            Err(FinanceError::InvalidParameter { ref param, .. }) if param == "greeks_refresh"
+        ));
+    }
+}

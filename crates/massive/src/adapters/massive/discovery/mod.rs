@@ -2,6 +2,7 @@
 
 use finance_query_base::init;
 use finance_query_base::support::common::dates::{midnight_epoch, parse_date, parse_instant};
+use finance_query_base::support::common::numbers::parse_cik;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -208,7 +209,7 @@ pub async fn fetch_similar_symbols_response(
         .filter_map(|r| {
             Some(init!(SimilarSymbol {
                 symbol: r.ticker?,
-                score: 0.0,
+                score: None,
             }))
         })
         .collect())
@@ -284,7 +285,7 @@ pub(super) fn details_to_canonical(
         description: d.description,
         exchange: d.primary_exchange,
         asset_type: d.asset_type,
-        cik: d.cik,
+        cik: d.cik.as_deref().and_then(parse_cik),
         sic_code: d.sic_code,
         sic_description: d.sic_description,
         homepage_url: d.homepage_url,

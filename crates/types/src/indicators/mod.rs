@@ -202,6 +202,28 @@ pub(crate) fn invalid_parameter(param: &str, reason: std::fmt::Arguments<'_>) ->
     }
 }
 
+/// The last index of every `period`-bar window whose volumes are all zero.
+///
+/// Rolling volume sums leave rounding residue once the last traded bar leaves
+/// the window, so volume-weighted indicators patch these windows afterwards.
+/// Every run of `period` zeros covers a multiple of `period`, so checking only
+/// those bars rules out most series before any run is tracked.
+pub(crate) fn empty_volume_windows(
+    volumes: &[f64],
+    period: usize,
+) -> impl Iterator<Item = usize> + '_ {
+    let sampled_zero = volumes.iter().step_by(period).any(|&v| v == 0.0);
+    let scanned = if sampled_zero { volumes } else { &[] };
+    scanned
+        .iter()
+        .enumerate()
+        .scan(0usize, move |run, (i, &v)| {
+            *run = if v == 0.0 { *run + 1 } else { 0 };
+            Some((*run >= period).then_some(i))
+        })
+        .flatten()
+}
+
 #[inline]
 pub(crate) fn ensure_period(param: &str, period: usize) -> Result<()> {
     if period > 0 {
@@ -1002,5 +1024,36 @@ mod tests {
         assert_eq!(last_value(&[None, None, Some(1.0), None]), Some(1.0));
         assert_eq!(last_value(&[None, None, None]), None);
         assert_eq!(last_value(&[]), None);
+    }
+
+    #[test]
+    fn empty_volume_windows_match_a_full_scan() {
+        for period in 1..=6 {
+            for start in 0..12 {
+                for run in 0..10 {
+                    let volumes: Vec<f64> = (0..20)
+                        .map(|i| {
+                            if (start..start + run).contains(&i) {
+                                0.0
+                            } else {
+                                1.0
+                            }
+                        })
+                        .collect();
+                    let expected: Vec<usize> = (0..volumes.len())
+                        .filter(|&i| {
+                            i + 1 >= period && volumes[i + 1 - period..=i].iter().all(|&v| v == 0.0)
+                        })
+                        .collect();
+                    let found: Vec<usize> = empty_volume_windows(&volumes, period).collect();
+                    assert_eq!(
+                        found,
+                        expected,
+                        "period {period}, zeros at {start}..{}",
+                        start + run
+                    );
+                }
+            }
+        }
     }
 }

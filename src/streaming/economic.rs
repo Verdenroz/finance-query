@@ -156,6 +156,8 @@ impl EconomicStreamBuilder {
     }
 
     /// Set the interval between polls (default: 15 minutes).
+    ///
+    /// The interval must be greater than zero; [`build`](Self::build) rejects zero.
     pub fn poll_interval(mut self, interval: Duration) -> Self {
         self.poll_interval = interval;
         self
@@ -165,9 +167,17 @@ impl EconomicStreamBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::ProviderNotConfigured`](crate::FinanceError::ProviderNotConfigured)
+    /// Returns [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter)
+    /// if the poll interval is zero, and
+    /// [`FinanceError::ProviderNotConfigured`](crate::FinanceError::ProviderNotConfigured)
     /// if no FRED API key is configured.
     pub async fn build(self) -> Result<EconomicStream> {
+        if self.poll_interval.is_zero() {
+            return Err(FinanceError::invalid_parameter(
+                "poll_interval",
+                "must be greater than zero",
+            ));
+        }
         let providers = solo_set(Provider::Fred, Capability::ECONOMIC)?;
         if let Some(fred) = providers.adapter(Provider::Fred) {
             fred.initialize().await?;
@@ -366,6 +376,20 @@ mod tests {
             self.calls.fetch_add(1, Ordering::SeqCst);
             Err((self.failure)())
         }
+    }
+
+    #[tokio::test]
+    async fn a_zero_poll_interval_is_rejected() {
+        let result = EconomicStreamBuilder::new()
+            .series(["FEDFUNDS"])
+            .poll_interval(Duration::ZERO)
+            .build()
+            .await;
+
+        assert!(matches!(
+            result,
+            Err(FinanceError::InvalidParameter { ref param, .. }) if param == "poll_interval"
+        ));
     }
 
     #[test]

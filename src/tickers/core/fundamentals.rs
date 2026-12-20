@@ -133,7 +133,7 @@ impl Tickers {
     /// for (symbol, rec) in &similar.recommendations {
     ///     println!("{}: {} recommendations", symbol, rec.count());
     ///     for similar in &rec.recommendations {
-    ///         println!("  - {}: score {}", similar.symbol, similar.score);
+    ///         println!("  - {}: score {:?}", similar.symbol, similar.score);
     ///     }
     /// }
     /// # Ok(())

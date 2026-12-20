@@ -73,7 +73,7 @@ fn stock_peers_to_canonical(
                 init!(
                     finance_query_base::models::corporate::recommendation::SimilarSymbol {
                         symbol: s,
-                        score: 0.0,
+                        score: None,
                     }
                 )
             })
