@@ -264,7 +264,8 @@ pub struct FeedEntry {
 
 /// Fetch and parse a single feed source.
 ///
-/// Returns an empty `Vec` (not an error) when the feed is reachable but empty.
+/// Returns an empty `Vec` (not an error) when the feed is reachable but empty,
+/// and an error when the server answers with a non-2xx status.
 pub async fn fetch(source: FeedSource) -> Result<Vec<FeedEntry>> {
     let client = build_feed_client()?;
     fetch_with_client(&client, &source.url(), &source.name()).await
@@ -305,7 +306,9 @@ async fn fetch_with_client(
     url: &str,
     source_name: &str,
 ) -> Result<Vec<FeedEntry>> {
-    let text = client.get(url).send().await?.text().await?;
+    let response = client.get(url).send().await?;
+    crate::kit::common::check_status(None, response.status())?;
+    let text = response.text().await?;
     parser::parse(text.as_bytes(), source_name)
 }
 
