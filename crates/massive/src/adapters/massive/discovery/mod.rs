@@ -208,7 +208,7 @@ pub async fn fetch_similar_symbols_response(
         .filter_map(|r| {
             Some(init!(SimilarSymbol {
                 symbol: r.ticker?,
-                score: 0.0,
+                score: None,
             }))
         })
         .collect())

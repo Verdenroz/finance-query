@@ -233,7 +233,7 @@ impl CorporateProvider for CountingProvider {
         Ok(vec![init!(
             crate::models::corporate::recommendation::SimilarSymbol {
                 symbol: "PEER".to_string(),
-                score: 1.0,
+                score: Some(1.0),
             }
         )])
     }
