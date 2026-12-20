@@ -215,11 +215,19 @@ export interface GqlChainAllocation {
 export interface GqlChart {
   /** OHLCV candles for the requested interval/range. */
   candles: Page_GqlCandle;
+  /** Capital gain distributions over the chart's range. Filled only with `events: true`. */
+  capitalGains?: GqlCapitalGain[];
+  /** Dividends paid over the chart's range. Filled only with `events: true`. */
+  dividends?: GqlDividend[];
   /** Time interval used for this chart (e.g. "1d"). */
   interval?: string;
   meta: GqlChartMeta;
+  /** Candlestick pattern per candle (e.g. "Doji"), aligned 1:1 with the full candle list; `null` where no pattern was detected. Filled only when the chart is requested with `patterns: true`. */
+  patterns?: string[];
   /** Time range used for this chart (e.g. "1mo"). */
   range?: string;
+  /** Stock splits over the chart's range. Filled only with `events: true`. */
+  splits?: GqlSplit[];
   symbol: string;
 }
 
@@ -1299,12 +1307,16 @@ export interface GqlProtocolTvl {
 
 /** Full quote data for a stock / ETF / fund, mirroring `finance_query::Quote`. */
 export interface GqlQuote {
+  addressLine1?: string;
   allTimeHigh?: GqlFormattedValue;
   allTimeLow?: GqlFormattedValue;
   ask?: GqlFormattedValue;
   askSize?: GqlFormattedValue;
   auditRisk?: number;
+  averageDailyVolume10d?: GqlFormattedValue;
+  averageDailyVolume3m?: GqlFormattedValue;
   averageVolume?: GqlFormattedValue;
+  averageVolume10d?: GqlFormattedValue;
   beta?: GqlFormattedValue;
   bid?: GqlFormattedValue;
   bidSize?: GqlFormattedValue;
@@ -1332,6 +1344,7 @@ export interface GqlQuote {
   earningsHistory?: unknown;
   earningsQuarterlyGrowth?: GqlFormattedValue;
   earningsTrend?: unknown;
+  ebitda?: GqlFormattedValue;
   ebitdaMargins?: GqlFormattedValue;
   enterpriseToEbitda?: GqlFormattedValue;
   enterpriseToRevenue?: GqlFormattedValue;
@@ -1384,6 +1397,7 @@ export interface GqlQuote {
   majorHoldersBreakdown?: unknown;
   marketCap?: GqlFormattedValue;
   marketState?: string;
+  messageBoardId?: string;
   mostRecentQuarter?: GqlFormattedValue;
   navPrice?: GqlFormattedValue;
   netIncomeToCommon?: GqlFormattedValue;
@@ -1407,6 +1421,7 @@ export interface GqlQuote {
   previousClose?: GqlFormattedValue;
   priceHint?: GqlFormattedValue;
   priceToBook?: GqlFormattedValue;
+  priceToSalesTtm?: GqlFormattedValue;
   profitMargins?: GqlFormattedValue;
   quickRatio?: GqlFormattedValue;
   quoteType?: string;
@@ -1451,6 +1466,8 @@ export interface GqlQuote {
   toCurrency?: string;
   topHoldings?: unknown;
   totalAssets?: GqlFormattedValue;
+  totalCash?: GqlFormattedValue;
+  totalCashPerShare?: GqlFormattedValue;
   totalDebt?: GqlFormattedValue;
   totalRevenue?: GqlFormattedValue;
   tradeable?: boolean;

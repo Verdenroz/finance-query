@@ -321,8 +321,16 @@ class GqlChart:
     candles: Page_GqlCandle
     meta: GqlChartMeta
     symbol: str
+    capital_gains: list[GqlCapitalGain] | None = None
+    dividends: list[GqlDividend] | None = None
     interval: str | None = None
+    patterns: list[str] | None = None
     range: str | None = None
+    splits: list[GqlSplit] | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "capital_gains": "capitalGains",
+    }
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2098,12 +2106,16 @@ class GqlProtocolTvl:
 class GqlQuote:
     """Full quote data for a stock / ETF / fund, mirroring `finance_query::Quote`."""
 
+    address_line1: str | None = None
     all_time_high: GqlFormattedValue | None = None
     all_time_low: GqlFormattedValue | None = None
     ask: GqlFormattedValue | None = None
     ask_size: GqlFormattedValue | None = None
     audit_risk: int | None = None
+    average_daily_volume10d: GqlFormattedValue | None = None
+    average_daily_volume3m: GqlFormattedValue | None = None
     average_volume: GqlFormattedValue | None = None
+    average_volume10d: GqlFormattedValue | None = None
     beta: GqlFormattedValue | None = None
     bid: GqlFormattedValue | None = None
     bid_size: GqlFormattedValue | None = None
@@ -2131,6 +2143,7 @@ class GqlQuote:
     earnings_history: typing.Any | None = None
     earnings_quarterly_growth: GqlFormattedValue | None = None
     earnings_trend: typing.Any | None = None
+    ebitda: GqlFormattedValue | None = None
     ebitda_margins: GqlFormattedValue | None = None
     enterprise_to_ebitda: GqlFormattedValue | None = None
     enterprise_to_revenue: GqlFormattedValue | None = None
@@ -2183,6 +2196,7 @@ class GqlQuote:
     major_holders_breakdown: typing.Any | None = None
     market_cap: GqlFormattedValue | None = None
     market_state: str | None = None
+    message_board_id: str | None = None
     most_recent_quarter: GqlFormattedValue | None = None
     nav_price: GqlFormattedValue | None = None
     net_income_to_common: GqlFormattedValue | None = None
@@ -2206,6 +2220,7 @@ class GqlQuote:
     previous_close: GqlFormattedValue | None = None
     price_hint: GqlFormattedValue | None = None
     price_to_book: GqlFormattedValue | None = None
+    price_to_sales_ttm: GqlFormattedValue | None = None
     profit_margins: GqlFormattedValue | None = None
     quick_ratio: GqlFormattedValue | None = None
     quote_type: str | None = None
@@ -2250,6 +2265,8 @@ class GqlQuote:
     to_currency: str | None = None
     top_holdings: typing.Any | None = None
     total_assets: GqlFormattedValue | None = None
+    total_cash: GqlFormattedValue | None = None
+    total_cash_per_share: GqlFormattedValue | None = None
     total_debt: GqlFormattedValue | None = None
     total_revenue: GqlFormattedValue | None = None
     tradeable: bool | None = None
@@ -2266,11 +2283,15 @@ class GqlQuote:
     zip: str | None = None
 
     _WIRE: typing.ClassVar[dict[str, str]] = {
+        "address_line1": "addressLine1",
         "all_time_high": "allTimeHigh",
         "all_time_low": "allTimeLow",
         "ask_size": "askSize",
         "audit_risk": "auditRisk",
+        "average_daily_volume10d": "averageDailyVolume10d",
+        "average_daily_volume3m": "averageDailyVolume3m",
         "average_volume": "averageVolume",
+        "average_volume10d": "averageVolume10d",
         "bid_size": "bidSize",
         "board_risk": "boardRisk",
         "book_value": "bookValue",
@@ -2341,6 +2362,7 @@ class GqlQuote:
         "major_holders_breakdown": "majorHoldersBreakdown",
         "market_cap": "marketCap",
         "market_state": "marketState",
+        "message_board_id": "messageBoardId",
         "most_recent_quarter": "mostRecentQuarter",
         "nav_price": "navPrice",
         "net_income_to_common": "netIncomeToCommon",
@@ -2362,6 +2384,7 @@ class GqlQuote:
         "previous_close": "previousClose",
         "price_hint": "priceHint",
         "price_to_book": "priceToBook",
+        "price_to_sales_ttm": "priceToSalesTtm",
         "profit_margins": "profitMargins",
         "quick_ratio": "quickRatio",
         "quote_type": "quoteType",
@@ -2403,6 +2426,8 @@ class GqlQuote:
         "to_currency": "toCurrency",
         "top_holdings": "topHoldings",
         "total_assets": "totalAssets",
+        "total_cash": "totalCash",
+        "total_cash_per_share": "totalCashPerShare",
         "total_debt": "totalDebt",
         "total_revenue": "totalRevenue",
         "trailing_annual_dividend_rate": "trailingAnnualDividendRate",

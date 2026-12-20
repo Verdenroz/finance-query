@@ -7020,14 +7020,34 @@ components:
         candles:
           description: OHLCV candles for the requested interval/range.
           $ref: "#/components/schemas/Page_GqlCandle"
+        capitalGains:
+          description: "Capital gain distributions over the chart's range. Filled only with\n`events: true`."
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlCapitalGain"
+        dividends:
+          description: "Dividends paid over the chart's range. Filled only with `events: true`."
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlDividend"
         interval:
           description: "Time interval used for this chart (e.g. \"1d\")."
           type: string
         meta:
           $ref: "#/components/schemas/GqlChartMeta"
+        patterns:
+          description: "Candlestick pattern per candle (e.g. \"Doji\"), aligned 1:1 with the full\ncandle list; `null` where no pattern was detected. Filled only when the\nchart is requested with `patterns: true`."
+          type: array
+          items:
+            type: string
         range:
           description: "Time range used for this chart (e.g. \"1mo\")."
           type: string
+        splits:
+          description: "Stock splits over the chart's range. Filled only with `events: true`."
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlSplit"
         symbol:
           type: string
       required:
@@ -9498,6 +9518,8 @@ components:
       description: "Full quote data for a stock / ETF / fund, mirroring `finance_query::Quote`."
       type: object
       properties:
+        addressLine1:
+          type: string
         allTimeHigh:
           $ref: "#/components/schemas/GqlFormattedValue"
         allTimeLow:
@@ -9509,7 +9531,13 @@ components:
         auditRisk:
           type: integer
           format: int32
+        averageDailyVolume10d:
+          $ref: "#/components/schemas/GqlFormattedValue"
+        averageDailyVolume3m:
+          $ref: "#/components/schemas/GqlFormattedValue"
         averageVolume:
+          $ref: "#/components/schemas/GqlFormattedValue"
+        averageVolume10d:
           $ref: "#/components/schemas/GqlFormattedValue"
         beta:
           $ref: "#/components/schemas/GqlFormattedValue"
@@ -9562,6 +9590,8 @@ components:
         earningsQuarterlyGrowth:
           $ref: "#/components/schemas/GqlFormattedValue"
         earningsTrend: {}
+        ebitda:
+          $ref: "#/components/schemas/GqlFormattedValue"
         ebitdaMargins:
           $ref: "#/components/schemas/GqlFormattedValue"
         enterpriseToEbitda:
@@ -9660,6 +9690,8 @@ components:
           $ref: "#/components/schemas/GqlFormattedValue"
         marketState:
           type: string
+        messageBoardId:
+          type: string
         mostRecentQuarter:
           $ref: "#/components/schemas/GqlFormattedValue"
         navPrice:
@@ -9707,6 +9739,8 @@ components:
         priceHint:
           $ref: "#/components/schemas/GqlFormattedValue"
         priceToBook:
+          $ref: "#/components/schemas/GqlFormattedValue"
+        priceToSalesTtm:
           $ref: "#/components/schemas/GqlFormattedValue"
         profitMargins:
           $ref: "#/components/schemas/GqlFormattedValue"
@@ -9793,6 +9827,10 @@ components:
           type: string
         topHoldings: {}
         totalAssets:
+          $ref: "#/components/schemas/GqlFormattedValue"
+        totalCash:
+          $ref: "#/components/schemas/GqlFormattedValue"
+        totalCashPerShare:
           $ref: "#/components/schemas/GqlFormattedValue"
         totalDebt:
           $ref: "#/components/schemas/GqlFormattedValue"
