@@ -16,6 +16,7 @@ use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::indices::{IndexConstituent, IndexConstituentChange, MajorIndex};
 use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::common::numbers::parse_cik;
 use finance_query_base::support::scrapers::html;
 
 const SP500_ARTICLE: &str = "List_of_S%26P_500_companies";
@@ -94,7 +95,7 @@ fn parse_sp500_constituents(page: &str) -> Result<Vec<IndexConstituent>> {
                     sub_sector: non_empty(&text[3]),
                     headquarters: non_empty(&text[4]),
                     date_first_added: parse_date(&text[5]),
-                    cik: non_empty(&text[6]),
+                    cik: parse_cik(&text[6]),
                     founded: non_empty(&text[7]),
                 })
             })
@@ -222,7 +223,7 @@ mod tests {
         assert_eq!(mmm.sub_sector.as_deref(), Some("Industrial Conglomerates"));
         assert_eq!(mmm.headquarters.as_deref(), Some("Saint Paul, Minnesota"));
         assert_eq!(mmm.date_first_added, NaiveDate::from_ymd_opt(1957, 3, 4));
-        assert_eq!(mmm.cik.as_deref(), Some("0000066740"));
+        assert_eq!(mmm.cik, Some(66740));
         assert_eq!(mmm.founded.as_deref(), Some("1902"));
     }
 

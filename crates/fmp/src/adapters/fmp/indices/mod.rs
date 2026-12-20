@@ -2,6 +2,7 @@
 
 use finance_query_base::init;
 use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::common::numbers::parse_cik;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::error::Result;
@@ -118,7 +119,7 @@ fn constituent_to_canonical(
             sub_sector: c.sub_sector,
             headquarters: c.head_quarter,
             date_first_added: c.date_first_added.as_deref().and_then(parse_date),
-            cik: c.cik,
+            cik: c.cik.as_deref().and_then(parse_cik),
             founded: c.founded,
         }
     ))
@@ -233,7 +234,7 @@ mod tests {
         assert_eq!(c.sub_sector.as_deref(), Some("Technology Hardware"));
         assert_eq!(c.headquarters.as_deref(), Some("Cupertino, CA"));
         assert_eq!(c.date_first_added, NaiveDate::from_ymd_opt(1982, 11, 30));
-        assert_eq!(c.cik.as_deref(), Some("0000320193"));
+        assert_eq!(c.cik, Some(320193));
         assert_eq!(c.founded.as_deref(), Some("1976"));
     }
 

@@ -18,7 +18,7 @@ mod pareto;
 
 pub use bayesian::BayesianSearch;
 pub use grid::GridSearch;
-pub use pareto::{ParetoPoint, ParetoReport};
+pub use pareto::{ObjectiveScore, ParetoPoint, ParetoReport};
 
 use std::collections::BTreeMap;
 
@@ -346,31 +346,42 @@ pub struct OptimizationResult {
 pub struct OptimizationReport {
     /// Name of the strategy being optimised
     pub strategy_name: String,
-    /// Total number of successful parameter evaluations
-    pub total_combinations: usize,
-    /// All results sorted best-first by the target metric.
+    /// Every completed backtest, sorted best-first by the target metric.
     ///
-    /// Sets that fail due to insufficient data are silently skipped.
     /// In-sample only: see struct-level docs.
     pub results: Vec<OptimizationResult>,
     /// The single best result (same object as `results[0]`).
     ///
     /// In-sample only: see struct-level docs.
     pub best: OptimizationResult,
-    /// Number of combinations skipped due to unexpected errors (not insufficient
-    /// data). A non-zero value indicates a configuration problem.
+    /// Parameter sets skipped because the candles were too short for them.
+    pub insufficient_data: usize,
+    /// Parameter sets skipped on any other error. A non-zero value indicates
+    /// a configuration problem.
     pub skipped_errors: usize,
-    /// Running best metric value after each successful evaluation, in order.
+    /// Running best score after each completed backtest, in order.
     ///
-    /// [`BayesianSearch`] populates this as a non-decreasing convergence trace.
-    /// [`GridSearch`] leaves it empty: parallel execution has no sequential order.
-    pub convergence_curve: Vec<f64>,
-    /// Total strategy evaluations attempted (including those skipped for
-    /// insufficient data).
-    ///
-    /// For [`GridSearch`]: equals `total_combinations`.
-    /// For [`BayesianSearch`]: equals `max_evaluations` (or fewer if data is short).
+    /// [`BayesianSearch`] populates this as a non-decreasing convergence trace,
+    /// one entry per entry of `results`. [`GridSearch`] leaves it empty:
+    /// parallel execution has no sequential order.
+    pub convergence_curve: Vec<ObjectiveScore>,
+    /// Parameter sets tried: `results.len() + insufficient_data +
+    /// skipped_errors`. Every combination for [`GridSearch`], and
+    /// `max_evaluations` for [`BayesianSearch`].
     pub n_evaluations: usize,
+}
+
+/// Every parameter set a search tried, by outcome.
+pub(crate) struct Evaluations {
+    pub(crate) results: Vec<OptimizationResult>,
+    pub(crate) insufficient_data: usize,
+    pub(crate) skipped_errors: usize,
+}
+
+impl Evaluations {
+    pub(crate) fn n_evaluations(&self) -> usize {
+        self.results.len() + self.insufficient_data + self.skipped_errors
+    }
 }
 
 /// Sort a `Vec<OptimizationResult>` best-first for a given metric.

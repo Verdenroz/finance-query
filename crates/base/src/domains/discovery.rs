@@ -242,18 +242,20 @@ impl Discovery {
 
     /// Fetch the providers' whole listed-security universe.
     ///
-    /// `active = false` asks for delisted securities instead. This is an
-    /// unfiltered dump (expect thousands of rows in one response), so prefer
-    /// [`search`](Self::search) when you have a query. Cached per `active`.
-    /// EDGAR serves `active = true` keylessly from SEC's bulk ticker files
-    /// (no exchange-listing history, so `active = false` isn't supported
+    /// [`ListingStatus::Delisted`](crate::ListingStatus::Delisted) asks for
+    /// delisted securities instead. This is an unfiltered dump (expect
+    /// thousands of rows in one response), so prefer [`search`](Self::search)
+    /// when you have a query. Cached per status. EDGAR serves
+    /// `ListingStatus::Active` keylessly from SEC's bulk ticker files (no
+    /// exchange-listing history, so `ListingStatus::Delisted` isn't supported
     /// there). Alpha Vantage and FMP serve both. FMP's active list includes
     /// global instruments; callers must filter their intended stock universe.
     /// FMP delisted listings are the first 100 rows, with IPO and delisting
     /// dates; page through the rest with
     /// [`delisted_stocks_page`](Self::delisted_stocks_page).
-    pub async fn listing_status(&self, active: bool) -> Result<Vec<SymbolMatch>> {
+    pub async fn listing_status(&self, status: crate::ListingStatus) -> Result<Vec<SymbolMatch>> {
         let providers = Arc::clone(&self.providers);
+        let active = status == crate::ListingStatus::Active;
         self.cache
             .get_or_try(
                 format!("listing_status\u{1f}{active}"),
@@ -266,7 +268,7 @@ impl Discovery {
                                     .ok_or_else(|| {
                                         p.not_supported(crate::providers::Operation::ListingStatus)
                                     })?
-                                    .fetch_listing_status(active)
+                                    .fetch_listing_status(status)
                                     .await
                             }
                         })

@@ -7,8 +7,8 @@ use crate::tools::gql::{
     DEFAULT_MCP_PAGE_SIZE, GQL_CANDLE_DEFAULT_FIELDS, GQL_CANDLE_VALID_FIELDS,
     GQL_CHART_DEFAULT_FIELDS, GQL_CHART_META_DEFAULT_FIELDS, GQL_CHART_META_VALID_FIELDS,
     GQL_CHART_VALID_FIELDS, GQL_SPARK_DEFAULT_FIELDS, GQL_SPARK_VALID_FIELDS,
-    build_connection_selection, build_selection_or_default, escape_gql_string, execute_query,
-    gql_string_list_literal, parse_fields, unwrap_field, unwrap_ticker_field,
+    build_connection_selection, build_selection_or_default, connection_nodes, escape_gql_string,
+    execute_query, gql_string_list_literal, parse_fields, unwrap_field, unwrap_ticker_field,
     wrap_nested_connection,
 };
 use crate::tools::helpers::{interval_to_gql, range_to_gql, split_symbols};
@@ -193,18 +193,18 @@ async fn get_one_chart(
     ]))
 }
 
-/// Build the outer `{ symbol [chart <chart_sel>] }` selection for a batch
-/// charts response, omitting the nested `chart` block entirely when not
-/// requested.
+/// Build the selection for a batch charts response: `charts` is a
+/// connection of `{ symbol [chart <chart_sel>] }` nodes, and the nested
+/// `chart` block is left out entirely when not requested.
 fn build_batch_chart_selection(want_chart: bool, chart_sel: &str) -> String {
-    let mut selection = String::from("{ symbol ");
+    let mut node = String::from("{ symbol ");
     if want_chart {
-        selection.push_str("chart ");
-        selection.push_str(chart_sel);
-        selection.push(' ');
+        node.push_str("chart ");
+        node.push_str(chart_sel);
+        node.push(' ');
     }
-    selection.push('}');
-    selection
+    node.push('}');
+    build_connection_selection(&node)
 }
 
 async fn get_many_charts(
@@ -244,12 +244,14 @@ async fn get_many_charts(
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
 
     let mut charts = unwrap_field(json, "charts");
-    if let Some(items) = charts.get_mut("charts").and_then(|v| v.as_array_mut()) {
+    if let Some(conn) = charts.get("charts") {
+        let mut items = connection_nodes(conn);
         for item in items.iter_mut() {
             if let Some(chart) = item.get("chart").cloned() {
                 item["chart"] = wrap_nested_connection(chart, "candles");
             }
         }
+        charts["charts"] = serde_json::Value::Array(items);
     }
 
     let text = serde_json::to_string(&charts).map_err(ser_err)?;
@@ -434,8 +436,7 @@ mod tests {
     fn build_batch_chart_selection_includes_chart_block_when_requested() {
         let selection = build_batch_chart_selection(true, "{ candles { edges { } } }");
 
-        assert!(selection.contains("symbol"));
-        assert!(selection.contains("chart"));
+        assert!(selection.starts_with("{ edges { node { symbol chart "));
         assert!(selection.contains("candles"));
     }
 
@@ -443,7 +444,10 @@ mod tests {
     fn build_batch_chart_selection_omits_chart_block_when_not_requested() {
         let selection = build_batch_chart_selection(false, "{ candles { } }");
 
-        assert_eq!(selection, "{ symbol }");
+        assert_eq!(
+            selection,
+            "{ edges { node { symbol } } pageInfo { hasNextPage endCursor } }"
+        );
         assert!(!selection.contains("chart"));
     }
 

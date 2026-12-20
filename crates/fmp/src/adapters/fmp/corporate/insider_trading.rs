@@ -137,14 +137,58 @@ pub async fn congressional_trading(symbol: &str) -> Result<Vec<CongressionalTrad
         .await
 }
 
-/// FMP has no form type, accession number, or ownership flags, so those
-/// default; `transaction_code` is `transaction_type`'s letter prefix.
+/// The insider's relationship to the issuer, read from FMP's `typeOfOwner`,
+/// which lists roles such as `"director, officer: Chief Executive Officer"`
+/// or `"10 percent owner"`.
+struct OwnerRoles {
+    is_director: bool,
+    is_officer: bool,
+    is_ten_percent_owner: bool,
+    officer_title: Option<String>,
+}
+
+fn owner_roles(type_of_owner: &str) -> OwnerRoles {
+    let mut roles = OwnerRoles {
+        is_director: false,
+        is_officer: false,
+        is_ten_percent_owner: false,
+        officer_title: None,
+    };
+    for role in type_of_owner.split(',').map(str::trim) {
+        let lower = role.to_ascii_lowercase();
+        if lower.starts_with("director") {
+            roles.is_director = true;
+        } else if lower.starts_with("officer") {
+            roles.is_officer = true;
+            roles.officer_title = role
+                .split_once(':')
+                .map(|(_, title)| title.trim())
+                .filter(|title| !title.is_empty())
+                .map(str::to_string);
+        } else if lower.starts_with("10 percent owner") || lower.starts_with("10% owner") {
+            roles.is_ten_percent_owner = true;
+        }
+    }
+    roles
+}
+
+/// FMP has no form type, accession number, or derivative flag, so those stay
+/// `None`; `transaction_code` is `transaction_type`'s letter prefix.
 fn to_insider_trade(dto: InsiderTradeDTO) -> InsiderTrade {
+    let roles = dto
+        .type_of_owner
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(owner_roles);
     init!(InsiderTrade {
         symbol: dto.symbol,
         insider_name: dto.reporting_name,
         insider_cik: dto.reporting_cik.and_then(|cik| cik.parse().ok()),
-        officer_title: dto.type_of_owner,
+        is_director: roles.as_ref().map(|r| r.is_director),
+        is_officer: roles.as_ref().map(|r| r.is_officer),
+        is_ten_percent_owner: roles.as_ref().map(|r| r.is_ten_percent_owner),
+        officer_title: roles.and_then(|r| r.officer_title),
         transaction_code: dto
             .transaction_type
             .as_deref()
@@ -254,9 +298,23 @@ mod tests {
         assert_eq!(out.transaction_code, Some(TransactionCode::Sale));
         assert_eq!(out.shares, Some(50000.0));
         assert_eq!(out.shares_owned_after, Some(3200000.0));
-        assert_eq!(out.officer_title.as_deref(), Some("officer"));
+        assert_eq!(out.officer_title, None);
+        assert_eq!(out.is_officer, Some(true));
+        assert_eq!(out.is_director, Some(false));
         assert_eq!(out.form_type, None);
-        assert!(!out.is_director);
+    }
+
+    #[test]
+    fn reads_every_role_in_type_of_owner() {
+        let roles = owner_roles("director, officer: Chief Executive Officer, 10 percent owner");
+        assert!(roles.is_director && roles.is_officer && roles.is_ten_percent_owner);
+        assert_eq!(
+            roles.officer_title.as_deref(),
+            Some("Chief Executive Officer")
+        );
+
+        let roles = owner_roles("10 percent owner");
+        assert!(!roles.is_director && !roles.is_officer && roles.is_ten_percent_owner);
     }
 
     #[test]

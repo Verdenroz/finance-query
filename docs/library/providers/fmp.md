@@ -73,7 +73,7 @@ Pass FMP's symbol spelling, such as `BRK-B`. Applications comparing providers mu
 
 ### Delisted companies
 
-`Discovery::listing_status(false)` reads the first 100 rows of FMP's
+`Discovery::listing_status(ListingStatus::Delisted)` reads the first 100 rows of FMP's
 `/stable/delisted-companies` list in one request. It returns `SymbolMatch`
 records with `ipo_date` and `delisted_date` preserved. Missing dates stay `None`;
 reused ticker symbols can have separate records with different dates. The
@@ -84,7 +84,7 @@ A failed request returns an error and is not cached. A successful result is
 cached on the discovery handle.
 
 ```rust no_run feature=fmp
-use finance_query::{Capability, Provider, Providers};
+use finance_query::{Capability, ListingStatus, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -93,7 +93,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route(Capability::DISCOVERY, [Provider::Fmp])
         .build()
         .await?;
-    let delisted = providers.discovery().listing_status(false).await?;
+    let delisted = providers.discovery().listing_status(ListingStatus::Delisted).await?;
     for stock in delisted {
         println!(
             "{}: IPO {:?}, delisted {:?}",
@@ -145,7 +145,7 @@ ticker (`META` returns 2012 bars, `FB` returns none).
 ### Stock directories and bulk profiles
 
 `Discovery::stock_list()` fetches `/stable/stock-list`, the global directory,
-including records whose trading status is unknown. `listing_status(true)` reads
+including records whose trading status is unknown. `listing_status(ListingStatus::Active)` reads
 `/stable/actively-trading-list`. Both can include non-US instruments and funds,
 and they commonly provide only the symbol and name, so missing exchange, type and
 identity fields stay absent. Use profiles or Massive reference data to classify
@@ -159,7 +159,7 @@ ADR and fund flags are kept when supplied. CIK identifies a company, not a share
 class, and these are current profiles, not dated history.
 
 ```rust no_run feature=fmp
-use finance_query::{Capability, Provider, Providers};
+use finance_query::{Capability, ListingStatus, Provider, Providers};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -169,7 +169,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build()
         .await?;
     let directory = providers.discovery().stock_list().await?;
-    let active = providers.discovery().listing_status(true).await?;
+    let active = providers.discovery().listing_status(ListingStatus::Active).await?;
     let profiles = providers.discovery().company_profiles_bulk(0).await?;
     println!("{} listed, {} active, {} profiles", directory.len(), active.len(), profiles.len());
     Ok(())

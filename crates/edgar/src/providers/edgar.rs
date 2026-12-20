@@ -156,9 +156,12 @@ impl DiscoveryProvider for EdgarProvider {
 
     async fn fetch_listing_status(
         &self,
-        active: bool,
+        status: finance_query_base::ListingStatus,
     ) -> Result<Vec<finance_query_base::models::discovery::reference::SymbolMatch>> {
-        crate::adapters::edgar::discovery::fetch_listing_status_response(active).await
+        crate::adapters::edgar::discovery::fetch_listing_status_response(
+            status == finance_query_base::ListingStatus::Active,
+        )
+        .await
     }
 }
 

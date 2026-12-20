@@ -296,8 +296,8 @@ impl RootBatchQuery {
         &self,
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
-        interval: GqlInterval,
-        range: GqlTimeRange,
+        #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
+        #[graphql(default_with = "GqlTimeRange::OneYear")] range: GqlTimeRange,
     ) -> Result<GqlIndicatorsBatch> {
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();

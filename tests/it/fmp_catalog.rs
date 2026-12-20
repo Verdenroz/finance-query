@@ -42,7 +42,11 @@ async fn directories_use_stock_routes_and_preserve_unknown_classification() {
     assert_eq!(rows[0].active, None);
     assert_eq!(rows[0].exchange, None);
     assert_eq!(rows[0].asset_type, None);
-    let rows = client.discovery().listing_status(true).await.unwrap();
+    let rows = client
+        .discovery()
+        .listing_status(finance_query::ListingStatus::Active)
+        .await
+        .unwrap();
     assert_eq!(rows.len(), 2);
     assert!(rows.iter().all(|row| row.active == Some(true)));
     assert_eq!(rows[1].asset_type, None);
@@ -76,7 +80,7 @@ async fn bulk_csv_handles_bom_quotes_newlines_optional_cells_and_exact_identifie
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].name.as_deref(), Some("Apple, Inc."));
     assert_eq!(rows[0].description.as_deref(), Some("Line one\nLine two"));
-    assert_eq!(rows[0].cik.as_deref(), Some("0000320193"));
+    assert_eq!(rows[0].cik, Some(320193));
     assert_eq!(rows[0].cusip.as_deref(), Some("037833100"));
     assert_eq!(rows[0].isin.as_deref(), Some("US0378331005"));
     assert_eq!(rows[0].ipo_date, Some(crate::day("1980-12-12")));

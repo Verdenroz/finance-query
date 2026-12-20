@@ -30,7 +30,7 @@ fn constituent_columns() {
             "sub_sector:str",
             "headquarters:str",
             "date_first_added:date",
-            "cik:str",
+            "cik:u64",
             "founded:str",
         ]
     );

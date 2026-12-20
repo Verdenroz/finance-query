@@ -218,7 +218,7 @@ pub struct FinancialRatiosTtm {
     pub cash_ratio: Option<f64>,
     /// Price-to-earnings ratio.
     #[serde(alias = "priceToEarningsRatioTTM")]
-    pub price_earnings_ratio: Option<f64>,
+    pub price_to_earnings_ratio: Option<f64>,
     /// Price/earnings-to-growth ratio.
     #[serde(alias = "priceToEarningsGrowthRatioTTM")]
     pub peg_ratio: Option<f64>,
@@ -239,16 +239,16 @@ pub struct FinancialRatiosTtm {
     pub price_to_sales_ratio: Option<f64>,
     /// Price-to-free-cash-flow ratio.
     #[serde(alias = "priceToFreeCashFlowRatioTTM")]
-    pub price_to_free_cash_flows_ratio: Option<f64>,
+    pub price_to_free_cash_flow_ratio: Option<f64>,
     /// Price-to-operating-cash-flow ratio.
     #[serde(alias = "priceToOperatingCashFlowRatioTTM")]
     pub price_to_operating_cash_flow_ratio: Option<f64>,
     /// Debt-to-assets ratio.
     #[serde(alias = "debtToAssetsRatioTTM")]
-    pub debt_ratio: Option<f64>,
+    pub debt_to_assets_ratio: Option<f64>,
     /// Debt-to-equity ratio.
     #[serde(alias = "debtToEquityRatioTTM")]
-    pub debt_equity_ratio: Option<f64>,
+    pub debt_to_equity_ratio: Option<f64>,
     /// Debt-to-capital ratio.
     #[serde(alias = "debtToCapitalRatioTTM")]
     pub debt_to_capital_ratio: Option<f64>,
@@ -275,7 +275,7 @@ pub struct FinancialRatiosTtm {
     pub debt_service_coverage_ratio: Option<f64>,
     /// Interest coverage.
     #[serde(alias = "interestCoverageRatioTTM")]
-    pub interest_coverage: Option<f64>,
+    pub interest_coverage_ratio: Option<f64>,
     /// Short-term operating cash flow coverage ratio.
     #[serde(alias = "shortTermOperatingCashFlowCoverageRatioTTM")]
     pub short_term_operating_cash_flow_coverage_ratio: Option<f64>,

@@ -24,7 +24,7 @@ pub struct GqlCompanyProfile {
     pub is_etf: Option<bool>,
     pub is_adr: Option<bool>,
     pub is_fund: Option<bool>,
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
     pub ipo_date: Option<String>,
     pub provider_id: Option<String>,
 }

@@ -216,9 +216,9 @@ mod tests {
         assert_eq!(out.symbol.as_deref(), Some("AAPL"));
         assert_eq!(out.current_ratio, Some(0.87));
         assert_eq!(out.gross_profit_margin, Some(0.462));
-        assert_eq!(out.price_earnings_ratio, Some(34.12));
+        assert_eq!(out.price_to_earnings_ratio, Some(34.12));
         assert_eq!(out.peg_ratio, Some(2.4));
-        assert_eq!(out.debt_ratio, Some(0.29));
+        assert_eq!(out.debt_to_assets_ratio, Some(0.29));
         assert_eq!(out.payout_ratio, Some(0.15));
         assert_eq!(out.revenue_per_share, Some(25.5));
         assert_eq!(out.free_cash_flow_per_share, Some(7.1));

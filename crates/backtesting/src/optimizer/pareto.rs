@@ -16,6 +16,63 @@ use finance_query_types::Candle;
 
 use super::{BayesianSearch, GridSearch, OptimizationResult, OptimizeMetric, ParamValue};
 
+/// A parameter set's score on one objective. Higher is better, matching
+/// [`OptimizeMetric`].
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ObjectiveScore {
+    /// The metric's finite value. `MinDrawdown` is the negated drawdown.
+    Value(f64),
+    /// A ratio with no finite value because it is unbounded in the
+    /// candidate's favour, such as a profit factor with no losing trades. It
+    /// ranks above every finite score.
+    Unbounded,
+    /// A metric with no value and nothing in its favour, such as a win rate
+    /// with no trades. It ranks below every finite score.
+    Undefined,
+}
+
+impl ObjectiveScore {
+    fn of(metric: &OptimizeMetric, result: &BacktestResult) -> Self {
+        match metric.value(result) {
+            Some(value) => Self::Value(value),
+            None if metric.score(result) > 0.0 => Self::Unbounded,
+            None => Self::Undefined,
+        }
+    }
+
+    /// The score with this rank: `f64::INFINITY` is unbounded and
+    /// `f64::NEG_INFINITY` (or NaN) undefined.
+    pub(crate) fn from_rank(rank: f64) -> Self {
+        if rank.is_finite() {
+            Self::Value(rank)
+        } else if rank == f64::INFINITY {
+            Self::Unbounded
+        } else {
+            Self::Undefined
+        }
+    }
+
+    /// The finite value, or `None` for an unbounded or undefined score.
+    pub fn value(&self) -> Option<f64> {
+        match self {
+            Self::Value(value) => Some(*value),
+            Self::Unbounded | Self::Undefined => None,
+        }
+    }
+
+    /// The score as the search ranked it: the value, `f64::INFINITY` when
+    /// unbounded, or `f64::NEG_INFINITY` when undefined.
+    pub fn rank(&self) -> f64 {
+        match self {
+            Self::Value(value) => *value,
+            Self::Unbounded => f64::INFINITY,
+            Self::Undefined => f64::NEG_INFINITY,
+        }
+    }
+}
+
 /// One non-dominated parameter set and its score on each objective.
 #[non_exhaustive]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -25,10 +82,8 @@ pub struct ParetoPoint {
     pub params: BTreeMap<String, ParamValue>,
     /// The completed backtest.
     pub result: BacktestResult,
-    /// Score per objective, in the order the objectives were requested. Higher
-    /// is better on every entry, matching [`OptimizeMetric`]; `None` is an
-    /// unbounded ratio, which beats every finite score.
-    pub scores: Vec<Option<f64>>,
+    /// Score per objective, in the order the objectives were requested.
+    pub scores: Vec<ObjectiveScore>,
 }
 
 /// The Pareto front of a multi-objective search.
@@ -138,7 +193,10 @@ pub(super) fn build_pareto_report(
     let front: Vec<ParetoPoint> = front
         .into_iter()
         .map(|(_, r)| ParetoPoint {
-            scores: objectives.iter().map(|m| m.value(&r.result)).collect(),
+            scores: objectives
+                .iter()
+                .map(|m| ObjectiveScore::of(m, &r.result))
+                .collect(),
             params: r.params,
             result: r.result,
         })
@@ -174,8 +232,8 @@ impl GridSearch {
         F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
     {
         validate_objectives(objectives)?;
-        let (results, _, _) = self.evaluate_all(symbol, candles, config, factory)?;
-        build_pareto_report(results, objectives)
+        let evaluations = self.evaluate_all(symbol, candles, config, factory)?;
+        build_pareto_report(evaluations.results, objectives)
     }
 }
 
@@ -197,8 +255,8 @@ impl BayesianSearch {
         F: Fn(&BTreeMap<String, ParamValue>) -> S,
     {
         validate_objectives(objectives)?;
-        let (results, _, _) = self.search(symbol, candles, config, objectives[0], &factory)?;
-        build_pareto_report(results, objectives)
+        let (evaluations, _) = self.search(symbol, candles, config, objectives[0], &factory)?;
+        build_pareto_report(evaluations.results, objectives)
     }
 }
 
@@ -275,7 +333,7 @@ mod tests {
         assert_eq!(report.front.len(), 2);
         assert_eq!(report.dominated_count, 2);
         assert_eq!(report.non_finite_count, 0);
-        assert!((report.front[0].scores[0].unwrap() - 2.0).abs() < 1e-12);
+        assert!((report.front[0].scores[0].value().unwrap() - 2.0).abs() < 1e-12);
     }
 
     #[test]
@@ -351,7 +409,13 @@ mod tests {
 
         assert!(!report.front.is_empty());
         for point in &report.front {
-            assert!(point.scores.iter().flatten().all(|s| s.is_finite()));
+            assert!(
+                point
+                    .scores
+                    .iter()
+                    .filter_map(ObjectiveScore::value)
+                    .all(f64::is_finite)
+            );
         }
     }
 
@@ -379,5 +443,24 @@ mod tests {
             )
             .unwrap_err();
         assert!(err.to_string().contains("objectives"));
+    }
+
+    #[test]
+    fn objective_scores_rank_around_finite_values_and_survive_json() {
+        let scores = [
+            ObjectiveScore::Unbounded,
+            ObjectiveScore::Value(1.5),
+            ObjectiveScore::Undefined,
+        ];
+        assert_eq!(
+            scores.map(|s| s.rank()),
+            [f64::INFINITY, 1.5, f64::NEG_INFINITY]
+        );
+        assert_eq!(scores.map(|s| s.value()), [None, Some(1.5), None]);
+
+        let json = serde_json::to_string(&scores).unwrap();
+        assert_eq!(json, r#"["unbounded",{"value":1.5},"undefined"]"#);
+        let back: Vec<ObjectiveScore> = serde_json::from_str(&json).unwrap();
+        assert_eq!(back, scores);
     }
 }

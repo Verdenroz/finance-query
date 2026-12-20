@@ -75,7 +75,12 @@ pub async fn get_listing_status(
     let providers = Arc::clone(providers);
     cache
         .get_or_fetch(&cache_key, cache::ttl::METADATA, false, || async move {
-            let symbols = providers.discovery().listing_status(active).await?;
+            let status = if active {
+                finance_query::ListingStatus::Active
+            } else {
+                finance_query::ListingStatus::Delisted
+            };
+            let symbols = providers.discovery().listing_status(status).await?;
             serde_json::to_value(&symbols).map_err(|e| Box::new(e) as ServiceError)
         })
         .await

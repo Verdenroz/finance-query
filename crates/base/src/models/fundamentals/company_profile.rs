@@ -55,9 +55,9 @@ pub struct CompanyProfile {
     /// Whether the provider classifies this instrument as a fund.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub is_fund: Option<bool>,
-    /// SEC company identifier, preserving leading zeros.
+    /// SEC Central Index Key, when the provider reports one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cik: Option<String>,
+    pub cik: Option<u64>,
     /// Provider-reported IPO date, in YYYY-MM-DD format.
     #[serde(
         default,

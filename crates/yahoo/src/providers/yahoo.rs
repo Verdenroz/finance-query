@@ -394,11 +394,11 @@ fn recommendation_trend_to_rating_consensus(
     });
     init!(finance_query_base::models::fundamentals::RatingConsensus {
         symbol: Some(symbol.to_string()),
-        strong_buy: period.as_ref().and_then(|p| p.strong_buy).map(i64::from),
-        buy: period.as_ref().and_then(|p| p.buy).map(i64::from),
-        hold: period.as_ref().and_then(|p| p.hold).map(i64::from),
-        sell: period.as_ref().and_then(|p| p.sell).map(i64::from),
-        strong_sell: period.as_ref().and_then(|p| p.strong_sell).map(i64::from),
+        strong_buy: period.as_ref().and_then(|p| p.strong_buy),
+        buy: period.as_ref().and_then(|p| p.buy),
+        hold: period.as_ref().and_then(|p| p.hold),
+        sell: period.as_ref().and_then(|p| p.sell),
+        strong_sell: period.as_ref().and_then(|p| p.strong_sell),
         consensus: None,
     })
 }

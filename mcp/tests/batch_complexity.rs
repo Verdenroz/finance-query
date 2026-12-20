@@ -7,8 +7,14 @@ use finance_query_server::{
 };
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 
+/// Fails on a complexity or depth rejection, and on a query that doesn't
+/// match the schema. Errors from resolvers are expected: no providers are
+/// configured.
 fn assert_within_limits(tool: &str, result: Result<CallToolResult, McpError>) {
     if let Err(err) = result {
+        for invalid in ["Unknown field", "Unknown argument", "must have a selection"] {
+            assert!(!err.message.contains(invalid), "{tool}: {}", err.message);
+        }
         assert!(
             !err.message.contains("too complex"),
             "{tool}: {}",

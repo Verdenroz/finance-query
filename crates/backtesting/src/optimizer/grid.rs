@@ -42,7 +42,7 @@ use super::super::engine::{BacktestEngine, validate_series_order};
 use super::super::error::{BacktestError, Result};
 use super::super::strategy::Strategy;
 use super::{
-    OptimizationReport, OptimizationResult, OptimizeMetric, ParamRange, ParamValue,
+    Evaluations, OptimizationReport, OptimizationResult, OptimizeMetric, ParamRange, ParamValue,
     sort_results_best_first,
 };
 
@@ -115,8 +115,13 @@ impl GridSearch {
         F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
     {
         let metric = self.metric.unwrap_or(OptimizeMetric::SharpeRatio);
-        let (mut results, skipped_errors, total_combinations) =
-            self.evaluate_all(symbol, candles, config, factory)?;
+        let evaluations = self.evaluate_all(symbol, candles, config, factory)?;
+        let n_evaluations = evaluations.n_evaluations();
+        let Evaluations {
+            mut results,
+            insufficient_data,
+            skipped_errors,
+        } = evaluations;
 
         sort_results_best_first(&mut results, metric);
 
@@ -129,13 +134,12 @@ impl GridSearch {
 
         let strategy_name = results[0].result.strategy_name.clone();
         let best = results[0].clone();
-        let n_evaluations = total_combinations;
 
         Ok(OptimizationReport {
             strategy_name,
-            total_combinations,
             results,
             best,
+            insufficient_data,
             skipped_errors,
             // GridSearch runs all combinations in parallel with no sequential ordering,
             // so the convergence curve is meaningless and left empty.
@@ -144,15 +148,14 @@ impl GridSearch {
         })
     }
 
-    /// Run every grid combination, returning the successful results, the count
-    /// skipped on unexpected errors, and the total combinations tried.
+    /// Run every grid combination, returning each one's outcome.
     pub(super) fn evaluate_all<S, F>(
         &self,
         symbol: &str,
         candles: &[Candle],
         config: &BacktestConfig,
         factory: F,
-    ) -> Result<(Vec<OptimizationResult>, usize, usize)>
+    ) -> Result<Evaluations>
     where
         S: Strategy + Send,
         F: Fn(&BTreeMap<String, ParamValue>) -> S + Send + Sync,
@@ -193,6 +196,7 @@ impl GridSearch {
             );
         }
 
+        let insufficient_data = AtomicUsize::new(0);
         let skipped_errors = AtomicUsize::new(0);
         let results: Vec<OptimizationResult> = combinations
             .into_par_iter()
@@ -200,7 +204,10 @@ impl GridSearch {
                 let strategy = factory(&params);
                 match BacktestEngine::new(config.clone()).simulate(symbol, candles, strategy, &[]) {
                     Ok(result) => Some(OptimizationResult { params, result }),
-                    Err(BacktestError::InsufficientData { .. }) => None,
+                    Err(BacktestError::InsufficientData { .. }) => {
+                        insufficient_data.fetch_add(1, Ordering::Relaxed);
+                        None
+                    }
                     Err(e) => {
                         tracing::warn!(
                             target: log_target!(),
@@ -214,6 +221,7 @@ impl GridSearch {
                 }
             })
             .collect();
+        let insufficient_data = insufficient_data.into_inner();
         let skipped_errors = skipped_errors.into_inner();
 
         if results.is_empty() {
@@ -223,7 +231,11 @@ impl GridSearch {
             ));
         }
 
-        Ok((results, skipped_errors, total_combinations))
+        Ok(Evaluations {
+            results,
+            insufficient_data,
+            skipped_errors,
+        })
     }
 }
 
@@ -426,7 +438,12 @@ mod tests {
             report.convergence_curve.is_empty(),
             "GridSearch curve should be empty"
         );
-        assert_eq!(report.n_evaluations, report.total_combinations);
+        // 3 fast values by 2 slow values.
+        assert_eq!(report.n_evaluations, 6);
+        assert_eq!(
+            report.n_evaluations,
+            report.results.len() + report.insufficient_data + report.skipped_errors
+        );
 
         if report.results.len() > 1 {
             let first = OptimizeMetric::TotalReturn.score(&report.results[0].result);

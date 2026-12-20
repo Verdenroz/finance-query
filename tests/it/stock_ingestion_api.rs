@@ -65,7 +65,7 @@ async fn stock_ingestion_directory_resumes_after_rebuilding_client() {
         .stock_listings_page(&request, None)
         .await
         .unwrap();
-    assert_eq!(page.items[0].cik.as_deref(), Some("00042"));
+    assert_eq!(page.items[0].cik, Some(42));
     assert_eq!(page.items[0].composite_figi.as_deref(), Some("SECURITY"));
     let saved = serde_json::to_string(&page.next.unwrap()).unwrap();
     assert!(!saved.contains("apiKey"));
@@ -330,7 +330,7 @@ async fn stock_ingestion_fmp_profile_preserves_identity_and_rejects_mismatches()
         .company_profile()
         .await
         .unwrap();
-    assert_eq!(row.cik.as_deref(), Some("00042"));
+    assert_eq!(row.cik, Some(42));
     assert_eq!(row.ipo_date, Some(crate::day("1996-05-09")));
     assert_eq!(row.market_cap, Some(123.5));
     assert!(

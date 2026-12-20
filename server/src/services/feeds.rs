@@ -100,6 +100,9 @@ fn form_type(form: &str) -> Option<String> {
     valid.then_some(form)
 }
 
+/// How many publishers a feeds request reads when it names no sources.
+pub const DEFAULT_FEED_SOURCES: usize = 4;
+
 /// Parse feed-source slugs into `FeedSource`s, shared by the `feeds` GraphQL
 /// field (and thus REST and MCP, both of which bridge through it).
 ///
@@ -125,12 +128,14 @@ pub fn parse_sources(
         .transpose()?;
 
     let default_sources = || {
-        vec![
+        let sources = vec![
             FeedSource::FederalReserve,
             FeedSource::SecPressReleases,
             FeedSource::MarketWatch,
             FeedSource::Bloomberg,
-        ]
+        ];
+        debug_assert_eq!(sources.len(), DEFAULT_FEED_SOURCES);
+        sources
     };
 
     let Some(slugs) = slugs else {

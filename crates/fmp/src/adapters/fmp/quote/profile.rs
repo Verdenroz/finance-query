@@ -2,6 +2,7 @@ use crate::adapters::fmp::blank_as_none;
 use crate::adapters::fmp::client::ResponseLimits;
 use finance_query_base::init;
 use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::common::numbers::parse_cik;
 use finance_query_base::{CompanyProfile, FinanceError, Provider, Result};
 use serde::Deserialize;
 use std::time::Duration;
@@ -158,7 +159,7 @@ fn into_profile(row: Profile) -> Result<CompanyProfile> {
         is_etf: row.is_etf,
         is_adr: row.is_adr,
         is_fund: row.is_fund,
-        cik: row.cik,
+        cik: row.cik.as_deref().and_then(parse_cik),
         ipo_date,
         provider_id: Some(Provider::Fmp),
     }))

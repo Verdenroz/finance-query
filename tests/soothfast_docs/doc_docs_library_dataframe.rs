@@ -72,7 +72,7 @@ fn doc_block_line_1019() {
     use finance_query::FilingSearchHit;
 
     let hit: FilingSearchHit = serde_json::from_str(
-        r#"{"form": "10-K", "ciks": ["0000320193"], "companyNames": ["Apple Inc. (AAPL)"]}"#,
+        r#"{"form": "10-K", "ciks": [320193], "companyNames": ["Apple Inc. (AAPL)"]}"#,
     )
     .unwrap();
 

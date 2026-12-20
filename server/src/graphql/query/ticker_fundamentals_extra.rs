@@ -9,6 +9,7 @@ use crate::graphql::error::exec_gql;
 use crate::graphql::types::fundamentals_extra::{
     GqlEtfProfile, GqlPriceTargetConsensus, GqlRatingConsensus,
 };
+use crate::limits::SYMBOL_COMPLEXITY;
 
 pub(super) struct TickerFundamentalsExtraQuery {
     pub(super) symbol: String,
@@ -17,6 +18,7 @@ pub(super) struct TickerFundamentalsExtraQuery {
 #[Object]
 impl TickerFundamentalsExtraQuery {
     /// Consensus rating rollup (analyst grade distribution + headline label).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn rating_consensus(&self, ctx: &Context<'_>) -> Result<GqlRatingConsensus> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_rating_consensus(
@@ -28,6 +30,7 @@ impl TickerFundamentalsExtraQuery {
     }
 
     /// Consensus analyst price target.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn price_target_consensus(&self, ctx: &Context<'_>) -> Result<GqlPriceTargetConsensus> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_price_target_consensus(
@@ -39,6 +42,7 @@ impl TickerFundamentalsExtraQuery {
     }
 
     /// ETF profile and holdings (only meaningful for ETF symbols).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn etf_profile(&self, ctx: &Context<'_>) -> Result<GqlEtfProfile> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::analysis::get_etf_profile(

@@ -68,13 +68,37 @@ pub(crate) fn check_sl_tp(
         })
     });
 
-    // Stop-loss: intrabar breach via low (long) or high (short)
-    if let Some(sl_rate) = sl_rate {
-        let stop_price = if position.is_long() {
+    let stop_price = sl_rate.map(|sl_rate| {
+        if position.is_long() {
             position.entry_price * (1.0 - sl_rate)
         } else {
             position.entry_price * (1.0 + sl_rate)
+        }
+    });
+    let opened_through_stop = stop_price.is_some_and(|stop_price| {
+        if position.is_long() {
+            candle.open <= stop_price
+        } else {
+            candle.open >= stop_price
+        }
+    });
+
+    // A trail the bar opens through fills at the open before the range can
+    // reach any other level, like every level the open gaps past. A stop-loss
+    // the open also gaps past fills at the same price and reports itself.
+    if !opened_through_stop && let Some((extreme, level)) = trail_stop {
+        let opened_through = if position.is_long() {
+            candle.open <= level
+        } else {
+            candle.open >= level
         };
+        if opened_through {
+            return Some(trailing_exit(position, candle, extreme, candle.open));
+        }
+    }
+
+    // Stop-loss: intrabar breach via low (long) or high (short)
+    if let Some(stop_price) = stop_price {
         let triggered = if position.is_long() {
             candle.low <= stop_price
         } else {
@@ -95,19 +119,6 @@ pub(crate) fn check_sl_tp(
                     unrealized_return * 100.0
                 )),
             );
-        }
-    }
-
-    // A trail the bar opens through fills at the open before the range can
-    // reach a take-profit, like any other level the open gaps past.
-    if let Some((extreme, level)) = trail_stop {
-        let opened_through = if position.is_long() {
-            candle.open <= level
-        } else {
-            candle.open >= level
-        };
-        if opened_through {
-            return Some(trailing_exit(position, candle, extreme, candle.open));
         }
     }
 
@@ -881,6 +892,36 @@ mod tests {
             .slippage_rate(0.0)
             .trailing_stop_rate(0.05)
             .take_profit_rate(0.25)
+            .close_at_end(false)
+            .build()
+            .unwrap();
+
+        let engine = BacktestEngine::new(config);
+        let result = engine.run("TEST", &candles, EnterLongHold).unwrap();
+
+        let trade = result.trades.first().expect("the trail should have fired");
+        assert_eq!(trade.exit_price, 110.0);
+        assert_eq!(trade.exit_timestamp, 3);
+    }
+
+    #[test]
+    fn a_trail_the_bar_opens_through_fills_at_the_open_before_an_intrabar_stop_loss() {
+        // Bar 2 lifts the water mark to 120, so the 5% trail sits at 114.
+        // Bar 3 opens at 110, already through the trail but above the 95
+        // stop-loss, then falls to 90; the trail was hit first, at the open.
+        let candles = vec![
+            make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(1, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(2, 100.0, 120.0, 100.0, 118.0),
+            make_candle_ohlc(3, 110.0, 111.0, 90.0, 92.0),
+        ];
+
+        let config = BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .trailing_stop_rate(0.05)
+            .stop_loss_rate(0.05)
             .close_at_end(false)
             .build()
             .unwrap();

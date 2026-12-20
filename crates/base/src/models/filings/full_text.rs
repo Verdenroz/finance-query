@@ -91,7 +91,7 @@ pub struct FilingSearchHit {
     pub company_names: Vec<String>,
     /// Filer CIKs.
     #[cfg_attr(feature = "dataframe", dataframe(list))]
-    pub ciks: Vec<String>,
+    pub ciks: Vec<u64>,
 }
 
 /// One page of full-text search results.

@@ -63,8 +63,8 @@ use super::super::error::{BacktestError, Result};
 use super::super::monte_carlo::Xorshift64;
 use super::super::strategy::Strategy;
 use super::{
-    OptimizationReport, OptimizationResult, OptimizeMetric, ParamRange, ParamValue,
-    sort_results_best_first,
+    Evaluations, ObjectiveScore, OptimizationReport, OptimizationResult, OptimizeMetric,
+    ParamRange, ParamValue, sort_results_best_first,
 };
 
 // ── Defaults ──────────────────────────────────────────────────────────────────
@@ -187,8 +187,14 @@ impl BayesianSearch {
         F: Fn(&BTreeMap<String, ParamValue>) -> S,
     {
         let metric = self.metric.unwrap_or(OptimizeMetric::SharpeRatio);
-        let (mut all_results, convergence_curve, n_evaluations) =
+        let (evaluations, convergence_curve) =
             self.search(symbol, candles, config, metric, &factory)?;
+        let n_evaluations = evaluations.n_evaluations();
+        let Evaluations {
+            results: mut all_results,
+            insufficient_data,
+            skipped_errors,
+        } = evaluations;
 
         sort_results_best_first(&mut all_results, metric);
 
@@ -201,21 +207,20 @@ impl BayesianSearch {
 
         let strategy_name = all_results[0].result.strategy_name.clone();
         let best = all_results[0].clone();
-        let total_combinations = all_results.len();
 
         Ok(OptimizationReport {
             strategy_name,
-            total_combinations,
             results: all_results,
             best,
-            skipped_errors: 0,
+            insufficient_data,
+            skipped_errors,
             convergence_curve,
             n_evaluations,
         })
     }
 
-    /// Drive the surrogate search, returning every successful evaluation, the
-    /// running-best convergence curve, and the number of candidates tried.
+    /// Drive the surrogate search, returning each candidate's outcome and the
+    /// running-best score after each completed backtest.
     pub(super) fn search<S, F>(
         &self,
         symbol: &str,
@@ -223,7 +228,7 @@ impl BayesianSearch {
         config: &BacktestConfig,
         metric: OptimizeMetric,
         factory: &F,
-    ) -> Result<(Vec<OptimizationResult>, Vec<f64>, usize)>
+    ) -> Result<(Evaluations, Vec<ObjectiveScore>)>
     where
         S: Strategy,
         F: Fn(&BTreeMap<String, ParamValue>) -> S,
@@ -252,33 +257,27 @@ impl BayesianSearch {
         let mut rng = Xorshift64::new(seed);
         let mut observations = Observations::with_capacity(max_eval);
         let mut all_results: Vec<OptimizationResult> = Vec::with_capacity(max_eval);
-        // Running best score after each successful evaluation (non-decreasing).
-        let mut convergence_curve: Vec<f64> = Vec::with_capacity(max_eval);
-        let mut n_evaluations: usize = 0;
-        let mut best_score: Option<f64> = None;
+        // Running best score after each completed backtest (non-decreasing).
+        let mut convergence_curve: Vec<ObjectiveScore> = Vec::with_capacity(max_eval);
+        let mut insufficient_data: usize = 0;
+        let mut skipped_errors: usize = 0;
+        let mut best_score = f64::NEG_INFINITY;
 
         // ── Latin Hypercube initial sampling ───────────────────────────────────
 
         for norm_point in latin_hypercube_sample(n_init, d, &mut rng) {
-            n_evaluations += 1;
-            if let Some(opt_result) = run_one(
-                symbol,
-                candles,
-                config,
-                &metric,
-                factory,
-                &norm_point,
-                &self.params,
-            ) {
-                let score = metric.score(&opt_result.result);
-                if score.is_finite() {
-                    update_best(&mut best_score, score);
+            match run_one(symbol, candles, config, factory, &norm_point, &self.params) {
+                Ok(opt_result) => {
+                    let score = metric.score(&opt_result.result);
+                    if score > best_score {
+                        best_score = score;
+                    }
+                    observations.record(norm_point, score);
+                    convergence_curve.push(ObjectiveScore::from_rank(best_score));
+                    all_results.push(opt_result);
                 }
-                observations.record(norm_point, score);
-                if let Some(b) = best_score {
-                    convergence_curve.push(b);
-                }
-                all_results.push(opt_result);
+                Err(Skipped::InsufficientData) => insufficient_data += 1,
+                Err(Skipped::Failed) => skipped_errors += 1,
             }
         }
 
@@ -303,25 +302,18 @@ impl BayesianSearch {
                 }
             };
 
-            n_evaluations += 1;
-            if let Some(opt_result) = run_one(
-                symbol,
-                candles,
-                config,
-                &metric,
-                factory,
-                &norm_point,
-                &self.params,
-            ) {
-                let score = metric.score(&opt_result.result);
-                if score.is_finite() {
-                    update_best(&mut best_score, score);
+            match run_one(symbol, candles, config, factory, &norm_point, &self.params) {
+                Ok(opt_result) => {
+                    let score = metric.score(&opt_result.result);
+                    if score > best_score {
+                        best_score = score;
+                    }
+                    observations.record(norm_point, score);
+                    convergence_curve.push(ObjectiveScore::from_rank(best_score));
+                    all_results.push(opt_result);
                 }
-                observations.record(norm_point, score);
-                if let Some(b) = best_score {
-                    convergence_curve.push(b);
-                }
-                all_results.push(opt_result);
+                Err(Skipped::InsufficientData) => insufficient_data += 1,
+                Err(Skipped::Failed) => skipped_errors += 1,
             }
         }
 
@@ -334,7 +326,14 @@ impl BayesianSearch {
             ));
         }
 
-        Ok((all_results, convergence_curve, n_evaluations))
+        Ok((
+            Evaluations {
+                results: all_results,
+                insufficient_data,
+                skipped_errors,
+            },
+            convergence_curve,
+        ))
     }
 }
 
@@ -373,15 +372,6 @@ impl Observations {
             self.penalised.push(self.points.len());
             self.points.push((point, self.worst.unwrap_or(0.0)));
         }
-    }
-}
-
-#[inline]
-fn update_best(best: &mut Option<f64>, score: f64) {
-    match best {
-        None => *best = Some(score),
-        Some(b) if score > *b => *b = score,
-        _ => {}
     }
 }
 
@@ -434,17 +424,21 @@ fn argmax_acquisition(surrogate: &Surrogate<'_>, candidates: &[f64], d: usize) -
     (best != usize::MAX).then_some(best)
 }
 
-/// Run one backtest for a unit-hypercube point; returns `None` for
-/// `InsufficientData` errors (silently skipped).
+/// Why a candidate produced no backtest.
+enum Skipped {
+    InsufficientData,
+    Failed,
+}
+
+/// Run one backtest for a unit-hypercube point.
 fn run_one<S, F>(
     symbol: &str,
     candles: &[Candle],
     config: &BacktestConfig,
-    _metric: &OptimizeMetric,
     factory: &F,
     norm_point: &[f64],
     param_specs: &[(String, ParamRange)],
-) -> Option<OptimizationResult>
+) -> std::result::Result<OptimizationResult, Skipped>
 where
     S: Strategy,
     F: Fn(&BTreeMap<String, ParamValue>) -> S,
@@ -452,8 +446,8 @@ where
     let params = denormalize(norm_point, param_specs);
     let strategy = factory(&params);
     match BacktestEngine::new(config.clone()).simulate(symbol, candles, strategy, &[]) {
-        Ok(result) => Some(OptimizationResult { params, result }),
-        Err(BacktestError::InsufficientData { .. }) => None,
+        Ok(result) => Ok(OptimizationResult { params, result }),
+        Err(BacktestError::InsufficientData { .. }) => Err(Skipped::InsufficientData),
         Err(e) => {
             tracing::warn!(
                 target: log_target!(),
@@ -461,7 +455,7 @@ where
                 error = %e,
                 "BayesianSearch: skipping candidate due to unexpected error"
             );
-            None
+            Err(Skipped::Failed)
         }
     }
 }
@@ -797,7 +791,7 @@ mod tests {
 
         for window in report.convergence_curve.windows(2) {
             assert!(
-                window[1] >= window[0] - 1e-12,
+                window[1].rank() >= window[0].rank() - 1e-12,
                 "convergence curve not non-decreasing: {window:?}"
             );
         }
@@ -1064,5 +1058,32 @@ mod tests {
             r1.best.result.metrics.total_return,
             r2.best.result.metrics.total_return
         );
+    }
+
+    #[test]
+    fn every_candidate_is_counted_once() {
+        // Slow periods past the 40 candles leave some candidates too little
+        // data to run.
+        let candles = make_candles(&trending_prices(40));
+        let report = BayesianSearch::new()
+            .param("fast", ParamRange::int_bounds(3, 10))
+            .param("slow", ParamRange::int_bounds(15, 80))
+            .max_evaluations(20)
+            .seed(3)
+            .run("TEST", &candles, &BacktestConfig::default(), |params| {
+                SmaCrossover::new(
+                    params["fast"].as_int() as usize,
+                    params["slow"].as_int() as usize,
+                )
+            })
+            .unwrap();
+
+        assert_eq!(report.n_evaluations, 20);
+        assert!(report.insufficient_data > 0);
+        assert_eq!(
+            report.n_evaluations,
+            report.results.len() + report.insufficient_data + report.skipped_errors
+        );
+        assert_eq!(report.convergence_curve.len(), report.results.len());
     }
 }
