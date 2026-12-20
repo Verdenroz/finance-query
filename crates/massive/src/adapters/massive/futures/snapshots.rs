@@ -3,7 +3,7 @@
 use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::futures::FuturesQuote;
 
 use super::super::{build_client, models::PaginatedResponseDTO};
@@ -122,7 +122,7 @@ pub async fn futures_snapshot(ticker: &str) -> Result<FuturesSnapshotResponseDTO
 
 /// Fetch a futures quote in finance-query's canonical representation.
 pub async fn fetch_futures_quote_response(symbol: &str) -> Result<FuturesQuote> {
-    Ok(snapshot_to_quote(symbol, futures_snapshot(symbol).await?))
+    snapshot_to_quote(symbol, futures_snapshot(symbol).await?)
 }
 
 // The snapshot mixes precisions: `last_trade.last_updated` is nanoseconds while
@@ -130,14 +130,29 @@ pub async fn fetch_futures_quote_response(symbol: &str) -> Result<FuturesQuote> 
 const NANOS_PER_SECOND: i64 = 1_000_000_000;
 const MILLIS_PER_SECOND: i64 = 1_000;
 
-fn snapshot_to_quote(symbol: &str, response: FuturesSnapshotResponseDTO) -> FuturesQuote {
+/// Massive answers an unknown contract with no result, or with a result that
+/// carries no trade, quote, minute bar or session. Either is
+/// [`FinanceError::SymbolNotFound`], so dispatch can try the next provider.
+fn snapshot_to_quote(symbol: &str, response: FuturesSnapshotResponseDTO) -> Result<FuturesQuote> {
     let snapshot = response
         .results
-        .and_then(|results| results.into_iter().next());
+        .and_then(|results| results.into_iter().next())
+        .filter(|item| {
+            item.last_trade.is_some()
+                || item.last_quote.is_some()
+                || item.last_minute.is_some()
+                || item.session.is_some()
+        });
+    if snapshot.is_none() {
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            "Massive futures snapshot has no data for this contract",
+        ));
+    }
     let session = snapshot.as_ref().and_then(|item| item.session.as_ref());
     let last_trade = snapshot.as_ref().and_then(|item| item.last_trade.as_ref());
     let last_minute = snapshot.as_ref().and_then(|item| item.last_minute.as_ref());
-    init!(FuturesQuote {
+    Ok(init!(FuturesQuote {
         symbol: snapshot
             .as_ref()
             .and_then(|item| item.ticker.clone())
@@ -165,7 +180,7 @@ fn snapshot_to_quote(symbol: &str, response: FuturesSnapshotResponseDTO) -> Futu
                     .and_then(|minute| minute.last_updated)
                     .map(|millis| millis / MILLIS_PER_SECOND)
             }),
-    })
+    }))
 }
 
 #[cfg(test)]
@@ -184,7 +199,7 @@ mod tests {
             }]
         }))
         .unwrap();
-        let quote = snapshot_to_quote("ESZ6", response);
+        let quote = snapshot_to_quote("ESZ6", response).unwrap();
         assert_eq!(quote.symbol, "ESZ6");
         assert_eq!(quote.price, Some(6052.0));
         assert_eq!(quote.underlying.as_deref(), Some("ES"));
@@ -205,7 +220,7 @@ mod tests {
             }]
         }))
         .unwrap();
-        let quote = snapshot_to_quote("ESZ6", response);
+        let quote = snapshot_to_quote("ESZ6", response).unwrap();
         assert_eq!(quote.timestamp, Some(1_746_045_300));
         assert_eq!(quote.price, None);
     }
@@ -220,7 +235,21 @@ mod tests {
             }]
         }))
         .unwrap();
-        let quote = snapshot_to_quote("CBN5", response);
+        let quote = snapshot_to_quote("CBN5", response).unwrap();
         assert!((quote.change_percent.unwrap() - 9.622_134).abs() < 1e-6);
+    }
+
+    #[test]
+    fn an_unknown_contract_is_symbol_not_found() {
+        for body in [
+            serde_json::json!({"status": "OK", "results": []}),
+            serde_json::json!({"status": "OK", "results": [{"ticker": "NOPE"}]}),
+        ] {
+            let response: FuturesSnapshotResponseDTO = serde_json::from_value(body).unwrap();
+            assert!(matches!(
+                snapshot_to_quote("NOPE", response),
+                Err(FinanceError::SymbolNotFound { .. })
+            ));
+        }
     }
 }

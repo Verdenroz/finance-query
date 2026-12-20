@@ -3,7 +3,7 @@
 use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::indices::IndexQuote;
 
 use super::super::build_client;
@@ -74,31 +74,35 @@ pub async fn index_snapshot(ticker: &str) -> Result<IndexSnapshotResponseDTO> {
 /// Fetch index quote (canonical) for a symbol.
 pub async fn fetch_indices_quote_response(symbol: &str) -> Result<IndexQuote> {
     let resp = index_snapshot(symbol).await?;
-    Ok(snapshot_to_quote(symbol, resp))
+    snapshot_to_quote(symbol, resp)
 }
 
 /// Map an index snapshot response to the canonical [`IndexQuote`],
 /// taking the first result and falling back to the requested symbol.
-fn snapshot_to_quote(symbol: &str, resp: IndexSnapshotResponseDTO) -> IndexQuote {
-    let snap = resp.results.and_then(|mut v| {
-        if v.is_empty() {
-            None
-        } else {
-            Some(v.remove(0))
-        }
-    });
-    let session = snap.as_ref().and_then(|s| s.session.as_ref());
-    init!(IndexQuote {
-        symbol: snap
-            .as_ref()
-            .and_then(|s| s.ticker.clone())
-            .unwrap_or_else(|| symbol.to_string()),
-        name: snap.as_ref().and_then(|s| s.name.clone()),
-        price: snap.as_ref().and_then(|s| s.value),
+///
+/// Massive answers an unknown ticker with no result, or with a result that
+/// carries only the ticker and an error message. Either is
+/// [`FinanceError::SymbolNotFound`], so dispatch can try the next provider.
+fn snapshot_to_quote(symbol: &str, resp: IndexSnapshotResponseDTO) -> Result<IndexQuote> {
+    let snap = resp
+        .results
+        .and_then(|results| results.into_iter().next())
+        .filter(|snap| snap.value.is_some() || snap.session.is_some());
+    let Some(snap) = snap else {
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            "Massive index snapshot has no data for this ticker",
+        ));
+    };
+    let session = snap.session.as_ref();
+    Ok(init!(IndexQuote {
+        symbol: snap.ticker.clone().unwrap_or_else(|| symbol.to_string()),
+        name: snap.name.clone(),
+        price: snap.value,
         change: session.and_then(|s| s.change),
         change_percent: session.and_then(|s| s.change_percent),
         timestamp: None,
-    })
+    }))
 }
 
 #[cfg(test)]
@@ -161,7 +165,7 @@ mod tests {
 
         // Mocked HTTP → DTO → canonical IndexQuote, covering the full
         // fetch_indices_quote_response pipeline without a network call.
-        let quote = snapshot_to_quote("I:SPX", resp);
+        let quote = snapshot_to_quote("I:SPX", resp).unwrap();
         assert_eq!(quote.symbol, "I:SPX");
         assert_eq!(quote.name.as_deref(), Some("S&P 500"));
         assert_eq!(quote.price, Some(4790.0));
@@ -182,7 +186,7 @@ mod tests {
         }))
         .unwrap();
 
-        let quote = snapshot_to_quote("I:SPX", resp);
+        let quote = snapshot_to_quote("I:SPX", resp).unwrap();
         assert_eq!(quote.symbol, "I:SPX");
         assert_eq!(quote.name.as_deref(), Some("S&P 500"));
         assert_eq!(quote.price, Some(4790.0));
@@ -191,12 +195,20 @@ mod tests {
     }
 
     #[test]
-    fn snapshot_to_quote_empty_results_falls_back_to_symbol() {
-        let resp: IndexSnapshotResponseDTO =
-            serde_json::from_value(serde_json::json!({"status": "OK", "results": []})).unwrap();
-        let quote = snapshot_to_quote("I:SPX", resp);
-        assert_eq!(quote.symbol, "I:SPX");
-        assert!(quote.price.is_none());
-        assert!(quote.change.is_none());
+    fn an_unknown_ticker_is_symbol_not_found() {
+        for body in [
+            serde_json::json!({"status": "OK", "results": []}),
+            serde_json::json!({"status": "OK", "results": [{
+                "ticker": "I:NOPE",
+                "error": "NOT_FOUND",
+                "message": "Ticker not found."
+            }]}),
+        ] {
+            let resp: IndexSnapshotResponseDTO = serde_json::from_value(body).unwrap();
+            assert!(matches!(
+                snapshot_to_quote("I:NOPE", resp),
+                Err(FinanceError::SymbolNotFound { .. })
+            ));
+        }
     }
 }
