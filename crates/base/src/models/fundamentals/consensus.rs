@@ -66,15 +66,15 @@ pub struct RatingConsensus {
     /// Ticker symbol.
     pub symbol: Option<String>,
     /// Analysts rating the symbol a strong buy.
-    pub strong_buy: Option<i64>,
+    pub strong_buy: Option<i32>,
     /// Analysts rating the symbol a buy.
-    pub buy: Option<i64>,
+    pub buy: Option<i32>,
     /// Analysts rating the symbol a hold.
-    pub hold: Option<i64>,
+    pub hold: Option<i32>,
     /// Analysts rating the symbol a sell.
-    pub sell: Option<i64>,
+    pub sell: Option<i32>,
     /// Analysts rating the symbol a strong sell.
-    pub strong_sell: Option<i64>,
+    pub strong_sell: Option<i32>,
     /// Headline consensus label (e.g. `"Buy"`).
     pub consensus: Option<String>,
 }

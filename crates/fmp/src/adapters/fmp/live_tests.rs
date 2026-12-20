@@ -521,6 +521,7 @@ async fn all_routed_fmp_endpoints_return_populated_data() {
             let total = [c.strong_buy, c.buy, c.hold, c.sell, c.strong_sell]
                 .into_iter()
                 .flatten()
+                .map(i64::from)
                 .sum::<i64>();
             count(Some(total), "grade counts (all five)")
         },

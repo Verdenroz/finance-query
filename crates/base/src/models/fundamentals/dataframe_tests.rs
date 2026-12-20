@@ -88,11 +88,11 @@ fn rating_consensus_columns() {
     let row: RatingConsensus = serde_json::from_value(json!({})).unwrap();
     let expected = [
         "symbol:str",
-        "strong_buy:i64",
-        "buy:i64",
-        "hold:i64",
-        "sell:i64",
-        "strong_sell:i64",
+        "strong_buy:i32",
+        "buy:i32",
+        "hold:i32",
+        "sell:i32",
+        "strong_sell:i32",
         "consensus:str",
     ];
     let df = row.to_dataframe().unwrap();
