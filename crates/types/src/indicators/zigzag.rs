@@ -55,12 +55,10 @@ pub struct ZigZagPoint {
 /// assert!(!pivots[1].is_high);
 /// ```
 pub fn zigzag(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Vec<ZigZagPoint>> {
-    let (confirmed, in_progress) = swings(highs, lows, deviation_rate)?;
-    Ok(confirmed
-        .into_iter()
-        .map(|(point, _)| point)
-        .chain(in_progress)
-        .collect())
+    let mut pivots = Vec::new();
+    let in_progress = swings(highs, lows, deviation_rate, |point, _| pivots.push(point))?;
+    pivots.extend(in_progress);
+    Ok(pivots)
 }
 
 /// Confirmed ZigZag pivots, each with the index of the bar that confirmed it.
@@ -75,13 +73,21 @@ pub fn zigzag_confirmations(
     lows: &[f64],
     deviation_rate: f64,
 ) -> Result<Vec<(ZigZagPoint, usize)>> {
-    Ok(swings(highs, lows, deviation_rate)?.0)
+    let mut pivots = Vec::new();
+    swings(highs, lows, deviation_rate, |point, confirmed_at| {
+        pivots.push((point, confirmed_at));
+    })?;
+    Ok(pivots)
 }
 
-/// Confirmed pivots with their confirming bar, then the swing in progress.
-type Swings = (Vec<(ZigZagPoint, usize)>, Option<ZigZagPoint>);
-
-fn swings(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Swings> {
+/// Walks the swings, passing each confirmed pivot and the index of the bar
+/// that confirmed it to `on_pivot`, and returns the swing still in progress.
+fn swings(
+    highs: &[f64],
+    lows: &[f64],
+    deviation_rate: f64,
+    mut on_pivot: impl FnMut(ZigZagPoint, usize),
+) -> Result<Option<ZigZagPoint>> {
     ensure_positive("deviation_rate", deviation_rate)?;
     if highs.len() != lows.len() {
         return Err(IndicatorError::LengthMismatch);
@@ -94,7 +100,6 @@ fn swings(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Swings> {
     }
 
     let threshold = deviation_rate;
-    let mut pivots = Vec::new();
 
     let start_price = (highs[0] + lows[0]) / 2.0;
     let mut trend: Option<bool> = None; // Some(true) = uptrend (tracking a high), Some(false) = downtrend
@@ -119,14 +124,14 @@ fn swings(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Swings> {
                     extreme_price = highs[i];
                     extreme_idx = i;
                 } else if lows[i] <= extreme_price * (1.0 - threshold) {
-                    pivots.push((
+                    on_pivot(
                         ZigZagPoint {
                             index: extreme_idx,
                             price: extreme_price,
                             is_high: true,
                         },
                         i,
-                    ));
+                    );
                     trend = Some(false);
                     extreme_price = lows[i];
                     extreme_idx = i;
@@ -137,14 +142,14 @@ fn swings(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Swings> {
                     extreme_price = lows[i];
                     extreme_idx = i;
                 } else if highs[i] >= extreme_price * (1.0 + threshold) {
-                    pivots.push((
+                    on_pivot(
                         ZigZagPoint {
                             index: extreme_idx,
                             price: extreme_price,
                             is_high: false,
                         },
                         i,
-                    ));
+                    );
                     trend = Some(true);
                     extreme_price = highs[i];
                     extreme_idx = i;
@@ -153,13 +158,11 @@ fn swings(highs: &[f64], lows: &[f64], deviation_rate: f64) -> Result<Swings> {
         }
     }
 
-    let in_progress = trend.map(|is_high| ZigZagPoint {
+    Ok(trend.map(|is_high| ZigZagPoint {
         index: extreme_idx,
         price: extreme_price,
         is_high,
-    });
-
-    Ok((pivots, in_progress))
+    }))
 }
 
 #[cfg(test)]
