@@ -61,10 +61,14 @@ pub fn cmf(
 
     let mut mf_volume_sum = 0.0;
     let mut volume_sum = 0.0;
+    // Bars in the window that traded. Once none are left, the rolling sums
+    // hold only rounding residue, which would divide into an arbitrary value.
+    let mut traded = 0usize;
 
     for i in 0..period {
         mf_volume_sum += mf_volumes[i];
         volume_sum += volumes[i];
+        traded += usize::from(volumes[i] != 0.0);
     }
 
     if volume_sum != 0.0 {
@@ -80,6 +84,12 @@ pub fn cmf(
 
         mf_volume_sum += mf_volumes[i];
         volume_sum += volumes[i];
+
+        traded = traded + usize::from(volumes[i] != 0.0) - usize::from(volumes[old_idx] != 0.0);
+        if traded == 0 {
+            mf_volume_sum = 0.0;
+            volume_sum = 0.0;
+        }
 
         if volume_sum != 0.0 {
             result[i] = Some(mf_volume_sum / volume_sum);
@@ -106,5 +116,16 @@ mod tests {
         assert_eq!(result.len(), 5);
         assert!(result[1].is_none());
         assert!(result[2].is_some());
+    }
+
+    #[test]
+    fn a_window_without_volume_reads_zero() {
+        let highs = [2.0; 6];
+        let lows = [1.0; 6];
+        let closes = [1.25, 1.0, 1.75, 2.0, 2.0, 1.0];
+        let volumes = [3.57, 4.61, 1.97, 0.0, 0.0, 0.0];
+        let result = cmf(&highs, &lows, &closes, &volumes, 3).unwrap();
+
+        assert_eq!(result[5], Some(0.0));
     }
 }

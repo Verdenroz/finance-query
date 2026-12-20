@@ -42,6 +42,9 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
     let mut pv_sum = 0.0;
     let mut volume_sum = 0.0;
     let mut saw_non_finite = false;
+    // Bars in the window that traded. Once none are left, the rolling sums
+    // hold only rounding residue, which would divide into an arbitrary price.
+    let mut traded = 0usize;
 
     // A rolling sum whose window spans wildly different magnitudes can lose the
     // small terms entirely, leaving a denominator that is zero or near-zero once
@@ -60,12 +63,17 @@ pub fn vwma(data: &[f64], volumes: &[f64], period: usize) -> Result<Vec<Option<f
     for i in 0..data.len() {
         pv_sum += data[i] * volumes[i];
         volume_sum += volumes[i];
+        traded += usize::from(volumes[i] != 0.0);
         if i >= period {
             let drop = i - period;
             pv_sum -= data[drop] * volumes[drop];
             volume_sum -= volumes[drop];
+            traded -= usize::from(volumes[drop] != 0.0);
         }
-        if i + 1 >= period {
+        if traded == 0 {
+            saw_non_finite |= !(pv_sum.is_finite() && volume_sum.is_finite());
+            (pv_sum, volume_sum) = (0.0, 0.0);
+        } else if i + 1 >= period {
             // Volumes and price*volume terms are non-negative, so a non-positive
             // running sum can only come from cancellation; the same is true of a
             // sum that has shrunk below the bar's own contribution.
@@ -218,5 +226,15 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_window_without_volume_is_none() {
+        let prices = [108.85, 104.8, 108.45, 90.58, 99.31, 108.87];
+        let volumes = [3.11, 3.71, 3.98, 0.0, 0.0, 0.0];
+        let result = vwma(&prices, &volumes, 3).unwrap();
+
+        assert!(result[4].is_some());
+        assert_eq!(result[5], None);
     }
 }
