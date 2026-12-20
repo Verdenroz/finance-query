@@ -16,7 +16,9 @@ pub enum ValueFormat {
     #[default]
     Raw,
     /// Return only formatted strings (e.g., `"$123.45"`, `"1.2B"`)
-    /// Best for display purposes
+    /// Best for display purposes. A value with no formatted string, as most
+    /// non-Yahoo providers and Yahoo's batch quotes send, shows its raw number
+    /// as plain text (`"123.45"`).
     #[serde(alias = "fmt")]
     Pretty,
     /// Return both raw and formatted values
@@ -140,16 +142,43 @@ impl ValueFormat {
                 map.get("raw").cloned().unwrap_or(serde_json::Value::Null)
             }
             ValueFormat::Pretty => {
-                // Prefer fmt, fall back to longFmt, then null
-                map.get("fmt")
-                    .or_else(|| map.get("longFmt"))
-                    .cloned()
-                    .unwrap_or(serde_json::Value::Null)
+                // Prefer fmt, then longFmt. A provider that sends no formatted
+                // string still has a raw value, shown as its plain text.
+                match map.get("fmt").or_else(|| map.get("longFmt")) {
+                    Some(text) if !text.is_null() => text.clone(),
+                    _ => match map.get("raw") {
+                        Some(serde_json::Value::Number(n)) => {
+                            serde_json::Value::String(n.to_string())
+                        }
+                        Some(other) => other.clone(),
+                        None => serde_json::Value::Null,
+                    },
+                }
             }
             ValueFormat::Both => {
                 // Keep as-is (shouldn't reach here, but handle anyway)
                 serde_json::Value::Object(map.clone())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn pretty_shows_a_raw_only_value_as_text() {
+        let data = json!({
+            "price": {"raw": 189.5},
+            "cap": {"raw": 3_500_000_000_000_i64},
+            "pe": {"raw": 30.1, "fmt": "30.10"},
+            "missing": {"raw": null}
+        });
+        assert_eq!(
+            ValueFormat::Pretty.transform(data),
+            json!({"price": "189.5", "cap": "3500000000000", "pe": "30.10", "missing": null})
+        );
     }
 }

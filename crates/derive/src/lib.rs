@@ -467,7 +467,7 @@ pub fn derive_format_convert(input: TokenStream) -> TokenStream {
         .map(|(f, is_fmt)| {
             let ident = f.ident.as_ref().unwrap();
             if *is_fmt {
-                quote! { #ident: v.#ident.and_then(|fv| fv.fmt.or(fv.long_fmt).map(String::from)) }
+                quote! { #ident: v.#ident.and_then(crate::models::quote::FormattedValue::into_display) }
             } else {
                 quote! { #ident: v.#ident }
             }
@@ -496,7 +496,7 @@ pub fn derive_format_convert(input: TokenStream) -> TokenStream {
             pub fn into_raw(self) -> #name<crate::format::Raw> { self.into() }
             /// Clone and convert into a [`Raw`](crate::format::Raw) view.
             pub fn as_raw(&self) -> #name<crate::format::Raw> { self.clone().into() }
-            /// Convert into a [`Pretty`](crate::format::Pretty) view, extracting `.fmt` from each `FormattedValue` field.
+            /// Convert into a [`Pretty`](crate::format::Pretty) view, taking each `FormattedValue` field's display text.
             pub fn into_pretty(self) -> #name<crate::format::Pretty> { self.into() }
             /// Clone and convert into a [`Pretty`](crate::format::Pretty) view.
             pub fn as_pretty(&self) -> #name<crate::format::Pretty> { self.clone().into() }

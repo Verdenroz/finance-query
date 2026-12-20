@@ -82,7 +82,9 @@ pub struct Raw;
 /// Pretty format: fields hold an `Option<String>` with the human-readable representation.
 ///
 /// Obtain via [`Quote::into_pretty`](super::quote::Quote::into_pretty).
-/// Falls back to `long_fmt` when `fmt` is absent.
+/// Falls back to `long_fmt` when `fmt` is absent, and to `raw` as plain text
+/// (`"189.5"`) when neither was sent, as for Yahoo's batch quotes and most
+/// other providers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Pretty;
 
