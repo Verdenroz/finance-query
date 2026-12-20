@@ -191,7 +191,8 @@ files = ["**"]
 labels = true
 update_all = false
 
-# Self-hosted runners: the bench build and gate shards run on the desktop pool
+# Self-hosted runners: every job class (bench build and gate shards, tests,
+# the check matrix, the docs check and the site build) runs on the desktop pool
 # while its heartbeat is fresh, on `labels` otherwise. Fork pull requests never
 # use a pool.
 [runner.pools.desktop]
@@ -200,3 +201,7 @@ trusted = ["self-hosted", "soothfast-trusted"]
 
 [runner.jobs]
 bench = "desktop"
+test = "desktop"
+check = "desktop"
+docs = "desktop"
+site = "desktop"
