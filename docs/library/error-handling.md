@@ -11,7 +11,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 
 | Variant | When it occurs | Retriable |
 |---------|---------------|-----------|
-| `AuthenticationFailed` | Yahoo crumb/cookie auth failure, EDGAR init rejected | ✓ |
+| `AuthenticationFailed` | A provider rejected the credential: Yahoo crumb/cookie auth failure, a bad API key, EDGAR init rejected | ✓ (Yahoo only, whose session a new handshake recovers) |
 | `NotEntitled` | The key is valid, but the plan doesn't include the data, such as Massive minute bars older than the plan's history | ✗ |
 | `ProviderNotConfigured` | A provider was called before it was given its API key or contact email, such as `FRED_API_KEY` or `EDGAR_EMAIL` unset. Names the provider and the environment variable. A key or email that is set but malformed is `InvalidParameter` | ✗ |
 | `SymbolNotFound` | Ticker symbol doesn't exist or returned no data | ✗ |
