@@ -316,7 +316,7 @@ close: 5123.45
 | `sub_sector` | `Option<String>` | Sub-sector classification |
 | `headquarters` | `Option<String>` | Headquarters location |
 | `date_first_added` | `Option<NaiveDate>` | Date first added to the index |
-| `cik` | `Option<String>` | SEC CIK number |
+| `cik` | `Option<u64>` | SEC CIK number |
 | `founded` | `Option<String>` | Year the company was founded |
 
 <!-- /soothfast:bind -->
