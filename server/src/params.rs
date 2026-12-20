@@ -155,10 +155,6 @@ fn default_recommendations_env_limit() -> u32 {
         .unwrap_or(5)
 }
 
-fn default_recommendations_limit() -> u32 {
-    10
-}
-
 fn default_calendar_range() -> TimeRange {
     TimeRange::OneMonth
 }
@@ -258,8 +254,9 @@ pub struct RecommendationsQuery {
 pub struct BatchRecommendationsQuery {
     /// Comma-separated symbols (required)
     pub symbols: String,
-    /// Maximum number of similar symbols per requested symbol
-    #[serde(default = "default_recommendations_limit")]
+    /// Maximum number of similar symbols per requested symbol (default: 5,
+    /// set by `RECOMMENDATIONS_LIMIT`)
+    #[serde(default = "default_recommendations_env_limit")]
     pub limit: u32,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
