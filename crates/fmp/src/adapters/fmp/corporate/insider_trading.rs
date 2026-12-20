@@ -48,7 +48,8 @@ pub struct InsiderTradeDTO {
     /// Reporting owner's relationship to the issuer (e.g. "officer", "director").
     #[serde(rename = "typeOfOwner")]
     pub type_of_owner: Option<String>,
-    /// Link to SEC filing.
+    /// Link to SEC filing (`url` on the stable endpoints, `link` on the legacy ones).
+    #[serde(alias = "url")]
     pub link: Option<String>,
 }
 
@@ -350,6 +351,20 @@ mod tests {
         let out = to_fail_to_deliver(dto);
         assert_eq!(out.symbol.as_deref(), Some("AAPL"));
         assert_eq!(out.quantity, Some(1200.0));
+    }
+
+    #[test]
+    fn reads_the_filing_link_from_url() {
+        let dto: InsiderTradeDTO = serde_json::from_value(serde_json::json!({
+            "symbol": "AAPL",
+            "url": "https://www.sec.gov/Archives/edgar/data/320193/example.htm"
+        }))
+        .unwrap();
+
+        assert_eq!(
+            to_insider_trade(dto).url.as_deref(),
+            Some("https://www.sec.gov/Archives/edgar/data/320193/example.htm")
+        );
     }
 
     #[tokio::test]
