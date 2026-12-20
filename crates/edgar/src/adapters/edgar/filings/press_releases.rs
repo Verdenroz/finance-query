@@ -81,12 +81,20 @@ fn is_ex99_exhibit(name: &str) -> bool {
     name.contains("ex99") || name.contains("ex-99") || name.contains("exhibit99")
 }
 
+/// Whether a file is a text document rather than an image or other asset.
+fn is_text_document(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    [".htm", ".html", ".txt"]
+        .iter()
+        .any(|ext| name.ends_with(ext))
+}
+
 /// Some filers split the exhibit across multiple ex99-named entries (an
-/// image asset alongside the document); pick the largest as the real one.
+/// image asset alongside the document); pick the largest text document.
 fn select_exhibit(items: &[EdgarFilingIndexItem]) -> Option<&EdgarFilingIndexItem> {
     items
         .iter()
-        .filter(|i| is_ex99_exhibit(&i.name))
+        .filter(|i| is_ex99_exhibit(&i.name) && is_text_document(&i.name))
         .max_by_key(|i| i.size.unwrap_or(0))
 }
 
@@ -208,6 +216,25 @@ mod tests {
             item("aapl-ex99_2.htm", 1_200),
             item("aapl-ex99_1.htm", 45_000),
             item("aapl-ex99_1_g1.jpg", 8_000),
+        ];
+        assert_eq!(
+            select_exhibit(&items).map(|i| &i.name),
+            Some(&"aapl-ex99_1.htm".to_string())
+        );
+    }
+
+    #[test]
+    fn select_exhibit_skips_an_image_larger_than_the_document() {
+        let item = |name: &str, size: u64| {
+            init!(EdgarFilingIndexItem {
+                name: name.to_string(),
+                item_type: "text.gif".to_string(),
+                size: Some(size),
+            })
+        };
+        let items = vec![
+            item("aapl-ex99_1.htm", 45_000),
+            item("aapl-ex99_1_g1.jpg", 380_000),
         ];
         assert_eq!(
             select_exhibit(&items).map(|i| &i.name),
