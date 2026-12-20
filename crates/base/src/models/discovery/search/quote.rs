@@ -48,6 +48,10 @@ impl SearchQuotes {
     }
 }
 
+fn null_as_empty<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(deserializer)?.unwrap_or_default())
+}
+
 /// A quote result from symbol search
 #[derive(Debug, Clone, Serialize, Deserialize, Init)]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
@@ -55,7 +59,9 @@ impl SearchQuotes {
 #[non_exhaustive]
 #[serde(rename_all = "camelCase")]
 pub struct SearchQuote {
-    /// Stock symbol
+    /// Stock symbol. Reads as empty when the source sends none or null, which
+    /// a provider adapter leaves out of its results.
+    #[serde(default, deserialize_with = "null_as_empty")]
     pub symbol: String,
     /// Short name
     #[serde(alias = "shortname", skip_serializing_if = "Option::is_none")]
