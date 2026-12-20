@@ -94,12 +94,13 @@ pub trait DiscoveryProvider: ProviderCore {
 
     /// Fetch the provider's whole listed-security universe.
     ///
-    /// `active = false` asks for delisted securities instead. Unlike
+    /// [`ListingStatus::Delisted`](crate::ListingStatus::Delisted) asks for
+    /// delisted securities instead. Unlike
     /// [`fetch_symbol_search`](Self::fetch_symbol_search) this is an unfiltered
     /// dump, so expect thousands of rows in one response.
     async fn fetch_listing_status(
         &self,
-        _active: bool,
+        _status: crate::ListingStatus,
     ) -> Result<Vec<crate::models::discovery::reference::SymbolMatch>> {
         Err(self.not_supported(Operation::ListingStatus))
     }
