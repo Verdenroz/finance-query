@@ -174,9 +174,39 @@ impl<T> FormattedValue<T> {
     }
 }
 
+impl<T: std::fmt::Display> FormattedValue<T> {
+    /// The text a [`Pretty`](crate::format::Pretty) view shows: `fmt`, then
+    /// `long_fmt`, then `raw` as plain text when no formatted string was sent.
+    pub fn into_display(self) -> Option<String> {
+        self.fmt
+            .or(self.long_fmt)
+            .map(String::from)
+            .or_else(|| self.raw.map(|raw| raw.to_string()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_text_prefers_fmt_then_long_fmt_then_raw() {
+        assert_eq!(
+            FormattedValue::with_all(1.5, "1.50".into(), "1.500".into()).into_display(),
+            Some("1.50".to_string())
+        );
+        let long_only = FormattedValue {
+            fmt: None,
+            long_fmt: Some("14,776,353,000".into()),
+            raw: Some(14_776_353_000_i64),
+        };
+        assert_eq!(long_only.into_display(), Some("14,776,353,000".to_string()));
+        assert_eq!(
+            FormattedValue::new(189.5).into_display(),
+            Some("189.5".to_string())
+        );
+        assert_eq!(FormattedValue::<f64>::default().into_display(), None);
+    }
 
     #[test]
     fn test_deserialize_simple() {

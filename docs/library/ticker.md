@@ -162,7 +162,7 @@ The `Quote` struct aggregates data from multiple `quote modules` into a single s
 `quote()` is generic over the output format:
 
 - `Raw` returns numeric fields as plain numbers (e.g., `Option<f64>`).
-- `Pretty` returns formatted strings (e.g., `Option<String>` like `"1.2M"`).
+- `Pretty` returns formatted strings (e.g., `Option<String>` like `"1.2M"`), or the raw number as plain text when the provider sent no formatted string.
 - `Both` returns the raw and formatted pair. It is the default type parameter, so a bare `Quote` is `Quote<Both>`, and it is what sub-module accessors like `financial_data()` or `default_key_statistics()` return.
 
 ```rust capture-output

@@ -499,6 +499,15 @@ mod tests {
     }
 
     #[test]
+    fn a_pretty_batch_quote_shows_raw_numbers_as_text() {
+        let quotes = fixture_quotes();
+        let aapl = quotes[0].1.clone().into_pretty();
+        assert_eq!(aapl.book_value.as_deref(), Some("7.713"));
+        assert_eq!(aapl.trailing_eps.as_deref(), Some("8.98"));
+        assert!(aapl.regular_market_price.is_some());
+    }
+
+    #[test]
     fn batch_rows_keep_yahoo_order() {
         let symbols: Vec<String> = fixture_quotes().into_iter().map(|(s, _)| s).collect();
         assert_eq!(symbols, ["AAPL", "SPY", "7203.T"]);
