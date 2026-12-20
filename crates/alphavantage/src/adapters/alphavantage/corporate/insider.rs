@@ -45,7 +45,7 @@ pub async fn insider_transactions(symbol: &str) -> Result<Vec<InsiderTransaction
 /// [`InsiderTrade`] model. Fields Alpha Vantage doesn't report (form type,
 /// accession number, filing URL, security title beyond `security_type`,
 /// director/officer/10%-owner flags, shares owned after, derivative flag)
-/// are left at their `None`/`false` defaults.
+/// are left `None`.
 fn to_insider_trade(dto: InsiderTransactionDTO) -> InsiderTrade {
     init!(InsiderTrade {
         symbol: dto.ticker,
@@ -104,8 +104,8 @@ mod tests {
         // Unavailable-from-AV fields stay at their defaults.
         assert_eq!(out.form_type, None);
         assert_eq!(out.accession_number, None);
-        assert!(!out.is_director);
-        assert!(!out.is_officer);
+        assert_eq!(out.is_director, None);
+        assert_eq!(out.is_officer, None);
     }
 
     #[tokio::test]
