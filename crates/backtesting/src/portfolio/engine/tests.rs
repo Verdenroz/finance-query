@@ -483,7 +483,7 @@ fn test_portfolio_time_in_market_uses_union_exposure() {
 }
 
 #[test]
-fn test_portfolio_marks_open_positions_on_sparse_timestamps() {
+fn an_entry_on_a_sparse_symbol_fills_only_when_its_next_bar_comes() {
     let symbol_data = vec![
         SymbolData::new("A", make_candles_with_timestamps(&[100.0, 110.0], &[0, 2])),
         SymbolData::new(
@@ -511,23 +511,23 @@ fn test_portfolio_marks_open_positions_on_sparse_timestamps() {
         })
         .unwrap();
 
-    let snapshot_t1 = result
-        .allocation_history
-        .iter()
-        .find(|s| s.timestamp == 1)
-        .expect("snapshot at timestamp 1");
-    assert!(
-        snapshot_t1.positions.contains_key("A"),
-        "open A position should be valued at t=1"
-    );
-    // Entry fills at next-bar open (110), valued at close_at_or_before(t=1)=100.
-    // Equity ≈ 9091 (not ~10000): the key property is the position is included,
-    // not that there's no slippage from fill-bar price differences.
-    assert!(
-        snapshot_t1.total_equity() > 8_000.0,
-        "equity should include carried-forward A valuation, got {}",
-        snapshot_t1.total_equity()
-    );
+    // A signals at t=0 and its next bar is t=2, so at t=1 (B's bar) the
+    // order has not filled: no position, and no cash spent at t=2's open.
+    let snapshot = |ts| {
+        result
+            .allocation_history
+            .iter()
+            .find(|s| s.timestamp == ts)
+            .unwrap_or_else(|| panic!("snapshot at timestamp {ts}"))
+    };
+    assert!(!snapshot(1).positions.contains_key("A"));
+    assert_eq!(snapshot(1).cash, 10_000.0);
+    assert!(snapshot(2).positions.contains_key("A"));
+    let trade_entry = result.symbols["A"]
+        .open_position
+        .as_ref()
+        .map(|p| p.entry_timestamp);
+    assert_eq!(trade_entry, Some(2));
 }
 
 fn sine_candles(phase: f64) -> Vec<Candle> {
