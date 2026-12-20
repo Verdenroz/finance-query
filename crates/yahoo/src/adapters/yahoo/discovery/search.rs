@@ -192,7 +192,8 @@ mod tests {
     fn a_hit_without_a_symbol_is_left_out() {
         let body = br#"{"quotes": [
             {"symbol": "AAPL", "shortName": "Apple Inc.", "quoteType": "EQUITY"},
-            {"name": "Apple Private Co", "permalink": "apple-private"}
+            {"name": "Apple Private Co", "permalink": "apple-private"},
+            {"symbol": null, "name": "Other Private Co"}
         ]}"#;
         let parsed = parse(body).unwrap();
         assert_eq!(parsed.quotes.len(), 1);
