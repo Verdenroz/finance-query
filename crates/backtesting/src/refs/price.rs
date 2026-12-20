@@ -544,9 +544,15 @@ pub fn is_bearish() -> IsBearish {
 /// ```
 #[derive(Debug, Clone)]
 pub struct RelativeVolume {
-    /// Number of periods for volume average
-    pub period: usize,
+    period: usize,
     key: String,
+}
+
+impl RelativeVolume {
+    /// The number of bars the volume average spans.
+    pub fn period(&self) -> usize {
+        self.period
+    }
 }
 
 impl IndicatorRef for RelativeVolume {
