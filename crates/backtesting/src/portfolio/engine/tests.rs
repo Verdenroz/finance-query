@@ -800,3 +800,70 @@ fn portfolio_input_errors_are_reported_before_the_run() {
         "initial_capital"
     );
 }
+
+#[derive(Clone)]
+struct LongThenScaleIn;
+
+impl Strategy for LongThenScaleIn {
+    fn name(&self) -> &str {
+        "Long Then Scale In"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 && !ctx.has_position() {
+            Signal::long(ctx.timestamp(), ctx.close())
+        } else if ctx.index == 2 && ctx.has_position() {
+            Signal::scale_in(ctx.timestamp(), ctx.close(), 0.5)?
+        } else {
+            Signal::hold()
+        })
+    }
+}
+
+#[test]
+fn same_bar_scale_ins_share_one_buying_power() {
+    // A and B open 2,000 and 1,600 of a 10,000 account, leaving 6,400 cash.
+    // Both then scale in by half of equity (5,000) on the same bar: the
+    // first fits, and the second must see the 1,400 left, not the 6,400.
+    let prices = [100.0; 6];
+    let data = vec![
+        SymbolData::new("A", make_candles(&prices)),
+        SymbolData::new("B", make_candles(&prices)),
+    ];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .position_size_fraction(0.2)
+            .close_at_end(false)
+            .build()
+            .unwrap(),
+    )
+    .allocation(AllocationMode::AvailableCapital);
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| LongThenScaleIn)
+        .unwrap();
+
+    let scale_ins: Vec<bool> = result
+        .symbols
+        .values()
+        .flat_map(|s| &s.signals)
+        .filter(|s| s.direction == SignalDirection::ScaleIn)
+        .map(|s| s.executed)
+        .collect();
+    assert_eq!(scale_ins.len(), 2);
+    assert_eq!(scale_ins.iter().filter(|&&e| e).count(), 1, "{scale_ins:?}");
+    for sym in result.symbols.values() {
+        assert!(
+            sym.max_leverage_used <= 1.0 + 1e-9,
+            "{}",
+            sym.max_leverage_used
+        );
+    }
+}
