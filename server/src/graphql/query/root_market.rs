@@ -16,7 +16,7 @@ use crate::graphql::types::{
     quote::GqlQuote,
     sector::GqlSectorData,
 };
-use crate::limits::MaxBatch;
+use crate::limits::{MaxBatch, SYMBOL_COMPLEXITY};
 
 #[derive(Default)]
 pub(super) struct RootMarketQuery;
@@ -24,6 +24,7 @@ pub(super) struct RootMarketQuery;
 #[Object]
 impl RootMarketQuery {
     /// List currently trending tickers.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn trending(
         &self,
         ctx: &Context<'_>,
@@ -41,12 +42,14 @@ impl RootMarketQuery {
     }
 
     /// Current Fear & Greed Index from alternative.me.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn fear_and_greed(&self, ctx: &Context<'_>) -> Result<GqlFearAndGreed> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::market::get_fear_and_greed(&state.cache)).await
     }
 
     /// Market summary: major indices, currencies, and commodities.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn market_summary(
         &self,
         ctx: &Context<'_>,
@@ -70,6 +73,7 @@ impl RootMarketQuery {
 
     /// General market news.
     #[allow(clippy::too_many_arguments)]
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn news(
         &self,
         ctx: &Context<'_>,
@@ -96,6 +100,7 @@ impl RootMarketQuery {
 
     /// RSS/Atom feed entries aggregated from one or more named financial
     /// publishers (see `finance_query::feeds::FeedSource` for the full list).
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn feeds(
         &self,
         ctx: &Context<'_>,
@@ -123,6 +128,7 @@ impl RootMarketQuery {
     }
 
     /// World market indices, optionally filtered by region.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn indices(
         &self,
         ctx: &Context<'_>,
@@ -154,6 +160,7 @@ impl RootMarketQuery {
     }
 
     /// Fetch sector-level market data.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn sector(
         &self,
         ctx: &Context<'_>,
@@ -179,6 +186,7 @@ impl RootMarketQuery {
     }
 
     /// Fetch industry-level market data.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn industry(
         &self,
         ctx: &Context<'_>,

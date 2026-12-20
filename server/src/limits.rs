@@ -81,8 +81,9 @@ pub fn admit_socket(quota: Option<&ClientQuota>) -> Result<Option<SocketPermit>,
 /// subscription, and alert rules on one connection.
 pub const MAX_BATCH: usize = 100;
 
-/// GraphQL complexity each symbol a field fetches adds to its query, so one
-/// request holds about one full batch however many aliases it uses.
+/// GraphQL complexity each upstream fetch a root field makes adds to its query
+/// (one per symbol for batch fields), so one request holds about one full batch
+/// however many aliases it uses.
 pub const SYMBOL_COMPLEXITY: usize = 10;
 
 /// The error a list over [`MAX_BATCH`] gets on every surface.
