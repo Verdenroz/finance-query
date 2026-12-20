@@ -3,7 +3,7 @@
 //! polls the configured sources on an interval and broadcasts newly-seen
 //! entries (deduplicated by URL) to every subscriber.
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -199,8 +199,9 @@ where
 {
     let mut sources: Vec<(String, FeedSource)> =
         initial_sources.into_iter().map(|s| (s.url(), s)).collect();
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut seen_order: VecDeque<String> = VecDeque::new();
+    // Entry URL -> the last poll that returned it.
+    let mut seen: HashMap<String, u64> = HashMap::new();
+    let mut poll: u64 = 0;
 
     let mut ticker = tokio::time::interval(poll_interval);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -214,17 +215,16 @@ where
                 let batch = sources.iter().map(|(_, s)| s.clone()).collect();
                 match fetch(batch).await {
                     Ok(entries) => {
+                        poll += 1;
                         for entry in entries {
-                            if seen.insert(entry.link.clone()) {
-                                seen_order.push_back(entry.link.clone());
-                                if seen_order.len() > SEEN_CAP
-                                    && let Some(old) = seen_order.pop_front()
-                                {
-                                    seen.remove(&old);
-                                }
+                            if let Some(last) = seen.get_mut(&entry.link) {
+                                *last = poll;
+                            } else {
+                                seen.insert(entry.link.clone(), poll);
                                 let _ = broadcast_tx.send(entry);
                             }
                         }
+                        forget_least_recent(&mut seen, poll);
                     }
                     Err(e) => {
                         return Err(FinanceError::stream(StreamErrorKind::Connect, format!("news poll failed: {e}")));
@@ -251,6 +251,33 @@ where
             }
         }
     }
+}
+
+/// Shrink `seen` back to [`SEEN_CAP`] by forgetting the URLs whose last
+/// sighting is oldest. URLs the current poll returned are never forgotten, so
+/// a poll larger than the cap can't re-emit its own entries on the next poll.
+fn forget_least_recent(seen: &mut HashMap<String, u64>, poll: u64) {
+    let excess = seen.len().saturating_sub(SEEN_CAP);
+    if excess == 0 {
+        return;
+    }
+    let mut older: Vec<u64> = seen.values().copied().filter(|&p| p < poll).collect();
+    let excess = excess.min(older.len());
+    if excess == 0 {
+        return;
+    }
+    let cutoff = *older.select_nth_unstable(excess - 1).1;
+    let mut at_cutoff = excess - older[..excess].iter().filter(|&&p| p < cutoff).count();
+    seen.retain(|_, p| {
+        if *p < cutoff {
+            false
+        } else if *p == cutoff && at_cutoff > 0 {
+            at_cutoff -= 1;
+            false
+        } else {
+            true
+        }
+    });
 }
 
 #[cfg(test)]
@@ -286,6 +313,58 @@ mod tests {
         stream.close().await;
         let timeout = tokio::time::timeout(Duration::from_secs(2), stream.next()).await;
         assert!(matches!(timeout, Ok(None)));
+    }
+
+    fn entry(link: String) -> FeedEntry {
+        FeedEntry {
+            title: link.clone(),
+            link,
+            published_at: None,
+            summary: None,
+            source: "test".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_poll_larger_than_the_seen_cap_emits_each_entry_once() {
+        let total = SEEN_CAP + 50;
+        let inner = Subscription::start(total * 4, 32, move |broadcast_tx, command_rx| {
+            run_feed_loop(
+                vec![FeedSource::Bloomberg],
+                Duration::from_millis(5),
+                move |_| async move {
+                    Ok((0..total)
+                        .map(|i| entry(format!("https://example.com/{i}")))
+                        .collect())
+                },
+                broadcast_tx,
+                command_rx,
+            )
+        });
+        let mut stream = NewsStream { inner };
+
+        let mut emitted = 0;
+        let _ = tokio::time::timeout(Duration::from_millis(200), async {
+            while let Some(item) = stream.next().await {
+                item.unwrap();
+                emitted += 1;
+            }
+        })
+        .await;
+        stream.close().await;
+        assert_eq!(emitted, total);
+    }
+
+    #[test]
+    fn forgetting_drops_the_least_recently_seen_urls_first() {
+        let mut seen: HashMap<String, u64> = (0..SEEN_CAP + 3)
+            .map(|i| (format!("u{i}"), if i < 5 { 1 } else { 2 }))
+            .collect();
+        seen.insert("now".into(), 3);
+        forget_least_recent(&mut seen, 3);
+        assert_eq!(seen.len(), SEEN_CAP);
+        assert_eq!(seen.values().filter(|&&p| p == 1).count(), 1);
+        assert_eq!(seen.get("now"), Some(&3));
     }
 
     #[tokio::test]
