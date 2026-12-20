@@ -18,6 +18,10 @@ type Statement = BTreeMap<String, BTreeMap<NaiveDate, f64>>;
 struct Facts {
     price: Option<f64>,
     market_cap: Option<f64>,
+    /// The listing trades in a different currency than the company reports in
+    /// (an ADR or other cross-listing), so quote values can't be set against
+    /// statement values.
+    currencies_differ: bool,
     shares_outstanding: Option<f64>,
     dividend_yield: Option<f64>,
     revenue: Option<f64>,
@@ -100,6 +104,14 @@ fn facts_from(quote: &QuoteSummaryResponse, trailing: &Statement, balance: &Stat
         .and_then(|v| v.raw)
         .map(|r| r as f64);
     let price_data: Option<&Price> = quote.price.as_deref();
+    let quote_currency = price_data.and_then(|p| p.currency.as_deref());
+    let reporting_currency = quote
+        .financial_data
+        .as_ref()
+        .and_then(|d| d.financial_currency.as_deref());
+    let currencies_differ = quote_currency
+        .zip(reporting_currency)
+        .is_some_and(|(q, r)| !q.eq_ignore_ascii_case(r));
 
     let current = period_end(trailing);
     let flow = |metric| current.and_then(|d| value_at(trailing, metric, d));
@@ -116,6 +128,7 @@ fn facts_from(quote: &QuoteSummaryResponse, trailing: &Statement, balance: &Stat
             .and_then(|p| p.market_cap.as_ref())
             .and_then(|v| v.raw)
             .map(|r| r as f64),
+        currencies_differ,
         shares_outstanding,
         dividend_yield: quote
             .summary_detail
@@ -157,8 +170,9 @@ pub(super) async fn fetch_key_metrics_ttm(
 }
 
 fn key_metrics_from_facts(symbol: &str, f: &Facts) -> KeyMetricsTtm {
-    let enterprise_value = add(f.market_cap, f.total_debt).and_then(|v| sub(Some(v), f.cash));
-    let book_value_per_share = div(f.stockholders_equity, f.shares_outstanding);
+    let enterprise_value =
+        add(f.comparable_market_cap(), f.total_debt).and_then(|v| sub(Some(v), f.cash));
+    let book_value_per_share = div(f.stockholders_equity, f.comparable_shares());
     let average_receivables = average(f.receivables, f.prior_receivables);
     let average_payables = average(f.payables, f.prior_payables);
     let average_inventory = average(f.inventory, f.prior_inventory);
@@ -183,7 +197,7 @@ fn key_metrics_from_facts(symbol: &str, f: &Facts) -> KeyMetricsTtm {
             .map(|(eps, bvps)| (22.5 * eps * bvps).max(0.0).sqrt()),
         return_on_assets: div(f.net_income, f.total_assets),
         return_on_equity: div(f.net_income, f.stockholders_equity),
-        earnings_yield: div(f.diluted_eps, f.price),
+        earnings_yield: div(f.diluted_eps, f.comparable_price()),
         capex_to_revenue: div(f.capex, f.revenue),
         average_receivables,
         average_payables,
@@ -206,7 +220,8 @@ pub(super) async fn fetch_ratios_ttm(
 }
 
 fn ratios_from_facts(symbol: &str, f: &Facts) -> FinancialRatiosTtm {
-    let book_value_per_share = div(f.stockholders_equity, f.shares_outstanding);
+    let shares = f.comparable_shares();
+    let book_value_per_share = div(f.stockholders_equity, shares);
     let average_receivables = average(f.receivables, f.prior_receivables);
     let average_payables = average(f.payables, f.prior_payables);
     let average_inventory = average(f.inventory, f.prior_inventory);
@@ -224,9 +239,9 @@ fn ratios_from_facts(symbol: &str, f: &Facts) -> FinancialRatiosTtm {
         current_ratio: div(f.current_assets, f.current_liabilities),
         quick_ratio: sub(f.current_assets, f.inventory)
             .and_then(|qa| div(Some(qa), f.current_liabilities)),
-        price_earnings_ratio: div(f.price, f.diluted_eps),
-        price_to_book_ratio: div(f.price, book_value_per_share),
-        price_to_sales_ratio: div(f.market_cap, f.revenue),
+        price_earnings_ratio: div(f.comparable_price(), f.diluted_eps),
+        price_to_book_ratio: div(f.comparable_price(), book_value_per_share),
+        price_to_sales_ratio: div(f.comparable_market_cap(), f.revenue),
         debt_equity_ratio: div(f.total_debt, f.stockholders_equity),
         interest_coverage: f
             .interest_expense
@@ -234,10 +249,28 @@ fn ratios_from_facts(symbol: &str, f: &Facts) -> FinancialRatiosTtm {
             .and_then(|ie| div(f.ebit, Some(ie.abs()))),
         dividend_yield: f.dividend_yield,
         book_value_per_share,
-        revenue_per_share: div(f.revenue, f.shares_outstanding),
-        net_income_per_share: div(f.net_income, f.shares_outstanding),
+        revenue_per_share: div(f.revenue, shares),
+        net_income_per_share: div(f.net_income, shares),
         ..Default::default()
     })
+}
+
+impl Facts {
+    /// Quote values that statement values may be set against: none when the
+    /// listing's currency differs from the reporting currency.
+    fn comparable_price(&self) -> Option<f64> {
+        self.price.filter(|_| !self.currencies_differ)
+    }
+
+    fn comparable_market_cap(&self) -> Option<f64> {
+        self.market_cap.filter(|_| !self.currencies_differ)
+    }
+
+    /// A cross-listing's share count may be in depositary units, which don't
+    /// match the per-share figures in the company's statements.
+    fn comparable_shares(&self) -> Option<f64> {
+        self.shares_outstanding.filter(|_| !self.currencies_differ)
+    }
 }
 
 /// The latest date with both revenue and net income, or else the latest date
@@ -313,6 +346,7 @@ mod tests {
         Facts {
             price: Some(200.0),
             market_cap: Some(200e9),
+            currencies_differ: false,
             shares_outstanding: Some(1e9),
             dividend_yield: Some(0.005),
             revenue: Some(100e9),
@@ -525,6 +559,51 @@ mod tests {
         assert_eq!(f.total_assets, Some(779_403e6));
         assert_eq!(f.prior_total_assets, Some(636_351e6));
         assert_eq!(f.stockholders_equity, Some(470_509e6));
+    }
+
+    fn quote_in(quote_currency: &str, reporting_currency: &str) -> QuoteSummaryResponse {
+        let price = serde_json::from_value(serde_json::json!({ "currency": quote_currency }));
+        let data = serde_json::from_value(serde_json::json!({
+            "financialCurrency": reporting_currency
+        }));
+        init!(QuoteSummaryResponse {
+            price: Some(Box::new(price.unwrap())),
+            financial_data: Some(Box::new(data.unwrap())),
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn a_listing_in_another_currency_than_the_statements_is_flagged() {
+        let none = Statement::new();
+        assert!(facts_from(&quote_in("USD", "TWD"), &none, &none).currencies_differ);
+        assert!(!facts_from(&quote_in("USD", "usd"), &none, &none).currencies_differ);
+        assert!(!facts_from(&QuoteSummaryResponse::default(), &none, &none).currencies_differ);
+    }
+
+    #[test]
+    fn mixed_currency_ratios_are_none_and_statement_ratios_stay() {
+        let f = Facts {
+            currencies_differ: true,
+            ..fixture_facts()
+        };
+        let ratios = ratios_from_facts("TSM", &f);
+        assert_eq!(ratios.price_earnings_ratio, None);
+        assert_eq!(ratios.price_to_book_ratio, None);
+        assert_eq!(ratios.price_to_sales_ratio, None);
+        assert_eq!(ratios.book_value_per_share, None);
+        assert_eq!(ratios.revenue_per_share, None);
+        approx(ratios.net_profit_margin, 0.25);
+        approx(ratios.current_ratio, 2.0);
+        approx(ratios.dividend_yield, 0.005);
+
+        let metrics = key_metrics_from_facts("TSM", &f);
+        approx(metrics.market_cap, 200e9);
+        assert_eq!(metrics.enterprise_value, None);
+        assert_eq!(metrics.ev_to_ebitda, None);
+        assert_eq!(metrics.earnings_yield, None);
+        assert_eq!(metrics.graham_number, None);
+        approx(metrics.return_on_equity, 25.0 / 150.0);
     }
 
     #[test]
