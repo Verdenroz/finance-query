@@ -278,24 +278,27 @@ pub fn build_symbol_events(
             let eps_estimate_high = earnings.earnings_high.as_ref().and_then(|v| v.raw);
             let revenue_estimate_avg = earnings.revenue_average.as_ref().and_then(|v| v.raw);
             let is_estimate = earnings.is_earnings_date_estimate;
-            if let Some(dates) = &earnings.earnings_date {
-                for ts in dates
+            // An estimated date arrives as a two-date window (earliest and
+            // latest expected day) for one report, so emit only its first day
+            // that falls in range.
+            if let Some(dates) = &earnings.earnings_date
+                && let Some(ts) = dates
                     .iter()
                     .filter_map(|d| d.raw)
                     .filter(|&ts| in_window(ts))
-                {
-                    events.extend(CalendarEvent::new(
-                        ts,
-                        Some(symbol.to_string()),
-                        EventKind::Earnings {
-                            eps_estimate_low,
-                            eps_estimate_avg,
-                            eps_estimate_high,
-                            revenue_estimate_avg,
-                            is_estimate,
-                        },
-                    ));
-                }
+                    .min()
+            {
+                events.extend(CalendarEvent::new(
+                    ts,
+                    Some(symbol.to_string()),
+                    EventKind::Earnings {
+                        eps_estimate_low,
+                        eps_estimate_avg,
+                        eps_estimate_high,
+                        revenue_estimate_avg,
+                        is_estimate,
+                    },
+                ));
             }
         }
 
@@ -431,6 +434,27 @@ mod tests {
                 .iter()
                 .any(|e| matches!(e.event, EventKind::DividendPayment { .. }))
         );
+    }
+
+    #[test]
+    fn an_estimated_earnings_window_is_one_event_on_its_first_day() {
+        let cal: CalendarEvents = serde_json::from_value(json!({
+            "earnings": {
+                "earningsDate": [
+                    {"raw": 1_801_170_000_i64, "fmt": "2027-01-28"},
+                    {"raw": 1_801_602_000_i64, "fmt": "2027-02-02"}
+                ],
+                "isEarningsDateEstimate": true
+            }
+        }))
+        .unwrap();
+        let window = (1_800_000_000, 1_802_000_000);
+        let earnings: Vec<_> = build_symbol_events("AAPL", Some(&cal), None, &[], None, window)
+            .into_iter()
+            .filter(|e| matches!(e.event, EventKind::Earnings { .. }))
+            .collect();
+        assert_eq!(earnings.len(), 1);
+        assert_eq!(earnings[0].timestamp, 1_801_170_000);
     }
 
     #[test]
