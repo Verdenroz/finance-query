@@ -11,23 +11,29 @@ use crate::signal::{Signal, SignalDirection};
 use crate::strategy::Strategy;
 
 use super::super::config::PortfolioConfig;
+use super::signals::QueuedOrder;
 use super::state::{SymbolState, compute_buying_power, symbol_state, symbol_state_mut};
 
-/// Open queued entries strongest-first against the shared buying power.
+/// Open entries due on the current bar strongest-first against the shared
+/// buying power, marked at `marks_ts`, the last bar closed before this one.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn open_pending_entries<S: Strategy>(
     config: &PortfolioConfig,
     helper_engine: &BacktestEngine,
     states: &mut BTreeMap<String, SymbolState<'_, S>>,
-    mut pending_entries: Vec<(String, Signal)>,
-    timestamp: i64,
+    pending_entries: Vec<QueuedOrder>,
+    marks_ts: i64,
     initial_capital: f64,
     n_symbols: usize,
     cash: &mut f64,
 ) -> Result<()> {
     // --- Step 3: Open entry positions (highest strength first) ----------
+    let mut pending_entries: Vec<(String, Signal, i64)> = pending_entries
+        .into_iter()
+        .map(|order| (order.symbol, order.signal, order.signal_ts))
+        .collect();
     // Sort: strength desc, then symbol asc for determinism
-    pending_entries.sort_by(|(sym_a, sig_a), (sym_b, sig_b)| {
+    pending_entries.sort_by(|(sym_a, sig_a, _), (sym_b, sig_b, _)| {
         sig_b
             .strength
             .value()
@@ -39,7 +45,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
     let open_positions_count: usize = states.values().filter(|s| s.position.is_some()).count();
     let mut positions_open = open_positions_count;
 
-    for (sym, signal) in pending_entries {
+    for (sym, signal, signal_ts) in pending_entries {
         // ── Read phase ──────────────────────────────────────────────────
         // Scope the immutable borrow so it ends before the mutable write
         // phase. All values needed downstream are moved into owned bindings.
@@ -48,7 +54,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // same-bar close-fill bias (mirrors single-symbol engine).
         let (has_position, signal_price, fill_open, fill_ts) = {
             let state = symbol_state(states, &sym)?;
-            let idx = state.ts_index[&timestamp];
+            let idx = state.ts_index[&signal_ts];
             let signal_price = state.candles[idx].close;
             let next = state.candles.get(idx + 1).map(|c| (c.open, c.timestamp));
             (
@@ -117,12 +123,12 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // symbol's own series and closed trades as of the signal bar.
         let fraction = {
             let state = symbol_state(states, &sym)?;
-            let idx = state.ts_index[&timestamp];
+            let idx = state.ts_index[&signal_ts];
             let ctx = helper_engine.build_sizing_context(idx, &state.sizing_series, &state.trades);
             config.base.sizing_fraction(entry_price, &ctx)
         };
 
-        let buying_power = compute_buying_power(*cash, states, timestamp, config.base.max_leverage);
+        let buying_power = compute_buying_power(*cash, states, marks_ts, config.base.max_leverage);
         let target_capital =
             config.allocation_target(&sym, buying_power, initial_capital, n_symbols, fraction);
 
