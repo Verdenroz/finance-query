@@ -3473,7 +3473,7 @@ A single recommended/similar symbol with its similarity score.
 """
 type GqlSimilarSymbol {
 	symbol: String!
-	score: Float!
+	score: Float
 }
 
 """

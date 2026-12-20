@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 pub struct SimilarSymbol {
     /// Stock symbol
     pub symbol: String,
-    /// Recommendation score (higher = more similar)
-    pub score: f64,
+    /// Recommendation score (higher = more similar), or `None` when the
+    /// provider lists peers without scoring them
+    pub score: Option<f64>,
 }

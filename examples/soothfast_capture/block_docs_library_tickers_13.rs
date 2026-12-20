@@ -13,7 +13,7 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
     for (symbol, rec) in &response.recommendations {
         println!("{}: {} recommendations", symbol, rec.recommendations.len());
         for r in &rec.recommendations {
-            println!("  {} ({})", r.symbol, r.score);
+            println!("  {} ({:?})", r.symbol, r.score);
         }
     }
     Ok(())
