@@ -24,11 +24,11 @@ fn doc_block_line_29() {
     }
 }
 
-// line 94: compile-only (no_run)
+// line 95: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_94() {
+fn doc_block_line_95() {
     use finance_query::{
         Capability, Interval, ListingStatus, PageCursor, PriceAdjustment, Provider, Providers,
         StockBarsRequest, StockListingRequest,

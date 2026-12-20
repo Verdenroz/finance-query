@@ -5,13 +5,14 @@ use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::Provider;
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::options::OptionContract;
 use finance_query_base::models::options::Options;
 use finance_query_base::providers::build_options;
 use finance_query_base::support::common::encode_path_segment;
 
 use super::super::build_client;
+use super::super::client::{MassiveClient, PathRule};
 use super::super::models::*;
 
 /// Greeks for an options contract snapshot.
@@ -175,22 +176,54 @@ fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> Option<OptionContract> {
     }))
 }
 
+/// Most contracts Massive returns per chain page.
+const CHAIN_PAGE_SIZE: &str = "250";
+
+/// Most chain pages one call follows, 10,000 contracts. A chain that needs
+/// more is an error rather than a silently cut list.
+const MAX_CHAIN_PAGES: usize = 40;
+
+/// Every contract snapshot in a chain, following `next_url` page by page.
+async fn chain_snapshots(
+    client: &MassiveClient,
+    symbol: &str,
+    params: &[(&str, &str)],
+) -> Result<Vec<OptionsSnapshotDTO>> {
+    let path = format!("/v3/snapshot/options/{}", encode_path_segment(symbol));
+    let mut snapshots = Vec::new();
+    let mut cursor = None;
+    for _ in 0..MAX_CHAIN_PAGES {
+        let (page, current): (PaginatedResponseDTO<OptionsSnapshotDTO>, _) = client
+            .page(&path, params, PathRule::Exact, cursor.as_ref())
+            .await?;
+        snapshots.extend(page.results.unwrap_or_default());
+        cursor = client.continuation(page.next_url, &path, params, PathRule::Exact, &current)?;
+        if cursor.is_none() {
+            return Ok(snapshots);
+        }
+    }
+    Err(FinanceError::response_structure(
+        "next_url",
+        format!("options chain for {symbol} spans more than {MAX_CHAIN_PAGES} pages"),
+    ))
+}
+
 /// Fetch options chain (canonical) for a stock ticker.
 ///
-/// Reads one page of at most 250 contracts, the most Massive returns per
-/// request; a chain with more contracts is cut short.
+/// Follows every page of the chain, 250 contracts per request, so
+/// `expiration_dates` lists every expiration and no contract is dropped. A
+/// chain longer than 10,000 contracts is an error.
 pub async fn fetch_options_response(
     symbol: &str,
     date: Option<chrono::NaiveDate>,
 ) -> Result<Options> {
     let date_str_opt = date.map(|date| date.to_string());
-    let mut params: Vec<(&str, &str)> = vec![("limit", "250")];
+    let mut params: Vec<(&str, &str)> = vec![("limit", CHAIN_PAGE_SIZE)];
     if let Some(ref ds) = date_str_opt {
         params.push(("expiration_date", ds.as_str()));
     }
 
-    let paginated = options_chain_snapshot(symbol, &params).await?;
-    let snapshots = paginated.results.unwrap_or_default();
+    let snapshots = chain_snapshots(&build_client()?, symbol, &params).await?;
 
     // Collect unique expiration dates (sorted).
     let expiration_dates: Vec<chrono::NaiveDate> = snapshots
@@ -346,5 +379,51 @@ mod tests {
         assert!((details.strike_price.unwrap() - 150.0).abs() < 0.01);
 
         assert_eq!(results[0].open_interest, Some(25000));
+    }
+
+    fn chain_page(ticker: &str, next_url: Option<String>) -> String {
+        serde_json::json!({
+            "status": "OK",
+            "results": [{ "details": {
+                "contract_type": "put",
+                "expiration_date": "2025-01-17",
+                "strike_price": 150.0,
+                "ticker": ticker
+            } }],
+            "next_url": next_url
+        })
+        .to_string()
+    }
+
+    #[tokio::test]
+    async fn the_chain_follows_every_page() {
+        let mut server = mockito::Server::new_async().await;
+        let path = "/v3/snapshot/options/AAPL";
+        let second = server
+            .mock("GET", path)
+            .match_query(mockito::Matcher::UrlEncoded("cursor".into(), "p2".into()))
+            .with_body(chain_page("O:AAPL250117P00150000", None))
+            .create_async()
+            .await;
+        let first = server
+            .mock("GET", path)
+            .match_query(mockito::Matcher::Any)
+            .with_body(chain_page(
+                "O:AAPL250117C00150000",
+                Some(format!("{}{path}?cursor=p2", server.url())),
+            ))
+            .create_async()
+            .await;
+
+        let client = super::super::super::build_test_client(&server.url()).unwrap();
+        let snapshots = chain_snapshots(&client, "AAPL", &[]).await.unwrap();
+
+        first.assert_async().await;
+        second.assert_async().await;
+        let tickers: Vec<_> = snapshots
+            .iter()
+            .filter_map(|s| s.details.as_ref()?.ticker.as_deref())
+            .collect();
+        assert_eq!(tickers, ["O:AAPL250117C00150000", "O:AAPL250117P00150000"]);
     }
 }
