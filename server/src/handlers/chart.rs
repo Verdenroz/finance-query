@@ -29,10 +29,14 @@ pub(crate) async fn get_chart(
     Path(symbol): Path<String>,
     Query(params): Query<ChartQuery>,
 ) -> impl IntoResponse {
-    let selection = build_rest_chart_selection(
-        params.fields.as_deref(),
-        params.limit,
-        params.cursor.as_deref(),
+    let selection = with_chart_extras(
+        build_rest_chart_selection(
+            params.fields.as_deref(),
+            params.limit,
+            params.cursor.as_deref(),
+        ),
+        params.events,
+        params.patterns,
     );
 
     if params.start.is_none() && params.end.is_some() {
@@ -114,7 +118,11 @@ pub(crate) async fn get_batch_charts(
     let item_selection = if want_chart {
         format!(
             "{{ symbol chart {} }}",
-            build_rest_chart_selection(params.fields.as_deref(), None, None)
+            with_chart_extras(
+                build_rest_chart_selection(params.fields.as_deref(), None, None),
+                false,
+                params.patterns,
+            )
         )
     } else {
         "{ symbol }".to_string()
@@ -283,9 +291,41 @@ pub(crate) fn build_rest_chart_selection(
     sel
 }
 
+/// Add the fields a chart's `events` and `patterns` flags fill to `selection`,
+/// so a REST response carries what its flags asked for and nothing else.
+fn with_chart_extras(mut selection: String, events: bool, patterns: bool) -> String {
+    let mut extras = String::new();
+    if patterns {
+        extras.push_str("patterns ");
+    }
+    if events {
+        extras.push_str(
+            "dividends { timestamp amount } splits { timestamp numerator denominator ratio } capitalGains { timestamp amount } ",
+        );
+    }
+    if !extras.is_empty() && selection.ends_with('}') {
+        selection.pop();
+        selection.push_str(&extras);
+        selection.push('}');
+    }
+    selection
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chart_flags_add_only_the_fields_they_fill() {
+        let base = build_rest_chart_selection(Some("symbol"), None, None);
+        assert_eq!(with_chart_extras(base.clone(), false, false), base);
+        let patterns = with_chart_extras(base.clone(), false, true);
+        assert!(patterns.contains("patterns") && !patterns.contains("dividends"));
+        let events = with_chart_extras(base, true, false);
+        assert!(events.contains("dividends {") && events.contains("capitalGains {"));
+        assert!(!events.contains("patterns"));
+        assert!(events.ends_with('}'));
+    }
 
     #[test]
     fn an_explicit_window_keeps_the_interval() {
