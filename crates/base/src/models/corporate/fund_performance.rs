@@ -314,9 +314,37 @@ pub struct AnnualReturn {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct PastQuarterlyReturns {
-    /// Quarterly returns, in Yahoo's raw JSON shape
+    /// Quarterly returns, one entry per year
     #[serde(default)]
-    pub returns: Option<Vec<serde_json::Value>>,
+    pub returns: Option<Vec<QuarterlyReturn>>,
+}
+
+/// One year's quarterly returns
+#[derive(Debug, Clone, Serialize, Deserialize, Init)]
+#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
+#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct QuarterlyReturn {
+    /// Year (e.g., "2024")
+    #[serde(default)]
+    pub year: Option<String>,
+
+    /// First-quarter return
+    #[serde(default)]
+    pub q1: Option<FormattedValue<f64>>,
+
+    /// Second-quarter return
+    #[serde(default)]
+    pub q2: Option<FormattedValue<f64>>,
+
+    /// Third-quarter return
+    #[serde(default)]
+    pub q3: Option<FormattedValue<f64>>,
+
+    /// Fourth-quarter return
+    #[serde(default)]
+    pub q4: Option<FormattedValue<f64>>,
 }
 
 /// Risk overview statistics

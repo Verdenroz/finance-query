@@ -1,4 +1,4 @@
-use crate::__dataframe::{EpochUnit, epoch_date, naive_date, stack_rows};
+use crate::__dataframe::{naive_date, stack_rows};
 use crate::ToDataFrame;
 use crate::constants::StatementType;
 use crate::providers::statement_metrics::canonicalize;
@@ -67,38 +67,6 @@ fn entry_values<'a>(
                     Some((period, key.as_str(), value))
                 })
         })
-}
-
-/// Long-format frame of untyped entries: one row per numeric field.
-///
-/// With `epoch` set, the period is an epoch timestamp in that unit and its column is a `Date`.
-fn metric_rows(
-    entries: &[serde_json::Value],
-    period_key: &str,
-    period_column: &str,
-    epoch: Option<EpochUnit>,
-) -> PolarsResult<DataFrame> {
-    use polars::prelude::{NamedFrom, Series};
-
-    let (mut periods, mut metrics, mut values) = (Vec::new(), Vec::new(), Vec::new());
-    for (period, metric, value) in entry_values(entries, period_key) {
-        periods.push(period);
-        metrics.push(metric);
-        values.push(value);
-    }
-    let periods = match epoch {
-        Some(unit) => epoch_date(period_column.to_string(), unit, false, periods.into_iter()),
-        None => Series::new(period_column.into(), periods).into(),
-    };
-
-    DataFrame::new(
-        values.len(),
-        vec![
-            periods,
-            Series::new("metric".into(), metrics).into(),
-            Series::new("value".into(), values).into(),
-        ],
-    )
 }
 
 /// Long-format frame of Yahoo statement entries in the shape of `FinancialStatement`:
@@ -187,36 +155,57 @@ impl_statement_rows!(
     crate::models::fundamentals::IncomeStatementHistoryQuarterly => income_statement_history, StatementType::Income,
 );
 
-macro_rules! impl_metric_rows {
-    ($($ty:ty => $field:ident, $key:literal, $column:literal, $epoch:expr),* $(,)?) => {
-        $(
-            impl $ty {
-                /// Converts the entries to a long-format polars DataFrame, one row per numeric field.
-                ///
-                /// Columns are the entry's period (an i64 year), `metric` (the Yahoo field name)
-                /// and `value` (f64, the `raw` of `{raw, fmt}` fields).
-                /// An empty or missing list yields a zero-row frame with the same columns.
-                pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-                    metric_rows(self.$field.as_deref().unwrap_or_default(), $key, $column, $epoch)
-                }
-            }
-
-            impl ToDataFrame for $ty {
-                fn to_dataframe(&self) -> PolarsResult<DataFrame> {
-                    <$ty>::to_dataframe(self)
-                }
-
-                fn vec_to_dataframe(items: &[Self]) -> PolarsResult<DataFrame> {
-                    stack_rows(metric_rows(&[], $key, $column, $epoch), items, Self::to_dataframe)
-                }
-            }
-        )*
-    };
+impl crate::models::corporate::fund_performance::PastQuarterlyReturns {
+    /// Converts the returns to a long-format polars DataFrame, one row per quarter.
+    ///
+    /// Columns are `year` (i64), `metric` (`q1` to `q4`) and `value` (f64, the
+    /// quarter's `raw` return). Quarters without a value are skipped. An empty or
+    /// missing list yields a zero-row frame with the same columns.
+    pub fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+        quarterly_return_rows(self.returns.as_deref().unwrap_or_default())
+    }
 }
 
-impl_metric_rows!(
-    crate::models::corporate::fund_performance::PastQuarterlyReturns => returns, "year", "year", None,
-);
+impl ToDataFrame for crate::models::corporate::fund_performance::PastQuarterlyReturns {
+    fn to_dataframe(&self) -> PolarsResult<DataFrame> {
+        Self::to_dataframe(self)
+    }
+
+    fn vec_to_dataframe(items: &[Self]) -> PolarsResult<DataFrame> {
+        stack_rows(quarterly_return_rows(&[]), items, Self::to_dataframe)
+    }
+}
+
+fn quarterly_return_rows(
+    entries: &[crate::models::corporate::fund_performance::QuarterlyReturn],
+) -> PolarsResult<DataFrame> {
+    use polars::prelude::{NamedFrom, Series};
+
+    let (mut years, mut metrics, mut values) = (Vec::new(), Vec::new(), Vec::new());
+    for entry in entries {
+        let year: Option<i64> = entry.year.as_deref().and_then(|y| y.trim().parse().ok());
+        for (metric, value) in [
+            ("q1", &entry.q1),
+            ("q2", &entry.q2),
+            ("q3", &entry.q3),
+            ("q4", &entry.q4),
+        ] {
+            if let Some(value) = value.as_ref().and_then(|v| v.raw) {
+                years.push(year);
+                metrics.push(metric);
+                values.push(value);
+            }
+        }
+    }
+    DataFrame::new(
+        values.len(),
+        vec![
+            Series::new("year".into(), years).into(),
+            Series::new("metric".into(), metrics).into(),
+            Series::new("value".into(), values).into(),
+        ],
+    )
+}
 
 delegate_rows_to_inherent!(crate::CalendarEvent, crate::MarketCalendarEntry,);
 
@@ -399,7 +388,7 @@ mod tests {
         use crate::models::corporate::fund_performance::PastQuarterlyReturns;
 
         let returns: PastQuarterlyReturns = serde_json::from_value(serde_json::json!({
-            "returns": [{"year": "2024", "q1": {"raw": 0.1, "fmt": "10%"}, "q2": {"raw": 0.2}}]
+            "returns": [{"year": "2024", "q1": {"raw": 0.1, "fmt": "10%"}, "q2": {"raw": 0.2}, "q3": {}}]
         }))
         .unwrap();
         let df = returns.to_dataframe().unwrap();
