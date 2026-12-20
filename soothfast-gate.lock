@@ -1,4 +1,89 @@
 {
-  "entries": {},
+  "entries": {
+    "finance_query::dispatch_all_unsupported": {
+      "base_fingerprint": "7b3e87b0cde1b713",
+      "head_fingerprint": "7b3e87b0cde1b713",
+      "justifications": [
+        {
+          "accepted_unix": 1797796836,
+          "text": "Baselines predate the one-process callgrind harness; master and this branch measure the same under the current harness."
+        }
+      ],
+      "metrics": {
+        "callgrind_ir": 35947.0,
+        "instructions": 35947.0
+      }
+    },
+    "finance_query::dispatch_fallthrough": {
+      "base_fingerprint": "03323851db4ab188",
+      "head_fingerprint": "03323851db4ab188",
+      "justifications": [
+        {
+          "accepted_unix": 1797796836,
+          "text": "Baselines predate the one-process callgrind harness; master and this branch measure the same under the current harness."
+        }
+      ],
+      "metrics": {
+        "callgrind_ir": 58851.0,
+        "instructions": 58851.0
+      }
+    },
+    "finance_query::dispatch_parallel": {
+      "base_fingerprint": "4713eda0d56834e1",
+      "head_fingerprint": "4713eda0d56834e1",
+      "justifications": [
+        {
+          "accepted_unix": 1797796836,
+          "text": "Baselines predate the one-process callgrind harness; master and this branch measure the same under the current harness."
+        }
+      ],
+      "metrics": {
+        "callgrind_ir": 60509.0,
+        "instructions": 60509.0
+      }
+    },
+    "finance_query::dispatch_rate_limited_retry": {
+      "base_fingerprint": "e4bab443b2c25fcf",
+      "head_fingerprint": "e4bab443b2c25fcf",
+      "justifications": [
+        {
+          "accepted_unix": 1797796836,
+          "text": "Baselines predate the one-process callgrind harness; master and this branch measure the same under the current harness."
+        }
+      ],
+      "metrics": {
+        "callgrind_ir": 64771.0,
+        "instructions": 64771.0
+      }
+    },
+    "finance_query::ticker_quote_then_cached": {
+      "base_fingerprint": "032178a0878bae28",
+      "head_fingerprint": "032178a0878bae28",
+      "justifications": [
+        {
+          "accepted_unix": 1797796836,
+          "text": "Baselines predate the one-process callgrind harness; master and this branch measure the same under the current harness."
+        }
+      ],
+      "metrics": {
+        "callgrind_ir": 109302.0,
+        "instructions": 109302.0
+      }
+    },
+    "finance_query::ticker_quote_then_cached_cold": {
+      "base_fingerprint": "078eb29402bb2ef4",
+      "head_fingerprint": "078eb29402bb2ef4",
+      "justifications": [
+        {
+          "accepted_unix": 1797796836,
+          "text": "Baselines predate the one-process callgrind harness; master and this branch measure the same under the current harness."
+        }
+      ],
+      "metrics": {
+        "callgrind_ir": 122568.0,
+        "instructions": 122568.0
+      }
+    }
+  },
   "version": 1
 }
