@@ -151,15 +151,27 @@ impl ParamRange {
     /// Map a normalised position `t ∈ [0.0, 1.0]` to a concrete [`ParamValue`].
     ///
     /// Used by [`BayesianSearch`] to translate unit-hypercube coordinates into
-    /// the actual parameter space.
+    /// the actual parameter space. A stepped range maps `t` uniformly onto the
+    /// same values [`expand`](Self::expand) lists; a float range without a step
+    /// is sampled continuously.
     pub(crate) fn sample_at(&self, t: f64) -> ParamValue {
         let t = t.clamp(0.0, 1.0);
+        let index_of = |count: usize| ((t * count as f64).floor() as usize).min(count - 1);
         match self {
-            ParamRange::IntRange { start, end, .. } => {
-                // Map t uniformly over [start, end] (inclusive on both ends).
-                let span = (*end - *start) as f64;
-                let v = *start + (t * (span + 1.0)).floor() as i64;
-                ParamValue::Int(v.min(*end))
+            ParamRange::IntRange { start, end, step } => {
+                let step = (*step).max(1);
+                let count = ((*end - *start) / step).max(0) as usize + 1;
+                ParamValue::Int(*start + index_of(count) as i64 * step)
+            }
+            ParamRange::FloatRange { start, end, step } if *step > 0.0 => {
+                // The same rounded step count as `expand`, ending exactly at `end`.
+                let steps = ((end - start) / step).round() as usize;
+                let i = index_of(steps + 1);
+                ParamValue::Float(if i == steps && steps > 0 {
+                    *end
+                } else {
+                    start + i as f64 * step
+                })
             }
             ParamRange::FloatRange { start, end, .. } => {
                 ParamValue::Float(start + t * (end - start))
