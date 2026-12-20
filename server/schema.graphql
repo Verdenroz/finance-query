@@ -3870,7 +3870,7 @@ type GqlTicker {
 	"""
 	pressReleases(
 		"""
-		Maximum number of releases to return
+		Maximum number of releases to return (at most 50)
 		"""
 		limit: Int! = 10
 	): [GqlPressRelease!]!

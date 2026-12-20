@@ -17,7 +17,7 @@ use crate::graphql::types::{
     quote::GqlQuote,
     recommendation::GqlRecommendation,
 };
-use crate::limits::SYMBOL_COMPLEXITY;
+use crate::limits::{AtMost, MAX_PRESS_RELEASES, SYMBOL_COMPLEXITY};
 
 pub(super) struct TickerCoreQuery {
     pub(super) symbol: String,
@@ -123,7 +123,12 @@ impl TickerCoreQuery {
     async fn press_releases(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default = 10, desc = "Maximum number of releases to return")] limit: u32,
+        #[graphql(
+            default = 10,
+            desc = "Maximum number of releases to return (at most 50)",
+            validator(custom = "AtMost(MAX_PRESS_RELEASES)")
+        )]
+        limit: u32,
     ) -> Result<Vec<GqlPressRelease>> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::news::get_press_releases(
