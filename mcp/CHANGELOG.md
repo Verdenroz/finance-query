@@ -12,6 +12,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0-rc.2] - 2026-12-20
+
+Tool results follow the library's rc.2 names, and two tools that failed on
+some inputs work. No tool is added, renamed or removed.
+
+### Changed
+
+- **`get_company_profile` and `get_edgar_search` return CIKs as numbers**
+  without zero padding, and `get_company_profile` names the market cap
+  `marketCap` where it was `marketCapitalization` (#1177, #1178).
+- **`get_ratios_ttm` keys are renamed:** `priceToEarningsRatio`,
+  `priceToFreeCashFlowRatio`, `debtToAssetsRatio`, `debtToEquityRatio` and
+  `interestCoverageRatio`, and the default selection uses them (#1180).
+- **A similar symbol's `score` can be null** in `get_recommendations`
+  results from providers that don't score peers (#1172).
+- **`get_press_releases` rejects a `limit` above 50** (#1193).
+
+### Fixed
+
+- `get_chart` and `get_dividends` with more than one symbol failed schema
+  validation on every call. Both return the per-symbol list again (#1166).
+- `get_chart` with `start` keeps the requested `interval`, where it
+  returned daily candles (#1136).
+
 ## [4.0.0-rc.1] - 2026-12-18
 
 Tool parameters and results follow the library's 4.0 names and units. Two

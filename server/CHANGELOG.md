@@ -10,6 +10,69 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0-rc.2] - 2026-12-20
+
+Field names and types follow the library's rc.2 models, and the API stops
+dropping fields it fetched. Clients that read a CIK, a TTM ratio or the
+company profile's market cap must update; none are aliased.
+
+### Changed
+
+- **CIKs are integers.** `cik` on company profiles, listings, symbol
+  details and index constituents, and `ciks` on EDGAR search hits, are
+  numbers without zero padding (`320193`, not `"0000320193"`). GraphQL
+  `cik` and `ciks` are `Int` (#1177).
+- **`companyProfile.marketCapitalization` is `marketCap`**, the name every
+  other response uses (#1178).
+- **Five TTM ratio keys are renamed:** `priceEarningsRatio`,
+  `priceToFreeCashFlowsRatio`, `debtRatio`, `debtEquityRatio` and
+  `interestCoverage` are `priceToEarningsRatio`, `priceToFreeCashFlowRatio`,
+  `debtToAssetsRatio`, `debtToEquityRatio` and `interestCoverageRatio`
+  (#1180).
+- **A similar symbol's `score` can be null.** FMP and Massive don't score
+  peers and sent `0.0`; Yahoo still fills it (#1172).
+- **A press-release `limit` above 50 is rejected**, with a 400 on REST and
+  a validation error on GraphQL. Each EDGAR release costs two SEC requests
+  (#1193).
+- **REST and GraphQL share defaults.** REST batch recommendations return 5
+  similar symbols per symbol where they returned 10, GraphQL `search`
+  returns 10 quotes where it returned 6, and GraphQL `indicators` defaults
+  to `1d` over `1y` like REST. Pass `limit` or `quotes` to keep the old
+  count (#1175).
+- **Every field that fetches from a provider counts toward query
+  complexity.** Root fields such as `commodity`, `forex`, `search` and
+  `news`, each fetching field under `ticker`, and each `feeds` source cost
+  one upstream fetch. A query that aliases about 180 of them is rejected as
+  too complex (#1154, #1170).
+
+### Added
+
+- `GqlQuote` and the REST quote routes return `averageVolume10d`,
+  `averageDailyVolume10d`, `averageDailyVolume3m`, `priceToSalesTtm`,
+  `totalCash`, `totalCashPerShare`, `ebitda`, `addressLine1` and
+  `messageBoardId`, which the library quote carried and the API dropped
+  (#1153).
+- Charts requested with `events=true` or `patterns=true` return
+  `dividends`, `splits`, `capitalGains` and `patterns`, on REST and as
+  `GqlChart` fields. The routes fetched them and then dropped them (#1156).
+
+### Fixed
+
+- Chart events for a `start` and `end` window are only those inside it,
+  where every event since listing came back (#1192).
+- A one-symbol batch financials request no longer shares a cache key with
+  the single-symbol request, which with Redis on answered a 500 or an empty
+  map (#1131).
+- The OpenAPI spec types a nested list such as `candles` as a bare array or
+  the `{items, pageInfo}` envelope, what REST sends, where it typed the
+  GraphQL connection. The generated Python client raised `TypeError` on a
+  plain `get_chart` (#1124).
+- `format=pretty` shows a value that came only as a raw number as text,
+  where it returned `null` (#1157).
+- The library fixes in the root changelog reach the matching routes:
+  backtest fills and warmup, indicator readings, and the Massive, EDGAR,
+  Alpha Vantage, FRED, Kraken, Wikipedia, congress and calendar data.
+
 ## [4.0.0-rc.1] - 2026-12-18
 
 Response units and names follow the library's 4.0 rules: `pct` and `percent`
