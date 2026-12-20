@@ -109,9 +109,11 @@ fn facts_from(quote: &QuoteSummaryResponse, trailing: &Statement, balance: &Stat
         .financial_data
         .as_ref()
         .and_then(|d| d.financial_currency.as_deref());
+    // Compared exactly: Yahoo writes minor units in lower case ("GBp" pence,
+    // "ZAc" cents), which are 100x the reporting currency's major unit.
     let currencies_differ = quote_currency
         .zip(reporting_currency)
-        .is_some_and(|(q, r)| !q.eq_ignore_ascii_case(r));
+        .is_some_and(|(q, r)| q != r);
 
     let current = period_end(trailing);
     let flow = |metric| current.and_then(|d| value_at(trailing, metric, d));
@@ -577,7 +579,8 @@ mod tests {
     fn a_listing_in_another_currency_than_the_statements_is_flagged() {
         let none = Statement::new();
         assert!(facts_from(&quote_in("USD", "TWD"), &none, &none).currencies_differ);
-        assert!(!facts_from(&quote_in("USD", "usd"), &none, &none).currencies_differ);
+        assert!(facts_from(&quote_in("GBp", "GBP"), &none, &none).currencies_differ);
+        assert!(!facts_from(&quote_in("USD", "USD"), &none, &none).currencies_differ);
         assert!(!facts_from(&QuoteSummaryResponse::default(), &none, &none).currencies_differ);
     }
 
