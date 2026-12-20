@@ -35,9 +35,9 @@ static EIGHT_K_ITEM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?mi)^[ \t]*item[ \t]+(\d{1,2}\.\d{2})\b").unwrap());
 
 /// Matches an exhibit filename ("ex99_1.htm", "a8-kex991...htm",
-/// "exhibit991.htm"). The
-/// directory listing's `type` field is a file-icon class, not the exhibit
-/// number, so exhibits are excluded by filename instead.
+/// "exhibit991.htm"). The directory listing's `type` field is a file-icon
+/// class, not the exhibit number, so exhibits are excluded by filename
+/// instead.
 static EXHIBIT_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)ex(?:hibit)?[-_]?\d").unwrap());
 
