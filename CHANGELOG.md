@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.0.0-rc.2] - 2026-12-20
+## [4.0.0-rc.2] - 2026-12-21
 
 <!-- soothfast:notes -->
 ### 📖 Overview
@@ -290,8 +290,17 @@ fixes.
 - server: Spec nested lists as array or page (#1124)
 - backtesting: Skip bad closes in margin calls (#1120)
 
+### 📝 Documentation
+
+- Bring the contributing guide up to date (#1203)
+
+### 📦 Dependencies
+
+- Bump soothfast to 0.16.0 (#1204)
+
 ### 🔧 Internal
 
+- Publish every crate with trusted publishing only (#1202)
 - Run soothfast tests on the desktop pool (#1163)
 - Pin the rustdoc toolchain for SDK publish (#1128)
 - Accept named probe drift from a manual run (#1119)

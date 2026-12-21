@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0-rc.2] - 2026-12-20
+## [4.0.0-rc.2] - 2026-12-21
 
 Field names and types follow the library's rc.2 models, and the API stops
 dropping fields it fetched. Clients that read a CIK, a TTM ratio or the
