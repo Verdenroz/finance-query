@@ -1,6 +1,6 @@
 {
   "name": "finance-query",
-  "version": "4.0.0-rc.1",
+  "version": "4.0.0-rc.2",
   "description": "TypeScript client for the Finance Query API",
   "type": "module",
   "main": "./dist/index.js",
@@ -27,11 +27,11 @@
     "url": "https://github.com/Verdenroz/finance-query"
   },
   "optionalDependencies": {
-    "finance-query-darwin-arm64": "4.0.0-rc.1",
-    "finance-query-darwin-x64": "4.0.0-rc.1",
-    "finance-query-linux-arm64": "4.0.0-rc.1",
-    "finance-query-linux-x64": "4.0.0-rc.1",
-    "finance-query-win32-x64": "4.0.0-rc.1"
+    "finance-query-darwin-arm64": "4.0.0-rc.2",
+    "finance-query-darwin-x64": "4.0.0-rc.2",
+    "finance-query-linux-arm64": "4.0.0-rc.2",
+    "finance-query-linux-x64": "4.0.0-rc.2",
+    "finance-query-win32-x64": "4.0.0-rc.2"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

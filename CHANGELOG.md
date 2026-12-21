@@ -5,87 +5,305 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (draft vs v4.0.0-rc.1)
+## [4.0.0-rc.2] - 2026-12-21
 
 <!-- soothfast:notes -->
-<!-- ### Overview -->
-<!-- What this release means for someone using it. One paragraph. -->
+### 📖 Overview
 
-<!-- ### Upgrade notes -->
-<!-- What a consumer has to do. "Nothing" is a useful answer. -->
+The second release candidate finishes the 4.0 API and fixes what rc.1
+reported wrong. Every CIK is a `u64`, an optional value is an `Option`
+where a provider leaves it out (similar-symbol scores, insider roles),
+the TTM ratios and `CompanyProfile`'s market cap follow the names the rest
+of the models use, and the optimizer reports scores that tell an unbounded
+ratio from a missing one. The fixes make the numbers right: backtests fill
+gapped trailing stops, mixed-calendar portfolio orders and same-bar
+scale-ins the way the bar allows, warmup covers every reference a strategy
+reads, CMO, CMF, VWMA and Coppock stop reading rounding residue, and the
+Massive, EDGAR, Alpha Vantage, FRED, Kraken and Wikipedia adapters return
+the data their endpoints send instead of a page of it, an empty answer or
+another issuer's. A provider that has nothing for a request now says so
+with an error, so dispatch moves on to the next provider, and a rejected
+API key is no longer retried.
+
+### ⬆️ Upgrade notes
+
+Coming from 3.4, apply the rc.1 Upgrade notes first, then these. The type
+changes below fail to compile. The rest change results with no change on
+your side; each entry under "Results that change" says what moved.
+
+**Types**
+
+- Every CIK is a number. `CompanyProfile::cik`, `StockListing::cik`,
+  `SymbolDetails::cik` and `IndexConstituent::cik` are `Option<u64>` where
+  they were `Option<String>`, and `FilingSearchHit::ciks` is `Vec<u64>`.
+  The zero padding is gone; `format!("{cik:010}")` gives the 10-digit form
+  back. The DataFrame columns are `u64` and `list[u64]` (#1177).
+- `CompanyProfile::market_capitalization` is `market_cap`, and its JSON key
+  is `marketCap` (#1178).
+- Five `RatiosTtm` fields are renamed to the `price_to_*` and `debt_to_*`
+  pattern the struct already uses (#1180):
+
+| rc.1 | rc.2 |
+|---|---|
+| `price_earnings_ratio` | `price_to_earnings_ratio` |
+| `price_to_free_cash_flows_ratio` | `price_to_free_cash_flow_ratio` |
+| `debt_ratio` | `debt_to_assets_ratio` |
+| `debt_equity_ratio` | `debt_to_equity_ratio` |
+| `interest_coverage` | `interest_coverage_ratio` |
+
+- `SimilarSymbol::score` is `Option<f64>`. Yahoo scores peers; FMP and
+  Massive don't, and leave it `None` where they reported 0.0.
+  `score.unwrap_or_default()` keeps the old reading (#1172).
+- `InsiderTrade::is_director`, `is_officer`, `is_ten_percent_owner` and
+  `is_derivative` are `Option<bool>`, with `None` where the provider
+  doesn't report the role. EDGAR fills them from the filing, FMP fills the
+  three roles from `typeOfOwner`, and Alpha Vantage leaves them `None`.
+  From FMP, `officer_title` now holds only the title, such as
+  `Chief Executive Officer` (#1173).
+- `RatingConsensus` counts (`strong_buy`, `buy`, `hold`, `sell`,
+  `strong_sell`) are `i32`, like `AnalystRecommendation`'s, and their
+  DataFrame columns are `Int32` (#1179).
+- `PastQuarterlyReturns::returns` holds `QuarterlyReturn` entries, a `year`
+  and `q1` to `q4` as `FormattedValue<f64>`, where it held
+  `serde_json::Value`. `entry.q1.as_ref().and_then(|v| v.raw)` reads a
+  quarter. The DataFrame keeps its shape (#1182).
+- `Discovery::listing_status` and `DiscoveryProvider::fetch_listing_status`
+  take `ListingStatus` where they took `active: bool`:
+  `listing_status(ListingStatus::Delisted)` for `listing_status(false)`.
+  A custom provider changes its signature the same way (#1181).
+- `FinanceError::is_retriable` is false for an `AuthenticationFailed`
+  from any provider but Yahoo. A bad FMP, Massive, Alpha Vantage or FRED
+  key, or an EDGAR User-Agent the SEC refuses, fails the same way on every
+  attempt, so a retry loop built on `is_retriable` now returns it at once.
+  Yahoo's stays retriable, since a new cookie and crumb handshake recovers
+  its session. To keep retrying a rejected key, match
+  `FinanceError::AuthenticationFailed { .. }` yourself (#1201).
+- `ScreenerPeerGroup::UsFundLargeBlend` is removed. Yahoo lists the value
+  but no equity matches it, so a screen on it was always empty (#1125).
+
+**Backtesting and indicators**
+
+- `RelativeVolume::period` is private; read it with `period()`. To use
+  another period, build a new reference (#1171).
+- `ParetoPoint::scores` and `OptimizationReport::convergence_curve` hold
+  `ObjectiveScore` values (`Value`, `Unbounded` or `Undefined`) where they
+  held `Option<f64>` and `f64`. `.value()` gives the `Option<f64>` and
+  `.rank()` the ranked `f64`. `OptimizationReport::total_combinations` is
+  removed: `results.len()` counts completed runs and `n_evaluations` every
+  parameter set tried, and the new `insufficient_data` counts parameter
+  sets skipped because the candles were too short for them (#1176).
+
+**Results that change**
+
+- A bar that opens through a trailing stop fills at the open, before an
+  intrabar take-profit or stop-loss on the same bar. It filled at the later
+  level (#1144, #1167).
+- A portfolio order fills at its own symbol's next bar on the portfolio
+  timeline. With symbols on different calendars, such as stocks and crypto
+  or exchange holidays, it filled early and other symbols' bars saw the
+  cash move. On one shared calendar nothing changes (#1162).
+- `Ticker::chart` keeps `range: None` from a provider that cut the chart
+  short, as Binance and Kraken do past their candle caps and Massive past
+  one page, where it stamped the requested range on it. `Tickers::charts`
+  already did. A custom `ChartProvider` returns `None` for the same signal
+  (#1139).
+- Several scale-ins on one bar each check the buying power left after the
+  fills before them, so together they stay within `max_leverage` (#1168).
+- A margin check marks a symbol whose close is zero, negative or NaN at its
+  last valid close, where it could liquidate a healthy position (#1120).
+- Warmup covers every reference a condition reads. A strategy that reads
+  `relative_volume`, the Ichimoku lagging span or an `htf()` series, alone
+  or inside arithmetic or `abs()`, without an explicit `.warmup(n)` starts
+  trading once those have values, later than before (#1159, #1190).
+- The backtesting ZigZag series places each pivot on the bar that confirms
+  it and leaves out the swing in progress. `zigzag` itself returns the same
+  points (#1151).
+- `BayesianSearch` samples only the stepped values an `int_range` or
+  `float_range` declares, as grid search does (#1191).
+- A batch backtest adds the dividend diagnostic to each symbol whose
+  dividends failed to load (#1141).
+- `cmo` reads 0 on a window where one side has emptied, where rounding
+  residue gave readings such as -100. `cmf` reads 0 and `vwma` `None` on a
+  window with no volume. Coppock's warmup counts the longer of its two
+  ROCs (#1138, #1169, #1189).
+- Yahoo TTM ratios that set the quote's price, market cap or share count
+  against statements are `None` when the listing trades in another currency
+  than the company reports in, as with ADRs (TSM, BABA, NVO, SONY). Ratios
+  built from the statements alone are unchanged (#1158).
+- `Pretty` formats a value Yahoo's batch quotes or another provider sent
+  only as a raw number as plain text (`"189.5"`) where it was `None`
+  (#1157).
+- Insider trades from EDGAR keep only filings about the requested issuer.
+  A company that is an insider elsewhere got that issuer's trades as its
+  own (#1133).
+- EDGAR filing links point under the company's CIK, where an agent-filed
+  filing linked under the agent's. `EdgarFiling` carries the CIK it was
+  read for (#1155).
+- EDGAR sections find item headings written with non-breaking spaces, so
+  `risk_factors` and the 10-K and 8-K sections read the item instead of the
+  table of contents. Exhibits named like `exhibit991.htm` are recognized,
+  and an 8-K press release reads a text exhibit, never an image (#1160,
+  #1196).
+- 13F holdings come from the newest original `13F-HR`. A newer
+  "new holdings" amendment listed only the positions it added (#1161).
+- Massive options chains follow every page up to 10,000 contracts and
+  error past that, where they returned the first 250. Contracts carry the
+  session's volume, change and change percent, with `change` against the
+  previous close (#1137, #1186).
+- Massive economic series hold their full history, where they held the
+  oldest 100 observations, and `inflation` is `None` where the
+  year-over-year rate is missing instead of the CPI level (#1150).
+- Massive crypto quotes fall back to the last trade when the day's close is
+  zero. Streamed Massive prices keep `change`, `change_percent` and the day
+  range in step with every price, and a zero low no longer sets the day low
+  to 0 (#1194, #1195).
+- An unknown Massive index or futures ticker is `SymbolNotFound`, an empty
+  Alpha Vantage transcript is `SymbolNotFound`, and a Kraken chart window
+  older than its 720 candles is `NotSupported`, where each answered `Ok`
+  with nothing in it. Dispatch moves on to the next provider (#1145,
+  #1148, #1197).
+- Alpha Vantage transcripts carry their text, joined from the speaker
+  entries, and bulk quotes carry their price, read from `close` (#1134,
+  #1135).
+- FMP insider trades carry the filing link from the `url` key (#1188).
+- FRED release dates follow every page, so a window of more than 1000
+  dates keeps the newest ones (#1146).
+- S&P 500 changes keep every change on a day the table groups under one
+  date (#1147).
+- Senate PTRs come back newest first across all filers, where they were the
+  alphabetically first filers' (#1185).
+- An estimated earnings window is one calendar event, on its earliest date,
+  where it was two (#1149). A monthly options expiration that a Friday
+  holiday moves to Thursday is on the calendar (#1198).
+- Yahoo search leaves out hits without a symbol, such as private
+  companies, where one failed the whole search (#1174).
+- `feeds::fetch` returns an error for a source that answers with a non-2xx
+  status, where it returned an empty feed, and `fetch_all` skips it
+  (#1183). When every source fails, `fetch_all` returns the first error,
+  where it returned an empty list that read as no news. `NewsStream` still
+  skips a failed source for that poll and keeps polling (#1200).
+- A news, economic or options chain stream built with a zero poll interval
+  fails `build()` with `InvalidParameter`, where its poll task panicked
+  (#1187).
+- `Batched` keeps the items after an error in a window and delivers them
+  on the next polls (#1142). `close()` stops a stream that is between
+  reconnect attempts (#1143). `NewsStream` no longer re-emits entries when
+  its sources return more than 2000 per poll (#1184).
+- A `Ticker` or `Tickers` built with `.client(handle)` serves filings and
+  holiday calendars through EDGAR and the local calendar like other
+  handles (#1140). A Yahoo provider reused on a new tokio runtime, or after
+  its session was invalidated, gets a working session (#1152).
+
+**REST, GraphQL and MCP**
+
+- Each type change above applies to the matching field on all three
+  surfaces: `cik` and `ciks` are `Int`, `companyProfile.marketCap`, the
+  TTM ratio names (`priceToEarningsRatio`, `priceToFreeCashFlowRatio`,
+  `debtToAssetsRatio`, `debtToEquityRatio`, `interestCoverageRatio`), and a
+  similar symbol's `score` can be null.
+- A press-release `limit` above 50 is a 400 on REST and a validation error
+  on GraphQL and MCP (#1193).
+- REST batch recommendations return 5 similar symbols per symbol by
+  default, where they returned 10, and GraphQL `search` returns 10 quotes,
+  where it returned 6. Pass `limit` or `quotes` to keep the old count
+  (#1175).
+- GraphQL charges every root field and ticker field that fetches from a
+  provider, and each feed source, as an upstream fetch. A query that
+  aliases about 180 such fields is rejected as too complex (#1154, #1170).
+
+See `server/CHANGELOG.md` and `mcp/CHANGELOG.md` for the server and MCP
+fixes.
 <!-- /soothfast:notes -->
+
+### 💥 Breaking changes
+
+- error: Stop treating a rejected credential as retriable (#1201)
+- Type PastQuarterlyReturns entries as QuarterlyReturn (#1182)
+- Select listing status with the ListingStatus enum (#1181)
+- Name the TTM ratios consistently (#1180)
+- Count analyst ratings as i32 in RatingConsensus (#1179)
+- Name CompanyProfile's market cap market_cap (#1178)
+- Read every CIK as a number (#1177)
+- backtesting: Report optimizer scores and counts without ambiguity (#1176)
+- Report unknown insider roles as None (#1173)
+- Make SimilarSymbol's score optional (#1172)
+- backtesting: Make RelativeVolume's period read-only (#1171)
 
 ### 🐛 Fixes
 
-- backtesting: Count every reference a condition reads in warmup (#1159)
+- feeds: Return an error when every feed source fails (#1200)
+- calendar: Keep a monthly expiration moved to Thursday by a holiday (#1198)
+- alphavantage: Report a missing transcript as not found (#1197)
+- edgar: Pick a text exhibit for an 8-K press release (#1196)
+- massive: Read the crypto snapshot's last trade and skip a zero close (#1195)
+- massive: Keep the streamed change and day range in step with prices (#1194)
+- server: Cap press releases at 50 per request (#1193)
+- server: Clip chart events to an absolute date window (#1192)
+- backtesting: Sample only stepped values in BayesianSearch (#1191)
+- backtesting: Carry operand warmup through arithmetic and abs refs (#1190)
+- indicators: Size Coppock's warmup from the longer ROC (#1189)
+- fmp: Read the insider filing link from the url key (#1188)
+- streaming: Reject a zero poll interval instead of panicking the poll task (#1187)
+- massive: Read the options snapshot's session fields by their full names (#1186)
+- congress: Read the newest Senate PTRs instead of the first filers by name (#1185)
+- streaming: Keep NewsStream from re-emitting entries the current poll returned (#1184)
+- feeds: Fail a feed that answers with a non-2xx status (#1183)
+- server: Give REST and GraphQL the same defaults (#1175)
+- yahoo: Leave out search hits that have no symbol (#1174)
+- server: Charge each ticker field and feed source as an upstream fetch (#1170)
+- indicators: Read a CMF or VWMA window with no volume as empty (#1169)
+- backtesting: Check each same-bar scale-in against the buying power left (#1168)
+- backtesting: Fill a trailing stop gapped through before an intrabar stop-loss (#1167)
+- mcp: Query batch charts and dividends as connections (#1166)
 - backtesting: Fill portfolio orders when their symbol's next bar comes (#1162)
+- edgar: Read 13F holdings from the latest original filing (#1161)
+- edgar: Find section headings spaced with non-breaking spaces (#1160)
+- backtesting: Count every reference a condition reads in warmup (#1159)
+- yahoo: Leave out TTM ratios that mix listing and reporting currency (#1158)
+- format: Show a raw-only value in the Pretty format (#1157)
+- server: Return chart events and patterns that were requested (#1156)
 - edgar: Link agent-filed filings under the company's CIK (#1155)
 - server: Charge an upstream fetch on every GraphQL root field (#1154)
-- edgar: Find section headings spaced with non-breaking spaces (#1160)
-- backtesting: Show ZigZag pivots only once they are confirmed (#1151)
-- yahoo: Leave out TTM ratios that mix listing and reporting currency (#1158)
-- edgar: Read 13F holdings from the latest original filing (#1161)
-- server: Return chart events and patterns that were requested (#1156)
-- format: Show a raw-only value in the Pretty format (#1157)
 - server: Expose the quote fields GqlQuote dropped (#1153)
 - yahoo: Resolve the session per call instead of pinning one client (#1152)
-- calendar: Emit one event for an estimated earnings window (#1149)
+- backtesting: Show ZigZag pivots only once they are confirmed (#1151)
 - massive: Read full economic series and keep inflation a rate (#1150)
-- massive: Follow every page of an options chain (#1137)
+- calendar: Emit one event for an estimated earnings window (#1149)
 - kraken: Report chart ranges older than the candle cap as not supported (#1148)
 - wikipedia: Keep S&P 500 changes that share a spanned date (#1147)
 - fred: Follow every page of release dates (#1146)
 - massive: Report unknown index and futures tickers as not found (#1145)
-- streaming: Stop reconnecting when closed during a backoff (#1143)
 - backtesting: Fill a trailing stop gapped through at the open first (#1144)
+- streaming: Stop reconnecting when closed during a backoff (#1143)
 - streaming: Keep items that follow an error in a batch window (#1142)
-- mcp: Keep the chart interval when start is set (#1136)
-- alphavantage: Read transcripts sent as speaker entries (#1134)
-- edgar: Keep only insider trades in the requested issuer (#1133)
+- tickers: Report per-symbol dividend failures in batch backtests (#1141)
 - providers: Add EDGAR and the local calendar to shared-client sets (#1140)
 - ticker: Keep a provider's empty range on a cut-short chart (#1139)
-- tickers: Report per-symbol dividend failures in batch backtests (#1141)
 - indicators: Reset CMO sums when their last bar leaves the window (#1138)
+- massive: Follow every page of an options chain (#1137)
+- mcp: Keep the chart interval when start is set (#1136)
 - alphavantage: Read the bulk quote price from close (#1135)
+- alphavantage: Read transcripts sent as speaker entries (#1134)
+- edgar: Keep only insider trades in the requested issuer (#1133)
 - server: Key batch financials apart from single-symbol financials (#1131)
 - screener: Drop an empty peer group value (#1125)
 - server: Spec nested lists as array or page (#1124)
 - backtesting: Skip bad closes in margin calls (#1120)
 
+### 📝 Documentation
+
+- Bring the contributing guide up to date (#1203)
+
+### 📦 Dependencies
+
+- Bump soothfast to 0.16.0 (#1204)
+
 ### 🔧 Internal
 
+- Publish every crate with trusted publishing only (#1202)
 - Run soothfast tests on the desktop pool (#1163)
 - Pin the rustdoc toolchain for SDK publish (#1128)
 - Accept named probe drift from a manual run (#1119)
-
----
-
-### 🔍 API surface
-
-```
-ADDED    finance_query::EdgarFiling::edgar_url
-CHANGED  finance_query::ChartProvider (body)
-CHANGED  finance_query::EdgarFiling (signature)
-CHANGED  finance_query::ScreenerPeerGroup (signature)
-CHANGED  finance_query::ValueFormat (body)
-CHANGED  finance_query::backtesting::condition::Condition (body)
-CHANGED  finance_query::indicators::cmo (body)
-CHANGED  finance_query::indicators::cmo::cmo (body)
-CHANGED  finance_query::indicators::zigzag (body)
-CHANGED  finance_query::indicators::zigzag::zigzag (body)
-CHANGED  finance_query::streaming::Batched (body)
-CHANGED  finance_query::streaming::batch::Batched (body)
-CHANGED  finance_query::tickers::core::Tickers::backtest (body)
-```
-
-### 📊 Gate movement
-
-| item | metric | was | now | delta |
-|---|---|---:|---:|---:|
-| `finance_query::bt_portfolio_3_symbols` | allocs | 33863.0 | 30630.0 | -9.5% |
-| `finance_query::ind_cmo` | instructions | 40985.0 | 35557.0 | -13.2% |
-| `finance_query::ind_zigzag` | instructions | 18113.0 | 17134.0 | -5.4% |
-
 
 ## [4.0.0-rc.1] - 2026-12-18
 

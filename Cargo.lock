@@ -1662,7 +1662,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "finance-query"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1707,7 +1707,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-alphavantage"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1724,7 +1724,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-backtesting"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "chrono",
  "const_format",
@@ -1741,7 +1741,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-base"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1771,7 +1771,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-binance"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1788,7 +1788,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-bls"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1805,7 +1805,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-cftc"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "const_format",
@@ -1822,7 +1822,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-coingecko"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1838,7 +1838,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-congress"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chromiumoxide",
@@ -1858,7 +1858,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-defillama"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "const_format",
@@ -1874,7 +1874,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-derive"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "finance-query",
  "proc-macro2",
@@ -1885,7 +1885,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-edgar"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1906,7 +1906,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-finra"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1923,7 +1923,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-fiscaldata"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1942,7 +1942,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-fmp"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1961,7 +1961,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-frankfurter"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1978,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-fred"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -1995,7 +1995,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-gdelt"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2012,7 +2012,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-kraken"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2029,7 +2029,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-massive"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2048,7 +2048,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-mcp"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "anyhow",
  "async-graphql",
@@ -2072,7 +2072,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-nasdaq"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "chrono",
@@ -2090,7 +2090,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-openfigi"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "const_format",
  "finance-query-base",
@@ -2104,7 +2104,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-server"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-graphql",
  "async-graphql-axum",
@@ -2136,7 +2136,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-types"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "chrono",
  "finance-query",
@@ -2150,7 +2150,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-wikipedia"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "finance-query-base",
@@ -2161,7 +2161,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-worldbank"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "const_format",
@@ -2177,7 +2177,7 @@ dependencies = [
 
 [[package]]
 name = "finance-query-yahoo"
-version = "4.0.0-rc.1"
+version = "4.0.0-rc.2"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
