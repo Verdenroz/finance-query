@@ -6,6 +6,13 @@
 # new crates at once and one more every ten minutes; a rate-limited publish
 # waits for the time the registry names and tries again.
 #
+# CI publishes with trusted publishing, which cannot create a crate. A crate new
+# to crates.io gets its first publish here, by hand, before the tag: export a
+# short-lived token scoped to publish-new on finance-query-* as
+# CARGO_REGISTRY_TOKEN, run `make publish-crates`, then add the GitHub trusted
+# publisher (publish.yml, environment release), require trusted publishing for
+# the crate and revoke the token.
+#
 # Usage: publish_crates.sh [--dry-run] [--except NAME]... [NAME]...
 #   NAME           publish only these crates (default: every publishable one)
 #   --except NAME  leave this crate out
@@ -20,7 +27,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --dry-run) dry_run=true ;;
         --except) except+=("$2"); shift ;;
-        -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) echo "unknown option: $1" >&2; exit 2 ;;
         *) only+=("$1") ;;
     esac
