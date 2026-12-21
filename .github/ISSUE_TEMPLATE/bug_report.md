@@ -10,8 +10,8 @@ assignees: Verdenroz
 <!-- What went wrong and what you expected instead. Include error messages or stack traces. -->
 
 ## Environment
-- **Component**: library / server / CLI (`fq`) / MCP
-- **Version**: <!-- e.g. finance-query 2.7.0, fq 0.3.0 -->
+- **Component**: library / server / MCP <!-- bugs in the `fq` CLI go to https://github.com/Verdenroz/fq-cli/issues -->
+- **Version**: <!-- e.g. finance-query 4.0.0 -->
 - **OS / Rust**: <!-- e.g. Ubuntu 24.04, rustc 1.87.0 -->
 
 ## Reproduction
