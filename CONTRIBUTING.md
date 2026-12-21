@@ -11,11 +11,11 @@ This document covers how to report issues, set up a development environment, and
 - [Development setup](#development-setup)
 - [Project layout](#project-layout)
 - [Building and testing](#building-and-testing)
+- [Working with soothfast](#working-with-soothfast)
 - [Generated files](#generated-files)
 - [Design principles](#design-principles)
 - [Code style](#code-style)
 - [Submitting a pull request](#submitting-a-pull-request)
-- [CI and the soothfast comment](#ci-and-the-soothfast-comment)
 - [Review and merge](#review-and-merge)
 - [Commit message format](#commit-message-format)
 - [Release process](#release-process)
@@ -115,7 +115,7 @@ make mcp               # run the MCP server over stdio
 make docs              # serve the docs site at localhost:8080
 ```
 
-`make ci` runs a release build, every test and the full soothfast suite. CI runs all of it on every pull request, so there is no need to run it locally.
+`make test` is `cargo soothfast test`; [Working with soothfast](#working-with-soothfast) covers running it directly and the other checks. `make ci` runs a release build, every test and the full soothfast suite. CI runs all of it on every pull request, so there is no need to run it locally.
 
 Or directly with Cargo:
 
@@ -128,8 +128,6 @@ cargo test --workspace --doc --features finance-query/full    # doctests
 cargo clippy --workspace --all-targets --features finance-query/full -- -D warnings  # CI form of lint
 ```
 
-Prefer `make test` to `cargo test --workspace`, which builds and runs every crate whatever you changed.
-
 Test categories:
 
 - Unit tests are fast, need no network, and run by default. Provider tests use `mockito` and fixtures in `tests/fixtures/`.
@@ -137,6 +135,62 @@ Test categories:
 - Doctests are `no_run` examples in the public API, compiled with `--features finance-query/full`.
 
 The library has no default features, and most providers sit behind a feature named after them. Code behind a feature must build with that feature alone. CI checks each one with `cargo check -p finance-query --lib --features <feature>`.
+
+## Working with soothfast
+
+[soothfast](https://verdenroz.github.io/soothfast/) runs the checks in this repository: the tests, the compiled docs and the prose bound to code, the API spec gate, and the performance gate. CI runs all of them on every pull request and reports in one comment. Locally you usually need only `make test`, plus the docs command when you touch a Rust block in the docs.
+
+Use the pinned CLI at `.tools/bin/cargo-soothfast`, which `make soothfast-cli` (and every soothfast `make` target) installs. A `cargo soothfast` installed some other way can be a different release and give different answers.
+
+### Tests
+
+`make test` runs `cargo soothfast test --features finance-query/full`. It builds and runs only the packages your change can reach from `master`, and skips any test binary whose code and inputs match a pass it has already stored, so a second run after a small edit is mostly skipped. `make test FEATURES=fmp,massive` narrows the build to the features you touch; keep the set the same between runs to avoid rebuilds.
+
+Run it directly to pass cargo arguments through:
+
+```bash
+.tools/bin/cargo-soothfast soothfast test --features finance-query/full             # what make test runs
+.tools/bin/cargo-soothfast soothfast test -p finance-query-edgar                    # one package
+.tools/bin/cargo-soothfast soothfast test --features finance-query/full -- quote    # only tests whose name matches
+.tools/bin/cargo-soothfast soothfast test --all --features finance-query/full       # every package, still cached
+.tools/bin/cargo-soothfast soothfast test --no-cache --features finance-query/full  # ignore stored passes
+```
+
+Prefer it to `cargo test --workspace`, which builds and runs every crate whatever you changed.
+
+### Docs
+
+Every Rust block in `docs/library/*.md`, `docs/index.md` and `README.md` compiles as a generated test under `tests/soothfast_docs/`. After editing a block, or any edit that moves one to another line, regenerate them:
+
+```bash
+make soothfast-cli
+.tools/bin/cargo-soothfast soothfast docs gen-tests -p finance-query
+```
+
+Some paragraphs are bound to the code they describe. When that code changes, CI reports the bind as stale. Read the paragraph, fix it if it no longer holds, and say so in the pull request. The maintainer accepts the bind.
+
+### Performance
+
+The performance gate builds the benchmarks in `benches/soothfast.rs` and `server/benches/` at your branch and at its merge-base with `master`, and compares instruction counts under callgrind, which are the same on every run. Only the items whose executed code changed are measured. A benchmark can also carry a claim, such as `alloc = 0`, that fails the gate whenever it stops holding.
+
+A pull request that claims a speedup backs it with numbers (design principle 3). Add or point to a benchmark item that exercises the change, then compare it against `master`. On Linux with `valgrind` installed:
+
+```bash
+.tools/bin/cargo-soothfast soothfast measure -p finance-query --features bench-gate --filter <item>
+.tools/bin/cargo-soothfast soothfast gate -p finance-query --features bench-gate --against-ref origin/master --filter <item>
+```
+
+Put the result in the pull request. Without `valgrind`, leave it to the gate in CI, which posts the same comparison. A regression the change cannot avoid is the maintainer's call: explain in the pull request why the cost is worth it. Accepting a regression or a new baseline is done by the maintainer, never in a contributor's pull request.
+
+### API specs
+
+The OpenAPI, AsyncAPI and MCP tool specs are generated from the route manifests in `server/spec/routes.rs` and `mcp/spec/`, which must match the real handlers and tools. A new or changed endpoint or tool updates its manifest entry in the same pull request; the specs themselves are regenerated after merge.
+
+The spec gate compares those specs with `master`. A removed endpoint, a renamed field or a narrowed type is reported as breaking and fails until it is acknowledged at release, so mark such a pull request with `!` in its title and describe the change under Breaking Changes.
+
+### The pull request comment
+
+soothfast posts one comment on every pull request and updates it on each push. It reports the tests, the performance gate, the docs checks and the spec gate. A failure comes with a triage section naming what to fix; fix only what it names and push again.
 
 ## Generated files
 
@@ -158,12 +212,7 @@ Regenerate these when your change affects them. CI compares them byte for byte:
   cargo run --example dump_graphql_schema -p finance-query-server > server/schema.graphql
   ```
 
-- `tests/soothfast_docs/`, after editing a Rust block in `docs/library/*.md`, `docs/index.md` or `README.md`, or after any edit that moves such a block to another line:
-
-  ```bash
-  make soothfast-cli
-  .tools/bin/cargo-soothfast soothfast docs gen-tests -p finance-query
-  ```
+- `tests/soothfast_docs/`, after editing a Rust block in `docs/library/*.md`, `docs/index.md` or `README.md`, or after any edit that moves such a block to another line. See [Docs](#docs) for the command.
 
 Leave `soothfast.lock`, `soothfast-gate.lock`, `server/probes.lock` and `.soothfast/` alone. The maintainer updates them.
 
@@ -201,25 +250,11 @@ PRs that add features or fix bugs should include tests. PRs that only touch docu
 
 Mark a change that breaks the library's public API, the REST, GraphQL or WebSocket API, or the MCP tools with `!` in the title (`fix(error)!: ...`), and describe what a user has to change under Breaking Changes in the template. Do not edit `CHANGELOG.md` or any version number. The changelog is generated from merged titles, and versions are set at release.
 
-## CI and the soothfast comment
-
-soothfast posts one comment on every pull request and updates it on each push. It reports:
-
-- Tests, run only for the packages your change can reach.
-- The performance gate, which compares instruction counts for the benchmarks your change touches against `master`.
-- Docs checks: every Rust block in the docs compiles, and prose bound to code is still current.
-- Spec checks for the OpenAPI, AsyncAPI and MCP tool specs.
-
-A failure comes with a triage section naming what to fix. Two kinds need a different response:
-
-- A stale docs bind means code changed under a paragraph that describes it. Read the paragraph and update it if it no longer holds. The maintainer accepts the bind.
-- A performance regression is the maintainer's call. Remove it if you can without undoing the change. Otherwise say in the pull request why the cost is worth it, and the maintainer decides.
-
-Pull requests from forks run only on GitHub-hosted runners and get no repository secrets.
-
 ## Review and merge
 
 The maintainer reviews every pull request and lands it once it is approved and the soothfast comment is green.
+
+Pull requests from forks run only on GitHub-hosted runners and get no repository secrets.
 
 ## Commit message format
 
