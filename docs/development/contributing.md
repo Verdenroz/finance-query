@@ -8,7 +8,7 @@ Contributions to FinanceQuery are welcome.
 
 ## Setup and workflow
 
-Environment setup, the `make` and `prek` commands, the CI-form lint and test commands, commit message format, and the pull request process live in [CONTRIBUTING.md](https://github.com/Verdenroz/finance-query/blob/master/CONTRIBUTING.md). This page covers code standards and common tasks.
+Environment setup, the `make` and `prek` commands, the CI-form lint and test commands, commit message format, generated files, the soothfast CI comment, and the pull request and review process live in [CONTRIBUTING.md](https://github.com/Verdenroz/finance-query/blob/master/CONTRIBUTING.md). This page covers code standards and common tasks.
 
 The library is split across workspace crates. The `finance-query` facade in `src/` owns the handles (`Ticker`, `Tickers`), the `finance` functions, the stream handles and the default provider registry (`src/providers/registry.rs`). `crates/base/` owns the models, the capability traits, dispatch (`ProviderSet`, `Routes`, health, retry), the shared provider kit and the two offline local providers. Every data source is its own crate under `crates/`, including Yahoo (`crates/yahoo/`), EDGAR and FRED, and no provider crate depends on another. The facade composes them where needed, as with the EDGAR lookup behind Yahoo symbol details. The server is in `server/src/` and the MCP server in `mcp/`.
 
@@ -112,35 +112,15 @@ Use `no_run` for examples that require network access:
 
 Library side:
 
-1. Add endpoint URL in `crates/yahoo/src/adapters/yahoo/endpoints.rs`:
+1. Add the request to the provider's adapter, for example `crates/yahoo/src/adapters/yahoo/`. The URL goes in `endpoints.rs`, and the wire types stay private to the crate with a conversion into the public model.
+2. Define the public model in `crates/base/src/models/`. Models serialize camelCase field names and are built with `init!`. Re-export the type from `src/lib.rs` and mirror the re-export in `crates/base/src/lib.rs`.
+3. Add a method to the capability trait in `crates/base/src/providers/adapter/` (`equity.rs` for symbol data, `markets.rs` for the rest), with a default body that returns `Err(self.not_supported(Operation::...))`, and add the `Operation` variant in `crates/base/src/providers/operation.rs`. Providers that do not override it are skipped by dispatch.
+4. Override the method in each provider bridge that serves it, in `crates/<name>/src/providers/<name>.rs`.
+5. Add the handle method. On `Ticker`, `ticker_fetch!` dispatches to the routed providers in order:
 
     ```rust ignore
-    // crates/yahoo/src/adapters/yahoo/endpoints.rs
-    pub fn options_chain(symbol: &str) -> String {
-        format!("{}/v7/finance/options/{}", BASE_URL, symbol)
-    }
-    ```
-
-2. Define model in `crates/base/src/models/`:
-
-    ```rust ignore
-    // crates/base/src/models/options/
-    #[derive(Debug, Clone, Deserialize)]
-    pub struct OptionsChain {
-        pub symbol: String,
-        pub expiration_dates: Vec<NaiveDate>,
-        // ...
-    }
-    ```
-
-3. Add method to `Ticker`:
-
-    ```rust ignore
-    // src/ticker/
-    pub async fn options(&self) -> Result<OptionsChain> {
-        let url = endpoints::options_chain(&self.symbol);
-        self.client.fetch_json(&url).await
-    }
+    // src/ticker/core.rs
+    let events = ticker_fetch!(self, CORPORATE, as_corporate, Events, fetch_events)?;
     ```
 
 Server side, the handler does not call the library. It builds a GraphQL selection and runs it through `handlers/gql_bridge.rs`. The resolver in `server/src/graphql/` calls a service in `server/src/services/`, which holds the cache key, the TTL and the library call. Add the route to the manifest in `server/spec/routes.rs` as well, since the OpenAPI spec is generated from it.
