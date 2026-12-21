@@ -285,7 +285,7 @@ export interface GetBatchOptionsIterOptions extends GetBatchOptionsOptions {
 export interface GetBatchRecommendationsOptions {
   /** Comma-separated list of fields to include in response */
   fields?: string;
-  /** Maximum number of similar symbols per requested symbol */
+  /** Maximum number of similar symbols per requested symbol (default: 5, set by `RECOMMENDATIONS_LIMIT`) */
   limit?: number;
   /** Opaque continuation cursor from a previous response's `pageInfo.endCursor` */
   pageCursor?: string;

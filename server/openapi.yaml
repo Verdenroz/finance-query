@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Finance Query v2
-  version: 5.0.0
+  version: 6.0.0
   description: High-performance financial data API server built on finance-query library
 servers:
   - url: "https://finance-query.com"
@@ -4547,7 +4547,7 @@ paths:
           in: query
           required: false
           schema:
-            description: Maximum number of similar symbols per requested symbol
+            description: "Maximum number of similar symbols per requested symbol (default: 5,\nset by `RECOMMENDATIONS_LIMIT`)"
             type: integer
             format: int32
             minimum: 0
@@ -6100,7 +6100,7 @@ components:
           description: Comma-separated list of fields to include in response
           type: string
         limit:
-          description: Maximum number of similar symbols per requested symbol
+          description: "Maximum number of similar symbols per requested symbol (default: 5,\nset by `RECOMMENDATIONS_LIMIT`)"
           type: integer
           format: int32
           minimum: 0
@@ -7217,7 +7217,9 @@ components:
         assetType:
           type: string
         cik:
-          type: string
+          type: integer
+          format: int64
+          minimum: 0
         country:
           type: string
         currency:
@@ -7240,7 +7242,7 @@ components:
           type: boolean
         isin:
           type: string
-        marketCapitalization:
+        marketCap:
           type: number
           format: double
         name:
@@ -7564,7 +7566,9 @@ components:
         ciks:
           type: array
           items:
-            type: string
+            type: integer
+            format: int64
+            minimum: 0
         displayNames:
           type: array
           items:
@@ -8023,16 +8027,16 @@ components:
         currentRatio:
           type: number
           format: double
-        debtEquityRatio:
-          type: number
-          format: double
-        debtRatio:
-          type: number
-          format: double
         debtServiceCoverageRatio:
           type: number
           format: double
+        debtToAssetsRatio:
+          type: number
+          format: double
         debtToCapitalRatio:
+          type: number
+          format: double
+        debtToEquityRatio:
           type: number
           format: double
         debtToMarketCap:
@@ -8083,7 +8087,7 @@ components:
         grossProfitMargin:
           type: number
           format: double
-        interestCoverage:
+        interestCoverageRatio:
           type: number
           format: double
         interestDebtPerShare:
@@ -8131,9 +8135,6 @@ components:
         pretaxProfitMargin:
           type: number
           format: double
-        priceEarningsRatio:
-          type: number
-          format: double
         priceToBookRatio:
           type: number
           format: double
@@ -8143,10 +8144,13 @@ components:
         priceToEarningsDilutedRatio:
           type: number
           format: double
+        priceToEarningsRatio:
+          type: number
+          format: double
         priceToFairValue:
           type: number
           format: double
-        priceToFreeCashFlowsRatio:
+        priceToFreeCashFlowRatio:
           type: number
           format: double
         priceToOperatingCashFlowRatio:
@@ -8392,7 +8396,9 @@ components:
       type: object
       properties:
         cik:
-          type: string
+          type: integer
+          format: int64
+          minimum: 0
         dateFirstAdded:
           type: string
         founded:
@@ -9912,21 +9918,21 @@ components:
       properties:
         buy:
           type: integer
-          format: int64
+          format: int32
         consensus:
           type: string
         hold:
           type: integer
-          format: int64
+          format: int32
         sell:
           type: integer
-          format: int64
+          format: int32
         strongBuy:
           type: integer
-          format: int64
+          format: int32
         strongSell:
           type: integer
-          format: int64
+          format: int32
         symbol:
           type: string
     GqlRecommendation:
@@ -10581,7 +10587,6 @@ components:
           type: string
       required:
         - symbol
-        - score
     GqlSpark:
       description: Lightweight sparkline data for a single symbol (close prices only).
       type: object
@@ -10744,7 +10749,9 @@ components:
         assetType:
           type: string
         cik:
-          type: string
+          type: integer
+          format: int64
+          minimum: 0
         compositeFigi:
           type: string
         delistedAt:
