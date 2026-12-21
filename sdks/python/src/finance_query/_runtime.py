@@ -280,6 +280,12 @@ def _page_from(data: typing.Any, item_ty: typing.Any) -> Page[typing.Any]:
     if not isinstance(data, dict):
         items = data if isinstance(data, list) else []
         return Page([decode(item_ty, v) for v in items], PageInfo(None, False))
+    if not isinstance(data.get("items"), list):
+        nested = next(
+            (v for v in data.values() if isinstance(v, dict) and isinstance(v.get("items"), list)),
+            None,
+        )
+        data = nested if nested is not None else data
     raw_items = data.get("items")
     if raw_items is None:
         raw_items = next((v for v in data.values() if isinstance(v, list)), [])

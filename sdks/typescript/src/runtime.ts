@@ -275,7 +275,13 @@ function pageFrom<T>(data: unknown): Page<T> {
   if (typeof data !== "object" || data === null) {
     return { items: [], pageInfo: { ...LAST_PAGE } };
   }
-  const body = data as Record<string, unknown>;
+  let body = data as Record<string, unknown>;
+  if (!Array.isArray(body.items)) {
+    const nested = Object.values(body).find(
+      (v) => typeof v === "object" && v !== null && Array.isArray((v as Record<string, unknown>).items),
+    );
+    if (nested) body = nested as Record<string, unknown>;
+  }
   // An envelope that does not spell its list `items` still has exactly one.
   const items = body.items ?? Object.values(body).find((v) => Array.isArray(v));
   const info = (typeof body.pageInfo === "object" && body.pageInfo !== null

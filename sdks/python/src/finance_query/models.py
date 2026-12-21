@@ -452,7 +452,7 @@ class GqlCompanyProfile:
 
     active: bool | None = None
     asset_type: str | None = None
-    cik: str | None = None
+    cik: int | None = None
     country: str | None = None
     currency: str | None = None
     cusip: str | None = None
@@ -464,7 +464,7 @@ class GqlCompanyProfile:
     is_etf: bool | None = None
     is_fund: bool | None = None
     isin: str | None = None
-    market_capitalization: float | None = None
+    market_cap: float | None = None
     name: str | None = None
     provider_id: str | None = None
     sector: str | None = None
@@ -476,7 +476,7 @@ class GqlCompanyProfile:
         "is_adr": "isAdr",
         "is_etf": "isEtf",
         "is_fund": "isFund",
-        "market_capitalization": "marketCapitalization",
+        "market_cap": "marketCap",
         "provider_id": "providerId",
     }
 
@@ -722,7 +722,7 @@ class GqlEdgarFiling:
 
 @dataclasses.dataclass(frozen=True)
 class GqlEdgarSearchHit:
-    ciks: list[str]
+    ciks: list[int]
     display_names: list[str]
     adsh: str | None = None
     file_date: str | None = None
@@ -1019,10 +1019,10 @@ class GqlFinancialRatiosTtm:
     cash_ratio: float | None = None
     continuous_operations_profit_margin: float | None = None
     current_ratio: float | None = None
-    debt_equity_ratio: float | None = None
-    debt_ratio: float | None = None
     debt_service_coverage_ratio: float | None = None
+    debt_to_assets_ratio: float | None = None
     debt_to_capital_ratio: float | None = None
+    debt_to_equity_ratio: float | None = None
     debt_to_market_cap: float | None = None
     dividend_paid_and_capex_coverage_ratio: float | None = None
     dividend_per_share: float | None = None
@@ -1039,7 +1039,7 @@ class GqlFinancialRatiosTtm:
     free_cash_flow_operating_cash_flow_ratio: float | None = None
     free_cash_flow_per_share: float | None = None
     gross_profit_margin: float | None = None
-    interest_coverage: float | None = None
+    interest_coverage_ratio: float | None = None
     interest_debt_per_share: float | None = None
     inventory_turnover: float | None = None
     long_term_debt_to_capital_ratio: float | None = None
@@ -1055,12 +1055,12 @@ class GqlFinancialRatiosTtm:
     payout_ratio: float | None = None
     peg_ratio: float | None = None
     pretax_profit_margin: float | None = None
-    price_earnings_ratio: float | None = None
     price_to_book_ratio: float | None = None
     price_to_earnings_diluted_growth_ratio: float | None = None
     price_to_earnings_diluted_ratio: float | None = None
+    price_to_earnings_ratio: float | None = None
     price_to_fair_value: float | None = None
-    price_to_free_cash_flows_ratio: float | None = None
+    price_to_free_cash_flow_ratio: float | None = None
     price_to_operating_cash_flow_ratio: float | None = None
     price_to_sales_ratio: float | None = None
     quick_ratio: float | None = None
@@ -1083,10 +1083,10 @@ class GqlFinancialRatiosTtm:
         "cash_ratio": "cashRatio",
         "continuous_operations_profit_margin": "continuousOperationsProfitMargin",
         "current_ratio": "currentRatio",
-        "debt_equity_ratio": "debtEquityRatio",
-        "debt_ratio": "debtRatio",
         "debt_service_coverage_ratio": "debtServiceCoverageRatio",
+        "debt_to_assets_ratio": "debtToAssetsRatio",
         "debt_to_capital_ratio": "debtToCapitalRatio",
+        "debt_to_equity_ratio": "debtToEquityRatio",
         "debt_to_market_cap": "debtToMarketCap",
         "dividend_paid_and_capex_coverage_ratio": "dividendPaidAndCapexCoverageRatio",
         "dividend_per_share": "dividendPerShare",
@@ -1103,7 +1103,7 @@ class GqlFinancialRatiosTtm:
         "free_cash_flow_operating_cash_flow_ratio": "freeCashFlowOperatingCashFlowRatio",
         "free_cash_flow_per_share": "freeCashFlowPerShare",
         "gross_profit_margin": "grossProfitMargin",
-        "interest_coverage": "interestCoverage",
+        "interest_coverage_ratio": "interestCoverageRatio",
         "interest_debt_per_share": "interestDebtPerShare",
         "inventory_turnover": "inventoryTurnover",
         "long_term_debt_to_capital_ratio": "longTermDebtToCapitalRatio",
@@ -1119,12 +1119,12 @@ class GqlFinancialRatiosTtm:
         "payout_ratio": "payoutRatio",
         "peg_ratio": "pegRatio",
         "pretax_profit_margin": "pretaxProfitMargin",
-        "price_earnings_ratio": "priceEarningsRatio",
         "price_to_book_ratio": "priceToBookRatio",
         "price_to_earnings_diluted_growth_ratio": "priceToEarningsDilutedGrowthRatio",
         "price_to_earnings_diluted_ratio": "priceToEarningsDilutedRatio",
+        "price_to_earnings_ratio": "priceToEarningsRatio",
         "price_to_fair_value": "priceToFairValue",
-        "price_to_free_cash_flows_ratio": "priceToFreeCashFlowsRatio",
+        "price_to_free_cash_flow_ratio": "priceToFreeCashFlowRatio",
         "price_to_operating_cash_flow_ratio": "priceToOperatingCashFlowRatio",
         "price_to_sales_ratio": "priceToSalesRatio",
         "quick_ratio": "quickRatio",
@@ -1297,7 +1297,7 @@ class GqlIndexConstituent:
     """Mirrors `finance_query::IndexConstituent`."""
 
     symbol: str
-    cik: str | None = None
+    cik: int | None = None
     date_first_added: str | None = None
     founded: str | None = None
     headquarters: str | None = None
@@ -3017,8 +3017,8 @@ class GqlShortVolume:
 class GqlSimilarSymbol:
     """A single recommended/similar symbol with its similarity score."""
 
-    score: float
     symbol: str
+    score: float | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -3127,7 +3127,7 @@ class GqlSymbolDetails:
     symbol: str
     active: bool | None = None
     asset_type: str | None = None
-    cik: str | None = None
+    cik: int | None = None
     composite_figi: str | None = None
     delisted_at: int | None = None
     description: str | None = None

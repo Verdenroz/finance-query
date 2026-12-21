@@ -305,7 +305,7 @@ export interface GqlCommodityQuote {
 export interface GqlCompanyProfile {
   active?: boolean;
   assetType?: string;
-  cik?: string;
+  cik?: number;
   country?: string;
   currency?: string;
   cusip?: string;
@@ -317,7 +317,7 @@ export interface GqlCompanyProfile {
   isEtf?: boolean;
   isFund?: boolean;
   isin?: string;
-  marketCapitalization?: number;
+  marketCap?: number;
   name?: string;
   providerId?: string;
   sector?: string;
@@ -471,7 +471,7 @@ export interface GqlEdgarFiling {
 
 export interface GqlEdgarSearchHit {
   adsh?: string;
-  ciks: string[];
+  ciks: number[];
   displayNames: string[];
   fileDate?: string;
   form?: string;
@@ -673,10 +673,10 @@ export interface GqlFinancialRatiosTtm {
   cashRatio?: number;
   continuousOperationsProfitMargin?: number;
   currentRatio?: number;
-  debtEquityRatio?: number;
-  debtRatio?: number;
   debtServiceCoverageRatio?: number;
+  debtToAssetsRatio?: number;
   debtToCapitalRatio?: number;
+  debtToEquityRatio?: number;
   debtToMarketCap?: number;
   dividendPaidAndCapexCoverageRatio?: number;
   dividendPerShare?: number;
@@ -693,7 +693,7 @@ export interface GqlFinancialRatiosTtm {
   freeCashFlowOperatingCashFlowRatio?: number;
   freeCashFlowPerShare?: number;
   grossProfitMargin?: number;
-  interestCoverage?: number;
+  interestCoverageRatio?: number;
   interestDebtPerShare?: number;
   inventoryTurnover?: number;
   longTermDebtToCapitalRatio?: number;
@@ -709,12 +709,12 @@ export interface GqlFinancialRatiosTtm {
   payoutRatio?: number;
   pegRatio?: number;
   pretaxProfitMargin?: number;
-  priceEarningsRatio?: number;
   priceToBookRatio?: number;
   priceToEarningsDilutedGrowthRatio?: number;
   priceToEarningsDilutedRatio?: number;
+  priceToEarningsRatio?: number;
   priceToFairValue?: number;
-  priceToFreeCashFlowsRatio?: number;
+  priceToFreeCashFlowRatio?: number;
   priceToOperatingCashFlowRatio?: number;
   priceToSalesRatio?: number;
   quickRatio?: number;
@@ -821,7 +821,7 @@ export interface GqlIchimokuData {
 
 /** Mirrors `finance_query::IndexConstituent`. */
 export interface GqlIndexConstituent {
-  cik?: string;
+  cik?: number;
   dateFirstAdded?: string;
   founded?: string;
   headquarters?: string;
@@ -1819,7 +1819,7 @@ export interface GqlShortVolume {
 
 /** A single recommended/similar symbol with its similarity score. */
 export interface GqlSimilarSymbol {
-  score: number;
+  score?: number;
   symbol: string;
 }
 
@@ -1892,7 +1892,7 @@ export interface GqlSymbolChart {
 export interface GqlSymbolDetails {
   active?: boolean;
   assetType?: string;
-  cik?: string;
+  cik?: number;
   compositeFigi?: string;
   delistedAt?: number;
   description?: string;
