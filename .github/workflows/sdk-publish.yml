@@ -54,4 +54,5 @@ jobs:
       - name: Publish
         env:
           SOOTHFAST_RUSTDOC_TOOLCHAIN: nightly-2026-12-12
-        run: cargo soothfast sdk publish -p finance-query-server --target soothfast-routes --only python
+        # soothfast reads `cargo tree` output, which a colour setting breaks.
+        run: CARGO_TERM_COLOR=never cargo soothfast sdk publish -p finance-query-server --target soothfast-routes --only python
