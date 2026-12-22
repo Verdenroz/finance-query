@@ -107,10 +107,27 @@ jobs:
             IMAGE_BASE="ghcr.io/${GITHUB_REPO:-verdenroz/finance-query}"
             PREV_SHA=$(git rev-parse HEAD)
 
+            # Caddy answers http://localhost with a redirect, which curl -f
+            # accepts, so ask for the public site name and read the body.
+            SITE="${SERVER_NAME:-localhost}"
+            case "$SITE" in
+              localhost) ORIGIN=http://localhost ;;
+              *) ORIGIN="https://$SITE" ;;
+            esac
+
+            serves() {
+              curl -fsSk --max-time 10 --resolve "$SITE:443:127.0.0.1" "$ORIGIN$1" | grep -q "$2"
+            }
+
             check_health() {
-              curl -f http://localhost/v2/health \
-                && curl -f http://localhost/v1/health \
-                && curl -f http://localhost/mcp/health
+              for _ in 1 2 3 4 5 6; do
+                serves /v2/health '"status":"healthy"' \
+                  && serves /v1/health '"status":"healthy"' \
+                  && serves /mcp/health '^ok$' \
+                  && return 0
+                sleep 10
+              done
+              return 1
             }
 
             # Pins the checkout to the deployed commit, so an out-of-band
