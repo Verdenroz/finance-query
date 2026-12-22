@@ -236,10 +236,34 @@ fn doc_block_line_349() {
     }
 }
 
-// line 458: compile-only (no_run)
+// line 444: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_458() {
+fn doc_block_line_444() {
+    use finance_query::edgar;
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        edgar::init("user@example.com")?;
+
+        for statement in edgar::initial_insider_holdings("AAPL", 5).await? {
+            for owner in &statement.reporting_owners {
+                println!("{:?} {:?}", owner.name, owner.officer_title);
+            }
+            for holding in &statement.holdings {
+                // Options report the shares they convert into.
+                let shares = holding.shares.or(holding.underlying_shares);
+                println!("  {:?} {:?} direct: {:?}", holding.security_title, shares, holding.is_direct);
+            }
+        }
+        Ok(())
+    }
+}
+
+// line 486: compile-only (no_run)
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_486() {
     use finance_query::{FilingSearchFilters, edgar};
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {

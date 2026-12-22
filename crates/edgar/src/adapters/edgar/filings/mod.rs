@@ -9,6 +9,7 @@ pub mod executive_compensation;
 #[cfg(feature = "secftd")]
 pub mod fails_to_deliver;
 pub mod full_text;
+mod headings;
 pub mod insider;
 pub mod press_releases;
 pub mod sections;

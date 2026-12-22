@@ -1,8 +1,8 @@
 //! Form 3/4/5 insider transactions parsed from the filed ownership XML.
 //!
 //! EDGAR's JSON APIs only list these filings; the transaction detail lives in
-//! the filing's XML document, so each filing costs one index lookup plus one
-//! document fetch on top of the shared submissions call.
+//! the filing's XML document, so each filing costs one document fetch on top of
+//! the shared submissions call, plus an index lookup when SEC names no document.
 
 use finance_query_base::init;
 use finance_query_base::support::common::dates::parse_date;
@@ -12,10 +12,15 @@ use super::xml::{self, XmlNode};
 use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::EdgarClient;
 use finance_query_base::error::Result;
-use finance_query_base::models::filings::InsiderTrade;
+use finance_query_base::models::filings::{
+    EdgarFiling, InsiderHolding, InsiderStatement, InsiderTrade, ReportingOwner,
+};
 
 /// Forms that report insider ownership changes, amendments included.
 const OWNERSHIP_FORMS: [&str; 6] = ["3", "4", "5", "3/A", "4/A", "5/A"];
+
+/// Forms that state what a new insider owns, corrections included.
+const INITIAL_FORMS: [&str; 2] = ["3", "3/A"];
 
 /// A flag element is `1`/`true` when set; anything else (including absent) is false.
 fn flag(node: &XmlNode, path: &[&str]) -> bool {
@@ -83,28 +88,107 @@ fn reports_on(doc: &XmlNode, cik: u64) -> bool {
     issuer_cik(doc).is_none_or(|issuer| issuer == cik)
 }
 
+fn reporting_owners(doc: &XmlNode) -> Vec<ReportingOwner> {
+    let relationship = |owner: &XmlNode, name| flag(owner, &["reportingOwnerRelationship", name]);
+    doc.children_named("reportingOwner")
+        .map(|owner| {
+            init!(ReportingOwner {
+                name: owner.text_at(&["reportingOwnerId", "rptOwnerName"]),
+                cik: owner
+                    .text_at(&["reportingOwnerId", "rptOwnerCik"])
+                    .and_then(|cik| cik.parse().ok()),
+                is_director: relationship(owner, "isDirector"),
+                is_officer: relationship(owner, "isOfficer"),
+                is_ten_percent_owner: relationship(owner, "isTenPercentOwner"),
+                officer_title: owner.text_at(&["reportingOwnerRelationship", "officerTitle"]),
+            })
+        })
+        .collect()
+}
+
+fn holding(entry: &XmlNode, is_derivative: bool) -> InsiderHolding {
+    let date = |name| {
+        entry
+            .text_at(&[name, "value"])
+            .as_deref()
+            .and_then(parse_date)
+    };
+    init!(InsiderHolding {
+        security_title: entry.text_at(&["securityTitle", "value"]),
+        is_derivative,
+        shares: entry.number_at(&[
+            "postTransactionAmounts",
+            "sharesOwnedFollowingTransaction",
+            "value",
+        ]),
+        is_direct: entry
+            .text_at(&["ownershipNature", "directOrIndirectOwnership", "value"])
+            .map(|code| code == "D"),
+        ownership_nature: entry.text_at(&["ownershipNature", "natureOfOwnership", "value"]),
+        exercise_price: entry.number_at(&["conversionOrExercisePrice", "value"]),
+        exercise_date: date("exerciseDate"),
+        expiration_date: date("expirationDate"),
+        underlying_security: entry.text_at(&[
+            "underlyingSecurity",
+            "underlyingSecurityTitle",
+            "value",
+        ]),
+        underlying_shares: entry.number_at(&[
+            "underlyingSecurity",
+            "underlyingSecurityShares",
+            "value",
+        ]),
+    })
+}
+
+fn initial_statement(doc: &XmlNode, filing: &EdgarFiling, url: String) -> InsiderStatement {
+    let holdings = [
+        ("nonDerivativeTable", "nonDerivativeHolding", false),
+        ("derivativeTable", "derivativeHolding", true),
+    ]
+    .into_iter()
+    .flat_map(|(table, element, derivative)| {
+        doc.children_named(table)
+            .flat_map(move |table| table.children_named(element))
+            .map(move |entry| holding(entry, derivative))
+    })
+    .collect();
+    init!(InsiderStatement {
+        symbol: doc.text_at(&["issuer", "issuerTradingSymbol"]),
+        issuer_name: doc.text_at(&["issuer", "issuerName"]),
+        reporting_owners: reporting_owners(doc),
+        event_date: doc
+            .text_at(&["periodOfReport"])
+            .as_deref()
+            .and_then(parse_date),
+        filing_date: filing.filing_date,
+        form_type: doc.text_at(&["documentType"]),
+        accession_number: Some(filing.accession_number.clone()),
+        url: Some(url),
+        holdings,
+    })
+}
+
 fn ownership_trades(
     doc: &XmlNode,
     accession_number: Option<String>,
     url: Option<String>,
 ) -> Vec<InsiderTrade> {
-    let owner = doc.child("reportingOwner");
+    let reporting_owners = reporting_owners(doc);
+    let first = reporting_owners.first();
     let header = init!(InsiderTrade {
         symbol: doc.text_at(&["issuer", "issuerTradingSymbol"]),
         issuer_name: doc.text_at(&["issuer", "issuerName"]),
-        insider_name: owner.and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerName"])),
-        insider_cik: owner
-            .and_then(|o| o.text_at(&["reportingOwnerId", "rptOwnerCik"]))
-            .and_then(|cik| cik.parse().ok()),
-        is_director: owner.map(|o| flag(o, &["reportingOwnerRelationship", "isDirector"])),
-        is_officer: owner.map(|o| flag(o, &["reportingOwnerRelationship", "isOfficer"])),
-        is_ten_percent_owner: owner
-            .map(|o| flag(o, &["reportingOwnerRelationship", "isTenPercentOwner"])),
-        officer_title: owner
-            .and_then(|o| o.text_at(&["reportingOwnerRelationship", "officerTitle"])),
+        insider_name: first.and_then(|o| o.name.clone()),
+        insider_cik: first.and_then(|o| o.cik),
+        is_director: first.map(|o| o.is_director),
+        is_officer: first.map(|o| o.is_officer),
+        is_ten_percent_owner: first.map(|o| o.is_ten_percent_owner),
+        officer_title: first.and_then(|o| o.officer_title.clone()),
         form_type: doc.text_at(&["documentType"]),
         accession_number,
         url,
+        reporting_owners,
         ..Default::default()
     });
 
@@ -145,53 +229,86 @@ pub(crate) fn pick_ownership_xml(names: &[String]) -> Option<&String> {
 /// the company is the reporting owner of another issuer's stock are read,
 /// and count against `limit`, but yield no rows.
 pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<Vec<InsiderTrade>> {
-    // One client for the whole call: `limit` filings cost two requests each, and
+    // One client for the whole call: `limit` filings cost a request each, and
     // a fresh client per request discards the pool before it is ever reused.
     let client = build_client()?;
     let client = &client;
     let cik = client.resolve_cik(symbol).await?;
-    let subs = client.submissions(cik).await?;
-    let filings = subs.filings.map(|f| f.recent).unwrap_or_default();
-
-    let wanted: Vec<_> = filings
-        .into_iter()
-        .filter(|f| OWNERSHIP_FORMS.contains(&f.form.as_str()))
-        .take(limit as usize)
-        .collect();
-
-    let filings = read_each(wanted, |filing| async move {
-        fetch_one(client, cik, &filing.accession_number).await
+    let filings = recent_filings(client, cik, &OWNERSHIP_FORMS, limit).await?;
+    let filings = read_each(filings, |filing| async move {
+        let document = ownership_document(client, cik, &filing).await?;
+        Ok(document.map_or_else(Vec::new, |(doc, url)| {
+            ownership_trades(&doc, Some(filing.accession_number), Some(url))
+        }))
     })
     .await?;
     Ok(filings.into_iter().flatten().collect())
 }
 
-async fn fetch_one(client: &EdgarClient, cik: u64, accession: &str) -> Result<Vec<InsiderTrade>> {
-    let index = client.filing_index_under(cik, accession).await?;
-    let names: Vec<String> = index
-        .directory
-        .item
-        .into_iter()
-        .map(|item| item.name)
-        .collect();
-    let Some(doc_name) = pick_ownership_xml(&names) else {
-        return Ok(Vec::new());
-    };
+/// Fetch the newest `limit` Form 3 filings about a symbol's own stock.
+pub async fn fetch_initial_holdings_response(
+    symbol: &str,
+    limit: u32,
+) -> Result<Vec<InsiderStatement>> {
+    let client = build_client()?;
+    let client = &client;
+    let cik = client.resolve_cik(symbol).await?;
+    let filings = recent_filings(client, cik, &INITIAL_FORMS, limit).await?;
+    let statements = read_each(filings, |filing| async move {
+        let document = ownership_document(client, cik, &filing).await?;
+        Ok(document.map(|(doc, url)| initial_statement(&doc, &filing, url)))
+    })
+    .await?;
+    Ok(statements.into_iter().flatten().collect())
+}
 
+async fn recent_filings(
+    client: &EdgarClient,
+    cik: u64,
+    forms: &[&str],
+    limit: u32,
+) -> Result<Vec<EdgarFiling>> {
+    let submissions = client.submissions(cik).await?;
+    let recent = submissions.filings.map(|f| f.recent).unwrap_or_default();
+    Ok(recent
+        .into_iter()
+        .filter(|f| forms.contains(&f.form.as_str()))
+        .take(limit as usize)
+        .collect())
+}
+
+/// SEC lists its human-readable rendering (`xslF345X05/form4.xml`) as the
+/// primary document. The filed XML sits beside that folder under the same name.
+fn filed_xml(primary_document: &str) -> Option<&str> {
+    let (folder, name) = primary_document.split_once('/')?;
+    (folder.starts_with("xsl") && name.ends_with(".xml")).then_some(name)
+}
+
+/// The filed XML and its URL, or `None` when there is none or it is about
+/// another issuer's stock.
+async fn ownership_document(
+    client: &EdgarClient,
+    cik: u64,
+    filing: &EdgarFiling,
+) -> Result<Option<(XmlNode, String)>> {
+    let accession = &filing.accession_number;
+    let name = match filing.primary_document.as_deref().and_then(filed_xml) {
+        Some(name) => name.to_string(),
+        None => {
+            let index = client.filing_index_under(cik, accession).await?;
+            let names: Vec<String> = index.directory.item.into_iter().map(|i| i.name).collect();
+            match pick_ownership_xml(&names) {
+                Some(name) => name.clone(),
+                None => return Ok(None),
+            }
+        }
+    };
     let url = format!(
-        "https://www.sec.gov/Archives/edgar/data/{cik}/{}/{doc_name}",
+        "https://www.sec.gov/Archives/edgar/data/{cik}/{}/{name}",
         accession.replace('-', "")
     );
-    let bytes = client.get_document(&url).await?;
-    let doc = xml::parse(&bytes)?;
-    if !reports_on(&doc, cik) {
-        return Ok(Vec::new());
-    }
-    Ok(ownership_trades(
-        &doc,
-        Some(accession.to_string()),
-        Some(url),
-    ))
+    let doc = xml::parse(&client.get_document(&url).await?)?;
+    Ok(reports_on(&doc, cik).then_some((doc, url)))
 }
 
 #[cfg(test)]
@@ -321,6 +438,111 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn everyone_on_a_joint_filing_is_listed_once_per_trade() {
+        let doc = br#"<ownershipDocument><documentType>4</documentType>
+            <reportingOwner>
+              <reportingOwnerId><rptOwnerCik>0001</rptOwnerCik><rptOwnerName>Fund LP</rptOwnerName></reportingOwnerId>
+              <reportingOwnerRelationship><isTenPercentOwner>1</isTenPercentOwner></reportingOwnerRelationship>
+            </reportingOwner>
+            <reportingOwner>
+              <reportingOwnerId><rptOwnerCik>0002</rptOwnerCik><rptOwnerName>DOE JANE</rptOwnerName></reportingOwnerId>
+              <reportingOwnerRelationship><isDirector>true</isDirector></reportingOwnerRelationship>
+            </reportingOwner>
+            <nonDerivativeTable><nonDerivativeTransaction>
+              <transactionAmounts><transactionShares><value>5</value></transactionShares></transactionAmounts>
+            </nonDerivativeTransaction></nonDerivativeTable>
+        </ownershipDocument>"#;
+        let trades = parse_ownership_document(doc, None, None).unwrap();
+
+        assert_eq!(trades.len(), 1);
+        assert_eq!(trades[0].insider_name.as_deref(), Some("Fund LP"));
+        let owners = &trades[0].reporting_owners;
+        assert_eq!(owners.len(), 2);
+        assert!(owners[0].is_ten_percent_owner && !owners[0].is_director);
+        assert_eq!(owners[1].name.as_deref(), Some("DOE JANE"));
+        assert_eq!(owners[1].cik, Some(2));
+        assert!(owners[1].is_director);
+    }
+
+    fn form_3(tables: &str) -> InsiderStatement {
+        let doc = format!(
+            "<ownershipDocument><documentType>3</documentType>\
+             <periodOfReport>2026-03-02</periodOfReport>\
+             <issuer><issuerTradingSymbol>AAPL</issuerTradingSymbol></issuer>\
+             <reportingOwner><reportingOwnerId><rptOwnerName>DOE JANE</rptOwnerName></reportingOwnerId>\
+             <reportingOwnerRelationship><isOfficer>1</isOfficer><officerTitle>CFO</officerTitle></reportingOwnerRelationship>\
+             </reportingOwner>{tables}</ownershipDocument>"
+        );
+        let filing: EdgarFiling = serde_json::from_value(serde_json::json!({
+            "accessionNumber": "0000320193-26-000009", "filingDate": "2026-03-05",
+            "form": "3", "isXbrl": false, "isInlineXbrl": false
+        }))
+        .unwrap();
+        initial_statement(&xml::parse(doc.as_bytes()).unwrap(), &filing, "u".into())
+    }
+
+    #[test]
+    fn a_form_3_lists_shares_and_options_with_how_they_are_held() {
+        let statement = form_3(
+            "<nonDerivativeTable><nonDerivativeHolding>\
+               <securityTitle><value>Common Stock</value></securityTitle>\
+               <postTransactionAmounts><sharesOwnedFollowingTransaction><value>1,200</value></sharesOwnedFollowingTransaction></postTransactionAmounts>\
+               <ownershipNature><directOrIndirectOwnership><value>I</value></directOrIndirectOwnership>\
+               <natureOfOwnership><value>By Trust</value></natureOfOwnership></ownershipNature>\
+             </nonDerivativeHolding></nonDerivativeTable>\
+             <derivativeTable><derivativeHolding>\
+               <securityTitle><value>Stock Option</value></securityTitle>\
+               <conversionOrExercisePrice><value>150.5</value></conversionOrExercisePrice>\
+               <exerciseDate><footnoteId id=\"F1\"/></exerciseDate>\
+               <expirationDate><value>2031-01-15</value></expirationDate>\
+               <underlyingSecurity><underlyingSecurityTitle><value>Common Stock</value></underlyingSecurityTitle>\
+               <underlyingSecurityShares><value>5000</value></underlyingSecurityShares></underlyingSecurity>\
+               <ownershipNature><directOrIndirectOwnership><value>D</value></directOrIndirectOwnership></ownershipNature>\
+             </derivativeHolding></derivativeTable>",
+        );
+
+        assert_eq!(statement.event_date, NaiveDate::from_ymd_opt(2026, 3, 2));
+        assert_eq!(statement.filing_date, NaiveDate::from_ymd_opt(2026, 3, 5));
+        assert_eq!(
+            statement.reporting_owners[0].officer_title.as_deref(),
+            Some("CFO")
+        );
+        let [stock, option] = &statement.holdings[..] else {
+            panic!("{:?}", statement.holdings);
+        };
+        assert_eq!(stock.shares, Some(1200.0));
+        assert_eq!(stock.is_direct, Some(false));
+        assert_eq!(stock.ownership_nature.as_deref(), Some("By Trust"));
+        assert!(option.is_derivative);
+        assert_eq!(option.exercise_price, Some(150.5));
+        assert_eq!(option.exercise_date, None);
+        assert_eq!(option.expiration_date, NaiveDate::from_ymd_opt(2031, 1, 15));
+        assert_eq!(option.underlying_shares, Some(5000.0));
+        assert_eq!(option.is_direct, Some(true));
+    }
+
+    #[test]
+    fn a_new_insider_who_owns_nothing_is_still_reported() {
+        let statement = form_3("<noSecuritiesOwned>1</noSecuritiesOwned>");
+        assert_eq!(
+            statement.reporting_owners[0].name.as_deref(),
+            Some("DOE JANE")
+        );
+        assert!(statement.holdings.is_empty());
+    }
+
+    #[test]
+    fn the_filed_xml_is_named_by_the_rendered_one() {
+        assert_eq!(
+            filed_xml("xslF345X05/wk-form4_1729029849.xml"),
+            Some("wk-form4_1729029849.xml")
+        );
+        for other in ["wk-form4.xml", "doc4.html", "0001.txt", "docs/form4.xml"] {
+            assert_eq!(filed_xml(other), None, "{other}");
+        }
     }
 
     #[test]

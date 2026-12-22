@@ -1338,6 +1338,7 @@ Which filing form to fetch sectioned text for.
 """
 enum GqlFilingSectionForm {
 	TEN_K
+	TEN_Q
 	EIGHT_K
 }
 

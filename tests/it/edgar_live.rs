@@ -1,7 +1,7 @@
 //! Checks against the live SEC site. Set `EDGAR_EMAIL` to a real contact and run:
 //! `cargo test -p finance-query --test it --features full edgar_live -- --ignored --nocapture`
 
-use finance_query::{NaiveDate, edgar};
+use finance_query::{FilingSectionForm, NaiveDate, Providers, edgar};
 
 fn init() {
     let email = std::env::var("EDGAR_EMAIL").unwrap_or_else(|_| "test@example.com".to_string());
@@ -27,4 +27,82 @@ async fn apples_1990s_annual_reports_are_found_and_open() {
     let oldest = filings.last().unwrap();
     let text = edgar::archive(&oldest.edgar_url()).await.unwrap();
     assert!(String::from_utf8_lossy(&text).contains("APPLE COMPUTER"));
+}
+
+async fn newest_sections(
+    symbol: &str,
+    name: &str,
+    form: FilingSectionForm,
+) -> Vec<(String, usize)> {
+    init();
+    let today = chrono::Utc::now().date_naive();
+    let newest = edgar::find_filings(symbol, name, today - chrono::Days::new(500), today)
+        .await
+        .unwrap()
+        .remove(0);
+    let providers = Providers::builder().build().await.unwrap();
+    let sections = providers
+        .filings(symbol)
+        .sections(&newest.accession_number, form)
+        .await
+        .unwrap();
+    let sizes = sections
+        .into_iter()
+        .map(|s| (s.section.unwrap(), s.content.unwrap_or_default().len()))
+        .collect();
+    println!("{symbol} {name} {}: {sizes:?}", newest.edgar_url());
+    sizes
+}
+
+fn size(sections: &[(String, usize)], key: &str) -> usize {
+    sections.iter().find(|(k, _)| k == key).map_or(0, |s| s.1)
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn annual_reports_have_a_full_risk_section_and_discussion() {
+    let mut short = Vec::new();
+    for symbol in ["AAPL", "MSFT", "XOM", "KO", "TSLA", "WMT"] {
+        let sections = newest_sections(symbol, "10-K", FilingSectionForm::TenK).await;
+        for key in ["risk_factors", "mdna"] {
+            if size(&sections, key) < 10_000 {
+                short.push(format!("{symbol} {key}: {}", size(&sections, key)));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{short:?}");
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn quarterly_reports_split_into_both_parts() {
+    let mut short = Vec::new();
+    for symbol in ["AAPL", "MSFT", "AMZN", "KO", "INTC", "ADM"] {
+        let sections = newest_sections(symbol, "10-Q", FilingSectionForm::TenQ).await;
+        for (key, least) in [
+            ("part_1_item_1", 5_000),
+            ("part_1_item_2", 5_000),
+            ("part_2_item_1a", 50),
+        ] {
+            if size(&sections, key) < least {
+                short.push(format!("{symbol} {key}: {}", size(&sections, key)));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{short:?}");
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn new_insiders_and_their_trades_are_read_from_the_filed_xml() {
+    init();
+    let statements = edgar::initial_insider_holdings("AAPL", 3).await.unwrap();
+    println!("{statements:#?}");
+    assert!(!statements.is_empty());
+    assert!(statements.iter().all(|s| !s.reporting_owners.is_empty()));
+
+    let providers = Providers::builder().build().await.unwrap();
+    let trades = providers.filings("AAPL").insider_trades(5).await.unwrap();
+    assert!(!trades.is_empty());
+    assert!(trades.iter().all(|t| !t.reporting_owners.is_empty()));
 }

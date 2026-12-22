@@ -71,7 +71,8 @@ pub mod edgar {
     //! Requires a one-time [`init`] call with a contact email address.
     pub use finance_query_edgar::adapters::edgar::{
         EdgarOptions, archive, company_facts, filing_index, filing_index_under, find_filings,
-        find_filings_under, init, init_with, resolve_cik, search, submissions,
+        find_filings_under, init, init_with, initial_insider_holdings, resolve_cik, search,
+        submissions,
     };
 }
 
@@ -381,8 +382,9 @@ pub use models::{
     filings::{
         AcquiredDisposed, Chamber, CompanyFacts, CongressionalTrade, EdgarSubmissions,
         FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSearchResults, FilingSection,
-        FilingSectionForm, InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings,
-        RiskFactor, ShareType, TradeType, TransactionCode,
+        FilingSectionForm, InsiderHolding, InsiderStatement, InsiderTrade, InstitutionalHolding,
+        ProviderFiling, ProviderFilings, ReportingOwner, RiskFactor, ShareType, TradeType,
+        TransactionCode,
     },
     fundamentals::{
         CompanyProfile, EarningsSurprise, EtfCountryWeighting, EtfHolding, EtfProfile,

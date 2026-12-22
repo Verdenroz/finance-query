@@ -425,14 +425,42 @@ Notes:
 
 - `limit` on `insider_trades` caps how many *filings* are read, not how many
   transactions come back, since one Form 4 can report several lines. Each filing
-  costs an index lookup plus a document fetch, so keep it modest.
+  costs a document fetch, so keep it modest.
+- Several people can report one transaction together, such as a fund and its
+  manager. It comes back as one row, with all of them in `reporting_owners`; the
+  `insider_*` and `is_*` fields describe the first.
 - A Form 3 states initial holdings rather than transactions, so it contributes
-  no rows. A missing or unreadable filing is skipped; the call fails if every filing does, and on a rate block, rejected User-Agent or network error.
+  no rows; `edgar::initial_insider_holdings` reads those. A missing or unreadable filing is skipped; the call fails if every filing does, and on a rate block, rejected User-Agent or network error.
 - `institutional_holdings` treats the handle's symbol as the *filer*, so it is
   only meaningful for listed institutional managers. An issuer that files no
   13F returns an error rather than an empty list.
 - `value` on a holding is in dollars. Filings made before 2023-01-03 report
   thousands of dollars and are scaled up.
+
+### What new insiders own
+
+A new director, officer or 10% owner files a Form 3 listing what they already hold. `edgar::initial_insider_holdings(symbol, limit)` reads the newest `limit` of them. Someone who owns nothing is returned with no holdings.
+
+```rust no_run
+use finance_query::edgar;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    edgar::init("user@example.com")?;
+
+    for statement in edgar::initial_insider_holdings("AAPL", 5).await? {
+        for owner in &statement.reporting_owners {
+            println!("{:?} {:?}", owner.name, owner.officer_title);
+        }
+        for holding in &statement.holdings {
+            // Options report the shares they convert into.
+            let shares = holding.shares.or(holding.underlying_shares);
+            println!("  {:?} {:?} direct: {:?}", holding.security_title, shares, holding.is_direct);
+        }
+    }
+    Ok(())
+}
+```
 
 ## Routed capabilities
 
@@ -448,7 +476,7 @@ News, dividends and splits, symbol search and `listing_status(ListingStatus::Del
 
 ## Limits
 
-- Filing sections and risk factors come from `Item N` headings in the filing's HTML, so a filing with unusual headings can yield missing or merged sections.
+- Filing sections and risk factors come from `Item N` headings in the filing's HTML. When a number appears more than once, as in a table of contents, the heading followed by the most text is used. A filing with unusual headings can still yield missing or merged sections.
 - Executive compensation is read from the proxy statement's Summary Compensation Table HTML, so columns a filer names unusually are left empty and a table the parser does not recognise is an error.
 
 ## Complete example

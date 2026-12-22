@@ -91,6 +91,7 @@ pub async fn get_filing_sections(
     );
     let gql_form = match form {
         FilingSectionFormParam::TenK => "TEN_K",
+        FilingSectionFormParam::TenQ => "TEN_Q",
         FilingSectionFormParam::EightK => "EIGHT_K",
     };
 

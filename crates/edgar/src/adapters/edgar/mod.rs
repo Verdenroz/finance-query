@@ -49,7 +49,7 @@ use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
     CompanyFacts, EdgarFiling, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters,
-    FilingSearchResults,
+    FilingSearchResults, InsiderStatement,
 };
 use pace::Pace;
 use std::sync::{Arc, OnceLock};
@@ -545,6 +545,42 @@ pub async fn filing_index_under(cik: u64, accession_number: &str) -> Result<Edga
 /// ```
 pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<FilingSearchResults> {
     attributed(async { build_client()?.search(query, filters).await }).await
+}
+
+/// What a company's newest insiders owned when they became insiders.
+///
+/// Reads the newest `limit` Form 3 filings on the company's recent list, one
+/// request each, newest first. A new director or officer who owns nothing comes
+/// back with no holdings. `Filings::insider_trades` returns their later trades.
+///
+/// # Example
+///
+/// ```no_run
+/// use finance_query::edgar;
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// edgar::init("user@example.com")?;
+/// for statement in edgar::initial_insider_holdings("AAPL", 5).await? {
+///     for owner in &statement.reporting_owners {
+///         println!("{:?} {:?}", owner.name, owner.officer_title);
+///     }
+///     for holding in &statement.holdings {
+///         println!("  {:?} {:?}", holding.security_title, holding.shares);
+///     }
+/// }
+/// # Ok(())
+/// # }
+/// ```
+///
+/// # Errors
+///
+/// Returns an error for an unknown symbol, a failed request, or when none of
+/// the filings can be read.
+pub async fn initial_insider_holdings(symbol: &str, limit: u32) -> Result<Vec<InsiderStatement>> {
+    attributed(filings::insider::fetch_initial_holdings_response(
+        symbol, limit,
+    ))
+    .await
 }
 
 // ============================================================================

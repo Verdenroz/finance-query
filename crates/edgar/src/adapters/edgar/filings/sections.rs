@@ -1,4 +1,4 @@
-//! Sectioned filing text and risk factors from 10-K/8-K HTML documents.
+//! Sectioned filing text and risk factors from 10-K, 10-Q and 8-K HTML documents.
 //! Heuristic heading detection; returns best-effort results on malformed filings.
 
 use chrono::NaiveDate;
@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::headings::{self, Label};
 use crate::adapters::edgar::client::EdgarClient;
 use crate::adapters::edgar::{accession_parts, build_client};
 use finance_query_base::error::{FinanceError, Result};
@@ -26,13 +27,13 @@ static SCRIPT_OR_STYLE: LazyLock<Regex> = LazyLock::new(|| {
 
 static ANY_TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?is)<[^>]+>").unwrap());
 
-/// Matches 10-K/10-Q item headings at line start, handling varied title placement.
-static TEN_K_ITEM: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?mi)^[ \t]*item[ \t]+(\d{1,2}[a-c]?)\b").unwrap());
+/// Cells of a row read as one line, so a heading laid out as a table keeps its title.
+static CELL_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)</t[dh]\s*>").unwrap());
 
-/// Matches an 8-K item heading ("Item 5.02", "ITEM 9.01").
-static EIGHT_K_ITEM: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?mi)^[ \t]*item[ \t]+(\d{1,2}\.\d{2})\b").unwrap());
+/// A line break in the source, which HTML shows as a space.
+static SOURCE_BREAK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*[\r\n]\s*").unwrap());
+
+static PREFORMATTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<pre\b").unwrap());
 
 /// Matches an exhibit filename ("ex99_1.htm", "a8-kex991...htm",
 /// "exhibit991.htm"). The directory listing's `type` field is a file-icon
@@ -54,7 +55,16 @@ static NUMERIC_ENTITY: LazyLock<Regex> =
 /// Flatten filing HTML to plain text with block tags as line breaks for heading extraction.
 pub(super) fn html_to_text(html: &str) -> String {
     let no_script = SCRIPT_OR_STYLE.replace_all(html, "");
-    let with_breaks = BLOCK_TAG.replace_all(&no_script, "\n");
+    let flowed = if PREFORMATTED.is_match(&no_script) {
+        no_script
+    } else {
+        SOURCE_BREAK
+            .replace_all(&no_script, " ")
+            .into_owned()
+            .into()
+    };
+    let with_cells = CELL_END.replace_all(&flowed, " ");
+    let with_breaks = BLOCK_TAG.replace_all(&with_cells, "\n");
     let flat = ANY_TAG.replace_all(&with_breaks, "");
     decode_entities(&flat)
 }
@@ -91,51 +101,29 @@ fn decode_entities(text: &str) -> String {
         .replace('\u{a0}', " ")
 }
 
-fn heading_matches(text: &str, heading: &Regex) -> Vec<(String, usize)> {
-    heading
-        .captures_iter(text)
-        .map(|c| {
-            let label = c.get(1).unwrap().as_str().to_uppercase();
-            (label, c.get(0).unwrap().start())
-        })
-        .collect()
-}
-
-/// Keep only the last occurrence of each item label (real section after TOC).
-fn last_occurrence_per_label(matches: Vec<(String, usize)>) -> Vec<(String, usize)> {
-    use std::collections::HashMap;
-    let mut last: HashMap<String, usize> = HashMap::new();
-    for (label, start) in matches {
-        last.insert(label, start);
-    }
-    let mut out: Vec<(String, usize)> = last.into_iter().collect();
-    out.sort_by_key(|(_, start)| *start);
-    out
-}
-
-/// Neutral names for the items other providers also key by name; the rest stay `item_*`.
-fn section_key(label: &str) -> String {
-    match label {
-        "1A" => "risk_factors".to_string(),
-        "7" => "mdna".to_string(),
-        _ => format!("item_{}", label.to_lowercase().replace('.', "_")),
+/// Neutral names for the 10-K items other providers also key by name. The rest
+/// stay `item_*`, led by the part in a 10-Q.
+fn section_key(label: &Label, form: FilingSectionForm) -> String {
+    match (form, label.item.as_str()) {
+        (FilingSectionForm::TenK, "1A") => "risk_factors".to_string(),
+        (FilingSectionForm::TenK, "7") => "mdna".to_string(),
+        (_, item) => {
+            let item = item.to_lowercase().replace('.', "_");
+            match label.part {
+                Some(part) => format!("part_{part}_item_{item}"),
+                None => format!("item_{item}"),
+            }
+        }
     }
 }
 
-fn slice_sections(text: &str, heading: &Regex) -> Vec<FilingSection> {
-    let matches = last_occurrence_per_label(heading_matches(text, heading));
-    matches
-        .iter()
-        .enumerate()
-        .map(|(i, (label, start))| {
-            let heading_end = text[*start..]
-                .find('\n')
-                .map(|off| start + off)
-                .unwrap_or(text.len());
-            let content_end = matches.get(i + 1).map(|(_, s)| *s).unwrap_or(text.len());
-            let content = text[heading_end..content_end].trim();
+fn slice_sections(text: &str, form: FilingSectionForm) -> Vec<FilingSection> {
+    headings::sections(text, form)
+        .into_iter()
+        .map(|section| {
+            let content = text[section.start..section.end].trim();
             init!(FilingSection {
-                section: Some(section_key(label)),
+                section: Some(section_key(&section.label, form)),
                 content: (!content.is_empty()).then(|| content.to_string()),
             })
         })
@@ -199,9 +187,10 @@ pub async fn fetch_filing_sections_response(
         Err(err) => return Err(err),
     };
 
-    let (form_str, heading) = match form {
-        FilingSectionForm::TenK => ("10-K", &*TEN_K_ITEM),
-        FilingSectionForm::EightK => ("8-K", &*EIGHT_K_ITEM),
+    let form_str = match form {
+        FilingSectionForm::TenK => "10-K",
+        FilingSectionForm::TenQ => "10-Q",
+        FilingSectionForm::EightK => "8-K",
         other => {
             return Err(FinanceError::invalid_parameter(
                 "form",
@@ -221,7 +210,7 @@ pub async fn fetch_filing_sections_response(
     let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));
 
-    Ok(slice_sections(&text, heading))
+    Ok(slice_sections(&text, form))
 }
 
 /// Split text into risk factors on heading-shaped lines; fallback to one factor with full text.
@@ -293,7 +282,7 @@ pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>
     let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));
 
-    let risk_section = slice_sections(&text, &TEN_K_ITEM)
+    let risk_section = slice_sections(&text, FilingSectionForm::TenK)
         .into_iter()
         .find(|s| s.section.as_deref() == Some("risk_factors"));
 
@@ -314,6 +303,35 @@ mod tests {
         let text = html_to_text(html);
         assert!(text.contains("Item 1A. Risk Factors"));
         assert!(text.contains("We face intense competition."));
+    }
+
+    #[test]
+    fn a_heading_laid_out_in_table_cells_keeps_its_title() {
+        let html = "<table><tr><td>Item 1A</td><td>Risk Factors</td></tr></table>\
+                    <p>We face risks.</p>";
+        let sections = slice_sections(&html_to_text(html), FilingSectionForm::TenK);
+        assert_eq!(sections.len(), 1);
+        assert_eq!(sections[0].content.as_deref(), Some("We face risks."));
+    }
+
+    #[test]
+    fn a_source_line_break_inside_a_sentence_starts_no_line() {
+        let text = html_to_text("<p>The risks in\r\nItem 1A. Risk Factors apply.</p>");
+        assert_eq!(text.trim(), "The risks in Item 1A. Risk Factors apply.");
+        let text = html_to_text("<pre>Item 1.\nBusiness</pre>");
+        assert_eq!(text, "Item 1.\nBusiness");
+    }
+
+    #[test]
+    fn quarterly_sections_are_keyed_by_part() {
+        let html = "<p>Part I</p><p>Item 1. Financial Statements</p><p>Net sales rose.</p>\
+                    <p>Part II</p><p>Item 1. Legal Proceedings</p><p>None.</p>\
+                    <p>Item 1A. Risk Factors</p><p>No changes.</p>";
+        let keys: Vec<_> = slice_sections(&html_to_text(html), FilingSectionForm::TenQ)
+            .into_iter()
+            .filter_map(|s| s.section)
+            .collect();
+        assert_eq!(keys, ["part_1_item_1", "part_2_item_1", "part_2_item_1a"]);
     }
 
     #[test]
@@ -358,7 +376,7 @@ mod tests {
     fn a_heading_spaced_with_a_non_breaking_space_is_a_section() {
         let html = "<p>Item&#160;1A.&#160;Risk Factors</p><p>Competition is intense.</p>\
                     <p>ITEM\u{a0}7. Management's Discussion</p><p>Revenue grew.</p>";
-        let sections = slice_sections(&html_to_text(html), &TEN_K_ITEM);
+        let sections = slice_sections(&html_to_text(html), FilingSectionForm::TenK);
         let keys: Vec<_> = sections
             .iter()
             .filter_map(|s| s.section.as_deref())
@@ -380,14 +398,14 @@ mod tests {
     }
 
     #[test]
-    fn last_occurrence_wins_over_a_table_of_contents_entry() {
+    fn the_section_wins_over_its_table_of_contents_entry() {
         let text = "Item 1A. Risk Factors .......... 12\n\
                      \n\
                      Item 1A. Risk Factors\n\
                      Our business faces many risks.\n\
                      Item 2. Properties\n\
                      We lease office space.\n";
-        let sections = slice_sections(text, &TEN_K_ITEM);
+        let sections = slice_sections(text, FilingSectionForm::TenK);
         let risk = sections
             .iter()
             .find(|s| s.section.as_deref() == Some("risk_factors"))
@@ -404,7 +422,7 @@ mod tests {
                      Item 1A. Risk Factors\nCompetition.\n\
                      Item 7. Management's Discussion and Analysis\nRevenue grew.\n\
                      Item 7A. Market Risk\nRates.\n";
-        let keys: Vec<_> = slice_sections(text, &TEN_K_ITEM)
+        let keys: Vec<_> = slice_sections(text, FilingSectionForm::TenK)
             .into_iter()
             .filter_map(|s| s.section)
             .collect();
@@ -417,7 +435,7 @@ mod tests {
                      Jane Doe resigned as CFO.\n\
                      Item 9.01. Financial Statements and Exhibits\n\
                      See attached exhibits.\n";
-        let sections = slice_sections(text, &EIGHT_K_ITEM);
+        let sections = slice_sections(text, FilingSectionForm::EightK);
         assert_eq!(sections.len(), 2);
         assert_eq!(sections[0].section.as_deref(), Some("item_5_02"));
         assert_eq!(sections[1].section.as_deref(), Some("item_9_01"));

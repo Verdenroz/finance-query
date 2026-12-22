@@ -89,10 +89,10 @@ fn doc_block_line_122() {
     }
 }
 
-// line 166: compile-only (no_run)
+// line 168: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_166() {
+fn doc_block_line_168() {
     use finance_query::Providers;
 
     #[tokio::main]
@@ -107,11 +107,11 @@ fn doc_block_line_166() {
     }
 }
 
-// line 201: compile-only (no_run)
+// line 203: compile-only (no_run)
 #[cfg(feature = "secftd")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_201() {
+fn doc_block_line_203() {
     use finance_query::{Providers, edgar};
 
     #[tokio::main]
