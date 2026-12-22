@@ -70,9 +70,9 @@ pub mod edgar {
     //!
     //! Requires a one-time [`init`] call with a contact email address.
     pub use finance_query_edgar::adapters::edgar::{
-        EdgarOptions, archive, company_facts, filing_index, filing_index_under, find_filings,
-        find_filings_under, init, init_with, initial_insider_holdings, resolve_cik, search,
-        submissions,
+        EdgarOptions, FilingWatch, NewFilings, archive, company_facts, filing_index,
+        filing_index_under, filings_on, find_filings, find_filings_under, init, init_with,
+        initial_insider_holdings, resolve_cik, search, submissions, watch_filings,
     };
 }
 

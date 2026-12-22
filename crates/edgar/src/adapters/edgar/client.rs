@@ -3,7 +3,7 @@
 //! Provides access to EDGAR APIs: submissions, company facts, and full-text search.
 //! Handles the SEC-required User-Agent header and 10 req/sec rate limit internally.
 
-use super::cik_map::{CikCache, CikMap};
+use super::cik_map::{CikCache, CikMap, TickerFile};
 use super::endpoints as urls;
 use super::pace::Pace;
 use super::search::EdgarSearchResultsDTO;
@@ -16,6 +16,7 @@ use finance_query_base::models::filings::{
 };
 use finance_query_base::providers::Provider;
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -44,7 +45,7 @@ pub(super) struct CompanyTickerEntry {
 #[serde(untagged)]
 enum TickerRow {
     Entry(CompanyTickerEntry),
-    Unreadable(serde::de::IgnoredAny),
+    Unreadable(IgnoredAny),
 }
 
 /// Read SEC's ticker file, dropping rows with a missing or null field.
@@ -71,6 +72,12 @@ fn read_ticker_rows(body: &[u8]) -> Result<Vec<CompanyTickerEntry>> {
 #[derive(Debug, Deserialize)]
 struct CompanyTickersExchangeResponse {
     data: Vec<(u64, String, String, Option<String>)>,
+}
+
+/// SEC's fund ticker file: `{"fields": [...], "data": [[cik, series, class, ticker], ...]}`.
+#[derive(Debug, Deserialize)]
+struct FundTickersResponse {
+    data: Vec<(u64, IgnoredAny, IgnoredAny, Option<String>)>,
 }
 
 /// Builder for constructing an [`EdgarClient`].
@@ -121,10 +128,7 @@ impl EdgarClientBuilder {
     /// singleton, use [`build_with_shared_state`](Self::build_with_shared_state).
     #[cfg(test)]
     pub fn build(self) -> Result<EdgarClient> {
-        self.build_with_shared_state(
-            Arc::new(Pace::new(60_000)),
-            Arc::new(tokio::sync::RwLock::new(None)),
-        )
+        self.build_with_shared_state(Arc::new(Pace::new(60_000)), CikCache::default())
     }
 
     /// Build using the shared pace and CIK cache from the singleton.
@@ -258,7 +262,8 @@ impl EdgarClient {
     /// Resolve a ticker symbol to its SEC CIK number.
     ///
     /// The ticker-to-CIK mapping is cached process-wide and refetched once when
-    /// a symbol misses a copy older than a day. Lookups ignore case and
+    /// a symbol misses a copy older than a day. A symbol that is no company's is
+    /// looked up among SEC's fund tickers. Lookups ignore case and
     /// share-class separators (`BRK-B`, `BRK.B`, `BRKB`).
     ///
     /// # Example
@@ -274,42 +279,68 @@ impl EdgarClient {
     /// # }
     /// ```
     pub async fn resolve_cik(&self, symbol: &str) -> Result<u64> {
+        for file in [TickerFile::Companies, TickerFile::Funds] {
+            if let Some(cik) = self.look_up(symbol, file).await? {
+                return Ok(cik);
+            }
+        }
+        Err(FinanceError::symbol_not_found(
+            symbol,
+            "Symbol not found in SEC EDGAR CIK database",
+        ))
+    }
+
+    async fn look_up(&self, symbol: &str, file: TickerFile) -> Result<Option<u64>> {
         let cached = self
             .cik_cache
+            .of(file)
             .read()
             .await
             .as_ref()
             .map(|map| (map.get(symbol), map.is_stale(), map.loaded_at));
-        let cik = match cached {
-            Some((Some(cik), _, _)) => Some(cik),
-            Some((None, false, _)) => None,
-            Some((None, true, loaded_at)) => self.reload_cik_map(symbol, Some(loaded_at)).await?,
-            None => self.reload_cik_map(symbol, None).await?,
-        };
-        cik.ok_or_else(|| {
-            FinanceError::symbol_not_found(symbol, "Symbol not found in SEC EDGAR CIK database")
-        })
+        match cached {
+            Some((Some(cik), _, _)) => Ok(Some(cik)),
+            Some((None, false, _)) => Ok(None),
+            Some((None, true, loaded_at)) => {
+                self.reload_cik_map(symbol, file, Some(loaded_at)).await
+            }
+            None => self.reload_cik_map(symbol, file, None).await,
+        }
     }
 
     /// Refetch the map unless another task replaced the copy `seen` while this
     /// one waited for the lock, then look `symbol` up in the current copy.
-    async fn reload_cik_map(&self, symbol: &str, seen: Option<SystemTime>) -> Result<Option<u64>> {
-        let mut cache = self.cik_cache.write().await;
+    async fn reload_cik_map(
+        &self,
+        symbol: &str,
+        file: TickerFile,
+        seen: Option<SystemTime>,
+    ) -> Result<Option<u64>> {
+        let mut cache = self.cik_cache.of(file).write().await;
         if cache.as_ref().map(|map| map.loaded_at) == seen {
-            *cache = Some(self.fetch_cik_map().await?);
+            *cache = Some(self.fetch_cik_map(file).await?);
         }
         Ok(cache.as_ref().and_then(|map| map.get(symbol)))
     }
 
-    async fn fetch_cik_map(&self) -> Result<CikMap> {
-        let body = self.get(urls::COMPANY_TICKERS).await?.bytes().await?;
-        let map = CikMap::new(
-            read_ticker_rows(&body)?
+    async fn fetch_cik_map(&self, file: TickerFile) -> Result<CikMap> {
+        let tickers: Vec<(String, u64)> = match file {
+            TickerFile::Companies => self
+                .company_tickers()
+                .await?
                 .into_iter()
-                .map(|e| (e.ticker, e.cik)),
-            SystemTime::now(),
-        );
-        info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR", map.len());
+                .map(|e| (e.ticker, e.cik))
+                .collect(),
+            TickerFile::Funds => {
+                let body: FundTickersResponse = self.get(urls::FUND_TICKERS).await?.json().await?;
+                body.data
+                    .into_iter()
+                    .filter_map(|(cik, _, _, ticker)| Some((ticker?, cik)))
+                    .collect()
+            }
+        };
+        let map = CikMap::new(tickers, SystemTime::now());
+        info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR ({:?})", map.len(), file);
         Ok(map)
     }
 
@@ -512,6 +543,7 @@ fn retry_after(response: &reqwest::Response) -> Duration {
 
 #[cfg(test)]
 mod tests {
+    use super::super::cik_map::CikMaps;
     use super::*;
 
     #[test]
@@ -847,13 +879,23 @@ mod tests {
         second.assert_async().await;
     }
 
+    fn mock_funds(server: &mut mockito::ServerGuard, rows: &str) -> mockito::Mock {
+        let body = format!(r#"{{"data":[{rows}],"fields":["cik","seriesId","classId","symbol"]}}"#);
+        server
+            .mock("GET", "/files/company_tickers_mf.json")
+            .with_body(body)
+    }
+
     fn client_with_map(server: &mockito::ServerGuard, age: Duration) -> EdgarClient {
         let map = CikMap::new([("OLD".to_string(), 1)], SystemTime::now() - age);
         EdgarClientBuilder::new("test@example.com")
             .origin(Some(server.url().into()))
             .build_with_shared_state(
                 Arc::new(Pace::new(60_000)),
-                Arc::new(tokio::sync::RwLock::new(Some(map))),
+                Arc::new(CikMaps {
+                    companies: tokio::sync::RwLock::new(Some(map)),
+                    ..Default::default()
+                }),
             )
             .unwrap()
     }
@@ -867,6 +909,7 @@ mod tests {
             .expect(1)
             .create_async()
             .await;
+        mock_funds(&mut server, "").create_async().await;
         let client = client_with_map(&server, Duration::from_secs(25 * 60 * 60));
 
         assert_eq!(client.resolve_cik("NEW").await.unwrap(), 2);
@@ -885,6 +928,7 @@ mod tests {
             .expect(0)
             .create_async()
             .await;
+        mock_funds(&mut server, "").create_async().await;
         let client = client_with_map(&server, Duration::from_secs(60));
 
         assert!(matches!(
@@ -893,6 +937,38 @@ mod tests {
         ));
         assert_eq!(client.resolve_cik("old").await.unwrap(), 1);
         tickers.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_fund_ticker_resolves_to_its_trust_and_a_company_wins() {
+        let mut server = mockito::Server::new_async().await;
+        let funds = mock_funds(
+            &mut server,
+            r#"[2110,"S000009184","C000024954","LACAX"],[9,"S1","C1","OLD"],[3,"S2","C2",null]"#,
+        )
+        .expect(1)
+        .create_async()
+        .await;
+        let client = client_with_map(&server, Duration::from_secs(60));
+
+        assert_eq!(client.resolve_cik("OLD").await.unwrap(), 1);
+        assert_eq!(client.resolve_cik("lacax").await.unwrap(), 2110);
+        assert_eq!(client.resolve_cik("LACAX").await.unwrap(), 2110);
+        funds.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_fund_list_that_fails_is_not_reported_as_an_unknown_symbol() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/files/company_tickers_mf.json")
+            .with_status(503)
+            .create_async()
+            .await;
+        let client = client_with_map(&server, Duration::from_secs(60));
+
+        let error = client.resolve_cik("LACAX").await.unwrap_err();
+        assert!(!error.is_not_found(), "{error:?}");
     }
 
     #[tokio::test]

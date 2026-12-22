@@ -35,6 +35,7 @@
 pub mod bench;
 mod cik_map;
 mod client;
+mod daily;
 pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
 pub(crate) mod filings; // FILINGS
@@ -42,8 +43,10 @@ mod find;
 mod pace;
 mod search;
 mod submissions;
+mod watch;
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, Utc};
+use cik_map::CikCache;
 use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
@@ -52,9 +55,11 @@ use finance_query_base::models::filings::{
     FilingSearchResults, InsiderStatement,
 };
 use pace::Pace;
+use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use tokio::sync::RwLock;
+
+pub use watch::{FilingWatch, NewFilings};
 
 /// SEC EDGAR rate limit: 10 requests per second.
 const EDGAR_REQUESTS_PER_MINUTE: u32 = 600;
@@ -74,7 +79,7 @@ struct EdgarSingleton {
     app_name: String,
     timeout: Duration,
     pace: Arc<Pace>,
-    cik_cache: cik_map::CikCache,
+    cik_cache: CikCache,
 }
 
 static EDGAR_SINGLETON: OnceLock<EdgarSingleton> = OnceLock::new();
@@ -199,7 +204,7 @@ pub fn init_with(options: EdgarOptions) -> Result<()> {
             pace: Arc::new(Pace::new(
                 options.requests_per_minute.min(EDGAR_REQUESTS_PER_MINUTE),
             )),
-            cik_cache: Arc::new(RwLock::new(None)),
+            cik_cache: CikCache::default(),
         })
         .map_err(|_| FinanceError::invalid_parameter("edgar", "EDGAR client already initialized"))
 }
@@ -222,7 +227,7 @@ fn build_client() -> Result<client::EdgarClient> {
             app_name: "finance-query".to_string(),
             timeout: Duration::from_secs(30),
             pace: Arc::new(Pace::new(EDGAR_REQUESTS_PER_MINUTE)),
-            cik_cache: Arc::new(RwLock::new(None)),
+            cik_cache: CikCache::default(),
         });
     }
     let s = EDGAR_SINGLETON.get().ok_or_else(not_configured)?;
@@ -231,7 +236,7 @@ fn build_client() -> Result<client::EdgarClient> {
         .map(Arc::from);
     // A mock origin serves its own ticker map, which must not reach the shared cache.
     let cik_cache = match origin {
-        Some(_) => Arc::new(RwLock::new(None)),
+        Some(_) => CikCache::default(),
         None => Arc::clone(&s.cik_cache),
     };
     EdgarClientBuilder::new(&s.email)
@@ -273,6 +278,9 @@ fn is_dashed_accession(s: &str) -> bool {
 /// copy older than a day refetches it once before returning `SymbolNotFound`.
 /// Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and
 /// `BRKB` all resolve.
+///
+/// A mutual fund or ETF share class that is no company's ticker resolves to
+/// the trust that runs the fund, whose filings cover all of its funds.
 ///
 /// # Example
 ///
@@ -383,6 +391,85 @@ pub async fn find_filings_under(
         build_client()?.find_filings(cik, &wanted).await
     })
     .await
+}
+
+/// Every filing SEC received on `day`, across all companies and people.
+///
+/// Reads SEC's daily list, which starts on 1994-07-01. Each company or person
+/// on a filing gets its own row, so a Form 4 comes back for both the issuer
+/// and the insider. The list names no main document, so
+/// [`EdgarFiling::edgar_url`] links to the filing's full text.
+///
+/// Weekends and holidays come back empty. A weekday without a list counts as a
+/// holiday once a later day's list is out. A few rows carry an earlier
+/// `filing_date` than `day`, for filings SEC listed late.
+///
+/// # Example
+///
+/// ```no_run
+/// use finance_query::{edgar, NaiveDate};
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// edgar::init("user@example.com")?;
+/// let day = NaiveDate::from_ymd_opt(2026, 12, 21).unwrap();
+/// for filing in edgar::filings_on(day).await? {
+///     if filing.form == "8-K" {
+///         println!("{:?} {}", filing.company_name, filing.edgar_url());
+///     }
+/// }
+/// # Ok(())
+/// # }
+/// ```
+///
+/// # Errors
+///
+/// Returns [`FinanceError::SymbolNotFound`] for a list SEC has not published
+/// yet, which it does around 10 pm New York time and sometimes days late, and
+/// an error for a day before 1994-07-01 or a failed request.
+pub async fn filings_on(day: NaiveDate) -> Result<Vec<EdgarFiling>> {
+    attributed(async { build_client()?.filings_on(day, Utc::now()).await }).await
+}
+
+/// Watch for new filings from every company, checking SEC every `every`.
+///
+/// SEC's feed can drop filings on a busy day, and [`NewFilings`] says when
+/// some may have passed unseen. [`filings_on`] has the complete list that
+/// night. Checks share the request limit of every other EDGAR call, and an
+/// `every` under one second is raised to one second.
+///
+/// # Example
+///
+/// ```no_run
+/// use finance_query::edgar;
+/// use std::time::Duration;
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// edgar::init("user@example.com")?;
+/// let mut watch = edgar::watch_filings(Duration::from_secs(5))?;
+/// loop {
+///     for filing in watch.next().await?.filings {
+///         println!("{} {:?}", filing.form, filing.company_name);
+///     }
+/// }
+/// # }
+/// ```
+///
+/// # Errors
+///
+/// Returns an error if EDGAR has not been initialized.
+pub fn watch_filings(every: Duration) -> Result<FilingWatch> {
+    Ok(FilingWatch::new(
+        build_client()?,
+        every.max(watch::SHORTEST_WAIT),
+    ))
+}
+
+/// Text SEC serves as UTF-8 or, in older files and its feed, as ISO-8859-1.
+fn latin_or_utf8(body: &[u8]) -> Cow<'_, str> {
+    match std::str::from_utf8(body) {
+        Ok(text) => Cow::Borrowed(text),
+        Err(_) => Cow::Owned(body.iter().map(|&byte| char::from(byte)).collect()),
+    }
 }
 
 /// Fetch structured XBRL financial data for a CIK.
@@ -817,7 +904,13 @@ mod tests {
 
         assert_eq!(cik, 42);
         tickers.assert_async().await;
-        let shared = EDGAR_SINGLETON.get().unwrap().cik_cache.read().await;
+        let shared = EDGAR_SINGLETON
+            .get()
+            .unwrap()
+            .cik_cache
+            .companies
+            .read()
+            .await;
         assert!(shared.as_ref().is_none_or(|map| map.get("MOCK").is_none()));
     }
 

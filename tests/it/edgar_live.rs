@@ -106,3 +106,53 @@ async fn new_insiders_and_their_trades_are_read_from_the_filed_xml() {
     assert!(!trades.is_empty());
     assert!(trades.iter().all(|t| !t.reporting_owners.is_empty()));
 }
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn a_fund_ticker_resolves() {
+    init();
+    assert_eq!(edgar::resolve_cik("LACAX").await.unwrap(), 2110);
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn daily_lists_are_read_in_every_era() {
+    init();
+    for (date, at_least) in [
+        ("1994-07-01", 300),
+        ("1995-01-03", 100),
+        ("1998-05-18", 100),
+        ("1998-06-25", 100),
+        ("2012-04-02", 1_000),
+        ("2026-12-21", 4_000),
+    ] {
+        let filings = edgar::filings_on(day(date)).await.unwrap();
+        println!(
+            "{date}: {} rows, first {:?}",
+            filings.len(),
+            filings.first()
+        );
+        assert!(filings.len() >= at_least, "{date}: {}", filings.len());
+    }
+    for closed in ["2026-11-26", "2026-12-19"] {
+        assert!(edgar::filings_on(day(closed)).await.unwrap().is_empty());
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn the_live_feed_opens_with_its_newest_filings() {
+    init();
+    let mut watch = edgar::watch_filings(std::time::Duration::from_secs(5)).unwrap();
+    let new = watch.next().await.unwrap();
+    for filing in new.filings.iter().rev().take(5) {
+        println!(
+            "{} {:?} {}",
+            filing.form,
+            filing.company_name,
+            filing.edgar_url()
+        );
+    }
+    assert!(new.filings.len() > 50, "{}", new.filings.len());
+    assert!(!new.may_have_missed);
+}

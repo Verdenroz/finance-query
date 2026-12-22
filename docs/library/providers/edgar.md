@@ -71,6 +71,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the process; a symbol that misses a copy older than 24 hours refetches it once before returning `SymbolNotFound`. Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and `BRKB` all resolve. A separator is dropped only to reach a dashed SEC ticker, so `NG.L` does not resolve to `NGL`.
 
+A mutual fund or ETF share class missing from SEC's company list is looked up in its fund list, so `LACAX` resolves too. The CIK is that of the trust that runs the fund, and a trust often runs many funds, so its filings cover all of them.
+
 ```rust no_run
 use finance_query::edgar;
 
@@ -186,6 +188,62 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `edgar_url()` links the main document. Many filings from the 1990s name none, so it links the filing's full text file.
 - A company that no longer trades has no ticker. Call `edgar::find_filings_under(cik, form, from, to)` with its CIK.
 - An older history file that cannot be read fails the call, so a returned list is never missing filings without saying so.
+
+### Every filing on a day
+
+`edgar::filings_on(day)` returns every filing SEC received on one day, from every company and person, back to 1994-07-01.
+
+```rust no_run
+use finance_query::edgar;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    edgar::init("user@example.com")?;
+
+    let filings = edgar::filings_on("2026-12-21".parse()?).await?;
+    for filing in filings.iter().filter(|f| f.form == "8-K") {
+        println!("{:?} {}", filing.company_name, filing.edgar_url());
+    }
+    Ok(())
+}
+```
+
+- Each company or person on a filing gets its own row, so a Form 4 appears for both the issuer and the insider. Count distinct `accession_number` values to count filings.
+- Weekends and holidays return an empty list.
+- SEC publishes a day's list around 10 pm New York time, sometimes days late. Until then the call returns `SymbolNotFound`.
+- A weekday without a list counts as a holiday once a later day's list is out. If SEC publishes days out of order, a late day reads as empty until its own list appears.
+- The list names no main document, so `edgar_url()` links the filing's full text file.
+
+### Watch for new filings
+
+`edgar::watch_filings(every)` checks SEC's feed of the newest filings at the interval you choose, one second or more. `next` waits until something new appears and returns it, oldest first. The first call returns the 100 newest entries already there.
+
+```rust no_run
+use finance_query::edgar;
+use std::time::Duration;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    edgar::init("user@example.com")?;
+
+    let mut watch = edgar::watch_filings(Duration::from_secs(5))?;
+    for _ in 0..10 {
+        let new = watch.next().await?;
+        for filing in &new.filings {
+            println!("{} {:?} {}", filing.form, filing.company_name, filing.edgar_url());
+        }
+        if new.may_have_missed {
+            println!("Read today's full list tonight with edgar::filings_on");
+        }
+    }
+    Ok(())
+}
+```
+
+- `may_have_missed` is true when more filings arrived between two checks than the watch can read back, or when an entry could not be read. SEC's feed can also skip filings without a trace on a busy day, so use `filings_on` when you need every one.
+- An error leaves the watch where it was. Call `next` again and it carries on from the last successful check.
+- Checks share the request limit of every other EDGAR call.
+- Nothing runs in the background. Dropping the watch stops it.
 
 ### Common form types
 
