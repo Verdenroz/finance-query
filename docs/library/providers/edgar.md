@@ -47,7 +47,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Rate limiting
 
-The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself. If SEC blocks the client for exceeding that rate anyway, calls return `RateLimited` with a ten-minute `retry_after`; any other 403 from SEC returns `AuthenticationFailed`, which usually means the contact email is missing from the User-Agent.
+The EDGAR client spaces requests evenly at SEC's limit of 10 requests per second, across every call in the process, so you do not need to manage rate limiting yourself. If SEC still pushes back, the refused call returns `RateLimited` with the wait in `retry_after`, and the client pauses and slows down for the calls after it. A pause of up to ten seconds holds later calls. During a longer one, such as SEC's ten-minute block, they return `RateLimited` at once without a request.
+
+Any other 403 from SEC returns `AuthenticationFailed`. It means either that the contact email in the User-Agent was rejected or that the file does not exist, since SEC answers 403 for missing files in parts of its archive.
 
 ```rust no_run
 use finance_query::edgar;
@@ -159,6 +161,31 @@ The `EdgarSubmissions` response contains:
 - History: `filings.files`, references to additional filing history files for older filings, each with its `filing_from` and `filing_to` dates
 
 <!-- /soothfast:bind -->
+
+### Find older filings
+
+`edgar::find_filings(symbol, form, from, to)` returns every filing of one form filed between two dates, both included, newest first. It reads the recent list and then only the older history files those dates touch, so it reaches back to the company's first EDGAR filing.
+
+```rust no_run
+use finance_query::edgar;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    edgar::init("user@example.com")?;
+
+    let filings =
+        edgar::find_filings("AAPL", "10-K", "1995-01-01".parse()?, "2000-12-31".parse()?).await?;
+    for filing in &filings {
+        println!("{:?} {}", filing.filing_date, filing.edgar_url());
+    }
+    Ok(())
+}
+```
+
+- `form` is SEC's exact form name, ignoring case. `"10-K"` does not return amendments (`"10-K/A"`) or the older `"10-K405"`.
+- `edgar_url()` links the main document. Many filings from the 1990s name none, so it links the filing's full text file.
+- A company that no longer trades has no ticker. Call `edgar::find_filings_under(cik, form, from, to)` with its CIK.
+- An older history file that cannot be read fails the call, so a returned list is never missing filings without saying so.
 
 ### Common form types
 

@@ -3,8 +3,8 @@
 //! Provides access to SEC EDGAR data including filing history,
 //! structured XBRL financial data, and full-text search.
 //!
-//! All requests are rate-limited to 10 per second as required by SEC.
-//! Rate limiting and CIK caching are managed via a process-global singleton.
+//! All requests are spaced to 10 per second as required by SEC.
+//! Pacing and CIK caching are managed via a process-global singleton.
 //!
 //! # Quick Start
 //!
@@ -38,16 +38,20 @@ mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
 pub(crate) mod filings; // FILINGS
+mod find;
+mod pace;
 mod search;
 mod submissions;
 
+use chrono::NaiveDate;
 use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
+    CompanyFacts, EdgarFiling, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters,
+    FilingSearchResults,
 };
-use finance_query_base::support::rate_limiter::RateLimiter;
+use pace::Pace;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 use tokio::sync::RwLock;
@@ -57,19 +61,19 @@ const EDGAR_REQUESTS_PER_MINUTE: u32 = 600;
 
 /// Stable configuration stored in the EDGAR process-global singleton.
 ///
-/// Only configuration, the rate limiter, and the CIK cache are stored. NOT
+/// Only configuration, the pace, and the CIK cache are stored. NOT
 /// the `reqwest::Client`. `reqwest::Client` internally spawns hyper
 /// connection-pool tasks on whichever tokio runtime first uses them; when that
 /// runtime is dropped (e.g. at the end of a `#[tokio::test]`), those tasks die
 /// and subsequent calls from a different runtime receive `DispatchGone`. A fresh
 /// `reqwest::Client` is built per public function call via
-/// [`EdgarClientBuilder::build_with_shared_state`], reusing the shared rate
-/// limiter and CIK cache.
+/// [`EdgarClientBuilder::build_with_shared_state`], reusing the shared pace
+/// and CIK cache.
 struct EdgarSingleton {
     email: String,
     app_name: String,
     timeout: Duration,
-    rate_limiter: Arc<RateLimiter>,
+    pace: Arc<Pace>,
     cik_cache: cik_map::CikCache,
 }
 
@@ -187,13 +191,14 @@ pub fn init_with(options: EdgarOptions) -> Result<()> {
             "limit must be positive",
         ));
     }
-    let rate_per_sec = f64::from(options.requests_per_minute.min(EDGAR_REQUESTS_PER_MINUTE)) / 60.0;
     EDGAR_SINGLETON
         .set(EdgarSingleton {
             email: options.email,
             app_name: options.app_name,
             timeout: options.timeout,
-            rate_limiter: Arc::new(RateLimiter::new(rate_per_sec)),
+            pace: Arc::new(Pace::new(
+                options.requests_per_minute.min(EDGAR_REQUESTS_PER_MINUTE),
+            )),
             cik_cache: Arc::new(RwLock::new(None)),
         })
         .map_err(|_| FinanceError::invalid_parameter("edgar", "EDGAR client already initialized"))
@@ -204,7 +209,7 @@ fn not_configured() -> FinanceError {
 }
 
 /// Build a fresh [`EdgarClient`](client::EdgarClient) from the singleton's
-/// config, reusing the shared rate limiter and CIK cache.
+/// config, reusing the shared pace and CIK cache.
 ///
 /// If EDGAR hasn't been explicitly initialized, falls back to the `EDGAR_EMAIL`
 /// environment variable as a convenience (consistent with other adapters).
@@ -216,9 +221,7 @@ fn build_client() -> Result<client::EdgarClient> {
             email,
             app_name: "finance-query".to_string(),
             timeout: Duration::from_secs(30),
-            rate_limiter: Arc::new(RateLimiter::new(
-                f64::from(EDGAR_REQUESTS_PER_MINUTE) / 60.0,
-            )),
+            pace: Arc::new(Pace::new(EDGAR_REQUESTS_PER_MINUTE)),
             cik_cache: Arc::new(RwLock::new(None)),
         });
     }
@@ -235,7 +238,7 @@ fn build_client() -> Result<client::EdgarClient> {
         .app_name(&s.app_name)
         .timeout(s.timeout)
         .origin(origin)
-        .build_with_shared_state(Arc::clone(&s.rate_limiter), cik_cache)
+        .build_with_shared_state(Arc::clone(&s.pace), cik_cache)
 }
 
 /// Split an accession number (`0000320193-26-000026`, dashes optional) into
@@ -297,7 +300,8 @@ pub async fn resolve_cik(symbol: &str) -> Result<u64> {
 /// Fetch filing history and company metadata for a CIK.
 ///
 /// Returns the most recent ~1000 filings inline, with references to
-/// additional history files for older filings.
+/// additional history files for older filings. [`find_filings`] reads those
+/// files too.
 ///
 /// # Example
 ///
@@ -314,6 +318,71 @@ pub async fn resolve_cik(symbol: &str) -> Result<u64> {
 /// ```
 pub async fn submissions(cik: u64) -> Result<EdgarSubmissions> {
     attributed(async { build_client()?.submissions(cik).await }).await
+}
+
+/// Find a company's filings of one form filed from `from` to `to`, both included.
+///
+/// Reaches back to the company's first EDGAR filing: dates older than the
+/// inline list of [`submissions`] cost one more request per older page they
+/// touch. Filings come back newest first, and a page that cannot be read fails
+/// the call rather than leaving filings out.
+///
+/// `form` is SEC's exact form name, ignoring case, so `"10-K"` returns neither
+/// the amendments filed as `"10-K/A"` nor the older `"10-K405"`. A company
+/// that no longer trades has no ticker to resolve; use [`find_filings_under`]
+/// with its CIK.
+///
+/// # Example
+///
+/// ```no_run
+/// use finance_query::{edgar, NaiveDate};
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// edgar::init("user@example.com")?;
+/// let from = NaiveDate::from_ymd_opt(1995, 1, 1).unwrap();
+/// let to = NaiveDate::from_ymd_opt(2000, 12, 31).unwrap();
+/// for filing in edgar::find_filings("AAPL", "10-K", from, to).await? {
+///     println!("{:?} {}", filing.filing_date, filing.edgar_url());
+/// }
+/// # Ok(())
+/// # }
+/// ```
+///
+/// # Errors
+///
+/// Returns an error for an empty form, a `from` after `to`, an unknown symbol
+/// or a failed request.
+pub async fn find_filings(
+    symbol: &str,
+    form: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<EdgarFiling>> {
+    attributed(async {
+        let wanted = find::Wanted::new(form, from, to)?;
+        let client = build_client()?;
+        let cik = client.resolve_cik(symbol).await?;
+        client.find_filings(cik, &wanted).await
+    })
+    .await
+}
+
+/// [`find_filings`] for a filer known by its CIK, listed or not.
+///
+/// # Errors
+///
+/// Returns an error for an empty form, a `from` after `to` or a failed request.
+pub async fn find_filings_under(
+    cik: u64,
+    form: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<EdgarFiling>> {
+    attributed(async {
+        let wanted = find::Wanted::new(form, from, to)?;
+        build_client()?.find_filings(cik, &wanted).await
+    })
+    .await
 }
 
 /// Fetch structured XBRL financial data for a CIK.
@@ -519,15 +588,7 @@ pub async fn fetch_filings_response(
         .unwrap_or_default()
         .into_iter()
         .map(|f| {
-            let accession_no_dashes = f.accession_number.replace('-', "");
-            let url = cik
-                .zip(f.primary_document.as_deref())
-                .filter(|_| !accession_no_dashes.is_empty())
-                .map(|(cik, document)| {
-                    format!(
-                        "https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{document}"
-                    )
-                });
+            let url = (cik.is_some() && !f.accession_number.is_empty()).then(|| f.edgar_url());
             init!(ProviderFiling {
                 accession_number: Some(f.accession_number),
                 filing_date: f.filing_date,

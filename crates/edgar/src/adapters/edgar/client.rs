@@ -5,15 +5,16 @@
 
 use super::cik_map::{CikCache, CikMap};
 use super::endpoints as urls;
+use super::pace::Pace;
 use super::search::EdgarSearchResultsDTO;
-use super::submissions::EdgarSubmissionsDTO;
+use super::submissions::{EdgarSubmissionsDTO, HistoryPage};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
+    CompanyFacts, EdgarFiling, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters,
+    FilingSearchResults,
 };
 use finance_query_base::providers::Provider;
-use finance_query_base::support::rate_limiter::RateLimiter;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -114,26 +115,26 @@ impl EdgarClientBuilder {
         self
     }
 
-    /// Build a standalone [`EdgarClient`] with its own rate limiter and CIK cache.
+    /// Build a standalone [`EdgarClient`] with its own pace and CIK cache.
     ///
     /// Used by unit tests that construct clients directly. For the process-global
     /// singleton, use [`build_with_shared_state`](Self::build_with_shared_state).
     #[cfg(test)]
     pub fn build(self) -> Result<EdgarClient> {
         self.build_with_shared_state(
-            Arc::new(RateLimiter::new(10.0)),
+            Arc::new(Pace::new(60_000)),
             Arc::new(tokio::sync::RwLock::new(None)),
         )
     }
 
-    /// Build using shared `Arc<RateLimiter>` and CIK cache from the singleton.
+    /// Build using the shared pace and CIK cache from the singleton.
     ///
     /// The `reqwest::Client` is runtime-bound and must be rebuilt per request
     /// to avoid hyper `DispatchGone` errors across `#[tokio::test]` runtimes.
-    /// The rate limiter and CIK cache persist across calls.
+    /// The pace and CIK cache persist across calls.
     pub(super) fn build_with_shared_state(
         self,
-        rate_limiter: Arc<RateLimiter>,
+        pace: Arc<Pace>,
         cik_cache: CikCache,
     ) -> Result<EdgarClient> {
         let version = env!("CARGO_PKG_VERSION");
@@ -148,7 +149,7 @@ impl EdgarClientBuilder {
 
         Ok(EdgarClient {
             http: http.build()?,
-            rate_limiter,
+            pace,
             cik_cache,
             origin: self.origin,
         })
@@ -157,12 +158,12 @@ impl EdgarClientBuilder {
 
 /// SEC EDGAR API client.
 ///
-/// Handles rate limiting (10 req/sec) and CIK caching internally.
+/// Paces requests (10 per second) and caches CIKs internally.
 /// Constructed per-call via the singleton in [`super`], or standalone via
 /// [`EdgarClientBuilder::build`] for tests.
 pub(super) struct EdgarClient {
     http: reqwest::Client,
-    rate_limiter: Arc<RateLimiter>,
+    pace: Arc<Pace>,
     cik_cache: CikCache,
     origin: Option<Arc<str>>,
 }
@@ -171,10 +172,8 @@ impl EdgarClient {
     /// Make a rate-limited GET request to an EDGAR endpoint.
     async fn get(&self, url: &str) -> Result<reqwest::Response> {
         let url = urls::resolve(self.origin.as_deref(), url)?;
-        self.rate_limiter.acquire().await;
         debug!(target: log_target!(), "EDGAR GET {}", url);
-        let response = self.http.get(&*url).send().await?;
-        Self::check_status(response, &url).await
+        self.send(self.http.get(&*url), &url).await
     }
 
     /// Fetch an arbitrary EDGAR archive document as bytes.
@@ -192,29 +191,48 @@ impl EdgarClient {
         params: &T,
     ) -> Result<reqwest::Response> {
         let url = urls::resolve(self.origin.as_deref(), url)?;
-        self.rate_limiter.acquire().await;
         debug!(target: log_target!(), "EDGAR GET {} (with params)", url);
-        let response = self.http.get(&*url).query(params).send().await?;
-        Self::check_status(response, &url).await
+        self.send(self.http.get(&*url).query(params), &url).await
+    }
+
+    async fn send(&self, request: reqwest::RequestBuilder, url: &str) -> Result<reqwest::Response> {
+        self.pace.acquire().await?;
+        let checked = Self::check_status(request.send().await?, url).await;
+        // Push-back from an overridden origin says nothing about SEC's own limit.
+        if self.origin.is_none() {
+            Self::note_answer(&self.pace, &checked);
+        }
+        checked
+    }
+
+    fn note_answer<T>(pace: &Pace, answer: &Result<T>) {
+        match answer {
+            Err(FinanceError::RateLimited { retry_after, .. }) => {
+                pace.refused(retry_after.unwrap_or_default());
+            }
+            _ => pace.answered(),
+        }
     }
 
     async fn check_status(response: reqwest::Response, url: &str) -> Result<reqwest::Response> {
         match response.status().as_u16() {
             200..=299 => Ok(response),
             403 => Err(Self::map_forbidden(&response.text().await?, url)),
+            429 => Err(FinanceError::rate_limited(Some(retry_after(&response)))
+                .with_provider(Provider::Edgar)),
             status => Err(Self::map_status(status, url)),
         }
     }
 
-    /// SEC answers both an undeclared User-Agent and a request-rate block with
-    /// 403 and the same page title, so only the rate block's heading tells
-    /// them apart.
+    /// SEC answers an undeclared User-Agent, a request-rate block and a path
+    /// missing from parts of its archive all with 403. Only the rate block's
+    /// heading tells it apart.
     fn map_forbidden(body: &str, url: &str) -> FinanceError {
         if body.contains("Your request rate has exceeded") {
             return FinanceError::rate_limited(Some(RATE_BLOCK)).with_provider(Provider::Edgar);
         }
         FinanceError::authentication_failed(format!(
-            "EDGAR returned 403 Forbidden for {url}. Ensure User-Agent includes a valid contact email."
+            "EDGAR returned 403 Forbidden for {url}. SEC has no such file there, or it rejected the contact email in the User-Agent"
         ))
         .with_provider(Provider::Edgar)
     }
@@ -222,8 +240,6 @@ impl EdgarClient {
     fn map_status(status: u16, url: &str) -> FinanceError {
         match status {
             404 => FinanceError::not_found(format!("EDGAR resource not found: {}", url)),
-            429 => FinanceError::rate_limited(Some(Duration::from_secs(1)))
-                .with_provider(Provider::Edgar),
             status @ 500.. => {
                 FinanceError::server(status, format!("EDGAR server error for {}", url))
                     .with_provider(Provider::Edgar)
@@ -334,6 +350,12 @@ impl EdgarClient {
         let url = urls::submissions(cik);
         let response = self.get(&url).await?;
         Ok(response.json::<EdgarSubmissionsDTO>().await?.into())
+    }
+
+    /// Fetch one of `cik`'s older filing pages, by the name its submissions give it.
+    pub(super) async fn older_filings(&self, cik: u64, name: &str) -> Result<Vec<EdgarFiling>> {
+        let response = self.get(&urls::submissions_page(name)).await?;
+        Ok(response.json::<HistoryPage>().await?.into_filings(cik))
     }
 
     // ========================================================================
@@ -479,6 +501,15 @@ impl EdgarClient {
     }
 }
 
+/// How long a 429 asks callers to wait, a second when it doesn't say.
+fn retry_after(response: &reqwest::Response) -> Duration {
+    response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok()?.trim().parse().ok())
+        .map_or(Duration::from_secs(1), Duration::from_secs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -564,15 +595,52 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_429_passes_on_the_wait_sec_asks_for() {
+        for (header, expected) in [(Some("7"), 7), (Some("soon"), 1), (None, 1)] {
+            let mut server = mockito::Server::new_async().await;
+            let mut mock = server
+                .mock("GET", "/files/company_tickers.json")
+                .with_status(429);
+            if let Some(value) = header {
+                mock = mock.with_header("retry-after", value);
+            }
+            mock.create_async().await;
+
+            let error = client_for(&server).resolve_cik("AAPL").await.unwrap_err();
+
+            assert_eq!(error.retry_after(), Some(Duration::from_secs(expected)));
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_rate_block_holds_later_requests_and_other_errors_do_not() {
+        let pace = Pace::new(600);
+        EdgarClient::note_answer(&pace, &Err::<(), _>(FinanceError::not_found("gone")));
+        assert!(pace.acquire().await.is_ok());
+
+        let block = FinanceError::rate_limited(Some(RATE_BLOCK));
+        EdgarClient::note_answer(&pace, &Err::<(), _>(block));
+        assert!(matches!(
+            pace.acquire().await,
+            Err(FinanceError::RateLimited { .. })
+        ));
+    }
+
+    #[test]
+    fn a_403_says_the_file_may_not_exist() {
+        let error = EdgarClient::map_forbidden("<html></html>", "https://www.sec.gov/x.idx");
+        let message = error.to_string();
+        assert!(message.contains("https://www.sec.gov/x.idx"), "{message}");
+        assert!(message.contains("no such file"), "{message}");
+        assert!(message.contains("contact email"), "{message}");
+    }
+
     #[test]
     fn test_map_status_codes() {
         assert!(matches!(
             EdgarClient::map_status(404, "test"),
             FinanceError::SymbolNotFound { .. }
-        ));
-        assert!(matches!(
-            EdgarClient::map_status(429, "test"),
-            FinanceError::RateLimited { .. }
         ));
         assert!(matches!(
             EdgarClient::map_status(500, "test"),
@@ -784,7 +852,7 @@ mod tests {
         EdgarClientBuilder::new("test@example.com")
             .origin(Some(server.url().into()))
             .build_with_shared_state(
-                Arc::new(RateLimiter::new(10.0)),
+                Arc::new(Pace::new(60_000)),
                 Arc::new(tokio::sync::RwLock::new(Some(map))),
             )
             .unwrap()

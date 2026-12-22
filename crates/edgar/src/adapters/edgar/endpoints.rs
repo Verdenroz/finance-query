@@ -55,6 +55,11 @@ pub fn submissions(cik: u64) -> String {
     format!("https://data.sec.gov/submissions/CIK{:010}.json", cik)
 }
 
+/// Build the URL of an older submissions page from its file name.
+pub fn submissions_page(name: &str) -> String {
+    format!("https://data.sec.gov/submissions/{name}")
+}
+
 /// Build the company facts URL for a CIK (structured XBRL financial data).
 ///
 /// CIK is zero-padded to 10 digits as required by the EDGAR API.
@@ -89,6 +94,7 @@ mod tests {
             COMPANY_TICKERS.into(),
             COMPANY_TICKERS_EXCHANGE.into(),
             submissions(320193),
+            submissions_page("CIK0000320193-submissions-001.json"),
             company_facts(320193),
             FULL_TEXT_SEARCH.into(),
             filing_index("320193", "000032019324000123"),
