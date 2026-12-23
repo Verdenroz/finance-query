@@ -1,6 +1,7 @@
 //! A company's filings by form and filing date, over its whole EDGAR history.
 
-use super::client::EdgarClient;
+use crate::adapters::edgar::client::EdgarClient;
+use crate::adapters::edgar::{attributed, build_client};
 use chrono::NaiveDate;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::{EdgarFiling, EdgarFilingFile};
@@ -11,14 +12,14 @@ use std::collections::HashSet;
 /// History pages requested at once. The shared pace still spaces them.
 const CONCURRENCY: usize = 4;
 
-pub(super) struct Wanted<'a> {
+struct Wanted<'a> {
     form: &'a str,
     from: NaiveDate,
     to: NaiveDate,
 }
 
 impl<'a> Wanted<'a> {
-    pub(super) fn new(form: &'a str, from: NaiveDate, to: NaiveDate) -> Result<Self> {
+    fn new(form: &'a str, from: NaiveDate, to: NaiveDate) -> Result<Self> {
         let form = form.trim();
         if form.is_empty() {
             return Err(FinanceError::invalid_parameter("form", "must not be empty"));
@@ -66,49 +67,112 @@ fn page_name(page: &EdgarFilingFile, cik: u64) -> Result<&str> {
         })
 }
 
-impl EdgarClient {
-    pub(super) async fn find_filings(
-        &self,
-        cik: u64,
-        wanted: &Wanted<'_>,
-    ) -> Result<Vec<EdgarFiling>> {
-        let submissions = self.submissions(cik).await?;
-        let Some(filings) = submissions.filings else {
-            return Ok(Vec::new());
-        };
-        let pages: Vec<&str> = filings
-            .files
-            .iter()
-            .filter(|page| wanted.overlaps(page))
-            .map(|page| page_name(page, cik))
-            .collect::<Result<_>>()?;
-        let older: Vec<Vec<EdgarFiling>> = stream::iter(pages)
-            .map(|name| self.older_filings(cik, name))
-            .buffered(CONCURRENCY)
-            .try_collect()
-            .await?;
+/// Find a company's filings of one form filed from `from` to `to`, both included.
+///
+/// Reaches back to the company's first EDGAR filing: dates older than the
+/// inline list of [`submissions`](crate::adapters::edgar::submissions) cost one more request per older page they
+/// touch. Filings come back newest first, and a page that cannot be read fails
+/// the call rather than leaving filings out.
+///
+/// `form` is SEC's exact form name, ignoring case, so `"10-K"` returns neither
+/// the amendments filed as `"10-K/A"` nor the older `"10-K405"`. A company
+/// that no longer trades has no ticker to resolve; use [`find_filings_under`]
+/// with its CIK.
+///
+/// # Example
+///
+/// ```no_run
+/// use finance_query::{edgar, NaiveDate};
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// edgar::init("user@example.com")?;
+/// let from = NaiveDate::from_ymd_opt(1995, 1, 1).unwrap();
+/// let to = NaiveDate::from_ymd_opt(2000, 12, 31).unwrap();
+/// for filing in edgar::find_filings("AAPL", "10-K", from, to).await? {
+///     println!("{:?} {}", filing.filing_date, filing.edgar_url());
+/// }
+/// # Ok(())
+/// # }
+/// ```
+///
+/// # Errors
+///
+/// Returns an error for an empty form, a `from` after `to`, an unknown symbol
+/// or a failed request.
+pub async fn find_filings(
+    symbol: &str,
+    form: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<EdgarFiling>> {
+    attributed(async {
+        let wanted = Wanted::new(form, from, to)?;
+        let client = build_client()?;
+        let cik = client.resolve_cik(symbol).await?;
+        read_history(&client, cik, &wanted).await
+    })
+    .await
+}
 
-        let mut seen = HashSet::new();
-        let mut found: Vec<EdgarFiling> = filings
-            .recent
-            .into_iter()
-            .chain(older.into_iter().flatten())
-            .filter(|filing| wanted.matches(filing))
-            .filter(|filing| seen.insert(filing.accession_number.clone()))
-            .map(|mut filing| {
-                filing.company_name.clone_from(&submissions.name);
-                filing
-            })
-            .collect();
-        found.sort_by_key(|filing| Reverse(filing.filing_date));
-        Ok(found)
-    }
+/// [`find_filings`] for a filer known by its CIK, listed or not.
+///
+/// # Errors
+///
+/// Returns an error for an empty form, a `from` after `to` or a failed request.
+pub async fn find_filings_under(
+    cik: u64,
+    form: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<EdgarFiling>> {
+    attributed(async {
+        let wanted = Wanted::new(form, from, to)?;
+        read_history(&build_client()?, cik, &wanted).await
+    })
+    .await
+}
+
+async fn read_history(
+    client: &EdgarClient,
+    cik: u64,
+    wanted: &Wanted<'_>,
+) -> Result<Vec<EdgarFiling>> {
+    let submissions = client.submissions(cik).await?;
+    let Some(filings) = submissions.filings else {
+        return Ok(Vec::new());
+    };
+    let pages: Vec<&str> = filings
+        .files
+        .iter()
+        .filter(|page| wanted.overlaps(page))
+        .map(|page| page_name(page, cik))
+        .collect::<Result<_>>()?;
+    let older: Vec<Vec<EdgarFiling>> = stream::iter(pages)
+        .map(|name| client.older_filings(cik, name))
+        .buffered(CONCURRENCY)
+        .try_collect()
+        .await?;
+
+    let mut seen = HashSet::new();
+    let mut found: Vec<EdgarFiling> = filings
+        .recent
+        .into_iter()
+        .chain(older.into_iter().flatten())
+        .filter(|filing| wanted.matches(filing))
+        .filter(|filing| seen.insert(filing.accession_number.clone()))
+        .map(|mut filing| {
+            filing.company_name.clone_from(&submissions.name);
+            filing
+        })
+        .collect();
+    found.sort_by_key(|filing| Reverse(filing.filing_date));
+    Ok(found)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::client::EdgarClientBuilder;
     use super::*;
+    use crate::adapters::edgar::client::EdgarClientBuilder;
     use mockito::{Mock, Server, ServerGuard};
     use serde_json::json;
 
@@ -175,9 +239,7 @@ mod tests {
         let client = EdgarClientBuilder::new("test@example.com")
             .origin(Some(server.url().into()))
             .build()?;
-        client
-            .find_filings(320193, &Wanted::new(form, day(from), day(to))?)
-            .await
+        read_history(&client, 320193, &Wanted::new(form, day(from), day(to))?).await
     }
 
     fn accessions(filings: &[EdgarFiling]) -> Vec<&str> {

@@ -34,32 +34,28 @@
 #[cfg(feature = "bench-internals")]
 pub mod bench;
 mod cik_map;
-mod client;
-mod daily;
+pub(crate) mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
 pub(crate) mod filings; // FILINGS
-mod find;
 mod pace;
 mod search;
 mod submissions;
-mod watch;
 
-use chrono::{NaiveDate, Utc};
 use cik_map::CikCache;
 use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFiling, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters,
-    FilingSearchResults, InsiderStatement,
+    CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
 };
 use pace::Pace;
-use std::borrow::Cow;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-pub use watch::{FilingWatch, NewFilings};
+pub use filings::daily_index::filings_on;
+pub use filings::history::{find_filings, find_filings_under};
+pub use filings::insider::initial_insider_holdings;
 
 /// SEC EDGAR rate limit: 10 requests per second.
 const EDGAR_REQUESTS_PER_MINUTE: u32 = 600;
@@ -218,7 +214,7 @@ fn not_configured() -> FinanceError {
 ///
 /// If EDGAR hasn't been explicitly initialized, falls back to the `EDGAR_EMAIL`
 /// environment variable as a convenience (consistent with other adapters).
-fn build_client() -> Result<client::EdgarClient> {
+pub(crate) fn build_client() -> Result<client::EdgarClient> {
     if EDGAR_SINGLETON.get().is_none()
         && let Ok(email) = std::env::var("EDGAR_EMAIL")
     {
@@ -326,150 +322,6 @@ pub async fn resolve_cik(symbol: &str) -> Result<u64> {
 /// ```
 pub async fn submissions(cik: u64) -> Result<EdgarSubmissions> {
     attributed(async { build_client()?.submissions(cik).await }).await
-}
-
-/// Find a company's filings of one form filed from `from` to `to`, both included.
-///
-/// Reaches back to the company's first EDGAR filing: dates older than the
-/// inline list of [`submissions`] cost one more request per older page they
-/// touch. Filings come back newest first, and a page that cannot be read fails
-/// the call rather than leaving filings out.
-///
-/// `form` is SEC's exact form name, ignoring case, so `"10-K"` returns neither
-/// the amendments filed as `"10-K/A"` nor the older `"10-K405"`. A company
-/// that no longer trades has no ticker to resolve; use [`find_filings_under`]
-/// with its CIK.
-///
-/// # Example
-///
-/// ```no_run
-/// use finance_query::{edgar, NaiveDate};
-///
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// edgar::init("user@example.com")?;
-/// let from = NaiveDate::from_ymd_opt(1995, 1, 1).unwrap();
-/// let to = NaiveDate::from_ymd_opt(2000, 12, 31).unwrap();
-/// for filing in edgar::find_filings("AAPL", "10-K", from, to).await? {
-///     println!("{:?} {}", filing.filing_date, filing.edgar_url());
-/// }
-/// # Ok(())
-/// # }
-/// ```
-///
-/// # Errors
-///
-/// Returns an error for an empty form, a `from` after `to`, an unknown symbol
-/// or a failed request.
-pub async fn find_filings(
-    symbol: &str,
-    form: &str,
-    from: NaiveDate,
-    to: NaiveDate,
-) -> Result<Vec<EdgarFiling>> {
-    attributed(async {
-        let wanted = find::Wanted::new(form, from, to)?;
-        let client = build_client()?;
-        let cik = client.resolve_cik(symbol).await?;
-        client.find_filings(cik, &wanted).await
-    })
-    .await
-}
-
-/// [`find_filings`] for a filer known by its CIK, listed or not.
-///
-/// # Errors
-///
-/// Returns an error for an empty form, a `from` after `to` or a failed request.
-pub async fn find_filings_under(
-    cik: u64,
-    form: &str,
-    from: NaiveDate,
-    to: NaiveDate,
-) -> Result<Vec<EdgarFiling>> {
-    attributed(async {
-        let wanted = find::Wanted::new(form, from, to)?;
-        build_client()?.find_filings(cik, &wanted).await
-    })
-    .await
-}
-
-/// Every filing SEC received on `day`, across all companies and people.
-///
-/// Reads SEC's daily list, which starts on 1994-07-01. Each company or person
-/// on a filing gets its own row, so a Form 4 comes back for both the issuer
-/// and the insider. The list names no main document, so
-/// [`EdgarFiling::edgar_url`] links to the filing's full text.
-///
-/// Weekends and holidays come back empty. A weekday without a list counts as a
-/// holiday once a later day's list is out. A few rows carry an earlier
-/// `filing_date` than `day`, for filings SEC listed late.
-///
-/// # Example
-///
-/// ```no_run
-/// use finance_query::{edgar, NaiveDate};
-///
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// edgar::init("user@example.com")?;
-/// let day = NaiveDate::from_ymd_opt(2026, 12, 21).unwrap();
-/// for filing in edgar::filings_on(day).await? {
-///     if filing.form == "8-K" {
-///         println!("{:?} {}", filing.company_name, filing.edgar_url());
-///     }
-/// }
-/// # Ok(())
-/// # }
-/// ```
-///
-/// # Errors
-///
-/// Returns [`FinanceError::SymbolNotFound`] for a list SEC has not published
-/// yet, which it does around 10 pm New York time and sometimes days late, and
-/// an error for a day before 1994-07-01 or a failed request.
-pub async fn filings_on(day: NaiveDate) -> Result<Vec<EdgarFiling>> {
-    attributed(async { build_client()?.filings_on(day, Utc::now()).await }).await
-}
-
-/// Watch for new filings from every company, checking SEC every `every`.
-///
-/// SEC's feed can drop filings on a busy day, and [`NewFilings`] says when
-/// some may have passed unseen. [`filings_on`] has the complete list that
-/// night. Checks share the request limit of every other EDGAR call, and an
-/// `every` under one second is raised to one second.
-///
-/// # Example
-///
-/// ```no_run
-/// use finance_query::edgar;
-/// use std::time::Duration;
-///
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// edgar::init("user@example.com")?;
-/// let mut watch = edgar::watch_filings(Duration::from_secs(5))?;
-/// loop {
-///     for filing in watch.next().await?.filings {
-///         println!("{} {:?}", filing.form, filing.company_name);
-///     }
-/// }
-/// # }
-/// ```
-///
-/// # Errors
-///
-/// Returns an error if EDGAR has not been initialized.
-pub fn watch_filings(every: Duration) -> Result<FilingWatch> {
-    Ok(FilingWatch::new(
-        build_client()?,
-        every.max(watch::SHORTEST_WAIT),
-    ))
-}
-
-/// Text SEC serves as UTF-8 or, in older files and its feed, as ISO-8859-1.
-fn latin_or_utf8(body: &[u8]) -> Cow<'_, str> {
-    match std::str::from_utf8(body) {
-        Ok(text) => Cow::Borrowed(text),
-        Err(_) => Cow::Owned(body.iter().map(|&byte| char::from(byte)).collect()),
-    }
 }
 
 /// Fetch structured XBRL financial data for a CIK.
@@ -632,42 +484,6 @@ pub async fn filing_index_under(cik: u64, accession_number: &str) -> Result<Edga
 /// ```
 pub async fn search(query: &str, filters: &FilingSearchFilters) -> Result<FilingSearchResults> {
     attributed(async { build_client()?.search(query, filters).await }).await
-}
-
-/// What a company's newest insiders owned when they became insiders.
-///
-/// Reads the newest `limit` Form 3 filings on the company's recent list, one
-/// request each, newest first. A new director or officer who owns nothing comes
-/// back with no holdings. `Filings::insider_trades` returns their later trades.
-///
-/// # Example
-///
-/// ```no_run
-/// use finance_query::edgar;
-///
-/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
-/// edgar::init("user@example.com")?;
-/// for statement in edgar::initial_insider_holdings("AAPL", 5).await? {
-///     for owner in &statement.reporting_owners {
-///         println!("{:?} {:?}", owner.name, owner.officer_title);
-///     }
-///     for holding in &statement.holdings {
-///         println!("  {:?} {:?}", holding.security_title, holding.shares);
-///     }
-/// }
-/// # Ok(())
-/// # }
-/// ```
-///
-/// # Errors
-///
-/// Returns an error for an unknown symbol, a failed request, or when none of
-/// the filings can be read.
-pub async fn initial_insider_holdings(symbol: &str, limit: u32) -> Result<Vec<InsiderStatement>> {
-    attributed(filings::insider::fetch_initial_holdings_response(
-        symbol, limit,
-    ))
-    .await
 }
 
 // ============================================================================

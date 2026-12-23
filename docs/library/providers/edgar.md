@@ -216,34 +216,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Watch for new filings
 
-`edgar::watch_filings(every)` checks SEC's feed of the newest filings at the interval you choose, one second or more. `next` waits until something new appears and returns it, oldest first. The first call returns the 100 newest entries already there.
-
-```rust no_run
-use finance_query::edgar;
-use std::time::Duration;
-
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    edgar::init("user@example.com")?;
-
-    let mut watch = edgar::watch_filings(Duration::from_secs(5))?;
-    for _ in 0..10 {
-        let new = watch.next().await?;
-        for filing in &new.filings {
-            println!("{} {:?} {}", filing.form, filing.company_name, filing.edgar_url());
-        }
-        if new.may_have_missed {
-            println!("Read today's full list tonight with edgar::filings_on");
-        }
-    }
-    Ok(())
-}
-```
-
-- `may_have_missed` is true when more filings arrived between two checks than the watch can read back, or when an entry could not be read. SEC's feed can also skip filings without a trace on a busy day, so use `filings_on` when you need every one.
-- An error leaves the watch where it was. Call `next` again and it carries on from the last successful check.
-- Checks share the request limit of every other EDGAR call.
-- Nothing runs in the background. Dropping the watch stops it.
+`FilingStream` polls SEC's feed of the newest filings and yields each one as it appears, from every company. See [Filing streaming](../streaming.md#filing-streaming).
 
 ### Common form types
 

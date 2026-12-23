@@ -9,8 +9,8 @@ use finance_query_base::support::common::dates::parse_date;
 
 use super::batch::read_each;
 use super::xml::{self, XmlNode};
-use crate::adapters::edgar::build_client;
 use crate::adapters::edgar::client::EdgarClient;
+use crate::adapters::edgar::{attributed, build_client};
 use finance_query_base::error::Result;
 use finance_query_base::models::filings::{
     EdgarFiling, InsiderHolding, InsiderStatement, InsiderTrade, ReportingOwner,
@@ -245,21 +245,49 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
     Ok(filings.into_iter().flatten().collect())
 }
 
-/// Fetch the newest `limit` Form 3 filings about a symbol's own stock.
-pub async fn fetch_initial_holdings_response(
-    symbol: &str,
-    limit: u32,
-) -> Result<Vec<InsiderStatement>> {
-    let client = build_client()?;
-    let client = &client;
-    let cik = client.resolve_cik(symbol).await?;
-    let filings = recent_filings(client, cik, &INITIAL_FORMS, limit).await?;
-    let statements = read_each(filings, |filing| async move {
-        let document = ownership_document(client, cik, &filing).await?;
-        Ok(document.map(|(doc, url)| initial_statement(&doc, &filing, url)))
+/// What a company's newest insiders owned when they became insiders.
+///
+/// Reads the newest `limit` Form 3 filings on the company's recent list, one
+/// request each, newest first. A new director or officer who owns nothing comes
+/// back with no holdings. `Filings::insider_trades` returns their later trades.
+///
+/// # Example
+///
+/// ```no_run
+/// use finance_query::edgar;
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// edgar::init("user@example.com")?;
+/// for statement in edgar::initial_insider_holdings("AAPL", 5).await? {
+///     for owner in &statement.reporting_owners {
+///         println!("{:?} {:?}", owner.name, owner.officer_title);
+///     }
+///     for holding in &statement.holdings {
+///         println!("  {:?} {:?}", holding.security_title, holding.shares);
+///     }
+/// }
+/// # Ok(())
+/// # }
+/// ```
+///
+/// # Errors
+///
+/// Returns an error for an unknown symbol, a failed request, or when none of
+/// the filings can be read.
+pub async fn initial_insider_holdings(symbol: &str, limit: u32) -> Result<Vec<InsiderStatement>> {
+    attributed(async {
+        let client = build_client()?;
+        let client = &client;
+        let cik = client.resolve_cik(symbol).await?;
+        let filings = recent_filings(client, cik, &INITIAL_FORMS, limit).await?;
+        let statements = read_each(filings, |filing| async move {
+            let document = ownership_document(client, cik, &filing).await?;
+            Ok(document.map(|(doc, url)| initial_statement(&doc, &filing, url)))
+        })
+        .await?;
+        Ok(statements.into_iter().flatten().collect())
     })
-    .await?;
-    Ok(statements.into_iter().flatten().collect())
+    .await
 }
 
 async fn recent_filings(

@@ -106,9 +106,9 @@ struct RecentFilings(Vec<EdgarFiling>);
 /// An older submissions page, which holds the same columns at its top level.
 #[derive(Debug, Deserialize)]
 #[serde(transparent)]
-pub(super) struct HistoryPage(RecentFilings);
+pub(super) struct EdgarFilingsPageDTO(RecentFilings);
 
-impl HistoryPage {
+impl EdgarFilingsPageDTO {
     pub(super) fn into_filings(self, cik: u64) -> Vec<EdgarFiling> {
         let mut filings = self.0.0;
         for filing in &mut filings {

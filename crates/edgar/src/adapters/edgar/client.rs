@@ -7,7 +7,7 @@ use super::cik_map::{CikCache, CikMap, TickerFile};
 use super::endpoints as urls;
 use super::pace::Pace;
 use super::search::EdgarSearchResultsDTO;
-use super::submissions::{EdgarSubmissionsDTO, HistoryPage};
+use super::submissions::{EdgarFilingsPageDTO, EdgarSubmissionsDTO};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
@@ -33,7 +33,7 @@ const SEARCH_WINDOW: usize = 10_000;
 
 /// One row of SEC's ticker reference file.
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct CompanyTickerEntry {
+pub(crate) struct CompanyTickerEntry {
     #[serde(rename = "cik_str")]
     pub cik: u64,
     pub ticker: String,
@@ -165,7 +165,7 @@ impl EdgarClientBuilder {
 /// Paces requests (10 per second) and caches CIKs internally.
 /// Constructed per-call via the singleton in [`super`], or standalone via
 /// [`EdgarClientBuilder::build`] for tests.
-pub(super) struct EdgarClient {
+pub(crate) struct EdgarClient {
     http: reqwest::Client,
     pace: Arc<Pace>,
     cik_cache: CikCache,
@@ -386,7 +386,10 @@ impl EdgarClient {
     /// Fetch one of `cik`'s older filing pages, by the name its submissions give it.
     pub(super) async fn older_filings(&self, cik: u64, name: &str) -> Result<Vec<EdgarFiling>> {
         let response = self.get(&urls::submissions_page(name)).await?;
-        Ok(response.json::<HistoryPage>().await?.into_filings(cik))
+        Ok(response
+            .json::<EdgarFilingsPageDTO>()
+            .await?
+            .into_filings(cik))
     }
 
     // ========================================================================

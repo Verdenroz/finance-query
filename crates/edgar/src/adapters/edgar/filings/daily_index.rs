@@ -1,7 +1,8 @@
 //! Every filing SEC received on one day, from its daily master index.
 
-use super::client::EdgarClient;
-use super::{endpoints as urls, latin_or_utf8};
+use super::latin_or_utf8;
+use crate::adapters::edgar::client::EdgarClient;
+use crate::adapters::edgar::{accession_parts, attributed, build_client, endpoints as urls};
 use chrono::{DateTime, Datelike, NaiveDate, Utc, Weekday};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
@@ -82,7 +83,7 @@ fn read_row(line: &str) -> Option<EdgarFiling> {
     let path = path.strip_prefix("edgar/").unwrap_or(path);
     let (cik, file) = path.strip_prefix("data/")?.split_once('/')?;
     let accession = file.strip_suffix(".txt")?;
-    super::accession_parts(accession).ok()?;
+    accession_parts(accession).ok()?;
     Some(init!(EdgarFiling {
         accession_number: accession.to_string(),
         filing_date: Some(NaiveDate::parse_from_str(date, "%Y%m%d").ok()?),
@@ -99,66 +100,101 @@ fn read_row(line: &str) -> Option<EdgarFiling> {
     }))
 }
 
-impl EdgarClient {
-    pub(super) async fn filings_on(
-        &self,
-        day: NaiveDate,
-        now: DateTime<Utc>,
-    ) -> Result<Vec<EdgarFiling>> {
-        if Some(day) < NaiveDate::from_ymd_opt(1994, 7, 1) {
-            return Err(FinanceError::invalid_parameter(
-                "day",
-                "SEC's daily lists start on 1994-07-01",
-            ));
-        }
-        let today = now
-            .with_timezone(&chrono_tz::America::New_York)
-            .date_naive();
-        if day > today {
+/// Every filing SEC received on `day`, across all companies and people.
+///
+/// Reads SEC's daily list, which starts on 1994-07-01. Each company or person
+/// on a filing gets its own row, so a Form 4 comes back for both the issuer
+/// and the insider. The list names no main document, so
+/// [`EdgarFiling::edgar_url`] links to the filing's full text.
+///
+/// Weekends and holidays come back empty. A weekday without a list counts as a
+/// holiday once a later day's list is out. A few rows carry an earlier
+/// `filing_date` than `day`, for filings SEC listed late.
+///
+/// # Example
+///
+/// ```no_run
+/// use finance_query::{edgar, NaiveDate};
+///
+/// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
+/// edgar::init("user@example.com")?;
+/// let day = NaiveDate::from_ymd_opt(2026, 12, 21).unwrap();
+/// for filing in edgar::filings_on(day).await? {
+///     if filing.form == "8-K" {
+///         println!("{:?} {}", filing.company_name, filing.edgar_url());
+///     }
+/// }
+/// # Ok(())
+/// # }
+/// ```
+///
+/// # Errors
+///
+/// Returns [`FinanceError::SymbolNotFound`] for a list SEC has not published
+/// yet, which it does around 10 pm New York time and sometimes days late, and
+/// an error for a day before 1994-07-01 or a failed request.
+pub async fn filings_on(day: NaiveDate) -> Result<Vec<EdgarFiling>> {
+    attributed(async { read_day(&build_client()?, day, Utc::now()).await }).await
+}
+
+async fn read_day(
+    client: &EdgarClient,
+    day: NaiveDate,
+    now: DateTime<Utc>,
+) -> Result<Vec<EdgarFiling>> {
+    if Some(day) < NaiveDate::from_ymd_opt(1994, 7, 1) {
+        return Err(FinanceError::invalid_parameter(
+            "day",
+            "SEC's daily lists start on 1994-07-01",
+        ));
+    }
+    let today = now
+        .with_timezone(&chrono_tz::America::New_York)
+        .date_naive();
+    if day > today {
+        return Err(not_published(day));
+    }
+    if is_weekend(day) {
+        return Ok(Vec::new());
+    }
+    // SEC answers a missing index with 403, the same as a rejected client,
+    // so only files its folder lists are requested.
+    let folder = urls::daily_index_folder(day.year(), day.quarter());
+    let listing = match client.get_document(&format!("{folder}index.json")).await {
+        Ok(body) => serde_json::from_slice::<EdgarFilingIndex>(&body)?,
+        Err(FinanceError::AuthenticationFailed { .. }) if opens_a_quarter(today, day) => {
             return Err(not_published(day));
         }
-        if is_weekend(day) {
-            return Ok(Vec::new());
-        }
-        // SEC answers a missing index with 403, the same as a rejected client,
-        // so only files its folder lists are requested.
-        let folder = urls::daily_index_folder(day.year(), day.quarter());
-        let listing = match self.get_document(&format!("{folder}index.json")).await {
-            Ok(body) => serde_json::from_slice::<EdgarFilingIndex>(&body)?,
-            Err(FinanceError::AuthenticationFailed { .. }) if opens_a_quarter(today, day) => {
-                return Err(not_published(day));
-            }
-            Err(error) => return Err(error),
+        Err(error) => return Err(error),
+    };
+    let days: Vec<(NaiveDate, &str)> = listing
+        .directory
+        .item
+        .iter()
+        .filter_map(|item| Some((index_day(&item.name, day.year())?, item.name.as_str())))
+        .collect();
+    let Some((_, name)) = days.iter().find(|(listed, _)| *listed == day) else {
+        let newest = days.iter().map(|(listed, _)| *listed).max();
+        let holiday =
+            newest.is_some_and(|newest| newest > day) || (today - day).num_days() > LATEST;
+        return if holiday {
+            Ok(Vec::new())
+        } else {
+            Err(not_published(day))
         };
-        let days: Vec<(NaiveDate, &str)> = listing
-            .directory
-            .item
-            .iter()
-            .filter_map(|item| Some((index_day(&item.name, day.year())?, item.name.as_str())))
-            .collect();
-        let Some((_, name)) = days.iter().find(|(listed, _)| *listed == day) else {
-            let newest = days.iter().map(|(listed, _)| *listed).max();
-            let holiday =
-                newest.is_some_and(|newest| newest > day) || (today - day).num_days() > LATEST;
-            return if holiday {
-                Ok(Vec::new())
-            } else {
-                Err(not_published(day))
-            };
-        };
-        read_index(&self.get_document(&format!("{folder}{name}")).await?)
-    }
+    };
+    read_index(&client.get_document(&format!("{folder}{name}")).await?)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::client::EdgarClientBuilder;
     use super::*;
+    use crate::adapters::edgar::client::EdgarClientBuilder;
     use mockito::{Server, ServerGuard};
     use serde_json::json;
 
-    const MODERN: &str = include_str!("../../../../../tests/fixtures/edgar/master.20261221.idx");
-    const FIRST: &str = include_str!("../../../../../tests/fixtures/edgar/master.070194.idx");
+    const MODERN: &str = include_str!("../../../../../../tests/fixtures/edgar/master.20261221.idx");
+    const FIRST: &str = include_str!("../../../../../../tests/fixtures/edgar/master.070194.idx");
 
     fn day(text: &str) -> NaiveDate {
         text.parse().unwrap()
@@ -188,7 +224,7 @@ mod tests {
         let client = EdgarClientBuilder::new("test@example.com")
             .origin(Some(server.url().into()))
             .build()?;
-        client.filings_on(day(asked), now.parse().unwrap()).await
+        read_day(&client, day(asked), now.parse().unwrap()).await
     }
 
     #[tokio::test]

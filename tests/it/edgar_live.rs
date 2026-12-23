@@ -1,7 +1,9 @@
 //! Checks against the live SEC site. Set `EDGAR_EMAIL` to a real contact and run:
 //! `cargo test -p finance-query --test it --features full edgar_live -- --ignored --nocapture`
 
+use finance_query::streaming::FilingStream;
 use finance_query::{FilingSectionForm, NaiveDate, Providers, edgar};
+use futures::StreamExt;
 
 fn init() {
     let email = std::env::var("EDGAR_EMAIL").unwrap_or_else(|_| "test@example.com".to_string());
@@ -143,9 +145,9 @@ async fn daily_lists_are_read_in_every_era() {
 #[ignore = "requires network access"]
 async fn the_live_feed_opens_with_its_newest_filings() {
     init();
-    let mut watch = edgar::watch_filings(std::time::Duration::from_secs(5)).unwrap();
-    let new = watch.next().await.unwrap();
-    for filing in new.filings.iter().rev().take(5) {
+    let stream = FilingStream::subscribe().await.unwrap();
+    let filings: Vec<_> = stream.take(50).collect().await;
+    for filing in filings.iter().flatten().rev().take(5) {
         println!(
             "{} {:?} {}",
             filing.form,
@@ -153,6 +155,5 @@ async fn the_live_feed_opens_with_its_newest_filings() {
             filing.edgar_url()
         );
     }
-    assert!(new.filings.len() > 50, "{}", new.filings.len());
-    assert!(!new.may_have_missed);
+    assert!(filings.iter().all(Result::is_ok), "{filings:?}");
 }

@@ -125,35 +125,10 @@ fn doc_block_line_196() {
     }
 }
 
-// line 221: compile-only (no_run)
+// line 238: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_221() {
-    use finance_query::edgar;
-    use std::time::Duration;
-
-    #[tokio::main]
-    async fn main() -> Result<(), Box<dyn std::error::Error>> {
-        edgar::init("user@example.com")?;
-
-        let mut watch = edgar::watch_filings(Duration::from_secs(5))?;
-        for _ in 0..10 {
-            let new = watch.next().await?;
-            for filing in &new.filings {
-                println!("{} {:?} {}", filing.form, filing.company_name, filing.edgar_url());
-            }
-            if new.may_have_missed {
-                println!("Read today's full list tonight with edgar::filings_on");
-            }
-        }
-        Ok(())
-    }
-}
-
-// line 265: compile-only (no_run)
-#[rustfmt::skip]
-#[allow(dead_code)]
-fn doc_block_line_265() {
+fn doc_block_line_238() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -202,10 +177,10 @@ fn doc_block_line_265() {
     }
 }
 
-// line 355: compile-only (no_run)
+// line 328: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_355() {
+fn doc_block_line_328() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -236,10 +211,10 @@ fn doc_block_line_355() {
     }
 }
 
-// line 388: compile-only (no_run)
+// line 361: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_388() {
+fn doc_block_line_361() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -256,10 +231,10 @@ fn doc_block_line_388() {
     }
 }
 
-// line 407: compile-only (no_run)
+// line 380: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_407() {
+fn doc_block_line_380() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -279,10 +254,10 @@ fn doc_block_line_407() {
     }
 }
 
-// line 502: compile-only (no_run)
+// line 475: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_502() {
+fn doc_block_line_475() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -303,10 +278,10 @@ fn doc_block_line_502() {
     }
 }
 
-// line 544: compile-only (no_run)
+// line 517: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_544() {
+fn doc_block_line_517() {
     use finance_query::{FilingSearchFilters, edgar};
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {

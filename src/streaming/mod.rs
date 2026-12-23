@@ -35,6 +35,7 @@
 
 pub use finance_query_base::streaming::*;
 pub(crate) use finance_query_base::support::streaming::{handle, source, update};
+pub use finance_query_edgar::streaming::edgar::{FilingStream, FilingStreamBuilder};
 pub(crate) use finance_query_yahoo::streaming::yahoo;
 
 #[cfg(feature = "massive")]
