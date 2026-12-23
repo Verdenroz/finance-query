@@ -48,12 +48,29 @@ async fn newest_sections(
         .sections(&newest.accession_number, form)
         .await
         .unwrap();
-    let sizes = sections
+    let sizes: Vec<_> = sections
         .into_iter()
         .map(|s| (s.section.unwrap(), s.content.unwrap_or_default().len()))
         .collect();
     println!("{symbol} {name} {}: {sizes:?}", newest.edgar_url());
     sizes
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn a_report_that_only_lists_page_numbers_has_no_sections() {
+    let sections = newest_sections("INTC", "10-Q", FilingSectionForm::TenQ).await;
+    assert!(sections.is_empty(), "{sections:?}");
+}
+
+#[tokio::test]
+#[ignore = "requires network access"]
+async fn a_reorganised_company_keeps_its_older_filings_under_its_old_cik() {
+    init();
+    let filings = edgar::find_filings_under(34088, "10-K", day("2020-01-01"), day("2025-12-31"))
+        .await
+        .unwrap();
+    assert_eq!(filings.len(), 6, "{filings:?}");
 }
 
 fn size(sections: &[(String, usize)], key: &str) -> usize {
@@ -64,8 +81,12 @@ fn size(sections: &[(String, usize)], key: &str) -> usize {
 #[ignore = "requires network access"]
 async fn annual_reports_have_a_full_risk_section_and_discussion() {
     let mut short = Vec::new();
-    for symbol in ["AAPL", "MSFT", "XOM", "KO", "TSLA", "WMT"] {
+    for symbol in ["AAPL", "MSFT", "AMZN", "KO", "TSLA", "WMT"] {
         let sections = newest_sections(symbol, "10-K", FilingSectionForm::TenK).await;
+        let first = sections.first().map(|(key, _)| key.as_str());
+        if first != Some("item_1") {
+            short.push(format!("{symbol} opens with {first:?}"));
+        }
         for key in ["risk_factors", "mdna"] {
             if size(&sections, key) < 10_000 {
                 short.push(format!("{symbol} {key}: {}", size(&sections, key)));
@@ -79,7 +100,7 @@ async fn annual_reports_have_a_full_risk_section_and_discussion() {
 #[ignore = "requires network access"]
 async fn quarterly_reports_split_into_both_parts() {
     let mut short = Vec::new();
-    for symbol in ["AAPL", "MSFT", "AMZN", "KO", "INTC", "ADM"] {
+    for symbol in ["AAPL", "MSFT", "AMZN", "KO", "ADM"] {
         let sections = newest_sections(symbol, "10-Q", FilingSectionForm::TenQ).await;
         for (key, least) in [
             ("part_1_item_1", 5_000),

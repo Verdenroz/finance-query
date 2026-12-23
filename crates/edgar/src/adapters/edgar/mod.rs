@@ -246,12 +246,8 @@ pub(crate) fn build_client() -> Result<client::EdgarClient> {
 /// its filer CIK and the dash-free form used in archive paths.
 fn accession_parts(accession_number: &str) -> Result<(String, String)> {
     let digits = accession_number.replace('-', "");
-    let well_formed = digits.len() == 18
-        && digits.bytes().all(|b| b.is_ascii_digit())
-        && (accession_number.len() == 18 || is_dashed_accession(accession_number));
     let cik_part = digits.get(..10).unwrap_or("").trim_start_matches('0');
-
-    if !well_formed || cik_part.is_empty() {
+    if !is_accession(accession_number) || cik_part.is_empty() {
         return Err(FinanceError::invalid_parameter(
             "accession_number",
             format!(
@@ -259,8 +255,16 @@ fn accession_parts(accession_number: &str) -> Result<(String, String)> {
             ),
         ));
     }
-
     Ok((cik_part.to_string(), digits))
+}
+
+/// Whether `accession_number` has the form of one. Letters SEC's own staff
+/// file, such as `0000000000-11-068765`, name no filer in it.
+fn is_accession(accession_number: &str) -> bool {
+    let digits = accession_number.replace('-', "");
+    digits.len() == 18
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && (accession_number.len() == 18 || is_dashed_accession(accession_number))
 }
 
 fn is_dashed_accession(s: &str) -> bool {

@@ -2,17 +2,27 @@
 //!
 //! Headings are found by number ("Item 1A"), since filers' titles vary. The
 //! same number also turns up in the table of contents, in running page headers
-//! and in sentences that mention it. Of those places, the one followed by the
-//! most text is where the section really starts.
+//! and in sentences that mention it. A 10-K or 10-Q numbers its items in order,
+//! so its sections are the places that follow that order and hold the most text.
+//! An 8-K has no table of contents and keeps no order, so each of its items is
+//! the place followed by the most text.
 
 use finance_query_base::models::filings::FilingSectionForm;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Longest line read as a heading when no punctuation follows its number.
 const HEADING_LINE: usize = 120;
 
 /// Longest title and page number that follow an item in a table of contents.
 const CONTENTS_ENTRY: usize = 200;
+
+/// Text beyond this counts no further towards a section being the real one, so
+/// one long passage after a mention cannot outweigh several true sections.
+const ENOUGH_TEXT: usize = 2_000;
+
+/// Skipped items that show a table of contents was left behind. A sentence
+/// mentions fewer.
+const TABLE_ITEMS: usize = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct Label {
@@ -22,12 +32,28 @@ pub(super) struct Label {
     pub(super) item: String,
 }
 
+type Position<'a> = (Option<u8>, u32, &'a str);
+
 impl Label {
     /// Where the item comes in its form.
-    fn position(&self) -> (Option<u8>, u32, &str) {
+    fn position(&self) -> Position<'_> {
         let digits = self.item.bytes().take_while(u8::is_ascii_digit).count();
         let (number, suffix) = self.item.split_at(digits);
         (self.part, number.parse().unwrap_or(0), suffix)
+    }
+
+    /// Whether the form has such an item. Others are mentions of another form's.
+    fn belongs_to(&self, form: FilingSectionForm) -> bool {
+        match (form, self.position()) {
+            (FilingSectionForm::TenQ, (Some(1), 1..=4, "")) => true,
+            (FilingSectionForm::TenQ, (Some(1), ..)) => false,
+            (FilingSectionForm::TenQ, (_, 1, "A")) => true,
+            (FilingSectionForm::TenQ, (_, number, suffix)) => {
+                (1..=6).contains(&number) && suffix.is_empty()
+            }
+            (FilingSectionForm::TenK, (_, number, _)) => (1..=16).contains(&number),
+            _ => true,
+        }
     }
 }
 
@@ -49,39 +75,114 @@ struct Mark {
 }
 
 pub(super) fn sections(text: &str, form: FilingSectionForm) -> Vec<Section> {
-    let mut marks = marks(text, form);
-    discount_contents_ends(&mut marks);
-    let mut longest: HashMap<&Label, usize> = HashMap::new();
-    for (index, mark) in marks.iter().enumerate() {
-        let best = longest.entry(&mark.label).or_insert(index);
-        if mark.size >= marks[*best].size {
-            *best = index;
-        }
-    }
-    let mut kept: Vec<&Mark> = longest.into_values().map(|index| &marks[index]).collect();
-    kept.sort_by_key(|mark| mark.heading);
-    kept.iter()
+    let marks = marks(text, form);
+    let kept = match form {
+        FilingSectionForm::TenK | FilingSectionForm::TenQ => in_order(&marks),
+        _ => longest(&marks),
+    };
+    let sections: Vec<Section> = kept
+        .iter()
         .enumerate()
         .map(|(index, mark)| Section {
             label: mark.label.clone(),
             start: mark.body,
             end: kept.get(index + 1).map_or(text.len(), |next| next.heading),
         })
-        .collect()
+        .collect();
+    if is_index(&sections, text.len()) {
+        return Vec::new();
+    }
+    sections
 }
 
-/// The last entry of a table of contents is followed by whatever comes before
-/// the first section, which can outweigh the section it points at. It is known
-/// by the short entries before it and the numbering starting over after it.
-fn discount_contents_ends(marks: &mut [Mark]) {
-    for index in 2..marks.len().saturating_sub(1) {
-        let listed = marks[index - 2..index]
-            .iter()
-            .all(|entry| entry.size <= CONTENTS_ENTRY);
-        if listed && marks[index + 1].label.position() < marks[index].label.position() {
-            marks[index].size = 0;
+/// Each label's place with the most text after it.
+fn longest(marks: &[Mark]) -> Vec<&Mark> {
+    let mut longest: HashMap<&Label, &Mark> = HashMap::new();
+    for mark in marks {
+        let best = longest.entry(&mark.label).or_insert(mark);
+        if mark.size >= best.size {
+            *best = mark;
         }
     }
+    let mut kept: Vec<&Mark> = longest.into_values().collect();
+    kept.sort_by_key(|mark| mark.heading);
+    kept
+}
+
+/// The places that follow the form's numbering and together hold the most text.
+fn in_order(marks: &[Mark]) -> Vec<&Mark> {
+    // For each item, the best run of places that ends with it.
+    let mut best: BTreeMap<Position<'_>, (usize, usize)> = BTreeMap::new();
+    let mut previous: Vec<Option<usize>> = Vec::with_capacity(marks.len());
+    for (index, mark) in marks.iter().enumerate() {
+        let position = mark.label.position();
+        let before = best
+            .range(..position)
+            .map(|(_, &run)| run)
+            .max_by_key(|&(score, _)| score);
+        let text = if ends_a_table(marks, index) {
+            0
+        } else {
+            mark.size.min(ENOUGH_TEXT)
+        };
+        let score = text + before.map_or(0, |(score, _)| score);
+        previous.push(before.map(|(_, last)| last));
+        if best.get(&position).is_none_or(|&(known, _)| score > known) {
+            best.insert(position, (score, index));
+        }
+    }
+
+    let mut run = Vec::new();
+    let mut last = best
+        .into_values()
+        .max_by_key(|&(score, _)| score)
+        .map(|(_, last)| last);
+    while let Some(index) = last {
+        let next = run.last().copied();
+        if next.is_some_and(|next| leaves_a_table(marks, index, next)) {
+            break;
+        }
+        run.push(index);
+        last = previous[index];
+    }
+    run.iter().rev().map(|&index| &marks[index]).collect()
+}
+
+/// Whether a place is the last entry of a table of contents. The text after it
+/// is whatever comes before the first section, not its own.
+fn ends_a_table(marks: &[Mark], index: usize) -> bool {
+    let after_short_entries = index >= 2
+        && marks[index - 2..index]
+            .iter()
+            .all(|entry| entry.size <= CONTENTS_ENTRY);
+    after_short_entries
+        && marks
+            .get(index + 1)
+            .is_some_and(|next| next.label.position() < marks[index].label.position())
+}
+
+/// Whether the numbering runs past `to` and starts over between two places,
+/// which puts `from` in a table of contents.
+fn leaves_a_table(marks: &[Mark], from: usize, to: usize) -> bool {
+    let end = marks[to].label.position();
+    let skipped: HashSet<Position<'_>> = marks[from + 1..to]
+        .iter()
+        .map(|mark| mark.label.position())
+        .filter(|&position| position > end)
+        .collect();
+    skipped.len() >= TABLE_ITEMS
+}
+
+/// Whether the items only point at pages, for a report whose own headings do
+/// not number them.
+fn is_index(sections: &[Section], length: usize) -> bool {
+    let Some((_, listed)) = sections.split_last() else {
+        return false;
+    };
+    let sizes = || listed.iter().map(|section| section.end - section.start);
+    listed.len() > TABLE_ITEMS
+        && sizes().all(|size| size <= CONTENTS_ENTRY)
+        && sizes().sum::<usize>() < length / 20
 }
 
 /// Every place that reads like an item heading, in order. A label repeated
@@ -90,6 +191,7 @@ fn marks(text: &str, form: FilingSectionForm) -> Vec<Mark> {
     let mut found: Vec<Mark> = Vec::new();
     let mut part = None;
     let mut part_line = 0..0;
+    let mut reached = 0;
     let mut lines = lines(text).peekable();
     while let Some((mut heading, line)) = lines.next() {
         let mut item_text = line;
@@ -99,12 +201,14 @@ fn marks(text: &str, form: FilingSectionForm) -> Vec<Mark> {
             if rest.is_empty() || !starts_with_item(rest) {
                 part = Some(numeral);
                 part_line = heading..heading + line.len();
+                reached = 0;
                 continue;
             }
             if item_number(rest, form).is_none() {
                 continue;
             }
             part = Some(numeral);
+            reached = 0;
             item_text = rest;
         }
         let mut body = heading + line.len();
@@ -120,7 +224,20 @@ fn marks(text: &str, form: FilingSectionForm) -> Vec<Mark> {
             }
         }
         let Some(item) = item else { continue };
-        let label = Label { part, item };
+        let mut label = Label { part, item };
+        if part == Some(2) {
+            // Numbers that fall back without a new part heading are the body's
+            // first part, whose own heading the filer left out.
+            let number = label.position().1;
+            if number < reached {
+                label.part = Some(1);
+            } else {
+                reached = number;
+            }
+        }
+        if !label.belongs_to(form) {
+            continue;
+        }
         if !part_line.is_empty() && text[part_line.end..heading].trim().is_empty() {
             heading = part_line.start;
         }
@@ -285,6 +402,74 @@ mod tests {
             Item 15. Exhibits\nListed below.\nItem 16. Summary\nNone.\n";
         assert_eq!(labels(text, TenK), ["1", "14", "15", "16"]);
         assert_eq!(body(text, TenK, "16"), "None.");
+    }
+
+    #[test]
+    fn a_short_section_is_not_taken_from_the_table_of_contents() {
+        let text = "Item 1. Business\n3\nItem 1B. Unresolved Staff Comments\nFourteen\n\
+            Item 2. Properties\n20\n\
+            Item 1. Business\nWe make phones and sell them in stores around the world.\n\
+            Item 1B. Unresolved Staff Comments\nNone.\n\
+            Item 2. Properties\nWe own a campus and lease stores.\n";
+        assert_eq!(labels(text, TenK), ["1", "1B", "2"]);
+        assert_eq!(body(text, TenK, "1B"), "None.");
+    }
+
+    #[test]
+    fn a_long_passage_after_a_mention_stays_in_its_section() {
+        let long = "Demand can fall. ".repeat(400);
+        let text = format!(
+            "Item 1A. Risk Factors\nWe face risks.\nItem 3. Legal Proceedings\n{long}\n\
+             Item 1B. Staff Comments\n{short}\nItem 2. Properties\n{short}\n\
+             Item 3. Legal Proceedings\n{short}\n",
+            short = "We own a campus. ".repeat(60),
+        );
+        assert_eq!(labels(&text, TenK), ["1A", "1B", "2", "3"]);
+        assert!(body(&text, TenK, "1A").ends_with("Demand can fall."));
+    }
+
+    #[test]
+    fn items_the_body_does_not_number_are_left_out() {
+        let text = format!(
+            "Part I\nItem 1.\nStatements\n92\nItem 2.\nMD&A\n3\nItem 3.\nMarket Risk\n80\n\
+             Item 4.\nControls\n90\nPart II\nItem 1.\nLegal\n200\nItem 1A.\nRisks\n200\n\
+             Item 2.\nSales\n200\nItem 6.\nExhibits\n201\n{report}\n\
+             Item 3. Market Risk\nSee the discussion on pages 80 to 88.\n\
+             Item 4. Controls\n{controls}\n\
+             Part II\nItem 1. Legal\nSee Note 24 on litigation.\n\
+             Item 1A. Risks\nNo material changes since the annual report.\n\
+             Item 2. Sales\nWe bought back shares in July.\nItem 6. Exhibits\nListed below.\n",
+            report = "Revenue rose in every business this quarter.\n".repeat(200),
+            controls = "The controls were effective at quarter end. ".repeat(8),
+        );
+        assert_eq!(
+            labels(&text, TenQ),
+            ["1/3", "1/4", "2/1", "2/1A", "2/2", "2/6"]
+        );
+        assert_eq!(
+            body(&text, TenQ, "1/3"),
+            "See the discussion on pages 80 to 88."
+        );
+    }
+
+    #[test]
+    fn an_index_that_only_points_at_pages_yields_no_sections() {
+        let text = format!(
+            "{report}Form 10-K Cross-Reference Index\nItem 1. Business\nPages 3-24\n\
+             Item 1A. Risk Factors\nPages 37-51\nItem 2. Properties\nPage 11\n\
+             Item 3. Legal Proceedings\nPage 102\nItem 7. MD&A\nPages 25-36\n\
+             Item 8. Financial Statements\nPages 55-105\n",
+            report = "Our products power computers.\n".repeat(400),
+        );
+        assert_eq!(labels(&text, TenK), Vec::<String>::new());
+    }
+
+    #[test]
+    fn an_item_the_form_does_not_have_is_a_mention() {
+        let text = "Part I\nItem 2. MD&A\nSales rose.\nItem 1A. Risk Factors\nlists risks.\n\
+            Item 3. Market Risk\nNo change.\n";
+        assert_eq!(labels(text, TenQ), ["1/2", "1/3"]);
+        assert!(body(text, TenQ, "1/2").ends_with("lists risks."));
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use super::latin_or_utf8;
 use super::xml::{self, XmlNode};
 use crate::adapters::edgar::client::EdgarClient;
-use crate::adapters::edgar::{accession_parts, endpoints as urls};
+use crate::adapters::edgar::{endpoints as urls, is_accession};
 use chrono::DateTime;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
@@ -48,7 +48,9 @@ fn read_entry(entry: &XmlNode) -> Option<EdgarFiling> {
         .rsplit_once("accession-number=")?
         .1
         .to_string();
-    accession_parts(&accession_number).ok()?;
+    if !is_accession(&accession_number) {
+        return None;
+    }
     let title = entry.text_at(&["title"])?;
     let (form, company) = title.split_once(" - ")?;
     let (name, cik) = name_and_cik(company)?;

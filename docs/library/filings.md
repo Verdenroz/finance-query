@@ -150,6 +150,8 @@ Keyless EDGAR (best-effort heading detection over the filing's own HTML; see the
 
 Both parts of a 10-Q start again at Item 1, so its section keys name the part: `part_1_item_2` is the management discussion and `part_2_item_1a` the risk factors. An item found under no part heading is keyed `item_<n>`. Only EDGAR serves 10-Q sections (`FilingSectionForm::TenQ`).
 
+EDGAR sections follow the item headings in the report itself. An item without one is left out, and a filer that lists its items only as page numbers, as Intel does, yields no sections. An item that points at another part of the report comes back as that short pointer.
+
 Massive returns its parsed 10-K sections (such as `risk_factors`, `business` and `mda`) or an 8-K's Items text as a single `items` section. Massive indexes this text by issuer rather than accession number, so Massive searches the handle's symbol first and then the CIK in the accession number, which covers filings submitted by a filing agent as long as the handle names the issuer.
 
 <!-- soothfast:bind finance_query::FilingSection -->

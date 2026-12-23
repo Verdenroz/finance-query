@@ -187,6 +187,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `form` is SEC's exact form name, ignoring case. `"10-K"` does not return amendments (`"10-K/A"`) or the older `"10-K405"`.
 - `edgar_url()` links the main document. Many filings from the 1990s name none, so it links the filing's full text file.
 - A company that no longer trades has no ticker. Call `edgar::find_filings_under(cik, form, from, to)` with its CIK.
+- A company that reorganised can have a new CIK, and its ticker then finds only the newer filings. ExxonMobil's reports before July 2026 are under CIK `34088`.
 - An older history file that cannot be read fails the call, so a returned list is never missing filings without saying so.
 
 ### Every filing on a day

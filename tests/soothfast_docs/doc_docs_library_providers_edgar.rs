@@ -107,10 +107,10 @@ fn doc_block_line_171() {
     }
 }
 
-// line 196: compile-only (no_run)
+// line 197: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_196() {
+fn doc_block_line_197() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -125,10 +125,10 @@ fn doc_block_line_196() {
     }
 }
 
-// line 238: compile-only (no_run)
+// line 239: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_238() {
+fn doc_block_line_239() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -177,10 +177,10 @@ fn doc_block_line_238() {
     }
 }
 
-// line 328: compile-only (no_run)
+// line 329: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_328() {
+fn doc_block_line_329() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -211,10 +211,10 @@ fn doc_block_line_328() {
     }
 }
 
-// line 361: compile-only (no_run)
+// line 362: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_361() {
+fn doc_block_line_362() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -231,10 +231,10 @@ fn doc_block_line_361() {
     }
 }
 
-// line 380: compile-only (no_run)
+// line 381: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_380() {
+fn doc_block_line_381() {
     use finance_query::{FilingSearchFilters, edgar};
 
     #[tokio::main]
@@ -254,10 +254,10 @@ fn doc_block_line_380() {
     }
 }
 
-// line 475: compile-only (no_run)
+// line 476: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_475() {
+fn doc_block_line_476() {
     use finance_query::edgar;
 
     #[tokio::main]
@@ -278,10 +278,10 @@ fn doc_block_line_475() {
     }
 }
 
-// line 517: compile-only (no_run)
+// line 518: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_517() {
+fn doc_block_line_518() {
     use finance_query::{FilingSearchFilters, edgar};
 
     async fn analyze_company(ticker: &str) -> Result<(), Box<dyn std::error::Error>> {

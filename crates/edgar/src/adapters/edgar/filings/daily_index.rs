@@ -2,7 +2,7 @@
 
 use super::latin_or_utf8;
 use crate::adapters::edgar::client::EdgarClient;
-use crate::adapters::edgar::{accession_parts, attributed, build_client, endpoints as urls};
+use crate::adapters::edgar::{attributed, build_client, endpoints as urls, is_accession};
 use chrono::{DateTime, Datelike, NaiveDate, Utc, Weekday};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
@@ -83,7 +83,9 @@ fn read_row(line: &str) -> Option<EdgarFiling> {
     let path = path.strip_prefix("edgar/").unwrap_or(path);
     let (cik, file) = path.strip_prefix("data/")?.split_once('/')?;
     let accession = file.strip_suffix(".txt")?;
-    accession_parts(accession).ok()?;
+    if !is_accession(accession) {
+        return None;
+    }
     Some(init!(EdgarFiling {
         accession_number: accession.to_string(),
         filing_date: Some(NaiveDate::parse_from_str(date, "%Y%m%d").ok()?),
@@ -360,6 +362,17 @@ mod tests {
             Some("RIVERSOURCE | ACCOUNT 10")
         );
         assert_eq!(row.form, "497VPI");
+    }
+
+    #[test]
+    fn a_letter_from_sec_staff_is_listed() {
+        let row = read_row(
+            "102729|VALMONT INDUSTRIES INC|UPLOAD|20111130|edgar/data/102729/0000000000-11-068765.txt",
+        )
+        .unwrap();
+        assert_eq!(row.form, "UPLOAD");
+        assert_eq!(row.accession_number, "0000000000-11-068765");
+        assert_eq!(row.cik.map(NonZeroU64::get), Some(102729));
     }
 
     #[test]
