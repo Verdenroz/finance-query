@@ -153,8 +153,8 @@ impl AlertCondition {
         }
     }
 
-    /// Whether the condition holds for this tick, `None` when a price
-    /// condition meets a tick without a price.
+    /// Whether the condition holds for this tick, `None` when the tick lacks
+    /// the field the condition reads.
     ///
     /// `previous` is the last price seen for the symbol; crossing conditions
     /// need it and never fire on the first tick of a symbol.
@@ -165,9 +165,9 @@ impl AlertCondition {
             Self::CrossesBelow(t) => price.map(|p| previous.is_some_and(|q| q >= t) && p < t),
             Self::PriceAbove(t) => price.map(|p| p > t),
             Self::PriceBelow(t) => price.map(|p| p < t),
-            Self::PercentChangeAbove(t) => Some(update.change_percent.is_some_and(|c| c >= t)),
-            Self::PercentChangeBelow(t) => Some(update.change_percent.is_some_and(|c| c <= t)),
-            Self::VolumeAbove(t) => Some(update.day_volume.is_some_and(|v| v >= t)),
+            Self::PercentChangeAbove(t) => update.change_percent.map(|c| c >= t),
+            Self::PercentChangeBelow(t) => update.change_percent.map(|c| c <= t),
+            Self::VolumeAbove(t) => update.day_volume.map(|v| v >= t),
         }
     }
 }
@@ -550,6 +550,28 @@ mod tests {
         let fired = evaluator.evaluate(&update);
         assert_eq!(fired.len(), 1);
         assert_eq!(fired[0].condition, AlertCondition::VolumeAbove(1_000_000.0));
+    }
+
+    #[test]
+    fn a_tick_missing_the_field_does_not_rearm_a_repeating_rule() {
+        let mut evaluator = AlertEvaluator::new([
+            AlertRule::new("AAPL", AlertCondition::VolumeAbove(1_000.0)).repeating(),
+            AlertRule::new("AAPL", AlertCondition::PercentChangeAbove(5.0)).repeating(),
+            AlertRule::new("AAPL", AlertCondition::PercentChangeBelow(-5.0)).repeating(),
+        ]);
+        let mut up = priceless("AAPL");
+        up.day_volume = Some(1_500.0);
+        up.change_percent = Some(6.0);
+        let mut down = priceless("AAPL");
+        down.change_percent = Some(-6.0);
+
+        assert_eq!(evaluator.evaluate(&up).len(), 2);
+        assert_eq!(evaluator.evaluate(&down).len(), 1);
+        assert!(evaluator.evaluate(&priceless("AAPL")).is_empty());
+        assert!(evaluator.evaluate(&down).is_empty());
+        let fired = evaluator.evaluate(&up);
+        assert_eq!(fired.len(), 1);
+        assert_eq!(fired[0].condition, AlertCondition::PercentChangeAbove(5.0));
     }
 
     #[test]
