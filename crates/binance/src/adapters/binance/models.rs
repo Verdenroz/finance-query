@@ -20,10 +20,12 @@ pub(crate) struct Ticker24hr {
     pub quote_volume: String,
 }
 
-/// The error body Binance returns for a rejected request. Only the message is
-/// kept. The numeric `code` adds nothing the HTTP status and text do not.
+/// The error body Binance returns for a rejected request. The `code` tells an
+/// unknown symbol (-1121) apart from other 400s.
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct BinanceError {
+    #[serde(default)]
+    pub code: Option<i64>,
     #[serde(default)]
     pub msg: Option<String>,
 }

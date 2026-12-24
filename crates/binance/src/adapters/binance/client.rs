@@ -21,6 +21,9 @@ pub(super) const BINANCE_BASE: &str = "https://data-api.binance.vision";
 /// Binance's per-request candle cap.
 pub(super) const MAX_KLINES: u32 = 1000;
 
+/// Error code Binance sends with a 400 for an unlisted market.
+const UNKNOWN_SYMBOL_CODE: i64 = -1121;
+
 pub(super) struct BinanceClient {
     http: Client,
     limiter: Arc<RateLimiter>,
@@ -110,13 +113,18 @@ impl BinanceClient {
         }
 
         let detail = serde_json::from_slice::<BinanceError>(&bytes).ok();
+        let code = detail.as_ref().and_then(|e| e.code);
+        let msg = detail.and_then(|e| e.msg);
         Err(match status {
-            // Binance answers an unlisted market with 400 / code -1121.
-            StatusCode::BAD_REQUEST => FinanceError::symbol_not_found(
-                symbol,
-                detail
-                    .and_then(|e| e.msg)
-                    .unwrap_or_else(|| "Binance rejected this market symbol".to_string()),
+            StatusCode::BAD_REQUEST if code == Some(UNKNOWN_SYMBOL_CODE) => {
+                FinanceError::symbol_not_found(
+                    symbol,
+                    msg.unwrap_or_else(|| "Binance rejected this market symbol".to_string()),
+                )
+            }
+            StatusCode::BAD_REQUEST => FinanceError::provider_error(
+                Provider::Binance,
+                msg.unwrap_or_else(|| "Binance rejected the request".to_string()),
             ),
             // 418 is Binance's "you ignored a 429 and are now banned"; 429
             // itself falls through to the shared mapping below.
