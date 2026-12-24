@@ -262,7 +262,23 @@ pub async fn fetch_chart_range_response(
         Some(MAX_AGGREGATE_PARAMS),
     )
     .await?;
-    Ok(aggs_to_chart(symbol, interval, None, aggs))
+    Ok(chart_in_window(symbol, interval, aggs, start, end))
+}
+
+/// The chart of `aggs` limited to bars stamped within `[start, end]`: the
+/// request is by whole UTC days, so it returns bars outside the window.
+fn chart_in_window(
+    symbol: &str,
+    interval: Interval,
+    aggs: AggregateResponseDTO,
+    start: i64,
+    end: i64,
+) -> Chart {
+    let mut chart = aggs_to_chart(symbol, interval, None, aggs);
+    chart
+        .candles
+        .retain(|c| (start..=end).contains(&c.timestamp));
+    chart
 }
 
 /// Fetch grouped daily bars for the entire stock market on a given date.
@@ -351,6 +367,27 @@ mod tests {
             timestamp_to_date("start", i64::MAX),
             Err(FinanceError::InvalidParameter { .. })
         ));
+    }
+
+    #[test]
+    fn a_range_chart_drops_bars_outside_the_window() {
+        let bar = |t: i64| serde_json::json!({ "o": 1.0, "h": 2.0, "l": 0.5, "c": 1.5, "v": 10.0, "t": t * 1000 });
+        let aggs = serde_json::from_value::<AggregateResponseDTO>(serde_json::json!({
+            "ticker": "AAPL",
+            "status": "OK",
+            "resultsCount": 4,
+            "results": [bar(1_704_205_000), bar(1_704_205_800), bar(1_704_212_400), bar(1_704_213_000)],
+        }))
+        .unwrap();
+        let chart = chart_in_window(
+            "AAPL",
+            Interval::OneHour,
+            aggs,
+            1_704_205_800,
+            1_704_212_400,
+        );
+        let stamps: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
+        assert_eq!(stamps, [1_704_205_800, 1_704_212_400]);
     }
 
     #[test]
