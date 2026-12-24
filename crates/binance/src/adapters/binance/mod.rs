@@ -214,6 +214,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn bad_parameter_maps_to_provider_error_with_binance_message() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/klines")
+            .match_query(mockito::Matcher::Any)
+            .with_status(400)
+            .with_header("content-type", "application/json")
+            .with_body(serde_json::json!({ "code": -1120, "msg": "Invalid interval." }).to_string())
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .klines("BTCUSDT", "7x", 0, 1, 10)
+            .await
+            .unwrap_err();
+        match err {
+            FinanceError::Provider { context, .. } => {
+                assert!(context.contains("Invalid interval"), "got {context}");
+            }
+            other => panic!("expected Provider, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
     async fn unlisted_market_maps_to_symbol_not_found() {
         let mut server = mockito::Server::new_async().await;
         let _m = server
