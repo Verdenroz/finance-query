@@ -442,7 +442,7 @@ fn aggregate_oos_metrics(
         })
         .sum();
 
-    PerformanceMetrics::calculate(
+    let mut metrics = PerformanceMetrics::calculate(
         &all_trades,
         &combined_equity,
         initial_capital,
@@ -450,7 +450,14 @@ fn aggregate_oos_metrics(
         executed_signals,
         risk_free_rate,
         bars_per_year,
-    )
+    );
+    for pos in windows
+        .iter()
+        .filter_map(|w| w.out_of_sample.open_position.as_ref())
+    {
+        metrics.add_open_position_totals(pos);
+    }
+    metrics
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────

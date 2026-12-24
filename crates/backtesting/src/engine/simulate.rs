@@ -504,21 +504,9 @@ impl BacktestEngine {
         // A position left open reaches no trade, so its accrued costs, income,
         // and span since its last logged exit are folded in here.
         if let Some(ref pos) = position {
-            metrics.total_financing_cost += pos.financing_cost_accrued;
-            metrics.total_dividend_income += pos.dividend_income;
-            metrics.total_commission += pos.entry_commission;
-            if let (Some(first), Some(last)) = (candles.get(start), candles.last())
-                && last.timestamp > first.timestamp
-            {
-                let counted_to = trades
-                    .iter()
-                    .filter(|t| t.entry_timestamp == pos.entry_timestamp)
-                    .map(|t| t.exit_timestamp)
-                    .max()
-                    .unwrap_or(pos.entry_timestamp);
-                let span = (last.timestamp - first.timestamp) as f64;
-                let open_span = (last.timestamp - counted_to).max(0) as f64;
-                metrics.time_in_market = (metrics.time_in_market + open_span / span).min(1.0);
+            metrics.add_open_position_totals(pos);
+            if let (Some(first), Some(last)) = (candles.get(start), candles.last()) {
+                metrics.add_open_position_time(pos, &trades, first.timestamp, last.timestamp);
             }
         }
 

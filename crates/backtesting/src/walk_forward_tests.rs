@@ -107,6 +107,34 @@ fn out_of_sample_indexes_its_first_tradable_bar_like_in_sample() {
 }
 
 #[test]
+fn aggregate_commission_includes_the_open_position_of_each_window() {
+    let candles = make_candles(&trending_prices(30));
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+    let config = BacktestConfig::builder()
+        .commission(5.0)
+        .commission_rate(0.0)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+
+    let report = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(20)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |_| LongOnFirstBar)
+        .unwrap();
+
+    let oos = &report.windows[0].out_of_sample;
+    assert!(oos.open_position.is_some());
+    assert_eq!(
+        report.aggregate_metrics.total_commission,
+        oos.metrics.total_commission
+    );
+    assert_eq!(report.aggregate_metrics.total_commission, 5.0);
+}
+
+#[test]
 fn test_walk_forward_basic() {
     // 300 bars: 200 IS + 100 OOS → 1 window
     let prices = trending_prices(300);
