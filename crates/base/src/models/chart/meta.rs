@@ -107,8 +107,9 @@ pub struct ChartMeta {
 
 impl ChartMeta {
     /// Bars of `interval` in a trading year of this instrument's calendar:
-    /// 365 days of 24 hours for crypto, 260 for currency pairs, else 252 days
-    /// of 6.5 hours. Use it as `BacktestConfig::bars_per_year`.
+    /// 365 days of 24 hours for crypto, 260 for currency pairs, 252 days of 23
+    /// hours for futures and commodities, else 252 days of 6.5 hours. Use it as
+    /// `BacktestConfig::bars_per_year`.
     ///
     /// The calendar comes from [`instrument_type`](Self::instrument_type), and
     /// an unknown instrument type uses the exchange calendar. Yahoo, Binance,

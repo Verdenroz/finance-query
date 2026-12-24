@@ -91,4 +91,4 @@ impl FuturesContract {
     }
 }
 
-impl_chartable_analytics!(FuturesContract, crate::risk::TradingCalendar::Exchange);
+impl_chartable_analytics!(FuturesContract, crate::risk::TradingCalendar::Futures);
