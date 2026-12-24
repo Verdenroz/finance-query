@@ -338,14 +338,35 @@ fn parse_splits(json: &serde_json::Value) -> Result<Vec<SplitEventDTO>> {
 }
 
 /// A CSV field, with the empty and `null` placeholders Alpha Vantage writes for missing values as `None`.
-fn csv_cell(cols: &[&str], index: usize) -> Option<String> {
+fn csv_cell(cols: &[String], index: usize) -> Option<String> {
     cols.get(index)
-        .filter(|s| !s.is_empty() && **s != "null")
-        .map(|s| s.to_string())
+        .filter(|s| !s.is_empty() && *s != "null")
+        .cloned()
 }
 
-fn csv_rows(csv: &str) -> impl Iterator<Item = Vec<&str>> {
-    csv.lines().skip(1).map(|line| line.split(',').collect())
+fn csv_rows(csv: &str) -> impl Iterator<Item = Vec<String>> {
+    csv.lines().skip(1).map(split_csv_line)
+}
+
+/// Splits on commas outside double quotes; `""` inside a quoted field is a literal quote.
+fn split_csv_line(line: &str) -> Vec<String> {
+    let mut fields = Vec::new();
+    let mut field = String::new();
+    let mut quoted = false;
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' if quoted && chars.peek() == Some(&'"') => {
+                chars.next();
+                field.push('"');
+            }
+            '"' => quoted = !quoted,
+            ',' if !quoted => fields.push(std::mem::take(&mut field)),
+            _ => field.push(c),
+        }
+    }
+    fields.push(field);
+    fields
 }
 
 /// Fetch listing status (active or delisted).
@@ -656,6 +677,20 @@ mod tests {
         assert_eq!(entries[0].exchange.as_deref(), Some("NYSE"));
         assert_eq!(entries[1].price_range.as_deref(), Some("15.00-17.00"));
         assert_eq!(entries[1].exchange.as_deref(), Some("NASDAQ"));
+    }
+
+    #[test]
+    fn quoted_fields_keep_their_commas() {
+        let csv = "symbol,name,exchange,assetType,ipoDate,delistingDate,status\n\
+                   BXP,\"BXP, Inc.\",NYSE,Stock,1997-06-18,null,Active\n\
+                   Q,\"Say \"\"hi\"\", Co\",NYSE,Stock,,null,Active\n";
+        let rows: Vec<Vec<String>> = csv_rows(csv).collect();
+        assert_eq!(rows[0].len(), 7);
+        assert_eq!(rows[0][1], "BXP, Inc.");
+        assert_eq!(csv_cell(&rows[0], 2).as_deref(), Some("NYSE"));
+        assert_eq!(csv_cell(&rows[0], 5), None);
+        assert_eq!(rows[1][1], "Say \"hi\", Co");
+        assert_eq!(rows[1].len(), 7);
     }
 
     #[test]
