@@ -122,7 +122,7 @@ fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::c
         let latest = &series.entries[0];
         let prev = &series.entries[1];
         let chg = latest.close - prev.close;
-        let pct = (prev.close != 0.0).then(|| (chg / prev.close) * 100.0);
+        let pct = (prev.close != 0.0).then_some((chg / prev.close) * 100.0);
         (
             Some(latest.close),
             Some(chg),
