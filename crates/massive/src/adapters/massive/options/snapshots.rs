@@ -163,7 +163,8 @@ pub struct OptionsSnapshotDTO {
 /// * `underlying` - Underlying stock ticker (e.g., `"AAPL"`)
 /// * `params` - Query params such as `strike_price`, `expiration_date`,
 ///   `contract_type`, `order`, `limit`, `sort`
-pub async fn options_chain_snapshot(
+#[cfg(test)]
+pub(crate) async fn options_chain_snapshot(
     underlying: &str,
     params: &[(&str, &str)],
 ) -> Result<PaginatedResponseDTO<OptionsSnapshotDTO>> {
@@ -232,6 +233,20 @@ async fn chain_snapshots(
         "next_url",
         format!("options chain for {symbol} spans more than {MAX_CHAIN_PAGES} pages"),
     ))
+}
+
+/// Every contract snapshot of an underlying's chain.
+pub(crate) async fn full_chain_snapshots(underlying: &str) -> Result<Vec<OptionsSnapshotDTO>> {
+    chain_snapshots(&build_client()?, underlying, &[("limit", CHAIN_PAGE_SIZE)]).await
+}
+
+#[cfg(test)]
+pub(crate) async fn full_chain_snapshots_at(
+    base_url: &str,
+    underlying: &str,
+) -> Result<Vec<OptionsSnapshotDTO>> {
+    let client = super::super::build_test_client(base_url)?;
+    chain_snapshots(&client, underlying, &[("limit", CHAIN_PAGE_SIZE)]).await
 }
 
 /// Fetch options chain (canonical) for a stock ticker.
