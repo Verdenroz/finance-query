@@ -27,7 +27,7 @@ pub(crate) fn exponential_delay(
     }
     let factor = multiplier.max(1.0).powi(attempt as i32);
     let secs = (base_secs * factor).min(max.as_secs_f64());
-    Duration::from_secs_f64(secs.max(0.0))
+    Duration::try_from_secs_f64(secs.max(0.0)).unwrap_or(max)
 }
 
 /// The four knobs every backoff sequence here needs, so `RetryPolicy` and
@@ -67,7 +67,7 @@ pub(crate) fn with_jitter(delay: Duration, jitter: f64, seed: &mut u64) -> Durat
     let r = next_unit_f64(seed);
     // r in [0,1) -> factor in [1-jitter, 1+jitter]
     let factor = 1.0 + (r * 2.0 - 1.0) * jitter;
-    Duration::from_secs_f64((delay.as_secs_f64() * factor).max(0.0))
+    Duration::try_from_secs_f64((delay.as_secs_f64() * factor).max(0.0)).unwrap_or(Duration::MAX)
 }
 
 /// Advance the xorshift64 state and return a value in `[0.0, 1.0)`.
@@ -110,6 +110,27 @@ mod tests {
         // Would be 16s uncapped; must clamp to max.
         assert_eq!(exponential_delay(4, base, 2.0, max), max);
         assert_eq!(exponential_delay(10, base, 2.0, max), max);
+    }
+
+    #[test]
+    fn a_max_delay_of_duration_max_saturates() {
+        let base = Duration::from_secs(1);
+        assert_eq!(
+            exponential_delay(1_000, base, 2.0, Duration::MAX),
+            Duration::MAX
+        );
+        let mut seed = 42;
+        for jitter in [0.0, 1.0] {
+            let params = BackoffParams {
+                base,
+                max: Duration::MAX,
+                multiplier: 2.0,
+                jitter,
+            };
+            for _ in 0..100 {
+                params.delay_for(1_000, &mut seed);
+            }
+        }
     }
 
     #[test]
