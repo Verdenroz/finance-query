@@ -41,13 +41,13 @@ fn rolling_mean(data: &[f64], period: usize, mut emit: impl FnMut(f64)) -> bool 
 fn rolling_mean_of_finite_windows(data: &[f64], period: usize, mut emit: impl FnMut(Option<f64>)) {
     let period_f = period as f64;
     let mut window_sum: f64 = data[..period].iter().sum();
-    emit(window_sum.is_finite().then(|| window_sum / period_f));
+    emit(window_sum.is_finite().then_some(window_sum / period_f));
     for i in period..data.len() {
         window_sum += data[i] - data[i - period];
         if !window_sum.is_finite() {
             window_sum = data[i + 1 - period..=i].iter().sum();
         }
-        emit(window_sum.is_finite().then(|| window_sum / period_f));
+        emit(window_sum.is_finite().then_some(window_sum / period_f));
     }
 }
 
