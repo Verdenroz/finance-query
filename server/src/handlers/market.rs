@@ -153,7 +153,7 @@ fn build_rest_market_calendar_selection(fields: Option<&str>) -> String {
         fields,
         GQL_MARKET_CALENDAR_VALID_FIELDS,
         "detail",
-        &["symbol", "date"],
+        &["symbol", "date", "time"],
         MARKET_CALENDAR_DETAIL_UNION_SELECTION,
     )
 }
@@ -229,4 +229,17 @@ pub(crate) async fn get_sector_pe(
         Err(resp) => return *resp,
     };
     (StatusCode::OK, Json(unwrap_field(data, "sectorPe"))).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn market_calendar_selection_keeps_time_beside_detail() {
+        assert!(build_rest_market_calendar_selection(None).contains("time detail"));
+
+        let selection = build_rest_market_calendar_selection(Some("time,detail"));
+        assert!(selection.starts_with("{ time detail"), "{selection}");
+    }
 }
