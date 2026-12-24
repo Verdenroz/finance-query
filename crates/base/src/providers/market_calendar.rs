@@ -4,15 +4,21 @@
 //! Christmas. Early closes (1:00 PM ET): day after Thanksgiving, Christmas Eve,
 //! July 3rd (when applicable).
 
+use std::ops::RangeInclusive;
+
 use chrono::{Datelike, Duration, Months, NaiveDate, Utc, Weekday};
 
 use super::{CalendarProvider, ProviderAdapter, ProviderCore};
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::models::calendar::market::{
     CalendarDetail, CalendarKind, HolidayStatus, MarketCalendarEntry,
 };
 use crate::providers::Operation;
 
+const SUPPORTED_YEARS: RangeInclusive<i32> = 1900..=2200;
+
+/// Computes holidays for years 1900 through 2200. A range reaching outside
+/// them is an invalid parameter.
 #[doc(hidden)]
 pub struct LocalMarketCalendarProvider;
 
@@ -33,6 +39,14 @@ impl CalendarProvider for LocalMarketCalendarProvider {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
         let (start, end) = range.unwrap_or_else(|| upcoming_year(Utc::now().date_naive()));
+        for (param, date) in [("from", start), ("to", end)] {
+            if !SUPPORTED_YEARS.contains(&date.year()) {
+                return Err(FinanceError::invalid_parameter(
+                    param,
+                    "market holidays cover the years 1900 through 2200",
+                ));
+            }
+        }
         Ok(holidays_in_range(start, end))
     }
 }
@@ -311,6 +325,36 @@ mod tests {
 
         assert_eq!((start, end), (ymd(2028, 2, 29), ymd(2029, 2, 28)));
         assert!(!holidays_in_range(start, end).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_year_outside_the_supported_window_is_invalid() {
+        for year in [-2, 1899, 2201] {
+            let date = ymd(year, 1, 1);
+            let err = LocalMarketCalendarProvider
+                .fetch_market_calendar(CalendarKind::MarketHoliday, Some((date, date)))
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, crate::error::FinanceError::InvalidParameter { .. }),
+                "{year}: {err:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_range_spanning_every_date_is_invalid() {
+        let err = LocalMarketCalendarProvider
+            .fetch_market_calendar(
+                CalendarKind::MarketHoliday,
+                Some((ymd(1, 1, 1), NaiveDate::MAX)),
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            crate::error::FinanceError::InvalidParameter { .. }
+        ));
     }
 
     #[tokio::test]
