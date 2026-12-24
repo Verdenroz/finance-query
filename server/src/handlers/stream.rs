@@ -88,7 +88,7 @@ fn error_msg(e: impl Display) -> Message {
 
 /// `symbols` in the form the hub counts them under, blanks dropped.
 fn normalized<'a>(symbols: impl Iterator<Item = &'a String>) -> impl Iterator<Item = String> {
-    symbols.filter_map(|s| stream_symbol(s)).map(str::to_string)
+    symbols.filter_map(|s| stream_symbol(s))
 }
 
 /// Per-connection state shared by this client's send and receive tasks.
@@ -537,6 +537,20 @@ mod tests {
         assert!(!rules[0].repeat);
         assert_eq!(rules[1].condition, AlertCondition::VolumeAbove(1000.0));
         assert!(rules[1].repeat);
+    }
+
+    #[test]
+    fn lowercase_and_padded_input_matches_uppercase_ticks() {
+        let cmd = command(
+            r#"{"subscribe":[" btc-usd "],"alerts":[{"symbol":"eth-usd ","condition":"crossesAbove","value":1.0}]}"#,
+        );
+        let rules = parse_rules(&cmd.alerts.unwrap()).expect("rules should parse");
+        assert_eq!(rules[0].symbol, "ETH-USD");
+
+        let client = ClientState::new(&cmd.subscribe.unwrap(), Some(rules));
+        assert!(client.wants("BTC-USD"));
+        assert_eq!(client.remove(vec![" btc-usd".into()]), ["BTC-USD"]);
+        assert!(!client.wants("BTC-USD"));
     }
 
     #[test]

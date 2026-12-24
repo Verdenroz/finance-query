@@ -161,7 +161,10 @@ impl From<AlertConditionKind> for GqlAlertConditionKind {
 impl From<GqlAlertRuleInput> for AlertRule {
     fn from(input: GqlAlertRuleInput) -> Self {
         let condition = AlertConditionKind::from(input.condition).with_value(input.value);
-        let rule = AlertRule::new(input.symbol, condition);
+        let rule = AlertRule::new(
+            crate::stream_symbol(&input.symbol).unwrap_or_default(),
+            condition,
+        );
         if input.repeat { rule.repeating() } else { rule }
     }
 }
@@ -195,6 +198,13 @@ impl From<AlertEvent> for GqlAlertEvent {
 mod tests {
     use super::*;
     use finance_query::streaming::AlertCondition;
+
+    #[test]
+    fn rule_symbols_are_normalised_like_ticks() {
+        let mut rule = input(GqlAlertConditionKind::CrossesAbove, 1.0, false);
+        rule.symbol = " aapl ".into();
+        assert_eq!(AlertRule::from(rule).symbol, "AAPL");
+    }
 
     fn input(condition: GqlAlertConditionKind, value: f64, repeat: bool) -> GqlAlertRuleInput {
         GqlAlertRuleInput {

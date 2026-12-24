@@ -1281,7 +1281,10 @@ pub struct WsAlertRule {
 
 impl WsAlertRule {
     pub fn parse(&self) -> Result<AlertRule, String> {
-        let rule = AlertRule::new(self.symbol.clone(), self.condition.with_value(self.value));
+        let rule = AlertRule::new(
+            crate::stream_symbol(&self.symbol).unwrap_or_default(),
+            self.condition.with_value(self.value),
+        );
         Ok(if self.repeat { rule.repeating() } else { rule })
     }
 }
