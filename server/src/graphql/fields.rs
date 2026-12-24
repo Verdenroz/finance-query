@@ -801,7 +801,7 @@ pub const GQL_COMPANY_PROFILE_VALID_FIELDS: &[&str] = &[
 /// `[GqlEarningsSurprise]` (composite).
 pub const GQL_EARNINGS_SURPRISES_VALID_FIELDS: &[&str] = &["surprises"];
 pub const GQL_EARNINGS_SURPRISES_COMPOSITE: &str =
-    "{ symbol date actualEps estimatedEps surprise surprisePercent }";
+    "{ symbol periodEnd reportDate actualEps estimatedEps surprise surprisePercent }";
 
 /// `ratingConsensus` (`GqlRatingConsensus`): flat, no composite fields.
 pub const GQL_RATING_CONSENSUS_VALID_FIELDS: &[&str] = &[

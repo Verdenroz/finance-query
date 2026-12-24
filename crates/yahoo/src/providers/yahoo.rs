@@ -538,7 +538,8 @@ fn earnings_history_to_surprises(
         .map(|e| {
             init!(finance_query_base::models::fundamentals::EarningsSurprise {
                 symbol: Some(symbol.to_string()),
-                date: e.quarter.and_then(|v| v.raw).and_then(epoch_day_of),
+                period_end: e.quarter.and_then(|v| v.raw).and_then(epoch_day_of),
+                report_date: None,
                 actual_eps: e.eps_actual.and_then(|v| v.raw),
                 estimated_eps: e.eps_estimate.and_then(|v| v.raw),
                 surprise: e.eps_difference.and_then(|v| v.raw),
@@ -1653,9 +1654,10 @@ mod tests {
         assert_eq!(surprises.len(), 1);
         assert_eq!(surprises[0].symbol.as_deref(), Some("AAPL"));
         assert_eq!(
-            surprises[0].date,
+            surprises[0].period_end,
             chrono::NaiveDate::from_ymd_opt(2023, 11, 14)
         );
+        assert_eq!(surprises[0].report_date, None);
         assert_eq!(surprises[0].actual_eps, Some(1.5));
         assert_eq!(surprises[0].estimated_eps, Some(1.4));
         assert_eq!(surprises[0].surprise, Some(0.1));

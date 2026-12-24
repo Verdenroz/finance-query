@@ -271,11 +271,8 @@ pub(crate) async fn fetch_earnings_surprises_response(
         .map(|e| {
             init!(finance_query_base::models::fundamentals::EarningsSurprise {
                 symbol: Some(history.symbol.clone()),
-                date: e
-                    .reported_date
-                    .or(e.fiscal_date_ending)
-                    .as_deref()
-                    .and_then(parse_date),
+                period_end: e.fiscal_date_ending.as_deref().and_then(parse_date),
+                report_date: e.reported_date.as_deref().and_then(parse_date),
                 actual_eps: e.reported_eps,
                 estimated_eps: e.estimated_eps,
                 surprise: e.surprise,
