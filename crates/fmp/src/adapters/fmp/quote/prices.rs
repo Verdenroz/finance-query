@@ -33,7 +33,10 @@ pub(crate) fn quote_to_canonical(
     use finance_query_base::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
     let price = init!(Price {
         regular_market_price: q.price.map(FormattedValue::new),
+        regular_market_change: q.change.map(FormattedValue::new),
         regular_market_change_percent: q.changes_percentage.map(FormattedValue::new),
+        regular_market_open: q.open.map(FormattedValue::new),
+        regular_market_previous_close: q.previous_close.map(FormattedValue::new),
         regular_market_volume: q.volume.map(FormattedValue::new),
         regular_market_day_high: q.day_high.map(FormattedValue::new),
         regular_market_day_low: q.day_low.map(FormattedValue::new),
@@ -426,7 +429,10 @@ mod tests {
         let quotes: Vec<FmpQuoteDTO> = serde_json::from_value(serde_json::json!([{
             "symbol": "AAPL",
             "price": 178.72,
+            "change": 2.15,
             "changesPercentage": 1.22,
+            "open": 177.09,
+            "previousClose": 176.57,
             "dayLow": 176.21,
             "dayHigh": 179.63,
             "marketCap": 2794000000000_f64,
@@ -442,6 +448,12 @@ mod tests {
         assert_eq!(
             price.regular_market_change_percent.and_then(|v| v.raw),
             Some(1.22)
+        );
+        assert_eq!(price.regular_market_change.and_then(|v| v.raw), Some(2.15));
+        assert_eq!(price.regular_market_open.and_then(|v| v.raw), Some(177.09));
+        assert_eq!(
+            price.regular_market_previous_close.and_then(|v| v.raw),
+            Some(176.57)
         );
         // market_cap is narrowed f64 → i64 in the mapping.
         assert_eq!(

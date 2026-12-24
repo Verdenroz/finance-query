@@ -34,13 +34,18 @@ pub(crate) fn snapshot_to_canonical(
     let day = snap
         .and_then(|t| t.day.as_ref())
         .filter(|d| d.close.is_some_and(|close| close > 0.0));
-    let close = day.and_then(|d| d.close).or_else(|| {
-        snap.and_then(|t| t.prev_day.as_ref())
-            .and_then(|d| d.close)
-            .filter(|close| *close > 0.0)
-    });
+    let prev_close = snap
+        .and_then(|t| t.prev_day.as_ref())
+        .and_then(|d| d.close)
+        .filter(|close| *close > 0.0);
+    let close = day.and_then(|d| d.close).or(prev_close);
     let price = init!(Price {
         regular_market_price: close.map(FormattedValue::new),
+        regular_market_change: snap.and_then(|t| t.todays_change).map(FormattedValue::new),
+        regular_market_change_percent: snap
+            .and_then(|t| t.todays_change_perc)
+            .map(FormattedValue::new),
+        regular_market_previous_close: prev_close.map(FormattedValue::new),
         regular_market_open: day.and_then(|d| d.open).map(FormattedValue::new),
         regular_market_day_high: day.and_then(|d| d.high).map(FormattedValue::new),
         regular_market_day_low: day.and_then(|d| d.low).map(FormattedValue::new),
@@ -160,6 +165,28 @@ mod tests {
         assert!(price.regular_market_open.is_none());
         assert!(price.regular_market_day_high.is_none());
         assert!(price.regular_market_volume.is_none());
+    }
+
+    #[test]
+    fn a_snapshot_maps_its_change_fields_and_previous_close() {
+        let snap: TickerSnapshotDTO = serde_json::from_value(serde_json::json!({
+            "ticker": "AAPL",
+            "todaysChange": 1.5,
+            "todaysChangePerc": 0.81,
+            "day": { "o": 185.09, "h": 187.01, "l": 184.35, "c": 186.19, "v": 65076600.0 },
+            "prevDay": { "o": 184.0, "h": 185.5, "l": 183.5, "c": 184.69, "v": 55000000.0 }
+        }))
+        .unwrap();
+        let price = snapshot_to_canonical("AAPL", Some(&snap)).price.unwrap();
+        assert_eq!(price.regular_market_change.and_then(|v| v.raw), Some(1.5));
+        assert_eq!(
+            price.regular_market_change_percent.and_then(|v| v.raw),
+            Some(0.81)
+        );
+        assert_eq!(
+            price.regular_market_previous_close.and_then(|v| v.raw),
+            Some(184.69)
+        );
     }
 
     #[tokio::test]
