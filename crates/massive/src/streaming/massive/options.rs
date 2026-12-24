@@ -45,7 +45,7 @@ struct ContractParts {
 fn parse_contract_symbol(symbol: &str) -> Option<ContractParts> {
     let body = symbol.strip_prefix("O:").unwrap_or(symbol);
     // Trailing fixed-width fields: 6 date + 1 type + 8 strike.
-    if body.len() < 16 {
+    if body.len() < 16 || !body.is_ascii() {
         return None;
     }
     let split = body.len() - 15;
@@ -520,6 +520,7 @@ mod tests {
             "O:AAPL2501I7C00150000",
             "",
             "O:250117C00150000",
+            "O:AAPLé50117C00150000",
         ] {
             assert!(
                 parse_contract_symbol(bad).is_none(),
