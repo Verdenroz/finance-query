@@ -28,6 +28,10 @@ static BLOCK_BREAK: LazyLock<Regex> =
 static FOOTNOTE_MARKER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(\(\d{1,3}\))+$").unwrap());
 
+/// A bare footnote number in its own cell, dropped only when a row has more
+/// cells than columns since a real "0" or "1" figure looks the same.
+static BARE_FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{1,2}$").unwrap());
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Column {
     Name,
@@ -90,7 +94,7 @@ fn row_cells(row_html: &str) -> Vec<String> {
     html::find_all(row_html, "td")
         .iter()
         .map(|c| c.text().trim().to_string())
-        .filter(|t| !t.is_empty() && !FOOTNOTE_MARKER.is_match(t))
+        .filter(|t| !t.is_empty() && t != "$" && !FOOTNOTE_MARKER.is_match(t))
         .collect()
 }
 
@@ -145,7 +149,13 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
     let mut current_name: Option<String> = None;
 
     for row in rows.iter().skip(header_index + 1) {
-        let cells = row_cells(row.inner);
+        let mut cells = row_cells(row.inner);
+        while cells.len() > columns.len() {
+            let Some(i) = cells.iter().rposition(|c| BARE_FOOTNOTE.is_match(c)) else {
+                break;
+            };
+            cells.remove(i);
+        }
         if cells.is_empty() {
             continue;
         }
@@ -377,6 +387,69 @@ mod tests {
         let rows = parse_summary_compensation_table(page).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].stock_award, Some(250_000.0));
+    }
+
+    fn jpm_page(rows: &str) -> String {
+        format!(
+            r#"<html><body><table>
+            <tr>
+            <td>Name and principal position</td><td>Year</td><td>Salary</td><td>Bonus</td>
+            <td>Stock awards</td><td>Change in pension value</td>
+            <td>All other compensation</td><td>Total</td>
+            </tr>
+            {rows}
+            </table></body></html>"#
+        )
+    }
+
+    #[test]
+    fn dollar_sign_cells_and_a_bare_footnote_cell_do_not_shift_columns() {
+        let page = jpm_page(
+            r#"<tr>
+            <td>James Dimon Chairman and CEO</td><td>2025</td>
+            <td>$</td><td>1,500,000</td><td>$</td><td>5,000,000</td>
+            <td>$</td><td>32,500,000</td><td>$</td><td>44,872</td>
+            <td>$</td><td>1,587,852</td><td>6</td><td>$</td><td>40,632,724</td>
+            </tr>
+            <tr>
+            <td>2024</td><td>1,500,000</td><td>5,000,000</td><td>30,000,000</td>
+            <td>40,000</td><td>1,400,000</td><td>37,940,000</td>
+            </tr>
+            <tr>
+            <td>2023</td><td>1,500,000</td><td>5,000,000</td><td>28,000,000</td>
+            <td>30,000</td><td>1,300,000</td><td>35,830,000</td>
+            </tr>"#,
+        );
+
+        let rows = parse_summary_compensation_table(&page).unwrap();
+        assert_eq!(rows.len(), 3);
+        for (row, year) in rows.iter().zip([2025, 2024, 2023]) {
+            assert_eq!(row.year, Some(year));
+            assert_eq!(
+                row.name_and_position.as_deref(),
+                Some("James Dimon Chairman and CEO")
+            );
+            assert_eq!(row.salary, Some(1_500_000.0));
+        }
+        assert_eq!(rows[0].other_compensation, Some(1_587_852.0));
+        assert_eq!(rows[0].total, Some(40_632_724.0));
+        assert_eq!(rows[2].total, Some(35_830_000.0));
+    }
+
+    #[test]
+    fn a_fitting_row_keeps_its_zero_bonus_cell() {
+        let page = jpm_page(
+            r#"<tr>
+            <td>Jane Doe, CEO</td><td>2025</td><td>1,000,000</td><td>0</td>
+            <td>2,000,000</td><td>5,000</td><td>10,000</td><td>3,015,000</td>
+            </tr>"#,
+        );
+
+        let rows = parse_summary_compensation_table(&page).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].bonus, Some(0.0));
+        assert_eq!(rows[0].stock_award, Some(2_000_000.0));
+        assert_eq!(rows[0].total, Some(3_015_000.0));
     }
 
     #[test]
