@@ -867,3 +867,38 @@ fn same_bar_scale_ins_share_one_buying_power() {
         );
     }
 }
+
+#[test]
+fn open_position_costs_and_time_match_the_single_symbol_engine() {
+    let config = BacktestConfig::builder()
+        .allow_short(true)
+        .commission(5.0)
+        .commission_rate(0.0)
+        .short_borrow_rate(0.5)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let candles: Vec<Candle> = (0..20)
+        .map(|i| Candle::__new(i * 86400, 100.0, 101.0, 99.0, 100.0, 1_000.0, None, None))
+        .collect();
+    let single = BacktestEngine::new(config.clone())
+        .run("X", &candles, EnterShortHold)
+        .unwrap();
+    let portfolio = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(&[SymbolData::new("X", candles)], |_| EnterShortHold)
+        .unwrap();
+
+    let sym = &portfolio.symbols["X"].metrics;
+    assert!(single.metrics.total_financing_cost > 0.0);
+    assert_eq!(sym.total_commission, single.metrics.total_commission);
+    assert!((sym.total_financing_cost / single.metrics.total_financing_cost - 1.0).abs() < 1e-2);
+    assert_eq!(
+        sym.total_dividend_income,
+        single.metrics.total_dividend_income
+    );
+    assert_eq!(sym.time_in_market, single.metrics.time_in_market);
+
+    let agg = &portfolio.portfolio_metrics;
+    assert_eq!(agg.total_commission, single.metrics.total_commission);
+    assert_eq!(agg.total_financing_cost, sym.total_financing_cost);
+}

@@ -7,7 +7,7 @@ use super::stats::{
     calculate_risk_ratios, calculate_sqn, calculate_tail_ratio, calculate_time_in_market,
     calculate_ulcer_index, calculate_win_loss_durations, years_spanned,
 };
-use crate::position::Trade;
+use crate::position::{Position, Trade};
 
 /// Performance metrics summary
 #[non_exhaustive]
@@ -330,6 +330,37 @@ impl PerformanceMetrics {
             ulcer_index_percent: 0.0,
             martin_ratio: None,
         }
+    }
+
+    /// Add the costs and income a still-open position has accrued, which no
+    /// trade carries yet.
+    pub(crate) fn add_open_position_totals(&mut self, pos: &Position) {
+        self.total_financing_cost += pos.financing_cost_accrued;
+        self.total_dividend_income += pos.dividend_income;
+        self.total_commission += pos.entry_commission;
+    }
+
+    /// Add the span a still-open position has held since its last logged exit
+    /// to `time_in_market`, over the `first`..`last` timestamps of the run.
+    pub(crate) fn add_open_position_time(
+        &mut self,
+        pos: &Position,
+        trades: &[Trade],
+        first: i64,
+        last: i64,
+    ) {
+        if last <= first {
+            return;
+        }
+        let counted_to = trades
+            .iter()
+            .filter(|t| t.entry_timestamp == pos.entry_timestamp)
+            .map(|t| t.exit_timestamp)
+            .max()
+            .unwrap_or(pos.entry_timestamp);
+        let span = (last - first) as f64;
+        let open_span = (last - counted_to).max(0) as f64;
+        self.time_in_market = (self.time_in_market + open_span / span).min(1.0);
     }
 
     /// Calculate performance metrics from trades and equity curve.
