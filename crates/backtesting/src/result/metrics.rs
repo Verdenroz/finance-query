@@ -444,7 +444,7 @@ impl PerformanceMetrics {
         // returns vary by holding period and are incomparable across strategies.
         let omega_ratio = calculate_omega_ratio(&returns);
         let recovery_factor = (max_drawdown_amount > 0.0)
-            .then(|| (final_equity - initial_capital) / max_drawdown_amount);
+            .then_some((final_equity - initial_capital) / max_drawdown_amount);
         // ulcer_index is already in percentage units (see calculate_ulcer_index).
         let ulcer_index = calculate_ulcer_index(equity_curve);
         let martin_ratio = annualized_return
@@ -499,7 +499,8 @@ impl PerformanceMetrics {
 
         let win_rate = stats.winning_trades as f64 / total_trades as f64;
 
-        let profit_factor = (stats.gross_loss > 0.0).then(|| stats.gross_profit / stats.gross_loss);
+        let profit_factor =
+            (stats.gross_loss > 0.0).then_some(stats.gross_profit / stats.gross_loss);
 
         let avg_trade_return = stats.total_return_sum / total_trades as f64;
 
