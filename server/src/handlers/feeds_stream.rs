@@ -94,6 +94,14 @@ fn not_subscribed(sources: Vec<FeedSource>, names: &HashSet<String>) -> Vec<Feed
         .collect()
 }
 
+/// Removes and returns the sources in `sources` that `names` holds, each once.
+fn take_held(sources: Vec<FeedSource>, names: &mut HashSet<String>) -> Vec<FeedSource> {
+    sources
+        .into_iter()
+        .filter(|source| names.remove(&source.name()))
+        .collect()
+}
+
 fn parse_command(text: &str) -> Result<FeedStreamCommand, String> {
     let cmd: FeedStreamCommand =
         serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))?;
@@ -259,17 +267,13 @@ async fn handle_feeds_stream_socket(
                         if let Some(slugs) = cmd.unsubscribe {
                             match parse_slugs(&slugs, cmd.form_type.as_deref()) {
                                 Ok(sources) => {
-                                    let removed_names: HashSet<String> =
-                                        sources.iter().map(FeedSource::name).collect();
-                                    {
-                                        let mut names = names_for_recv.write().await;
-                                        names.retain(|n| !removed_names.contains(n));
-                                    }
+                                    let held =
+                                        take_held(sources, &mut *names_for_recv.write().await);
                                     {
                                         let mut all = sources_for_recv.lock().await;
-                                        all.retain(|s| !removed_names.contains(&s.name()));
+                                        all.retain(|s| !held.iter().any(|h| h.name() == s.name()));
                                     }
-                                    feed_hub.unsubscribe_sources(&sources).await;
+                                    feed_hub.unsubscribe_sources(&held).await;
                                 }
                                 Err(msg) => {
                                     let _ = out_tx.send(error_message(&msg)).await;
@@ -377,6 +381,23 @@ mod tests {
             .map(FeedSource::name)
             .collect();
         assert_eq!(fresh, [FeedSource::Cnbc.name(), FeedSource::Ecb.name()]);
+    }
+
+    #[test]
+    fn unsubscribe_releases_only_held_sources_once() {
+        let mut names = HashSet::from([FeedSource::Bloomberg.name()]);
+        let sources = vec![
+            FeedSource::Bloomberg,
+            FeedSource::Bloomberg,
+            FeedSource::Cnbc,
+        ];
+        let held: Vec<String> = take_held(sources, &mut names)
+            .iter()
+            .map(FeedSource::name)
+            .collect();
+        assert_eq!(held, [FeedSource::Bloomberg.name()]);
+        assert!(names.is_empty());
+        assert!(take_held(vec![FeedSource::Cnbc], &mut names).is_empty());
     }
 
     #[tokio::test]
