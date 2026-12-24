@@ -94,25 +94,11 @@ async fn connect_and_stream(
     let heartbeat_subs = Arc::clone(subscriptions);
     let (heartbeat_tx, mut heartbeat_rx) = mpsc::channel::<Message>(32);
 
-    tokio::spawn(async move {
-        let mut interval = interval(Duration::from_secs(HEARTBEAT_INTERVAL_SECS));
-        loop {
-            interval.tick().await;
-            let subs = heartbeat_subs.read().await;
-            if !subs.is_empty() {
-                let symbols: Vec<&str> = subs.iter().map(|s| s.as_str()).collect();
-                let msg = serde_json::json!({ "subscribe": symbols });
-                if heartbeat_tx
-                    .send(Message::Text(msg.to_string().into()))
-                    .await
-                    .is_err()
-                {
-                    break;
-                }
-                debug!(target: log_target!(), "Heartbeat subscription sent for {} symbols", symbols.len());
-            }
-        }
-    });
+    tokio::spawn(heartbeat(
+        heartbeat_subs,
+        heartbeat_tx,
+        Duration::from_secs(HEARTBEAT_INTERVAL_SECS),
+    ));
 
     loop {
         tokio::select! {
@@ -182,6 +168,35 @@ async fn connect_and_stream(
     }
 }
 
+/// Sends the subscription set every `period` until the receiver is dropped,
+/// including while the set is empty.
+async fn heartbeat(
+    subscriptions: Arc<RwLock<HashSet<String>>>,
+    tx: mpsc::Sender<Message>,
+    period: Duration,
+) {
+    let mut interval = interval(period);
+    loop {
+        tokio::select! {
+            _ = interval.tick() => {}
+            _ = tx.closed() => return,
+        }
+        let subs = subscriptions.read().await;
+        if !subs.is_empty() {
+            let symbols: Vec<&str> = subs.iter().map(|s| s.as_str()).collect();
+            let msg = serde_json::json!({ "subscribe": symbols });
+            if tx
+                .send(Message::Text(msg.to_string().into()))
+                .await
+                .is_err()
+            {
+                return;
+            }
+            debug!(target: log_target!(), "Heartbeat subscription sent for {} symbols", symbols.len());
+        }
+    }
+}
+
 /// Handle incoming text message from Yahoo WebSocket.
 pub(crate) fn handle_text_message(
     text: &str,
@@ -232,6 +247,23 @@ mod tests {
         let update = rx.recv().await.unwrap();
         assert_eq!(update.symbol, "NVDA");
         assert_eq!(update.quote_type, QuoteType::Equity);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn heartbeat_exits_when_receiver_drops_with_empty_subscriptions() {
+        let (tx, rx) = mpsc::channel(1);
+        let task = tokio::spawn(heartbeat(
+            Arc::new(RwLock::new(HashSet::new())),
+            tx,
+            Duration::from_secs(15),
+        ));
+        tokio::task::yield_now().await;
+        drop(rx);
+
+        tokio::time::timeout(Duration::from_secs(1), task)
+            .await
+            .unwrap()
+            .unwrap();
     }
 
     #[test]
