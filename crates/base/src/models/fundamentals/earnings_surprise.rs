@@ -16,10 +16,14 @@ use serde::{Deserialize, Serialize};
 pub struct EarningsSurprise {
     /// Ticker symbol.
     pub symbol: Option<String>,
-    /// Earnings report date (`YYYY-MM-DD`).
+    /// Last day of the fiscal quarter the result covers (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
-    pub date: Option<NaiveDate>,
+    pub period_end: Option<NaiveDate>,
+    /// Day the result was announced (`YYYY-MM-DD`).
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub report_date: Option<NaiveDate>,
     /// Actual reported EPS.
     pub actual_eps: Option<f64>,
     /// Analyst-estimated EPS.
@@ -38,7 +42,8 @@ mod tests {
     #[test]
     fn dataframe_columns_and_dtypes() {
         let surprise: EarningsSurprise = serde_json::from_value(serde_json::json!({
-            "symbol": "AAPL", "date": "2024-05-02", "actual_eps": 1.5, "estimated_eps": 1.4
+            "symbol": "AAPL", "periodEnd": "2024-03-31", "reportDate": "2024-05-02",
+            "actual_eps": 1.5, "estimated_eps": 1.4
         }))
         .unwrap();
         let df = EarningsSurprise::vec_to_dataframe(&[surprise]).unwrap();
@@ -49,10 +54,11 @@ mod tests {
             .map(|n| n.to_string())
             .collect();
         assert_eq!(
-            names[..6],
+            names[..7],
             [
                 "symbol",
-                "date",
+                "period_end",
+                "report_date",
                 "actual_eps",
                 "estimated_eps",
                 "surprise",
@@ -60,7 +66,8 @@ mod tests {
             ]
         );
         assert_eq!(df.column("symbol").unwrap().dtype(), &DataType::String);
-        assert_eq!(df.column("date").unwrap().dtype(), &DataType::Date);
+        assert_eq!(df.column("period_end").unwrap().dtype(), &DataType::Date);
+        assert_eq!(df.column("report_date").unwrap().dtype(), &DataType::Date);
         assert_eq!(df.column("actual_eps").unwrap().dtype(), &DataType::Float64);
         assert_eq!(df.height(), 1);
     }

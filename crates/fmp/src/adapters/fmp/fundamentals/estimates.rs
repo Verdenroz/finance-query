@@ -250,7 +250,8 @@ fn to_earnings_surprise(dto: EarningsSurpriseDTO) -> EarningsSurprise {
     };
     init!(EarningsSurprise {
         symbol: dto.symbol,
-        date: dto.date.as_deref().and_then(parse_date),
+        period_end: None,
+        report_date: dto.date.as_deref().and_then(parse_date),
         actual_eps: dto.actual_earning_result,
         estimated_eps: dto.estimated_earning,
         surprise,
@@ -378,6 +379,11 @@ mod tests {
         .unwrap();
 
         let out = to_earnings_surprise(dto);
+        assert_eq!(
+            out.report_date,
+            chrono::NaiveDate::from_ymd_opt(2024, 1, 25)
+        );
+        assert_eq!(out.period_end, None);
         assert_eq!(out.actual_eps, Some(2.18));
         assert_eq!(out.estimated_eps, Some(2.10));
         assert!((out.surprise.unwrap() - 0.08).abs() < 1e-9);
