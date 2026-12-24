@@ -53,7 +53,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `PL=F` | Platinum | `076651` |
 | `HG=F` | Copper | `085692` |
 | `CL=F` | WTI crude | `067651` |
-| `NG=F` | Henry Hub natural gas | `03565B` |
+| `NG=F` | Henry Hub natural gas | `023651` |
 | `ZC=F` | Corn | `002602` |
 | `ZW=F` | Wheat (SRW) | `001602` |
 | `ZS=F` | Soybeans | `005602` |
