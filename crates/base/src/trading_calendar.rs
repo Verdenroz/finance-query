@@ -7,9 +7,10 @@ use crate::models::quote::QuoteType;
 /// classes have different period counts per year.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum TradingCalendar {
-    /// Exchange-traded (equities, indices, futures, commodities): 252 trading
-    /// days, ~6.5h sessions.
+    /// Exchange-traded (equities, indices): 252 trading days, ~6.5h sessions.
     Exchange,
+    /// Futures and commodities: 252 trading days, ~23h electronic sessions.
+    Futures,
     /// Foreign exchange: 24h trading, 5 days/week (~260 days/year).
     Forex,
     /// Crypto: continuous 24/7 trading (365 days/year).
@@ -17,19 +18,21 @@ pub(crate) enum TradingCalendar {
 }
 
 impl TradingCalendar {
-    /// The calendar an instrument of `instrument_type` trades on: crypto and
-    /// currency pairs have their own, everything else trades on an exchange.
+    /// The calendar an instrument of `instrument_type` trades on: crypto,
+    /// currency pairs, futures and commodities have their own, everything else
+    /// trades on an exchange.
     pub(crate) fn of(instrument_type: Option<QuoteType>) -> Self {
         match instrument_type {
             Some(QuoteType::Cryptocurrency) => Self::Crypto,
             Some(QuoteType::Currency) => Self::Forex,
+            Some(QuoteType::Future | QuoteType::Commodity) => Self::Futures,
             _ => Self::Exchange,
         }
     }
 
     fn trading_days(self) -> f64 {
         match self {
-            TradingCalendar::Exchange => 252.0,
+            TradingCalendar::Exchange | TradingCalendar::Futures => 252.0,
             TradingCalendar::Forex => 260.0,
             TradingCalendar::Crypto => 365.0,
         }
@@ -38,6 +41,7 @@ impl TradingCalendar {
     fn session_hours(self) -> f64 {
         match self {
             TradingCalendar::Exchange => 6.5,
+            TradingCalendar::Futures => 23.0,
             TradingCalendar::Forex | TradingCalendar::Crypto => 24.0,
         }
     }
@@ -82,6 +86,21 @@ mod tests {
             assert!(
                 (periods - interval.bars_per_year()).abs() < 1e-9,
                 "{interval:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn futures_and_commodities_annualise_a_near_round_the_clock_session() {
+        let calendar = |t| TradingCalendar::of(Some(t));
+        for quote_type in [QuoteType::Future, QuoteType::Commodity] {
+            assert_eq!(
+                periods_per_year(Interval::OneHour, calendar(quote_type)),
+                5_796.0
+            );
+            assert_eq!(
+                periods_per_year(Interval::OneDay, calendar(quote_type)),
+                252.0
             );
         }
     }

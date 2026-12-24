@@ -142,7 +142,8 @@ impl Tickers {
     ///
     /// With `config` as `None`, each symbol's metrics and short borrow fee
     /// annualise `interval` on its own calendar: 365 days of 24 hours for
-    /// crypto, 260 for currency pairs, else 252 days of 6.5 hours. Portfolio
+    /// crypto, 260 for currency pairs, 252 days of 23 hours for futures and
+    /// commodities, else 252 days of 6.5 hours. Portfolio
     /// metrics and margin interest step through the union of every symbol's
     /// bars: on one shared calendar they use it, and across calendars they use
     /// the rate of that union over its calendar span (about 626 a year for
