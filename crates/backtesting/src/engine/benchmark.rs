@@ -335,7 +335,7 @@ fn compute_beta(strategy_returns: &[f64], benchmark_returns: &[f64]) -> Option<f
         .sum::<f64>()
         / (n - 1) as f64;
 
-    (b_var > 0.0).then(|| cov / b_var)
+    (b_var > 0.0).then_some(cov / b_var)
 }
 
 #[cfg(test)]
