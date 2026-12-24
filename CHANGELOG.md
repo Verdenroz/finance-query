@@ -15,8 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- What a consumer has to do. "Nothing" is a useful answer. -->
 <!-- /soothfast:notes -->
 
+### ✨ Features
+
+- Add Nano (XNO) to crypto coin ids (#1208)
+
 ### 🔧 Internal
 
+- Check indicators against TA-Lib (#1123)
 - Give the SDK publish plain cargo output (#1206)
 - Start the SDK publish from the tag workflow (#1205)
 
