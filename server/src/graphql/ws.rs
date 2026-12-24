@@ -6,7 +6,7 @@ use async_graphql::http::ALL_WEBSOCKET_PROTOCOLS;
 use async_graphql_axum::{GraphQLProtocol, GraphQLWebSocket};
 use axum::{
     Extension,
-    extract::ws::{Message, WebSocket, WebSocketUpgrade},
+    extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
     response::{IntoResponse, Response},
 };
 use futures_channel::mpsc;
@@ -21,6 +21,9 @@ use crate::rate_limit::{ClientQuota, RATE_LIMITED};
 
 /// Outbound frames buffered between the protocol task and the socket.
 const OUTBOUND_CAPACITY: usize = 32;
+
+/// graphql-transport-ws close code for an operation id already in use.
+const DUPLICATE_ID_CLOSE: u16 = 4409;
 
 /// WebSocket handler: run subscriptions over the graphql-ws protocols.
 pub(super) async fn graphql_ws(
@@ -44,7 +47,7 @@ pub(super) async fn graphql_ws(
 
 /// Serve one socket. An operation refused by the client's rate limit or the
 /// per-socket operation cap gets an `error` for its id; the socket and its
-/// other operations carry on.
+/// other operations carry on. An id already running closes the socket with 4409.
 async fn serve_operations(
     socket: WebSocket,
     schema: FinanceSchema,
@@ -115,7 +118,7 @@ impl Gate {
         }
         let operation = envelope.operation()?;
         if active.contains(&operation.id) {
-            return None;
+            return Some(operation.already_exists());
         }
         if active.len() >= limits::MAX_WS_OPERATIONS {
             let message = format!(
@@ -191,6 +194,14 @@ struct OperationStart {
 }
 
 impl OperationStart {
+    /// The close that ends a socket reusing the id of a running operation.
+    fn already_exists(&self) -> Message {
+        Message::Close(Some(CloseFrame {
+            code: DUPLICATE_ID_CLOSE,
+            reason: format!("Subscriber for {} already exists", self.id).into(),
+        }))
+    }
+
     /// The protocol's `error` message for this operation.
     fn error(&self, message: &str) -> Message {
         let error = serde_json::json!({ "message": message });
@@ -230,6 +241,21 @@ mod tests {
 
         assert!(gate.admit(&frame("complete", 0)).is_none());
         assert!(gate.admit(&frame("subscribe", 99)).is_none());
+    }
+
+    #[test]
+    fn a_running_id_is_refused_with_a_close_and_not_recharged() {
+        let gate = gate();
+        assert!(gate.admit(&frame("subscribe", 1)).is_none());
+
+        for kind in ["subscribe", "start"] {
+            let Some(Message::Close(Some(close))) = gate.admit(&frame(kind, 1)) else {
+                panic!("a repeated {kind} id should close the socket");
+            };
+            assert_eq!(close.code, 4409);
+            assert_eq!(close.reason.as_str(), "Subscriber for 1 already exists");
+        }
+        assert_eq!(gate.active.lock().unwrap().len(), 1);
     }
 
     #[test]
