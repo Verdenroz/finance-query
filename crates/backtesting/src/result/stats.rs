@@ -139,7 +139,7 @@ pub(super) fn calculate_tail_ratio(returns: &[f64]) -> Option<f64> {
     let p5 = interpolated_percentile(&sorted, 0.05).abs();
     let p95 = interpolated_percentile(&sorted, 0.95).abs();
 
-    (p5 > 0.0).then(|| p95 / p5)
+    (p5 > 0.0).then_some(p95 / p5)
 }
 
 /// The `p` quantile of a non-empty ascending slice, interpolated linearly at
@@ -357,8 +357,8 @@ pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (Option<f64>, Op
             });
 
     (
-        (win_count > 0).then(|| win_sum as f64 / win_count as f64),
-        (loss_count > 0).then(|| loss_sum as f64 / loss_count as f64),
+        (win_count > 0).then_some(win_sum as f64 / win_count as f64),
+        (loss_count > 0).then_some(loss_sum as f64 / loss_count as f64),
     )
 }
 
