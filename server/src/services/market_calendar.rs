@@ -16,7 +16,10 @@ fn window(
     today: NaiveDate,
 ) -> (NaiveDate, NaiveDate) {
     let from = from.unwrap_or(today);
-    let to = to.unwrap_or_else(|| from + Days::new(DEFAULT_WINDOW_DAYS));
+    let to = to.unwrap_or_else(|| {
+        from.checked_add_days(Days::new(DEFAULT_WINDOW_DAYS))
+            .unwrap_or(NaiveDate::MAX)
+    });
     (from, to)
 }
 
@@ -76,6 +79,14 @@ mod tests {
         assert_eq!(
             window(Some(date(2026, 12, 30)), None, today()),
             (date(2026, 12, 30), date(2027, 1, 5))
+        );
+    }
+
+    #[test]
+    fn a_from_at_the_last_date_ends_the_window_there() {
+        assert_eq!(
+            window(Some(NaiveDate::MAX), None, today()),
+            (NaiveDate::MAX, NaiveDate::MAX)
         );
     }
 
