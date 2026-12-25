@@ -159,9 +159,9 @@ fn cache_root() -> PathBuf {
 
 /// Per-language offline opus-mt backend.
 pub(crate) struct OpusMtBackend {
-    /// One lazily-initialised translator per target language. The inner
+    /// One lazily-initialised translator per package stem. The inner
     /// `OnceCell` deduplicates concurrent first-use loads of the same language.
-    models: RwLock<HashMap<String, Arc<OnceCell<Arc<OpusTranslator>>>>>,
+    models: RwLock<HashMap<&'static str, Arc<OnceCell<Arc<OpusTranslator>>>>>,
 }
 
 /// Process-wide shared backend instance.
@@ -246,9 +246,15 @@ fn extract_package(bytes: &[u8], dest: &Path) -> Result<(PathBuf, PathBuf)> {
     Ok((model_dir, spm_path))
 }
 
+/// Where the package `stem` is extracted. Keyed by package, since one primary
+/// language (`zh`) has two (Simplified and Traditional).
+fn package_dir(stem: &str) -> PathBuf {
+    cache_root().join(stem)
+}
+
 /// Download + extract (if not cached) and load the translator for `stem`.
-fn load_translator(primary: &str, stem: &'static str) -> Result<OpusTranslator> {
-    let dest = cache_root().join(primary);
+fn load_translator(stem: &'static str) -> Result<OpusTranslator> {
+    let dest = package_dir(stem);
     let model_dir = dest.join("model");
     let spm_path = dest.join("sentencepiece.model");
 
@@ -286,19 +292,16 @@ impl OpusMtBackend {
                 ),
             )
         })?;
-        let primary = target.primary().to_string();
-
         let cell = {
             let mut models = self
                 .models
                 .write()
                 .map_err(|_| translation_error("translation model cache poisoned"))?;
-            models.entry(primary.clone()).or_default().clone()
+            models.entry(stem).or_default().clone()
         };
 
         cell.get_or_try_init(|| async {
-            let primary = primary.clone();
-            let translator = tokio::task::spawn_blocking(move || load_translator(&primary, stem))
+            let translator = tokio::task::spawn_blocking(move || load_translator(stem))
                 .await
                 .map_err(|e| translation_error(format!("model load task failed: {e}")))??;
             tracing::info!(target: log_target!(), lang = %target.code(), "opus-mt model loaded");
@@ -389,6 +392,13 @@ mod tests {
         );
         // Unsupported language has no package.
         assert_eq!(package_for(&Lang::parse("tlh").unwrap()), None);
+    }
+
+    #[test]
+    fn simplified_and_traditional_chinese_load_from_separate_dirs() {
+        let dir = |code| package_dir(package_for(&Lang::parse(code).unwrap()).unwrap());
+        assert_ne!(dir("zh-CN"), dir("zh-TW"));
+        assert_ne!(dir("zh-CN"), cache_root().join("zh"));
     }
 
     #[tokio::test]
