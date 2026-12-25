@@ -39,7 +39,7 @@ pub(crate) async fn get_indices(
         None => String::new(),
     };
     let query = format!(
-        "query {{ indices({}format: {}) {} }}",
+        "query {{ indices({}format: {}) {{ quotes {} errors {{ symbol message }} }} }}",
         args,
         gql_literal!(value_format, format),
         selection
@@ -234,6 +234,49 @@ pub(crate) async fn get_sector_pe(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::handlers::test_support;
+    use axum::{Router, body::Body, http::Request, routing::get};
+    use mockito::Matcher;
+    use serde_json::json;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn failed_indices_are_listed_beside_the_quotes() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/v1/test/getcrumb")
+            .with_body("mock-crumb")
+            .create_async()
+            .await;
+        let batch = json!({"quoteResponse": {"result": [
+            {"symbol": "DX-Y.NYB", "quoteType": "INDEX"},
+        ]}});
+        server
+            .mock("GET", "/v7/finance/quote")
+            .match_query(Matcher::Any)
+            .with_body(batch.to_string())
+            .create_async()
+            .await;
+        let state = test_support::yahoo_state(&server).await;
+        let providers = state.providers.clone();
+        let schema = graphql::build_schema(state);
+        let app = Router::new()
+            .route("/v2/indices", get(get_indices))
+            .layer(Extension(schema));
+        let request = Request::get("/v2/indices?region=currencies&fields=symbol")
+            .body(Body::empty())
+            .unwrap();
+
+        let response = providers.scope(app.oneshot(request)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["quotes"], json!([{"symbol": "DX-Y.NYB"}]), "{body}");
+        assert_eq!(body["errors"].as_array().unwrap().len(), 4, "{body}");
+        assert!(body["errors"][0]["message"].is_string(), "{body}");
+    }
 
     #[test]
     fn market_calendar_selection_keeps_time_beside_detail() {

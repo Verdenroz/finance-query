@@ -202,6 +202,15 @@ type GqlBollingerBandsData {
 }
 
 """
+Result of the batch `calendar` root field: events across every symbol
+plus any per-symbol fetch errors.
+"""
+type GqlCalendarBatch {
+	events: [GqlCalendarEvent!]!
+	errors: [GqlBatchError!]!
+}
+
+"""
 A single upcoming financial event.
 """
 type GqlCalendarEvent {
@@ -1778,6 +1787,15 @@ type GqlIndicatorsSummary {
 	heikinAshi: GqlHeikinAshiCandle
 	zigzagLastPivot: GqlZigZagPoint
 	fibonacciRetracement50: GqlFibonacciLevels
+}
+
+"""
+Result of the batch `indices` root field: successfully fetched index
+quotes plus any per-symbol fetch errors.
+"""
+type GqlIndicesBatch {
+	quotes: [GqlQuote!]!
+	errors: [GqlBatchError!]!
 }
 
 enum GqlIndicesRegion {
@@ -4665,7 +4683,7 @@ type QueryRoot {
 	"""
 	World market indices, optionally filtered by region.
 	"""
-	indices(region: GqlIndicesRegion, format: GqlValueFormat! = RAW): [GqlQuote!]!
+	indices(region: GqlIndicesRegion, format: GqlValueFormat! = RAW): GqlIndicesBatch!
 	"""
 	Fetch sector-level market data.
 	"""
@@ -4973,7 +4991,7 @@ type QueryRoot {
 	and major economic releases) across multiple symbols, merged and
 	sorted ascending by timestamp.
 	"""
-	calendar(symbols: [String!]!, range: GqlTimeRange! = ONE_MONTH): [GqlCalendarEvent!]!
+	calendar(symbols: [String!]!, range: GqlTimeRange! = ONE_MONTH): GqlCalendarBatch!
 	"""
 	A FRED economic data series (e.g. "FEDFUNDS", "CPIAUCSL"). Requires `FRED_API_KEY`.
 	"""

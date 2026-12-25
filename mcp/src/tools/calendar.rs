@@ -38,8 +38,9 @@ pub async fn get_calendar(
     let field_list = parse_fields(fields);
     let selection = build_calendar_selection(field_list.as_deref());
 
-    let query =
-        format!("query {{ calendar(symbols: [{syms_literal}], range: {gql_range}) {selection} }}");
+    let query = format!(
+        "query {{ calendar(symbols: [{syms_literal}], range: {gql_range}) {{ events {selection} errors {{ symbol message }} }} }}"
+    );
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
     let data = unwrap_field(json, "calendar");
     Ok(CallToolResult::success(vec![

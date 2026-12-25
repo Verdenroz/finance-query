@@ -39,7 +39,7 @@ pub(crate) async fn get_calendar(
     let selection = build_rest_calendar_selection(params.fields.as_deref());
 
     let query = format!(
-        "query {{ calendar(symbols: [{}], range: {}) {} }}",
+        "query {{ calendar(symbols: [{}], range: {}) {{ events {} errors {{ symbol message }} }} }}",
         syms_literal, gql_range, selection
     );
 
@@ -62,6 +62,8 @@ mod tests {
     use crate::handlers::test_support;
     use axum::{Router, body::Body, http::Request, routing::get};
     use finance_query_server::limits::MAX_BATCH;
+    use mockito::Matcher;
+    use serde_json::json;
     use tower::ServiceExt;
 
     #[tokio::test]
@@ -82,5 +84,52 @@ mod tests {
             .unwrap();
         let body = String::from_utf8_lossy(&body);
         assert!(body.contains(&MAX_BATCH.to_string()), "{body}");
+    }
+
+    #[tokio::test]
+    async fn a_failed_symbol_is_listed_beside_the_events() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/v1/test/getcrumb")
+            .with_body("mock-crumb")
+            .create_async()
+            .await;
+        let earnings = chrono::Utc::now().timestamp() + 5 * 86_400;
+        let summary = json!({"quoteSummary": {"result": [{
+            "price": {"symbol": "AAPL"},
+            "calendarEvents": {"earnings": {"earningsDate": [{"raw": earnings}]}},
+        }]}});
+        server
+            .mock("GET", "/v10/finance/quoteSummary/AAPL")
+            .match_query(Matcher::Any)
+            .with_body(summary.to_string())
+            .create_async()
+            .await;
+        server
+            .mock("GET", "/v10/finance/quoteSummary/BADSYM")
+            .match_query(Matcher::Any)
+            .with_status(404)
+            .create_async()
+            .await;
+        let state = test_support::yahoo_state(&server).await;
+        let providers = state.providers.clone();
+        let schema = graphql::build_schema(state);
+        let app = Router::new()
+            .route("/v2/calendar", get(get_calendar))
+            .layer(Extension(schema));
+        let request = Request::get("/v2/calendar?symbols=AAPL,BADSYM&fields=symbol")
+            .body(Body::empty())
+            .unwrap();
+
+        let response = providers.scope(app.oneshot(request)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["events"], json!([{"symbol": "AAPL"}]), "{body}");
+        assert_eq!(body["errors"].as_array().unwrap().len(), 1, "{body}");
+        assert_eq!(body["errors"][0]["symbol"], "BADSYM");
+        assert!(!body["errors"][0]["message"].as_str().unwrap().is_empty());
     }
 }

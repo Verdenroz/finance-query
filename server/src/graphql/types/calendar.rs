@@ -7,6 +7,8 @@
 
 use async_graphql::{Json, SimpleObject, Union};
 
+use super::batch::GqlBatchError;
+
 /// Upcoming earnings report with analyst estimate data.
 #[derive(SimpleObject, Debug, Clone, serde::Serialize)]
 #[graphql(rename_fields = "camelCase")]
@@ -116,6 +118,15 @@ impl From<finance_query::EventKind> for GqlEventKind {
             }),
         }
     }
+}
+
+/// Result of the batch `calendar` root field: events across every symbol
+/// plus any per-symbol fetch errors.
+#[derive(SimpleObject, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+pub struct GqlCalendarBatch {
+    pub events: Vec<GqlCalendarEvent>,
+    pub errors: Vec<GqlBatchError>,
 }
 
 impl From<finance_query::CalendarEvent> for GqlCalendarEvent {
