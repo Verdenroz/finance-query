@@ -11,6 +11,7 @@ use futures::stream::{self, StreamExt};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::CongressionalTrade;
 
+use super::client::HouseTradesClient;
 use super::models::PtrIndexEntry;
 use index::{parse_index, parse_us_date};
 use transactions::{parse_transactions, to_congressional_trade};
@@ -44,8 +45,8 @@ fn read_index(reader: impl Read, limit: u64) -> Result<String> {
     Ok(text)
 }
 
-async fn year_ptr_entries(year: i32) -> Result<Vec<PtrIndexEntry>> {
-    let bytes = super::client()?.fetch_year_archive(year).await?;
+async fn year_ptr_entries(client: &HouseTradesClient, year: i32) -> Result<Vec<PtrIndexEntry>> {
+    let bytes = client.fetch_year_archive(year).await?;
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| {
         FinanceError::response_structure(
             "housetrades.zip",
@@ -105,20 +106,7 @@ pub(crate) async fn fetch_congressional_trades_response(
     symbol: &str,
 ) -> Result<Vec<CongressionalTrade>> {
     let symbol = symbol.to_uppercase();
-    let year = Utc::now().year();
-
-    let mut entries = year_ptr_entries(year).await?;
-    if entries.len() < MAX_FILINGS_SCANNED
-        && let Ok(prior) = year_ptr_entries(year - 1).await
-    {
-        entries.extend(prior);
-    }
-    entries.sort_by(|a, b| {
-        parse_us_date(&b.filing_date)
-            .cmp(&parse_us_date(&a.filing_date))
-            .then_with(|| b.doc_id.cmp(&a.doc_id))
-    });
-    entries.truncate(MAX_FILINGS_SCANNED);
+    let entries = recent_ptr_entries(&super::client()?, Utc::now().year()).await?;
 
     let symbol_ref = symbol.as_str();
     let results = stream::iter(entries)
@@ -127,6 +115,31 @@ pub(crate) async fn fetch_congressional_trades_response(
         .collect::<Vec<_>>()
         .await;
     keep_successes(results)
+}
+
+/// The newest [`MAX_FILINGS_SCANNED`] PTR index entries of `year`, topped up
+/// with the previous year's. A `year` archive the Clerk has not published yet
+/// counts as no filings, so early January still scans the previous year.
+async fn recent_ptr_entries(client: &HouseTradesClient, year: i32) -> Result<Vec<PtrIndexEntry>> {
+    let (mut entries, current_missing) = match year_ptr_entries(client, year).await {
+        Ok(entries) => (entries, false),
+        Err(e) if e.is_not_found() => (Vec::new(), true),
+        Err(e) => return Err(e),
+    };
+    if entries.len() < MAX_FILINGS_SCANNED {
+        match year_ptr_entries(client, year - 1).await {
+            Ok(prior) => entries.extend(prior),
+            Err(e) if current_missing => return Err(e),
+            Err(_) => {}
+        }
+    }
+    entries.sort_by(|a, b| {
+        parse_us_date(&b.filing_date)
+            .cmp(&parse_us_date(&a.filing_date))
+            .then_with(|| b.doc_id.cmp(&a.doc_id))
+    });
+    entries.truncate(MAX_FILINGS_SCANNED);
+    Ok(entries)
 }
 
 /// Flatten per-filing results, skipping filings that failed to download.
@@ -273,14 +286,11 @@ mod tests {
             (0usize, 0usize, 0usize, 0usize);
 
         for year in [2021, 2022, 2023, 2024, 2025, 2026] {
-            let entries = super::year_ptr_entries(year).await.expect("index");
+            let client = super::super::client().expect("client");
+            let entries = super::year_ptr_entries(&client, year).await.expect("index");
             let step = (entries.len() / PER_YEAR).max(1);
             for entry in entries.iter().step_by(step).take(PER_YEAR) {
-                let Ok(bytes) = super::super::client()
-                    .expect("client")
-                    .fetch_filing_pdf(year, &entry.doc_id)
-                    .await
-                else {
+                let Ok(bytes) = client.fetch_filing_pdf(year, &entry.doc_id).await else {
                     unfetched += 1;
                     continue;
                 };
@@ -307,6 +317,83 @@ mod tests {
             "too many fetches failed to quote a rate"
         );
         assert_eq!(other, 0, "unexpected extraction failures");
+    }
+
+    fn year_archive(year: i32) -> Vec<u8> {
+        use std::io::Write;
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        zip.start_file(format!("{year}FD.txt"), options).unwrap();
+        write!(
+            zip,
+            "Prefix\tLast\tFirst\tSuffix\tFilingType\tStateDst\tYear\tFilingDate\tDocID\n\
+             Hon.\tAderholt\tRobert B.\t\tP\tAL04\t{year}\t12/10/{year}\t20032062\n"
+        )
+        .unwrap();
+        zip.finish().unwrap().into_inner()
+    }
+
+    async fn archive_server(current: usize, prior: usize) -> mockito::ServerGuard {
+        let mut server = mockito::Server::new_async().await;
+        for (year, status) in [(2027, current), (2026, prior)] {
+            server
+                .mock(
+                    "GET",
+                    format!("/public_disc/financial-pdfs/{year}FD.zip").as_str(),
+                )
+                .with_status(status)
+                .with_body(year_archive(year))
+                .create_async()
+                .await;
+        }
+        server
+    }
+
+    fn test_client(server: &mockito::ServerGuard) -> HouseTradesClient {
+        HouseTradesClient::new(
+            std::time::Duration::from_secs(5),
+            std::sync::Arc::new(finance_query_base::support::rate_limiter::RateLimiter::new(
+                100.0,
+            )),
+            server.url(),
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn an_unpublished_current_year_archive_still_scans_the_prior_year() {
+        let server = archive_server(404, 200).await;
+        let entries = recent_ptr_entries(&test_client(&server), 2027)
+            .await
+            .unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].year, 2026);
+        assert_eq!(entries[0].doc_id, "20032062");
+    }
+
+    #[tokio::test]
+    async fn a_failing_current_year_archive_is_an_error() {
+        let server = archive_server(503, 200).await;
+        let err = recent_ptr_entries(&test_client(&server), 2027)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::ExternalApi { status: 503, .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unpublished_current_year_surfaces_a_prior_year_failure() {
+        let server = archive_server(404, 503).await;
+        let err = recent_ptr_entries(&test_client(&server), 2027)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::ExternalApi { status: 503, .. }),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]
