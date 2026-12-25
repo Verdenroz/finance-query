@@ -734,7 +734,7 @@ mod tests {
         async fn without_sender(ws: WebSocketUpgrade) -> Response {
             ws.on_upgrade(|socket| async move {
                 let (mut sender, receiver) = socket.split();
-                let client = Arc::new(ClientState::new(&[], None));
+                let client = Arc::new(ClientState::new(&[], None, test_gauge()));
                 let (out_tx, _) = mpsc::channel(1);
                 run_recv_task(receiver, client, StreamHub::new(), out_tx, None).await;
                 let _ = sender.send(Message::Text("ended".into())).await;
