@@ -337,6 +337,16 @@ impl Tickers {
         for (chunk, result) in fetched {
             match result {
                 Ok(parsed_sparks) => {
+                    let parsed_sparks: Vec<(String, Spark)> = parsed_sparks
+                        .into_iter()
+                        .map(|(symbol, spark)| {
+                            let key = chunk
+                                .iter()
+                                .find(|requested| requested.eq_ignore_ascii_case(&symbol))
+                                .map_or(symbol, |requested| requested.to_string());
+                            (key, spark)
+                        })
+                        .collect();
                     if self.cache_mode.enabled() {
                         let mut cache = self.spark_cache.write().await;
                         for (symbol, spark) in &parsed_sparks {
