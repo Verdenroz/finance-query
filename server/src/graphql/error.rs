@@ -129,11 +129,11 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         FinanceError::InvalidParameter { .. } | FinanceError::Indicator(_) => ("BAD_REQUEST", 400),
         FinanceError::RateLimited { .. } => ("RATE_LIMITED", 429),
         _ if err.category() == ErrorCategory::Timeout => ("TIMEOUT", 504),
-        // Auth failures concern the server's own provider keys, not the caller.
         FinanceError::Server {
             status: status @ (404 | 429 | 504),
             ..
         } => ("SERVER_ERROR", *status),
+        // Auth failures concern the server's own provider keys, not the caller.
         FinanceError::Http { .. }
         | FinanceError::Network { .. }
         | FinanceError::AuthenticationFailed { .. }
