@@ -354,7 +354,8 @@ pub struct Derived<R> {
 
 impl<R: IndicatorRef> Derived<R> {
     pub(super) fn new(operand: R, kind: WindowKind, n: usize) -> Self {
-        let warmup = operand.warmup_bars() + kind.warmup(n);
+        // An operand with no warmup still has its first value on bar 0, one bar in.
+        let warmup = operand.warmup_bars().max(1) + kind.warmup(n);
         let key = format!("{}({},{})", kind.name(), operand.key(), n);
         let source = WindowSource {
             operand: operand.clone(),
@@ -572,7 +573,7 @@ mod tests {
         let series = series_of(&candles, r.clone());
 
         assert_eq!(keys, ["lag(close,1)", "highest(lag(close,1),5)"]);
-        assert_eq!(r.custom_indicators()[1].warmup_bars(), 5);
+        assert_eq!(r.custom_indicators()[1].warmup_bars(), 6);
         assert_eq!(series[4], None);
         assert_eq!(
             series[5],
@@ -599,6 +600,17 @@ mod tests {
 
         assert!(!result.trades.is_empty());
         assert!(result.trades.iter().all(|t| t.entry_timestamp >= 250));
+    }
+
+    #[test]
+    fn window_warmup_over_a_price_counts_its_first_value() {
+        let candles = wavy_candles(30);
+        for r in [close().lag(3), close().highest(4)] {
+            let first = series_of(&candles, r.clone())
+                .iter()
+                .position(Option::is_some);
+            assert_eq!(first.map(|i| i + 1), Some(r.warmup_bars()), "{}", r.key());
+        }
     }
 
     #[test]
