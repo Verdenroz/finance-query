@@ -10,7 +10,7 @@ use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::corporate::news::News;
-use finance_query_base::support::common::encode_path_segment;
+use finance_query_base::support::common::{encode_path_segment, status_error};
 use finance_query_base::support::scrapers::html;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -181,31 +181,41 @@ fn eastern_time(stamp: &str) -> Option<i64> {
 
 /// Scrape news for a specific stock symbol.
 pub(crate) async fn scrape_symbol_news(config: &ClientConfig, symbol: &str) -> Result<Vec<News>> {
-    let urls = build_symbol_urls(symbol);
-
     let client = with_proxy(builder(config.timeout), config)?.build()?;
+    first_news(&client, symbol, build_symbol_urls(symbol)).await
+}
 
+/// News from the first of `urls` that has any. Not found only when every page
+/// answered without news; otherwise the first failure.
+async fn first_news(
+    client: &reqwest::Client,
+    symbol: &str,
+    urls: Vec<String>,
+) -> Result<Vec<News>> {
+    let mut failure = None;
     for url in urls {
         info!(target: log_target!(), "Trying URL: {}", url);
 
         match client.get(&url).send().await {
             Ok(response) if response.status().is_success() => {
-                let html = response.text().await?;
-
-                let news = parse_news(&html, Utc::now());
+                let news = parse_news(&response.text().await?, Utc::now());
                 if !news.is_empty() {
                     return Ok(news);
                 }
             }
-            Ok(_) => continue,
-            Err(_) => continue,
+            Ok(response) if response.status() == reqwest::StatusCode::NOT_FOUND => {}
+            Ok(response) => {
+                failure.get_or_insert_with(|| status_error(Provider::Yahoo, response.status()));
+            }
+            Err(error) => {
+                failure.get_or_insert(error.into());
+            }
         }
     }
 
-    Err(FinanceError::symbol_not_found(
-        symbol,
-        "Could not find news for symbol",
-    ))
+    Err(failure.unwrap_or_else(|| {
+        FinanceError::symbol_not_found(symbol, "Could not find news for symbol")
+    }))
 }
 
 /// Scrape general market news.
@@ -290,6 +300,54 @@ mod tests {
                 "https://stockanalysis.com/etf/A%2FB%3Fx",
                 "https://stockanalysis.com/quote/otc/A%2FB%3Fx",
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_outage_is_not_reported_as_an_unknown_symbol() {
+        let mut server = mockito::Server::new_async().await;
+        let _missing = server
+            .mock("GET", "/stocks/acme")
+            .with_status(404)
+            .create_async()
+            .await;
+        let _down = server
+            .mock("GET", "/etf/acme")
+            .with_status(503)
+            .create_async()
+            .await;
+        let urls = vec![
+            format!("{}/stocks/acme", server.url()),
+            format!("{}/etf/acme", server.url()),
+        ];
+
+        let error = first_news(&reqwest::Client::new(), "ACME", urls)
+            .await
+            .unwrap_err();
+
+        assert!(
+            !matches!(error, FinanceError::SymbolNotFound { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_symbol_with_no_pages_is_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _missing = server
+            .mock("GET", "/stocks/acme")
+            .with_status(404)
+            .create_async()
+            .await;
+        let urls = vec![format!("{}/stocks/acme", server.url())];
+
+        let error = first_news(&reqwest::Client::new(), "ACME", urls)
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(error, FinanceError::SymbolNotFound { .. }),
+            "{error:?}"
         );
     }
 
