@@ -4178,8 +4178,8 @@ type GqlTranscriptParagraph {
 	speaker: String
 	role: String
 	company: String
-	start: Float!
-	end: Float!
+	start: Float
+	end: Float
 	text: String!
 }
 

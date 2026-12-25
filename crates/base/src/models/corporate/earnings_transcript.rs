@@ -76,10 +76,10 @@ pub struct TranscriptParagraph {
     pub role: Option<String>,
     /// Company the speaker represents.
     pub company: Option<String>,
-    /// Start time in seconds from the start of the call.
-    pub start: f64,
-    /// End time in seconds from the start of the call.
-    pub end: f64,
+    /// Start time in seconds from the start of the call, when the provider reports it.
+    pub start: Option<f64>,
+    /// End time in seconds from the start of the call, when the provider reports it.
+    pub end: Option<f64>,
     /// Spoken text.
     pub text: String,
     /// Sentiment score for this paragraph (VADER lexicon-based).

@@ -41,7 +41,7 @@ pub struct GqlTranscriptParagraph {
     pub speaker: Option<String>,
     pub role: Option<String>,
     pub company: Option<String>,
-    pub start: f64,
-    pub end: f64,
+    pub start: Option<f64>,
+    pub end: Option<f64>,
     pub text: String,
 }
