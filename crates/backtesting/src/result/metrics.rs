@@ -286,7 +286,12 @@ impl PerformanceMetrics {
             .last()
             .map(|e| e.equity)
             .unwrap_or(initial_capital);
-        let total_return = (final_equity / initial_capital) - 1.0;
+        // A portfolio symbol allocated nothing starts and ends with zero capital.
+        let total_return = if initial_capital > 0.0 {
+            (final_equity / initial_capital) - 1.0
+        } else {
+            0.0
+        };
         Self {
             total_return,
             annualized_return: (years_spanned(equity_curve) > 0.0).then_some(0.0),
