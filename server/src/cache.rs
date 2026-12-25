@@ -279,6 +279,25 @@ impl Cache {
         F: FnOnce() -> Fut,
         Fut: std::future::Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
     {
+        self.get_or_fetch_complete(key, ttl, market_open, |_| true, fetch)
+            .await
+    }
+
+    /// [`Self::get_or_fetch`], returning but not caching a value that `complete`
+    /// rejects.
+    pub async fn get_or_fetch_complete<T, F, Fut>(
+        &self,
+        key: &str,
+        ttl: CacheTtl,
+        market_open: bool,
+        complete: impl FnOnce(&serde_json::Value) -> bool,
+        fetch: F,
+    ) -> Result<T, Box<dyn std::error::Error + Send + Sync>>
+    where
+        T: Serialize + DeserializeOwned + Clone,
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
+    {
         // Try cache first
         if let Some(cached) = self.get::<T>(key).await {
             return Ok(cached);
@@ -289,6 +308,7 @@ impl Cache {
 
         // Cache the result
         if let Ok(json) = serde_json::to_value(&value)
+            && complete(&json)
             && let Some(ttl_seconds) = write_ttl(&json, ttl, market_open)
         {
             self.set(key, &json, ttl_seconds).await;
