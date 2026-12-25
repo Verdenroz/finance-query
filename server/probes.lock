@@ -641,6 +641,7 @@
         "[].dataPoints[].form": "always",
         "[].dataPoints[].fp": "always",
         "[].dataPoints[].fy": "always",
+        "[].dataPoints[].start": "always",
         "[].dataPoints[].val": "always",
         "[].description": "always",
         "[].label": "always",
