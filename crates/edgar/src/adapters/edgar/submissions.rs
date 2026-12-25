@@ -28,7 +28,7 @@ pub(crate) struct EdgarSubmissionsDTO {
     #[serde(default)]
     tickers: Vec<String>,
     #[serde(default)]
-    exchanges: Vec<String>,
+    exchanges: Vec<Option<String>>,
     #[serde(default)]
     state_of_incorporation: Option<String>,
     #[serde(default)]
@@ -63,7 +63,11 @@ impl From<EdgarSubmissionsDTO> for EdgarSubmissions {
             sic: non_empty(d.sic),
             sic_description: non_empty(d.sic_description),
             tickers: d.tickers,
-            exchanges: d.exchanges,
+            exchanges: d
+                .exchanges
+                .into_iter()
+                .map(Option::unwrap_or_default)
+                .collect(),
             state_of_incorporation: non_empty(d.state_of_incorporation),
             fiscal_year_end: non_empty(d.fiscal_year_end),
             ein: non_empty(d.ein),
@@ -257,6 +261,16 @@ mod tests {
         serde_json::from_str::<EdgarSubmissionsDTO>(body)
             .unwrap()
             .into()
+    }
+
+    #[test]
+    fn a_ticker_with_no_listed_exchange_keeps_its_slot() {
+        let body = r#"{"cik":"2156068","tickers":["INBT","INBTW"],"exchanges":[null,"Nasdaq"]}"#;
+        let subs: EdgarSubmissions = serde_json::from_str::<EdgarSubmissionsDTO>(body)
+            .unwrap()
+            .into();
+        assert_eq!(subs.tickers, ["INBT", "INBTW"]);
+        assert_eq!(subs.exchanges, ["", "Nasdaq"]);
     }
 
     #[test]

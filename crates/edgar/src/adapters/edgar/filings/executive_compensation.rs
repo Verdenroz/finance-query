@@ -32,6 +32,19 @@ static FOOTNOTE_MARKER: LazyLock<Regex> =
 /// cells than columns since a real "0" or "1" figure looks the same.
 static BARE_FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{1,2}$").unwrap());
 
+/// A superscript holding only footnote marks, whose digits would otherwise
+/// run into the figure or year beside it once tags are stripped.
+static SUP_MARKER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?is)<sup\b[^>]*>(?:\s|&#160;|&nbsp;|<[^>]*>|[0-9a-z(),*\u{2020}\u{2021}])*?</sup>",
+    )
+    .unwrap()
+});
+
+/// Parenthesised footnote marks leading or trailing a cell's text.
+static EDGE_MARKERS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:\(\d{1,2}\)\s*)+|(?:\s*\(\d{1,2}\))+$").unwrap());
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Column {
     Name,
@@ -93,9 +106,16 @@ fn parse_dollar(s: &str) -> Option<f64> {
 fn row_cells(row_html: &str) -> Vec<String> {
     html::find_all(row_html, "td")
         .iter()
-        .map(|c| c.text().trim().to_string())
+        .map(|c| cell_text(c.inner))
         .filter(|t| !t.is_empty() && t != "$" && !FOOTNOTE_MARKER.is_match(t))
         .collect()
+}
+
+/// A cell's text with its footnote marks removed.
+fn cell_text(cell_html: &str) -> String {
+    let unmarked = format!("<td>{}</td>", SUP_MARKER.replace_all(cell_html, ""));
+    let text = html::find_first(&unmarked, "td").map_or_else(String::new, |c| c.text());
+    EDGE_MARKERS.replace_all(text.trim(), "").trim().to_string()
 }
 
 /// Index and cells of the first row carrying real content. Some filers open
@@ -457,6 +477,53 @@ mod tests {
         assert_eq!(parse_dollar("3,000,000"), Some(3_000_000.0));
         assert_eq!(parse_dollar("\u{2014}"), None);
         assert_eq!(parse_dollar(""), None);
+    }
+
+    #[test]
+    fn footnote_marks_inside_a_cell_are_not_read_as_digits() {
+        let cells = row_cells(
+            r#"<tr>
+            <td>1,759,518(3)</td><td>1,759,518<sup>3</sup></td><td>(3) 1,759,518</td>
+            <td>950<sup>(3)</sup></td><td>&#8212;<sup>3</sup></td><td>&#8212;(3)</td>
+            <td>2025(1)</td><td>2025<sup>1,2</sup></td><td>4,200 (12)(13)</td>
+            <td>(3)(4)</td><td><sup>*</sup></td>
+            <td>Tim Cook<sup>(1)</sup> Chief Executive Officer<sup>(2)</sup></td>
+            <td><sup>(1)</sup>1,759,518<sup>(2)</sup></td>
+            </tr>"#,
+        );
+        assert_eq!(
+            cells,
+            [
+                "1,759,518",
+                "1,759,518",
+                "1,759,518",
+                "950",
+                "\u{2014}",
+                "\u{2014}",
+                "2025",
+                "2025",
+                "4,200",
+                "Tim Cook Chief Executive Officer",
+                "1,759,518"
+            ]
+        );
+        assert_eq!(parse_dollar(&cells[3]), Some(950.0));
+        assert_eq!(parse_dollar(&cells[4]), None);
+    }
+
+    #[test]
+    fn a_footnoted_year_and_figure_still_parse_the_row() {
+        let page = table_page(
+            r#"<tr>
+            <td>Tim&#160;Cook</td><td>2025<sup>(1)</sup></td><td>3,000,000</td>
+            <td>57,535,293</td><td>12,000,000</td>
+            <td>1,759,518(3)</td><td>74,294,811</td>
+            </tr>"#,
+        );
+        let rows = parse_summary_compensation_table(&page).unwrap();
+        assert_eq!(rows[0].year, Some(2025));
+        assert_eq!(rows[0].other_compensation, Some(1_759_518.0));
+        assert_eq!(rows[0].total, Some(74_294_811.0));
     }
 
     #[tokio::test]

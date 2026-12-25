@@ -2,9 +2,11 @@
 //!
 //! Scrapes news from stockanalysis.com
 
+use crate::adapters::yahoo::auth::with_proxy;
 use chrono::{DateTime, FixedOffset, NaiveDateTime, Utc};
 use finance_query_base::InitOptions;
 use finance_query_base::Provider;
+use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::corporate::news::News;
@@ -77,10 +79,13 @@ static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLoc
 
 /// Build a reqwest client with the StockAnalysis user agent.
 fn build_client(timeout: std::time::Duration) -> Result<reqwest::Client> {
-    Ok(reqwest::Client::builder()
+    Ok(builder(timeout).build()?)
+}
+
+fn builder(timeout: std::time::Duration) -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
         .timeout(timeout)
-        .build()?)
 }
 
 /// Parse a Yahoo Finance symbol into base symbol and StockAnalysis exchange code.
@@ -175,10 +180,10 @@ fn eastern_time(stamp: &str) -> Option<i64> {
 }
 
 /// Scrape news for a specific stock symbol.
-pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
+pub(crate) async fn scrape_symbol_news(config: &ClientConfig, symbol: &str) -> Result<Vec<News>> {
     let urls = build_symbol_urls(symbol);
 
-    let client = build_client(InitOptions::default().request_timeout())?;
+    let client = with_proxy(builder(config.timeout), config)?.build()?;
 
     for url in urls {
         info!(target: log_target!(), "Trying URL: {}", url);
@@ -349,9 +354,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn symbol_news_goes_through_the_configured_proxy() {
+        let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let config = ClientConfig {
+            proxy: Some(format!("http://{}", proxy.local_addr().unwrap())),
+            timeout: std::time::Duration::from_millis(500),
+            ..ClientConfig::default()
+        };
+        let scrape = tokio::spawn(async move { scrape_symbol_news(&config, "AAPL").await });
+
+        let (mut conn, _) = tokio::time::timeout(std::time::Duration::from_secs(5), proxy.accept())
+            .await
+            .expect("no request reached the proxy")
+            .unwrap();
+        let mut head = [0u8; 256];
+        let n = tokio::io::AsyncReadExt::read(&mut conn, &mut head)
+            .await
+            .unwrap();
+        drop(conn);
+        assert!(String::from_utf8_lossy(&head[..n]).contains("stockanalysis.com"));
+        assert!(scrape.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
     #[ignore = "requires network access"]
     async fn test_scrape_symbol_news() {
-        let news = scrape_symbol_news("AAPL").await;
+        let news = scrape_symbol_news(&ClientConfig::default(), "AAPL").await;
         assert!(news.is_ok(), "Failed: {:?}", news.err());
         let articles = news.unwrap();
         assert!(!articles.is_empty());

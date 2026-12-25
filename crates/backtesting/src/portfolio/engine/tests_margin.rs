@@ -7,7 +7,7 @@ use finance_query_types::indicators::Indicator;
 
 use super::super::config::PortfolioConfig;
 use super::tests::{FirstBarDirectionalEntry, FirstBarLongElseHold, make_candles};
-use super::{PortfolioEngine, SymbolData};
+use super::{PortfolioEngine, PortfolioResult, SymbolData};
 
 #[derive(Clone)]
 struct ShortThenScaleIn;
@@ -392,4 +392,39 @@ fn test_a_nan_close_on_one_symbol_does_not_hide_a_margin_call() {
         .unwrap();
 
     assert_eq!(margin_calls(&result), 1);
+}
+
+fn run_with_flat_commission_fn(fee: f64, position_size_fraction: f64) -> PortfolioResult {
+    let data = vec![SymbolData::new(
+        "A",
+        make_candles(&[100.0, 101.0, 102.0, 103.0, 104.0, 105.0]),
+    )];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .slippage_rate(0.0)
+            .position_size_fraction(position_size_fraction)
+            .commission_fn(move |_, _| fee)
+            .build()
+            .unwrap(),
+    );
+
+    PortfolioEngine::new(config)
+        .run(&data, |_| LongAtBar { bar: 1 })
+        .unwrap()
+}
+
+#[test]
+fn test_full_allocation_long_fits_custom_commission() {
+    let result = run_with_flat_commission_fn(1.0, 1.0);
+
+    let trades = &result.symbols["A"].trades;
+    assert_eq!(trades.len(), 1);
+    assert!(trades[0].entry_price * trades[0].quantity + 1.0 <= result.initial_capital);
+}
+
+#[test]
+fn test_commission_above_the_allocation_opens_nothing() {
+    let result = run_with_flat_commission_fn(6_000.0, 0.5);
+
+    assert!(result.symbols["A"].trades.is_empty());
 }
