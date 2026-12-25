@@ -987,7 +987,7 @@ pub const GQL_EDGAR_FACTS_VALID_FIELDS: &[&str] = &[
     "dataPoints",
 ];
 pub const EDGAR_FACTS_COMPOSITE_FIELDS: &[(&str, &str)] =
-    &[("dataPoints", "{ end val fy fp form }")];
+    &[("dataPoints", "{ start end val fy fp form }")];
 
 /// Valid GraphQL field names for `GqlEdgarSubmissions` (top-level `edgarSubmissions` field).
 pub const GQL_EDGAR_SUBMISSIONS_VALID_FIELDS: &[&str] = &[
@@ -1385,6 +1385,15 @@ pub const SECTOR_PERFORMANCE_HISTORY_COMPOSITE_FIELDS: &[(&str, &str)] =
 
 #[cfg(test)]
 mod valid_field_tests {
+    #[test]
+    fn facts_data_points_carry_their_period_start() {
+        let (_, selection) = super::EDGAR_FACTS_COMPOSITE_FIELDS
+            .iter()
+            .find(|(name, _)| *name == "dataPoints")
+            .unwrap();
+        assert!(selection.contains("start end"), "{selection}");
+    }
+
     /// async-graphql's camelCase rename is not the same transform as splitting
     /// on `_` and capitalising, so a hand-derived name can be subtly wrong.
     /// The schema is the authority, so compare against it.
