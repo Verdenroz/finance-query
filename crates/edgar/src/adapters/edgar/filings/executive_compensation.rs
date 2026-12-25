@@ -32,6 +32,12 @@ static FOOTNOTE_MARKER: LazyLock<Regex> =
 /// cells than columns since a real "0" or "1" figure looks the same.
 static BARE_FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{1,2}$").unwrap());
 
+/// The leading amount of a figure cell. Comma grouping bounds it, so a
+/// footnote marker in the same cell (`1,759,518(3)`, `1,759,518<sup>3</sup>`)
+/// is not read as more digits.
+static AMOUNT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?").unwrap());
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Column {
     Name,
@@ -78,13 +84,7 @@ fn classify_header(text: &str) -> Column {
 }
 
 fn parse_dollar(s: &str) -> Option<f64> {
-    let cleaned: String = s
-        .chars()
-        .filter(|c| c.is_ascii_digit() || *c == '.')
-        .collect();
-    (!cleaned.is_empty())
-        .then(|| cleaned.parse().ok())
-        .flatten()
+    AMOUNT.find(s)?.as_str().replace(',', "").parse().ok()
 }
 
 /// Non-empty, non-footnote-marker cell text for one `<tr>`, the same
@@ -457,6 +457,25 @@ mod tests {
         assert_eq!(parse_dollar("3,000,000"), Some(3_000_000.0));
         assert_eq!(parse_dollar("\u{2014}"), None);
         assert_eq!(parse_dollar(""), None);
+    }
+
+    #[test]
+    fn a_footnote_marker_in_the_figure_cell_is_not_part_of_the_amount() {
+        assert_eq!(parse_dollar("1,759,518(3)"), Some(1_759_518.0));
+        assert_eq!(parse_dollar("$ 2,500.50 (4)(5)"), Some(2_500.5));
+        assert_eq!(parse_dollar("1759518"), Some(1_759_518.0));
+
+        let page = table_page(
+            r#"<tr>
+            <td>Tim&#160;Cook</td><td>2025</td><td>3,000,000</td>
+            <td>57,535,293</td><td>12,000,000</td>
+            <td>1,759,518<sup>3</sup></td><td>74,294,811</td>
+            </tr>"#,
+        );
+        let rows = parse_summary_compensation_table(&page).unwrap();
+        assert_eq!(rows[0].year, Some(2025));
+        assert_eq!(rows[0].other_compensation, Some(1_759_518.0));
+        assert_eq!(rows[0].total, Some(74_294_811.0));
     }
 
     #[tokio::test]
