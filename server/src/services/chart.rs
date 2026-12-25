@@ -16,6 +16,14 @@ fn now_unix_secs() -> i64 {
         .as_secs() as i64
 }
 
+/// Whether `chart` carries every event list the request asked for.
+fn has_requested_events(chart: &serde_json::Value, events: bool) -> bool {
+    !events
+        || ["dividends", "splits", "capitalGains"]
+            .iter()
+            .all(|key| chart.get(key).is_some())
+}
+
 /// Fetch chart data, optionally with absolute date boundaries.
 ///
 /// When `start` is `Some`, uses `chart_range` with absolute timestamps (not cached).
@@ -97,10 +105,11 @@ pub async fn get_chart(
     let symbol = symbol.to_string();
 
     cache
-        .get_or_fetch(
+        .get_or_fetch_complete(
             &cache_key,
             cache::ttl::CHART,
             cache::is_market_open(),
+            |chart| has_requested_events(chart, events),
             || async move {
                 let ticker = Ticker::new(&symbol).await?;
                 let chart = ticker.chart(interval, range).await?;
@@ -244,5 +253,15 @@ mod tests {
         retain_within(&mut timestamps, |&t| t, 200, 300);
 
         assert_eq!(timestamps, [200, 250, 300]);
+    }
+
+    #[test]
+    fn a_chart_missing_requested_events_is_incomplete() {
+        let failed = serde_json::json!({ "symbol": "AAPL", "candles": [] });
+        assert!(!has_requested_events(&failed, true));
+        assert!(has_requested_events(&failed, false));
+
+        let empty = serde_json::json!({ "dividends": [], "splits": [], "capitalGains": [] });
+        assert!(has_requested_events(&empty, true));
     }
 }
