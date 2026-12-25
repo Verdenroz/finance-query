@@ -32,11 +32,16 @@ static FOOTNOTE_MARKER: LazyLock<Regex> =
 /// cells than columns since a real "0" or "1" figure looks the same.
 static BARE_FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{1,2}$").unwrap());
 
-/// The leading amount of a figure cell. Comma grouping bounds it, so a
-/// footnote marker in the same cell (`1,759,518(3)`, `1,759,518<sup>3</sup>`)
-/// is not read as more digits.
-static AMOUNT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?").unwrap());
+/// A superscript holding only footnote marks, whose digits would otherwise
+/// run into the figure or year beside it once tags are stripped.
+static SUP_MARKER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?is)<sup\b[^>]*>(?:\s|&#160;|&nbsp;|<[^>]*>|[0-9a-z(),*\u{2020}\u{2021}])*</sup>")
+        .unwrap()
+});
+
+/// Parenthesised footnote marks leading or trailing a cell's text.
+static EDGE_MARKERS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:\(\d{1,2}\)\s*)+|(?:\s*\(\d{1,2}\))+$").unwrap());
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Column {
@@ -84,7 +89,13 @@ fn classify_header(text: &str) -> Column {
 }
 
 fn parse_dollar(s: &str) -> Option<f64> {
-    AMOUNT.find(s)?.as_str().replace(',', "").parse().ok()
+    let cleaned: String = s
+        .chars()
+        .filter(|c| c.is_ascii_digit() || *c == '.')
+        .collect();
+    (!cleaned.is_empty())
+        .then(|| cleaned.parse().ok())
+        .flatten()
 }
 
 /// Non-empty, non-footnote-marker cell text for one `<tr>`, the same
@@ -93,9 +104,16 @@ fn parse_dollar(s: &str) -> Option<f64> {
 fn row_cells(row_html: &str) -> Vec<String> {
     html::find_all(row_html, "td")
         .iter()
-        .map(|c| c.text().trim().to_string())
+        .map(|c| cell_text(c.inner))
         .filter(|t| !t.is_empty() && t != "$" && !FOOTNOTE_MARKER.is_match(t))
         .collect()
+}
+
+/// A cell's text with its footnote marks removed.
+fn cell_text(cell_html: &str) -> String {
+    let unmarked = format!("<td>{}</td>", SUP_MARKER.replace_all(cell_html, ""));
+    let text = html::find_first(&unmarked, "td").map_or_else(String::new, |c| c.text());
+    EDGE_MARKERS.replace_all(text.trim(), "").trim().to_string()
 }
 
 /// Index and cells of the first row carrying real content. Some filers open
@@ -460,16 +478,40 @@ mod tests {
     }
 
     #[test]
-    fn a_footnote_marker_in_the_figure_cell_is_not_part_of_the_amount() {
-        assert_eq!(parse_dollar("1,759,518(3)"), Some(1_759_518.0));
-        assert_eq!(parse_dollar("$ 2,500.50 (4)(5)"), Some(2_500.5));
-        assert_eq!(parse_dollar("1759518"), Some(1_759_518.0));
+    fn footnote_marks_inside_a_cell_are_not_read_as_digits() {
+        let cells = row_cells(
+            r#"<tr>
+            <td>1,759,518(3)</td><td>1,759,518<sup>3</sup></td><td>(3) 1,759,518</td>
+            <td>950<sup>(3)</sup></td><td>&#8212;<sup>3</sup></td><td>&#8212;(3)</td>
+            <td>2025(1)</td><td>2025<sup>1,2</sup></td><td>4,200 (12)(13)</td>
+            <td>(3)(4)</td><td><sup>*</sup></td>
+            </tr>"#,
+        );
+        assert_eq!(
+            cells,
+            [
+                "1,759,518",
+                "1,759,518",
+                "1,759,518",
+                "950",
+                "\u{2014}",
+                "\u{2014}",
+                "2025",
+                "2025",
+                "4,200"
+            ]
+        );
+        assert_eq!(parse_dollar(&cells[3]), Some(950.0));
+        assert_eq!(parse_dollar(&cells[4]), None);
+    }
 
+    #[test]
+    fn a_footnoted_year_and_figure_still_parse_the_row() {
         let page = table_page(
             r#"<tr>
-            <td>Tim&#160;Cook</td><td>2025</td><td>3,000,000</td>
+            <td>Tim&#160;Cook</td><td>2025<sup>(1)</sup></td><td>3,000,000</td>
             <td>57,535,293</td><td>12,000,000</td>
-            <td>1,759,518<sup>3</sup></td><td>74,294,811</td>
+            <td>1,759,518(3)</td><td>74,294,811</td>
             </tr>"#,
         );
         let rows = parse_summary_compensation_table(&page).unwrap();
