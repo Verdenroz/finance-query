@@ -164,7 +164,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
             finance_query::CalendarDetail::Ipo {
                 company,
                 exchange,
-                actions,
+                status,
                 shares,
                 price_range,
                 market_cap,
@@ -172,7 +172,7 @@ impl From<finance_query::CalendarDetail> for GqlMarketCalendarDetail {
             } => GqlMarketCalendarDetail::Ipo(GqlMarketIpoDetail {
                 company,
                 exchange,
-                actions: actions.map(|a| a.to_string()),
+                actions: status.map(|s| s.to_string()),
                 shares,
                 price_range,
                 market_cap,

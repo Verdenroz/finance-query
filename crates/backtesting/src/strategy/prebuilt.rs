@@ -241,7 +241,7 @@ impl Strategy for RsiReversal {
     }
 
     fn warmup_period(&self) -> usize {
-        self.period + 1
+        self.period + 2
     }
 
     fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
@@ -787,7 +787,7 @@ impl Strategy for DonchianBreakout {
     }
 
     fn warmup_period(&self) -> usize {
-        self.period
+        self.period + 1
     }
 
     fn on_candle(&self, ctx: &StrategyContext) -> Result<Signal> {
@@ -1283,5 +1283,25 @@ mod tests {
         assert_eq!(invalid_param(BollingerMeanReversion::default()), None);
         assert_eq!(invalid_param(SupertrendFollow::default()), None);
         assert_eq!(invalid_param(DonchianBreakout::default()), None);
+    }
+
+    #[test]
+    fn warmup_leaves_a_previous_value_on_the_first_bar() {
+        let candles: Vec<Candle> = (0..60)
+            .map(|i| make_candle(i, 100.0 + (i as f64 * 0.4).sin() * 5.0))
+            .collect();
+        fn first_previous<S: Strategy>(candles: &[Candle], strategy: S, key: &str) -> Option<f64> {
+            let map = crate::engine::precompute(candles, &strategy).unwrap();
+            map[key][strategy.warmup_period() - 2]
+        }
+        assert!(first_previous(&candles, RsiReversal::new(14), "rsi_14").is_some());
+        assert!(
+            first_previous(
+                &candles,
+                DonchianBreakout::new(20),
+                "donchian_channels_upper_20"
+            )
+            .is_some()
+        );
     }
 }

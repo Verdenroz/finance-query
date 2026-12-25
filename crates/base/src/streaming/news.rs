@@ -84,6 +84,7 @@ impl NewsStream {
                 fetch_answering,
                 broadcast_tx,
                 command_rx,
+                CHANNEL_CAPACITY,
             )
         });
         NewsStream { inner }
@@ -210,6 +211,7 @@ async fn run_feed_loop<F, Fut>(
     fetch: F,
     broadcast_tx: broadcast::Sender<FeedEntry>,
     mut command_rx: mpsc::Receiver<FeedCommand>,
+    capacity: usize,
 ) -> Result<()>
 where
     F: Fn(Vec<FeedSource>) -> Fut,
@@ -234,10 +236,14 @@ where
                 match fetch(batch).await {
                     Ok(entries) => {
                         poll += 1;
+                        // A poll sends no more than the channel holds, so the overflow waits
+                        // unseen for the next poll instead of displacing the newest entries.
+                        let mut sent = 0;
                         for entry in entries {
                             if let Some(last) = seen.get_mut(&entry.link) {
                                 *last = poll;
-                            } else {
+                            } else if sent < capacity {
+                                sent += 1;
                                 seen.insert(entry.link.clone(), poll);
                                 let _ = broadcast_tx.send(entry);
                             }
@@ -370,6 +376,7 @@ mod tests {
                 },
                 broadcast_tx,
                 command_rx,
+                total * 4,
             )
         });
         let mut stream = NewsStream { inner };
@@ -384,6 +391,36 @@ mod tests {
         .await;
         stream.close().await;
         assert_eq!(emitted, total);
+    }
+
+    #[tokio::test]
+    async fn a_poll_larger_than_the_channel_keeps_the_newest_entries() {
+        let inner = Subscription::start(4, 32, |broadcast_tx, command_rx| {
+            run_feed_loop(
+                vec![FeedSource::Bloomberg],
+                Duration::from_millis(20),
+                |_| async {
+                    Ok((0..6)
+                        .map(|i| entry(format!("https://example.com/{i}")))
+                        .collect())
+                },
+                broadcast_tx,
+                command_rx,
+                4,
+            )
+        });
+        let mut stream = NewsStream { inner };
+
+        let mut links = Vec::new();
+        let _ = tokio::time::timeout(Duration::from_millis(200), async {
+            while let Some(item) = stream.next().await {
+                links.push(item.unwrap().link);
+            }
+        })
+        .await;
+        stream.close().await;
+        let expected: Vec<_> = (0..6).map(|i| format!("https://example.com/{i}")).collect();
+        assert_eq!(links, expected);
     }
 
     #[test]
@@ -407,6 +444,7 @@ mod tests {
                 |_| async { Err(FinanceError::invalid_parameter("client", "no TLS backend")) },
                 broadcast_tx,
                 command_rx,
+                CHANNEL_CAPACITY,
             )
         });
         let stream = NewsStream { inner };

@@ -98,6 +98,10 @@ impl LazySession {
         }
     }
 
+    pub(crate) fn config(&self) -> &ClientConfig {
+        &self.config
+    }
+
     pub(crate) async fn client(&self) -> Result<Arc<YahooClient>> {
         if let Some(client) = cached(&key_for(&self.config)) {
             return Ok(client);

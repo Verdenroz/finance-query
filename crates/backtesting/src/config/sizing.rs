@@ -120,9 +120,8 @@ impl BacktestConfig {
     ///
     /// `price` must be the fully-adjusted entry price (after slippage and
     /// spread) so the fill guard (`entry_value + costs > cash`) does not
-    /// over-allocate. With [`commission_fn`] set, only spread and
-    /// transaction-tax fractions are deducted from the denominator; the fill
-    /// guard catches any remaining over-allocation.
+    /// over-allocate. With [`commission_fn`] set, the size is shrunk until its
+    /// value, spread, tax and both commission legs fit the allocation.
     ///
     /// [`position_size_fraction`]: Self::position_size_fraction
     /// [`max_leverage`]: Self::max_leverage
@@ -189,17 +188,16 @@ impl BacktestConfig {
     fn size_from_fraction(&self, available_capital: f64, price: f64, fraction: f64) -> f64 {
         let capital_to_use = available_capital * fraction;
 
-        let adjusted_capital = if self.commission_fn.is_some() {
-            // Can't analytically invert commission_fn; use spread + tax only.
-            // The fill-rejection guard will catch any over-allocation.
-            capital_to_use / (1.0 + self.spread_rate + self.transaction_tax_rate)
-        } else {
-            // Round-trip friction as a fraction of trade value: entry + exit
-            // commission, full spread (half each way), tax on the buy only.
-            let friction =
-                1.0 + 2.0 * self.commission_rate + self.spread_rate + self.transaction_tax_rate;
-            capital_to_use / friction - 2.0 * self.commission
-        };
+        if self.commission_fn.is_some() {
+            let unit_cost = price * (1.0 + self.spread_rate + self.transaction_tax_rate);
+            return self.fit_to_commission(capital_to_use, unit_cost, price, 2.0);
+        }
+
+        // Round-trip friction as a fraction of trade value: entry + exit
+        // commission, full spread (half each way), tax on the buy only.
+        let friction =
+            1.0 + 2.0 * self.commission_rate + self.spread_rate + self.transaction_tax_rate;
+        let adjusted_capital = capital_to_use / friction - 2.0 * self.commission;
 
         (adjusted_capital / price).max(0.0)
     }

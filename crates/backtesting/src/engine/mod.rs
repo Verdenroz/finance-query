@@ -176,6 +176,23 @@ mod tests {
     use crate::strategy::SmaCrossover;
 
     #[test]
+    fn a_stop_entry_is_marked_on_its_fill_bar() {
+        use super::fixtures::{BuyStopAt, make_candle_ohlc};
+        let candles = vec![
+            make_candle_ohlc(0, 100.0, 100.5, 99.5, 100.0),
+            make_candle_ohlc(86_400, 100.0, 106.0, 89.0, 90.0),
+            make_candle_ohlc(172_800, 90.0, 105.5, 89.5, 105.0),
+        ];
+        let result = BacktestEngine::new(BacktestConfig::zero_cost())
+            .run("TEST", &candles, BuyStopAt(0, 105.0))
+            .unwrap();
+
+        let marked = result.initial_capital * 90.0 / 105.0;
+        assert!((result.equity_curve[1].equity - marked).abs() < 1e-6);
+        assert!((result.metrics.max_drawdown - (1.0 - 90.0 / 105.0)).abs() < 1e-9);
+    }
+
+    #[test]
     fn test_engine_basic() {
         // Price trends up then down - should trigger crossover signals
         let mut prices = vec![100.0; 30];
@@ -313,5 +330,23 @@ mod tests {
             &candles,
             &[]
         )));
+    }
+
+    #[test]
+    fn test_full_allocation_long_fits_custom_commission() {
+        let candles = make_candles(&[100.0, 101.0, 102.0, 103.0, 104.0, 105.0]);
+        let config = BacktestConfig::builder()
+            .slippage_rate(0.0)
+            .commission_fn(|_, _| 1.0)
+            .build()
+            .unwrap();
+
+        let result = BacktestEngine::new(config)
+            .run("TEST", &candles, fixtures::EnterLongAt(1))
+            .unwrap();
+
+        assert_eq!(result.trades.len(), 1);
+        let trade = &result.trades[0];
+        assert!(trade.entry_price * trade.quantity + 1.0 <= result.initial_capital);
     }
 }

@@ -181,7 +181,7 @@ impl TickerAnalysisQuery {
                             fy: dp.fy,
                             fp: dp.fp.clone(),
                             form: dp.form.clone(),
-                            filed: dp.filed.map(|d| d.to_string()),
+                            filed: dp.filing_date.map(|d| d.to_string()),
                             frame: dp.frame.clone(),
                         })
                         .collect(),

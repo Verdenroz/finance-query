@@ -57,7 +57,7 @@ pub async fn get_edgar_facts(
         .iter()
         .find(|(name, _)| *name == "dataPoints")
         .map(|(_, sel)| *sel)
-        .unwrap_or("{ end val fy fp form }");
+        .unwrap_or("{ start end val fy fp form }");
     let fields_csv = field_list.as_ref().map(|fs| fs.join(","));
     let selection = build_paginated_composite_selection(
         fields_csv.as_deref(),

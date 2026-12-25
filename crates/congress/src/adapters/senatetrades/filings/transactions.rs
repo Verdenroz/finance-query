@@ -50,7 +50,7 @@ pub(super) async fn matching_transactions(
             && tx
                 .symbol
                 .as_deref()
-                .is_some_and(|s| s.eq_ignore_ascii_case(symbol))
+                .is_some_and(|s| crate::adapters::same_ticker(s, symbol))
         {
             trades.push(to_congressional_trade(&entry, tx));
         }

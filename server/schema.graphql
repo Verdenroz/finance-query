@@ -404,11 +404,15 @@ type GqlCoinQuote {
 	marketCapRank: Int
 	"""
 	Total value locked for this coin's protocol, provider-routed
-	(DefiLlama, keyless). Resolved only when selected.
+	(DefiLlama, keyless). Resolved only when selected. Null when DefiLlama
+	has no protocol by the coin's id, or with a field error when the fetch
+	fails.
 	"""
-	tvl: GqlProtocolTvl!
+	tvl: GqlProtocolTvl
 	"""
-	TVL history for this coin's protocol, oldest first.
+	TVL history for this coin's protocol, oldest first. Null when DefiLlama
+	has no protocol by the coin's id, or with a field error when the fetch
+	fails.
 	"""
 	tvlHistory(
 		"""
@@ -419,7 +423,7 @@ type GqlCoinQuote {
 		Opaque continuation cursor from a previous page's endCursor
 		"""
 		after: String
-	): GqlTvlPointConnection!
+	): GqlTvlPointConnection
 }
 
 type GqlCoinQuoteConnection {
@@ -4174,8 +4178,8 @@ type GqlTranscriptParagraph {
 	speaker: String
 	role: String
 	company: String
-	start: Float!
-	end: Float!
+	start: Float
+	end: Float
 	text: String!
 }
 

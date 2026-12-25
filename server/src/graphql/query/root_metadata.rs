@@ -325,7 +325,7 @@ impl RootMetadataQuery {
     ) -> Result<Vec<GqlCalendarEvent>> {
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
-        let json = crate::services::calendar::get_calendar(
+        let mut json = crate::services::calendar::get_calendar(
             &state.cache,
             refs,
             range.into(),
@@ -333,7 +333,7 @@ impl RootMetadataQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        let events: Vec<finance_query::CalendarEvent> = from_gql_json(json)?;
+        let events: Vec<finance_query::CalendarEvent> = from_gql_json(json["events"].take())?;
         Ok(events.into_iter().map(GqlCalendarEvent::from).collect())
     }
 

@@ -67,7 +67,7 @@ pub async fn fetch_forex_quote_response(from: &str, to: &str) -> Result<ForexQuo
 }
 
 /// Map a last-quote response to the canonical [`ForexQuote`];
-/// `price` prefers bid, falling back to ask.
+/// `price` is the bid-ask midpoint, or whichever side is quoted.
 fn last_quote_to_canonical(from: &str, to: &str, resp: ForexQuoteResponseDTO) -> ForexQuote {
     let last = resp.last;
     let bid = last.as_ref().and_then(|l| l.bid);
@@ -78,7 +78,10 @@ fn last_quote_to_canonical(from: &str, to: &str, resp: ForexQuoteResponseDTO) ->
         quote_currency: Some(to.to_uppercase()),
         bid,
         ask,
-        price: bid.or(ask),
+        price: match (bid, ask) {
+            (Some(bid), Some(ask)) => Some((bid + ask) / 2.0),
+            (bid, ask) => bid.or(ask),
+        },
         change: None,
         change_percent: None,
         timestamp: last.as_ref().and_then(|l| l.timestamp).map(|ms| ms / 1_000),
@@ -135,7 +138,7 @@ mod tests {
         assert_eq!(quote.symbol, "EURUSD");
         assert_eq!(quote.bid, Some(1.1050));
         assert_eq!(quote.ask, Some(1.1052));
-        assert_eq!(quote.price, Some(1.1050));
+        assert!((quote.price.unwrap() - 1.1051).abs() < 1e-12);
         assert_eq!(quote.timestamp, Some(1705363200));
     }
 
@@ -153,7 +156,10 @@ mod tests {
         assert_eq!(quote.quote_currency.as_deref(), Some("USD"));
         assert_eq!(quote.bid, Some(1.1050));
         assert_eq!(quote.ask, Some(1.1052));
-        assert_eq!(quote.price, Some(1.1050), "price prefers bid");
+        assert!(
+            (quote.price.unwrap() - 1.1051).abs() < 1e-12,
+            "price is the midpoint"
+        );
         assert_eq!(quote.timestamp, Some(1705363200));
     }
 

@@ -299,8 +299,8 @@ fn builds_a_base_model_marked_non_exhaustive() {
         speaker: Some("Cook".to_string()),
         role: None,
         company: None,
-        start: 0.0,
-        end: 0.5,
+        start: Some(0.0),
+        end: Some(0.5),
         text: "Up.".to_string(),
     });
     assert_eq!(paragraph.text, "Up.");
