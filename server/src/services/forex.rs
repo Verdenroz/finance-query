@@ -20,7 +20,7 @@ pub async fn get_quote(
     cache
         .get_or_fetch(
             &cache_key,
-            cache::ttl::MOVERS,
+            cache::ttl::QUOTES,
             cache::is_market_open(),
             || async move {
                 let quote = providers.forex(&from, &to).quote().await?;
