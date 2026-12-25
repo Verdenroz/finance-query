@@ -40,7 +40,6 @@ pub fn crypto_chart(
             exchange_name: Some(exchange.code.to_string()),
             full_exchange_name: Some(exchange.name.to_string()),
             instrument_type: Some(QuoteType::Cryptocurrency),
-            first_trade_date: candles.first().map(|c| c.timestamp),
             regular_market_time: candles.last().map(|c| c.timestamp),
             regular_market_price: candles.last().map(|c| c.close),
             data_granularity: interval,
@@ -73,6 +72,23 @@ pub fn range_start(range: TimeRange, now: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_candle_is_not_reported_as_the_first_trade() {
+        let exchange = CryptoExchange {
+            provider: Provider::Yahoo,
+            code: "BINANCE",
+            name: "Binance",
+        };
+        let candle = init!(Candle {
+            timestamp: 1_797_302_900,
+            close: 1.0,
+            ..Default::default()
+        });
+        let chart = crypto_chart(&exchange, "BTC-USD", None, vec![candle], None, None);
+        assert_eq!(chart.meta.first_trade_date, None);
+        assert_eq!(chart.meta.regular_market_time, Some(1_797_302_900));
+    }
 
     #[test]
     fn year_to_date_starts_on_january_first_utc() {
