@@ -104,7 +104,7 @@ impl Tickers {
                             .ok_or_else(|| p.not_supported(crate::providers::Operation::News))?
                             .fetch_news(&sym)
                             .await
-                            .map(|data| data.into_iter().collect::<Vec<News>>())
+                            .map(scored)
                     }
                 }).await
             },
@@ -215,6 +215,19 @@ impl Tickers {
             },
         )
     }
+}
+
+/// Score each headline, as `Ticker::news` does, before any translation.
+fn scored(news: Vec<News>) -> Vec<News> {
+    #[cfg(feature = "sentiment")]
+    let news = {
+        let mut news = news;
+        for article in news.iter_mut() {
+            article.sentiment = Some(crate::models::sentiment::analyze(&article.title));
+        }
+        news
+    };
+    news
 }
 
 #[cfg(test)]
