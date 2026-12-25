@@ -159,21 +159,22 @@ pub(super) fn open_pending_entries<S: Strategy>(
         //                        into denominator because it scales with
         //                        quantity and cannot be subtracted upfront
         //
-        // When commission_fn is set we cannot analytically invert it, so
-        // we omit the % commission term and rely on the fill-rejection
-        // guard (`entry_cost > buying_power`) to catch any over-allocation.
-        let (flat_reserve, pct_friction) = if config.base.commission_fn.is_some() {
-            (0.0, 0.0)
-        } else {
-            (config.base.commission, config.base.commission_rate)
-        };
+        // commission_fn replaces both commission terms and is fitted by
+        // shrinking the quantity instead.
         let tax_friction = if is_long {
             config.base.transaction_tax_rate
         } else {
             0.0
         };
-        let effective_target = (target_capital - flat_reserve).max(0.0);
-        let quantity = effective_target / (entry_price * (1.0 + pct_friction + tax_friction));
+        let quantity = if config.base.commission_fn.is_some() {
+            let unit_cost = entry_price * (1.0 + tax_friction);
+            config
+                .base
+                .fit_to_commission(target_capital, unit_cost, entry_price, 1.0)
+        } else {
+            let effective_target = (target_capital - config.base.commission).max(0.0);
+            effective_target / (entry_price * (1.0 + config.base.commission_rate + tax_friction))
+        };
         let entry_comm = config.base.calculate_commission(quantity, entry_price);
         let entry_tax = config
             .base
@@ -182,7 +183,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
 
         // A short consumes buying power by its notional just like a
         // long, even though it credits cash instead of debiting it.
-        if !within_buying_power(entry_cost, buying_power) {
+        if quantity <= 0.0 || !within_buying_power(entry_cost, buying_power) {
             symbol_state_mut(states, sym)?.signals.push(SignalRecord {
                 timestamp: signal.timestamp,
                 price: signal.price,

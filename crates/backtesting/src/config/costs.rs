@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::BacktestConfig;
+use crate::engine::within_buying_power;
 
 /// A custom commission function: `f(size, price) -> commission_amount`.
 ///
@@ -64,6 +65,27 @@ impl BacktestConfig {
         } else {
             self.commission + (size * price * self.commission_rate)
         }
+    }
+
+    /// Quantity whose value at `unit_cost` per unit, plus `legs` charges of
+    /// the commission, fits `budget`. Returns `0.0` if none is found.
+    pub(crate) fn fit_to_commission(
+        &self,
+        budget: f64,
+        unit_cost: f64,
+        price: f64,
+        legs: f64,
+    ) -> f64 {
+        let mut quantity = (budget / unit_cost).max(0.0);
+        // `commission_fn` is opaque, so shrink by what it charges and re-check.
+        for _ in 0..8 {
+            let commission = legs * self.calculate_commission(quantity, price);
+            if within_buying_power(quantity * unit_cost + commission, budget) {
+                return quantity;
+            }
+            quantity = ((budget - commission) / unit_cost).max(0.0);
+        }
+        0.0
     }
 
     /// Apply slippage to a price (for entry).
