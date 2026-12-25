@@ -167,7 +167,7 @@ make soothfast-cli
 .tools/bin/cargo-soothfast soothfast docs gen-tests -p finance-query
 ```
 
-Some paragraphs are bound to the code they describe. When that code changes, CI reports the bind as stale. Read the paragraph, fix it if it no longer holds, and say so in the pull request. The maintainer accepts the bind.
+Some paragraphs are bound to the code they describe. When that code changes, CI reports the bind as stale. Read the paragraph, fix it if it no longer holds, and say so in the pull request. The maintainer accepts the bind, for example with a `/soothfast accept` comment, which makes soothfast-bot commit the accept to your branch. The bot ignores that comment from anyone without write access.
 
 ### Performance
 
@@ -180,7 +180,7 @@ A pull request that claims a speedup backs it with numbers (design principle 3).
 .tools/bin/cargo-soothfast soothfast gate -p finance-query --features bench-gate --against-ref origin/master --filter <item>
 ```
 
-Put the result in the pull request. Without `valgrind`, leave it to the gate in CI, which posts the same comparison. A regression the change cannot avoid is the maintainer's call: explain in the pull request why the cost is worth it. Accepting a regression or a new baseline is done by the maintainer, never in a contributor's pull request.
+Put the result in the pull request. Without `valgrind`, leave it to the gate in CI, which posts the same comparison. A regression the change cannot avoid is the maintainer's call: explain in the pull request why the cost is worth it. Only the maintainer accepts a regression or a new baseline, so do not commit one yourself. A regression can be accepted with the same `/soothfast accept` comment.
 
 ### API specs
 
