@@ -216,7 +216,7 @@ pub struct SearchParams {
     pub lang: Option<String>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
-    /// Maximum quotes per page; omitted = curated default (25)
+    /// Maximum quotes per page and news articles returned; omitted = curated default (25)
     pub limit: Option<u32>,
     /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page
     pub cursor: Option<String>,
