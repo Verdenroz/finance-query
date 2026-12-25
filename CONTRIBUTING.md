@@ -214,7 +214,7 @@ Regenerate these when your change affects them. CI compares them byte for byte:
 
 - `tests/soothfast_docs/`, after editing a Rust block in `docs/library/*.md`, `docs/index.md` or `README.md`, or after any edit that moves such a block to another line. See [Docs](#docs) for the command.
 
-Leave `soothfast.lock`, `soothfast-gate.lock`, `server/probes.lock` and `.soothfast/` alone. The maintainer updates them.
+Leave `soothfast.lock`, `soothfast.lock.d/`, `server/probes.lock` and `.soothfast/` alone. The maintainer updates them.
 
 ## Design principles
 

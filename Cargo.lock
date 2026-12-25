@@ -5379,9 +5379,9 @@ dependencies = [
 
 [[package]]
 name = "soothfast"
-version = "0.16.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fb4f375cc53966ded6e3895d79d3e10daff1670ed01eac8d976a7cb8c6c43161"
+checksum = "19231922cf563da158645dee1a346b226c3df9f1ebdf489ba8eb774ea6308e12"
 dependencies = [
  "soothfast-macros",
  "soothfast-measure",
@@ -5390,9 +5390,9 @@ dependencies = [
 
 [[package]]
 name = "soothfast-macros"
-version = "0.16.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10fa725b865738788a21a1e37f0598edcc48cf0cee39d8224283cff38ad54614"
+checksum = "885dab81ad2b732e9efb1689e24e8827f917719ef507e29ee52d897439908b2c"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5401,9 +5401,9 @@ dependencies = [
 
 [[package]]
 name = "soothfast-measure"
-version = "0.16.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "925391f697ca9285fec9e8465f4645a236bdb1b8994e11cd72e4cba99e0a029d"
+checksum = "18b739eae176fec38f9bbe78d13f99d56c8ceffa8824f543abd7cc24ac249c46"
 dependencies = [
  "libc",
  "soothfast-registry",
@@ -5411,9 +5411,9 @@ dependencies = [
 
 [[package]]
 name = "soothfast-registry"
-version = "0.16.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a934e5d973a363795947fd80bec56bae08628bb6869b7eb6fd9ad0439ae282d"
+checksum = "e53b55d70337205781b434559ca6fc0ffc7ba71cea916cf4efa6c129b1eec1a9"
 dependencies = [
  "linkme",
  "tokio",
