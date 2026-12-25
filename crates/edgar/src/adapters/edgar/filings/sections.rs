@@ -44,7 +44,7 @@ static EXHIBIT_NAME: LazyLock<Regex> =
 /// An inline XBRL primary document ("trex-20260930.htm"). A ticker ending in
 /// "ex" makes these look like exhibits to [`EXHIBIT_NAME`].
 static INLINE_XBRL_PRIMARY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^[a-z0-9.]+-\d{8}\.html?$").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)^[a-z]+-\d{8}\.html?$").unwrap());
 
 /// Matches SEC's auto-generated per-fact XBRL viewer pages ("R1.htm",
 /// "R23.htm"). These can be larger than the actual filed document.
@@ -476,6 +476,7 @@ mod tests {
                         item("ex31-1.htm", 20_000),
                         item(primary, 900_000),
                         item("trex-20260930xex321.htm", 1_200_000),
+                        item("ex99-20260930.htm", 1_500_000),
                     ],
                 }),
             });
