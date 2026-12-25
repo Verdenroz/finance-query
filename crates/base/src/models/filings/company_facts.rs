@@ -307,9 +307,13 @@ pub struct FactUnit {
     pub form: Option<String>,
 
     /// Date the filing was filed
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
-    pub filed: Option<NaiveDate>,
+    #[cfg_attr(feature = "dataframe", dataframe(date, rename = "filed"))]
+    #[serde(
+        rename = "filed",
+        default,
+        deserialize_with = "crate::kit::common::dates::lenient_date"
+    )]
+    pub filing_date: Option<NaiveDate>,
 
     /// Frame identifier (e.g., "CY2023Q4I")
     #[serde(default)]
@@ -319,6 +323,14 @@ pub struct FactUnit {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fact_unit_filing_date_keeps_the_filed_key() {
+        let unit: FactUnit =
+            serde_json::from_value(serde_json::json!({"filed": "2024-11-01"})).unwrap();
+        assert_eq!(unit.filing_date, NaiveDate::from_ymd_opt(2024, 11, 1));
+        assert_eq!(serde_json::to_value(unit).unwrap()["filed"], "2024-11-01");
+    }
 
     #[test]
     #[cfg(feature = "dataframe")]
@@ -348,7 +360,7 @@ mod tests {
                 fy: Some(2024),
                 fp: Some("FY".to_string()),
                 form: Some("10-K".to_string()),
-                filed: NaiveDate::from_ymd_opt(2024, 11, 1),
+                filing_date: NaiveDate::from_ymd_opt(2024, 11, 1),
                 frame: Some("CY2024".to_string()),
             }],
         );
