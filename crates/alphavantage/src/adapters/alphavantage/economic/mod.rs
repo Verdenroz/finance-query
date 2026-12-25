@@ -168,13 +168,13 @@ pub async fn fetch_economic_series_response(
 }
 
 /// Map an economic series DTO to the canonical
-/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries); empty
-/// unit/interval strings become `None`.
+/// [`EconomicSeries`](finance_query_base::models::economic::EconomicSeries), oldest
+/// observation first; empty unit/interval strings become `None`.
 fn dto_to_series(
     func_name: &str,
     dto: EconomicSeriesDTO,
 ) -> Result<finance_query_base::models::economic::EconomicSeries> {
-    let observations = dto
+    let mut observations = dto
         .data
         .into_iter()
         .map(|dp| {
@@ -192,6 +192,7 @@ fn dto_to_series(
             ))
         })
         .collect::<Result<Vec<_>>>()?;
+    observations.sort_by_key(|o| o.date);
     Ok(init!(
         finance_query_base::models::economic::EconomicSeries {
             series_id: func_name.to_string(),
@@ -227,9 +228,9 @@ mod tests {
         assert_eq!(series.units.as_deref(), Some("billions of dollars"));
         assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         assert_eq!(series.observations.len(), 2);
-        assert_eq!(series.observations[0].date.to_string(), "2023-01-01");
-        assert_eq!(series.observations[0].value, Some(22403.435));
-        assert_eq!(series.observations[1].value, None);
+        assert_eq!(series.observations[0].date.to_string(), "2022-01-01");
+        assert_eq!(series.observations[0].value, None);
+        assert_eq!(series.observations[1].value, Some(22403.435));
     }
 
     #[test]
@@ -295,7 +296,7 @@ mod tests {
         let series = dto_to_series("REAL_GDP", dto).unwrap();
         assert_eq!(series.series_id, "REAL_GDP");
         assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
-        assert_eq!(series.observations[0].value, Some(22403.435));
-        assert_eq!(series.observations[1].value, None);
+        assert_eq!(series.observations[0].value, None);
+        assert_eq!(series.observations[1].value, Some(22403.435));
     }
 }

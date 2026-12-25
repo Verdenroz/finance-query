@@ -289,11 +289,16 @@ impl BacktestEngine {
             // would otherwise go unmeasured until the next bar (never, on the
             // final bar). Equity is recomputed: the fill moved cash.
             if filled_this_bar && let Some(pos) = position.as_ref() {
-                let margin_equity =
-                    cash + pos.current_value(candle.close) + pos.unreinvested_dividends;
+                equity = cash + pos.current_value(candle.close) + pos.unreinvested_dividends;
+                Self::resync_equity_point(
+                    &mut equity_curve,
+                    &mut peak_equity,
+                    peak_before_bar,
+                    equity,
+                );
                 let exposure = pos.quantity * candle.close;
-                if margin_equity > 0.0 && exposure > max_leverage_used * margin_equity {
-                    max_leverage_used = exposure / margin_equity;
+                if equity > 0.0 && exposure > max_leverage_used * equity {
+                    max_leverage_used = exposure / equity;
                 }
             }
 
@@ -708,23 +713,25 @@ impl BacktestEngine {
         equity
     }
 
-    /// Resync the bar's already-pushed equity point to realized cash after an
-    /// intrabar exit, so it isn't marked at a close price never traded through.
+    /// Resync the bar's already-pushed equity point to `equity` after a fill
+    /// later in the bar: realized cash after an intrabar exit, so it isn't
+    /// marked at a close price never traded through, or the new position
+    /// marked at the close after a limit or stop entry.
     ///
-    /// The pre-exit snapshot may also have raised `peak_equity` to a value the
+    /// The bar-top snapshot may also have raised `peak_equity` to a value the
     /// account never held, so the peak reverts to the bar-entry value
-    /// (`peak_before_bar`, the running max over every earlier point) or cash.
+    /// (`peak_before_bar`, the running max over every earlier point) or `equity`.
     fn resync_equity_point(
         equity_curve: &mut [EquityPoint],
         peak_equity: &mut f64,
         peak_before_bar: f64,
-        cash: f64,
+        equity: f64,
     ) {
-        *peak_equity = peak_before_bar.max(cash);
+        *peak_equity = peak_before_bar.max(equity);
         if let Some(last) = equity_curve.last_mut() {
-            last.equity = cash;
+            last.equity = equity;
             last.drawdown = if *peak_equity > 0.0 {
-                (*peak_equity - cash) / *peak_equity
+                (*peak_equity - equity) / *peak_equity
             } else {
                 0.0
             };

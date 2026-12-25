@@ -353,13 +353,13 @@ impl FundamentalsProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        Ok(fund_modules_to_etf_profile(
+        fund_modules_to_etf_profile(
             symbol,
             resp.price.map(|b| *b),
             resp.summary_detail.map(|b| *b),
             resp.fund_profile.map(|b| *b),
             resp.top_holdings.map(|b| *b),
-        ))
+        )
     }
 
     /// Computed locally from Yahoo's trailing income and cash-flow series, the
@@ -555,7 +555,13 @@ fn fund_modules_to_etf_profile(
     summary_detail: Option<finance_query_base::models::quote::SummaryDetail>,
     fund_profile: Option<finance_query_base::models::quote::FundProfile>,
     top_holdings: Option<finance_query_base::models::quote::TopHoldings>,
-) -> finance_query_base::models::fundamentals::EtfProfile {
+) -> Result<finance_query_base::models::fundamentals::EtfProfile> {
+    if fund_profile.is_none() && top_holdings.is_none() {
+        return Err(finance_query_base::error::FinanceError::symbol_not_found(
+            symbol,
+            "not a fund",
+        ));
+    }
     let (asset_type, fees) = match fund_profile {
         Some(p) => (p.legal_type, p.fees_expenses_investment),
         None => (None, None),
@@ -565,46 +571,48 @@ fn fund_modules_to_etf_profile(
         None => (Vec::new(), None),
     };
 
-    init!(finance_query_base::models::fundamentals::EtfProfile {
-        symbol: Some(symbol.to_string()),
-        name: price
-            .as_ref()
-            .and_then(|p| p.short_name.clone().or_else(|| p.long_name.clone())),
-        asset_type,
-        // Yahoo reports total net assets in millions; the canonical field is
-        // an absolute value (confirmed against Alpha Vantage's own mapping).
-        net_assets: fees
-            .as_ref()
-            .and_then(|f| f.total_net_assets.as_ref())
-            .and_then(|v| v.raw)
-            .map(|millions| millions * 1_000_000.0),
-        net_expense_ratio: fees
-            .as_ref()
-            .and_then(|f| f.annual_report_expense_ratio.as_ref())
-            .and_then(|v| v.raw),
-        portfolio_turnover: fees
-            .as_ref()
-            .and_then(|f| f.annual_holdings_turnover.as_ref())
-            .and_then(|v| v.raw),
-        dividend_yield: summary_detail
-            .and_then(|s| s.dividend_yield)
-            .and_then(|v| v.raw),
-        inception_date: None,
-        holdings: holdings
-            .into_iter()
-            .map(
-                |h| init!(finance_query_base::models::fundamentals::EtfHolding {
-                    symbol: h.symbol,
-                    description: h.holding_name,
-                    weight: h.holding_percent.and_then(|v| v.raw).map(|p| p / 100.0),
-                })
-            )
-            .collect(),
-        sector_weightings: sector_weightings
-            .map(sector_weighting_rows)
-            .unwrap_or_default(),
-        country_weightings: Vec::new(),
-    })
+    Ok(init!(
+        finance_query_base::models::fundamentals::EtfProfile {
+            symbol: Some(symbol.to_string()),
+            name: price
+                .as_ref()
+                .and_then(|p| p.short_name.clone().or_else(|| p.long_name.clone())),
+            asset_type,
+            // Yahoo reports total net assets in millions; the canonical field is
+            // an absolute value (confirmed against Alpha Vantage's own mapping).
+            net_assets: fees
+                .as_ref()
+                .and_then(|f| f.total_net_assets.as_ref())
+                .and_then(|v| v.raw)
+                .map(|millions| millions * 1_000_000.0),
+            net_expense_ratio: fees
+                .as_ref()
+                .and_then(|f| f.annual_report_expense_ratio.as_ref())
+                .and_then(|v| v.raw),
+            portfolio_turnover: fees
+                .as_ref()
+                .and_then(|f| f.annual_holdings_turnover.as_ref())
+                .and_then(|v| v.raw),
+            dividend_yield: summary_detail
+                .and_then(|s| s.dividend_yield)
+                .and_then(|v| v.raw),
+            inception_date: None,
+            holdings: holdings
+                .into_iter()
+                .map(
+                    |h| init!(finance_query_base::models::fundamentals::EtfHolding {
+                        symbol: h.symbol,
+                        description: h.holding_name,
+                        weight: h.holding_percent.and_then(|v| v.raw).map(|p| p / 100.0),
+                    })
+                )
+                .collect(),
+            sector_weightings: sector_weightings
+                .map(sector_weighting_rows)
+                .unwrap_or_default(),
+            country_weightings: Vec::new(),
+        }
+    ))
 }
 
 fn sector_weighting_rows(
@@ -692,7 +700,7 @@ impl CorporateProvider for YahooProvider {
         &self,
         symbol: &str,
     ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
-        crate::scrapers::stockanalysis::scrape_symbol_news(symbol).await
+        crate::scrapers::stockanalysis::scrape_symbol_news(self.session.config(), symbol).await
     }
 
     async fn fetch_events(
@@ -1719,7 +1727,8 @@ mod tests {
             Some(summary_detail),
             Some(fund_profile),
             Some(top_holdings),
-        );
+        )
+        .unwrap();
         assert_eq!(profile.symbol.as_deref(), Some("QQQ"));
         assert_eq!(profile.name.as_deref(), Some("S&P 500"));
         assert_eq!(profile.asset_type.as_deref(), Some("Exchange Traded Fund"));
@@ -1753,6 +1762,12 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn a_symbol_without_fund_modules_is_not_a_fund() {
+        let err = fund_modules_to_etf_profile("AAPL", None, None, None, None).unwrap_err();
+        assert!(err.is_not_found(), "{err}");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 use finance_query_base::init;
 use serde::{Deserialize, Serialize};
 
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::fundamentals::{
     EtfCountryWeighting, EtfHolding, EtfProfile, EtfSectorWeighting,
 };
@@ -128,6 +128,19 @@ pub async fn fetch_etf_profile_response(symbol: &str) -> Result<EtfProfile> {
         etf_country_weightings(symbol)
     )?;
     let name = quotes.into_iter().next().and_then(|q| q.name);
+    to_etf_profile(symbol, name, holdings, sectors, countries)
+}
+
+fn to_etf_profile(
+    symbol: &str,
+    name: Option<String>,
+    holdings: Vec<EtfHoldingDTO>,
+    sectors: Vec<EtfSectorWeightingDTO>,
+    countries: Vec<EtfCountryWeightingDTO>,
+) -> Result<EtfProfile> {
+    if holdings.is_empty() && sectors.is_empty() && countries.is_empty() {
+        return Err(FinanceError::symbol_not_found(symbol, "not a fund"));
+    }
     Ok(init!(EtfProfile {
         symbol: Some(symbol.to_string()),
         name,
@@ -141,6 +154,13 @@ pub async fn fetch_etf_profile_response(symbol: &str) -> Result<EtfProfile> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_symbol_without_fund_data_is_not_a_fund() {
+        let err =
+            to_etf_profile("AAPL", Some("Apple Inc.".into()), vec![], vec![], vec![]).unwrap_err();
+        assert!(err.is_not_found(), "{err}");
+    }
 
     #[test]
     fn maps_etf_holding_weight_percent_to_fraction() {
