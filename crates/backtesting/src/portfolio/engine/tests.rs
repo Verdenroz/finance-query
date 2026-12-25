@@ -903,6 +903,23 @@ fn open_position_costs_and_time_match_the_single_symbol_engine() {
     assert_eq!(agg.total_financing_cost, sym.total_financing_cost);
 }
 
+#[test]
+fn a_symbol_with_zero_weight_reports_a_zero_return() {
+    let data = vec![
+        SymbolData::new("A", make_candles(&[100.0, 101.0, 102.0, 103.0, 104.0])),
+        SymbolData::new("B", make_candles(&[50.0, 51.0, 52.0, 53.0, 54.0])),
+    ];
+    let weights = HashMap::from([("A".to_string(), 1.0), ("B".to_string(), 0.0)]);
+    let config = PortfolioConfig::new(BacktestConfig::zero_cost())
+        .allocation(AllocationMode::CustomWeights(weights));
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| FirstBarLongElseHold { enabled: true })
+        .unwrap();
+
+    assert_eq!(result.symbols["B"].metrics.total_return, 0.0);
+}
+
 #[derive(Clone)]
 struct ScaleOutThenReverse;
 
