@@ -179,6 +179,32 @@ impl MassiveClient {
         Ok((body, url.to_string()))
     }
 
+    /// Every row of `path`, following `next_url` for at most `max_pages`
+    /// pages. A longer listing is an error rather than a silently cut list.
+    pub(super) async fn all_pages<T: DeserializeOwned>(
+        &self,
+        path: &str,
+        params: &[(&str, &str)],
+        max_pages: usize,
+    ) -> Result<Vec<T>> {
+        let mut rows = Vec::new();
+        let mut cursor = None;
+        for _ in 0..max_pages {
+            let (page, current): (PaginatedResponseDTO<T>, _) = self
+                .page(path, params, PathRule::Exact, cursor.as_ref())
+                .await?;
+            rows.extend(page.results.unwrap_or_default());
+            cursor = self.continuation(page.next_url, path, params, PathRule::Exact, &current)?;
+            if cursor.is_none() {
+                return Ok(rows);
+            }
+        }
+        Err(FinanceError::response_structure(
+            "next_url",
+            format!("{path} spans more than {max_pages} pages"),
+        ))
+    }
+
     pub(super) fn continuation(
         &self,
         next: Option<String>,
