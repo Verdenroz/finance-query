@@ -143,9 +143,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/GqlCalendarEvent"
+                $ref: "#/components/schemas/GqlCalendarBatch"
         "400":
           description: Bad request
           content:
@@ -3257,9 +3255,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/GqlQuote"
+                $ref: "#/components/schemas/GqlIndicesBatch"
         "400":
           description: Bad request
           content:
@@ -4692,7 +4688,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Time range (default: 1mo)"
+            description: "Time range (default: 1y)"
             $ref: "#/components/schemas/TimeRange"
         - name: symbol
           in: path
@@ -6924,6 +6920,21 @@ components:
         upper:
           type: number
           format: double
+    GqlCalendarBatch:
+      description: "Result of the batch `calendar` root field: events across every symbol\nplus any per-symbol fetch errors."
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlBatchError"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlCalendarEvent"
+      required:
+        - events
+        - errors
     GqlCalendarEvent:
       description: A single upcoming financial event.
       type: object
@@ -7490,11 +7501,13 @@ components:
         actualEps:
           type: number
           format: double
-        date:
-          type: string
         estimatedEps:
           type: number
           format: double
+        periodEnd:
+          type: string
+        reportDate:
+          type: string
         surprise:
           type: number
           format: double
@@ -8602,6 +8615,21 @@ components:
           format: double
         zigzagLastPivot:
           $ref: "#/components/schemas/GqlZigZagPoint"
+    GqlIndicesBatch:
+      description: "Result of the batch `indices` root field: successfully fetched index\nquotes plus any per-symbol fetch errors."
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlBatchError"
+        quotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GqlQuote"
+      required:
+        - quotes
+        - errors
     GqlIndustryCompany:
       type: object
       properties:
@@ -12153,7 +12181,7 @@ components:
           description: "Candle interval (default: 1d)"
           $ref: "#/components/schemas/Interval"
         range:
-          description: "Time range (default: 1mo)"
+          description: "Time range (default: 1y)"
           $ref: "#/components/schemas/TimeRange"
     Screener:
       description: Predefined Yahoo Finance screener selector

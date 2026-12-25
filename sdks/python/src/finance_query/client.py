@@ -389,13 +389,13 @@ class Client:
         fields: str | None = None,
         range: models.TimeRange | None = None,
         symbols: str,
-    ) -> list[models.GqlCalendarEvent]:
+    ) -> models.GqlCalendarBatch:
         """Get upcoming financial event calendar"""
         return self._transport.request(
             "GET",
             "/v2/calendar",
             query=query_of({"fields": fields, "range": range, "symbols": symbols}),
-            into=list[models.GqlCalendarEvent],
+            into=models.GqlCalendarBatch,
         )
 
     def get_capital_gains(
@@ -1241,13 +1241,13 @@ class Client:
         fields: str | None = None,
         format: models.ValueFormat | None = None,
         region: models.indices_Region | None = None,
-    ) -> list[models.GqlQuote]:
+    ) -> models.GqlIndicesBatch:
         """Get world market indices"""
         return self._transport.request(
             "GET",
             "/v2/indices",
             query=query_of({"fields": fields, "format": format, "region": region}),
-            into=list[models.GqlQuote],
+            into=models.GqlIndicesBatch,
         )
 
     def get_industry(
@@ -2225,13 +2225,13 @@ class AsyncClient:
         fields: str | None = None,
         range: models.TimeRange | None = None,
         symbols: str,
-    ) -> list[models.GqlCalendarEvent]:
+    ) -> models.GqlCalendarBatch:
         """Get upcoming financial event calendar"""
         return await self._transport.request(
             "GET",
             "/v2/calendar",
             query=query_of({"fields": fields, "range": range, "symbols": symbols}),
-            into=list[models.GqlCalendarEvent],
+            into=models.GqlCalendarBatch,
         )
 
     async def get_capital_gains(
@@ -3077,13 +3077,13 @@ class AsyncClient:
         fields: str | None = None,
         format: models.ValueFormat | None = None,
         region: models.indices_Region | None = None,
-    ) -> list[models.GqlQuote]:
+    ) -> models.GqlIndicesBatch:
         """Get world market indices"""
         return await self._transport.request(
             "GET",
             "/v2/indices",
             query=query_of({"fields": fields, "format": format, "region": region}),
-            into=list[models.GqlQuote],
+            into=models.GqlIndicesBatch,
         )
 
     async def get_industry(
