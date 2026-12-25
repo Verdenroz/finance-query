@@ -52,7 +52,9 @@ pub fn max_drawdown(returns: &[f64]) -> DrawdownResult {
 
     // Find recovery: first index after trough where equity returns to peak level
     let recovery_periods = if max_dd > 0.0 {
-        let peak_val = equity[dd_peak_idx];
+        // Compounding a return and its inverse leaves rounding residue, so a
+        // close back at the peak can land a hair below it.
+        let peak_val = equity[dd_peak_idx] * (1.0 - 1e-12);
         equity[trough_idx..]
             .iter()
             .enumerate()
@@ -158,6 +160,17 @@ fn equity_curve(returns: &[f64]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_close_back_at_the_peak_counts_as_recovered() {
+        let candles: Vec<Candle> = [50.5, 49.75, 50.5]
+            .iter()
+            .enumerate()
+            .map(|(i, &p)| Candle::__new(i as i64, p, p, p, p, 1.0, None, None))
+            .collect();
+        let result = max_drawdown(&crate::risk::returns(&candles));
+        assert_eq!(result.recovery_periods, Some(1));
+    }
 
     #[test]
     fn test_empty() {

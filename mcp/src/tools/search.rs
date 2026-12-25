@@ -3,6 +3,7 @@ use finance_query_server::graphql::{
     FinanceSchema,
     fields::{CUSTOM_SCREENER_COMPOSITE_FIELDS, GQL_CUSTOM_SCREENER_VALID_FIELDS},
 };
+use finance_query_server::limits::MAX_SEARCH_RESULTS;
 use finance_query_server::services;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::{Value, json};
@@ -47,6 +48,7 @@ pub async fn search(
         .map(|(_, sel)| *sel)
         .unwrap_or("{ symbol }");
     let fields_csv = field_list.as_ref().map(|fs| fs.join(","));
+    let page_size = limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE);
     let selection = build_paginated_composite_selection(
         fields_csv.as_deref(),
         GQL_SEARCH_RESULTS_VALID_FIELDS,
@@ -54,7 +56,7 @@ pub async fn search(
         SEARCH_RESULTS_COMPOSITE_FIELDS,
         "quotes",
         quotes_item_selection,
-        Some(limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE)),
+        Some(page_size),
         cursor.as_deref(),
     );
     let lang_arg = match crate::lang::normalize(lang.as_deref()) {
@@ -62,14 +64,24 @@ pub async fn search(
         None => String::new(),
     };
     let gql_query = format!(
-        "query {{ search(query: \"{}\"{lang_arg}) {selection} }}",
-        crate::tools::gql::escape_gql_string(&query)
+        "query {{ search(query: \"{}\", {}{lang_arg}) {selection} }}",
+        crate::tools::gql::escape_gql_string(&query),
+        search_counts(page_size)
     );
     let json = execute_query(schema, &gql_query, async_graphql::Variables::default()).await?;
     let data = wrap_nested_connection(unwrap_field(json, "search"), "quotes");
     Ok(CallToolResult::success(vec![
         rmcp::model::ContentBlock::text(serde_json::to_string(&data).map_err(ser_err)?),
     ]))
+}
+
+/// Ask for every result the server allows, so pages walk the full quote list,
+/// and for one page of news.
+fn search_counts(page_size: u32) -> String {
+    format!(
+        "quotes: {MAX_SEARCH_RESULTS}, news: {}",
+        page_size.min(MAX_SEARCH_RESULTS)
+    )
 }
 
 pub async fn screener(
@@ -183,6 +195,12 @@ pub async fn get_lookup(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn search_asks_for_all_quotes_and_a_page_of_news() {
+        assert_eq!(search_counts(25), "quotes: 100, news: 25");
+        assert_eq!(search_counts(500), "quotes: 100, news: 100");
+    }
 
     #[test]
     fn lookup_type_to_gql_maps_every_variant() {

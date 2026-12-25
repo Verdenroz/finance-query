@@ -1,9 +1,9 @@
 use super::{BatchChartsResponse, BatchSparksResponse, Tickers};
 use crate::constants::{Interval, TimeRange};
-use crate::error::{FinanceError, Result};
+use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::models::chart::Chart;
 use crate::models::chart::spark::Spark;
-use crate::providers::Capability;
+use crate::providers::{Capability, ProviderSet};
 use crate::tickers::SymbolError;
 use finance_query_yahoo::adapters::yahoo::quote::spark::MAX_SYMBOLS as SPARK_CHUNK_SYMBOLS;
 use futures::stream::{self, StreamExt};
@@ -69,21 +69,7 @@ impl Tickers {
                 let providers = Arc::clone(&self.providers);
                 let symbol = Arc::clone(symbol);
                 async move {
-                    let sym = symbol.to_string();
-                    let result = providers
-                        .fetch(Capability::CHART, |p| {
-                            let sym = sym.clone();
-                            let p = p.clone();
-                            async move {
-                                p.as_chart()
-                                    .ok_or_else(|| {
-                                        p.not_supported(crate::providers::Operation::Chart)
-                                    })?
-                                    .fetch_chart(&sym, interval, range)
-                                    .await
-                            }
-                        })
-                        .await;
+                    let result = fetch_single_chart(&providers, &symbol, interval, range).await;
                     (symbol, result)
                 }
             })
@@ -137,6 +123,9 @@ impl Tickers {
 
     /// Get a specific chart by symbol; `symbol` matches the handle's symbols
     /// case-insensitively.
+    ///
+    /// A symbol that fails the batch for a reason other than not found is
+    /// fetched again on its own, and that request's error is returned.
     pub async fn chart(&self, symbol: &str, interval: Interval, range: TimeRange) -> Result<Chart> {
         let symbol = self.resolve_symbol(symbol);
         {
@@ -151,15 +140,34 @@ impl Tickers {
 
         let response = self.charts(interval, range).await?;
 
-        response.charts.get(symbol).cloned().ok_or_else(|| {
-            FinanceError::symbol_not_found(
+        if let Some(chart) = response.charts.get(symbol) {
+            return Ok(chart.clone());
+        }
+        match response.errors.get(symbol) {
+            Some(e) if e.category != ErrorCategory::NotFound => {
+                self.refetch_chart(symbol, interval, range).await
+            }
+            error => Err(FinanceError::symbol_not_found(
                 symbol,
-                response
-                    .errors
-                    .get(symbol)
-                    .map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
-            )
-        })
+                error.map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
+            )),
+        }
+    }
+
+    /// Fetch one symbol on its own and cache it as [`charts`](Self::charts) does.
+    async fn refetch_chart(
+        &self,
+        symbol: &str,
+        interval: Interval,
+        range: TimeRange,
+    ) -> Result<Chart> {
+        let mut chart = fetch_single_chart(&self.providers, symbol, interval, range).await?;
+        chart.interval = Some(interval);
+        if self.cache_mode.enabled() {
+            let mut cache = self.chart_cache.write().await;
+            self.cache_insert(&mut cache, (symbol.into(), interval, range), chart.clone());
+        }
+        Ok(chart)
     }
 
     /// Batch fetch chart data for a custom date range for all symbols concurrently.
@@ -337,6 +345,16 @@ impl Tickers {
         for (chunk, result) in fetched {
             match result {
                 Ok(parsed_sparks) => {
+                    let parsed_sparks: Vec<(String, Spark)> = parsed_sparks
+                        .into_iter()
+                        .map(|(symbol, spark)| {
+                            let key = chunk
+                                .iter()
+                                .find(|requested| requested.eq_ignore_ascii_case(&symbol))
+                                .map_or(symbol, |requested| requested.to_string());
+                            (key, spark)
+                        })
+                        .collect();
                     if self.cache_mode.enabled() {
                         let mut cache = self.spark_cache.write().await;
                         for (symbol, spark) in &parsed_sparks {
@@ -397,6 +415,26 @@ impl Tickers {
             .await;
         (chunk, result)
     }
+}
+
+async fn fetch_single_chart(
+    providers: &ProviderSet,
+    symbol: &str,
+    interval: Interval,
+    range: TimeRange,
+) -> Result<Chart> {
+    providers
+        .fetch(Capability::CHART, |p| {
+            let symbol = symbol.to_string();
+            let p = p.clone();
+            async move {
+                p.as_chart()
+                    .ok_or_else(|| p.not_supported(crate::providers::Operation::Chart))?
+                    .fetch_chart(&symbol, interval, range)
+                    .await
+            }
+        })
+        .await
 }
 
 #[cfg(test)]

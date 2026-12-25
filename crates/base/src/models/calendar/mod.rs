@@ -62,12 +62,20 @@ pub struct CalendarEvent {
 }
 
 /// The kind of financial event, with its event-specific payload.
+///
+/// Each variant is non-exhaustive: match it with `..`, and build one only
+/// inside the library.
+///
+/// ```compile_fail
+/// let _ = finance_query_base::models::calendar::EventKind::ExDividend { amount: None };
+/// ```
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all_fields = "camelCase")]
 #[non_exhaustive]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum EventKind {
     /// Upcoming earnings report with analyst estimate data.
+    #[non_exhaustive]
     Earnings {
         /// Low analyst EPS estimate for the quarter.
         eps_estimate_low: Option<f64>,
@@ -82,11 +90,13 @@ pub enum EventKind {
         is_estimate: Option<bool>,
     },
     /// Ex-dividend date: shares must be held before this date to receive the dividend.
+    #[non_exhaustive]
     ExDividend {
         /// Most recent declared dividend per share. The upcoming amount may differ.
         amount: Option<f64>,
     },
     /// Dividend payment date: cash arrives in the account.
+    #[non_exhaustive]
     DividendPayment {
         /// Most recent declared dividend per share. The upcoming amount may differ.
         amount: Option<f64>,
@@ -96,6 +106,7 @@ pub enum EventKind {
     /// Only standard monthly expirations are surfaced. Daily and weekly
     /// expirations are omitted to keep the calendar focused on the dates that
     /// carry meaningful open interest.
+    #[non_exhaustive]
     OptionsExpiration {
         /// Number of listed contracts (calls + puts) expiring on this date.
         /// Loaded for monthly expirations inside the requested window only;
@@ -103,6 +114,7 @@ pub enum EventKind {
         contract_count: Option<usize>,
     },
     /// Economic data release.
+    #[non_exhaustive]
     EconomicRelease {
         /// Human-readable release name (e.g. "Consumer Price Index").
         name: String,

@@ -2,7 +2,7 @@ use crate::cache::{self, Cache};
 use finance_query::{BatchCalendarResponse, CalendarEvent, Tickers, TimeRange};
 use tracing::info;
 
-use super::{ServiceError, ServiceResult};
+use super::ServiceResult;
 
 /// Aggregate upcoming financial events (earnings, dividends, options
 /// expirations, and, when `FRED_API_KEY` is set, economic releases) across
@@ -15,8 +15,7 @@ pub async fn get_calendar(
 ) -> ServiceResult {
     let mut symbols = symbols;
     symbols.sort();
-    let symbols_key = Cache::symbols_key(&symbols);
-    let cache_key = Cache::key("calendar", &[&symbols_key, range_str]);
+    let cache_key = Cache::batch_key("calendar", &symbols, &[range_str]);
 
     cache
         .get_or_fetch(
@@ -28,9 +27,7 @@ pub async fn get_calendar(
                 let horizon = chrono::TimeDelta::seconds(range.approx_duration_secs());
                 let tickers = Tickers::new(symbols).await?;
                 let calendar = tickers.calendar((now + horizon).date_naive()).await?;
-                let events = events_between(calendar, now.timestamp(), (now + horizon).timestamp());
-                info!("Calendar fetch complete: {} events", events.len());
-                serde_json::to_value(&events).map_err(|e| Box::new(e) as ServiceError)
+                calendar_response(calendar, now.timestamp(), (now + horizon).timestamp())
             },
         )
         .await
@@ -47,6 +44,16 @@ fn events_between(calendar: BatchCalendarResponse, start: i64, end: i64) -> Vec<
         .collect();
     events.sort_by_key(|e| e.timestamp);
     events
+}
+
+fn calendar_response(calendar: BatchCalendarResponse, start: i64, end: i64) -> ServiceResult {
+    let errors = serde_json::to_value(&calendar.errors)?;
+    let events = events_between(calendar, start, end);
+    info!(
+        "Calendar fetch complete: {} events, errors: {errors}",
+        events.len()
+    );
+    Ok(serde_json::json!({ "events": events, "errors": errors }))
 }
 
 #[cfg(test)]
@@ -78,5 +85,22 @@ mod tests {
             .collect();
 
         assert_eq!(timestamps, [120, 150]);
+    }
+
+    #[test]
+    fn a_calendar_with_a_failed_symbol_is_not_cached() {
+        let calendar: BatchCalendarResponse = serde_json::from_value(json!({
+            "events": {"AAPL": [event(150, Some("AAPL"))]},
+            "economic": [],
+            "errors": {"BADSYM": {"category": "not_found", "message": "not found"}},
+        }))
+        .unwrap();
+
+        let response = calendar_response(calendar, 100, 200).unwrap();
+
+        assert_eq!(
+            cache::write_ttl(&response, cache::ttl::HISTORICAL, true),
+            None
+        );
     }
 }

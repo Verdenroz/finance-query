@@ -296,7 +296,7 @@ fn ipo_entry(action: &str, row: NasdaqIpoRow) -> MarketCalendarEntry {
         init!(<CalendarDetail>::Ipo {
             company: row.company_name,
             exchange: row.proposed_exchange,
-            actions: action.parse().ok(),
+            status: action.parse().ok(),
             shares: row.shares_offered.as_deref().and_then(parse_currency),
             price_range: row.proposed_share_price,
             market_cap: None,
@@ -619,13 +619,13 @@ mod tests {
         match entry.detail {
             CalendarDetail::Ipo {
                 company,
-                actions,
+                status,
                 shares,
                 price_range,
                 ..
             } => {
                 assert_eq!(company.as_deref(), Some("Lyntris Inc."));
-                assert_eq!(actions, Some(IpoDealStatus::Priced));
+                assert_eq!(status, Some(IpoDealStatus::Priced));
                 assert_eq!(shares, Some(17_000_000.0));
                 assert_eq!(price_range.as_deref(), Some("17.50"));
             }

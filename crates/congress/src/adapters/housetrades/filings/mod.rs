@@ -89,7 +89,7 @@ async fn matching_transactions(
         .filter(|tx| {
             tx.symbol
                 .as_deref()
-                .is_some_and(|s| s.eq_ignore_ascii_case(symbol))
+                .is_some_and(|s| crate::adapters::same_ticker(s, symbol))
         })
         .map(|tx| to_congressional_trade(&entry, year, tx))
         .collect())
