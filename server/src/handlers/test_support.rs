@@ -6,7 +6,7 @@ use std::time::Duration;
 use std::net::SocketAddr;
 
 use axum::{Extension, Router, middleware};
-use finance_query::Providers;
+use finance_query::{Provider, Providers};
 use finance_query_server::rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware};
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache};
 use futures_util::{SinkExt, StreamExt};
@@ -22,6 +22,20 @@ pub(crate) async fn empty_state() -> AppState {
         stream_hub: StreamHub::new(),
         feed_hub: FeedHub::new(),
         providers: Arc::new(Providers::builder().providers([]).build().await.unwrap()),
+    }
+}
+
+/// App state over Yahoo alone, pointed at a mock server.
+pub(crate) async fn yahoo_state(server: &mockito::ServerGuard) -> AppState {
+    let providers = Providers::builder()
+        .providers([Provider::Yahoo])
+        .endpoint(Provider::Yahoo, server.url())
+        .build()
+        .await
+        .unwrap();
+    AppState {
+        providers: Arc::new(providers),
+        ..empty_state().await
     }
 }
 

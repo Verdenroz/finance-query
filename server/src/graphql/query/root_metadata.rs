@@ -3,6 +3,7 @@
 
 use async_graphql::{Context, Object, Result};
 
+use super::extract_batch_errors;
 use crate::AppState;
 use crate::graphql::error::{
     bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
@@ -11,7 +12,7 @@ use crate::graphql::error::{
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     auctions::{GqlTreasuryAuction, GqlUpcomingAuction},
-    calendar::GqlCalendarEvent,
+    calendar::{GqlCalendarBatch, GqlCalendarEvent},
     crypto::{
         GqlCoinQuote, GqlGlobalCryptoStats, GqlProtocolTvl, GqlSymbolMatch, GqlTrendingCoin,
         GqlTvlPoint,
@@ -322,7 +323,7 @@ impl RootMetadataQuery {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
-    ) -> Result<Vec<GqlCalendarEvent>> {
+    ) -> Result<GqlCalendarBatch> {
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let mut json = crate::services::calendar::get_calendar(
@@ -333,8 +334,12 @@ impl RootMetadataQuery {
         )
         .await
         .map_err(to_gql_error)?;
+        let errors = extract_batch_errors(&json, &symbols);
         let events: Vec<finance_query::CalendarEvent> = from_gql_json(json["events"].take())?;
-        Ok(events.into_iter().map(GqlCalendarEvent::from).collect())
+        Ok(GqlCalendarBatch {
+            events: events.into_iter().map(GqlCalendarEvent::from).collect(),
+            errors,
+        })
     }
 
     /// A FRED economic data series (e.g. "FEDFUNDS", "CPIAUCSL"). Requires `FRED_API_KEY`.
