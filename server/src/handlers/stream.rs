@@ -52,6 +52,7 @@ use finance_query_server::rate_limit::{ClientQuota, charge_command};
 use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics, stream_symbol};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
+use prometheus::Gauge;
 use std::collections::HashSet;
 use std::fmt::Display;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -103,14 +104,19 @@ struct ClientState {
     /// Mirrors `evaluator.is_some()` so delivery skips the lock entirely for
     /// the common case of a client with no rules.
     has_rules: AtomicBool,
+    /// Server-wide total of subscribed symbols, shared by every connection.
+    symbols_gauge: Gauge,
 }
 
 impl ClientState {
-    fn new(symbols: &[String], rules: Option<Vec<AlertRule>>) -> Self {
+    fn new(symbols: &[String], rules: Option<Vec<AlertRule>>, symbols_gauge: Gauge) -> Self {
+        let subscriptions: HashSet<String> = normalized(symbols.iter()).collect();
+        symbols_gauge.add(subscriptions.len() as f64);
         Self {
-            subscriptions: RwLock::new(normalized(symbols.iter()).collect()),
+            subscriptions: RwLock::new(subscriptions),
             has_rules: AtomicBool::new(rules.is_some()),
             evaluator: Mutex::new(rules.map(AlertEvaluator::new)),
+            symbols_gauge,
         }
     }
 
@@ -153,6 +159,7 @@ impl ClientState {
             return Err(limits::batch_too_large());
         }
         subs.extend(fresh.iter().cloned());
+        self.symbols_gauge.add(fresh.len() as f64);
         Ok(fresh)
     }
 
@@ -162,9 +169,11 @@ impl ClientState {
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
-        normalized(symbols.iter())
+        let removed: Vec<String> = normalized(symbols.iter())
             .filter(|s| subs.remove(s))
-            .collect()
+            .collect();
+        self.symbols_gauge.sub(removed.len() as f64);
+        removed
     }
 
     /// Install a rule set; an empty one reverts the socket to raw ticks.
@@ -185,6 +194,12 @@ impl ClientState {
             .expect("evaluator lock poisoned")
             .as_mut()
             .map(|e| e.evaluate(tick.update()))
+    }
+}
+
+impl Drop for ClientState {
+    fn drop(&mut self) {
+        self.symbols_gauge.sub(self.len() as f64);
     }
 }
 
@@ -228,13 +243,16 @@ async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut s
     };
     metrics::WEBSOCKET_MESSAGES_RECEIVED.inc();
     info!("Starting stream for symbols: {:?}", symbols);
-    metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.set(symbols.len() as f64);
 
     let Some(hub_stream) = open_hub_stream(&state, &symbols, &mut socket).await else {
         return;
     };
 
-    let client = Arc::new(ClientState::new(&symbols, initial_rules));
+    let client = Arc::new(ClientState::new(
+        &symbols,
+        initial_rules,
+        metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.clone(),
+    ));
     let (out_tx, out_rx) = mpsc::channel::<Message>(OUTBOUND_CAPACITY);
     let (sender, receiver) = socket.split();
 
@@ -440,7 +458,6 @@ async fn apply_subscribe(
         let _ = out_tx.send(error_msg(e)).await;
         return false;
     }
-    metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.set(client.len() as f64);
     true
 }
 
@@ -476,7 +493,6 @@ async fn apply_unsubscribe(symbols: Vec<String>, client: &ClientState, hub: &Str
         return;
     }
     hub.unsubscribe_symbols(&removed).await;
-    metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.set(client.len() as f64);
 }
 
 /// Wait for the first message carrying symbols and/or alert rules.
@@ -563,7 +579,7 @@ mod tests {
         let rules = parse_rules(&cmd.alerts.unwrap()).expect("rules should parse");
         assert_eq!(rules[0].symbol, "ETH-USD");
 
-        let client = ClientState::new(&cmd.subscribe.unwrap(), Some(rules));
+        let client = ClientState::new(&cmd.subscribe.unwrap(), Some(rules), test_gauge());
         assert!(client.wants("BTC-USD"));
         assert_eq!(client.remove(vec![" btc-usd".into()]), ["BTC-USD"]);
         assert!(!client.wants("BTC-USD"));
@@ -610,7 +626,7 @@ mod tests {
 
     #[test]
     fn padded_and_plain_symbols_are_one_subscription() {
-        let client = ClientState::new(&[" X".to_string()], None);
+        let client = ClientState::new(&[" X".to_string()], None, test_gauge());
         assert!(
             client
                 .add(vec!["X".to_string(), "X ".to_string()])
@@ -624,13 +640,34 @@ mod tests {
 
     #[test]
     fn a_connection_holds_at_most_the_batch_limit_of_symbols() {
-        let client = ClientState::new(&[], None);
+        let client = ClientState::new(&[], None, test_gauge());
         let symbols = |range: std::ops::Range<usize>| range.map(|i| format!("S{i}")).collect();
         assert_eq!(client.add(symbols(0..MAX_BATCH)).unwrap().len(), MAX_BATCH);
         assert!(client.add(symbols(0..MAX_BATCH)).unwrap().is_empty());
         let err = client.add(symbols(MAX_BATCH..MAX_BATCH + 1)).unwrap_err();
         assert!(err.contains(&MAX_BATCH.to_string()), "{err}");
         assert_eq!(client.len(), MAX_BATCH);
+    }
+
+    #[test]
+    fn the_symbols_gauge_totals_every_live_connection() {
+        let gauge = test_gauge();
+        let symbols = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let first = ClientState::new(&symbols(&["A", "B"]), None, gauge.clone());
+        let second = ClientState::new(&symbols(&["A"]), None, gauge.clone());
+        second.add(symbols(&["C"])).unwrap();
+        assert_eq!(gauge.get(), 4.0);
+
+        first.remove(symbols(&["A"]));
+        assert_eq!(gauge.get(), 3.0);
+        drop(first);
+        assert_eq!(gauge.get(), 2.0);
+        drop(second);
+        assert_eq!(gauge.get(), 0.0);
+    }
+
+    fn test_gauge() -> Gauge {
+        Gauge::new("symbols", "test").expect("valid metric")
     }
 
     async fn stream_socket() -> test_support::Socket {
@@ -697,7 +734,7 @@ mod tests {
         async fn without_sender(ws: WebSocketUpgrade) -> Response {
             ws.on_upgrade(|socket| async move {
                 let (mut sender, receiver) = socket.split();
-                let client = Arc::new(ClientState::new(&[], None));
+                let client = Arc::new(ClientState::new(&[], None, test_gauge()));
                 let (out_tx, _) = mpsc::channel(1);
                 run_recv_task(receiver, client, StreamHub::new(), out_tx, None).await;
                 let _ = sender.send(Message::Text("ended".into())).await;
