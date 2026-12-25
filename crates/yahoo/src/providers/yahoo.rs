@@ -531,7 +531,7 @@ fn earnings_history_to_surprises(
     symbol: &str,
     history: Option<finance_query_base::models::quote::EarningsHistory>,
 ) -> Vec<finance_query_base::models::fundamentals::EarningsSurprise> {
-    history
+    let mut surprises: Vec<_> = history
         .map(|h| h.history)
         .unwrap_or_default()
         .into_iter()
@@ -546,7 +546,9 @@ fn earnings_history_to_surprises(
                 surprise_percent: e.surprise_percent.and_then(|v| v.raw),
             })
         })
-        .collect()
+        .collect();
+    surprises.sort_by_key(|s| std::cmp::Reverse(s.period_end));
+    surprises
 }
 
 fn fund_modules_to_etf_profile(
@@ -1670,6 +1672,20 @@ mod tests {
         assert_eq!(surprises[0].estimated_eps, Some(1.4));
         assert_eq!(surprises[0].surprise, Some(0.1));
         assert!((surprises[0].surprise_percent.unwrap() - 6.34).abs() < 1e-9);
+    }
+
+    #[test]
+    fn earnings_surprises_come_newest_first() {
+        let history: finance_query_base::models::quote::EarningsHistory =
+            serde_json::from_value(serde_json::json!({
+                "history": [
+                    {"quarter": {"raw": 1_690_000_000, "fmt": "2Q2023"}},
+                    {"quarter": {"raw": 1_700_000_000, "fmt": "3Q2023"}}
+                ]
+            }))
+            .unwrap();
+        let surprises = earnings_history_to_surprises("AAPL", Some(history));
+        assert!(surprises[0].period_end > surprises[1].period_end);
     }
 
     #[test]
