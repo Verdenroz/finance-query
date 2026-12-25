@@ -35,8 +35,10 @@ static BARE_FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{1,2}$"
 /// A superscript holding only footnote marks, whose digits would otherwise
 /// run into the figure or year beside it once tags are stripped.
 static SUP_MARKER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?is)<sup\b[^>]*>(?:\s|&#160;|&nbsp;|<[^>]*>|[0-9a-z(),*\u{2020}\u{2021}])*</sup>")
-        .unwrap()
+    Regex::new(
+        r"(?is)<sup\b[^>]*>(?:\s|&#160;|&nbsp;|<[^>]*>|[0-9a-z(),*\u{2020}\u{2021}])*?</sup>",
+    )
+    .unwrap()
 });
 
 /// Parenthesised footnote marks leading or trailing a cell's text.
@@ -485,6 +487,8 @@ mod tests {
             <td>950<sup>(3)</sup></td><td>&#8212;<sup>3</sup></td><td>&#8212;(3)</td>
             <td>2025(1)</td><td>2025<sup>1,2</sup></td><td>4,200 (12)(13)</td>
             <td>(3)(4)</td><td><sup>*</sup></td>
+            <td>Tim Cook<sup>(1)</sup> Chief Executive Officer<sup>(2)</sup></td>
+            <td><sup>(1)</sup>1,759,518<sup>(2)</sup></td>
             </tr>"#,
         );
         assert_eq!(
@@ -498,7 +502,9 @@ mod tests {
                 "\u{2014}",
                 "2025",
                 "2025",
-                "4,200"
+                "4,200",
+                "Tim Cook Chief Executive Officer",
+                "1,759,518"
             ]
         );
         assert_eq!(parse_dollar(&cells[3]), Some(950.0));
