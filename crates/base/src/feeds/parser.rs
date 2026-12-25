@@ -254,6 +254,23 @@ fn find_attr(tag_bytes: &[u8], attr: &[u8]) -> Option<String> {
     None
 }
 
+/// Position of the `>` closing a start tag, skipping any inside a quoted
+/// attribute value, where XML allows a raw `>`.
+fn find_tag_end(bytes: &[u8], from: usize) -> Option<usize> {
+    let mut at = from;
+    loop {
+        let offset = bytes
+            .get(at..)?
+            .iter()
+            .position(|b| matches!(b, b'>' | b'"' | b'\''))?;
+        let hit = at + offset;
+        if bytes[hit] == b'>' {
+            return Some(hit);
+        }
+        at = find_byte(bytes, hit + 1, bytes[hit])? + 1;
+    }
+}
+
 /// Parse already-fetched RSS/Atom bytes into entries.
 pub(super) fn parse(bytes: &[u8], source: &str) -> Result<Vec<FeedEntry>> {
     let len = bytes.len();
@@ -336,8 +353,8 @@ pub(super) fn parse(bytes: &[u8], source: &str) -> Result<Vec<FeedEntry>> {
             }
             i = end + 1;
         } else {
-            let end = find_byte(bytes, i + 1, b'>')
-                .ok_or_else(|| err("unterminated start tag".into()))?;
+            let end =
+                find_tag_end(bytes, i + 1).ok_or_else(|| err("unterminated start tag".into()))?;
             let self_closing = end > i + 1 && bytes[end - 1] == b'/';
             let content_end = if self_closing { end - 1 } else { end };
             let tag_bytes = &bytes[i + 1..content_end];
@@ -418,6 +435,40 @@ mod tests {
         assert_eq!(entries[0].summary.as_deref(), Some("Some & summary <text>"));
         assert_eq!(entries[0].published_at, Some(1781357400));
         assert_eq!(entries[1].summary.as_deref(), Some("<p>HTML body</p>"));
+    }
+
+    #[test]
+    fn a_single_quoted_value_may_hold_a_double_quote() {
+        let xml = br#"<feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <title type='say "a>b"'>Rates</title>
+            <link rel="alternate" href="https://example.com/entry1"/>
+          </entry>
+        </feed>"#;
+
+        let entries = parse(xml, "Test").unwrap();
+        assert_eq!(entries[0].title, "Rates");
+        assert_eq!(entries[0].link, "https://example.com/entry1");
+    }
+
+    #[test]
+    fn an_unterminated_quote_is_an_unterminated_start_tag() {
+        let err = parse(br#"<rss><channel><item><title a="x>"#, "Test").unwrap_err();
+        assert!(err.to_string().contains("unterminated start tag"), "{err}");
+    }
+
+    #[test]
+    fn a_greater_than_sign_in_an_attribute_value_stays_in_the_tag() {
+        let xml = br#"<feed xmlns="http://www.w3.org/2005/Atom">
+          <entry>
+            <title type="text" xml:base="https://example.com/a>b">Rates</title>
+            <link rel="alternate" href="https://example.com/entry1"/>
+          </entry>
+        </feed>"#;
+
+        let entries = parse(xml, "Test").unwrap();
+        assert_eq!(entries[0].title, "Rates");
+        assert_eq!(entries[0].link, "https://example.com/entry1");
     }
 
     #[test]

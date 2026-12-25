@@ -55,21 +55,7 @@ pub(crate) async fn get_batch_indicators(
     let gql_range = gql_literal!(time_range, params.range);
     let syms: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
     let syms_literal = gql_string_list_literal(&syms);
-    // Top-level batch wrapper fields are "symbol"/"indicators" (GqlSymbolIndicators);
-    // "indicators" is itself composite and needs its own nested sub-selection.
-    let want_indicators = params
-        .fields
-        .as_deref()
-        .map(|f| f.split(',').any(|x| x.trim() == "indicators"))
-        .unwrap_or(true);
-    let item_selection = if want_indicators {
-        format!(
-            "{{ symbol indicators {} }}",
-            build_rest_indicators_selection(params.fields.as_deref())
-        )
-    } else {
-        "{ symbol }".to_string()
-    };
+    let item_selection = batch_indicators_item_selection(params.fields.as_deref());
     let selection = build_connection_selection(&item_selection);
 
     let mut conn_args = Vec::new();
@@ -111,6 +97,23 @@ pub(crate) async fn get_batch_indicators(
     (StatusCode::OK, Json(result)).into_response()
 }
 
+/// One `indicators` node. Only `fields=symbol` leaves the indicators out; other
+/// names choose among the indicators' own fields.
+fn batch_indicators_item_selection(fields: Option<&str>) -> String {
+    // Top-level batch wrapper fields are "symbol"/"indicators" (GqlSymbolIndicators);
+    // "indicators" is itself composite and needs its own nested sub-selection.
+    let want_indicators = fields
+        .map(|f| f.split(',').any(|x| x.trim() != "symbol"))
+        .unwrap_or(true);
+    if !want_indicators {
+        return "{ symbol }".to_string();
+    }
+    format!(
+        "{{ symbol indicators {} }}",
+        build_rest_indicators_selection(fields)
+    )
+}
+
 /// Build the `indicators { ... }` selection set, expanding any composite
 /// field (stochastic, macd, aroon, ...) with its required nested
 /// sub-selection. Mirrors `build_indicators_selection` in
@@ -121,4 +124,21 @@ fn build_rest_indicators_selection(fields: Option<&str>) -> String {
         GQL_INDICATORS_VALID_FIELDS,
         INDICATOR_COMPOSITE_FIELDS,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn batch_fields_naming_indicators_keep_them() {
+        assert_eq!(
+            batch_indicators_item_selection(Some("sma20")),
+            "{ symbol indicators { sma20 } }"
+        );
+        assert_eq!(
+            batch_indicators_item_selection(Some("symbol")),
+            "{ symbol }"
+        );
+    }
 }

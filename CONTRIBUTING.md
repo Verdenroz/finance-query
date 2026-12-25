@@ -214,7 +214,7 @@ Regenerate these when your change affects them. CI compares them byte for byte:
 
 - `tests/soothfast_docs/`, after editing a Rust block in `docs/library/*.md`, `docs/index.md` or `README.md`, or after any edit that moves such a block to another line. See [Docs](#docs) for the command.
 
-Leave `soothfast.lock`, `soothfast-gate.lock`, `server/probes.lock` and `.soothfast/` alone. The maintainer updates them.
+Leave `soothfast.lock`, `soothfast.lock.d/`, `server/probes.lock` and `.soothfast/` alone. The maintainer updates them.
 
 ## Design principles
 
@@ -280,4 +280,4 @@ security: pin GitHub Actions to commit SHAs
 
 Releases are managed by the project maintainer. If you believe a bug fix warrants a release, comment on the relevant issue.
 
-Library releases follow semver. The maintainer tags a release, and CI publishes the crates and the SDKs from the tag. The `fq` CLI lives in its own repository, [Verdenroz/fq-cli](https://github.com/Verdenroz/fq-cli), and is released there.
+Library releases follow semver. The maintainer tags a release, and CI publishes the crates from the tag. The Python SDK is published by running the SDK Publish workflow by hand. The `fq` CLI lives in its own repository, [Verdenroz/fq-cli](https://github.com/Verdenroz/fq-cli), and is released there.

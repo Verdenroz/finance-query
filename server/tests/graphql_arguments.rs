@@ -1,16 +1,20 @@
 use std::sync::Arc;
 
-use finance_query::Providers;
+use finance_query::{Providers, TimeRange};
+use finance_query_server::params::RiskQuery;
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
 
-async fn execute(query: &str) -> async_graphql::Response {
-    let schema = graphql::build_schema(AppState {
+async fn schema() -> graphql::FinanceSchema {
+    graphql::build_schema(AppState {
         cache: Cache::new(None).await,
         stream_hub: StreamHub::new(),
         feed_hub: FeedHub::new(),
         providers: Arc::new(Providers::builder().providers([]).build().await.unwrap()),
-    });
-    schema.execute(query).await
+    })
+}
+
+async fn execute(query: &str) -> async_graphql::Response {
+    schema().await.execute(query).await
 }
 
 async fn status_of(query: &str) -> Option<i64> {
@@ -63,4 +67,13 @@ async fn cache_keyed_arguments_are_bounded() {
         let message = &response.errors.first().expect(&query).message;
         assert!(message.contains("must be at most"), "{query}: {message}");
     }
+}
+
+#[tokio::test]
+async fn risk_range_defaults_to_one_year() {
+    let rest: RiskQuery = serde_json::from_str("{}").unwrap();
+    assert_eq!(rest.range, TimeRange::OneYear);
+
+    let sdl = schema().await.sdl();
+    assert!(sdl.contains("risk(interval: GqlInterval!, range: GqlTimeRange! = ONE_YEAR,"));
 }

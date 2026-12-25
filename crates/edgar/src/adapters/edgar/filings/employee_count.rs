@@ -23,7 +23,7 @@ fn to_employee_count(
         employee_count: unit.val.map(|v| v as i64),
         period_of_report: unit.end,
         form_type: unit.form.clone(),
-        filing_date: unit.filed,
+        filing_date: unit.filing_date,
         source: match (cik, &unit.accn) {
             (Some(cik), Some(accn)) => Some(format!(
                 "https://www.sec.gov/Archives/edgar/data/{cik}/{}/",

@@ -1,5 +1,6 @@
 mod backtest_annualization;
 mod backtesting_margin_leverage;
+mod batch_symbol_case;
 mod calendar_dispatch;
 mod custom_provider;
 mod custom_stock_adapter;
@@ -34,6 +35,7 @@ mod quote_round_trip;
 mod screener_docs_tables;
 mod screener_live;
 mod stock_ingestion_api;
+mod tickers_symbol_errors;
 mod yahoo_endpoint;
 
 fn day(value: &str) -> finance_query::NaiveDate {

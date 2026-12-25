@@ -48,9 +48,9 @@ fn accept_language(headers: &HeaderMap) -> Option<String> {
                 .and_then(|p| p.trim().strip_prefix("q="))
                 .and_then(|v| v.trim().parse::<f32>().ok())
                 .unwrap_or(1.0);
-            Some((tag.to_string(), quality))
+            (quality > 0.0).then(|| (tag.to_string(), quality))
         })
-        .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+        .reduce(|best, next| if next.1 > best.1 { next } else { best })
         .map(|(tag, _)| tag)
 }
 
@@ -81,6 +81,18 @@ mod tests {
     fn quality_ordering_is_respected() {
         let headers = headers_with("en;q=0.5,ja;q=0.9");
         assert_eq!(resolve_lang(None, &headers), Some("ja".to_string()));
+    }
+
+    #[test]
+    fn equal_quality_keeps_header_order() {
+        let headers = headers_with("ja,de");
+        assert_eq!(resolve_lang(None, &headers), Some("ja".to_string()));
+    }
+
+    #[test]
+    fn zero_quality_is_not_acceptable() {
+        let headers = headers_with("ja;q=0");
+        assert_eq!(resolve_lang(None, &headers), None);
     }
 
     #[test]

@@ -105,7 +105,8 @@ pub(super) fn calculate_sqn(returns: &[f64]) -> Option<f64> {
     let mean = returns.iter().sum::<f64>() / n as f64;
     let variance = returns.iter().map(|r| (r - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
     let std_dev = variance.sqrt();
-    if std_dev == 0.0 {
+    // Identical returns leave rounding residue in the mean, not an exact zero.
+    if std_dev <= 1e-12 * mean.abs() {
         return None;
     }
     Some((mean / std_dev) * (n as f64).sqrt())
@@ -599,6 +600,7 @@ mod tests {
         // 10 trades all returning 1.0% -> std_dev=0 -> SQN undefined
         let returns = vec![1.0; 10];
         assert_eq!(calculate_sqn(&returns), None);
+        assert_eq!(calculate_sqn(&[0.1, 0.1, 0.1]), None);
 
         // Fewer than 2 trades -> None
         assert_eq!(calculate_sqn(&[1.0]), None);

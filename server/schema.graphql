@@ -202,6 +202,15 @@ type GqlBollingerBandsData {
 }
 
 """
+Result of the batch `calendar` root field: events across every symbol
+plus any per-symbol fetch errors.
+"""
+type GqlCalendarBatch {
+	events: [GqlCalendarEvent!]!
+	errors: [GqlBatchError!]!
+}
+
+"""
 A single upcoming financial event.
 """
 type GqlCalendarEvent {
@@ -404,11 +413,15 @@ type GqlCoinQuote {
 	marketCapRank: Int
 	"""
 	Total value locked for this coin's protocol, provider-routed
-	(DefiLlama, keyless). Resolved only when selected.
+	(DefiLlama, keyless). Resolved only when selected. Null when DefiLlama
+	has no protocol by the coin's id, or with a field error when the fetch
+	fails.
 	"""
-	tvl: GqlProtocolTvl!
+	tvl: GqlProtocolTvl
 	"""
-	TVL history for this coin's protocol, oldest first.
+	TVL history for this coin's protocol, oldest first. Null when DefiLlama
+	has no protocol by the coin's id, or with a field error when the fetch
+	fails.
 	"""
 	tvlHistory(
 		"""
@@ -419,7 +432,7 @@ type GqlCoinQuote {
 		Opaque continuation cursor from a previous page's endCursor
 		"""
 		after: String
-	): GqlTvlPointConnection!
+	): GqlTvlPointConnection
 }
 
 type GqlCoinQuoteConnection {
@@ -1774,6 +1787,15 @@ type GqlIndicatorsSummary {
 	heikinAshi: GqlHeikinAshiCandle
 	zigzagLastPivot: GqlZigZagPoint
 	fibonacciRetracement50: GqlFibonacciLevels
+}
+
+"""
+Result of the batch `indices` root field: successfully fetched index
+quotes plus any per-symbol fetch errors.
+"""
+type GqlIndicesBatch {
+	quotes: [GqlQuote!]!
+	errors: [GqlBatchError!]!
 }
 
 enum GqlIndicesRegion {
@@ -3895,7 +3917,7 @@ type GqlTicker {
 	splits(range: GqlTimeRange! = MAX): [GqlSplit!]!
 	capitalGains(range: GqlTimeRange! = MAX): [GqlCapitalGain!]!
 	indicators(interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR): GqlIndicatorsSummary!
-	risk(interval: GqlInterval!, range: GqlTimeRange!, benchmark: String): GqlRiskSummary!
+	risk(interval: GqlInterval!, range: GqlTimeRange! = ONE_YEAR, benchmark: String): GqlRiskSummary!
 	majorHolders: GqlMajorHoldersBreakdown!
 	institutionalHolders: GqlInstitutionOwnership!
 	mutualFundHolders: GqlFundOwnership!
@@ -4174,8 +4196,8 @@ type GqlTranscriptParagraph {
 	speaker: String
 	role: String
 	company: String
-	start: Float!
-	end: Float!
+	start: Float
+	end: Float
 	text: String!
 }
 
@@ -4661,7 +4683,7 @@ type QueryRoot {
 	"""
 	World market indices, optionally filtered by region.
 	"""
-	indices(region: GqlIndicesRegion, format: GqlValueFormat! = RAW): [GqlQuote!]!
+	indices(region: GqlIndicesRegion, format: GqlValueFormat! = RAW): GqlIndicesBatch!
 	"""
 	Fetch sector-level market data.
 	"""
@@ -4969,7 +4991,7 @@ type QueryRoot {
 	and major economic releases) across multiple symbols, merged and
 	sorted ascending by timestamp.
 	"""
-	calendar(symbols: [String!]!, range: GqlTimeRange! = ONE_MONTH): [GqlCalendarEvent!]!
+	calendar(symbols: [String!]!, range: GqlTimeRange! = ONE_MONTH): GqlCalendarBatch!
 	"""
 	A FRED economic data series (e.g. "FEDFUNDS", "CPIAUCSL"). Requires `FRED_API_KEY`.
 	"""

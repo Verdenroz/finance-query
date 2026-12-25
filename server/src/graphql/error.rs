@@ -129,12 +129,22 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         FinanceError::InvalidParameter { .. } | FinanceError::Indicator(_) => ("BAD_REQUEST", 400),
         FinanceError::RateLimited { .. } => ("RATE_LIMITED", 429),
         _ if err.category() == ErrorCategory::Timeout => ("TIMEOUT", 504),
+        FinanceError::Server {
+            status: status @ (404 | 429 | 504),
+            ..
+        } => ("SERVER_ERROR", *status),
         // Auth failures concern the server's own provider keys, not the caller.
         FinanceError::Http { .. }
         | FinanceError::Network { .. }
         | FinanceError::AuthenticationFailed { .. }
-        | FinanceError::NotEntitled { .. } => ("BAD_GATEWAY", 502),
-        FinanceError::Server { status, .. } => ("SERVER_ERROR", *status),
+        | FinanceError::NotEntitled { .. }
+        | FinanceError::Server { .. }
+        | FinanceError::ExternalApi { .. }
+        | FinanceError::Json { .. }
+        | FinanceError::ResponseStructure { .. }
+        | FinanceError::FeedParse { .. }
+        | FinanceError::Provider { .. }
+        | FinanceError::Stream { .. } => ("BAD_GATEWAY", 502),
         FinanceError::NotSupported { .. }
         | FinanceError::NoProviderSupports { .. }
         | FinanceError::NoProviderAvailable { .. }
@@ -298,6 +308,30 @@ mod tests {
             security_types("Bill,bill, Bill").unwrap(),
             [TreasurySecurityType::Bill]
         );
+    }
+
+    #[test]
+    fn upstream_failures_are_bad_gateways() {
+        for err in [
+            FinanceError::server(400, "bad upstream request"),
+            FinanceError::server(503, "unavailable"),
+            FinanceError::external_api(500),
+            FinanceError::response_structure("quote", "missing result"),
+        ] {
+            assert_eq!(
+                status_of(&err),
+                Some(async_graphql::Value::from(502)),
+                "{err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn upstream_not_found_rate_limit_and_timeout_statuses_pass_through() {
+        for status in [404, 429, 504] {
+            let err = FinanceError::server(status, "upstream");
+            assert_eq!(status_of(&err), Some(async_graphql::Value::from(status)));
+        }
     }
 
     #[test]

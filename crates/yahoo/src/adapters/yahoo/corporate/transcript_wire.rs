@@ -108,10 +108,8 @@ struct TranscriptDataDTO {
 struct ParagraphDTO {
     #[serde(default)]
     speaker: i32,
-    #[serde(default)]
-    start: f64,
-    #[serde(default)]
-    end: f64,
+    start: Option<f64>,
+    end: Option<f64>,
     #[serde(default)]
     text: String,
 }
@@ -180,7 +178,8 @@ mod tests {
         );
         assert_eq!(transcript.paragraphs[0].role.as_deref(), Some("CEO"));
         assert_eq!(transcript.paragraphs[0].company.as_deref(), Some("Apple"));
-        assert_eq!(transcript.paragraphs[0].start, 1.5);
+        assert_eq!(transcript.paragraphs[0].start, Some(1.5));
+        assert_eq!(transcript.paragraphs[1].start, None);
         assert_eq!(transcript.paragraphs[1].speaker, None);
     }
 }

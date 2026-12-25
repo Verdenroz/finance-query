@@ -114,14 +114,15 @@ pub async fn get_indices(
         .map_err(unmapped_variant)?
         .unwrap_or_default();
     let field_list = parse_fields(fields);
-    // `indices` returns `Vec<GqlQuote>`: same type as `quote`/`quotes`, so
+    // `indices.quotes` is `[GqlQuote]`: same type as `quote`/`quotes`, so
     // reuse their existing allow-list/defaults rather than duplicating them.
     let selection = build_selection_or_default(
         field_list.as_deref(),
         GQL_QUOTE_VALID_FIELDS,
         GQL_QUOTE_DEFAULT_FIELDS,
     );
-    let query = format!("query {{ indices{args} {selection} }}");
+    let query =
+        format!("query {{ indices{args} {{ quotes {selection} errors {{ symbol message }} }} }}");
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
     let data = unwrap_field(json, "indices");
     Ok(CallToolResult::success(vec![

@@ -238,6 +238,15 @@ pub struct GqlQuote {
     pub company_officers: Option<Json<serde_json::Value>>,
 }
 
+/// Result of the batch `indices` root field: successfully fetched index
+/// quotes plus any per-symbol fetch errors.
+#[derive(SimpleObject, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+pub struct GqlIndicesBatch {
+    pub quotes: Vec<GqlQuote>,
+    pub errors: Vec<GqlBatchError>,
+}
+
 /// Result of the batch `quotes` root field: successfully fetched quotes plus
 /// any per-symbol fetch errors.
 #[derive(SimpleObject, Debug, Clone)]

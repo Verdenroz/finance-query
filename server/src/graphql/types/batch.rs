@@ -1,5 +1,6 @@
 //! Shared per-symbol error type for batch GraphQL root fields (`quotes`,
-//! `charts`, `dividendsBatch`, `indicatorsBatch`, `financialsBatch`).
+//! `charts`, `dividendsBatch`, `indicatorsBatch`, `financialsBatch`, `calendar`,
+//! `indices`).
 
 use async_graphql::SimpleObject;
 

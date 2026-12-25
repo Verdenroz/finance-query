@@ -1,15 +1,22 @@
 //! Canonical conversion for Alpha Vantage's `ETF_PROFILE`.
 
-use crate::adapters::alphavantage::models::{EtfHoldingDTO, EtfProfileDTO};
+use crate::adapters::alphavantage::models::{EtfHoldingDTO, EtfProfileDTO, EtfSectorDTO};
 use finance_query_base::error::Result;
 use finance_query_base::init;
-use finance_query_base::models::fundamentals::{EtfHolding, EtfProfile};
+use finance_query_base::models::fundamentals::{EtfHolding, EtfProfile, EtfSectorWeighting};
 use finance_query_base::support::common::dates::parse_date;
 
 pub(crate) fn to_etf_holding(dto: EtfHoldingDTO) -> EtfHolding {
     init!(EtfHolding {
         symbol: dto.symbol,
         description: dto.description,
+        weight: dto.weight,
+    })
+}
+
+fn to_sector_weighting(dto: EtfSectorDTO) -> EtfSectorWeighting {
+    init!(EtfSectorWeighting {
+        sector: dto.sector,
         weight: dto.weight,
     })
 }
@@ -34,8 +41,8 @@ pub(crate) fn to_etf_profile(dto: EtfProfileDTO) -> EtfProfile {
         dividend_yield: dto.dividend_yield,
         inception_date: dto.inception_date.as_deref().and_then(parse_date),
         holdings,
-        // Alpha Vantage's ETF_PROFILE has no sector/country breakdown.
-        sector_weightings: Vec::new(),
+        sector_weightings: dto.sectors.into_iter().map(to_sector_weighting).collect(),
+        // Alpha Vantage's ETF_PROFILE has no country breakdown.
         country_weightings: Vec::new(),
     })
 }

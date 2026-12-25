@@ -110,7 +110,7 @@ pub(crate) async fn get_edgar_facts(
         .iter()
         .find(|(name, _)| *name == "dataPoints")
         .map(|(_, sel)| *sel)
-        .unwrap_or("{ end val fy fp form }");
+        .unwrap_or("{ start end val fy fp form }");
     let selection = build_paginated_composite_selection(
         params.fields.as_deref(),
         GQL_EDGAR_FACTS_VALID_FIELDS,

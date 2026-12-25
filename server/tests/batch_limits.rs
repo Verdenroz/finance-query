@@ -139,3 +139,17 @@ async fn feeds_is_charged_per_source() {
         .await;
     assert_eq!(response.errors[0].message, "Query is too complex.");
 }
+
+#[tokio::test]
+async fn each_coin_tvl_field_is_charged_as_a_fetch() {
+    // Uncharged, either selection is under 600 and passes.
+    for (field, n) in [("tvl { slug }", 181), ("tvlHistory { nodes { tvl } }", 167)] {
+        let fields: Vec<String> = (0..n).map(|i| format!("t{i}: {field}")).collect();
+        let query = format!("{{ cryptoCoin(id: \"aave\") {{ {} }} }}", fields.join(" "));
+        let response = schema().await.execute(query).await;
+        assert_eq!(
+            response.errors[0].message, "Query is too complex.",
+            "{field}"
+        );
+    }
+}

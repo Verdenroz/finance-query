@@ -71,12 +71,7 @@ pub async fn fetch_for_symbol(
     year: Option<i32>,
 ) -> Result<EarningsTranscript> {
     let quartr_id = get_quartr_id(client, symbol).await?;
-    let calls = scrape_earnings_calls(
-        client.config().origin.as_deref(),
-        client.config().timeout,
-        symbol,
-    )
-    .await?;
+    let calls = scrape_earnings_calls(client.config(), symbol).await?;
     let call = find_matching_call(&calls, quarter, year)?;
     fetch(client, symbol, call, &quartr_id).await
 }
@@ -94,12 +89,7 @@ pub async fn fetch_all_for_symbol(
     limit: Option<usize>,
 ) -> Result<Vec<EarningsTranscript>> {
     let quartr_id = get_quartr_id(client, symbol).await?;
-    let calls = scrape_earnings_calls(
-        client.config().origin.as_deref(),
-        client.config().timeout,
-        symbol,
-    )
-    .await?;
+    let calls = scrape_earnings_calls(client.config(), symbol).await?;
 
     let calls_to_fetch: Vec<_> = match limit {
         Some(n) => calls.into_iter().take(n).collect(),

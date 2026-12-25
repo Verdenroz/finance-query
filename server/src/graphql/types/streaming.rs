@@ -57,8 +57,8 @@ impl From<PriceUpdate> for GqlPriceUpdate {
             timestamp_ms: u.timestamp_ms.map(EpochMillis),
             currency: u.currency,
             exchange: u.exchange,
-            quote_type: format!("{:?}", u.quote_type),
-            market_hours: u.market_hours.map(|m| format!("{m:?}")),
+            quote_type: u.quote_type.to_string(),
+            market_hours: u.market_hours.map(|m| m.to_string()),
             change_percent: u.change_percent,
             day_volume: u.day_volume,
             day_high: u.day_high,
@@ -73,7 +73,7 @@ impl From<PriceUpdate> for GqlPriceUpdate {
             strike: u.strike,
             underlying_symbol: u.underlying_symbol,
             open_interest: u.open_interest,
-            option_type: u.option_type.map(|t| format!("{t:?}")),
+            option_type: u.option_type.map(|t| t.to_string()),
             mini_option: u.mini_option,
             last_size: u.last_size,
             bid: u.bid,
@@ -198,6 +198,26 @@ impl From<AlertEvent> for GqlAlertEvent {
 mod tests {
     use super::*;
     use finance_query::streaming::AlertCondition;
+
+    #[test]
+    fn price_update_enums_use_their_serde_spellings() {
+        for (quote_type, market_hours, option_type) in [
+            ("MUTUALFUND", "PRE_MARKET", "CALL"),
+            ("ECNQUOTE", "EXTENDED_HOURS_MARKET", "PUT"),
+        ] {
+            let update: PriceUpdate = serde_json::from_value(serde_json::json!({
+                "symbol": "AAPL",
+                "quoteType": quote_type,
+                "marketHours": market_hours,
+                "optionType": option_type,
+            }))
+            .unwrap();
+            let gql = GqlPriceUpdate::from(update);
+            assert_eq!(gql.quote_type, quote_type);
+            assert_eq!(gql.market_hours.as_deref(), Some(market_hours));
+            assert_eq!(gql.option_type.as_deref(), Some(option_type));
+        }
+    }
 
     #[test]
     fn rule_symbols_are_normalised_like_ticks() {

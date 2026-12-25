@@ -131,22 +131,6 @@ jobs:
             gh release create "$TAG" --verify-tag --title "$TAG" --notes-file /tmp/release_notes.md "${flags[@]}"
           fi
 
-  sdk:
-    name: Start the SDK publish
-    runs-on: ubuntu-latest
-    needs: [publish]
-    permissions:
-      actions: write # dispatch sdk-publish.yml
-    steps:
-      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
-        with:
-          egress-policy: audit
-      - name: Dispatch sdk-publish.yml for this tag
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: gh workflow run sdk-publish.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG" -f tag="$TAG"
-
   mcp-registry:
     name: Publish to the MCP Registry
     runs-on: ubuntu-latest

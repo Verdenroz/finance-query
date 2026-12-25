@@ -2,13 +2,15 @@
 //!
 //! Scrapes news from stockanalysis.com
 
+use crate::adapters::yahoo::auth::with_proxy;
 use chrono::{DateTime, FixedOffset, NaiveDateTime, Utc};
 use finance_query_base::InitOptions;
 use finance_query_base::Provider;
+use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::corporate::news::News;
-use finance_query_base::support::common::encode_path_segment;
+use finance_query_base::support::common::{encode_path_segment, status_error};
 use finance_query_base::support::scrapers::html;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -77,10 +79,13 @@ static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLoc
 
 /// Build a reqwest client with the StockAnalysis user agent.
 fn build_client(timeout: std::time::Duration) -> Result<reqwest::Client> {
-    Ok(reqwest::Client::builder()
+    Ok(builder(timeout).build()?)
+}
+
+fn builder(timeout: std::time::Duration) -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
         .timeout(timeout)
-        .build()?)
 }
 
 /// Parse a Yahoo Finance symbol into base symbol and StockAnalysis exchange code.
@@ -175,32 +180,42 @@ fn eastern_time(stamp: &str) -> Option<i64> {
 }
 
 /// Scrape news for a specific stock symbol.
-pub(crate) async fn scrape_symbol_news(symbol: &str) -> Result<Vec<News>> {
-    let urls = build_symbol_urls(symbol);
+pub(crate) async fn scrape_symbol_news(config: &ClientConfig, symbol: &str) -> Result<Vec<News>> {
+    let client = with_proxy(builder(config.timeout), config)?.build()?;
+    first_news(&client, symbol, build_symbol_urls(symbol)).await
+}
 
-    let client = build_client(InitOptions::default().request_timeout())?;
-
+/// News from the first of `urls` that has any. Not found only when every page
+/// answered without news; otherwise the first failure.
+async fn first_news(
+    client: &reqwest::Client,
+    symbol: &str,
+    urls: Vec<String>,
+) -> Result<Vec<News>> {
+    let mut failure = None;
     for url in urls {
         info!(target: log_target!(), "Trying URL: {}", url);
 
         match client.get(&url).send().await {
             Ok(response) if response.status().is_success() => {
-                let html = response.text().await?;
-
-                let news = parse_news(&html, Utc::now());
+                let news = parse_news(&response.text().await?, Utc::now());
                 if !news.is_empty() {
                     return Ok(news);
                 }
             }
-            Ok(_) => continue,
-            Err(_) => continue,
+            Ok(response) if response.status() == reqwest::StatusCode::NOT_FOUND => {}
+            Ok(response) => {
+                failure.get_or_insert_with(|| status_error(Provider::Yahoo, response.status()));
+            }
+            Err(error) => {
+                failure.get_or_insert(error.into());
+            }
         }
     }
 
-    Err(FinanceError::symbol_not_found(
-        symbol,
-        "Could not find news for symbol",
-    ))
+    Err(failure.unwrap_or_else(|| {
+        FinanceError::symbol_not_found(symbol, "Could not find news for symbol")
+    }))
 }
 
 /// Scrape general market news.
@@ -288,6 +303,54 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn an_outage_is_not_reported_as_an_unknown_symbol() {
+        let mut server = mockito::Server::new_async().await;
+        let _missing = server
+            .mock("GET", "/stocks/acme")
+            .with_status(404)
+            .create_async()
+            .await;
+        let _down = server
+            .mock("GET", "/etf/acme")
+            .with_status(503)
+            .create_async()
+            .await;
+        let urls = vec![
+            format!("{}/stocks/acme", server.url()),
+            format!("{}/etf/acme", server.url()),
+        ];
+
+        let error = first_news(&reqwest::Client::new(), "ACME", urls)
+            .await
+            .unwrap_err();
+
+        assert!(
+            !matches!(error, FinanceError::SymbolNotFound { .. }),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_symbol_with_no_pages_is_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _missing = server
+            .mock("GET", "/stocks/acme")
+            .with_status(404)
+            .create_async()
+            .await;
+        let urls = vec![format!("{}/stocks/acme", server.url())];
+
+        let error = first_news(&reqwest::Client::new(), "ACME", urls)
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(error, FinanceError::SymbolNotFound { .. }),
+            "{error:?}"
+        );
+    }
+
     #[test]
     fn parses_news_offline() {
         let html = r#"
@@ -349,9 +412,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn symbol_news_goes_through_the_configured_proxy() {
+        let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let config = ClientConfig {
+            proxy: Some(format!("http://{}", proxy.local_addr().unwrap())),
+            timeout: std::time::Duration::from_millis(500),
+            ..ClientConfig::default()
+        };
+        let scrape = tokio::spawn(async move { scrape_symbol_news(&config, "AAPL").await });
+
+        let (mut conn, _) = tokio::time::timeout(std::time::Duration::from_secs(5), proxy.accept())
+            .await
+            .expect("no request reached the proxy")
+            .unwrap();
+        let mut head = [0u8; 256];
+        let n = tokio::io::AsyncReadExt::read(&mut conn, &mut head)
+            .await
+            .unwrap();
+        drop(conn);
+        assert!(String::from_utf8_lossy(&head[..n]).contains("stockanalysis.com"));
+        assert!(scrape.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
     #[ignore = "requires network access"]
     async fn test_scrape_symbol_news() {
-        let news = scrape_symbol_news("AAPL").await;
+        let news = scrape_symbol_news(&ClientConfig::default(), "AAPL").await;
         assert!(news.is_ok(), "Failed: {:?}", news.err());
         let articles = news.unwrap();
         assert!(!articles.is_empty());
