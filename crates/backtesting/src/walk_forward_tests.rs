@@ -1,9 +1,12 @@
 use super::*;
 use crate::{
     BacktestConfig, SmaCrossover,
+    condition::Condition,
     optimizer::{OptimizeMetric, ParamRange},
+    refs::{IndicatorRefExt, htf, price, sma},
 };
 use finance_query_types::Candle;
+use finance_query_types::constants::Interval;
 
 fn make_candles(prices: &[f64]) -> Vec<Candle> {
     prices
@@ -104,6 +107,66 @@ fn out_of_sample_indexes_its_first_tradable_bar_like_in_sample() {
     let window = &report.windows[0];
     assert_eq!(window.in_sample.trades[0].entry_timestamp, 1);
     assert_eq!(window.out_of_sample.trades[0].entry_timestamp, 21);
+}
+
+// Weekdays from Friday 1970-01-02, so the series opens on a one-bar week.
+fn rising_weekday_candles(n: usize) -> Vec<Candle> {
+    let days = (1i64..).filter(|day| !matches!((day + 3) % 7, 5 | 6));
+    let mut candles = make_candles(&trending_prices(n));
+    for (candle, day) in candles.iter_mut().zip(days) {
+        candle.timestamp = day * 86_400;
+    }
+    candles
+}
+
+#[derive(Clone)]
+struct LongWhen<C>(C);
+
+impl<C: Condition> Strategy for LongWhen<C> {
+    fn name(&self) -> &str {
+        "Long When"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn htf_requirements(&self) -> Vec<crate::condition::HtfIndicatorSpec> {
+        self.0.htf_requirements()
+    }
+
+    fn custom_indicators(&self) -> Vec<crate::CustomSeries> {
+        self.0.custom_indicators()
+    }
+
+    fn on_candle(&self, ctx: &crate::StrategyContext) -> Result<crate::Signal> {
+        Ok(if !ctx.has_position() && self.0.evaluate(ctx) {
+            ctx.signal_long()
+        } else {
+            crate::Signal::hold()
+        })
+    }
+}
+
+fn assert_oos_trades_from_its_first_bar<C: Condition + Clone>(entry: C) {
+    let candles = rising_weekday_candles(36);
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+
+    let report = WalkForwardConfig::new(grid, BacktestConfig::default())
+        .in_sample_bars(26)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |_| LongWhen(entry.clone()))
+        .unwrap();
+
+    let trades = &report.windows[0].out_of_sample.trades;
+    assert_eq!(trades[0].entry_timestamp, candles[27].timestamp);
+}
+
+#[test]
+fn out_of_sample_lookback_holds_whole_higher_timeframe_bars() {
+    assert_oos_trades_from_its_first_bar(htf(Interval::OneWeek, price().above(sma(3))));
 }
 
 #[test]
