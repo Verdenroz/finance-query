@@ -3,6 +3,16 @@ use finance_query::{FiscalQuarter, finance};
 
 use super::{ServiceError, ServiceResult, lang_key};
 
+/// A transcript named by quarter and year never changes. "Latest" moves to each
+/// new call, so it expires with the transcript list.
+fn transcript_ttl(quarter: Option<FiscalQuarter>, year: Option<i32>) -> cache::CacheTtl {
+    if quarter.is_some() && year.is_some() {
+        cache::ttl::TRANSCRIPT
+    } else {
+        cache::ttl::EARNINGS_LIST
+    }
+}
+
 pub async fn get_transcript(
     cache: &Cache,
     symbol: &str,
@@ -29,7 +39,7 @@ pub async fn get_transcript(
     cache
         .get_or_fetch(
             &cache_key,
-            cache::ttl::TRANSCRIPT,
+            transcript_ttl(quarter, year),
             cache::is_market_open(),
             || async move {
                 let mut response = finance::yahoo_transcript(&symbol, quarter, year).await?;
@@ -68,4 +78,25 @@ pub async fn get_transcripts(
             },
         )
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_named_quarter_and_year_is_cached_for_a_week() {
+        let week = cache::ttl::TRANSCRIPT.get(false);
+        assert_eq!(
+            transcript_ttl(Some(FiscalQuarter::Q2), Some(2026)).get(false),
+            week
+        );
+        for (quarter, year) in [
+            (None, None),
+            (Some(FiscalQuarter::Q2), None),
+            (None, Some(2026)),
+        ] {
+            assert!(transcript_ttl(quarter, year).get(false) < week);
+        }
+    }
 }
