@@ -925,7 +925,7 @@ export interface GetRiskOptions {
   fields?: string;
   /** Candle interval (default: 1d) */
   interval?: models.Interval;
-  /** Time range (default: 1mo) */
+  /** Time range (default: 1y) */
   range?: models.TimeRange;
 }
 
@@ -1261,8 +1261,8 @@ export class Client {
   }
 
   /** Get upcoming financial event calendar */
-  getCalendar(options: GetCalendarOptions): Promise<models.GqlCalendarEvent[]> {
-    return this.transport.request<models.GqlCalendarEvent[]>("GET", "/v2/calendar", {
+  getCalendar(options: GetCalendarOptions): Promise<models.GqlCalendarBatch> {
+    return this.transport.request<models.GqlCalendarBatch>("GET", "/v2/calendar", {
       query: queryOf(options),
     });
   }
@@ -1695,8 +1695,8 @@ export class Client {
   }
 
   /** Get world market indices */
-  getIndices(options: GetIndicesOptions = {}): Promise<models.GqlQuote[]> {
-    return this.transport.request<models.GqlQuote[]>("GET", "/v2/indices", {
+  getIndices(options: GetIndicesOptions = {}): Promise<models.GqlIndicesBatch> {
+    return this.transport.request<models.GqlIndicesBatch>("GET", "/v2/indices", {
       query: queryOf(options),
     });
   }

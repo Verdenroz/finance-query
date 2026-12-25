@@ -1492,7 +1492,7 @@
             "type": "string"
           },
           "limit": {
-            "description": "Maximum articles per page; omitted = curated default (25)",
+            "description": "Maximum articles per page; at most 10 articles are fetched, so a larger limit returns 10",
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -2552,7 +2552,7 @@
             "type": "string"
           },
           "limit": {
-            "description": "Maximum quotes per page; omitted = curated default (25)",
+            "description": "Maximum quotes per page and news articles returned; omitted = curated default (25)",
             "type": "integer",
             "format": "int32",
             "minimum": 0
