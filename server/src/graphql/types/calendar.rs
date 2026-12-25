@@ -89,6 +89,7 @@ impl From<finance_query::EventKind> for GqlEventKind {
                 eps_estimate_high,
                 revenue_estimate_avg,
                 is_estimate,
+                ..
             } => GqlEventKind::Earnings(GqlEarningsEvent {
                 eps_estimate_low,
                 eps_estimate_avg,
@@ -96,20 +97,20 @@ impl From<finance_query::EventKind> for GqlEventKind {
                 revenue_estimate_avg,
                 is_estimate,
             }),
-            finance_query::EventKind::ExDividend { amount } => {
+            finance_query::EventKind::ExDividend { amount, .. } => {
                 GqlEventKind::ExDividend(GqlExDividendEvent { amount })
             }
-            finance_query::EventKind::DividendPayment { amount } => {
+            finance_query::EventKind::DividendPayment { amount, .. } => {
                 GqlEventKind::DividendPayment(GqlDividendPaymentEvent { amount })
             }
-            finance_query::EventKind::OptionsExpiration { contract_count } => {
+            finance_query::EventKind::OptionsExpiration { contract_count, .. } => {
                 GqlEventKind::OptionsExpiration(GqlOptionsExpirationEvent {
                     contract_count: contract_count.map(|c| c as i64),
                 })
             }
-            finance_query::EventKind::EconomicRelease { name, release_id } => {
-                GqlEventKind::EconomicRelease(GqlEconomicReleaseEvent { name, release_id })
-            }
+            finance_query::EventKind::EconomicRelease {
+                name, release_id, ..
+            } => GqlEventKind::EconomicRelease(GqlEconomicReleaseEvent { name, release_id }),
             other => GqlEventKind::Unknown(GqlUnknownEvent {
                 raw: Json(serde_json::to_value(&other).unwrap_or(serde_json::Value::Null)),
             }),
