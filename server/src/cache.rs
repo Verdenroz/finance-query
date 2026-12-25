@@ -300,7 +300,11 @@ impl Cache {
 
 /// TTL to cache `value` with, or `None` when it must not be cached.
 /// Batch responses carrying per-symbol errors are skipped so a transient failure is not pinned.
-fn write_ttl(value: &serde_json::Value, ttl: CacheTtl, market_open: bool) -> Option<u64> {
+pub(crate) fn write_ttl(
+    value: &serde_json::Value,
+    ttl: CacheTtl,
+    market_open: bool,
+) -> Option<u64> {
     let has_errors = match value.get("errors") {
         Some(serde_json::Value::Object(errors)) => !errors.is_empty(),
         Some(serde_json::Value::Array(errors)) => !errors.is_empty(),
