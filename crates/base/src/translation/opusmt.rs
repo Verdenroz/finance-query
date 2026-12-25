@@ -205,7 +205,7 @@ fn extract_package(bytes: &[u8], dest: &Path) -> Result<(PathBuf, PathBuf)> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(translation_error)?;
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(translation_error)?;
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(translation_error)?.replace('\\', "/");
         let target = if name.ends_with("/sentencepiece.model") {
             spm_path.clone()
         } else if let Some(file) = name
