@@ -97,7 +97,7 @@ async fn one_coins_defillama_outcome_does_not_fail_the_others() {
         errors[0]["path"],
         json!(["cryptoCoins", "nodes", 2, "tvlHistory"])
     );
-    assert_eq!(errors[0]["extensions"]["status"], 500);
+    assert_eq!(errors[0]["extensions"]["status"], 502);
 }
 
 #[tokio::test]
