@@ -44,6 +44,21 @@ fn urls(origin: Option<&str>) -> Result<(Cow<'static, str>, Cow<'static, str>)> 
     ))
 }
 
+/// `builder` routed through the configured proxy, if any.
+pub(crate) fn with_proxy(
+    builder: reqwest::ClientBuilder,
+    config: &ClientConfig,
+) -> Result<reqwest::ClientBuilder> {
+    let Some(proxy_url) = &config.proxy else {
+        return Ok(builder);
+    };
+    debug!(target: log_target!(), "Configuring proxy");
+    let proxy = Proxy::all(proxy_url).map_err(|e| {
+        FinanceError::invalid_parameter("proxy", format!("Invalid proxy URL: {}", e))
+    })?;
+    Ok(builder.proxy(proxy))
+}
+
 impl YahooAuth {
     /// The current CSRF crumb token.
     pub(crate) fn crumb(&self) -> Arc<str> {
@@ -99,16 +114,7 @@ impl YahooAuth {
             builder = builder.redirect(reqwest::redirect::Policy::none());
         }
 
-        // Apply proxy if configured
-        if let Some(proxy_url) = &config.proxy {
-            debug!(target: log_target!(), "Configuring proxy");
-            let proxy = Proxy::all(proxy_url).map_err(|e| {
-                FinanceError::invalid_parameter("proxy", format!("Invalid proxy URL: {}", e))
-            })?;
-            builder = builder.proxy(proxy);
-        }
-
-        let client = builder
+        let client = with_proxy(builder, config)?
             .build()
             .map_err(|e| FinanceError::Internal(format!("Failed to create HTTP client: {}", e)))?;
 

@@ -3,7 +3,9 @@
 //! Scrapes the quote page to get a list of available earnings call transcripts,
 //! extracting event IDs needed to fetch full transcripts.
 
+use crate::adapters::yahoo::auth::with_proxy;
 use crate::adapters::yahoo::endpoints::{encode_symbol, resolve};
+use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use regex::Regex;
 use std::collections::HashSet;
@@ -71,10 +73,10 @@ impl EarningsCall {
 /// A list of `EarningsCall` objects containing event IDs and metadata needed
 /// to fetch full transcripts via the `earnings_transcript` endpoint.
 pub(crate) async fn scrape_earnings_calls(
-    origin: Option<&str>,
-    timeout: std::time::Duration,
+    config: &ClientConfig,
     symbol: &str,
 ) -> Result<Vec<EarningsCall>> {
+    let origin = config.origin.as_deref();
     let symbol_upper = symbol.to_uppercase();
     let live_url = quote_page_url(&symbol_upper);
     let url = resolve(origin, &live_url)?;
@@ -83,11 +85,12 @@ pub(crate) async fn scrape_earnings_calls(
 
     let mut builder = reqwest::Client::builder()
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-        .timeout(timeout)
+        .timeout(config.timeout)
         .http1_only();
     if origin.is_some() {
         builder = builder.redirect(reqwest::redirect::Policy::none());
     }
+    let builder = with_proxy(builder, config)?;
 
     let response = builder.build()?.get(&*url).send().await?;
 
@@ -178,12 +181,42 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn the_quote_page_goes_through_the_configured_proxy() {
+        let proxy = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let config = ClientConfig {
+            proxy: Some(format!("http://{}", proxy.local_addr().unwrap())),
+            timeout: std::time::Duration::from_millis(500),
+            ..ClientConfig::default()
+        };
+        let scrape = tokio::spawn(async move { scrape_earnings_calls(&config, "AAPL").await });
+
+        let (mut conn, _) = tokio::time::timeout(std::time::Duration::from_secs(5), proxy.accept())
+            .await
+            .expect("no request reached the proxy")
+            .unwrap();
+        let mut head = [0u8; 256];
+        let n = tokio::io::AsyncReadExt::read(&mut conn, &mut head)
+            .await
+            .unwrap();
+        drop(conn);
+        assert!(String::from_utf8_lossy(&head[..n]).contains("finance.yahoo.com"));
+        assert!(scrape.await.unwrap().is_err());
+    }
+
+    #[tokio::test]
     async fn scrape_gives_up_on_a_stalled_server() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let origin = format!("http://{}", listener.local_addr().unwrap());
         let result = tokio::time::timeout(
             std::time::Duration::from_secs(5),
-            scrape_earnings_calls(Some(&origin), std::time::Duration::from_millis(200), "AAPL"),
+            scrape_earnings_calls(
+                &ClientConfig {
+                    origin: Some(origin.into()),
+                    timeout: std::time::Duration::from_millis(200),
+                    ..ClientConfig::default()
+                },
+                "AAPL",
+            ),
         )
         .await
         .expect("request outlived the client timeout");
@@ -347,8 +380,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires network access"]
     async fn test_scrape_earnings_calls() {
-        let calls =
-            scrape_earnings_calls(None, finance_query_base::config::DEFAULT_TIMEOUT, "AAPL").await;
+        let calls = scrape_earnings_calls(&ClientConfig::default(), "AAPL").await;
         assert!(calls.is_ok(), "Failed: {:?}", calls.err());
         let list = calls.unwrap();
         assert!(!list.is_empty());
