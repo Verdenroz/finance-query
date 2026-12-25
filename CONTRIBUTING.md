@@ -280,4 +280,4 @@ security: pin GitHub Actions to commit SHAs
 
 Releases are managed by the project maintainer. If you believe a bug fix warrants a release, comment on the relevant issue.
 
-Library releases follow semver. The maintainer tags a release, and CI publishes the crates and the SDKs from the tag. The `fq` CLI lives in its own repository, [Verdenroz/fq-cli](https://github.com/Verdenroz/fq-cli), and is released there.
+Library releases follow semver. The maintainer tags a release, and CI publishes the crates from the tag. The Python SDK is published by running the SDK Publish workflow by hand. The `fq` CLI lives in its own repository, [Verdenroz/fq-cli](https://github.com/Verdenroz/fq-cli), and is released there.
