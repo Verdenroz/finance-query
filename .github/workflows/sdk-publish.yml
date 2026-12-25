@@ -2,8 +2,7 @@ name: SDK Publish
 
 # Version lockstep with the crate, not independently versioned.
 
-# publish.yml dispatches this after it creates the release. A release made with
-# GITHUB_TOKEN starts no workflow, but a workflow_dispatch does.
+# Run by hand with a release tag. No release workflow starts it.
 on:
   workflow_dispatch:
     inputs:

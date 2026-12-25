@@ -234,7 +234,7 @@ endif
 	@echo "$(GREEN)Regenerating API docs HTML...$(NC)"
 	@$(SOOTHFAST) spec html -p finance-query-server --target soothfast-routes --out docs/server/api
 	@$(SOOTHFAST) spec html -p finance-query-mcp --target soothfast-routes --out docs/server/api
-	@# The SDKs take their version from the server crate, and sdk-publish runs on the tag
+	@# The SDKs take their version from the server crate
 	@echo "$(GREEN)Regenerating the client SDKs...$(NC)"
 	@$(SOOTHFAST) sdk gen -p finance-query-server --target soothfast-routes
 	@echo "$(GREEN)✓ Version bumped to $(VERSION)$(NC)"
