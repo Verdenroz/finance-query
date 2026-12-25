@@ -176,9 +176,14 @@ where
 }
 
 /// `true` when a wire symbol (possibly an `O:AAPL*` wildcard) covers `key`.
+///
+/// An options wildcard covers only its own root: the expiry date follows the
+/// root directly, so `O:F*` covers `O:F261218C00012000` but not `O:FDX…`.
 pub(crate) fn covers(pattern: &str, key: &str) -> bool {
     match pattern.strip_suffix('*') {
-        Some(prefix) => key.starts_with(prefix),
+        Some(prefix) => key.strip_prefix(prefix).is_some_and(|rest| {
+            !prefix.contains("O:") || rest.starts_with(|c: char| c.is_ascii_digit())
+        }),
         None => key == pattern,
     }
 }
@@ -437,6 +442,19 @@ mod tests {
             HashMap::from([("AAPL".to_string(), 1), ("NVDA".to_string(), 2)]);
         prune_symbols(&mut equities, AssetClass::Stocks, &["aapl".to_string()]);
         assert_eq!(equities.keys().collect::<Vec<_>>(), vec!["NVDA"]);
+    }
+
+    #[test]
+    fn an_option_wildcard_prunes_only_its_own_root() {
+        let mut state: HashMap<String, u8> = HashMap::from([
+            ("O:F261218C00012000".to_string(), 1),
+            ("O:FDX261218C00250000".to_string(), 2),
+        ]);
+        prune_symbols(&mut state, AssetClass::Options, &["F".to_string()]);
+        assert_eq!(
+            state.keys().collect::<Vec<_>>(),
+            vec!["O:FDX261218C00250000"]
+        );
     }
 
     #[tokio::test]
