@@ -256,10 +256,11 @@ impl Tickers {
 
 /// Bars a year on the portfolio's timeline, the union of every symbol's bars.
 ///
-/// Symbols on one calendar, or whose bars all fall on one symbol's, keep the
-/// densest calendar. Otherwise their bars interleave (sessions opening at
-/// 14:30 UTC between crypto days at midnight), so the rate is measured from the
-/// timeline, falling back to the densest calendar over too short a span.
+/// Symbols whose bars all fall on one symbol's keep the densest calendar.
+/// Otherwise their bars interleave (sessions opening at 14:30 UTC between
+/// crypto days at midnight, or New York sessions between Tokyo ones on the same
+/// calendar), so the rate is measured from the timeline, falling back to the
+/// densest calendar over too short a span.
 #[cfg(feature = "backtesting")]
 fn portfolio_bars_per_year(charts: &[&crate::Chart], interval: Interval) -> f64 {
     const MIN_SPAN_SECS: i64 = 28 * 86_400;
@@ -272,9 +273,6 @@ fn portfolio_bars_per_year(charts: &[&crate::Chart], interval: Interval) -> f64 
     let Some(calendar) = calendars.iter().copied().reduce(f64::max) else {
         return interval.bars_per_year();
     };
-    if calendars.iter().all(|&bars| bars == calendar) {
-        return calendar;
-    }
     let longest = charts.iter().map(|chart| chart.candles.len()).max();
     let timeline: std::collections::BTreeSet<i64> = charts
         .iter()
@@ -293,6 +291,35 @@ fn portfolio_bars_per_year(charts: &[&crate::Chart], interval: Interval) -> f64 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "backtesting")]
+    fn daily_chart(symbol: &str, first: i64, days: i64) -> crate::Chart {
+        crate::init!(crate::Chart {
+            symbol: symbol.to_string(),
+            candles: (0..days)
+                .map(|day| crate::init!(crate::Candle {
+                    timestamp: first + day * 86_400,
+                    ..Default::default()
+                }))
+                .collect(),
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    #[cfg(feature = "backtesting")]
+    fn sessions_interleaving_on_one_calendar_count_both() {
+        let new_york = daily_chart("NY", 1_767_277_800, 60);
+        let tokyo = daily_chart("TK", 1_767_225_600, 60);
+        let same_bars = daily_chart("NY2", 1_767_277_800, 60);
+        let calendar = new_york.meta.bars_per_year(Interval::OneDay);
+
+        let interleaved = portfolio_bars_per_year(&[&new_york, &tokyo], Interval::OneDay);
+        let shared = portfolio_bars_per_year(&[&new_york, &same_bars], Interval::OneDay);
+
+        assert!(interleaved > 1.5 * calendar, "{interleaved} vs {calendar}");
+        assert_eq!(shared, calendar);
+    }
 
     #[tokio::test]
     #[cfg(feature = "backtesting")]
