@@ -57,6 +57,7 @@ use std::fmt::Display;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 use tracing::{error, info, warn};
 
 /// Outbound control-message channel depth.
@@ -237,27 +238,20 @@ async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut s
     let (out_tx, out_rx) = mpsc::channel::<Message>(OUTBOUND_CAPACITY);
     let (sender, receiver) = socket.split();
 
-    let mut send_task = tokio::spawn(run_send_task(
+    let send_task = tokio::spawn(run_send_task(
         sender,
         hub_stream,
         out_rx,
         Arc::clone(&client),
     ));
-    let mut recv_task = tokio::spawn(run_recv_task(
+    let recv_task = tokio::spawn(run_recv_task(
         receiver,
         Arc::clone(&client),
         state.stream_hub.clone(),
         out_tx,
         quota,
     ));
-
-    // Wait for either task to complete, then ensure per-client resources are torn down.
-    tokio::select! {
-        _ = &mut send_task => info!("Send task completed"),
-        _ = &mut recv_task => info!("Receive task completed"),
-    }
-    send_task.abort();
-    recv_task.abort();
+    run_until_closed(send_task, recv_task).await;
 
     // Release this client's active subscriptions from the global hub.
     state
@@ -265,6 +259,22 @@ async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut s
         .unsubscribe_symbols(&client.snapshot())
         .await;
     info!("WebSocket stream connection closed");
+}
+
+/// Wait until either half of a socket ends and stop the other. The receive half
+/// stops between commands on its own: aborting it during a subscribe would
+/// leave symbols listed that the hub never counted.
+async fn run_until_closed(mut send_task: JoinHandle<()>, mut recv_task: JoinHandle<()>) {
+    tokio::select! {
+        _ = &mut send_task => {
+            info!("Send task completed");
+            let _ = recv_task.await;
+        }
+        _ = &mut recv_task => {
+            info!("Receive task completed");
+            send_task.abort();
+        }
+    }
 }
 
 /// Ref-counted subscribe plus a receiver on the shared hub, reporting failure
@@ -373,7 +383,13 @@ async fn run_recv_task(
     out_tx: mpsc::Sender<Message>,
     quota: Option<ClientQuota>,
 ) {
-    while let Some(msg) = limits::next_message(&mut receiver).await {
+    loop {
+        // A closed outbound channel means the send half is gone.
+        let next = tokio::select! {
+            next = limits::next_message(&mut receiver) => next,
+            _ = out_tx.closed() => None,
+        };
+        let Some(msg) = next else { break };
         if matches!(msg, Message::Close(_)) {
             info!("WebSocket closed by client");
             break;
@@ -660,5 +676,38 @@ mod tests {
         let mut socket = stream_socket().await;
         let reply = test_support::round_trip(&mut socket, test_support::oversized_command()).await;
         assert_eq!(reply, None);
+    }
+
+    #[tokio::test]
+    async fn a_finished_send_half_lets_the_receive_half_finish_its_command() {
+        let done = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&done);
+        let recv = tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            flag.store(true, Ordering::SeqCst);
+        });
+
+        run_until_closed(tokio::spawn(async {}), recv).await;
+
+        assert!(done.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn the_receive_half_ends_once_the_send_half_is_gone() {
+        async fn without_sender(ws: WebSocketUpgrade) -> Response {
+            ws.on_upgrade(|socket| async move {
+                let (mut sender, receiver) = socket.split();
+                let client = Arc::new(ClientState::new(&[], None));
+                let (out_tx, _) = mpsc::channel(1);
+                run_recv_task(receiver, client, StreamHub::new(), out_tx, None).await;
+                let _ = sender.send(Message::Text("ended".into())).await;
+            })
+        }
+        let router = axum::Router::new().route("/", axum::routing::get(without_sender));
+        let mut socket = test_support::connect(router, "/").await;
+
+        let reply = tokio::time::timeout(std::time::Duration::from_secs(5), socket.next()).await;
+
+        assert_eq!(reply.unwrap().unwrap().unwrap().to_text().unwrap(), "ended");
     }
 }
