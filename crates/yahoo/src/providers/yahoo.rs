@@ -823,7 +823,8 @@ impl MarketProvider for YahooProvider {
     /// mega-cap or negative-earnings names). Industry P/E stays unrouted:
     /// the same fan-out over ~160 industry slugs is too costly for one
     /// call, and thin industries wouldn't have enough sampled P/Es for a
-    /// meaningful aggregate.
+    /// meaningful aggregate. A sector that fails to fetch is omitted; the call
+    /// fails only when every sector does.
     async fn fetch_sector_pe(
         &self,
     ) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
@@ -850,26 +851,43 @@ impl MarketProvider for YahooProvider {
                 Ok(query) => fetch_wire(client, &query).await,
                 Err(err) => Err(err),
             };
-            match fetched {
-                Ok(quotes) => median_trailing_pe(&quotes).map(|pe| {
-                    init!(finance_query_base::models::market::performance::SectorPe {
-                        sector: sector.display_name().to_string(),
-                        exchange: None,
-                        pe: Some(pe),
-                        date: None,
+            fetched
+                .map(|quotes| {
+                    median_trailing_pe(&quotes).map(|pe| {
+                        init!(finance_query_base::models::market::performance::SectorPe {
+                            sector: sector.display_name().to_string(),
+                            exchange: None,
+                            pe: Some(pe),
+                            date: None,
+                        })
                     })
-                }),
-                Err(err) => {
+                })
+                .inspect_err(|err| {
                     tracing::warn!(target: log_target!(), "failed to fetch {sector:?} sector P/E: {err}");
-                    None
-                }
-            }
+                })
         });
-        Ok(futures::future::join_all(fetches)
-            .await
-            .into_iter()
-            .flatten()
-            .collect())
+        collect_sector_pe(futures::future::join_all(fetches).await)
+    }
+}
+
+/// Sector P/Es from every sector that fetched; an error only when none did.
+fn collect_sector_pe(
+    results: Vec<Result<Option<finance_query_base::models::market::performance::SectorPe>>>,
+) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
+    let fetched = results.iter().any(Result::is_ok);
+    let mut first_error = None;
+    let mut pes = Vec::new();
+    for result in results {
+        match result {
+            Ok(pe) => pes.extend(pe),
+            Err(err) => {
+                first_error.get_or_insert(err);
+            }
+        }
+    }
+    match first_error {
+        Some(err) if !fetched => Err(err),
+        _ => Ok(pes),
     }
 }
 
@@ -1744,6 +1762,21 @@ mod tests {
                 .sector_weightings
                 .iter()
                 .any(|s| s.sector.as_deref() == Some("Technology") && s.weight == Some(0.45))
+        );
+    }
+
+    #[test]
+    fn sector_pe_errors_only_when_every_sector_fails() {
+        let failed = || Err(finance_query_base::error::FinanceError::rate_limited(None));
+        let err = collect_sector_pe(vec![failed(), failed()]).unwrap_err();
+        assert_eq!(
+            err.category(),
+            finance_query_base::error::ErrorCategory::RateLimit
+        );
+        assert!(
+            collect_sector_pe(vec![failed(), Ok(None)])
+                .unwrap()
+                .is_empty()
         );
     }
 
