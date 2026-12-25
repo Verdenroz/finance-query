@@ -605,7 +605,9 @@ impl FinanceError {
             Self::Timeout { .. } => Some(Duration::from_secs(2)),
             Self::Http { .. } if self.is_transport_timeout() => Some(Duration::from_secs(2)),
             Self::Server { status, .. } if *status >= 500 => Some(Duration::from_secs(5)),
-            Self::AuthenticationFailed { .. } => Some(Duration::from_secs(1)),
+            Self::AuthenticationFailed { .. } if self.is_retriable() => {
+                Some(Duration::from_secs(1))
+            }
             _ => None,
         }
     }
@@ -909,6 +911,13 @@ mod tests {
             Some(Duration::from_secs(5))
         );
         assert_eq!(FinanceError::not_found("test").retry_after(), None);
+        let auth =
+            |provider| FinanceError::authentication_failed("HTTP 401").with_provider(provider);
+        assert_eq!(auth(Provider::Fmp).retry_after(), None);
+        assert_eq!(
+            auth(Provider::Yahoo).retry_after(),
+            Some(Duration::from_secs(1))
+        );
     }
 
     #[test]
