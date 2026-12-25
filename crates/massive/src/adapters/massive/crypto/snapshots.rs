@@ -177,7 +177,7 @@ mod tests {
             }
         }))
         .unwrap();
-        let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
+        let quote = snapshot_to_quote("BTC", resp);
         assert_eq!(quote.high_24h, None);
         assert_eq!(quote.low_24h, None);
     }
