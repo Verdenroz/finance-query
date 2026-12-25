@@ -254,7 +254,6 @@ fn find_attr(tag_bytes: &[u8], attr: &[u8]) -> Option<String> {
     None
 }
 
-/// Parse already-fetched RSS/Atom bytes into entries.
 /// Position of the `>` closing a start tag, skipping any inside a quoted
 /// attribute value, where XML allows a raw `>`.
 fn find_tag_end(bytes: &[u8], from: usize) -> Option<usize> {
@@ -270,6 +269,7 @@ fn find_tag_end(bytes: &[u8], from: usize) -> Option<usize> {
     None
 }
 
+/// Parse already-fetched RSS/Atom bytes into entries.
 pub(super) fn parse(bytes: &[u8], source: &str) -> Result<Vec<FeedEntry>> {
     let len = bytes.len();
     let mut i = 0usize;
