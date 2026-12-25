@@ -170,6 +170,11 @@ fn out_of_sample_lookback_holds_whole_higher_timeframe_bars() {
 }
 
 #[test]
+fn out_of_sample_lookback_holds_scoped_custom_series() {
+    assert_oos_trades_from_its_first_bar(htf(Interval::OneWeek, price().above(price().highest(3))));
+}
+
+#[test]
 fn aggregate_commission_includes_the_open_position_of_each_window() {
     let candles = make_candles(&trending_prices(30));
     let grid = GridSearch::new()

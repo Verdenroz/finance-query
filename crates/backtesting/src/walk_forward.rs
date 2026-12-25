@@ -352,19 +352,25 @@ impl WalkForwardConfig {
 /// HTF series needs, or all of `is_end` when history is too short. A count of
 /// base bars taken elsewhere in the data is wrong where bar lengths differ.
 fn htf_lookback<S: Strategy>(strategy: &S, candles: &[Candle], is_end: usize) -> Result<usize> {
-    let specs = strategy.htf_requirements();
-    if specs.is_empty() {
+    let requirements = strategy.htf_requirements();
+    let custom = strategy.custom_indicators();
+    let scoped: Vec<_> = requirements
+        .iter()
+        .map(|spec| (spec.htf_key.as_str(), spec.interval, spec.utc_offset_secs))
+        .chain(custom.iter().filter_map(|series| {
+            let scope = series.scope()?;
+            Some((series.key(), scope.interval, scope.utc_offset_secs))
+        }))
+        .collect();
+    if scoped.is_empty() {
         return Ok(0);
     }
     let series = precompute(candles, strategy)?;
-    let lookback = specs
-        .iter()
-        .filter_map(|spec| {
-            let first = series
-                .get(&spec.htf_key)?
-                .iter()
-                .position(Option::is_some)?;
-            let htf = resample(candles, spec.interval, spec.utc_offset_secs);
+    let lookback = scoped
+        .into_iter()
+        .filter_map(|(key, interval, utc_offset_secs)| {
+            let first = series.get(key)?.iter().position(Option::is_some)?;
+            let htf = resample(candles, interval, utc_offset_secs);
             let mapping = base_to_htf_index(candles, &htf);
             let needed = mapping[first]? + 1;
             let Some(skipped) = mapping[is_end].and_then(|last| (last + 1).checked_sub(needed))
