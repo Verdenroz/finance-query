@@ -11,6 +11,35 @@ pub mod adapters {
     pub mod housetrades;
     #[cfg(feature = "senate")]
     pub mod senatetrades;
+
+    /// Whether a disclosed ticker names the requested symbol. Disclosures write
+    /// share classes as `BRK.B` where quote symbols use `BRK-B`.
+    #[cfg(any(feature = "house", feature = "senate"))]
+    pub(crate) fn same_ticker(disclosed: &str, requested: &str) -> bool {
+        let class_dot = |c: char| {
+            if c == '-' {
+                '.'
+            } else {
+                c.to_ascii_uppercase()
+            }
+        };
+        disclosed.len() == requested.len()
+            && disclosed
+                .chars()
+                .map(class_dot)
+                .eq(requested.chars().map(class_dot))
+    }
+
+    #[cfg(all(test, any(feature = "house", feature = "senate")))]
+    mod tests {
+        #[test]
+        fn a_share_class_matches_in_either_spelling() {
+            assert!(super::same_ticker("BRK.B", "brk-b"));
+            assert!(super::same_ticker("BRK.B", "BRK.B"));
+            assert!(!super::same_ticker("BRK.B", "BRK"));
+            assert!(!super::same_ticker("BRKB", "BRK-B"));
+        }
+    }
 }
 
 pub mod providers {
