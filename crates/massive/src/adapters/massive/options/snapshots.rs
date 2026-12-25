@@ -5,15 +5,16 @@ use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::Provider;
-use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::error::Result;
 use finance_query_base::models::options::OptionContract;
 use finance_query_base::models::options::Options;
 use finance_query_base::providers::build_options;
 use finance_query_base::support::common::encode_path_segment;
 
 use super::super::build_client;
-use super::super::client::{MassiveClient, PathRule};
-use super::super::models::*;
+use super::super::client::MassiveClient;
+#[cfg(test)]
+use super::super::models::PaginatedResponseDTO;
 
 /// Greeks for an options contract snapshot.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -217,22 +218,7 @@ async fn chain_snapshots(
     params: &[(&str, &str)],
 ) -> Result<Vec<OptionsSnapshotDTO>> {
     let path = format!("/v3/snapshot/options/{}", encode_path_segment(symbol));
-    let mut snapshots = Vec::new();
-    let mut cursor = None;
-    for _ in 0..MAX_CHAIN_PAGES {
-        let (page, current): (PaginatedResponseDTO<OptionsSnapshotDTO>, _) = client
-            .page(&path, params, PathRule::Exact, cursor.as_ref())
-            .await?;
-        snapshots.extend(page.results.unwrap_or_default());
-        cursor = client.continuation(page.next_url, &path, params, PathRule::Exact, &current)?;
-        if cursor.is_none() {
-            return Ok(snapshots);
-        }
-    }
-    Err(FinanceError::response_structure(
-        "next_url",
-        format!("options chain for {symbol} spans more than {MAX_CHAIN_PAGES} pages"),
-    ))
+    client.all_pages(&path, params, MAX_CHAIN_PAGES).await
 }
 
 /// Every contract snapshot of an underlying's chain.
