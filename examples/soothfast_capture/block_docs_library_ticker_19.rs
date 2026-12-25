@@ -15,8 +15,8 @@ pub async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Paragraphs carry the speaker's name and start time
     for paragraph in &transcript.paragraphs {
-        if let Some(name) = &paragraph.speaker {
-            println!("[{:.1}s] {}: {}", paragraph.start, name, paragraph.text);
+        if let (Some(name), Some(start)) = (&paragraph.speaker, paragraph.start) {
+            println!("[{start:.1}s] {name}: {}", paragraph.text);
         }
     }
 

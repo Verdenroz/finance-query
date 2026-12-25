@@ -408,6 +408,55 @@ fn nested_htf_resolves_inner_series_without_falling_back() {
     );
 }
 
+fn enters_unless_weekly_smooth_is_negative() -> impl Strategy {
+    hold_strategy(
+        htf(
+            Interval::OneWeek,
+            indicator(Smooth { period: 3 }).below(0.0),
+        )
+        .not(),
+    )
+}
+
+fn first_defined_weekly_smooth(candles: &[Candle]) -> i64 {
+    let map = precompute(candles, &enters_unless_weekly_smooth_is_negative()).unwrap();
+    let first = map["htf_1wk_custom:smooth_3"]
+        .iter()
+        .position(Option::is_some)
+        .unwrap();
+    candles[first].timestamp
+}
+
+#[test]
+fn a_negated_scoped_custom_condition_waits_for_its_series() {
+    let candles = daily_candles(140);
+
+    let result = BacktestEngine::new(BacktestConfig::default())
+        .run("TEST", &candles, enters_unless_weekly_smooth_is_negative())
+        .unwrap();
+
+    assert_eq!(
+        result.signals[0].timestamp,
+        first_defined_weekly_smooth(&candles)
+    );
+}
+
+#[test]
+fn a_portfolio_negated_scoped_custom_condition_waits_for_its_series() {
+    let candles = daily_candles(140);
+
+    let result = PortfolioEngine::new(PortfolioConfig::new(BacktestConfig::default()))
+        .run(&[SymbolData::new("TEST", candles.clone())], |_| {
+            enters_unless_weekly_smooth_is_negative()
+        })
+        .unwrap();
+
+    assert_eq!(
+        result.symbols["TEST"].signals[0].timestamp,
+        first_defined_weekly_smooth(&candles)
+    );
+}
+
 #[derive(Clone)]
 struct Failing;
 

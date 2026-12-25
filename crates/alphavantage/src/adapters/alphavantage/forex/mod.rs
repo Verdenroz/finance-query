@@ -86,7 +86,7 @@ pub async fn fetch_forex_quote_response(
 }
 
 /// Map an exchange-rate DTO to the canonical [`ForexQuote`](finance_query_base::models::forex::ForexQuote);
-/// `price` uses the bid, or the exchange rate when no bid is quoted.
+/// `price` is the bid-ask midpoint, or the exchange rate without both sides.
 fn rate_to_canonical(rate: ExchangeRateDTO) -> finance_query_base::models::forex::ForexQuote {
     let timestamp = parse_av_datetime(&rate.last_refreshed);
     let symbol = format!(
@@ -100,7 +100,10 @@ fn rate_to_canonical(rate: ExchangeRateDTO) -> finance_query_base::models::forex
         quote_currency: Some(rate.to_currency_code),
         bid: rate.bid_price,
         ask: rate.ask_price,
-        price: rate.bid_price.or(rate.exchange_rate),
+        price: match (rate.bid_price, rate.ask_price) {
+            (Some(bid), Some(ask)) => Some((bid + ask) / 2.0),
+            _ => rate.exchange_rate,
+        },
         change: None,
         change_percent: None,
         timestamp,
@@ -141,7 +144,10 @@ mod tests {
         assert_eq!(quote.quote_currency.as_deref(), Some("usd"));
         assert_eq!(quote.bid, Some(1.1050));
         assert_eq!(quote.ask, Some(1.1052));
-        assert_eq!(quote.price, Some(1.1050), "price uses the bid");
+        assert!(
+            (quote.price.unwrap() - 1.1051).abs() < 1e-12,
+            "price is the midpoint"
+        );
         // 2024-01-15T14:30:00Z.
         assert_eq!(quote.timestamp, Some(1_705_329_000));
     }
@@ -250,7 +256,7 @@ mod tests {
         assert_eq!(quote.symbol, "EURUSD");
         assert_eq!(quote.bid, Some(1.1050));
         assert_eq!(quote.ask, Some(1.1052));
-        assert_eq!(quote.price, Some(1.1050));
+        assert!((quote.price.unwrap() - 1.1051).abs() < 1e-12);
         assert_eq!(quote.timestamp, Some(1_705_329_000));
     }
 }

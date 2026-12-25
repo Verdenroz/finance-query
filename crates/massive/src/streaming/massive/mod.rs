@@ -176,11 +176,21 @@ where
 }
 
 /// `true` when a wire symbol (possibly an `O:AAPL*` wildcard) covers `key`.
+///
+/// An options wildcard with a root covers only that root: the expiry date
+/// follows the root directly, so `O:F*` covers `O:F261218C00012000` but not
+/// `O:FDX…`. `O:*` covers every contract.
 pub(crate) fn covers(pattern: &str, key: &str) -> bool {
-    match pattern.strip_suffix('*') {
-        Some(prefix) => key.starts_with(prefix),
-        None => key == pattern,
-    }
+    let Some(prefix) = pattern.strip_suffix('*') else {
+        return key == pattern;
+    };
+    let root_is_named = prefix
+        .split_once("O:")
+        .is_some_and(|(_, root)| !root.is_empty());
+    key == pattern
+        || key
+            .strip_prefix(prefix)
+            .is_some_and(|rest| !root_is_named || rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
 /// Drop per-symbol state for symbols that just left the subscription set.
@@ -439,6 +449,19 @@ mod tests {
         assert_eq!(equities.keys().collect::<Vec<_>>(), vec!["NVDA"]);
     }
 
+    #[test]
+    fn an_option_wildcard_prunes_only_its_own_root() {
+        let mut state: HashMap<String, u8> = HashMap::from([
+            ("O:F261218C00012000".to_string(), 1),
+            ("O:FDX261218C00250000".to_string(), 2),
+        ]);
+        prune_symbols(&mut state, AssetClass::Options, &["F".to_string()]);
+        assert_eq!(
+            state.keys().collect::<Vec<_>>(),
+            vec!["O:FDX261218C00250000"]
+        );
+    }
+
     #[tokio::test]
     async fn a_stream_built_under_providers_keeps_their_key() {
         let keys: KeyMap = HashMap::from([(
@@ -520,6 +543,24 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn a_refused_option_wildcard_channel_ends_the_stream() {
+        let mut subscribed = subscribed_to(&["T.O:F*"]);
+        assert!(matches!(
+            subscribed.refuse(&status(
+                r#"[{"ev":"status","status":"not_authorized","message":"not authorized for T.O:F*"}]"#
+            )),
+            Some(FinanceError::NotEntitled { .. })
+        ));
+    }
+
+    #[test]
+    fn the_all_options_wildcard_covers_every_contract() {
+        assert_eq!(AssetClass::Options.wire_symbol("O:*"), "O:*");
+        assert!(covers("O:*", "O:FDX261218C00250000"));
+        assert!(covers("T.O:*", "T.O:F261218C00012000"));
     }
 
     #[test]

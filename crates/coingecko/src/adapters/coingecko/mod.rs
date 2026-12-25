@@ -101,20 +101,24 @@ pub async fn fetch_crypto_quote_response(
     id: &str,
     vs_currency: &str,
 ) -> Result<finance_query_base::models::crypto::CryptoQuote> {
-    let quote = coin(id, vs_currency).await?;
-    Ok(init!(finance_query_base::models::crypto::CryptoQuote {
-        id: quote.id,
-        symbol: quote.symbol,
-        name: Some(quote.name),
-        price: quote.price,
-        market_cap: quote.market_cap,
-        volume_24h: quote.volume_24h,
-        change: None,
-        change_percent: quote.change_percent_24h,
-        high_24h: None,
-        low_24h: None,
-        circulating_supply: quote.circulating_supply,
-    }))
+    let market = attributed(async { client()?.coin_market(id, vs_currency).await }).await?;
+    Ok(to_crypto_quote(market))
+}
+
+fn to_crypto_quote(d: models::CoinQuoteDTO) -> finance_query_base::models::crypto::CryptoQuote {
+    init!(finance_query_base::models::crypto::CryptoQuote {
+        id: d.id,
+        symbol: d.symbol.to_ascii_uppercase(),
+        name: Some(d.name),
+        price: d.current_price,
+        market_cap: d.market_cap,
+        volume_24h: d.total_volume,
+        change: d.price_change_24h,
+        change_percent: d.price_change_percentage_24h,
+        high_24h: d.high_24h,
+        low_24h: d.low_24h,
+        circulating_supply: d.circulating_supply,
+    })
 }
 
 /// Convert one trending-coin wrapper into the canonical [`TrendingCoin`](finance_query_base::models::crypto::TrendingCoin).
@@ -174,6 +178,26 @@ async fn attributed<T>(call: impl std::future::Future<Output = Result<T>>) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_crypto_quote_keeps_the_24h_change_and_range() {
+        let market: models::CoinQuoteDTO = serde_json::from_value(serde_json::json!({
+            "id": "bitcoin",
+            "symbol": "btc",
+            "name": "Bitcoin",
+            "current_price": 97000.0,
+            "price_change_24h": -1200.5,
+            "price_change_percentage_24h": -1.22,
+            "high_24h": 98500.0,
+            "low_24h": 96100.0
+        }))
+        .unwrap();
+        let quote = to_crypto_quote(market);
+        assert_eq!(quote.symbol, "BTC");
+        assert_eq!(quote.change, Some(-1200.5));
+        assert_eq!(quote.high_24h, Some(98500.0));
+        assert_eq!(quote.low_24h, Some(96100.0));
+    }
 
     #[tokio::test]
     async fn a_failed_request_names_coingecko() {

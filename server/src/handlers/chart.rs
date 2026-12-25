@@ -108,25 +108,7 @@ pub(crate) async fn get_batch_charts(
         ""
     };
 
-    // Top-level batch wrapper fields are "symbol"/"chart" (GqlSymbolChart);
-    // "chart" is itself composite and needs its own nested sub-selection.
-    let want_chart = params
-        .fields
-        .as_deref()
-        .map(|f| f.split(',').any(|x| x.trim() == "chart"))
-        .unwrap_or(true);
-    let item_selection = if want_chart {
-        format!(
-            "{{ symbol chart {} }}",
-            with_chart_extras(
-                build_rest_chart_selection(params.fields.as_deref(), None, None),
-                false,
-                params.patterns,
-            )
-        )
-    } else {
-        "{ symbol }".to_string()
-    };
+    let item_selection = batch_chart_item_selection(params.fields.as_deref(), params.patterns);
     let selection = build_connection_selection(&item_selection);
     let syms_literal = gql_string_list_literal(&symbols);
 
@@ -181,6 +163,27 @@ pub(crate) async fn get_batch_charts(
         obj.insert("charts".to_string(), charts_value);
     }
     (StatusCode::OK, Json(outer)).into_response()
+}
+
+/// One `charts` node. Only `fields=symbol` leaves the chart out; other names
+/// choose among the chart's own fields.
+fn batch_chart_item_selection(fields: Option<&str>, patterns: bool) -> String {
+    // Top-level batch wrapper fields are "symbol"/"chart" (GqlSymbolChart);
+    // "chart" is itself composite and needs its own nested sub-selection.
+    let want_chart = fields
+        .map(|f| f.split(',').any(|x| x.trim() != "symbol"))
+        .unwrap_or(true);
+    if !want_chart {
+        return "{ symbol }".to_string();
+    }
+    format!(
+        "{{ symbol chart {} }}",
+        with_chart_extras(
+            build_rest_chart_selection(fields, None, None),
+            false,
+            patterns
+        )
+    )
 }
 
 /// GET /v2/spark
@@ -325,6 +328,17 @@ mod tests {
         assert!(events.contains("dividends {") && events.contains("capitalGains {"));
         assert!(!events.contains("patterns"));
         assert!(events.ends_with('}'));
+    }
+
+    #[test]
+    fn batch_fields_naming_chart_fields_keep_the_chart() {
+        let candles = batch_chart_item_selection(Some("candles"), false);
+        assert!(candles.contains("chart { candles"), "{candles}");
+        assert!(!candles.contains("meta"), "{candles}");
+        assert_eq!(
+            batch_chart_item_selection(Some("symbol"), false),
+            "{ symbol }"
+        );
     }
 
     #[test]

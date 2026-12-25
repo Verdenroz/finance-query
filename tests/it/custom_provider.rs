@@ -245,7 +245,11 @@ impl ProviderCore for Scorer {
 #[finance_query::async_trait]
 impl finance_query::CorporateProvider for Scorer {
     async fn fetch_news(&self, _symbol: &str) -> finance_query::Result<Vec<finance_query::News>> {
-        Ok(Vec::new())
+        serde_json::from_value(serde_json::json!([{
+            "title": "Record profits lift shares",
+            "link": "https://example.com/a",
+        }]))
+        .map_err(|e| FinanceError::response_structure("news", e.to_string()))
     }
 
     async fn fetch_events(
@@ -292,6 +296,38 @@ async fn a_custom_provider_answers_the_symbol_sentiment_handle() {
         .expect("the custom adapter serves CORPORATE");
     assert_eq!(sentiment.score, Some(0.25));
     assert_eq!(sentiment.label, Some(SentimentLabel::Bullish));
+}
+
+#[cfg(feature = "sentiment")]
+#[tokio::test]
+async fn batch_news_scores_headlines_like_a_single_ticker() {
+    let providers = Providers::builder()
+        .providers([])
+        .with_adapter(Arc::new(Scorer))
+        .route(Capability::CORPORATE, [Provider::custom("scorer")])
+        .build()
+        .await
+        .expect("builds");
+
+    let single = providers
+        .ticker("AAPL")
+        .build()
+        .await
+        .expect("builds")
+        .news()
+        .await
+        .unwrap();
+    let batch = providers
+        .tickers(["AAPL"])
+        .build()
+        .await
+        .expect("builds")
+        .news()
+        .await
+        .unwrap();
+
+    assert!(single[0].sentiment.is_some());
+    assert_eq!(batch.news["AAPL"][0].sentiment, single[0].sentiment);
 }
 
 #[test]

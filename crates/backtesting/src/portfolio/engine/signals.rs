@@ -57,9 +57,65 @@ pub(super) fn record_unfilled<S: Strategy>(
     Ok(())
 }
 
+/// Run the symbol's strategy on one bar, seeing its open position only if
+/// `held`, and return the signal to queue.
+fn evaluate<S: Strategy>(
+    config: &PortfolioConfig,
+    sym: &str,
+    state: &mut SymbolState<'_, S>,
+    candle_idx: usize,
+    held: bool,
+    portfolio_equity: f64,
+) -> Result<Option<Signal>> {
+    let position = state.position.as_ref().filter(|_| held);
+    let ctx = StrategyContext {
+        candles: &state.candles[..=candle_idx],
+        index: candle_idx,
+        position,
+        equity: portfolio_equity,
+        indicators: state.indicators,
+        slots: &state.slots,
+        extremes: position.and(state.extremes.as_ref()),
+        indicator_index: None,
+    };
+
+    let outcome = state.strategy.on_candle(&ctx);
+    if outcome.as_ref().is_ok_and(Signal::is_hold) {
+        return Ok(None);
+    }
+    let signal = outcome?;
+    if signal.is_entry() && signal.order_type != OrderType::Market {
+        return Err(BacktestError::invalid_param(
+            "order_type",
+            format!(
+                "{sym}: the portfolio engine fills entries at the next open and does not support limit or stop orders"
+            ),
+        ));
+    }
+    if signal.strength.value() < config.base.min_signal_strength {
+        state.signals.push(SignalRecord {
+            timestamp: signal.timestamp,
+            price: signal.price,
+            direction: signal.direction,
+            strength: signal.strength.value(),
+            reason: signal.reason.clone(),
+            executed: false,
+            tags: signal.tags.clone(),
+        });
+        return Ok(None);
+    }
+
+    // An exit without a position has nothing to close.
+    if signal.direction == SignalDirection::Exit && !held {
+        return Ok(None);
+    }
+    Ok(Some(signal))
+}
+
 /// Evaluate each active strategy on the current bar. Every signal to act on
 /// is pushed onto `orders` as a [`QueuedOrder`] that fills at the symbol's
-/// next open.
+/// next open. A signal that closes a position also re-runs the strategy flat on
+/// the same bar, so a reversal keeps its entry.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
     config: &PortfolioConfig,
@@ -95,55 +151,32 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
         // Re-acquire the mutable borrow for strategy evaluation and signal dispatch
         let state = symbol_state_mut(states, sym)?;
 
-        let ctx = StrategyContext {
-            candles: &state.candles[..=candle_idx],
-            index: candle_idx,
-            position: state.position.as_ref(),
-            equity: portfolio_equity,
-            indicators: state.indicators,
-            slots: &state.slots,
-            extremes: state.position.as_ref().and(state.extremes.as_ref()),
-            indicator_index: None,
+        let held = state.position.is_some();
+        let Some(signal) = evaluate(config, sym, state, candle_idx, held, portfolio_equity)? else {
+            continue;
         };
-
-        let outcome = state.strategy.on_candle(&ctx);
-        if outcome.as_ref().is_ok_and(Signal::is_hold) {
-            continue;
-        }
-        let signal = outcome?;
-        if signal.is_entry() && signal.order_type != OrderType::Market {
-            return Err(BacktestError::invalid_param(
-                "order_type",
-                format!(
-                    "{sym}: the portfolio engine fills entries at the next open and does not support limit or stop orders"
-                ),
-            ));
-        }
-        if signal.strength.value() < config.base.min_signal_strength {
-            state.signals.push(SignalRecord {
-                timestamp: signal.timestamp,
-                price: signal.price,
-                direction: signal.direction,
-                strength: signal.strength.value(),
-                reason: signal.reason.clone(),
-                executed: false,
-                tags: signal.tags.clone(),
-            });
-            continue;
-        }
-
-        // An exit without a position has nothing to close.
-        if signal.direction == SignalDirection::Exit && state.position.is_none() {
-            continue;
-        }
-        if signal.direction != SignalDirection::Hold {
-            orders.push(QueuedOrder {
-                symbol: sym,
-                signal,
-                signal_ts: timestamp,
-                portfolio_equity,
-            });
-        }
+        let closes = match signal.direction {
+            SignalDirection::Exit => true,
+            SignalDirection::ScaleOut => signal.scale_fraction.is_some_and(|f| f >= 1.0),
+            _ => false,
+        };
+        // An exit on the last bar never fills, so there is nothing to reverse.
+        let follow = if closes && held && candle_idx + 1 < state.candles.len() {
+            evaluate(config, sym, state, candle_idx, false, portfolio_equity)?
+        } else {
+            None
+        };
+        orders.extend(
+            [Some(signal), follow]
+                .into_iter()
+                .flatten()
+                .map(|signal| QueuedOrder {
+                    symbol: sym,
+                    signal,
+                    signal_ts: timestamp,
+                    portfolio_equity,
+                }),
+        );
     }
 
     Ok(())

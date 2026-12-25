@@ -377,10 +377,17 @@ pub(crate) fn compute_for_candles(
 /// warmup can't know it, since an HTF series spans a number of base bars that
 /// depends on the candles. A series never defined is left out.
 pub(crate) fn htf_warmup<S: Strategy>(strategy: &S, indicators: &SeriesMap) -> usize {
+    let custom = strategy
+        .custom_indicators()
+        .into_iter()
+        .filter(|series| series.scope().is_some())
+        .map(|series| series.key().to_string());
     strategy
         .htf_requirements()
-        .iter()
-        .filter_map(|spec| indicators.get(&spec.htf_key))
+        .into_iter()
+        .map(|spec| spec.htf_key)
+        .chain(custom)
+        .filter_map(|key| indicators.get(&key))
         .filter_map(|series| series.iter().position(Option::is_some))
         .map(|first| first + 1)
         .max()

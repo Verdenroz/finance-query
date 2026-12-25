@@ -1,11 +1,12 @@
 //! GraphQL types for CoinGecko cryptocurrency quotes.
 
-use async_graphql::{ComplexObject, Context, Result, SimpleObject};
+use async_graphql::{ComplexObject, Context, Result, SimpleObject, Value};
 use serde::Deserialize;
 
 use crate::AppState;
 use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
+use crate::limits::SYMBOL_COMPLEXITY;
 
 /// A cryptocurrency quote from CoinGecko, mirroring `finance_query::CoinQuote`.
 #[derive(SimpleObject, Deserialize, Debug, Clone, Default)]
@@ -139,15 +140,36 @@ pub(crate) async fn protocol_tvl_history(
     pagination::paginate(&points, first, after).await
 }
 
+/// Resolves a per-coin TVL field so that its failure stays on that field.
+/// A coin DefiLlama does not know is null without an error.
+fn coin_field<T>(ctx: &Context<'_>, result: Result<T>) -> Option<T> {
+    // A resolver's `Err` leaves the field out of the response instead of nulling it.
+    result
+        .map_err(|err| {
+            let code = err.extensions.as_ref().and_then(|e| e.get("code"));
+            if code != Some(&Value::from("NOT_FOUND")) {
+                let err = err.into_server_error(ctx.item.pos);
+                ctx.add_error(ctx.set_error_path(err));
+            }
+        })
+        .ok()
+}
+
 #[ComplexObject(rename_fields = "camelCase")]
 impl GqlCoinQuote {
     /// Total value locked for this coin's protocol, provider-routed
-    /// (DefiLlama, keyless). Resolved only when selected.
-    async fn tvl(&self, ctx: &Context<'_>) -> Result<GqlProtocolTvl> {
-        protocol_tvl(ctx, &self.id).await
+    /// (DefiLlama, keyless). Resolved only when selected. Null when DefiLlama
+    /// has no protocol by the coin's id, or with a field error when the fetch
+    /// fails.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
+    async fn tvl(&self, ctx: &Context<'_>) -> Option<GqlProtocolTvl> {
+        coin_field(ctx, protocol_tvl(ctx, &self.id).await)
     }
 
-    /// TVL history for this coin's protocol, oldest first.
+    /// TVL history for this coin's protocol, oldest first. Null when DefiLlama
+    /// has no protocol by the coin's id, or with a field error when the fetch
+    /// fails.
+    #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn tvl_history(
         &self,
         ctx: &Context<'_>,
@@ -155,7 +177,7 @@ impl GqlCoinQuote {
         first: Option<i32>,
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
-    ) -> Result<Page<GqlTvlPoint>> {
-        protocol_tvl_history(ctx, &self.id, first, after).await
+    ) -> Option<Page<GqlTvlPoint>> {
+        coin_field(ctx, protocol_tvl_history(ctx, &self.id, first, after).await)
     }
 }
