@@ -1,5 +1,6 @@
 mod backtest_annualization;
 mod backtesting_margin_leverage;
+mod batch_symbol_case;
 mod calendar_dispatch;
 mod custom_provider;
 mod custom_stock_adapter;
