@@ -63,7 +63,10 @@ fn closes_by_key(
 /// The interval bucket for intraday bars, else the local day, ISO week or
 /// month as an ordered number.
 fn bar_key(timestamp: i64, utc_offset: i64, interval: Interval) -> Option<i64> {
-    let local_date = || Some(DateTime::from_timestamp(timestamp + utc_offset, 0)?.date_naive());
+    // `utc_offset` is today's, so a local-midnight stamp from the other side of a DST
+    // change can read as 23:00 the day before. One hour forward restores its date.
+    let local_date =
+        || Some(DateTime::from_timestamp(timestamp + utc_offset + 3_600, 0)?.date_naive());
     match interval {
         Interval::OneDay => local_date().map(|d| i64::from(d.num_days_from_ce())),
         Interval::FiveDays | Interval::OneWeek => local_date().map(|d| {
@@ -86,6 +89,10 @@ mod tests {
     }
 
     const MONDAY_2026_11_16_UTC: i64 = 1_794_787_200;
+    const SUNDAY_2026_03_01_UTC: i64 = 1_772_323_200;
+    const MONDAY_2026_06_01_UTC: i64 = 1_780_272_000;
+    const EST: i64 = -18_000;
+    const EDT: i64 = -14_400;
 
     #[test]
     fn weekly_bars_pair_on_the_local_iso_week() {
@@ -102,6 +109,53 @@ mod tests {
         let (a, b) = aligned_returns((&asset, cet), (&bench, et), Interval::OneWeek);
         assert_eq!((a.len(), b.len()), (3, 3));
         assert!((b[0] - 1.0 / 50.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn summer_weekly_bars_pair_under_a_winter_offset() {
+        let us: Vec<Candle> = [100.0, 110.0, 99.0]
+            .iter()
+            .enumerate()
+            .map(|(w, &c)| bar(MONDAY_2026_06_01_UTC + w as i64 * 604_800 - EDT, c))
+            .collect();
+        let btc: Vec<Candle> = [50.0, 55.0, 49.5]
+            .iter()
+            .enumerate()
+            .map(|(w, &c)| bar(MONDAY_2026_06_01_UTC + w as i64 * 604_800, c))
+            .collect();
+        let (a, b) = aligned_returns((&us, EST), (&btc, 0), Interval::OneWeek);
+        assert_eq!(a.len(), 2);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn monthly_bars_pair_across_the_dst_change() {
+        let apr = SUNDAY_2026_03_01_UTC + 31 * 86_400;
+        let may = apr + 30 * 86_400;
+        let us = [
+            bar(SUNDAY_2026_03_01_UTC - EST, 100.0),
+            bar(apr - EDT, 110.0),
+            bar(may - EDT, 99.0),
+        ];
+        let btc = [
+            bar(SUNDAY_2026_03_01_UTC, 50.0),
+            bar(apr, 55.0),
+            bar(may, 49.5),
+        ];
+        let (a, b) = aligned_returns((&us, EST), (&btc, 0), Interval::OneMonth);
+        assert_eq!(a.len(), 2);
+        assert_eq!(a, b);
+    }
+
+    #[test]
+    fn a_daily_bar_at_the_session_open_keeps_its_date() {
+        let open = MONDAY_2026_06_01_UTC + 48_600;
+        for offset in [EST, EDT] {
+            assert_eq!(
+                bar_key(open, offset, Interval::OneDay),
+                bar_key(MONDAY_2026_06_01_UTC, 0, Interval::OneDay)
+            );
+        }
     }
 
     #[test]
