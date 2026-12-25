@@ -29,8 +29,12 @@ pub enum ExchangeCode {
     Bse,
     /// Hong Kong Stock Exchange ("HKG")
     Hkg,
-    /// Korea Exchange ("KRX")
-    Krx,
+    /// Japan Exchange Group, Tokyo Stock Exchange listings ("JPX")
+    Jpx,
+    /// KOSDAQ ("KOE")
+    Koe,
+    /// Korea Exchange, KOSPI listings ("KSC")
+    Ksc,
     /// London Stock Exchange ("LSE")
     Lse,
     /// National Stock Exchange of India ("NSI")
@@ -39,8 +43,6 @@ pub enum ExchangeCode {
     Shh,
     /// Shenzhen Stock Exchange ("SHZ")
     Shz,
-    /// Tokyo Stock Exchange ("TYO")
-    Tyo,
     /// Toronto Stock Exchange ("TOR")
     Tor,
     /// XETRA / Deutsche Börse ("GER")
@@ -63,12 +65,13 @@ impl ExchangeCode {
             ExchangeCode::Asx,
             ExchangeCode::Bse,
             ExchangeCode::Hkg,
-            ExchangeCode::Krx,
+            ExchangeCode::Jpx,
+            ExchangeCode::Koe,
+            ExchangeCode::Ksc,
             ExchangeCode::Lse,
             ExchangeCode::Nsi,
             ExchangeCode::Shh,
             ExchangeCode::Shz,
-            ExchangeCode::Tyo,
             ExchangeCode::Tor,
             ExchangeCode::Ger,
         ]
@@ -89,12 +92,13 @@ impl ExchangeCode {
             ExchangeCode::Asx => "ASX",
             ExchangeCode::Bse => "BSE",
             ExchangeCode::Hkg => "HKG",
-            ExchangeCode::Krx => "KRX",
+            ExchangeCode::Jpx => "JPX",
+            ExchangeCode::Koe => "KOE",
+            ExchangeCode::Ksc => "KSC",
             ExchangeCode::Lse => "LSE",
             ExchangeCode::Nsi => "NSI",
             ExchangeCode::Shh => "SHH",
             ExchangeCode::Shz => "SHZ",
-            ExchangeCode::Tyo => "TYO",
             ExchangeCode::Tor => "TOR",
             ExchangeCode::Ger => "GER",
         }
@@ -129,5 +133,19 @@ impl<'de> serde::Deserialize<'de> for ExchangeCode {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let s = <std::borrow::Cow<'de, str>>::deserialize(deserializer)?;
         s.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ExchangeCode;
+
+    #[test]
+    fn tokyo_and_korea_use_the_codes_yahoo_reports() {
+        assert_eq!("JPX".parse::<ExchangeCode>().unwrap(), ExchangeCode::Jpx);
+        assert_eq!("KSC".parse::<ExchangeCode>().unwrap(), ExchangeCode::Ksc);
+        assert_eq!("KOE".parse::<ExchangeCode>().unwrap(), ExchangeCode::Koe);
+        assert!("TYO".parse::<ExchangeCode>().is_err());
+        assert!("KRX".parse::<ExchangeCode>().is_err());
     }
 }
