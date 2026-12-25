@@ -3895,7 +3895,7 @@ type GqlTicker {
 	splits(range: GqlTimeRange! = MAX): [GqlSplit!]!
 	capitalGains(range: GqlTimeRange! = MAX): [GqlCapitalGain!]!
 	indicators(interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR): GqlIndicatorsSummary!
-	risk(interval: GqlInterval!, range: GqlTimeRange!, benchmark: String): GqlRiskSummary!
+	risk(interval: GqlInterval!, range: GqlTimeRange! = ONE_YEAR, benchmark: String): GqlRiskSummary!
 	majorHolders: GqlMajorHoldersBreakdown!
 	institutionalHolders: GqlInstitutionOwnership!
 	mutualFundHolders: GqlFundOwnership!
