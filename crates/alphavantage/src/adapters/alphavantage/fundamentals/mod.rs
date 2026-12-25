@@ -114,7 +114,10 @@ pub(crate) async fn fetch_company_profile_response(
 pub async fn etf_profile(symbol: &str) -> Result<EtfProfileDTO> {
     let client = build_client()?;
     let json = client.get("ETF_PROFILE", &[("symbol", symbol)]).await?;
+    Ok(parse_etf_profile(&json, symbol))
+}
 
+fn parse_etf_profile(json: &serde_json::Value, symbol: &str) -> EtfProfileDTO {
     fn str_val(v: &serde_json::Value, key: &str) -> Option<String> {
         let s = v.get(key)?.as_str()?;
         if s == "None" || s.is_empty() {
@@ -144,18 +147,31 @@ pub async fn etf_profile(symbol: &str) -> Result<EtfProfileDTO> {
                 .collect()
         })
         .unwrap_or_default();
+    let sectors = json
+        .get("sectors")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .map(|s| EtfSectorDTO {
+                    sector: str_val(s, "sector"),
+                    weight: f64_val(s, "weight"),
+                })
+                .collect()
+        })
+        .unwrap_or_default();
 
-    Ok(EtfProfileDTO {
-        symbol: str_val(&json, "symbol").unwrap_or_else(|| symbol.to_string()),
-        name: str_val(&json, "name"),
-        asset_type: str_val(&json, "asset_type"),
-        net_assets: f64_val(&json, "net_assets"),
-        net_expense_ratio: f64_val(&json, "net_expense_ratio"),
-        portfolio_turnover: f64_val(&json, "portfolio_turnover"),
-        dividend_yield: f64_val(&json, "dividend_yield"),
-        inception_date: str_val(&json, "inception_date"),
+    EtfProfileDTO {
+        symbol: str_val(json, "symbol").unwrap_or_else(|| symbol.to_string()),
+        name: str_val(json, "name"),
+        asset_type: str_val(json, "asset_type"),
+        net_assets: f64_val(json, "net_assets"),
+        net_expense_ratio: f64_val(json, "net_expense_ratio"),
+        portfolio_turnover: f64_val(json, "portfolio_turnover"),
+        dividend_yield: f64_val(json, "dividend_yield"),
+        inception_date: str_val(json, "inception_date"),
         holdings,
-    })
+        sectors,
+    }
 }
 
 /// Fetch income statement (annual and quarterly).
@@ -525,6 +541,25 @@ fn pivot_av_reports(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn etf_profile_keeps_the_sector_breakdown() {
+        let json = serde_json::json!({
+            "net_assets": "400000000000",
+            "sectors": [
+                {"sector": "INFORMATION TECHNOLOGY", "weight": "0.516"},
+                {"sector": "COMMUNICATION SERVICES", "weight": "0.158"}
+            ],
+            "holdings": []
+        });
+        let profile = super::etf::to_etf_profile(parse_etf_profile(&json, "QQQ"));
+        assert_eq!(profile.sector_weightings.len(), 2);
+        assert_eq!(
+            profile.sector_weightings[0].sector.as_deref(),
+            Some("INFORMATION TECHNOLOGY")
+        );
+        assert_eq!(profile.sector_weightings[0].weight, Some(0.516));
+    }
 
     async fn mock_json(server: &mut mockito::Server, function: &str, body: &str) -> mockito::Mock {
         server

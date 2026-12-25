@@ -536,6 +536,19 @@ pub struct EtfProfileDTO {
     pub inception_date: Option<String>,
     /// Top holdings
     pub holdings: Vec<EtfHoldingDTO>,
+    /// Sector breakdown
+    #[serde(default)]
+    pub sectors: Vec<EtfSectorDTO>,
+}
+
+/// One sector's share of an ETF portfolio.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EtfSectorDTO {
+    /// Sector name
+    pub sector: Option<String>,
+    /// Weight as a fraction of the portfolio
+    pub weight: Option<f64>,
 }
 
 /// A single ETF holding.
