@@ -3,18 +3,20 @@
 //! Provides access to EDGAR APIs: submissions, company facts, and full-text search.
 //! Handles the SEC-required User-Agent header and 10 req/sec rate limit internally.
 
-use super::cik_map::{CikCache, CikMap};
+use super::cik_map::{CikCache, CikMap, TickerFile};
 use super::endpoints as urls;
+use super::pace::Pace;
 use super::search::EdgarSearchResultsDTO;
-use super::submissions::EdgarSubmissionsDTO;
+use super::submissions::{EdgarFilingsPageDTO, EdgarSubmissionsDTO};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
-    CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
+    CompanyFacts, EdgarFiling, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters,
+    FilingSearchResults,
 };
 use finance_query_base::providers::Provider;
-use finance_query_base::support::rate_limiter::RateLimiter;
 use serde::Deserialize;
+use serde::de::IgnoredAny;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -31,7 +33,7 @@ const SEARCH_WINDOW: usize = 10_000;
 
 /// One row of SEC's ticker reference file.
 #[derive(Debug, Clone, Deserialize)]
-pub(super) struct CompanyTickerEntry {
+pub(crate) struct CompanyTickerEntry {
     #[serde(rename = "cik_str")]
     pub cik: u64,
     pub ticker: String,
@@ -43,7 +45,7 @@ pub(super) struct CompanyTickerEntry {
 #[serde(untagged)]
 enum TickerRow {
     Entry(CompanyTickerEntry),
-    Unreadable(serde::de::IgnoredAny),
+    Unreadable(IgnoredAny),
 }
 
 /// Read SEC's ticker file, dropping rows with a missing or null field.
@@ -70,6 +72,12 @@ fn read_ticker_rows(body: &[u8]) -> Result<Vec<CompanyTickerEntry>> {
 #[derive(Debug, Deserialize)]
 struct CompanyTickersExchangeResponse {
     data: Vec<(u64, String, String, Option<String>)>,
+}
+
+/// SEC's fund ticker file: `{"fields": [...], "data": [[cik, series, class, ticker], ...]}`.
+#[derive(Debug, Deserialize)]
+struct FundTickersResponse {
+    data: Vec<(u64, IgnoredAny, IgnoredAny, Option<String>)>,
 }
 
 /// Builder for constructing an [`EdgarClient`].
@@ -114,26 +122,23 @@ impl EdgarClientBuilder {
         self
     }
 
-    /// Build a standalone [`EdgarClient`] with its own rate limiter and CIK cache.
+    /// Build a standalone [`EdgarClient`] with its own pace and CIK cache.
     ///
     /// Used by unit tests that construct clients directly. For the process-global
     /// singleton, use [`build_with_shared_state`](Self::build_with_shared_state).
     #[cfg(test)]
     pub fn build(self) -> Result<EdgarClient> {
-        self.build_with_shared_state(
-            Arc::new(RateLimiter::new(10.0)),
-            Arc::new(tokio::sync::RwLock::new(None)),
-        )
+        self.build_with_shared_state(Arc::new(Pace::new(60_000)), CikCache::default())
     }
 
-    /// Build using shared `Arc<RateLimiter>` and CIK cache from the singleton.
+    /// Build using the shared pace and CIK cache from the singleton.
     ///
     /// The `reqwest::Client` is runtime-bound and must be rebuilt per request
     /// to avoid hyper `DispatchGone` errors across `#[tokio::test]` runtimes.
-    /// The rate limiter and CIK cache persist across calls.
+    /// The pace and CIK cache persist across calls.
     pub(super) fn build_with_shared_state(
         self,
-        rate_limiter: Arc<RateLimiter>,
+        pace: Arc<Pace>,
         cik_cache: CikCache,
     ) -> Result<EdgarClient> {
         let version = env!("CARGO_PKG_VERSION");
@@ -148,7 +153,7 @@ impl EdgarClientBuilder {
 
         Ok(EdgarClient {
             http: http.build()?,
-            rate_limiter,
+            pace,
             cik_cache,
             origin: self.origin,
         })
@@ -157,12 +162,12 @@ impl EdgarClientBuilder {
 
 /// SEC EDGAR API client.
 ///
-/// Handles rate limiting (10 req/sec) and CIK caching internally.
+/// Paces requests (10 per second) and caches CIKs internally.
 /// Constructed per-call via the singleton in [`super`], or standalone via
 /// [`EdgarClientBuilder::build`] for tests.
-pub(super) struct EdgarClient {
+pub(crate) struct EdgarClient {
     http: reqwest::Client,
-    rate_limiter: Arc<RateLimiter>,
+    pace: Arc<Pace>,
     cik_cache: CikCache,
     origin: Option<Arc<str>>,
 }
@@ -171,10 +176,8 @@ impl EdgarClient {
     /// Make a rate-limited GET request to an EDGAR endpoint.
     async fn get(&self, url: &str) -> Result<reqwest::Response> {
         let url = urls::resolve(self.origin.as_deref(), url)?;
-        self.rate_limiter.acquire().await;
         debug!(target: log_target!(), "EDGAR GET {}", url);
-        let response = self.http.get(&*url).send().await?;
-        Self::check_status(response, &url).await
+        self.send(self.http.get(&*url), &url).await
     }
 
     /// Fetch an arbitrary EDGAR archive document as bytes.
@@ -192,29 +195,48 @@ impl EdgarClient {
         params: &T,
     ) -> Result<reqwest::Response> {
         let url = urls::resolve(self.origin.as_deref(), url)?;
-        self.rate_limiter.acquire().await;
         debug!(target: log_target!(), "EDGAR GET {} (with params)", url);
-        let response = self.http.get(&*url).query(params).send().await?;
-        Self::check_status(response, &url).await
+        self.send(self.http.get(&*url).query(params), &url).await
+    }
+
+    async fn send(&self, request: reqwest::RequestBuilder, url: &str) -> Result<reqwest::Response> {
+        self.pace.acquire().await?;
+        let checked = Self::check_status(request.send().await?, url).await;
+        // Push-back from an overridden origin says nothing about SEC's own limit.
+        if self.origin.is_none() {
+            Self::note_answer(&self.pace, &checked);
+        }
+        checked
+    }
+
+    fn note_answer<T>(pace: &Pace, answer: &Result<T>) {
+        match answer {
+            Err(FinanceError::RateLimited { retry_after, .. }) => {
+                pace.refused(retry_after.unwrap_or_default());
+            }
+            _ => pace.answered(),
+        }
     }
 
     async fn check_status(response: reqwest::Response, url: &str) -> Result<reqwest::Response> {
         match response.status().as_u16() {
             200..=299 => Ok(response),
             403 => Err(Self::map_forbidden(&response.text().await?, url)),
+            429 => Err(FinanceError::rate_limited(Some(retry_after(&response)))
+                .with_provider(Provider::Edgar)),
             status => Err(Self::map_status(status, url)),
         }
     }
 
-    /// SEC answers both an undeclared User-Agent and a request-rate block with
-    /// 403 and the same page title, so only the rate block's heading tells
-    /// them apart.
+    /// SEC answers an undeclared User-Agent, a request-rate block and a path
+    /// missing from parts of its archive all with 403. Only the rate block's
+    /// heading tells it apart.
     fn map_forbidden(body: &str, url: &str) -> FinanceError {
         if body.contains("Your request rate has exceeded") {
             return FinanceError::rate_limited(Some(RATE_BLOCK)).with_provider(Provider::Edgar);
         }
         FinanceError::authentication_failed(format!(
-            "EDGAR returned 403 Forbidden for {url}. Ensure User-Agent includes a valid contact email."
+            "EDGAR returned 403 Forbidden for {url}. SEC has no such file there, or it rejected the contact email in the User-Agent"
         ))
         .with_provider(Provider::Edgar)
     }
@@ -222,8 +244,6 @@ impl EdgarClient {
     fn map_status(status: u16, url: &str) -> FinanceError {
         match status {
             404 => FinanceError::not_found(format!("EDGAR resource not found: {}", url)),
-            429 => FinanceError::rate_limited(Some(Duration::from_secs(1)))
-                .with_provider(Provider::Edgar),
             status @ 500.. => {
                 FinanceError::server(status, format!("EDGAR server error for {}", url))
                     .with_provider(Provider::Edgar)
@@ -242,7 +262,8 @@ impl EdgarClient {
     /// Resolve a ticker symbol to its SEC CIK number.
     ///
     /// The ticker-to-CIK mapping is cached process-wide and refetched once when
-    /// a symbol misses a copy older than a day. Lookups ignore case and
+    /// a symbol misses a copy older than a day. A symbol that is no company's is
+    /// looked up among SEC's fund tickers. Lookups ignore case and
     /// share-class separators (`BRK-B`, `BRK.B`, `BRKB`).
     ///
     /// # Example
@@ -258,42 +279,68 @@ impl EdgarClient {
     /// # }
     /// ```
     pub async fn resolve_cik(&self, symbol: &str) -> Result<u64> {
+        for file in [TickerFile::Companies, TickerFile::Funds] {
+            if let Some(cik) = self.look_up(symbol, file).await? {
+                return Ok(cik);
+            }
+        }
+        Err(FinanceError::symbol_not_found(
+            symbol,
+            "Symbol not found in SEC EDGAR CIK database",
+        ))
+    }
+
+    async fn look_up(&self, symbol: &str, file: TickerFile) -> Result<Option<u64>> {
         let cached = self
             .cik_cache
+            .of(file)
             .read()
             .await
             .as_ref()
             .map(|map| (map.get(symbol), map.is_stale(), map.loaded_at));
-        let cik = match cached {
-            Some((Some(cik), _, _)) => Some(cik),
-            Some((None, false, _)) => None,
-            Some((None, true, loaded_at)) => self.reload_cik_map(symbol, Some(loaded_at)).await?,
-            None => self.reload_cik_map(symbol, None).await?,
-        };
-        cik.ok_or_else(|| {
-            FinanceError::symbol_not_found(symbol, "Symbol not found in SEC EDGAR CIK database")
-        })
+        match cached {
+            Some((Some(cik), _, _)) => Ok(Some(cik)),
+            Some((None, false, _)) => Ok(None),
+            Some((None, true, loaded_at)) => {
+                self.reload_cik_map(symbol, file, Some(loaded_at)).await
+            }
+            None => self.reload_cik_map(symbol, file, None).await,
+        }
     }
 
     /// Refetch the map unless another task replaced the copy `seen` while this
     /// one waited for the lock, then look `symbol` up in the current copy.
-    async fn reload_cik_map(&self, symbol: &str, seen: Option<SystemTime>) -> Result<Option<u64>> {
-        let mut cache = self.cik_cache.write().await;
+    async fn reload_cik_map(
+        &self,
+        symbol: &str,
+        file: TickerFile,
+        seen: Option<SystemTime>,
+    ) -> Result<Option<u64>> {
+        let mut cache = self.cik_cache.of(file).write().await;
         if cache.as_ref().map(|map| map.loaded_at) == seen {
-            *cache = Some(self.fetch_cik_map().await?);
+            *cache = Some(self.fetch_cik_map(file).await?);
         }
         Ok(cache.as_ref().and_then(|map| map.get(symbol)))
     }
 
-    async fn fetch_cik_map(&self) -> Result<CikMap> {
-        let body = self.get(urls::COMPANY_TICKERS).await?.bytes().await?;
-        let map = CikMap::new(
-            read_ticker_rows(&body)?
+    async fn fetch_cik_map(&self, file: TickerFile) -> Result<CikMap> {
+        let tickers: Vec<(String, u64)> = match file {
+            TickerFile::Companies => self
+                .company_tickers()
+                .await?
                 .into_iter()
-                .map(|e| (e.ticker, e.cik)),
-            SystemTime::now(),
-        );
-        info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR", map.len());
+                .map(|e| (e.ticker, e.cik))
+                .collect(),
+            TickerFile::Funds => {
+                let body: FundTickersResponse = self.get(urls::FUND_TICKERS).await?.json().await?;
+                body.data
+                    .into_iter()
+                    .filter_map(|(cik, _, _, ticker)| Some((ticker?, cik)))
+                    .collect()
+            }
+        };
+        let map = CikMap::new(tickers, SystemTime::now());
+        info!(target: log_target!(), "Loaded {} ticker-to-CIK mappings from SEC EDGAR ({:?})", map.len(), file);
         Ok(map)
     }
 
@@ -334,6 +381,15 @@ impl EdgarClient {
         let url = urls::submissions(cik);
         let response = self.get(&url).await?;
         Ok(response.json::<EdgarSubmissionsDTO>().await?.into())
+    }
+
+    /// Fetch one of `cik`'s older filing pages, by the name its submissions give it.
+    pub(super) async fn older_filings(&self, cik: u64, name: &str) -> Result<Vec<EdgarFiling>> {
+        let response = self.get(&urls::submissions_page(name)).await?;
+        Ok(response
+            .json::<EdgarFilingsPageDTO>()
+            .await?
+            .into_filings(cik))
     }
 
     // ========================================================================
@@ -479,8 +535,18 @@ impl EdgarClient {
     }
 }
 
+/// How long a 429 asks callers to wait, a second when it doesn't say.
+fn retry_after(response: &reqwest::Response) -> Duration {
+    response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok()?.trim().parse().ok())
+        .map_or(Duration::from_secs(1), Duration::from_secs)
+}
+
 #[cfg(test)]
 mod tests {
+    use super::super::cik_map::CikMaps;
     use super::*;
 
     #[test]
@@ -564,15 +630,52 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_429_passes_on_the_wait_sec_asks_for() {
+        for (header, expected) in [(Some("7"), 7), (Some("soon"), 1), (None, 1)] {
+            let mut server = mockito::Server::new_async().await;
+            let mut mock = server
+                .mock("GET", "/files/company_tickers.json")
+                .with_status(429);
+            if let Some(value) = header {
+                mock = mock.with_header("retry-after", value);
+            }
+            mock.create_async().await;
+
+            let error = client_for(&server).resolve_cik("AAPL").await.unwrap_err();
+
+            assert_eq!(error.retry_after(), Some(Duration::from_secs(expected)));
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_rate_block_holds_later_requests_and_other_errors_do_not() {
+        let pace = Pace::new(600);
+        EdgarClient::note_answer(&pace, &Err::<(), _>(FinanceError::not_found("gone")));
+        assert!(pace.acquire().await.is_ok());
+
+        let block = FinanceError::rate_limited(Some(RATE_BLOCK));
+        EdgarClient::note_answer(&pace, &Err::<(), _>(block));
+        assert!(matches!(
+            pace.acquire().await,
+            Err(FinanceError::RateLimited { .. })
+        ));
+    }
+
+    #[test]
+    fn a_403_says_the_file_may_not_exist() {
+        let error = EdgarClient::map_forbidden("<html></html>", "https://www.sec.gov/x.idx");
+        let message = error.to_string();
+        assert!(message.contains("https://www.sec.gov/x.idx"), "{message}");
+        assert!(message.contains("no such file"), "{message}");
+        assert!(message.contains("contact email"), "{message}");
+    }
+
     #[test]
     fn test_map_status_codes() {
         assert!(matches!(
             EdgarClient::map_status(404, "test"),
             FinanceError::SymbolNotFound { .. }
-        ));
-        assert!(matches!(
-            EdgarClient::map_status(429, "test"),
-            FinanceError::RateLimited { .. }
         ));
         assert!(matches!(
             EdgarClient::map_status(500, "test"),
@@ -779,13 +882,23 @@ mod tests {
         second.assert_async().await;
     }
 
+    fn mock_funds(server: &mut mockito::ServerGuard, rows: &str) -> mockito::Mock {
+        let body = format!(r#"{{"data":[{rows}],"fields":["cik","seriesId","classId","symbol"]}}"#);
+        server
+            .mock("GET", "/files/company_tickers_mf.json")
+            .with_body(body)
+    }
+
     fn client_with_map(server: &mockito::ServerGuard, age: Duration) -> EdgarClient {
         let map = CikMap::new([("OLD".to_string(), 1)], SystemTime::now() - age);
         EdgarClientBuilder::new("test@example.com")
             .origin(Some(server.url().into()))
             .build_with_shared_state(
-                Arc::new(RateLimiter::new(10.0)),
-                Arc::new(tokio::sync::RwLock::new(Some(map))),
+                Arc::new(Pace::new(60_000)),
+                Arc::new(CikMaps {
+                    companies: tokio::sync::RwLock::new(Some(map)),
+                    ..Default::default()
+                }),
             )
             .unwrap()
     }
@@ -799,6 +912,7 @@ mod tests {
             .expect(1)
             .create_async()
             .await;
+        mock_funds(&mut server, "").create_async().await;
         let client = client_with_map(&server, Duration::from_secs(25 * 60 * 60));
 
         assert_eq!(client.resolve_cik("NEW").await.unwrap(), 2);
@@ -817,6 +931,7 @@ mod tests {
             .expect(0)
             .create_async()
             .await;
+        mock_funds(&mut server, "").create_async().await;
         let client = client_with_map(&server, Duration::from_secs(60));
 
         assert!(matches!(
@@ -825,6 +940,38 @@ mod tests {
         ));
         assert_eq!(client.resolve_cik("old").await.unwrap(), 1);
         tickers.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_fund_ticker_resolves_to_its_trust_and_a_company_wins() {
+        let mut server = mockito::Server::new_async().await;
+        let funds = mock_funds(
+            &mut server,
+            r#"[2110,"S000009184","C000024954","LACAX"],[9,"S1","C1","OLD"],[3,"S2","C2",null]"#,
+        )
+        .expect(1)
+        .create_async()
+        .await;
+        let client = client_with_map(&server, Duration::from_secs(60));
+
+        assert_eq!(client.resolve_cik("OLD").await.unwrap(), 1);
+        assert_eq!(client.resolve_cik("lacax").await.unwrap(), 2110);
+        assert_eq!(client.resolve_cik("LACAX").await.unwrap(), 2110);
+        funds.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_fund_list_that_fails_is_not_reported_as_an_unknown_symbol() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/files/company_tickers_mf.json")
+            .with_status(503)
+            .create_async()
+            .await;
+        let client = client_with_map(&server, Duration::from_secs(60));
+
+        let error = client.resolve_cik("LACAX").await.unwrap_err();
+        assert!(!error.is_not_found(), "{error:?}");
     }
 
     #[tokio::test]

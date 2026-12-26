@@ -178,10 +178,19 @@ pub struct EdgarFiling {
     /// A CIK is never zero, so this costs no space beyond the CIK itself.
     #[serde(default)]
     pub cik: Option<NonZeroU64>,
+    /// Name of the company under [`cik`](Self::cik).
+    ///
+    /// `None` on the rows of [`EdgarFilings::recent`], where
+    /// [`EdgarSubmissions::name`] holds it once for all of them.
+    #[serde(default)]
+    pub company_name: Option<String>,
 }
 
 impl EdgarFiling {
     /// Get the URL to view this filing on SEC EDGAR.
+    ///
+    /// Links the primary document, or the filing's full text when SEC names no
+    /// primary document, as for many filings from the 1990s.
     ///
     /// # Example
     ///
@@ -217,10 +226,9 @@ impl EdgarFiling {
         let accession_no_dashes = self.accession_number.replace('-', "");
 
         match &self.primary_document {
-            // Without a primary document, link to the filing directory so SEC lists its files
             None => format!(
-                "https://www.sec.gov/cgi-bin/viewer?action=view&cik={}&accession_number={}&xbrl_type=v",
-                cik, accession_no_dashes
+                "https://www.sec.gov/Archives/edgar/data/{}/{}.txt",
+                cik, self.accession_number
             ),
             Some(document) => format!(
                 "https://www.sec.gov/Archives/edgar/data/{}/{}/{}",
@@ -247,6 +255,7 @@ mod tests {
             primary_document: Some("aapl-20250927.htm".to_string()),
             primary_doc_description: Some("10-K".to_string()),
             cik: NonZeroU64::new(320193),
+            company_name: None,
         }
     }
 
@@ -345,14 +354,14 @@ mod tests {
     }
 
     #[test]
-    fn edgar_url_without_a_primary_document_links_the_viewer() {
+    fn edgar_url_without_a_primary_document_links_the_full_text() {
         let filing = EdgarFiling {
             primary_document: None,
             ..ten_k()
         };
         assert_eq!(
             filing.edgar_url(),
-            "https://www.sec.gov/cgi-bin/viewer?action=view&cik=320193&accession_number=000032019325000079&xbrl_type=v"
+            "https://www.sec.gov/Archives/edgar/data/320193/0000320193-25-000079.txt"
         );
     }
 }

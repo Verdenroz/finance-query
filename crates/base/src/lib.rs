@@ -221,8 +221,9 @@ pub use models::{
     filings::{
         AcquiredDisposed, Chamber, CompanyFacts, CongressionalTrade, EdgarSubmissions,
         FailToDeliver, FilingSearchFilters, FilingSearchHit, FilingSearchResults, FilingSection,
-        FilingSectionForm, InsiderTrade, InstitutionalHolding, ProviderFiling, ProviderFilings,
-        RiskFactor, ShareType, TradeType, TransactionCode,
+        FilingSectionForm, InsiderHolding, InsiderStatement, InsiderTrade, InstitutionalHolding,
+        ProviderFiling, ProviderFilings, ReportingOwner, RiskFactor, ShareType, TradeType,
+        TransactionCode,
     },
     fundamentals::{
         CompanyProfile, EarningsSurprise, EtfCountryWeighting, EtfHolding, EtfProfile,

@@ -146,7 +146,7 @@ pub(crate) fn api_routes() -> Router {
             "/filings/{symbol}/risk-factors",
             get(filings::get_risk_factors),
         )
-        // GET /v2/filings/{symbol}/sections?accessionNumber=<str>&form=<ten-k|eight-k>
+        // GET /v2/filings/{symbol}/sections?accessionNumber=<str>&form=<ten-k|ten-q|eight-k>
         .route(
             "/filings/{symbol}/sections",
             get(filings::get_filing_sections),

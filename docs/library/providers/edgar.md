@@ -47,7 +47,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Rate limiting
 
-The EDGAR client paces requests to SEC's limit of 10 requests per second, so you do not need to manage rate limiting yourself. If SEC blocks the client for exceeding that rate anyway, calls return `RateLimited` with a ten-minute `retry_after`; any other 403 from SEC returns `AuthenticationFailed`, which usually means the contact email is missing from the User-Agent.
+The EDGAR client spaces requests evenly at SEC's limit of 10 requests per second, across every call in the process, so you do not need to manage rate limiting yourself. If SEC still pushes back, the refused call returns `RateLimited` with the wait in `retry_after`, and the client pauses and slows down for the calls after it. A pause of up to ten seconds holds later calls. During a longer one, such as SEC's ten-minute block, they return `RateLimited` at once without a request.
+
+Any other 403 from SEC returns `AuthenticationFailed`. It means either that the contact email in the User-Agent was rejected or that the file does not exist, since SEC answers 403 for missing files in parts of its archive.
 
 ```rust no_run
 use finance_query::edgar;
@@ -68,6 +70,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Ticker to CIK resolution
 
 Convert a stock ticker symbol to its SEC Central Index Key (CIK) number. The ticker-to-CIK mapping is fetched once and cached for the process; a symbol that misses a copy older than 24 hours refetches it once before returning `SymbolNotFound`. Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and `BRKB` all resolve. A separator is dropped only to reach a dashed SEC ticker, so `NG.L` does not resolve to `NGL`.
+
+A mutual fund or ETF share class missing from SEC's company list is looked up in its fund list, so `LACAX` resolves too. The CIK is that of the trust that runs the fund, and a trust often runs many funds, so its filings cover all of them.
 
 ```rust no_run
 use finance_query::edgar;
@@ -159,6 +163,61 @@ The `EdgarSubmissions` response contains:
 - History: `filings.files`, references to additional filing history files for older filings, each with its `filing_from` and `filing_to` dates
 
 <!-- /soothfast:bind -->
+
+### Find older filings
+
+`edgar::find_filings(symbol, form, from, to)` returns every filing of one form filed between two dates, both included, newest first. It reads the recent list and then only the older history files those dates touch, so it reaches back to the company's first EDGAR filing.
+
+```rust no_run
+use finance_query::edgar;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    edgar::init("user@example.com")?;
+
+    let filings =
+        edgar::find_filings("AAPL", "10-K", "1995-01-01".parse()?, "2000-12-31".parse()?).await?;
+    for filing in &filings {
+        println!("{:?} {}", filing.filing_date, filing.edgar_url());
+    }
+    Ok(())
+}
+```
+
+- `form` is SEC's exact form name, ignoring case. `"10-K"` does not return amendments (`"10-K/A"`) or the older `"10-K405"`.
+- `edgar_url()` links the main document. Many filings from the 1990s name none, so it links the filing's full text file.
+- A company that no longer trades has no ticker. Call `edgar::find_filings_under(cik, form, from, to)` with its CIK.
+- A company that reorganised can have a new CIK, and its ticker then finds only the newer filings. ExxonMobil's reports before July 2026 are under CIK `34088`.
+- An older history file that cannot be read fails the call, so a returned list is never missing filings without saying so.
+
+### Every filing on a day
+
+`edgar::filings_on(day)` returns every filing SEC received on one day, from every company and person, back to 1994-07-01.
+
+```rust no_run
+use finance_query::edgar;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    edgar::init("user@example.com")?;
+
+    let filings = edgar::filings_on("2026-12-21".parse()?).await?;
+    for filing in filings.iter().filter(|f| f.form == "8-K") {
+        println!("{:?} {}", filing.company_name, filing.edgar_url());
+    }
+    Ok(())
+}
+```
+
+- Each company or person on a filing gets its own row, so a Form 4 appears for both the issuer and the insider. Count distinct `accession_number` values to count filings.
+- Weekends and holidays return an empty list.
+- SEC publishes a day's list around 10 pm New York time, sometimes days late. Until then the call returns `SymbolNotFound`.
+- A weekday without a list counts as a holiday once a later day's list is out. If SEC publishes days out of order, a late day reads as empty until its own list appears.
+- The list names no main document, so `edgar_url()` links the filing's full text file.
+
+### Watch for new filings
+
+`FilingStream` polls SEC's feed of the newest filings and yields each one as it appears, from every company. See [Filing streaming](../streaming.md#filing-streaming).
 
 ### Common form types
 
@@ -398,14 +457,42 @@ Notes:
 
 - `limit` on `insider_trades` caps how many *filings* are read, not how many
   transactions come back, since one Form 4 can report several lines. Each filing
-  costs an index lookup plus a document fetch, so keep it modest.
+  costs a document fetch, so keep it modest.
+- Several people can report one transaction together, such as a fund and its
+  manager. It comes back as one row, with all of them in `reporting_owners`; the
+  `insider_*` and `is_*` fields describe the first.
 - A Form 3 states initial holdings rather than transactions, so it contributes
-  no rows. A missing or unreadable filing is skipped; the call fails if every filing does, and on a rate block, rejected User-Agent or network error.
+  no rows; `edgar::initial_insider_holdings` reads those. A missing or unreadable filing is skipped; the call fails if every filing does, and on a rate block, rejected User-Agent or network error.
 - `institutional_holdings` treats the handle's symbol as the *filer*, so it is
   only meaningful for listed institutional managers. An issuer that files no
   13F returns an error rather than an empty list.
 - `value` on a holding is in dollars. Filings made before 2023-01-03 report
   thousands of dollars and are scaled up.
+
+### What new insiders own
+
+A new director, officer or 10% owner files a Form 3 listing what they already hold. `edgar::initial_insider_holdings(symbol, limit)` reads the newest `limit` of them. Someone who owns nothing is returned with no holdings.
+
+```rust no_run
+use finance_query::edgar;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    edgar::init("user@example.com")?;
+
+    for statement in edgar::initial_insider_holdings("AAPL", 5).await? {
+        for owner in &statement.reporting_owners {
+            println!("{:?} {:?}", owner.name, owner.officer_title);
+        }
+        for holding in &statement.holdings {
+            // Options report the shares they convert into.
+            let shares = holding.shares.or(holding.underlying_shares);
+            println!("  {:?} {:?} direct: {:?}", holding.security_title, shares, holding.is_direct);
+        }
+    }
+    Ok(())
+}
+```
 
 ## Routed capabilities
 
@@ -421,7 +508,7 @@ News, dividends and splits, symbol search and `listing_status(ListingStatus::Del
 
 ## Limits
 
-- Filing sections and risk factors come from `Item N` headings in the filing's HTML, so a filing with unusual headings can yield missing or merged sections.
+- Filing sections and risk factors come from `Item N` headings in the filing's HTML. When a number appears more than once, as in a table of contents, the heading followed by the most text is used. A filing with unusual headings can still yield missing or merged sections.
 - Executive compensation is read from the proxy statement's Summary Compensation Table HTML, so columns a filer names unusually are left empty and a table the parser does not recognise is an error.
 
 ## Complete example

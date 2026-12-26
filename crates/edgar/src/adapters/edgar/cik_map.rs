@@ -6,7 +6,30 @@ use std::time::{Duration, SystemTime};
 use tokio::sync::RwLock;
 
 /// The process-wide cache shared by every client.
-pub(super) type CikCache = Arc<RwLock<Option<CikMap>>>;
+pub(super) type CikCache = Arc<CikMaps>;
+
+/// SEC's two ticker files.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum TickerFile {
+    Companies,
+    Funds,
+}
+
+/// One lazily loaded map per ticker file.
+#[derive(Default)]
+pub(super) struct CikMaps {
+    pub(super) companies: RwLock<Option<CikMap>>,
+    pub(super) funds: RwLock<Option<CikMap>>,
+}
+
+impl CikMaps {
+    pub(super) fn of(&self, file: TickerFile) -> &RwLock<Option<CikMap>> {
+        match file {
+            TickerFile::Companies => &self.companies,
+            TickerFile::Funds => &self.funds,
+        }
+    }
+}
 
 /// SEC adds listings daily, so a miss against an older copy refetches it.
 const MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);

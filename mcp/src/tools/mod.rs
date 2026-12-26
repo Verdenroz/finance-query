@@ -437,7 +437,7 @@ pub struct FilingSectionsParams {
     pub symbol: String,
     /// SEC accession number, e.g. "0000320193-24-000123"
     pub accession_number: String,
-    /// Which filing form to fetch sectioned text for: ten-k | eight-k
+    /// Which filing form to fetch sectioned text for: ten-k | ten-q | eight-k
     #[schemars(with = "String")]
     pub form: FilingSectionFormParam,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
@@ -1208,7 +1208,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get sectioned text of one SEC filing by accession number (10-K or 8-K). Routes through EDGAR (best-effort HTML extraction) or Massive when configured."
+        description = "Get sectioned text of one SEC filing by accession number (10-K, 10-Q or 8-K). Routes through EDGAR (best-effort HTML extraction) or Massive when configured."
     )]
     async fn get_filing_sections(
         &self,

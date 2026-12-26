@@ -193,6 +193,7 @@ Every stream yields `Result` items. Problems the stream recovers from by itself 
 | `PriceStream`, `TradeStream`, `DepthStream`, `OptionsChainStream` | `FinanceError::Stream` of kind `Connect` once `max_reconnect_attempts` reconnects have failed, or `FinanceError::AuthenticationFailed` when Massive rejects the key on a reconnect. A connection the server closes is reconnected like a dropped one |
 | `NewsStream` | `FinanceError::Stream` of kind `Connect` when no HTTP client can be built for polling. A source that fails to load is skipped for that poll |
 | `EconomicStream` | The error of a poll FRED rejects for credentials or plan (`AuthenticationFailed`, `NotEntitled`, `ProviderNotConfigured`). Other failed polls are retried on the next interval |
+| `FilingStream` | `FinanceError::AuthenticationFailed` when SEC rejects the client. Other failed polls are retried on the next interval |
 
 A stream ended by `close()` ends without an error. A lag does not end the stream. A consumer that falls more than the channel capacity behind skips the updates it missed, and the stream yields `FinanceError::Stream` of kind `Lagged` in their place, with the number skipped in its context. The next item is the oldest update still buffered. A loop that returns on every `Err` stops at a lag, so match `StreamErrorKind::Lagged` and continue when a gap is acceptable.
 
@@ -485,6 +486,43 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 | `observed_at` | `i64` | Unix timestamp in seconds at which the release was observed |
 
 <!-- /soothfast:bind -->
+
+## Filing streaming
+
+<!-- soothfast:bind finance_query::streaming::FilingStream -->
+`FilingStream` yields new SEC filings from every company and person as an `EdgarFiling` each. SEC has no server push, so it polls the feed of the latest filings on an interval (5 seconds by default). It yields the 100 newest entries on subscribe, then only new ones, oldest first. It needs no feature flag, only [`edgar::init`](providers/edgar.md) or `EDGAR_EMAIL`; without a contact email, `subscribe` and `build` return `ProviderNotConfigured`.
+<!-- /soothfast:bind -->
+
+```rust no_run covers=finance_query::streaming::FilingStream
+use finance_query::edgar;
+use finance_query::streaming::FilingStream;
+use finance_query::{FinanceError, StreamErrorKind};
+use futures::StreamExt;
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    edgar::init("user@example.com")?;
+    let mut stream = FilingStream::subscribe().await?;
+
+    while let Some(filing) = stream.next().await {
+        match filing {
+            Ok(filing) => println!("{} {:?} {}", filing.form, filing.company_name, filing.edgar_url()),
+            Err(FinanceError::Stream { kind: StreamErrorKind::Lagged, .. }) => {
+                println!("Some filings were missed");
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(())
+}
+```
+
+- A filing comes back once for each company or person on it, so a Form 4 yields both the issuer and the insider.
+- `Lagged` means some filings may have passed unseen: more arrived between two polls than the stream can read back, or an entry could not be read. The stream carries on after it.
+- SEC's feed can also leave filings out on a busy day. [`edgar::filings_on`](providers/edgar.md#every-filing-on-a-day) has the complete list that night.
+- Polls share the request limit of every other EDGAR call.
+
+`FilingStreamBuilder::poll_interval` changes the interval.
 
 ## Next steps
 

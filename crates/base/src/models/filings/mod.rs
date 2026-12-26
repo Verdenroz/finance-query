@@ -16,7 +16,10 @@ pub use company_facts::{CompanyFacts, FactConcept, FactUnit, FactsByTaxonomy};
 pub use enums::{AcquiredDisposed, Chamber, ShareType, TradeType, TransactionCode};
 pub use filing_index::EdgarFilingIndex;
 pub use full_text::{FilingSearchFilters, FilingSearchHit, FilingSearchResults};
-pub use ownership::{CongressionalTrade, FailToDeliver, InsiderTrade, InstitutionalHolding};
+pub use ownership::{
+    CongressionalTrade, FailToDeliver, InsiderHolding, InsiderStatement, InsiderTrade,
+    InstitutionalHolding, ReportingOwner,
+};
 pub use provider::{ProviderFiling, ProviderFilings};
 pub use sections::{FilingSection, FilingSectionForm, RiskFactor};
 pub use submissions::{EdgarFiling, EdgarFilingFile, EdgarFilings, EdgarSubmissions};

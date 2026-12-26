@@ -112,7 +112,7 @@ impl Filings {
     /// transactions come back. One Form 4 can report several lines, and a
     /// filing in which this company is the reporting owner of another
     /// issuer's stock counts against `limit` but yields no rows. Each EDGAR
-    /// filing costs two extra requests, so keep it modest. Not cached.
+    /// filing costs an extra request, so keep it modest. Not cached.
     pub async fn insider_trades(
         &self,
         limit: u32,

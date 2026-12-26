@@ -158,6 +158,7 @@ mod tests {
                 primary_document: None,
                 primary_doc_description: None,
                 cik: None,
+                company_name: None,
             })
         };
         assert_eq!(published_at(&filing(Some(42), 1)), Some(42));
