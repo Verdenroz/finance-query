@@ -87,6 +87,7 @@ impl ChartProvider for FmpProvider {
         };
         let (from, to) = (day(start, "start")?, day(end, "end")?);
         let candles = fetch_candles(symbol, interval, from, to, Operation::ChartRange).await?;
+        let candles = within_window(candles, start, end);
 
         Ok(init!(finance_query_base::models::chart::Chart {
             symbol: symbol.to_string(),
@@ -566,6 +567,17 @@ async fn fetch_candles(
     crate::adapters::fmp::quote::fetch_intraday_chart_candles(symbol, code, Some(params)).await
 }
 
+/// Candles stamped within `[start, end]`: FMP is queried by whole days, so
+/// it returns bars outside the window.
+fn within_window(
+    mut candles: Vec<finance_query_base::models::chart::Candle>,
+    start: i64,
+    end: i64,
+) -> Vec<finance_query_base::models::chart::Candle> {
+    candles.retain(|c| (start..=end).contains(&c.timestamp));
+    candles
+}
+
 fn range_dates(range: TimeRange) -> (NaiveDate, NaiveDate) {
     let to = chrono::Utc::now().date_naive();
     let days = match range {
@@ -610,6 +622,16 @@ mod tests {
         ] {
             assert_eq!(fmp_interval_str(interval), None, "{interval:?}");
         }
+    }
+
+    #[test]
+    fn within_window_drops_bars_outside_the_bounds() {
+        use finance_query_base::models::chart::Candle;
+        let bar = |t: i64| Candle::__new(t, 1.0, 2.0, 0.5, 1.5, 10.0, None, None);
+        let candles = vec![bar(100), bar(200), bar(300), bar(400)];
+        let kept = within_window(candles, 200, 300);
+        let stamps: Vec<i64> = kept.iter().map(|c| c.timestamp).collect();
+        assert_eq!(stamps, [200, 300]);
     }
 
     #[tokio::test]

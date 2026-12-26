@@ -13,7 +13,7 @@ use finance_query::streaming::{AlertEvaluator, AlertRule};
 use super::types::feeds::GqlFeedEntry;
 use super::types::streaming::{GqlAlertEvent, GqlAlertRuleInput, GqlPriceUpdate};
 use crate::limits::MaxBatch;
-use crate::{AppState, FeedHub, StreamHub};
+use crate::{AppState, FeedHub, StreamHub, stream_symbol};
 
 pub struct SubscriptionRoot;
 
@@ -36,7 +36,7 @@ impl SubscriptionRoot {
             .await
             .map_err(|e| Error::new(e.to_string()))?;
 
-        let subscribed: HashSet<String> = symbols.iter().cloned().collect();
+        let subscribed: HashSet<String> = symbols.iter().filter_map(|s| stream_symbol(s)).collect();
         let guard = SubscriptionGuard {
             hub: hub.clone(),
             symbols,

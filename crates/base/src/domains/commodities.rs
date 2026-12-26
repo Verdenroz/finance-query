@@ -43,4 +43,4 @@ impl Commodity {
     }
 }
 
-impl_chartable_analytics!(Commodity, crate::risk::TradingCalendar::Exchange);
+impl_chartable_analytics!(Commodity, crate::risk::TradingCalendar::Futures);

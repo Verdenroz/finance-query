@@ -1,9 +1,9 @@
 use super::Tickers;
-use crate::error::{FinanceError, Result};
+use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
-use crate::providers::Capability;
+use crate::providers::{Capability, ProviderSet};
 use crate::tickers::SymbolError;
 use finance_query_yahoo::adapters::yahoo::session::client_of;
 use futures::stream::{self, StreamExt};
@@ -176,57 +176,12 @@ impl Tickers {
         let symbol_strings: Vec<String> = self.symbols.iter().map(|s| s.to_string()).collect();
         let mut response = BatchQuotesResponse::with_capacity(self.symbols.len());
 
-        let (quote_data, logos) = if self.include_logo {
-            // Fire logo fetch in parallel with quote fetch; logos are Yahoo-only
-            let providers_logo = Arc::clone(&self.providers);
-            let syms_logo = symbol_strings.clone();
-            let logo_future = async move {
-                if let Ok(client) = client_of(&providers_logo).await {
-                    let syms_ref: Vec<&str> = syms_logo.iter().map(String::as_str).collect();
-                    finance_query_yahoo::adapters::yahoo::quote::quotes::fetch_with_fields(
-                        &client,
-                        &syms_ref,
-                        Some(&["logoUrl", "companyLogoUrl"]),
-                        true,
-                        true,
-                    )
-                    .await
-                    .ok()
-                } else {
-                    None
-                }
-            };
-
-            let (quote_data, logos) = tokio::join!(
-                self.fetch_quotes_batch(&symbol_strings, &mut response),
-                logo_future
-            );
-            (quote_data?, logos)
-        } else {
-            (
-                self.fetch_quotes_batch(&symbol_strings, &mut response)
-                    .await?,
-                None,
-            )
-        };
-
-        let logo_map: HashMap<String, (Option<String>, Option<String>)> = logos
-            .and_then(|l| l.get("quoteResponse")?.get("result")?.as_array().cloned())
-            .map(|results| {
-                results
-                    .iter()
-                    .filter_map(|r| {
-                        let symbol = r.get("symbol")?.as_str()?.to_string();
-                        let logo_url = r.get("logoUrl").and_then(|v| v.as_str()).map(String::from);
-                        let company_logo_url = r
-                            .get("companyLogoUrl")
-                            .and_then(|v| v.as_str())
-                            .map(String::from);
-                        Some((symbol, (logo_url, company_logo_url)))
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        // Fire logo fetch in parallel with quote fetch
+        let (quote_data, logo_map) = tokio::join!(
+            self.fetch_quotes_batch(&symbol_strings, &mut response),
+            self.fetch_logos(&symbol_strings)
+        );
+        let quote_data = quote_data?;
 
         let requested: HashMap<AsciiCaseless<'_>, &str> = self
             .symbols
@@ -279,6 +234,46 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
+    /// Logo and company logo URLs by symbol, empty unless logos are enabled.
+    async fn fetch_logos(
+        &self,
+        symbols: &[String],
+    ) -> HashMap<String, (Option<String>, Option<String>)> {
+        if !self.include_logo {
+            return HashMap::new();
+        }
+        // Logos are Yahoo-only
+        let Ok(client) = client_of(&self.providers).await else {
+            return HashMap::new();
+        };
+        let syms_ref: Vec<&str> = symbols.iter().map(String::as_str).collect();
+        finance_query_yahoo::adapters::yahoo::quote::quotes::fetch_with_fields(
+            &client,
+            &syms_ref,
+            Some(&["logoUrl", "companyLogoUrl"]),
+            true,
+            true,
+        )
+        .await
+        .ok()
+        .and_then(|l| l.get("quoteResponse")?.get("result")?.as_array().cloned())
+        .map(|results| {
+            results
+                .iter()
+                .filter_map(|r| {
+                    let symbol = r.get("symbol")?.as_str()?.to_string();
+                    let logo_url = r.get("logoUrl").and_then(|v| v.as_str()).map(String::from);
+                    let company_logo_url = r
+                        .get("companyLogoUrl")
+                        .and_then(|v| v.as_str())
+                        .map(String::from);
+                    Some((symbol, (logo_url, company_logo_url)))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
     /// One routed batch quote call, falling back to per-symbol fetches unless every
     /// provider tried was rate-limited or refused the credentials.
     async fn fetch_quotes_batch(
@@ -326,20 +321,7 @@ impl Tickers {
                 let providers = Arc::clone(&self.providers);
                 let sym = sym.clone();
                 async move {
-                    let result = providers
-                        .fetch(Capability::QUOTE, |p| {
-                            let sym = sym.clone();
-                            let p = p.clone();
-                            async move {
-                                p.as_quote()
-                                    .ok_or_else(|| {
-                                        p.not_supported(crate::providers::Operation::Quote)
-                                    })?
-                                    .fetch_quote(&sym)
-                                    .await
-                            }
-                        })
-                        .await;
+                    let result = fetch_single_quote(&providers, &sym).await;
                     (sym, result)
                 }
             })
@@ -364,6 +346,9 @@ impl Tickers {
 
     /// Get a specific quote by symbol (from cache or fetch all); `symbol` matches
     /// the handle's symbols case-insensitively.
+    ///
+    /// A symbol that fails the batch for a reason other than not found is
+    /// fetched again on its own, and that request's error is returned.
     pub async fn quote<F>(&self, symbol: &str) -> Result<Quote<F>>
     where
         F: Format,
@@ -381,21 +366,56 @@ impl Tickers {
 
         let response = self.quotes().await?;
 
-        response
-            .quotes
-            .get(symbol)
-            .cloned()
-            .map(Into::into)
-            .ok_or_else(|| {
-                FinanceError::symbol_not_found(
-                    symbol,
-                    response
-                        .errors
-                        .get(symbol)
-                        .map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
-                )
-            })
+        if let Some(quote) = response.quotes.get(symbol) {
+            return Ok(quote.clone().into());
+        }
+        match response.errors.get(symbol) {
+            Some(e) if e.category != ErrorCategory::NotFound => {
+                self.refetch_quote(symbol).await.map(Into::into)
+            }
+            error => Err(FinanceError::symbol_not_found(
+                symbol,
+                error.map_or_else(|| "Symbol not found".to_string(), |e| e.message.clone()),
+            )),
+        }
     }
+
+    /// Fetch one symbol on its own and cache it as [`quotes`](Self::quotes) does.
+    async fn refetch_quote(&self, symbol: &str) -> Result<Quote> {
+        let symbols = [symbol.to_string()];
+        let (summary, mut logo_map) = tokio::join!(
+            fetch_single_quote(&self.providers, symbol),
+            self.fetch_logos(&symbols)
+        );
+        let (logo_url, company_logo_url) = logo_map.remove(symbol).unwrap_or_default();
+        let quote = Quote::from_response(&summary?, logo_url, company_logo_url);
+        #[cfg(feature = "translation")]
+        let quote = {
+            let mut quote = quote;
+            self.translate_response(&mut quote).await?;
+            quote
+        };
+        if self.cache_mode.enabled() {
+            let mut cache = self.quote_cache.write().await;
+            self.cache_insert(&mut cache, symbol.into(), quote.clone());
+        }
+        Ok(quote)
+    }
+}
+
+async fn fetch_single_quote(providers: &ProviderSet, symbol: &str) -> Result<QuoteSummaryResponse> {
+    providers
+        .fetch(Capability::QUOTE, |p| {
+            let symbol = symbol.to_string();
+            let p = p.clone();
+            async move {
+                p.as_quote()
+                    .ok_or_else(|| p.not_supported(crate::providers::Operation::Quote))?
+                    .fetch_quote(&symbol)
+                    .await
+            }
+        })
+        .await
 }
 
 #[cfg(test)]

@@ -867,3 +867,128 @@ fn same_bar_scale_ins_share_one_buying_power() {
         );
     }
 }
+
+#[test]
+fn open_position_costs_and_time_match_the_single_symbol_engine() {
+    let config = BacktestConfig::builder()
+        .allow_short(true)
+        .commission(5.0)
+        .commission_rate(0.0)
+        .short_borrow_rate(0.5)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let candles: Vec<Candle> = (0..20)
+        .map(|i| Candle::__new(i * 86400, 100.0, 101.0, 99.0, 100.0, 1_000.0, None, None))
+        .collect();
+    let single = BacktestEngine::new(config.clone())
+        .run("X", &candles, EnterShortHold)
+        .unwrap();
+    let portfolio = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(&[SymbolData::new("X", candles)], |_| EnterShortHold)
+        .unwrap();
+
+    let sym = &portfolio.symbols["X"].metrics;
+    assert!(single.metrics.total_financing_cost > 0.0);
+    assert_eq!(sym.total_commission, single.metrics.total_commission);
+    assert!((sym.total_financing_cost / single.metrics.total_financing_cost - 1.0).abs() < 1e-2);
+    assert_eq!(
+        sym.total_dividend_income,
+        single.metrics.total_dividend_income
+    );
+    assert_eq!(sym.time_in_market, single.metrics.time_in_market);
+
+    let agg = &portfolio.portfolio_metrics;
+    assert_eq!(agg.total_commission, single.metrics.total_commission);
+    assert_eq!(agg.total_financing_cost, sym.total_financing_cost);
+}
+
+#[test]
+fn a_symbol_with_zero_weight_reports_a_zero_return() {
+    let data = vec![
+        SymbolData::new("A", make_candles(&[100.0, 101.0, 102.0, 103.0, 104.0])),
+        SymbolData::new("B", make_candles(&[50.0, 51.0, 52.0, 53.0, 54.0])),
+    ];
+    let weights = HashMap::from([("A".to_string(), 1.0), ("B".to_string(), 0.0)]);
+    let config = PortfolioConfig::new(BacktestConfig::zero_cost())
+        .allocation(AllocationMode::CustomWeights(weights));
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| FirstBarLongElseHold { enabled: true })
+        .unwrap();
+
+    assert_eq!(result.symbols["B"].metrics.total_return, 0.0);
+}
+
+#[derive(Clone)]
+struct ScaleOutThenReverse;
+
+impl Strategy for ScaleOutThenReverse {
+    fn name(&self) -> &str {
+        "Scale Out Then Reverse"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(match ctx.index {
+            0 => Signal::long(ctx.timestamp(), ctx.close()),
+            2 if ctx.has_position() => Signal::scale_out(ctx.timestamp(), ctx.close(), 1.0)?,
+            2 => Signal::short(ctx.timestamp(), ctx.close()),
+            _ => Signal::hold(),
+        })
+    }
+}
+
+fn assert_reversal_matches_single_engine<S: Strategy>(prices: &[f64], strategy: impl Fn() -> S) {
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .allow_short(true)
+        .build()
+        .unwrap();
+    let candles = make_candles(prices);
+    let single = BacktestEngine::new(config.clone())
+        .run("X", &candles, strategy())
+        .unwrap();
+    let portfolio = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(&[SymbolData::new("X", candles)], |_| strategy())
+        .unwrap();
+
+    let fills = |trades: &[crate::Trade]| {
+        trades
+            .iter()
+            .map(|t| {
+                (
+                    t.side,
+                    t.entry_timestamp,
+                    t.entry_price,
+                    t.exit_timestamp,
+                    t.exit_price,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(single.trades.len(), 2);
+    assert_eq!(fills(&portfolio.symbols["X"].trades), fills(&single.trades));
+}
+
+#[test]
+fn an_exit_reversal_fills_like_the_single_symbol_engine() {
+    assert_reversal_matches_single_engine(
+        &[
+            10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 11.0, 12.0, 13.0, 14.0, 13.0, 12.0, 11.0, 10.0,
+            9.0, 8.0,
+        ],
+        || SmaCrossover::new(2, 3),
+    );
+}
+
+#[test]
+fn a_full_scale_out_reversal_fills_like_the_single_symbol_engine() {
+    assert_reversal_matches_single_engine(&[10.0, 11.0, 12.0, 11.0, 10.0, 9.0], || {
+        ScaleOutThenReverse
+    });
+}

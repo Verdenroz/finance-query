@@ -19,9 +19,11 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct CryptoQuote {
-    /// Coin identifier (e.g., `"bitcoin"` for CoinGecko, `"BTC"` for others)
+    /// Coin identifier the quote was requested with (e.g., `"bitcoin"`,
+    /// `"BTC"`). CoinGecko accepts only its own coin IDs.
     pub id: String,
-    /// Ticker symbol in uppercase (e.g., `"BTC"`, `"ETH"`)
+    /// Base ticker in uppercase (e.g., `"BTC"`, `"ETH"`), without the quote
+    /// currency
     pub symbol: String,
     /// Full coin name (e.g., `"Bitcoin"`), or `None` when the provider
     /// publishes no name for the coin

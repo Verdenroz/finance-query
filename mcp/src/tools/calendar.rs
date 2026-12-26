@@ -38,8 +38,9 @@ pub async fn get_calendar(
     let field_list = parse_fields(fields);
     let selection = build_calendar_selection(field_list.as_deref());
 
-    let query =
-        format!("query {{ calendar(symbols: [{syms_literal}], range: {gql_range}) {selection} }}");
+    let query = format!(
+        "query {{ calendar(symbols: [{syms_literal}], range: {gql_range}) {{ events {selection} errors {{ symbol message }} }} }}"
+    );
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
     let data = unwrap_field(json, "calendar");
     Ok(CallToolResult::success(vec![
@@ -54,7 +55,7 @@ fn build_market_calendar_selection(fields: Option<&[String]>) -> String {
         fields,
         GQL_MARKET_CALENDAR_VALID_FIELDS,
         "detail",
-        &["symbol", "date"],
+        &["symbol", "date", "time"],
         MARKET_CALENDAR_DETAIL_UNION_SELECTION,
     )
 }
@@ -154,5 +155,14 @@ mod tests {
 
         assert_eq!(selection, "{ }");
         assert!(!selection.contains("__schema"));
+    }
+
+    #[test]
+    fn build_market_calendar_selection_keeps_time_beside_detail() {
+        assert!(build_market_calendar_selection(None).contains("time detail"));
+
+        let requested = fields(&["time", "detail"]);
+        let selection = build_market_calendar_selection(Some(&requested));
+        assert!(selection.starts_with("{ time detail"), "{selection}");
     }
 }

@@ -26,7 +26,7 @@ const CURATED_CODES: &[(&str, &str)] = &[
     ("PL=F", "076651"), // Platinum - NEW YORK MERCANTILE EXCHANGE
     ("HG=F", "085692"), // Copper- #1 - COMMODITY EXCHANGE INC.
     ("CL=F", "067651"), // WTI-PHYSICAL - NEW YORK MERCANTILE EXCHANGE
-    ("NG=F", "03565B"), // HENRY HUB - NEW YORK MERCANTILE EXCHANGE
+    ("NG=F", "023651"), // NAT GAS NYME - NEW YORK MERCANTILE EXCHANGE
     ("ZC=F", "002602"), // CORN - CHICAGO BOARD OF TRADE
     ("ZW=F", "001602"), // WHEAT-SRW - CHICAGO BOARD OF TRADE
     ("ZS=F", "005602"), // SOYBEANS - CHICAGO BOARD OF TRADE
@@ -173,7 +173,7 @@ mod tests {
     fn curated_root_symbols_resolve_to_their_contract_code() {
         assert_eq!(resolve_contract_code("GC=F"), "088691");
         assert_eq!(resolve_contract_code("cl=f"), "067651");
-        assert_eq!(resolve_contract_code(" ng=f "), "03565B");
+        assert_eq!(resolve_contract_code(" ng=f "), "023651");
     }
 
     #[test]

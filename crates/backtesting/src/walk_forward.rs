@@ -63,8 +63,10 @@ use serde::{Deserialize, Serialize};
 use finance_query_types::Candle;
 
 use super::config::BacktestConfig;
+use super::engine::precompute;
 use super::error::{BacktestError, Result};
 use super::optimizer::{GridSearch, OptimizationReport, ParamValue};
+use super::resample::{base_to_htf_index, resample};
 use super::result::{BacktestResult, PerformanceMetrics};
 use super::strategy::Strategy;
 
@@ -274,19 +276,12 @@ impl WalkForwardConfig {
 
         // Preceding bars serve as indicator lookback so the window trades from its first bar.
         let oos_strategy = factory(&best_params);
-        let htf = if oos_strategy.htf_requirements().is_empty() {
-            0
-        } else {
-            crate::engine::htf_warmup(
-                &oos_strategy,
-                &crate::engine::precompute(&candles[..oos_end], &oos_strategy)?,
-            )
-        };
+        let htf = htf_lookback(&oos_strategy, &candles[..oos_end], is_end)?;
         let lookback = oos_strategy
             .warmup_period()
             .max(self.config.sizing_warmup())
-            .max(htf)
             .saturating_sub(1)
+            .max(htf)
             .min(is_end);
         let oos_result = crate::BacktestEngine::new(self.config.clone())
             .simulate_from(
@@ -352,6 +347,44 @@ impl WalkForwardConfig {
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
+
+/// Lookback before `is_end` holding as many whole higher-timeframe bars as each
+/// HTF series needs, or all of `is_end` when history is too short. A count of
+/// base bars taken elsewhere in the data is wrong where bar lengths differ.
+fn htf_lookback<S: Strategy>(strategy: &S, candles: &[Candle], is_end: usize) -> Result<usize> {
+    let requirements = strategy.htf_requirements();
+    let custom = strategy.custom_indicators();
+    let scoped: Vec<_> = requirements
+        .iter()
+        .map(|spec| (spec.htf_key.as_str(), spec.interval, spec.utc_offset_secs))
+        .chain(custom.iter().filter_map(|series| {
+            let scope = series.scope()?;
+            Some((series.key(), scope.interval, scope.utc_offset_secs))
+        }))
+        .collect();
+    if scoped.is_empty() {
+        return Ok(0);
+    }
+    let series = precompute(candles, strategy)?;
+    let lookback = scoped
+        .into_iter()
+        .filter_map(|(key, interval, utc_offset_secs)| {
+            let first = series.get(key)?.iter().position(Option::is_some)?;
+            let htf = resample(candles, interval, utc_offset_secs);
+            let mapping = base_to_htf_index(candles, &htf);
+            let needed = mapping[first]? + 1;
+            let Some(skipped) = mapping[is_end].and_then(|last| (last + 1).checked_sub(needed))
+            else {
+                return Some(is_end);
+            };
+            let start = skipped.checked_sub(1).map_or(0, |prev| {
+                mapping.partition_point(|&bar| bar < Some(prev)) + 1
+            });
+            Some(is_end - start)
+        })
+        .max();
+    Ok(lookback.unwrap_or(0))
+}
 
 /// Fraction of OOS windows that had a positive total P&L.
 fn calculate_consistency_ratio(windows: &[WindowResult]) -> f64 {
@@ -442,7 +475,7 @@ fn aggregate_oos_metrics(
         })
         .sum();
 
-    PerformanceMetrics::calculate(
+    let mut metrics = PerformanceMetrics::calculate(
         &all_trades,
         &combined_equity,
         initial_capital,
@@ -450,7 +483,14 @@ fn aggregate_oos_metrics(
         executed_signals,
         risk_free_rate,
         bars_per_year,
-    )
+    );
+    for pos in windows
+        .iter()
+        .filter_map(|w| w.out_of_sample.open_position.as_ref())
+    {
+        metrics.add_open_position_totals(pos);
+    }
+    metrics
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────────────

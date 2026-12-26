@@ -13,7 +13,7 @@ use futures::StreamExt;
 use tokio::sync::{RwLock, broadcast, mpsc};
 use tracing::warn;
 
-use crate::adapters::massive::options::snapshots::{OptionsSnapshotDTO, options_chain_snapshot};
+use crate::adapters::massive::options::snapshots::{OptionsSnapshotDTO, full_chain_snapshots};
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
 use finance_query_base::support::streaming::options::{Greeks, OptionContractUpdate};
@@ -45,7 +45,7 @@ struct ContractParts {
 fn parse_contract_symbol(symbol: &str) -> Option<ContractParts> {
     let body = symbol.strip_prefix("O:").unwrap_or(symbol);
     // Trailing fixed-width fields: 6 date + 1 type + 8 strike.
-    if body.len() < 16 {
+    if body.len() < 16 || !body.is_ascii() {
         return None;
     }
     let split = body.len() - 15;
@@ -388,14 +388,13 @@ async fn refresh_snapshots(
         let subscribed = &subscribed;
         futures::stream::iter(underlyings(subscribed.iter().cloned()))
             .map(|underlying| async move {
-                let page = options_chain_snapshot(&underlying, &[("limit", "250")]).await;
-                (underlying, page)
+                let chain = full_chain_snapshots(&underlying).await;
+                (underlying, chain)
             })
             .buffer_unordered(SNAPSHOT_CONCURRENCY)
-            .for_each(|(underlying, page)| async move {
-                match page {
-                    Ok(page) => {
-                        let snapshots = page.results.unwrap_or_default();
+            .for_each(|(underlying, chain)| async move {
+                match chain {
+                    Ok(snapshots) => {
                         for update in refresh_updates(merger, subscribed, &snapshots) {
                             let _ = sender.send(update);
                         }
@@ -475,7 +474,9 @@ pub(crate) fn snapshot_to_update(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::adapters::massive::options::snapshots::OptionsSnapshotDTO;
+    use crate::adapters::massive::options::snapshots::{
+        OptionsSnapshotDTO, full_chain_snapshots_at,
+    };
     use crate::adapters::massive::websocket::parse_messages;
 
     fn event(frame: &str) -> MassiveMessage {
@@ -520,6 +521,7 @@ mod tests {
             "O:AAPL2501I7C00150000",
             "",
             "O:250117C00150000",
+            "O:AAPLé50117C00150000",
         ] {
             assert!(
                 parse_contract_symbol(bad).is_none(),
@@ -788,5 +790,50 @@ mod tests {
             "O:SPY*".to_string(),
         ]);
         assert_eq!(roots, vec!["AAPL", "SPY"]);
+    }
+
+    #[tokio::test]
+    async fn a_refresh_reads_contracts_past_the_first_page() {
+        let mut server = mockito::Server::new_async().await;
+        let path = "/v3/snapshot/options/AAPL";
+        let page = |ticker: &str, next_url: Option<String>| {
+            serde_json::json!({
+                "status": "OK",
+                "results": [{
+                    "details": {"ticker": ticker},
+                    "greeks": {"delta": 0.55},
+                    "open_interest": 4200
+                }],
+                "next_url": next_url
+            })
+            .to_string()
+        };
+        server
+            .mock("GET", path)
+            .match_query(mockito::Matcher::UrlEncoded("cursor".into(), "p2".into()))
+            .with_body(page("O:AAPL270115C00150000", None))
+            .create_async()
+            .await;
+        server
+            .mock("GET", path)
+            .match_query(mockito::Matcher::Any)
+            .with_body(page(
+                "O:AAPL250117C00150000",
+                Some(format!("{}{path}?cursor=p2", server.url())),
+            ))
+            .create_async()
+            .await;
+
+        let snapshots = full_chain_snapshots_at(&server.url(), "AAPL")
+            .await
+            .unwrap();
+        let updates = refresh_updates(
+            &SharedMerger::default(),
+            &["O:AAPL270115C00150000".to_string()],
+            &snapshots,
+        );
+        assert_eq!(updates.len(), 1);
+        assert_eq!(updates[0].symbol, "O:AAPL270115C00150000");
+        assert_eq!(updates[0].open_interest, Some(4200.0));
     }
 }

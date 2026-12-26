@@ -79,27 +79,19 @@ pub async fn fetch_commodities_quote_response(
 
 /// Map a commodity series to the canonical
 /// [`CommodityQuote`](finance_query_base::models::commodities::CommodityQuote), deriving
-/// change from the two most recent data points.
+/// change from the two most recent data points that have a value.
 fn series_to_quote(
     symbol: &str,
     series: CommoditySeriesDTO,
 ) -> finance_query_base::models::commodities::CommodityQuote {
-    let (price, change, change_percent) = match series.data.len() {
-        0 => (None, None, None),
-        1 => (series.data[0].value, None, None),
-        _ => {
-            let latest = series.data[0].value;
-            let prev = series.data[1].value;
-            match (latest, prev) {
-                (Some(l), Some(p)) if p != 0.0 => {
-                    let chg = l - p;
-                    let pct = (chg / p) * 100.0;
-                    (Some(l), Some(chg), Some(pct))
-                }
-                (Some(l), _) => (Some(l), None, None),
-                _ => (None, None, None),
-            }
+    let mut values = series.data.iter().filter_map(|point| point.value);
+    let (price, change, change_percent) = match (values.next(), values.next()) {
+        (Some(l), Some(p)) if p != 0.0 => {
+            let chg = l - p;
+            (Some(l), Some(chg), Some((chg / p) * 100.0))
         }
+        (Some(l), _) => (Some(l), None, None),
+        _ => (None, None, None),
     };
     init!(finance_query_base::models::commodities::CommodityQuote {
         symbol: symbol.to_string(),
@@ -213,6 +205,21 @@ mod tests {
         assert_eq!(quote.change, Some(2.0));
         let pct = quote.change_percent.unwrap();
         assert!((pct - (2.0 / 72.0 * 100.0)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn series_to_quote_skips_missing_points_for_latest_and_previous() {
+        let quote = series_to_quote(
+            "WTI",
+            wti_series(serde_json::json!([
+                {"date": "2024-01-04", "value": null},
+                {"date": "2024-01-03", "value": 74.0},
+                {"date": "2024-01-02", "value": null},
+                {"date": "2024-01-01", "value": 72.0}
+            ])),
+        );
+        assert_eq!(quote.price, Some(74.0));
+        assert_eq!(quote.change, Some(2.0));
     }
 
     #[test]

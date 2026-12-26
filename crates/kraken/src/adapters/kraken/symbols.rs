@@ -16,7 +16,13 @@ const ASSET_ALIASES: &[(&str, &str)] = &[
     ("DOGE", "XDG"),
     // Kraken lists Terra Classic under its original code.
     ("LUNC", "LUNA"),
+    // Nano rebranded its ticker to XNO; Kraken kept the original code.
+    ("XNO", "NANO"),
 ];
+
+/// Tickers whose Kraken code names a different asset, so Kraken has no market
+/// for them: its `LUNA` is Terra Classic (`LUNC`), and it lists no Terra 2.0.
+const SHADOWED_TICKERS: &[&str] = &["LUNA"];
 
 /// Quote assets Kraken lists, longest first so a concatenated market splits
 /// on the right boundary.
@@ -24,14 +30,19 @@ const QUOTE_ASSETS: &[&str] = &[
     "USDT", "USDC", "CHF", "AUD", "USD", "EUR", "GBP", "JPY", "CAD", "XBT", "ETH", "DAI",
 ];
 
-/// Translate a common ticker to Kraken's own asset code.
-pub(crate) fn kraken_asset(ticker: &str) -> String {
+/// Translate a common ticker to Kraken's own asset code, or `None` when
+/// Kraken's code for it belongs to another asset.
+pub(crate) fn kraken_asset(ticker: &str) -> Option<String> {
     let upper = ticker.trim().to_uppercase();
-    ASSET_ALIASES
-        .iter()
-        .find(|(common, _)| *common == upper)
-        .map(|(_, kraken)| (*kraken).to_string())
-        .unwrap_or(upper)
+    if SHADOWED_TICKERS.contains(&upper.as_str()) {
+        return None;
+    }
+    Some(
+        ASSET_ALIASES
+            .iter()
+            .find(|(common, _)| *common == upper)
+            .map_or(upper, |(_, kraken)| (*kraken).to_string()),
+    )
 }
 
 /// Strip Kraken's legacy `X`/`Z` asset-class prefixes and undo its aliases,
@@ -57,8 +68,8 @@ pub(crate) fn pair(base_id: &str, vs_currency: &str) -> Option<String> {
     let ticker = resolve_ticker(base_id)?;
     Some(format!(
         "{}{}",
-        kraken_asset(&ticker),
-        kraken_asset(vs_currency)
+        kraken_asset(&ticker)?,
+        kraken_asset(vs_currency)?
     ))
 }
 
@@ -83,7 +94,7 @@ pub(crate) fn parse_market(symbol: &str) -> Option<String> {
     }
     let upper = symbol.to_uppercase();
     let (base, quote) = split_pair(&upper)?;
-    Some(format!("{}{}", kraken_asset(base), kraken_asset(quote)))
+    Some(format!("{}{}", kraken_asset(base)?, kraken_asset(quote)?))
 }
 
 #[cfg(test)]
@@ -92,10 +103,21 @@ mod tests {
 
     #[test]
     fn kraken_keeps_its_own_codes_for_btc_and_doge() {
-        assert_eq!(kraken_asset("BTC"), "XBT");
-        assert_eq!(kraken_asset("doge"), "XDG");
-        assert_eq!(kraken_asset("ETH"), "ETH");
-        assert_eq!(kraken_asset("usd"), "USD");
+        assert_eq!(kraken_asset("BTC").as_deref(), Some("XBT"));
+        assert_eq!(kraken_asset("doge").as_deref(), Some("XDG"));
+        assert_eq!(kraken_asset("ETH").as_deref(), Some("ETH"));
+        assert_eq!(kraken_asset("usd").as_deref(), Some("USD"));
+    }
+
+    #[test]
+    fn kraken_keeps_the_pre_rebrand_code_for_nano() {
+        assert_eq!(kraken_asset("XNO").as_deref(), Some("NANO"));
+        assert_eq!(from_kraken_asset("NANO"), "XNO");
+        assert_eq!(pair("nano", "usd").as_deref(), Some("NANOUSD"));
+        assert_eq!(parse_market("XNO-EUR").as_deref(), Some("NANOEUR"));
+        assert_eq!(parse_market("XNOUSD").as_deref(), Some("NANOUSD"));
+        // A market already spelled Kraken's way survives the round trip.
+        assert_eq!(parse_market("NANOUSD").as_deref(), Some("NANOUSD"));
     }
 
     #[test]
@@ -130,6 +152,15 @@ mod tests {
         assert_eq!(parse_market("SHIBA-INU-USD").as_deref(), Some("SHIBUSD"));
         assert_eq!(parse_market("USD-COIN-USD"), None);
         assert_eq!(parse_market("BTC"), None);
+    }
+
+    #[test]
+    fn terra_luna_is_not_routed_to_terra_classic() {
+        assert_eq!(parse_market("LUNA-USD"), None);
+        assert_eq!(parse_market("LUNAUSD"), None);
+        assert_eq!(pair("luna", "usd"), None);
+        assert_eq!(parse_market("LUNC-USD").as_deref(), Some("LUNAUSD"));
+        assert_eq!(from_kraken_asset("LUNA"), "LUNC");
     }
 
     #[test]

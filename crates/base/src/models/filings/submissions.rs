@@ -44,7 +44,7 @@ pub struct EdgarSubmissions {
     #[cfg_attr(feature = "dataframe", dataframe(list))]
     pub tickers: Vec<String>,
 
-    /// Stock exchanges
+    /// Stock exchange of each entry in `tickers`, empty where SEC lists none
     #[serde(default)]
     #[cfg_attr(feature = "dataframe", dataframe(list))]
     pub exchanges: Vec<String>,

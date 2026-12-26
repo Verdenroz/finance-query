@@ -40,7 +40,7 @@ pub struct NetSharePurchaseActivity {
     #[serde(default)]
     pub sell_percent_insider_shares: Option<crate::models::quote::FormattedValue<f64>>,
 
-    /// Net transaction count (buys - sells)
+    /// Total transaction count (buys plus sells)
     #[serde(default)]
     pub net_info_count: Option<crate::models::quote::FormattedValue<i64>>,
 

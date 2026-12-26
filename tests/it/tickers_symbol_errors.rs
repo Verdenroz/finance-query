@@ -1,0 +1,206 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use finance_query::{
+    Capability, Chart, ErrorCategory, FinanceError, Interval, Provider, ProviderAdapter,
+    ProviderCore, Providers, Quote, QuoteSummaryResponse, Tickers, TimeRange, format::Raw,
+};
+
+struct Flaky {
+    failures: usize,
+    error: fn() -> FinanceError,
+    calls: AtomicUsize,
+}
+
+impl Flaky {
+    fn failing(failures: usize, error: fn() -> FinanceError) -> Arc<Self> {
+        Arc::new(Self {
+            failures,
+            error,
+            calls: AtomicUsize::new(0),
+        })
+    }
+
+    fn calls(&self) -> usize {
+        self.calls.load(Ordering::SeqCst)
+    }
+
+    fn answer(&self) -> finance_query::Result<()> {
+        if self.calls.fetch_add(1, Ordering::SeqCst) < self.failures {
+            return Err((self.error)());
+        }
+        Ok(())
+    }
+}
+
+impl ProviderCore for Flaky {
+    fn id(&self) -> Provider {
+        Provider::custom("flaky")
+    }
+}
+
+#[finance_query::async_trait]
+impl finance_query::QuoteProvider for Flaky {
+    async fn fetch_quote(&self, symbol: &str) -> finance_query::Result<QuoteSummaryResponse> {
+        self.answer()?;
+        Ok(finance_query::init!(QuoteSummaryResponse {
+            symbol: symbol.into(),
+            ..Default::default()
+        }))
+    }
+}
+
+#[finance_query::async_trait]
+impl finance_query::ChartProvider for Flaky {
+    async fn fetch_chart(
+        &self,
+        symbol: &str,
+        _: Interval,
+        _: TimeRange,
+    ) -> finance_query::Result<Chart> {
+        self.answer()?;
+        Ok(finance_query::init!(Chart {
+            symbol: symbol.into(),
+            ..Default::default()
+        }))
+    }
+}
+
+impl ProviderAdapter for Flaky {
+    fn as_quote(&self) -> Option<&dyn finance_query::QuoteProvider> {
+        Some(self)
+    }
+
+    fn as_chart(&self) -> Option<&dyn finance_query::ChartProvider> {
+        Some(self)
+    }
+}
+
+async fn tickers(provider: &Arc<Flaky>) -> Tickers {
+    Providers::builder()
+        .providers([])
+        .with_adapter(Arc::clone(provider) as _)
+        .route(Capability::QUOTE, [Provider::custom("flaky")])
+        .route(Capability::CHART, [Provider::custom("flaky")])
+        .build()
+        .await
+        .expect("builds")
+        .tickers(["AAPL"])
+        .build()
+        .await
+        .expect("builds")
+}
+
+async fn quote(tickers: &Tickers, symbol: &str) -> finance_query::Result<Quote<Raw>> {
+    tickers.quote(symbol).await
+}
+
+async fn chart(tickers: &Tickers, symbol: &str) -> finance_query::Result<Chart> {
+    tickers
+        .chart(symbol, Interval::OneDay, TimeRange::OneMonth)
+        .await
+}
+
+fn rate_limited() -> FinanceError {
+    FinanceError::rate_limited(None)
+}
+
+fn server_error() -> FinanceError {
+    FinanceError::server(503, "unavailable")
+}
+
+fn not_found() -> FinanceError {
+    FinanceError::symbol_not_found("AAPL", "no such symbol")
+}
+
+#[tokio::test]
+async fn quote_keeps_the_category_of_a_failed_symbol() {
+    for (error, category) in [
+        (
+            rate_limited as fn() -> FinanceError,
+            ErrorCategory::RateLimit,
+        ),
+        (server_error, ErrorCategory::Server),
+    ] {
+        let tickers = tickers(&Flaky::failing(usize::MAX, error)).await;
+        let err = quote(&tickers, "AAPL").await.expect_err("always fails");
+        assert_eq!(err.category(), category, "got {err:?}");
+    }
+}
+
+#[tokio::test]
+async fn chart_keeps_the_category_of_a_failed_symbol() {
+    for (error, category) in [
+        (
+            rate_limited as fn() -> FinanceError,
+            ErrorCategory::RateLimit,
+        ),
+        (server_error, ErrorCategory::Server),
+    ] {
+        let tickers = tickers(&Flaky::failing(usize::MAX, error)).await;
+        let err = chart(&tickers, "AAPL").await.expect_err("always fails");
+        assert_eq!(err.category(), category, "got {err:?}");
+    }
+}
+
+#[tokio::test]
+async fn quote_caches_a_symbol_that_recovers_on_its_own() {
+    let provider = Flaky::failing(1, server_error);
+    let tickers = tickers(&provider).await;
+
+    assert_eq!(quote(&tickers, "aapl").await.unwrap().symbol, "AAPL");
+    assert_eq!(quote(&tickers, "AAPL").await.unwrap().symbol, "AAPL");
+    assert_eq!(provider.calls(), 2);
+}
+
+#[tokio::test]
+async fn chart_caches_a_symbol_that_recovers_on_its_own() {
+    let provider = Flaky::failing(1, server_error);
+    let tickers = tickers(&provider).await;
+
+    let first = chart(&tickers, "aapl").await.unwrap();
+    assert_eq!(first.symbol, "AAPL");
+    assert_eq!(first.interval, Some(Interval::OneDay));
+    assert_eq!(chart(&tickers, "AAPL").await.unwrap().symbol, "AAPL");
+    assert_eq!(provider.calls(), 2);
+}
+
+#[tokio::test]
+async fn quote_asks_once_for_a_symbol_that_is_not_found() {
+    let provider = Flaky::failing(usize::MAX, not_found);
+    let tickers = tickers(&provider).await;
+
+    let err = quote(&tickers, "AAPL").await.expect_err("not found");
+    assert!(
+        matches!(err, FinanceError::SymbolNotFound { .. }),
+        "got {err:?}"
+    );
+    assert_eq!(provider.calls(), 1);
+
+    let err = quote(&tickers, "MSFT").await.expect_err("not requested");
+    assert!(
+        matches!(err, FinanceError::SymbolNotFound { .. }),
+        "got {err:?}"
+    );
+    assert_eq!(provider.calls(), 2);
+}
+
+#[tokio::test]
+async fn chart_asks_once_for_a_symbol_that_is_not_found() {
+    let provider = Flaky::failing(usize::MAX, not_found);
+    let tickers = tickers(&provider).await;
+
+    let err = chart(&tickers, "AAPL").await.expect_err("not found");
+    assert!(
+        matches!(err, FinanceError::SymbolNotFound { .. }),
+        "got {err:?}"
+    );
+    assert_eq!(provider.calls(), 1);
+
+    let err = chart(&tickers, "MSFT").await.expect_err("not requested");
+    assert!(
+        matches!(err, FinanceError::SymbolNotFound { .. }),
+        "got {err:?}"
+    );
+    assert_eq!(provider.calls(), 2);
+}

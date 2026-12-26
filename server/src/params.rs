@@ -187,6 +187,11 @@ pub fn default_indicators_range() -> TimeRange {
     TimeRange::OneYear
 }
 
+/// Not tied to `DEFAULT_RANGE`, so REST agrees with GraphQL and MCP.
+fn default_risk_range() -> TimeRange {
+    TimeRange::OneYear
+}
+
 fn default_vs_currency() -> String {
     "usd".to_string()
 }
@@ -1101,8 +1106,8 @@ pub struct RiskQuery {
     /// Candle interval (default: 1d)
     #[serde(default = "default_interval")]
     pub interval: Interval,
-    /// Time range (default: 1mo)
-    #[serde(default = "default_range")]
+    /// Time range (default: 1y)
+    #[serde(default = "default_risk_range")]
     pub range: TimeRange,
     /// Optional benchmark symbol for beta calculation (e.g., "SPY")
     pub benchmark: Option<String>,
@@ -1283,7 +1288,10 @@ pub struct WsAlertRule {
 
 impl WsAlertRule {
     pub fn parse(&self) -> Result<AlertRule, String> {
-        let rule = AlertRule::new(self.symbol.clone(), self.condition.with_value(self.value));
+        let rule = AlertRule::new(
+            crate::stream_symbol(&self.symbol).unwrap_or_default(),
+            self.condition.with_value(self.value),
+        );
         Ok(if self.repeat { rule.repeating() } else { rule })
     }
 }

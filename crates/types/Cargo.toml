@@ -48,6 +48,8 @@ worldbank = []
 
 [dev-dependencies]
 finance-query = { path = "../..", features = ["full"] }
+# Reference values for tests/talib_reference.rs.
+ta-lib = "=0.8.4"
 
 [package.metadata.docs.rs]
 all-features = true

@@ -111,7 +111,7 @@ lazy_static! {
     pub static ref WEBSOCKET_SYMBOLS_SUBSCRIBED: Gauge = Gauge::with_opts(
         Opts::new(
             "websocket_symbols_subscribed",
-            "Number of unique symbols currently subscribed to"
+            "Symbol subscriptions held across all stream sockets"
         )
         .namespace("finance_query")
     )

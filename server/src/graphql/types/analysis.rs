@@ -170,7 +170,8 @@ pub struct GqlEarningsSurpriseHistory {
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlEarningsSurprise {
     pub symbol: Option<String>,
-    pub date: Option<String>,
+    pub period_end: Option<String>,
+    pub report_date: Option<String>,
     pub actual_eps: Option<f64>,
     pub estimated_eps: Option<f64>,
     pub surprise: Option<f64>,

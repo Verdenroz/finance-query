@@ -71,6 +71,11 @@ impl CoinGeckoClient {
 
     /// Fetch a single coin by its CoinGecko ID (e.g., `"bitcoin"`, `"ethereum"`).
     pub async fn coin(&self, id: &str, vs_currency: &str) -> Result<CoinQuote> {
+        self.coin_market(id, vs_currency).await.map(CoinQuote::from)
+    }
+
+    /// The `/coins/markets` row for one coin, with the fields `CoinQuote` drops.
+    pub(crate) async fn coin_market(&self, id: &str, vs_currency: &str) -> Result<CoinQuoteDTO> {
         self.limiter.acquire().await;
 
         debug!(target: log_target!(), "CoinGecko request: coin(id={id})");
@@ -81,7 +86,7 @@ impl CoinGeckoClient {
         CoinGeckoClient::check_status(&resp)?;
         let mut list: Vec<CoinQuoteDTO> = resp.json().await?;
 
-        list.pop().map(CoinQuote::from).ok_or_else(|| {
+        list.pop().ok_or_else(|| {
             FinanceError::symbol_not_found(id, format!("CoinGecko returned no coin for id '{id}'"))
         })
     }

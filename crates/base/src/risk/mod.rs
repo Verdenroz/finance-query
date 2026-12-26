@@ -55,7 +55,8 @@ use serde::{Deserialize, Serialize};
 /// chart interval: one day for daily candles, one hour for hourly. Ratios are
 /// annualised by the number of bars in a year for that interval and the
 /// asset's trading calendar (252 trading days of 6.5 hours for exchange-traded
-/// assets, 260 days of 24 hours for forex, 365 days of 24 hours for crypto).
+/// assets, 252 days of 23 hours for futures and commodities, 260 days of 24
+/// hours for forex, 365 days of 24 hours for crypto).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Init)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]

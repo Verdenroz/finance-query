@@ -15,10 +15,133 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- What a consumer has to do. "Nothing" is a useful answer. -->
 <!-- /soothfast:notes -->
 
+### 💥 Breaking changes
+
+- Report the base ticker on CryptoQuote (#1287)
+- server: Answer upstream failures with 502 (#1291)
+- Return errors from calendar and indices (#1293)
+- server: Default risk range to one year (#1290)
+- Use Yahoo's codes for Tokyo and Korea (#1283)
+- server: Use serde enum names in GQL streams (#1284)
+- Make EventKind variants non-exhaustive (#1281)
+- Include start on EDGAR facts data points (#1294)
+- Make transcript paragraph times optional (#1289)
+- Standardize filing and IPO field names (#1288)
+- Bucket 5d resampling by trading week (#1285)
+- Make coin tvl fields nullable (#1286)
+- Split the earnings surprise date in two (#1227)
+
+### ✨ Features
+
+- Add Nano (XNO) to crypto coin ids (#1208)
+
+### 🐛 Fixes
+
+- server: Total stream symbols across sockets (#1280)
+- feeds: Allow '>' inside a quoted attribute (#1271)
+- yahoo: Error from sector P/E when all fail (#1268)
+- yahoo: Report a news outage as an error (#1282)
+- server: Keep reused socket ids counted (#1276)
+- backtest: Report zero return for unfunded symbols (#1250)
+- massive: Keep option wildcards to their root (#1264)
+- yahoo: List earnings surprises newest first (#1259)
+- Price forex quotes at the bid-ask midpoint (#1257)
+- server: Skip cache on calendar errors (#1292)
+- server: Skip cache when chart events fail (#1278)
+- server: Finish commands before teardown (#1279)
+- server: Keep batch data for chosen fields (#1277)
+- crypto: Leave first trade date unset (#1273)
+- congress: Match share classes in either form (#1272)
+- server: Honor Accept-Language order and q=0 (#1275)
+- Keep the batch error category per symbol (#1270)
+- Key batch sparks by the requested symbol (#1269)
+- coingecko: Fill the crypto 24h change and range (#1267)
+- alphavantage: Keep ETF sector weightings (#1266)
+- mcp: Request search quote and news counts (#1265)
+- backtest: Wait for scoped custom series (#1262)
+- Score batch news sentiment like Ticker (#1263)
+- kraken: Send no Terra LUNA to Terra Classic (#1261)
+- alphavantage: Order economic series oldest first (#1258)
+- backtest: Size OOS lookback in whole HTF bars (#1256)
+- massive: Drop a zero 24h range from crypto (#1254)
+- server: Cache FX and futures quotes briefly (#1245)
+- risk: Count a return to the peak as recovery (#1252)
+- translation: Build offline models and keep them apart (#1253)
+- backtest: Leave SQN undefined for equal returns (#1251)
+- backtest: Count the previous bar in warmups (#1260)
+- Error from etf_profile for a non-fund (#1255)
+- backtest: Mark a stop entry on its fill bar (#1249)
+- backtest: Keep same-bar portfolio reversals (#1242)
+- backtest: Size commission_fn entries to fit (#1240)
+- backtest: Measure interleaved same-calendar bars (#1246)
+- streaming: Keep the newest news in a big poll (#1248)
+- yahoo: Send news and transcripts via the proxy (#1247)
+- edgar: Accept a null exchange in submissions (#1239)
+- risk: Pair coarse bars across DST changes (#1243)
+- server: Expire the latest transcript daily (#1244)
+- massive: Follow every short data page (#1241)
+- edgar: Keep inline XBRL docs of ex tickers (#1238)
+- edgar: Strip footnote marks inside pay table cells (#1237)
+- house: Treat a missing year archive as empty (#1236)
+- error: No retry delay for rejected keys (#1232)
+- yahoo: Merge weekly bars split by max chunk cuts (#1215)
+- alphavantage: Skip missing commodity points (#1223)
+- risk: Annualise futures over 23h sessions (#1235)
+- backoff: Saturate delays at Duration::MAX (#1234)
+- calendar: Keep time when detail is selected (#1230)
+- feeds: Take an Atom entry's alternate link (#1233)
+- streaming: Keep alerts fired on missing data (#1231)
+- calendar: Reject out-of-range holiday years (#1228)
+- server: Stop windowing holidays and status (#1229)
+- server: Close sockets that reuse an operation id (#1226)
+- server: Match stream symbols case-insensitively (#1225)
+- alphavantage: Split quoted CSV fields (#1222)
+- server: Unsubscribe feed sources a socket holds (#1224)
+- massive: Reject non-ASCII option symbols (#1218)
+- chart: Filter ranged candles to the window (#1219)
+- backtesting: Count open positions in portfolio metrics (#1221)
+- massive: Page the options greeks refresh (#1217)
+- quote: Map change and previous close (#1220)
+- binance: Keep SymbolNotFound to code -1121 (#1214)
+- edgar: Skip dollar sign cells in compensation rows (#1211)
+- yahoo: Stop stream heartbeat when session ends (#1216)
+- cftc: Map NG=F to the NYMEX natural gas code (#1213)
+- Pass the new unnecessary_lazy_evaluations lint (#1212)
+
+### 📝 Documentation
+
+- Correct three field descriptions (#1274)
+
 ### 🔧 Internal
 
+- Turn on the soothfast accept comment (#1297)
+- Bump soothfast to 0.17.1, one lock file per docs bind (#1295)
+- Stop starting the SDK publish on tags (#1296)
+- Check indicators against TA-Lib (#1123)
 - Give the SDK publish plain cargo output (#1206)
 - Start the SDK publish from the tag workflow (#1205)
+
+---
+
+### 🔍 API surface
+
+```
+CHANGED  finance_query::CalendarDetail (signature)
+CHANGED  finance_query::CryptoQuote (body)
+CHANGED  finance_query::EarningsSurprise (signature)
+CHANGED  finance_query::EdgarSubmissions (body)
+CHANGED  finance_query::EventKind (body)
+CHANGED  finance_query::ExchangeCode (signature)
+CHANGED  finance_query::FactUnit (signature)
+CHANGED  finance_query::MarketCalendarEntry::vec_to_dataframe (body)
+CHANGED  finance_query::ScreenerQuote (body)
+CHANGED  finance_query::TranscriptParagraph (signature)
+CHANGED  finance_query::quote::NetSharePurchaseActivity (body)
+CHANGED  finance_query::risk::drawdown::max_drawdown (body)
+CHANGED  finance_query::risk::max_drawdown (body)
+CHANGED  finance_query::tickers::core::Tickers::charts (body)
+CHANGED  finance_query::tickers::core::Tickers::quotes (body)
+```
 
 
 ## [4.0.0-rc.2] - 2026-12-21

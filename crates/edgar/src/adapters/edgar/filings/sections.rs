@@ -42,6 +42,11 @@ static PREFORMATTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)<pre\b"
 static EXHIBIT_NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?i)ex(?:hibit)?[-_]?\d").unwrap());
 
+/// An inline XBRL primary document ("trex-20260930.htm"). A ticker ending in
+/// "ex" makes these look like exhibits to [`EXHIBIT_NAME`].
+static INLINE_XBRL_PRIMARY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^[a-z]+-\d{8}\.html?$").unwrap());
+
 /// Matches SEC's auto-generated per-fact XBRL viewer pages ("R1.htm",
 /// "R23.htm"). These can be larger than the actual filed document.
 static XBRL_VIEWER_PAGE: LazyLock<Regex> =
@@ -140,7 +145,7 @@ fn primary_document_name(
         .filter(|i| {
             let name = i.name.to_lowercase();
             (name.ends_with(".htm") || name.ends_with(".html"))
-                && !EXHIBIT_NAME.is_match(&name)
+                && (INLINE_XBRL_PRIMARY.is_match(&name) || !EXHIBIT_NAME.is_match(&name))
                 && !XBRL_VIEWER_PAGE.is_match(&name)
         })
         .max_by_key(|i| i.size.unwrap_or(0))
@@ -466,6 +471,35 @@ mod tests {
             factors[1].title.as_deref(),
             Some("Our Supply Chain Is Concentrated")
         );
+    }
+
+    #[test]
+    fn a_ticker_ending_in_ex_is_still_the_primary_document() {
+        use finance_query_base::models::filings::EdgarFilingIndex;
+        use finance_query_base::models::filings::filing_index::{
+            EdgarFilingIndexDirectory, EdgarFilingIndexItem,
+        };
+
+        let item = |name: &str, size: u64| {
+            init!(EdgarFilingIndexItem {
+                name: name.to_string(),
+                item_type: "text.gif".to_string(),
+                size: Some(size),
+            })
+        };
+        for primary in ["trex-20260930.htm", "wex-20261231.htm", "flex-20260331.htm"] {
+            let index = init!(EdgarFilingIndex {
+                directory: init!(EdgarFilingIndexDirectory {
+                    item: vec![
+                        item("ex31-1.htm", 20_000),
+                        item(primary, 900_000),
+                        item("trex-20260930xex321.htm", 1_200_000),
+                        item("ex99-20260930.htm", 1_500_000),
+                    ],
+                }),
+            });
+            assert_eq!(primary_document_name(&index), Some(primary.to_string()));
+        }
     }
 
     #[test]

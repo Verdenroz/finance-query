@@ -150,7 +150,7 @@ pub struct ScreenerQuote {
     /// Dividend rate
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dividend_rate: Option<FormattedValue<f64>>,
-    /// Ex-dividend date timestamp
+    /// Dividend payment date timestamp
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "dataframe", dataframe(date = "s"))]
     pub dividend_date: Option<FormattedValue<i64>>,

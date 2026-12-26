@@ -149,7 +149,8 @@ pub enum CalendarDetail {
         /// Listing exchange.
         exchange: Option<String>,
         /// Where the offering stands.
-        actions: Option<IpoDealStatus>,
+        #[serde(rename = "actions")]
+        status: Option<IpoDealStatus>,
         /// Shares offered.
         shares: Option<f64>,
         /// Offering price range as reported (e.g. `"17.00-19.00"`).
@@ -255,7 +256,7 @@ impl CalendarDetail {
         Self::Ipo {
             company: None,
             exchange: None,
-            actions: None,
+            status: None,
             shares: None,
             price_range: None,
             market_cap: None,
@@ -416,7 +417,7 @@ impl MarketCalendarEntry {
                 crate::__dataframe::enum_column(
                     "actions".into(),
                     entries.iter().map(|e| match &e.detail {
-                        CalendarDetail::Ipo { actions, .. } => actions.as_ref(),
+                        CalendarDetail::Ipo { status, .. } => status.as_ref(),
                         _ => None,
                     }),
                 )?,
@@ -537,6 +538,21 @@ mod tests {
             serde_json::to_value(IpoDealStatus::Priced).unwrap(),
             "priced"
         );
+    }
+
+    #[test]
+    fn ipo_status_keeps_the_actions_key() {
+        let detail: CalendarDetail =
+            serde_json::from_value(serde_json::json!({"type": "ipo", "actions": "priced"}))
+                .unwrap();
+        assert!(matches!(
+            detail,
+            CalendarDetail::Ipo {
+                status: Some(IpoDealStatus::Priced),
+                ..
+            }
+        ));
+        assert_eq!(serde_json::to_value(detail).unwrap()["actions"], "priced");
     }
 
     #[test]

@@ -3,7 +3,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::resolve_gql_lang;
+use super::{extract_batch_errors, resolve_gql_lang};
 use crate::AppState;
 use crate::graphql::error::{bad_request, exec_gql, from_gql_json, optional_region, to_gql_error};
 use crate::graphql::pagination::{self, Page};
@@ -13,7 +13,7 @@ use crate::graphql::types::{
     industry::GqlIndustryData,
     market::{GqlFearAndGreed, GqlMarketSummaryQuote, GqlTrendingQuote},
     news::GqlNews,
-    quote::GqlQuote,
+    quote::{GqlIndicesBatch, GqlQuote},
     sector::GqlSectorData,
 };
 use crate::limits::{MaxBatch, SYMBOL_COMPLEXITY};
@@ -137,13 +137,14 @@ impl RootMarketQuery {
         ctx: &Context<'_>,
         region: Option<GqlIndicesRegion>,
         #[graphql(default)] format: GqlValueFormat,
-    ) -> Result<Vec<GqlQuote>> {
+    ) -> Result<GqlIndicesBatch> {
         let state = ctx.data::<AppState>()?;
         let lib_region = region.map(|r| r.into());
         let json = crate::services::market::get_indices(&state.cache, lib_region)
             .await
             .map_err(to_gql_error)?;
 
+        let errors = extract_batch_errors(&json, &[]);
         // BatchQuotesResponse has a "quotes" field that is an object keyed by symbol.
         // Flatten it to a Vec<GqlQuote>.
         let quotes_map = json
@@ -159,7 +160,10 @@ impl RootMarketQuery {
             let q: GqlQuote = from_gql_json(v)?;
             result.push(q);
         }
-        Ok(result)
+        Ok(GqlIndicesBatch {
+            quotes: result,
+            errors,
+        })
     }
 
     /// Fetch sector-level market data.

@@ -10,6 +10,7 @@ use finance_query_base::providers::{Operation, build_financial_statement};
 use finance_query_base::{Frequency, Provider, StatementType};
 
 use super::build_client;
+use super::client::MassiveClient;
 use super::models::PaginatedResponseDTO;
 
 /// Reporting metadata shared by every Stock Financials v1 statement.
@@ -430,14 +431,28 @@ pub async fn stock_float(ticker: &str) -> Result<PaginatedResponseDTO<FloatDataD
     client.get("/stocks/vX/float", &[("ticker", ticker)]).await
 }
 
-/// Fetch canonical short-interest reports for a stock ticker.
+/// Rows requested per short-interest or short-volume page.
+const SHORT_PAGE_SIZE: &str = "1000";
+
+/// Most short-data pages one call follows, 10,000 rows.
+const MAX_SHORT_PAGES: usize = 10;
+
+/// Fetch every canonical short-interest report for a stock ticker.
 pub async fn fetch_short_interest_response(
     symbol: &str,
 ) -> Result<Vec<finance_query_base::models::fundamentals::ShortInterest>> {
-    let paginated = stock_short_interest(symbol, &[("limit", "50")]).await?;
-    Ok(paginated
-        .results
-        .unwrap_or_default()
+    short_interest(&build_client()?, symbol).await
+}
+
+async fn short_interest(
+    client: &MassiveClient,
+    symbol: &str,
+) -> Result<Vec<finance_query_base::models::fundamentals::ShortInterest>> {
+    let params = [("ticker", symbol), ("limit", SHORT_PAGE_SIZE)];
+    let rows: Vec<ShortInterestDTO> = client
+        .all_pages("/stocks/v1/short-interest", &params, MAX_SHORT_PAGES)
+        .await?;
+    Ok(rows
         .into_iter()
         .map(|d| {
             init!(finance_query_base::models::fundamentals::ShortInterest {
@@ -450,14 +465,22 @@ pub async fn fetch_short_interest_response(
         .collect())
 }
 
-/// Fetch canonical daily short-volume data for a stock ticker.
+/// Fetch every canonical daily short-volume row for a stock ticker.
 pub async fn fetch_short_volume_response(
     symbol: &str,
 ) -> Result<Vec<finance_query_base::models::fundamentals::ShortVolume>> {
-    let paginated = stock_short_volume(symbol, &[("limit", "50")]).await?;
-    Ok(paginated
-        .results
-        .unwrap_or_default()
+    short_volume(&build_client()?, symbol).await
+}
+
+async fn short_volume(
+    client: &MassiveClient,
+    symbol: &str,
+) -> Result<Vec<finance_query_base::models::fundamentals::ShortVolume>> {
+    let params = [("ticker", symbol), ("limit", SHORT_PAGE_SIZE)];
+    let rows: Vec<ShortVolumeDTO> = client
+        .all_pages("/stocks/v1/short-volume", &params, MAX_SHORT_PAGES)
+        .await?;
+    Ok(rows
         .into_iter()
         .map(|d| {
             init!(finance_query_base::models::fundamentals::ShortVolume {
@@ -502,6 +525,7 @@ pub async fn fetch_share_float_response(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
 
     #[tokio::test]
     async fn income_statements_read_the_flat_v1_shape() {
@@ -553,6 +577,76 @@ mod tests {
         assert_eq!(row.revenue, Some(391_035_000_000.0));
         assert_eq!(row.gross_profit, Some(180_683_000_000.0));
         assert_eq!(row.diluted_earnings_per_share, Some(6.08));
+    }
+
+    fn short_volume_page(date: &str, next_url: Option<String>) -> String {
+        serde_json::json!({
+            "status": "OK",
+            "results": [{ "ticker": "AAPL", "date": date, "short_volume": 100.0 }],
+            "next_url": next_url
+        })
+        .to_string()
+    }
+
+    #[tokio::test]
+    async fn short_volume_follows_every_page() {
+        let mut server = mockito::Server::new_async().await;
+        let path = "/stocks/v1/short-volume";
+        let second = server
+            .mock("GET", path)
+            .match_query(mockito::Matcher::UrlEncoded("cursor".into(), "p2".into()))
+            .with_body(short_volume_page("2026-12-21", None))
+            .create_async()
+            .await;
+        let first = server
+            .mock("GET", path)
+            .match_query(mockito::Matcher::Any)
+            .with_body(short_volume_page(
+                "2026-12-22",
+                Some(format!("{}{path}?cursor=p2", server.url())),
+            ))
+            .create_async()
+            .await;
+
+        let client = super::super::build_test_client(&server.url()).unwrap();
+        let rows = short_volume(&client, "AAPL").await.unwrap();
+
+        first.assert_async().await;
+        second.assert_async().await;
+        let dates: Vec<_> = rows.iter().filter_map(|r| r.date).collect();
+        assert_eq!(
+            dates,
+            [
+                NaiveDate::from_ymd_opt(2026, 12, 22).unwrap(),
+                NaiveDate::from_ymd_opt(2026, 12, 21).unwrap()
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn short_interest_past_the_page_cap_is_an_error() {
+        let mut server = mockito::Server::new_async().await;
+        let path = "/stocks/v1/short-interest";
+        let mut mocks = Vec::new();
+        for i in 0..MAX_SHORT_PAGES {
+            let query = if i == 0 {
+                mockito::Matcher::UrlEncoded("ticker".into(), "AAPL".into())
+            } else {
+                mockito::Matcher::UrlEncoded("cursor".into(), format!("p{i}"))
+            };
+            let body = serde_json::json!({
+                "status": "OK",
+                "results": [{ "ticker": "AAPL", "settlement_date": "2026-12-15" }],
+                "next_url": format!("{}{path}?cursor=p{}", server.url(), i + 1)
+            });
+            let mock = server.mock("GET", path).match_query(query);
+            mocks.push(mock.with_body(body.to_string()).create_async().await);
+        }
+
+        let client = super::super::build_test_client(&server.url()).unwrap();
+        let err = short_interest(&client, "AAPL").await.unwrap_err();
+
+        assert!(err.to_string().contains("more than 10 pages"), "{err}");
     }
 
     #[test]

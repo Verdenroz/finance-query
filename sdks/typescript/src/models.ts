@@ -174,6 +174,12 @@ export interface GqlBollingerBandsData {
   upper?: number;
 }
 
+/** Result of the batch `calendar` root field: events across every symbol plus any per-symbol fetch errors. */
+export interface GqlCalendarBatch {
+  errors: GqlBatchError[];
+  events: GqlCalendarEvent[];
+}
+
 /** A single upcoming financial event. */
 export interface GqlCalendarEvent {
   date: string;
@@ -436,8 +442,9 @@ export interface GqlEarningsEvent {
 
 export interface GqlEarningsSurprise {
   actualEps?: number;
-  date?: string;
   estimatedEps?: number;
+  periodEnd?: string;
+  reportDate?: string;
   surprise?: number;
   surprisePercent?: number;
   symbol?: string;
@@ -906,6 +913,12 @@ export interface GqlIndicatorsSummary {
   wma200?: number;
   wma50?: number;
   zigzagLastPivot?: GqlZigZagPoint;
+}
+
+/** Result of the batch `indices` root field: successfully fetched index quotes plus any per-symbol fetch errors. */
+export interface GqlIndicesBatch {
+  errors: GqlBatchError[];
+  quotes: GqlQuote[];
 }
 
 export interface GqlIndustryCompany {

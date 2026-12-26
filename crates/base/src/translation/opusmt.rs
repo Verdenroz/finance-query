@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock, RwLock};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use ct2rs::tokenizers::sentencepiece::Tokenizer as SpmTokenizer;
@@ -159,9 +160,9 @@ fn cache_root() -> PathBuf {
 
 /// Per-language offline opus-mt backend.
 pub(crate) struct OpusMtBackend {
-    /// One lazily-initialised translator per target language. The inner
+    /// One lazily-initialised translator per package stem. The inner
     /// `OnceCell` deduplicates concurrent first-use loads of the same language.
-    models: RwLock<HashMap<String, Arc<OnceCell<Arc<OpusTranslator>>>>>,
+    models: RwLock<HashMap<&'static str, Arc<OnceCell<Arc<OpusTranslator>>>>>,
 }
 
 /// Process-wide shared backend instance.
@@ -205,7 +206,7 @@ fn extract_package(bytes: &[u8], dest: &Path) -> Result<(PathBuf, PathBuf)> {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(translation_error)?;
     for i in 0..zip.len() {
         let mut entry = zip.by_index(i).map_err(translation_error)?;
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(translation_error)?.replace('\\', "/");
         let target = if name.ends_with("/sentencepiece.model") {
             spm_path.clone()
         } else if let Some(file) = name
@@ -246,16 +247,38 @@ fn extract_package(bytes: &[u8], dest: &Path) -> Result<(PathBuf, PathBuf)> {
     Ok((model_dir, spm_path))
 }
 
+/// Where the package `stem` is extracted. Keyed by package, since one primary
+/// language (`zh`) has two (Simplified and Traditional).
+fn package_dir(stem: &str) -> PathBuf {
+    cache_root().join(stem)
+}
+
+/// Longest wait for the package server to accept a connection.
+const MODEL_CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Longest a whole package download may take: a 210 MB package at 256 KB/s.
+const MODEL_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
+
+/// Client for package downloads, which run far past reqwest's default
+/// 30-second total timeout on an ordinary connection.
+fn download_client() -> reqwest::Result<reqwest::blocking::Client> {
+    reqwest::blocking::Client::builder()
+        .connect_timeout(MODEL_CONNECT_TIMEOUT)
+        .timeout(MODEL_DOWNLOAD_TIMEOUT)
+        .build()
+}
+
 /// Download + extract (if not cached) and load the translator for `stem`.
-fn load_translator(primary: &str, stem: &'static str) -> Result<OpusTranslator> {
-    let dest = cache_root().join(primary);
+fn load_translator(stem: &'static str) -> Result<OpusTranslator> {
+    let dest = package_dir(stem);
     let model_dir = dest.join("model");
     let spm_path = dest.join("sentencepiece.model");
 
     if !(model_dir.join("model.bin").exists() && spm_path.exists()) {
         let url = format!("{ARGOS_BASE_URL}/{stem}.argosmodel");
         tracing::info!(target: log_target!(), %url, "downloading opus-mt model (one-time setup)");
-        let bytes = reqwest::blocking::get(&url)
+        let bytes = download_client()
+            .and_then(|client| client.get(&url).send())
             .and_then(reqwest::blocking::Response::error_for_status)
             .and_then(|r| r.bytes())
             .map_err(|e| translation_error(format!("model download failed ({stem}): {e}")))?;
@@ -286,19 +309,16 @@ impl OpusMtBackend {
                 ),
             )
         })?;
-        let primary = target.primary().to_string();
-
         let cell = {
             let mut models = self
                 .models
                 .write()
                 .map_err(|_| translation_error("translation model cache poisoned"))?;
-            models.entry(primary.clone()).or_default().clone()
+            models.entry(stem).or_default().clone()
         };
 
         cell.get_or_try_init(|| async {
-            let primary = primary.clone();
-            let translator = tokio::task::spawn_blocking(move || load_translator(&primary, stem))
+            let translator = tokio::task::spawn_blocking(move || load_translator(stem))
                 .await
                 .map_err(|e| translation_error(format!("model load task failed: {e}")))??;
             tracing::info!(target: log_target!(), lang = %target.code(), "opus-mt model loaded");
@@ -389,6 +409,22 @@ mod tests {
         );
         // Unsupported language has no package.
         assert_eq!(package_for(&Lang::parse("tlh").unwrap()), None);
+    }
+
+    #[test]
+    fn simplified_and_traditional_chinese_load_from_separate_dirs() {
+        let dir = |code| package_dir(package_for(&Lang::parse(code).unwrap()).unwrap());
+        assert_ne!(dir("zh-CN"), dir("zh-TW"));
+        assert_ne!(dir("zh-CN"), cache_root().join("zh"));
+    }
+
+    #[test]
+    fn the_largest_package_downloads_well_within_the_timeout() {
+        let largest_package_bytes = 210 * 1024 * 1024;
+        let slow_link_bytes_per_sec = 256 * 1024;
+        let needed = Duration::from_secs(largest_package_bytes / slow_link_bytes_per_sec);
+        assert!(MODEL_DOWNLOAD_TIMEOUT > needed, "{needed:?}");
+        assert!(download_client().is_ok());
     }
 
     #[tokio::test]

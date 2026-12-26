@@ -353,13 +353,13 @@ impl FundamentalsProvider for YahooProvider {
         let resp =
             crate::adapters::yahoo::quote::summary::fetch_summary(&*self.client().await?, symbol)
                 .await?;
-        Ok(fund_modules_to_etf_profile(
+        fund_modules_to_etf_profile(
             symbol,
             resp.price.map(|b| *b),
             resp.summary_detail.map(|b| *b),
             resp.fund_profile.map(|b| *b),
             resp.top_holdings.map(|b| *b),
-        ))
+        )
     }
 
     /// Computed locally from Yahoo's trailing income and cash-flow series, the
@@ -531,21 +531,24 @@ fn earnings_history_to_surprises(
     symbol: &str,
     history: Option<finance_query_base::models::quote::EarningsHistory>,
 ) -> Vec<finance_query_base::models::fundamentals::EarningsSurprise> {
-    history
+    let mut surprises: Vec<_> = history
         .map(|h| h.history)
         .unwrap_or_default()
         .into_iter()
         .map(|e| {
             init!(finance_query_base::models::fundamentals::EarningsSurprise {
                 symbol: Some(symbol.to_string()),
-                date: e.quarter.and_then(|v| v.raw).and_then(epoch_day_of),
+                period_end: e.quarter.and_then(|v| v.raw).and_then(epoch_day_of),
+                report_date: None,
                 actual_eps: e.eps_actual.and_then(|v| v.raw),
                 estimated_eps: e.eps_estimate.and_then(|v| v.raw),
                 surprise: e.eps_difference.and_then(|v| v.raw),
                 surprise_percent: e.surprise_percent.and_then(|v| v.raw),
             })
         })
-        .collect()
+        .collect();
+    surprises.sort_by_key(|s| std::cmp::Reverse(s.period_end));
+    surprises
 }
 
 fn fund_modules_to_etf_profile(
@@ -554,7 +557,13 @@ fn fund_modules_to_etf_profile(
     summary_detail: Option<finance_query_base::models::quote::SummaryDetail>,
     fund_profile: Option<finance_query_base::models::quote::FundProfile>,
     top_holdings: Option<finance_query_base::models::quote::TopHoldings>,
-) -> finance_query_base::models::fundamentals::EtfProfile {
+) -> Result<finance_query_base::models::fundamentals::EtfProfile> {
+    if fund_profile.is_none() && top_holdings.is_none() {
+        return Err(finance_query_base::error::FinanceError::symbol_not_found(
+            symbol,
+            "not a fund",
+        ));
+    }
     let (asset_type, fees) = match fund_profile {
         Some(p) => (p.legal_type, p.fees_expenses_investment),
         None => (None, None),
@@ -564,46 +573,48 @@ fn fund_modules_to_etf_profile(
         None => (Vec::new(), None),
     };
 
-    init!(finance_query_base::models::fundamentals::EtfProfile {
-        symbol: Some(symbol.to_string()),
-        name: price
-            .as_ref()
-            .and_then(|p| p.short_name.clone().or_else(|| p.long_name.clone())),
-        asset_type,
-        // Yahoo reports total net assets in millions; the canonical field is
-        // an absolute value (confirmed against Alpha Vantage's own mapping).
-        net_assets: fees
-            .as_ref()
-            .and_then(|f| f.total_net_assets.as_ref())
-            .and_then(|v| v.raw)
-            .map(|millions| millions * 1_000_000.0),
-        net_expense_ratio: fees
-            .as_ref()
-            .and_then(|f| f.annual_report_expense_ratio.as_ref())
-            .and_then(|v| v.raw),
-        portfolio_turnover: fees
-            .as_ref()
-            .and_then(|f| f.annual_holdings_turnover.as_ref())
-            .and_then(|v| v.raw),
-        dividend_yield: summary_detail
-            .and_then(|s| s.dividend_yield)
-            .and_then(|v| v.raw),
-        inception_date: None,
-        holdings: holdings
-            .into_iter()
-            .map(
-                |h| init!(finance_query_base::models::fundamentals::EtfHolding {
-                    symbol: h.symbol,
-                    description: h.holding_name,
-                    weight: h.holding_percent.and_then(|v| v.raw).map(|p| p / 100.0),
-                })
-            )
-            .collect(),
-        sector_weightings: sector_weightings
-            .map(sector_weighting_rows)
-            .unwrap_or_default(),
-        country_weightings: Vec::new(),
-    })
+    Ok(init!(
+        finance_query_base::models::fundamentals::EtfProfile {
+            symbol: Some(symbol.to_string()),
+            name: price
+                .as_ref()
+                .and_then(|p| p.short_name.clone().or_else(|| p.long_name.clone())),
+            asset_type,
+            // Yahoo reports total net assets in millions; the canonical field is
+            // an absolute value (confirmed against Alpha Vantage's own mapping).
+            net_assets: fees
+                .as_ref()
+                .and_then(|f| f.total_net_assets.as_ref())
+                .and_then(|v| v.raw)
+                .map(|millions| millions * 1_000_000.0),
+            net_expense_ratio: fees
+                .as_ref()
+                .and_then(|f| f.annual_report_expense_ratio.as_ref())
+                .and_then(|v| v.raw),
+            portfolio_turnover: fees
+                .as_ref()
+                .and_then(|f| f.annual_holdings_turnover.as_ref())
+                .and_then(|v| v.raw),
+            dividend_yield: summary_detail
+                .and_then(|s| s.dividend_yield)
+                .and_then(|v| v.raw),
+            inception_date: None,
+            holdings: holdings
+                .into_iter()
+                .map(
+                    |h| init!(finance_query_base::models::fundamentals::EtfHolding {
+                        symbol: h.symbol,
+                        description: h.holding_name,
+                        weight: h.holding_percent.and_then(|v| v.raw).map(|p| p / 100.0),
+                    })
+                )
+                .collect(),
+            sector_weightings: sector_weightings
+                .map(sector_weighting_rows)
+                .unwrap_or_default(),
+            country_weightings: Vec::new(),
+        }
+    ))
 }
 
 fn sector_weighting_rows(
@@ -691,7 +702,7 @@ impl CorporateProvider for YahooProvider {
         &self,
         symbol: &str,
     ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
-        crate::scrapers::stockanalysis::scrape_symbol_news(symbol).await
+        crate::scrapers::stockanalysis::scrape_symbol_news(self.session.config(), symbol).await
     }
 
     async fn fetch_events(
@@ -812,7 +823,8 @@ impl MarketProvider for YahooProvider {
     /// mega-cap or negative-earnings names). Industry P/E stays unrouted:
     /// the same fan-out over ~160 industry slugs is too costly for one
     /// call, and thin industries wouldn't have enough sampled P/Es for a
-    /// meaningful aggregate.
+    /// meaningful aggregate. A sector that fails to fetch is omitted; the call
+    /// fails only when every sector does.
     async fn fetch_sector_pe(
         &self,
     ) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
@@ -839,26 +851,43 @@ impl MarketProvider for YahooProvider {
                 Ok(query) => fetch_wire(client, &query).await,
                 Err(err) => Err(err),
             };
-            match fetched {
-                Ok(quotes) => median_trailing_pe(&quotes).map(|pe| {
-                    init!(finance_query_base::models::market::performance::SectorPe {
-                        sector: sector.display_name().to_string(),
-                        exchange: None,
-                        pe: Some(pe),
-                        date: None,
+            fetched
+                .map(|quotes| {
+                    median_trailing_pe(&quotes).map(|pe| {
+                        init!(finance_query_base::models::market::performance::SectorPe {
+                            sector: sector.display_name().to_string(),
+                            exchange: None,
+                            pe: Some(pe),
+                            date: None,
+                        })
                     })
-                }),
-                Err(err) => {
+                })
+                .inspect_err(|err| {
                     tracing::warn!(target: log_target!(), "failed to fetch {sector:?} sector P/E: {err}");
-                    None
-                }
-            }
+                })
         });
-        Ok(futures::future::join_all(fetches)
-            .await
-            .into_iter()
-            .flatten()
-            .collect())
+        collect_sector_pe(futures::future::join_all(fetches).await)
+    }
+}
+
+/// Sector P/Es from every sector that fetched; an error only when none did.
+fn collect_sector_pe(
+    results: Vec<Result<Option<finance_query_base::models::market::performance::SectorPe>>>,
+) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
+    let fetched = results.iter().any(Result::is_ok);
+    let mut first_error = None;
+    let mut pes = Vec::new();
+    for result in results {
+        match result {
+            Ok(pe) => pes.extend(pe),
+            Err(err) => {
+                first_error.get_or_insert(err);
+            }
+        }
+    }
+    match first_error {
+        Some(err) if !fetched => Err(err),
+        _ => Ok(pes),
     }
 }
 
@@ -1653,13 +1682,28 @@ mod tests {
         assert_eq!(surprises.len(), 1);
         assert_eq!(surprises[0].symbol.as_deref(), Some("AAPL"));
         assert_eq!(
-            surprises[0].date,
+            surprises[0].period_end,
             chrono::NaiveDate::from_ymd_opt(2023, 11, 14)
         );
+        assert_eq!(surprises[0].report_date, None);
         assert_eq!(surprises[0].actual_eps, Some(1.5));
         assert_eq!(surprises[0].estimated_eps, Some(1.4));
         assert_eq!(surprises[0].surprise, Some(0.1));
         assert!((surprises[0].surprise_percent.unwrap() - 6.34).abs() < 1e-9);
+    }
+
+    #[test]
+    fn earnings_surprises_come_newest_first() {
+        let history: finance_query_base::models::quote::EarningsHistory =
+            serde_json::from_value(serde_json::json!({
+                "history": [
+                    {"quarter": {"raw": 1_690_000_000, "fmt": "2Q2023"}},
+                    {"quarter": {"raw": 1_700_000_000, "fmt": "3Q2023"}}
+                ]
+            }))
+            .unwrap();
+        let surprises = earnings_history_to_surprises("AAPL", Some(history));
+        assert!(surprises[0].period_end > surprises[1].period_end);
     }
 
     #[test]
@@ -1699,7 +1743,8 @@ mod tests {
             Some(summary_detail),
             Some(fund_profile),
             Some(top_holdings),
-        );
+        )
+        .unwrap();
         assert_eq!(profile.symbol.as_deref(), Some("QQQ"));
         assert_eq!(profile.name.as_deref(), Some("S&P 500"));
         assert_eq!(profile.asset_type.as_deref(), Some("Exchange Traded Fund"));
@@ -1718,6 +1763,27 @@ mod tests {
                 .iter()
                 .any(|s| s.sector.as_deref() == Some("Technology") && s.weight == Some(0.45))
         );
+    }
+
+    #[test]
+    fn sector_pe_errors_only_when_every_sector_fails() {
+        let failed = || Err(finance_query_base::error::FinanceError::rate_limited(None));
+        let err = collect_sector_pe(vec![failed(), failed()]).unwrap_err();
+        assert_eq!(
+            err.category(),
+            finance_query_base::error::ErrorCategory::RateLimit
+        );
+        assert!(
+            collect_sector_pe(vec![failed(), Ok(None)])
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_symbol_without_fund_modules_is_not_a_fund() {
+        let err = fund_modules_to_etf_profile("AAPL", None, None, None, None).unwrap_err();
+        assert!(err.is_not_found(), "{err}");
     }
 
     #[test]

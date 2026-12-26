@@ -19,7 +19,7 @@ fn crypto_quote_to_canonical(
     let q = crate::adapters::fmp::first_quote(quotes, &pair)?;
     Ok(init!(finance_query_base::models::crypto::CryptoQuote {
         id: id.to_string(),
-        symbol: q.symbol,
+        symbol: id.to_uppercase(),
         name: q.name,
         price: q.price,
         market_cap: q.market_cap,
@@ -88,7 +88,7 @@ mod tests {
 
         let quote = crypto_quote_to_canonical("btc", "usd", quotes).unwrap();
         assert_eq!(quote.id, "btc", "id preserves caller input");
-        assert_eq!(quote.symbol, "BTCUSD");
+        assert_eq!(quote.symbol, "BTC");
         assert_eq!(quote.name.as_deref(), Some("Bitcoin USD"));
         assert_eq!(quote.price, Some(43200.0));
         assert_eq!(quote.market_cap, Some(845000000000.0));

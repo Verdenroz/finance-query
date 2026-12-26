@@ -28,6 +28,23 @@ static BLOCK_BREAK: LazyLock<Regex> =
 static FOOTNOTE_MARKER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(\(\d{1,3}\))+$").unwrap());
 
+/// A bare footnote number in its own cell, dropped only when a row has more
+/// cells than columns since a real "0" or "1" figure looks the same.
+static BARE_FOOTNOTE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{1,2}$").unwrap());
+
+/// A superscript holding only footnote marks, whose digits would otherwise
+/// run into the figure or year beside it once tags are stripped.
+static SUP_MARKER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?is)<sup\b[^>]*>(?:\s|&#160;|&nbsp;|<[^>]*>|[0-9a-z(),*\u{2020}\u{2021}])*?</sup>",
+    )
+    .unwrap()
+});
+
+/// Parenthesised footnote marks leading or trailing a cell's text.
+static EDGE_MARKERS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:\(\d{1,2}\)\s*)+|(?:\s*\(\d{1,2}\))+$").unwrap());
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Column {
     Name,
@@ -89,9 +106,16 @@ fn parse_dollar(s: &str) -> Option<f64> {
 fn row_cells(row_html: &str) -> Vec<String> {
     html::find_all(row_html, "td")
         .iter()
-        .map(|c| c.text().trim().to_string())
-        .filter(|t| !t.is_empty() && !FOOTNOTE_MARKER.is_match(t))
+        .map(|c| cell_text(c.inner))
+        .filter(|t| !t.is_empty() && t != "$" && !FOOTNOTE_MARKER.is_match(t))
         .collect()
+}
+
+/// A cell's text with its footnote marks removed.
+fn cell_text(cell_html: &str) -> String {
+    let unmarked = format!("<td>{}</td>", SUP_MARKER.replace_all(cell_html, ""));
+    let text = html::find_first(&unmarked, "td").map_or_else(String::new, |c| c.text());
+    EDGE_MARKERS.replace_all(text.trim(), "").trim().to_string()
 }
 
 /// Index and cells of the first row carrying real content. Some filers open
@@ -145,7 +169,13 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
     let mut current_name: Option<String> = None;
 
     for row in rows.iter().skip(header_index + 1) {
-        let cells = row_cells(row.inner);
+        let mut cells = row_cells(row.inner);
+        while cells.len() > columns.len() {
+            let Some(i) = cells.iter().rposition(|c| BARE_FOOTNOTE.is_match(c)) else {
+                break;
+            };
+            cells.remove(i);
+        }
         if cells.is_empty() {
             continue;
         }
@@ -379,11 +409,121 @@ mod tests {
         assert_eq!(rows[0].stock_award, Some(250_000.0));
     }
 
+    fn jpm_page(rows: &str) -> String {
+        format!(
+            r#"<html><body><table>
+            <tr>
+            <td>Name and principal position</td><td>Year</td><td>Salary</td><td>Bonus</td>
+            <td>Stock awards</td><td>Change in pension value</td>
+            <td>All other compensation</td><td>Total</td>
+            </tr>
+            {rows}
+            </table></body></html>"#
+        )
+    }
+
+    #[test]
+    fn dollar_sign_cells_and_a_bare_footnote_cell_do_not_shift_columns() {
+        let page = jpm_page(
+            r#"<tr>
+            <td>James Dimon Chairman and CEO</td><td>2025</td>
+            <td>$</td><td>1,500,000</td><td>$</td><td>5,000,000</td>
+            <td>$</td><td>32,500,000</td><td>$</td><td>44,872</td>
+            <td>$</td><td>1,587,852</td><td>6</td><td>$</td><td>40,632,724</td>
+            </tr>
+            <tr>
+            <td>2024</td><td>1,500,000</td><td>5,000,000</td><td>30,000,000</td>
+            <td>40,000</td><td>1,400,000</td><td>37,940,000</td>
+            </tr>
+            <tr>
+            <td>2023</td><td>1,500,000</td><td>5,000,000</td><td>28,000,000</td>
+            <td>30,000</td><td>1,300,000</td><td>35,830,000</td>
+            </tr>"#,
+        );
+
+        let rows = parse_summary_compensation_table(&page).unwrap();
+        assert_eq!(rows.len(), 3);
+        for (row, year) in rows.iter().zip([2025, 2024, 2023]) {
+            assert_eq!(row.year, Some(year));
+            assert_eq!(
+                row.name_and_position.as_deref(),
+                Some("James Dimon Chairman and CEO")
+            );
+            assert_eq!(row.salary, Some(1_500_000.0));
+        }
+        assert_eq!(rows[0].other_compensation, Some(1_587_852.0));
+        assert_eq!(rows[0].total, Some(40_632_724.0));
+        assert_eq!(rows[2].total, Some(35_830_000.0));
+    }
+
+    #[test]
+    fn a_fitting_row_keeps_its_zero_bonus_cell() {
+        let page = jpm_page(
+            r#"<tr>
+            <td>Jane Doe, CEO</td><td>2025</td><td>1,000,000</td><td>0</td>
+            <td>2,000,000</td><td>5,000</td><td>10,000</td><td>3,015,000</td>
+            </tr>"#,
+        );
+
+        let rows = parse_summary_compensation_table(&page).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].bonus, Some(0.0));
+        assert_eq!(rows[0].stock_award, Some(2_000_000.0));
+        assert_eq!(rows[0].total, Some(3_015_000.0));
+    }
+
     #[test]
     fn parse_dollar_ignores_commas_and_dashes() {
         assert_eq!(parse_dollar("3,000,000"), Some(3_000_000.0));
         assert_eq!(parse_dollar("\u{2014}"), None);
         assert_eq!(parse_dollar(""), None);
+    }
+
+    #[test]
+    fn footnote_marks_inside_a_cell_are_not_read_as_digits() {
+        let cells = row_cells(
+            r#"<tr>
+            <td>1,759,518(3)</td><td>1,759,518<sup>3</sup></td><td>(3) 1,759,518</td>
+            <td>950<sup>(3)</sup></td><td>&#8212;<sup>3</sup></td><td>&#8212;(3)</td>
+            <td>2025(1)</td><td>2025<sup>1,2</sup></td><td>4,200 (12)(13)</td>
+            <td>(3)(4)</td><td><sup>*</sup></td>
+            <td>Tim Cook<sup>(1)</sup> Chief Executive Officer<sup>(2)</sup></td>
+            <td><sup>(1)</sup>1,759,518<sup>(2)</sup></td>
+            </tr>"#,
+        );
+        assert_eq!(
+            cells,
+            [
+                "1,759,518",
+                "1,759,518",
+                "1,759,518",
+                "950",
+                "\u{2014}",
+                "\u{2014}",
+                "2025",
+                "2025",
+                "4,200",
+                "Tim Cook Chief Executive Officer",
+                "1,759,518"
+            ]
+        );
+        assert_eq!(parse_dollar(&cells[3]), Some(950.0));
+        assert_eq!(parse_dollar(&cells[4]), None);
+    }
+
+    #[test]
+    fn a_footnoted_year_and_figure_still_parse_the_row() {
+        let page = table_page(
+            r#"<tr>
+            <td>Tim&#160;Cook</td><td>2025<sup>(1)</sup></td><td>3,000,000</td>
+            <td>57,535,293</td><td>12,000,000</td>
+            <td>1,759,518(3)</td><td>74,294,811</td>
+            </tr>"#,
+        );
+        let rows = parse_summary_compensation_table(&page).unwrap();
+        assert_eq!(rows[0].year, Some(2025));
+        assert_eq!(rows[0].other_compensation, Some(1_759_518.0));
+        assert_eq!(rows[0].total, Some(74_294_811.0));
     }
 
     #[tokio::test]

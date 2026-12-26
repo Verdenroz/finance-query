@@ -42,6 +42,7 @@ const COIN_IDS: &[(&str, &str, &str)] = &[
     ("algorand", "ALGO", "Algorand"),
     ("tezos", "XTZ", "Tezos"),
     ("aave", "AAVE", "Aave"),
+    ("nano", "XNO", "Nano"),
 ];
 
 /// Resolve a coin id or ticker to its common ticker (uppercase).
@@ -93,6 +94,14 @@ mod tests {
         assert_eq!(resolve_ticker(" solana ").as_deref(), Some("SOL"));
         assert_eq!(resolve_ticker("AVALANCHE-2").as_deref(), Some("AVAX"));
         assert_eq!(resolve_ticker("shiba-inu").as_deref(), Some("SHIB"));
+    }
+
+    #[test]
+    fn nano_resolves_to_its_rebranded_ticker() {
+        // CoinGecko keeps the `nano` id while exchanges trade it as XNO.
+        assert_eq!(resolve_ticker("nano").as_deref(), Some("XNO"));
+        assert_eq!(resolve_ticker("XNO").as_deref(), Some("XNO"));
+        assert_eq!(asset_name("xno"), Some("Nano"));
     }
 
     #[test]

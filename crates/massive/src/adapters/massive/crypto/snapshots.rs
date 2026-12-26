@@ -25,27 +25,21 @@ pub async fn crypto_snapshot(ticker: &str) -> Result<SingleSnapshotResponseDTO> 
 pub async fn fetch_crypto_quote_response(from: &str, to: &str) -> Result<CryptoQuote> {
     let ticker = format!("X:{}{}", from.to_uppercase(), to.to_uppercase());
     let resp = crypto_snapshot(&ticker).await?;
-    Ok(snapshot_to_quote(ticker, resp))
+    Ok(snapshot_to_quote(from, resp))
 }
 
 /// Map a single-ticker snapshot response to the canonical [`CryptoQuote`];
 /// `price` prefers the day close, falling back to the last trade; a zero
-/// close (a day with no trades yet) is no price.
+/// close, high or low (a day with no trades yet) is no value.
 ///
 /// The day bar's `v` counts base-asset units, so the quote-currency volume is
 /// `v * vw`. A zero `vw`, as in Massive's own sample, means no volume weight.
-fn snapshot_to_quote(ticker: String, resp: SingleSnapshotResponseDTO) -> CryptoQuote {
+fn snapshot_to_quote(from: &str, resp: SingleSnapshotResponseDTO) -> CryptoQuote {
     let snap = resp.ticker;
     let day = snap.as_ref().and_then(|s| s.day.as_ref());
     init!(CryptoQuote {
-        id: snap
-            .as_ref()
-            .and_then(|s| s.ticker.clone())
-            .unwrap_or_else(|| ticker.clone()),
-        symbol: snap
-            .as_ref()
-            .and_then(|s| s.ticker.clone())
-            .unwrap_or_else(|| ticker.clone()),
+        id: from.to_string(),
+        symbol: from.to_uppercase(),
         name: None,
         price: day
             .and_then(|d| d.close)
@@ -63,8 +57,8 @@ fn snapshot_to_quote(ticker: String, resp: SingleSnapshotResponseDTO) -> CryptoQ
             .map(|(volume, vwap)| volume * vwap),
         change: snap.as_ref().and_then(|s| s.todays_change),
         change_percent: snap.as_ref().and_then(|s| s.todays_change_perc),
-        high_24h: day.and_then(|d| d.high),
-        low_24h: day.and_then(|d| d.low),
+        high_24h: day.and_then(|d| d.high).filter(|high| *high > 0.0),
+        low_24h: day.and_then(|d| d.low).filter(|low| *low > 0.0),
         circulating_supply: None,
     })
 }
@@ -123,8 +117,8 @@ mod tests {
 
         // Mocked HTTP → DTO → canonical CryptoQuote, covering the full
         // fetch_crypto_quote_response pipeline without a network call.
-        let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
-        assert_eq!(quote.symbol, "X:BTCUSD");
+        let quote = snapshot_to_quote("BTC", resp);
+        assert_eq!(quote.symbol, "BTC");
         assert_eq!(quote.price, Some(43200.0));
         assert_eq!(quote.change, Some(1200.0));
         assert_eq!(quote.change_percent, Some(2.85));
@@ -145,9 +139,9 @@ mod tests {
         }))
         .unwrap();
 
-        let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
-        assert_eq!(quote.id, "X:BTCUSD");
-        assert_eq!(quote.symbol, "X:BTCUSD");
+        let quote = snapshot_to_quote("BTC", resp);
+        assert_eq!(quote.id, "BTC");
+        assert_eq!(quote.symbol, "BTC");
         assert_eq!(quote.price, Some(43200.0), "day close wins over last trade");
         assert_eq!(quote.volume_24h, Some(100_000.0));
         assert_eq!(quote.change, Some(1200.0));
@@ -167,9 +161,25 @@ mod tests {
             }
         }))
         .unwrap();
-        let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
+        let quote = snapshot_to_quote("BTC", resp);
         assert_eq!(quote.price, Some(16260.85));
         assert_eq!(quote.volume_24h, None);
+    }
+
+    #[test]
+    fn a_day_without_trades_has_no_range() {
+        let resp: SingleSnapshotResponseDTO = serde_json::from_value(serde_json::json!({
+            "status": "OK",
+            "ticker": {
+                "ticker": "X:BTCUSD",
+                "day": { "o": 0, "h": 0, "l": 0, "c": 0, "v": 0, "vw": 0 },
+                "lastTrade": { "price": 43150.0 }
+            }
+        }))
+        .unwrap();
+        let quote = snapshot_to_quote("BTC", resp);
+        assert_eq!(quote.high_24h, None);
+        assert_eq!(quote.low_24h, None);
     }
 
     #[test]
@@ -182,7 +192,7 @@ mod tests {
             }
         }))
         .unwrap();
-        let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
+        let quote = snapshot_to_quote("BTC", resp);
         assert_eq!(quote.price, Some(43150.0));
         assert!(quote.volume_24h.is_none());
     }
@@ -198,7 +208,7 @@ mod tests {
             }
         }))
         .unwrap();
-        let quote = snapshot_to_quote("X:BTCUSD".to_string(), resp);
+        let quote = snapshot_to_quote("BTC", resp);
         assert_eq!(quote.price, Some(16242.31));
     }
 
@@ -206,9 +216,9 @@ mod tests {
     fn snapshot_to_quote_missing_ticker_falls_back_to_input() {
         let resp: SingleSnapshotResponseDTO =
             serde_json::from_value(serde_json::json!({"status": "OK"})).unwrap();
-        let quote = snapshot_to_quote("X:ETHUSD".to_string(), resp);
-        assert_eq!(quote.id, "X:ETHUSD");
-        assert_eq!(quote.symbol, "X:ETHUSD");
+        let quote = snapshot_to_quote("eth", resp);
+        assert_eq!(quote.id, "eth");
+        assert_eq!(quote.symbol, "ETH");
         assert!(quote.price.is_none());
     }
 }

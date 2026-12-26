@@ -91,7 +91,7 @@ impl TickerEventsQuery {
         &self,
         ctx: &Context<'_>,
         interval: GqlInterval,
-        range: GqlTimeRange,
+        #[graphql(default_with = "GqlTimeRange::OneYear")] range: GqlTimeRange,
         benchmark: Option<String>,
     ) -> Result<GqlRiskSummary> {
         let state = ctx.data::<AppState>()?;

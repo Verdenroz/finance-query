@@ -29,7 +29,7 @@ fn route_analysis_get_analysis() {}
     method = "GET",
     path = "/v2/calendar",
     params = "CalendarQuery",
-    response = "[GqlCalendarEvent]"
+    response = "GqlCalendarBatch"
 )]
 fn route_calendar_get_calendar() {}
 
@@ -773,7 +773,7 @@ fn route_indicators_get_indicators() {}
     method = "GET",
     path = "/v2/indices",
     params = "IndicesQuery",
-    response = "[GqlQuote]"
+    response = "GqlIndicesBatch"
 )]
 fn route_market_get_indices() {}
 

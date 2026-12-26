@@ -112,7 +112,7 @@ fn bucket_id(candle: &Candle, interval: Interval, utc_offset_secs: i64) -> i64 {
         // are bucketed correctly. Truncation-toward-zero would map e.g.
         // Dec 31 1969 (-1 s) and Jan 1 1970 (0 s) to the same bucket 0.
         Interval::OneDay => ts.div_euclid(86_400),
-        Interval::OneWeek => {
+        Interval::FiveDays | Interval::OneWeek => {
             // Days-since-epoch (Euclidean) of the local Monday that starts this ISO week.
             // Unix epoch (1970-01-01) was a Thursday; adding 3 shifts so Mon = 0.
             let days = ts.div_euclid(86_400);
@@ -157,6 +157,22 @@ mod tests {
 
     fn candle(ts: i64, o: f64, h: f64, l: f64, c: f64, v: f64) -> Candle {
         Candle::__new(ts, o, h, l, c, v, None, None)
+    }
+
+    #[test]
+    fn five_day_bars_follow_the_trading_week() {
+        // 2024-01-08 (Mon) through 2024-01-19 (Fri), weekdays only.
+        let mon = 1_704_672_000_i64;
+        let days: Vec<Candle> = [0, 1, 2, 3, 4, 7, 8, 9, 10, 11]
+            .iter()
+            .map(|&d| candle(mon + d * 86_400, 1.0, 1.0, 1.0, 1.0, 1.0))
+            .collect();
+
+        let bars = resample(&days, Interval::FiveDays, 0);
+
+        assert_eq!(bars.len(), 2);
+        assert_eq!(bars[0].timestamp, mon + 4 * 86_400);
+        assert_eq!(bars[1].timestamp, mon + 11 * 86_400);
     }
 
     #[test]

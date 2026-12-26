@@ -52,11 +52,13 @@ use finance_query_server::rate_limit::{ClientQuota, charge_command};
 use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics, stream_symbol};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
+use prometheus::Gauge;
 use std::collections::HashSet;
 use std::fmt::Display;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 use tracing::{error, info, warn};
 
 /// Outbound control-message channel depth.
@@ -88,7 +90,7 @@ fn error_msg(e: impl Display) -> Message {
 
 /// `symbols` in the form the hub counts them under, blanks dropped.
 fn normalized<'a>(symbols: impl Iterator<Item = &'a String>) -> impl Iterator<Item = String> {
-    symbols.filter_map(|s| stream_symbol(s)).map(str::to_string)
+    symbols.filter_map(|s| stream_symbol(s))
 }
 
 /// Per-connection state shared by this client's send and receive tasks.
@@ -102,14 +104,19 @@ struct ClientState {
     /// Mirrors `evaluator.is_some()` so delivery skips the lock entirely for
     /// the common case of a client with no rules.
     has_rules: AtomicBool,
+    /// Server-wide total of subscribed symbols, shared by every connection.
+    symbols_gauge: Gauge,
 }
 
 impl ClientState {
-    fn new(symbols: &[String], rules: Option<Vec<AlertRule>>) -> Self {
+    fn new(symbols: &[String], rules: Option<Vec<AlertRule>>, symbols_gauge: Gauge) -> Self {
+        let subscriptions: HashSet<String> = normalized(symbols.iter()).collect();
+        symbols_gauge.add(subscriptions.len() as f64);
         Self {
-            subscriptions: RwLock::new(normalized(symbols.iter()).collect()),
+            subscriptions: RwLock::new(subscriptions),
             has_rules: AtomicBool::new(rules.is_some()),
             evaluator: Mutex::new(rules.map(AlertEvaluator::new)),
+            symbols_gauge,
         }
     }
 
@@ -152,6 +159,7 @@ impl ClientState {
             return Err(limits::batch_too_large());
         }
         subs.extend(fresh.iter().cloned());
+        self.symbols_gauge.add(fresh.len() as f64);
         Ok(fresh)
     }
 
@@ -161,9 +169,11 @@ impl ClientState {
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
-        normalized(symbols.iter())
+        let removed: Vec<String> = normalized(symbols.iter())
             .filter(|s| subs.remove(s))
-            .collect()
+            .collect();
+        self.symbols_gauge.sub(removed.len() as f64);
+        removed
     }
 
     /// Install a rule set; an empty one reverts the socket to raw ticks.
@@ -184,6 +194,12 @@ impl ClientState {
             .expect("evaluator lock poisoned")
             .as_mut()
             .map(|e| e.evaluate(tick.update()))
+    }
+}
+
+impl Drop for ClientState {
+    fn drop(&mut self) {
+        self.symbols_gauge.sub(self.len() as f64);
     }
 }
 
@@ -227,37 +243,33 @@ async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut s
     };
     metrics::WEBSOCKET_MESSAGES_RECEIVED.inc();
     info!("Starting stream for symbols: {:?}", symbols);
-    metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.set(symbols.len() as f64);
 
     let Some(hub_stream) = open_hub_stream(&state, &symbols, &mut socket).await else {
         return;
     };
 
-    let client = Arc::new(ClientState::new(&symbols, initial_rules));
+    let client = Arc::new(ClientState::new(
+        &symbols,
+        initial_rules,
+        metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.clone(),
+    ));
     let (out_tx, out_rx) = mpsc::channel::<Message>(OUTBOUND_CAPACITY);
     let (sender, receiver) = socket.split();
 
-    let mut send_task = tokio::spawn(run_send_task(
+    let send_task = tokio::spawn(run_send_task(
         sender,
         hub_stream,
         out_rx,
         Arc::clone(&client),
     ));
-    let mut recv_task = tokio::spawn(run_recv_task(
+    let recv_task = tokio::spawn(run_recv_task(
         receiver,
         Arc::clone(&client),
         state.stream_hub.clone(),
         out_tx,
         quota,
     ));
-
-    // Wait for either task to complete, then ensure per-client resources are torn down.
-    tokio::select! {
-        _ = &mut send_task => info!("Send task completed"),
-        _ = &mut recv_task => info!("Receive task completed"),
-    }
-    send_task.abort();
-    recv_task.abort();
+    run_until_closed(send_task, recv_task).await;
 
     // Release this client's active subscriptions from the global hub.
     state
@@ -265,6 +277,22 @@ async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut s
         .unsubscribe_symbols(&client.snapshot())
         .await;
     info!("WebSocket stream connection closed");
+}
+
+/// Wait until either half of a socket ends and stop the other. The receive half
+/// stops between commands on its own: aborting it during a subscribe would
+/// leave symbols listed that the hub never counted.
+async fn run_until_closed(mut send_task: JoinHandle<()>, mut recv_task: JoinHandle<()>) {
+    tokio::select! {
+        _ = &mut send_task => {
+            info!("Send task completed");
+            let _ = recv_task.await;
+        }
+        _ = &mut recv_task => {
+            info!("Receive task completed");
+            send_task.abort();
+        }
+    }
 }
 
 /// Ref-counted subscribe plus a receiver on the shared hub, reporting failure
@@ -373,7 +401,13 @@ async fn run_recv_task(
     out_tx: mpsc::Sender<Message>,
     quota: Option<ClientQuota>,
 ) {
-    while let Some(msg) = limits::next_message(&mut receiver).await {
+    loop {
+        // A closed outbound channel means the send half is gone.
+        let next = tokio::select! {
+            next = limits::next_message(&mut receiver) => next,
+            _ = out_tx.closed() => None,
+        };
+        let Some(msg) = next else { break };
         if matches!(msg, Message::Close(_)) {
             info!("WebSocket closed by client");
             break;
@@ -424,7 +458,6 @@ async fn apply_subscribe(
         let _ = out_tx.send(error_msg(e)).await;
         return false;
     }
-    metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.set(client.len() as f64);
     true
 }
 
@@ -460,7 +493,6 @@ async fn apply_unsubscribe(symbols: Vec<String>, client: &ClientState, hub: &Str
         return;
     }
     hub.unsubscribe_symbols(&removed).await;
-    metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.set(client.len() as f64);
 }
 
 /// Wait for the first message carrying symbols and/or alert rules.
@@ -540,6 +572,20 @@ mod tests {
     }
 
     #[test]
+    fn lowercase_and_padded_input_matches_uppercase_ticks() {
+        let cmd = command(
+            r#"{"subscribe":[" btc-usd "],"alerts":[{"symbol":"eth-usd ","condition":"crossesAbove","value":1.0}]}"#,
+        );
+        let rules = parse_rules(&cmd.alerts.unwrap()).expect("rules should parse");
+        assert_eq!(rules[0].symbol, "ETH-USD");
+
+        let client = ClientState::new(&cmd.subscribe.unwrap(), Some(rules), test_gauge());
+        assert!(client.wants("BTC-USD"));
+        assert_eq!(client.remove(vec![" btc-usd".into()]), ["BTC-USD"]);
+        assert!(!client.wants("BTC-USD"));
+    }
+
+    #[test]
     fn an_unknown_condition_is_rejected_at_deserialization() {
         // `condition` is typed as `AlertConditionKind` directly, so an
         // unrecognized value is now a deserialize error, not something that
@@ -580,7 +626,7 @@ mod tests {
 
     #[test]
     fn padded_and_plain_symbols_are_one_subscription() {
-        let client = ClientState::new(&[" X".to_string()], None);
+        let client = ClientState::new(&[" X".to_string()], None, test_gauge());
         assert!(
             client
                 .add(vec!["X".to_string(), "X ".to_string()])
@@ -594,13 +640,34 @@ mod tests {
 
     #[test]
     fn a_connection_holds_at_most_the_batch_limit_of_symbols() {
-        let client = ClientState::new(&[], None);
+        let client = ClientState::new(&[], None, test_gauge());
         let symbols = |range: std::ops::Range<usize>| range.map(|i| format!("S{i}")).collect();
         assert_eq!(client.add(symbols(0..MAX_BATCH)).unwrap().len(), MAX_BATCH);
         assert!(client.add(symbols(0..MAX_BATCH)).unwrap().is_empty());
         let err = client.add(symbols(MAX_BATCH..MAX_BATCH + 1)).unwrap_err();
         assert!(err.contains(&MAX_BATCH.to_string()), "{err}");
         assert_eq!(client.len(), MAX_BATCH);
+    }
+
+    #[test]
+    fn the_symbols_gauge_totals_every_live_connection() {
+        let gauge = test_gauge();
+        let symbols = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let first = ClientState::new(&symbols(&["A", "B"]), None, gauge.clone());
+        let second = ClientState::new(&symbols(&["A"]), None, gauge.clone());
+        second.add(symbols(&["C"])).unwrap();
+        assert_eq!(gauge.get(), 4.0);
+
+        first.remove(symbols(&["A"]));
+        assert_eq!(gauge.get(), 3.0);
+        drop(first);
+        assert_eq!(gauge.get(), 2.0);
+        drop(second);
+        assert_eq!(gauge.get(), 0.0);
+    }
+
+    fn test_gauge() -> Gauge {
+        Gauge::new("symbols", "test").expect("valid metric")
     }
 
     async fn stream_socket() -> test_support::Socket {
@@ -646,5 +713,38 @@ mod tests {
         let mut socket = stream_socket().await;
         let reply = test_support::round_trip(&mut socket, test_support::oversized_command()).await;
         assert_eq!(reply, None);
+    }
+
+    #[tokio::test]
+    async fn a_finished_send_half_lets_the_receive_half_finish_its_command() {
+        let done = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&done);
+        let recv = tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            flag.store(true, Ordering::SeqCst);
+        });
+
+        run_until_closed(tokio::spawn(async {}), recv).await;
+
+        assert!(done.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn the_receive_half_ends_once_the_send_half_is_gone() {
+        async fn without_sender(ws: WebSocketUpgrade) -> Response {
+            ws.on_upgrade(|socket| async move {
+                let (mut sender, receiver) = socket.split();
+                let client = Arc::new(ClientState::new(&[], None, test_gauge()));
+                let (out_tx, _) = mpsc::channel(1);
+                run_recv_task(receiver, client, StreamHub::new(), out_tx, None).await;
+                let _ = sender.send(Message::Text("ended".into())).await;
+            })
+        }
+        let router = axum::Router::new().route("/", axum::routing::get(without_sender));
+        let mut socket = test_support::connect(router, "/").await;
+
+        let reply = tokio::time::timeout(std::time::Duration::from_secs(5), socket.next()).await;
+
+        assert_eq!(reply.unwrap().unwrap().unwrap().to_text().unwrap(), "ended");
     }
 }

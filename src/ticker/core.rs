@@ -1190,7 +1190,8 @@ impl Ticker {
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
     /// `interval` on the calendar the symbol trades: 365 days for crypto, 260
-    /// for currency pairs, else 252 days of 6.5 hours. An explicit config's
+    /// for currency pairs, 252 days of 23 hours for futures and commodities,
+    /// else 252 days of 6.5 hours. An explicit config's
     /// `bars_per_year` is used as given.
     pub async fn backtest<S: backtesting::Strategy>(
         &self,
@@ -1304,8 +1305,9 @@ impl Ticker {
 
     #[cfg(feature = "risk")]
     /// Compute a risk summary for this symbol, annualised on the calendar it
-    /// trades: 365 days for crypto, 260 for currency pairs, else 252 days of
-    /// 6.5 hours. Metrics paired with `benchmark` annualise on the sparser of
+    /// trades: 365 days for crypto, 260 for currency pairs, 252 days of 23 hours
+    /// for futures and commodities, else 252 days of 6.5 hours. Metrics paired
+    /// with `benchmark` annualise on the sparser of
     /// the symbol's and the benchmark's calendars.
     pub async fn risk(
         &self,

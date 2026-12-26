@@ -566,10 +566,10 @@ impl Stream for TickStream {
     }
 }
 
-/// The form a symbol is ref-counted under on the price stream: trimmed, and
-/// `None` when blank.
-pub fn stream_symbol(raw: &str) -> Option<&str> {
-    Some(raw.trim()).filter(|s| !s.is_empty())
+/// The form a symbol is ref-counted under on the price stream: trimmed and
+/// uppercase, as ticks carry it, and `None` when blank.
+pub fn stream_symbol(raw: &str) -> Option<String> {
+    Some(raw.trim().to_uppercase()).filter(|s| !s.is_empty())
 }
 
 /// Process-wide hub that maintains a single upstream Yahoo Finance stream.
@@ -675,7 +675,6 @@ impl StreamHub {
         let unique: Vec<String> = symbols
             .iter()
             .filter_map(|s| stream_symbol(s))
-            .map(str::to_string)
             .collect::<HashSet<_>>()
             .into_iter()
             .collect();
@@ -763,11 +762,7 @@ impl StreamHub {
     }
 
     pub async fn unsubscribe_symbols(&self, symbols: &[String]) {
-        let unique: HashSet<String> = symbols
-            .iter()
-            .filter_map(|s| stream_symbol(s))
-            .map(str::to_string)
-            .collect();
+        let unique: HashSet<String> = symbols.iter().filter_map(|s| stream_symbol(s)).collect();
 
         if unique.is_empty() {
             return;
@@ -935,6 +930,28 @@ mod stream_hub_tests {
                 .await;
         });
         tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    #[test]
+    fn stream_symbols_are_trimmed_and_uppercased() {
+        assert_eq!(stream_symbol(" btc-usd ").as_deref(), Some("BTC-USD"));
+        assert_eq!(stream_symbol("  "), None);
+    }
+
+    #[tokio::test]
+    async fn lowercase_and_padded_symbols_connect_as_uppercase() {
+        let hub = StreamHub::new();
+        let connected = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = Arc::clone(&connected);
+
+        let _ = hub
+            .subscribe_symbols_via(&symbols(&["btc-usd", " BTC-USD "]), |unique| async move {
+                *sink.lock().unwrap() = unique;
+                Err(FinanceError::stream(StreamErrorKind::Connect, "refused"))
+            })
+            .await;
+
+        assert_eq!(*connected.lock().unwrap(), ["BTC-USD"]);
     }
 
     #[tokio::test]

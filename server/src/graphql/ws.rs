@@ -2,17 +2,18 @@
 //! subscriptions-transport-ws, with every started operation charged to the
 //! client's rate limit.
 
+use async_graphql::Executor;
 use async_graphql::http::ALL_WEBSOCKET_PROTOCOLS;
 use async_graphql_axum::{GraphQLProtocol, GraphQLWebSocket};
 use axum::{
     Extension,
-    extract::ws::{Message, WebSocket, WebSocketUpgrade},
+    extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
     response::{IntoResponse, Response},
 };
 use futures_channel::mpsc;
 use futures_util::{SinkExt, StreamExt, future};
 use serde::Deserialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use super::FinanceSchema;
@@ -21,6 +22,9 @@ use crate::rate_limit::{ClientQuota, RATE_LIMITED};
 
 /// Outbound frames buffered between the protocol task and the socket.
 const OUTBOUND_CAPACITY: usize = 32;
+
+/// graphql-transport-ws close code for an operation id already in use.
+const DUPLICATE_ID_CLOSE: u16 = 4409;
 
 /// WebSocket handler: run subscriptions over the graphql-ws protocols.
 pub(super) async fn graphql_ws(
@@ -44,19 +48,19 @@ pub(super) async fn graphql_ws(
 
 /// Serve one socket. An operation refused by the client's rate limit or the
 /// per-socket operation cap gets an `error` for its id; the socket and its
-/// other operations carry on.
+/// other operations carry on. An id already running closes the socket with 4409.
 async fn serve_operations(
     socket: WebSocket,
-    schema: FinanceSchema,
+    schema: impl Executor,
     protocol: GraphQLProtocol,
     quota: Option<ClientQuota>,
 ) {
     let (mut sink, stream) = socket.split();
     let (out_tx, mut out_rx) = mpsc::channel::<Message>(OUTBOUND_CAPACITY);
-    let active = Arc::new(Mutex::new(HashSet::new()));
+    let operations = Arc::new(Mutex::new(Operations::default()));
     let gate = Gate {
         quota,
-        active: Arc::clone(&active),
+        operations: Arc::clone(&operations),
     };
     let refusals = out_tx.clone();
     let input = tokio_stream::StreamExt::timeout(stream, limits::WS_IDLE_TIMEOUT)
@@ -88,7 +92,10 @@ async fn serve_operations(
                 _ = ping.tick() => Message::Ping(Default::default()),
             };
             if let Some(id) = finished_id(&message) {
-                active.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+                operations
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .finish(&id);
             }
             if sink.send(message).await.is_err() {
                 break;
@@ -101,23 +108,23 @@ async fn serve_operations(
 /// Admission for the operations a socket starts and stops.
 struct Gate {
     quota: Option<ClientQuota>,
-    active: Arc<Mutex<HashSet<String>>>,
+    operations: Arc<Mutex<Operations>>,
 }
 
 impl Gate {
     /// The refusal to send for `msg`, or `None` to pass it to the protocol.
     fn admit(&self, msg: &Message) -> Option<Message> {
         let envelope = Envelope::read(msg)?;
-        let mut active = self.active.lock().unwrap_or_else(|p| p.into_inner());
+        let mut operations = self.operations.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(id) = envelope.stopped_id() {
-            active.remove(&id);
+            operations.stop(id);
             return None;
         }
         let operation = envelope.operation()?;
-        if active.contains(&operation.id) {
-            return None;
+        if operations.running.contains(&operation.id) {
+            return Some(operation.already_exists());
         }
-        if active.len() >= limits::MAX_WS_OPERATIONS {
+        if operations.running.len() >= limits::MAX_WS_OPERATIONS {
             let message = format!(
                 "at most {} operations per socket",
                 limits::MAX_WS_OPERATIONS
@@ -127,8 +134,39 @@ impl Gate {
         if self.quota.as_ref().is_some_and(|q| q.charge().is_err()) {
             return Some(operation.error(RATE_LIMITED));
         }
-        active.insert(operation.id);
+        operations.running.insert(operation.id);
         None
+    }
+}
+
+/// The operation ids of one socket.
+#[derive(Default)]
+struct Operations {
+    running: HashSet<String>,
+    /// `complete` frames still to be sent for stopped operations, counted by id
+    /// so they cannot free a later operation reusing it.
+    stale_ends: HashMap<String, usize>,
+}
+
+impl Operations {
+    /// The client ended `id`, which the server still answers with a `complete`.
+    fn stop(&mut self, id: String) {
+        if self.running.remove(&id) {
+            *self.stale_ends.entry(id).or_default() += 1;
+        }
+    }
+
+    /// A `complete` or `error` frame for `id` is going out.
+    fn finish(&mut self, id: &str) {
+        match self.stale_ends.get_mut(id) {
+            Some(1) => {
+                self.stale_ends.remove(id);
+            }
+            Some(count) => *count -= 1,
+            None => {
+                self.running.remove(id);
+            }
+        }
     }
 }
 
@@ -191,6 +229,14 @@ struct OperationStart {
 }
 
 impl OperationStart {
+    /// The close that ends a socket reusing the id of a running operation.
+    fn already_exists(&self) -> Message {
+        Message::Close(Some(CloseFrame {
+            code: DUPLICATE_ID_CLOSE,
+            reason: format!("Subscriber for {} already exists", self.id).into(),
+        }))
+    }
+
     /// The protocol's `error` message for this operation.
     fn error(&self, message: &str) -> Message {
         let error = serde_json::json!({ "message": message });
@@ -207,11 +253,14 @@ impl OperationStart {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use async_graphql::{EmptyMutation, Schema};
+    use std::time::Duration;
+    use tokio_tungstenite::tungstenite::{Message as ClientMessage, client::IntoClientRequest};
 
     fn gate() -> Gate {
         Gate {
             quota: None,
-            active: Arc::default(),
+            operations: Arc::default(),
         }
     }
 
@@ -230,6 +279,106 @@ mod tests {
 
         assert!(gate.admit(&frame("complete", 0)).is_none());
         assert!(gate.admit(&frame("subscribe", 99)).is_none());
+    }
+
+    #[test]
+    fn a_running_id_is_refused_with_a_close_and_not_recharged() {
+        let gate = gate();
+        assert!(gate.admit(&frame("subscribe", 1)).is_none());
+
+        for kind in ["subscribe", "start"] {
+            let Some(Message::Close(Some(close))) = gate.admit(&frame(kind, 1)) else {
+                panic!("a repeated {kind} id should close the socket");
+            };
+            assert_eq!(close.code, 4409);
+            assert_eq!(close.reason.as_str(), "Subscriber for 1 already exists");
+        }
+        assert_eq!(gate.operations.lock().unwrap().running.len(), 1);
+    }
+
+    struct Query;
+
+    #[async_graphql::Object]
+    impl Query {
+        async fn ok(&self) -> bool {
+            true
+        }
+    }
+
+    struct Idle;
+
+    #[async_graphql::Subscription]
+    impl Idle {
+        async fn never(&self) -> impl futures_util::Stream<Item = bool> {
+            futures_util::stream::pending()
+        }
+    }
+
+    async fn idle_socket(protocol: GraphQLProtocol, upgrade: WebSocketUpgrade) -> Response {
+        let schema = Schema::new(Query, EmptyMutation, Idle);
+        upgrade
+            .protocols(ALL_WEBSOCKET_PROTOCOLS)
+            .on_upgrade(move |socket| serve_operations(socket, schema, protocol, None))
+    }
+
+    type Socket = tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >;
+
+    async fn next_of_type(socket: &mut Socket, kind: &str) -> String {
+        let marker = format!(r#""type":"{kind}""#);
+        loop {
+            let message = tokio::time::timeout(Duration::from_secs(5), socket.next())
+                .await
+                .unwrap_or_else(|_| panic!("no {kind} frame"))
+                .unwrap()
+                .unwrap();
+            let text = message.to_text().unwrap();
+            if text.contains(&marker) {
+                return text.to_string();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_stopped_operations_complete_does_not_free_a_reused_id() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = axum::Router::new().route("/", axum::routing::get(idle_socket));
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let mut request = format!("ws://{addr}/").into_client_request().unwrap();
+        request.headers_mut().insert(
+            "sec-websocket-protocol",
+            "graphql-transport-ws".parse().unwrap(),
+        );
+        let (mut socket, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+
+        let subscribe = |id: usize| {
+            format!(
+                r#"{{"type":"subscribe","id":"{id}","payload":{{"query":"subscription {{ never }}"}}}}"#
+            )
+        };
+        // One write, so the reuse is admitted before the stop is answered.
+        for frame in [
+            r#"{"type":"connection_init"}"#.to_string(),
+            subscribe(0),
+            r#"{"type":"complete","id":"0"}"#.to_string(),
+            subscribe(0),
+        ] {
+            socket.feed(ClientMessage::text(frame)).await.unwrap();
+        }
+        socket.flush().await.unwrap();
+        next_of_type(&mut socket, "complete").await;
+
+        for id in 1..=limits::MAX_WS_OPERATIONS {
+            socket
+                .send(ClientMessage::text(subscribe(id)))
+                .await
+                .unwrap();
+        }
+        let refused = next_of_type(&mut socket, "error").await;
+        let over_cap = format!(r#""id":"{}""#, limits::MAX_WS_OPERATIONS);
+        assert!(refused.contains(&over_cap), "{refused}");
     }
 
     #[test]

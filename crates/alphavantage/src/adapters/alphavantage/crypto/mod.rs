@@ -122,7 +122,7 @@ fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::c
         let latest = &series.entries[0];
         let prev = &series.entries[1];
         let chg = latest.close - prev.close;
-        let pct = (prev.close != 0.0).then(|| (chg / prev.close) * 100.0);
+        let pct = (prev.close != 0.0).then_some((chg / prev.close) * 100.0);
         (
             Some(latest.close),
             Some(chg),
@@ -145,7 +145,7 @@ fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::c
 
     init!(finance_query_base::models::crypto::CryptoQuote {
         id: series.symbol.clone(),
-        symbol: series.symbol,
+        symbol: series.symbol.to_uppercase(),
         name: None,
         price,
         market_cap: None,
@@ -187,6 +187,20 @@ mod tests {
         assert!((pct - (1200.0 / 42000.0 * 100.0)).abs() < 1e-9);
         assert_eq!(quote.high_24h, Some(43500.0));
         assert_eq!(quote.low_24h, Some(41800.0));
+    }
+
+    #[test]
+    fn series_to_quote_uppercases_the_base_ticker() {
+        let json = serde_json::json!({
+            "Time Series (Digital Currency Daily)": {
+                "2026-12-18": {
+                    "1. open": "1.0", "2. high": "1.0", "3. low": "1.0", "4. close": "1.0"
+                }
+            }
+        });
+        let quote = series_to_quote(parse_crypto_series(&json, "btc", "usd").unwrap());
+        assert_eq!(quote.id, "btc");
+        assert_eq!(quote.symbol, "BTC");
     }
 
     #[test]

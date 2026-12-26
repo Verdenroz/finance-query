@@ -99,7 +99,7 @@ pub(super) fn build_portfolio_result<S: Strategy>(
                 .unwrap_or(state.sym_initial_capital);
 
             let exec_count = state.signals.iter().filter(|s| s.executed).count();
-            let metrics = PerformanceMetrics::calculate(
+            let mut metrics = PerformanceMetrics::calculate(
                 &state.trades,
                 &state.equity_curve,
                 state.sym_initial_capital,
@@ -108,6 +108,13 @@ pub(super) fn build_portfolio_result<S: Strategy>(
                 config.base.risk_free_rate,
                 state.bars_per_year,
             );
+
+            if let (Some(pos), Some(first), Some(last)) =
+                (&state.position, state.candles.first(), state.candles.last())
+            {
+                metrics.add_open_position_totals(pos);
+                metrics.add_open_position_time(pos, &state.trades, first.timestamp, last.timestamp);
+            }
 
             let start_ts = state.candles.first().map(|c| c.timestamp).unwrap_or(0);
             let end_ts = state.candles.last().map(|c| c.timestamp).unwrap_or(0);
@@ -159,6 +166,12 @@ pub(super) fn build_portfolio_result<S: Strategy>(
         config.base.bars_per_year,
     );
     portfolio_metrics.time_in_market = compute_portfolio_time_in_market(&allocation_history);
+    for pos in symbol_results
+        .values()
+        .filter_map(|r| r.open_position.as_ref())
+    {
+        portfolio_metrics.add_open_position_totals(pos);
+    }
 
     PortfolioResult {
         symbols: symbol_results,

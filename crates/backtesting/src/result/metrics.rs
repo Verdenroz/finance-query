@@ -7,7 +7,7 @@ use super::stats::{
     calculate_risk_ratios, calculate_sqn, calculate_tail_ratio, calculate_time_in_market,
     calculate_ulcer_index, calculate_win_loss_durations, years_spanned,
 };
-use crate::position::Trade;
+use crate::position::{Position, Trade};
 
 /// Performance metrics summary
 #[non_exhaustive]
@@ -286,7 +286,12 @@ impl PerformanceMetrics {
             .last()
             .map(|e| e.equity)
             .unwrap_or(initial_capital);
-        let total_return = (final_equity / initial_capital) - 1.0;
+        // A portfolio symbol allocated nothing starts and ends with zero capital.
+        let total_return = if initial_capital > 0.0 {
+            (final_equity / initial_capital) - 1.0
+        } else {
+            0.0
+        };
         Self {
             total_return,
             annualized_return: (years_spanned(equity_curve) > 0.0).then_some(0.0),
@@ -330,6 +335,37 @@ impl PerformanceMetrics {
             ulcer_index_percent: 0.0,
             martin_ratio: None,
         }
+    }
+
+    /// Add the costs and income a still-open position has accrued, which no
+    /// trade carries yet.
+    pub(crate) fn add_open_position_totals(&mut self, pos: &Position) {
+        self.total_financing_cost += pos.financing_cost_accrued;
+        self.total_dividend_income += pos.dividend_income;
+        self.total_commission += pos.entry_commission;
+    }
+
+    /// Add the span a still-open position has held since its last logged exit
+    /// to `time_in_market`, over the `first`..`last` timestamps of the run.
+    pub(crate) fn add_open_position_time(
+        &mut self,
+        pos: &Position,
+        trades: &[Trade],
+        first: i64,
+        last: i64,
+    ) {
+        if last <= first {
+            return;
+        }
+        let counted_to = trades
+            .iter()
+            .filter(|t| t.entry_timestamp == pos.entry_timestamp)
+            .map(|t| t.exit_timestamp)
+            .max()
+            .unwrap_or(pos.entry_timestamp);
+        let span = (last - first) as f64;
+        let open_span = (last - counted_to).max(0) as f64;
+        self.time_in_market = (self.time_in_market + open_span / span).min(1.0);
     }
 
     /// Calculate performance metrics from trades and equity curve.
@@ -413,7 +449,7 @@ impl PerformanceMetrics {
         // returns vary by holding period and are incomparable across strategies.
         let omega_ratio = calculate_omega_ratio(&returns);
         let recovery_factor = (max_drawdown_amount > 0.0)
-            .then(|| (final_equity - initial_capital) / max_drawdown_amount);
+            .then_some((final_equity - initial_capital) / max_drawdown_amount);
         // ulcer_index is already in percentage units (see calculate_ulcer_index).
         let ulcer_index = calculate_ulcer_index(equity_curve);
         let martin_ratio = annualized_return
@@ -468,7 +504,8 @@ impl PerformanceMetrics {
 
         let win_rate = stats.winning_trades as f64 / total_trades as f64;
 
-        let profit_factor = (stats.gross_loss > 0.0).then(|| stats.gross_profit / stats.gross_loss);
+        let profit_factor =
+            (stats.gross_loss > 0.0).then_some(stats.gross_profit / stats.gross_loss);
 
         let avg_trade_return = stats.total_return_sum / total_trades as f64;
 

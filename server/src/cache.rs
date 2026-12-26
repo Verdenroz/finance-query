@@ -14,7 +14,7 @@ use redis::aio::ConnectionManager;
 
 /// Cache key prefix. Bump the format segment when a cached model's
 /// serialized key names or value shapes change.
-const CACHE_PREFIX: &str = "v2:f11:";
+const CACHE_PREFIX: &str = "v2:f12:";
 
 /// Cache TTL configuration based on data type
 #[derive(Debug, Clone, Copy)]
@@ -279,6 +279,25 @@ impl Cache {
         F: FnOnce() -> Fut,
         Fut: std::future::Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
     {
+        self.get_or_fetch_complete(key, ttl, market_open, |_| true, fetch)
+            .await
+    }
+
+    /// [`Self::get_or_fetch`], returning but not caching a value that `complete`
+    /// rejects.
+    pub async fn get_or_fetch_complete<T, F, Fut>(
+        &self,
+        key: &str,
+        ttl: CacheTtl,
+        market_open: bool,
+        complete: impl FnOnce(&serde_json::Value) -> bool,
+        fetch: F,
+    ) -> Result<T, Box<dyn std::error::Error + Send + Sync>>
+    where
+        T: Serialize + DeserializeOwned + Clone,
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
+    {
         // Try cache first
         if let Some(cached) = self.get::<T>(key).await {
             return Ok(cached);
@@ -289,6 +308,7 @@ impl Cache {
 
         // Cache the result
         if let Ok(json) = serde_json::to_value(&value)
+            && complete(&json)
             && let Some(ttl_seconds) = write_ttl(&json, ttl, market_open)
         {
             self.set(key, &json, ttl_seconds).await;
@@ -300,7 +320,11 @@ impl Cache {
 
 /// TTL to cache `value` with, or `None` when it must not be cached.
 /// Batch responses carrying per-symbol errors are skipped so a transient failure is not pinned.
-fn write_ttl(value: &serde_json::Value, ttl: CacheTtl, market_open: bool) -> Option<u64> {
+pub(crate) fn write_ttl(
+    value: &serde_json::Value,
+    ttl: CacheTtl,
+    market_open: bool,
+) -> Option<u64> {
     let has_errors = match value.get("errors") {
         Some(serde_json::Value::Object(errors)) => !errors.is_empty(),
         Some(serde_json::Value::Array(errors)) => !errors.is_empty(),
@@ -339,15 +363,15 @@ mod tests {
 
     #[test]
     fn test_cache_key_generation() {
-        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:f11:quotes:AAPL");
+        assert_eq!(Cache::key("quotes", &["AAPL"]), "v2:f12:quotes:AAPL");
         assert_eq!(
             Cache::key("quotes", &["AAPL", "NVDA"]),
-            "v2:f11:quotes:AAPL:NVDA"
+            "v2:f12:quotes:AAPL:NVDA"
         );
-        assert_eq!(Cache::key("indices", &[]), "v2:f11:indices");
+        assert_eq!(Cache::key("indices", &[]), "v2:f12:indices");
         assert_eq!(
             Cache::key("chart", &["AAPL", "1d", "1mo"]),
-            "v2:f11:chart:AAPL:1d:1mo"
+            "v2:f12:chart:AAPL:1d:1mo"
         );
     }
 
@@ -361,7 +385,7 @@ mod tests {
         }
         assert_eq!(
             Cache::batch_key("indicators", &["msft", "AAPL"], &["1d", "1y"]),
-            "v2:f11:batch-indicators:AAPL,MSFT:1d:1y"
+            "v2:f12:batch-indicators:AAPL,MSFT:1d:1y"
         );
     }
 

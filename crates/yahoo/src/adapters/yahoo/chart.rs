@@ -232,7 +232,7 @@ async fn fetch_max_chunked(
         merge_chart_data(&mut merged_result, chunk_data?)?;
     }
 
-    dedup_timestamps_in_place(&mut merged_result)?;
+    dedup_timestamps_in_place(&mut merged_result, interval == Interval::OneWeek)?;
     Ok(merged_result)
 }
 
@@ -434,11 +434,15 @@ fn merge_chart_data(merged: &mut serde_json::Value, chunk: serde_json::Value) ->
     Ok(())
 }
 
-/// Remove consecutive-duplicate timestamps (and corresponding entries in all
+/// Collapse consecutive-duplicate timestamps (and the matching entries in all
 /// parallel arrays) after merging chunked responses. Yahoo's daily/weekly
 /// bars are monotonically non-decreasing per chunk, so duplicates only ever
 /// arise at chunk boundaries. A single forward scan is sufficient.
-fn dedup_timestamps_in_place(merged: &mut serde_json::Value) -> Result<()> {
+///
+/// With `combine`, copies of one bar are folded into a single OHLCV bar. Weekly
+/// chunk cuts fall mid-week, so each copy holds only the days on its side of
+/// the cut. Otherwise the copies are identical and the first is kept.
+fn dedup_timestamps_in_place(merged: &mut serde_json::Value, combine: bool) -> Result<()> {
     let result = merged
         .get_mut("chart")
         .and_then(|c| c.get_mut("result"))
@@ -457,39 +461,84 @@ fn dedup_timestamps_in_place(merged: &mut serde_json::Value) -> Result<()> {
         .map(|arr| arr.iter().filter_map(|v| v.as_i64()).collect())
         .unwrap_or_default();
 
-    let mut keep: Vec<usize> = Vec::with_capacity(timestamps_owned.len());
+    let mut groups: Vec<Vec<usize>> = Vec::with_capacity(timestamps_owned.len());
     let mut last: Option<i64> = None;
     for (i, &ts) in timestamps_owned.iter().enumerate() {
-        if Some(ts) != last {
-            keep.push(i);
-            last = Some(ts);
+        match groups.last_mut() {
+            Some(group) if Some(ts) == last => group.push(i),
+            _ => groups.push(vec![i]),
         }
+        last = Some(ts);
     }
 
-    if keep.len() == timestamps_owned.len() {
+    if groups.len() == timestamps_owned.len() {
         return Ok(());
     }
 
-    // Apply the keep-mask to every parallel array.
-    let arrays_to_filter: &[&[&str]] = &[
-        &["timestamp"],
-        &["indicators", "quote", "0", "open"],
-        &["indicators", "quote", "0", "high"],
-        &["indicators", "quote", "0", "low"],
-        &["indicators", "quote", "0", "close"],
-        &["indicators", "quote", "0", "volume"],
-        &["indicators", "adjclose", "0", "adjclose"],
+    let arrays_to_filter: &[(&[&str], Fold)] = &[
+        (&["timestamp"], Fold::First),
+        (&["indicators", "quote", "0", "open"], Fold::First),
+        (&["indicators", "quote", "0", "high"], Fold::Max),
+        (&["indicators", "quote", "0", "low"], Fold::Min),
+        (&["indicators", "quote", "0", "close"], Fold::Last),
+        (&["indicators", "quote", "0", "volume"], Fold::Sum),
+        (&["indicators", "adjclose", "0", "adjclose"], Fold::Last),
     ];
 
-    for path in arrays_to_filter {
+    for (path, fold) in arrays_to_filter {
         if let Some(arr) = walk_to_array_mut(result, path) {
-            let kept: Vec<serde_json::Value> =
-                keep.iter().filter_map(|&i| arr.get(i).cloned()).collect();
-            *arr = kept;
+            let folded: Vec<serde_json::Value> = groups
+                .iter()
+                .filter_map(|group| {
+                    let values: Vec<&serde_json::Value> =
+                        group.iter().filter_map(|&i| arr.get(i)).collect();
+                    if combine {
+                        fold.apply(&values)
+                    } else {
+                        values.first().map(|v| (*v).clone())
+                    }
+                })
+                .collect();
+            *arr = folded;
         }
     }
 
     Ok(())
+}
+
+/// How the copies of one split bar combine into a single array entry.
+#[derive(Clone, Copy)]
+enum Fold {
+    First,
+    Max,
+    Min,
+    Last,
+    Sum,
+}
+
+impl Fold {
+    fn apply(self, values: &[&serde_json::Value]) -> Option<serde_json::Value> {
+        let numbers = || values.iter().filter_map(|v| v.as_f64());
+        let folded = match self {
+            Fold::First => return values.first().map(|v| (*v).clone()),
+            Fold::Last => {
+                return values
+                    .iter()
+                    .rev()
+                    .find(|v| !v.is_null())
+                    .or(values.last())
+                    .map(|v| (*v).clone());
+            }
+            Fold::Max => numbers().reduce(f64::max).map(serde_json::Value::from),
+            Fold::Min => numbers().reduce(f64::min).map(serde_json::Value::from),
+            Fold::Sum => values
+                .iter()
+                .filter_map(|v| v.as_i64())
+                .reduce(|a, b| a + b)
+                .map(serde_json::Value::from),
+        };
+        Some(folded.unwrap_or(serde_json::Value::Null))
+    }
 }
 
 fn walk_to_array_mut<'a>(
@@ -1062,7 +1111,7 @@ mod tests {
 
         merge_chart_data(&mut acc, chunk1).unwrap();
         merge_chart_data(&mut acc, chunk2).unwrap();
-        dedup_timestamps_in_place(&mut acc).unwrap();
+        dedup_timestamps_in_place(&mut acc, false).unwrap();
 
         let timestamps = acc["chart"]["result"][0]["timestamp"]
             .as_array()
@@ -1089,5 +1138,62 @@ mod tests {
         assert_eq!(opens, 4);
         assert_eq!(closes, 4);
         assert_eq!(adjcloses, 4);
+    }
+
+    #[test]
+    fn test_dedup_merges_split_weekly_bar_across_chunks() {
+        let mut acc = init_chart_response();
+        let chunk = |ts: serde_json::Value, o, h, l, c, v, a| {
+            serde_json::json!({
+                "chart": { "result": [{
+                    "meta": {},
+                    "timestamp": ts,
+                    "indicators": {
+                        "quote": [{ "open": o, "high": h, "low": l, "close": c, "volume": v }],
+                        "adjclose": [{ "adjclose": a }]
+                    }
+                }]}
+            })
+        };
+        merge_chart_data(
+            &mut acc,
+            chunk(
+                serde_json::json!([100, 200]),
+                serde_json::json!([1.0, 2.0]),
+                serde_json::json!([1.5, 3.0]),
+                serde_json::json!([0.5, 1.8]),
+                serde_json::json!([1.2, 2.5]),
+                serde_json::json!([10, 20]),
+                serde_json::json!([1.1, 2.4]),
+            ),
+        )
+        .unwrap();
+        merge_chart_data(
+            &mut acc,
+            chunk(
+                serde_json::json!([200, 300]),
+                serde_json::json!([2.6, 4.0]),
+                serde_json::json!([3.5, 4.5]),
+                serde_json::json!([2.2, 3.9]),
+                serde_json::json!([3.2, 4.2]),
+                serde_json::json!([50, 60]),
+                serde_json::json!([3.1, 4.1]),
+            ),
+        )
+        .unwrap();
+        dedup_timestamps_in_place(&mut acc, true).unwrap();
+
+        let result = &acc["chart"]["result"][0];
+        let quote = &result["indicators"]["quote"][0];
+        assert_eq!(result["timestamp"], serde_json::json!([100, 200, 300]));
+        assert_eq!(quote["open"], serde_json::json!([1.0, 2.0, 4.0]));
+        assert_eq!(quote["high"], serde_json::json!([1.5, 3.5, 4.5]));
+        assert_eq!(quote["low"], serde_json::json!([0.5, 1.8, 3.9]));
+        assert_eq!(quote["close"], serde_json::json!([1.2, 3.2, 4.2]));
+        assert_eq!(quote["volume"], serde_json::json!([10, 70, 60]));
+        assert_eq!(
+            result["indicators"]["adjclose"][0]["adjclose"],
+            serde_json::json!([1.1, 3.1, 4.1])
+        );
     }
 }

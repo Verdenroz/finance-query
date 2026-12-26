@@ -189,6 +189,7 @@ files = ["**"]
 
 [bot]
 labels = true
+accept = true
 update_all = false
 
 # Self-hosted runners: the bench build, gate shards and tests run on the desktop

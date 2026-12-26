@@ -259,6 +259,15 @@ class GqlBollingerBandsData:
 
 
 @dataclasses.dataclass(frozen=True)
+class GqlCalendarBatch:
+    """Result of the batch `calendar` root field: events across every symbol
+plus any per-symbol fetch errors."""
+
+    errors: list[GqlBatchError]
+    events: list[GqlCalendarEvent]
+
+
+@dataclasses.dataclass(frozen=True)
 class GqlCalendarEvent:
     """A single upcoming financial event."""
 
@@ -663,8 +672,9 @@ class GqlEarningsEvent:
 @dataclasses.dataclass(frozen=True)
 class GqlEarningsSurprise:
     actual_eps: float | None = None
-    date: str | None = None
     estimated_eps: float | None = None
+    period_end: str | None = None
+    report_date: str | None = None
     surprise: float | None = None
     surprise_percent: float | None = None
     symbol: str | None = None
@@ -672,6 +682,8 @@ class GqlEarningsSurprise:
     _WIRE: typing.ClassVar[dict[str, str]] = {
         "actual_eps": "actualEps",
         "estimated_eps": "estimatedEps",
+        "period_end": "periodEnd",
+        "report_date": "reportDate",
         "surprise_percent": "surprisePercent",
     }
 
@@ -1422,6 +1434,15 @@ class GqlIndicatorsSummary:
         "williams_r14": "williamsR14",
         "zigzag_last_pivot": "zigzagLastPivot",
     }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlIndicesBatch:
+    """Result of the batch `indices` root field: successfully fetched index
+quotes plus any per-symbol fetch errors."""
+
+    errors: list[GqlBatchError]
+    quotes: list[GqlQuote]
 
 
 @dataclasses.dataclass(frozen=True)
