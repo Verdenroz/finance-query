@@ -18,6 +18,8 @@
 //! {"unsubscribe": ["bloomberg"]}
 //! ```
 //!
+//! An `unsubscribe` naming no source releases nothing.
+//!
 //! Receive feed entries:
 //! ```json
 //! {
@@ -33,10 +35,10 @@
 //! `formType` applies only to `sec-filings`, and each form type counts as its
 //! own source. A socket holds at most 32 sources.
 //!
-//! Errors (unknown slug, `formType` without `sec-filings`, a subscribe past the
-//! source cap, malformed or unrecognized commands) arrive as `{"error": "..."}`; the connection stays
-//! open. A failure of the upstream poll loop is sent the same way, and the
-//! server then closes the connection.
+//! Errors (unknown slug, a subscribe with `formType` but without `sec-filings`
+//! or past the source cap, malformed or unrecognized commands) arrive as
+//! `{"error": "..."}`; the connection stays open. A failure of the upstream poll
+//! loop is sent the same way, and the server then closes the connection.
 
 use axum::{
     extract::{
@@ -48,6 +50,7 @@ use axum::{
 use finance_query::feeds::FeedSource;
 use finance_query_server::params::FeedStreamCommand;
 use finance_query_server::rate_limit::{ClientQuota, charge_command};
+use finance_query_server::services::feeds::names_sec_filings;
 use finance_query_server::{AppState, limits, metrics};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
@@ -84,6 +87,15 @@ pub(crate) async fn ws_feeds_stream_handler(
 /// Parse requested source slugs into `FeedSource`s.
 fn parse_slugs(slugs: &[String], form_type: Option<&str>) -> Result<Vec<FeedSource>, String> {
     finance_query_server::services::feeds::parse_sources(Some(slugs), form_type)
+}
+
+/// The sources an `unsubscribe` names, none when every slug is blank.
+fn parse_release(slugs: &[String], form_type: Option<&str>) -> Result<Vec<FeedSource>, String> {
+    if slugs.iter().all(|slug| slug.trim().is_empty()) {
+        return Ok(Vec::new());
+    }
+    let form_type = form_type.filter(|_| names_sec_filings(slugs));
+    parse_slugs(slugs, form_type)
 }
 
 /// The sources in `sources` not already in `names`, each listed once.
@@ -289,7 +301,7 @@ async fn handle_feeds_stream_socket(
                         }
 
                         if let Some(slugs) = cmd.unsubscribe {
-                            match parse_slugs(&slugs, cmd.form_type.as_deref()) {
+                            match parse_release(&slugs, cmd.form_type.as_deref()) {
                                 Ok(sources) => {
                                     let held =
                                         take_held(sources, &mut *names_for_recv.write().await);
@@ -426,6 +438,32 @@ mod tests {
         assert_eq!(held, [FeedSource::Bloomberg.name()]);
         assert!(names.is_empty());
         assert!(take_held(vec![FeedSource::Cnbc], &mut names).is_empty());
+    }
+
+    #[test]
+    fn an_empty_unsubscribe_releases_nothing() {
+        let mut names = HashSet::from([FeedSource::Bloomberg.name()]);
+        for slugs in [vec![], vec![" ".to_string()]] {
+            let sources = parse_release(&slugs, None).unwrap();
+            assert!(take_held(sources, &mut names).is_empty(), "{slugs:?}");
+        }
+    }
+
+    #[test]
+    fn a_combined_commands_form_type_leaves_other_unsubscribes_alone() {
+        let cmd = parse_command(
+            r#"{"subscribe":["sec-filings"],"formType":"8-K","unsubscribe":["bloomberg"]}"#,
+        )
+        .unwrap();
+        let sources = parse_release(&cmd.unsubscribe.unwrap(), cmd.form_type.as_deref()).unwrap();
+        assert!(matches!(sources.as_slice(), [FeedSource::Bloomberg]));
+    }
+
+    #[test]
+    fn unsubscribing_sec_filings_releases_the_named_form_type() {
+        let slugs = ["sec-filings".to_string()];
+        let sources = parse_release(&slugs, Some("8-K")).unwrap();
+        assert!(matches!(sources.as_slice(), [FeedSource::SecFilings(f)] if f == "8-K"));
     }
 
     #[test]
