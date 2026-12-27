@@ -852,7 +852,10 @@ impl Ticker {
                 return Ok(e.value.clone());
             }
         }
-        let subs = edgar::submissions_for_symbol(&self.symbol).await?;
+        let subs = self
+            .providers
+            .scope(edgar::submissions_for_symbol(&self.symbol))
+            .await?;
         if self.cache_mode.enabled() {
             let mut c = self.edgar_submissions_cache.write().await;
             *c = Some(CacheEntry::new(subs.clone()));
@@ -882,7 +885,10 @@ impl Ticker {
                 return Ok(e.value.clone());
             }
         }
-        let facts = edgar::company_facts_for_symbol(&self.symbol).await?;
+        let facts = self
+            .providers
+            .scope(edgar::company_facts_for_symbol(&self.symbol))
+            .await?;
         if self.cache_mode.enabled() {
             let mut c = self.edgar_facts_cache.write().await;
             *c = Some(CacheEntry::new(facts.clone()));

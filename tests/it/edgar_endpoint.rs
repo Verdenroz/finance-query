@@ -602,3 +602,27 @@ async fn edgar_filing_sections_report_the_accession_folder_when_both_are_missing
         "{result:?}"
     );
 }
+
+#[tokio::test]
+async fn edgar_ticker_reads_the_configured_endpoint() {
+    let mut server = Server::new_async().await;
+    mock_filer(&mut server, "10-K", &["0000320193-24-000001"]).await;
+    let facts = server
+        .mock("GET", "/api/xbrl/companyfacts/CIK0000320193.json")
+        .with_body(r#"{"cik":320193,"entityName":"Mock Facts","facts":{}}"#)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let ticker = providers.ticker("AAPL").build().await.unwrap();
+
+    let submissions = ticker.edgar_submissions().await;
+    let company = ticker.edgar_company_facts().await;
+
+    assert_eq!(
+        submissions.unwrap().cik,
+        Some(320193),
+        "submissions did not read the mock"
+    );
+    assert_eq!(company.unwrap().entity_name.as_deref(), Some("Mock Facts"));
+    facts.assert_async().await;
+}
