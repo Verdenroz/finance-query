@@ -181,6 +181,11 @@ impl Tickers {
     /// [`Ticker::chart_range`](crate::Ticker::chart_range)) records an
     /// `InvalidParameter` error under each symbol without sending a request.
     ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] naming `end` when `end` is
+    /// not after `start`, before any request is sent.
+    ///
     /// # Arguments
     ///
     /// * `interval` - Time interval between data points
@@ -192,6 +197,12 @@ impl Tickers {
         start: i64,
         end: i64,
     ) -> Result<BatchChartsResponse> {
+        if start >= end {
+            return Err(FinanceError::invalid_parameter(
+                "end",
+                format!("end ({end}) must be > start ({start})"),
+            ));
+        }
         let futures: Vec<_> = self
             .symbols
             .iter()
@@ -440,6 +451,29 @@ async fn fetch_single_chart(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn charts_range_rejects_an_end_not_after_start() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        for end in [1_700_000_000, 1_699_000_000] {
+            let result = tickers
+                .charts_range(Interval::OneDay, 1_700_000_000, end)
+                .await;
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "end"),
+                "{result:?}"
+            );
+        }
+        assert_eq!(provider.charts(), 0);
+    }
 
     #[tokio::test]
     #[ignore = "requires network access"]
