@@ -1,6 +1,6 @@
 //! Financial Modeling Prep (FMP) provider implementation.
 
-use chrono::{DateTime, Datelike, NaiveDate};
+use chrono::{Datelike, NaiveDate};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::providers::{
@@ -9,12 +9,10 @@ use finance_query_base::providers::{
     MarketProvider, Operation, Provider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
 use finance_query_base::support::common::dates::epoch_day_of;
+use finance_query_base::support::common::sessions::{SESSION_LOOKBACK_DAYS, last_sessions};
 use finance_query_base::{Interval, TimeRange};
 
 use crate::adapters::fmp::quote::bars::MINUTE_WINDOW_DAYS;
-
-/// Calendar days that hold five New York sessions across weekends and holidays.
-const SESSION_LOOKBACK_DAYS: i64 = 10;
 
 #[doc(hidden)]
 pub struct FmpProvider;
@@ -605,23 +603,6 @@ async fn newest_minute_candles(
         }
         last = first - chrono::Duration::days(1);
     }
-}
-
-/// Keep the bars of the last `sessions` New York dates in ascending `candles`.
-fn last_sessions(
-    mut candles: Vec<finance_query_base::models::chart::Candle>,
-    sessions: usize,
-) -> Vec<finance_query_base::models::chart::Candle> {
-    let session_of = |c: &finance_query_base::models::chart::Candle| {
-        DateTime::from_timestamp(c.timestamp, 0)
-            .map(finance_query_base::support::calendar::new_york_date)
-    };
-    let mut dates: Vec<NaiveDate> = candles.iter().filter_map(session_of).collect();
-    dates.dedup();
-    if let Some(&first) = dates.get(dates.len().saturating_sub(sessions)) {
-        candles.retain(|c| session_of(c).is_some_and(|date| date >= first));
-    }
-    candles
 }
 
 /// Candles stamped within `[start, end]`: FMP is queried by whole days, so
