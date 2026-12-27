@@ -1198,7 +1198,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get fails-to-deliver records for a symbol. Uses FMP when FMP_API_KEY is set, keyless EDGAR otherwise."
+        description = "Get fails-to-deliver records for a symbol. Uses FMP when FMP_API_KEY is set, keyless EDGAR otherwise (requires EDGAR_EMAIL env var)."
     )]
     async fn get_fails_to_deliver(
         &self,
@@ -1644,7 +1644,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get reference detail for one symbol (name, exchange, SIC code, employees, list date)."
+        description = "Get reference detail for one symbol (name, exchange, employees; CIK and SIC code require EDGAR_EMAIL env var)."
     )]
     async fn get_symbol_details(
         &self,
