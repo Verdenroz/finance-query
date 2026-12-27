@@ -288,9 +288,7 @@ impl CalendarProvider for MassiveProvider {
         kind: finance_query_base::models::calendar::market::CalendarKind,
         range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
-        let today = chrono::Utc::now()
-            .with_timezone(&chrono_tz::America::New_York)
-            .date_naive();
+        let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
         if kind != finance_query_base::models::calendar::market::CalendarKind::MarketHoliday
             || range.is_some_and(|(from, _)| from < today)
         {
