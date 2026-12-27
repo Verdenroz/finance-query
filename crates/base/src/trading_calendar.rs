@@ -38,18 +38,19 @@ impl TradingCalendar {
         }
     }
 
-    fn session_hours(self) -> f64 {
+    fn session_secs(self) -> u64 {
         match self {
-            TradingCalendar::Exchange => 6.5,
-            TradingCalendar::Futures => 23.0,
-            TradingCalendar::Forex | TradingCalendar::Crypto => 24.0,
+            TradingCalendar::Exchange => 23_400,
+            TradingCalendar::Futures => 82_800,
+            TradingCalendar::Forex | TradingCalendar::Crypto => 86_400,
         }
     }
 }
 
 /// Number of `interval` periods in a trading year for the given calendar.
 /// Week, month and quarter are calendar periods; a five-day bar spans five
-/// trading days; intraday scales the daily count by the session length.
+/// trading days; intraday counts the bars in one session, a partial last bar
+/// included, on every trading day.
 pub(crate) fn periods_per_year(interval: Interval, cal: TradingCalendar) -> f64 {
     let days = cal.trading_days();
     match interval {
@@ -58,7 +59,11 @@ pub(crate) fn periods_per_year(interval: Interval, cal: TradingCalendar) -> f64 
         Interval::OneWeek => 52.0,
         Interval::OneMonth => 12.0,
         Interval::ThreeMonths => 4.0,
-        intraday => days * cal.session_hours() * 3600.0 / intraday.duration_secs() as f64,
+        intraday => {
+            days * cal
+                .session_secs()
+                .div_ceil(intraday.duration_secs().unsigned_abs()) as f64
+        }
     }
 }
 
@@ -115,6 +120,31 @@ mod tests {
         assert_eq!(
             periods_per_year(Interval::OneHour, TradingCalendar::Crypto),
             8_760.0
+        );
+    }
+
+    #[test]
+    fn a_partial_last_bar_of_a_session_counts_as_a_whole_bar() {
+        let per_year = periods_per_year;
+        assert_eq!(
+            per_year(Interval::OneHour, TradingCalendar::Exchange),
+            1_764.0
+        );
+        assert_eq!(
+            per_year(Interval::NinetyMinutes, TradingCalendar::Exchange),
+            1_260.0
+        );
+        assert_eq!(
+            per_year(Interval::NinetyMinutes, TradingCalendar::Futures),
+            4_032.0
+        );
+        assert_eq!(
+            per_year(Interval::NinetyMinutes, TradingCalendar::Crypto),
+            5_840.0
+        );
+        assert_eq!(
+            per_year(Interval::ThirtyMinutes, TradingCalendar::Exchange),
+            3_276.0
         );
     }
 }

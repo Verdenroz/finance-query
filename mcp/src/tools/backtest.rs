@@ -312,7 +312,7 @@ mod tests {
         let daily = build_config(&p, Interval::OneDay, false).unwrap();
         let hourly = build_config(&p, Interval::OneHour, false).unwrap();
         assert_eq!(daily.bars_per_year, 252.0);
-        assert_eq!(hourly.bars_per_year, 1_638.0);
+        assert_eq!(hourly.bars_per_year, 1_764.0);
     }
 
     #[test]

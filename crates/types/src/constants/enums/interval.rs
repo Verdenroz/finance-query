@@ -67,7 +67,8 @@ impl Interval {
     /// Bars of this interval in one trading year, for annualising returns and
     /// prorating financing rates.
     ///
-    /// Intraday counts assume a 6.5-hour US session over 252 trading days;
+    /// Intraday counts assume a 6.5-hour US session over 252 trading days, with
+    /// a session's partial last bar counted as a bar (seven hourly bars a day);
     /// daily and coarser follow the calendar.
     pub const fn bars_per_year(self) -> f64 {
         match self {
@@ -76,8 +77,8 @@ impl Interval {
             Interval::FiveMinutes => 19_656.0,
             Interval::FifteenMinutes => 6_552.0,
             Interval::ThirtyMinutes => 3_276.0,
-            Interval::OneHour => 1_638.0,
-            Interval::NinetyMinutes => 1_092.0,
+            Interval::OneHour => 1_764.0,
+            Interval::NinetyMinutes => 1_260.0,
             Interval::OneDay => 252.0,
             Interval::FiveDays => 50.4,
             Interval::OneWeek => 52.0,
