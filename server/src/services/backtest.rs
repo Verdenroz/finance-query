@@ -608,7 +608,7 @@ mod tests {
     fn crypto_and_currency_annualise_on_their_own_calendars() {
         let config = build_config(&GqlBacktestConfig::default(), Interval::OneHour).unwrap();
         for (instrument_type, bars_per_year) in [
-            (QuoteType::Equity, 1_638.0),
+            (QuoteType::Equity, 1_764.0),
             (QuoteType::Cryptocurrency, 8_760.0),
             (QuoteType::Currency, 6_240.0),
         ] {

@@ -106,6 +106,12 @@ mod tests {
             .create_async()
             .await;
         server
+            .mock("GET", "/v7/finance/options/AAPL")
+            .match_query(Matcher::Any)
+            .with_body(json!({"optionChain": {"result": [], "error": null}}).to_string())
+            .create_async()
+            .await;
+        server
             .mock("GET", "/v10/finance/quoteSummary/BADSYM")
             .match_query(Matcher::Any)
             .with_status(404)

@@ -331,4 +331,39 @@ mod tests {
             "{err:?}"
         );
     }
+
+    #[test]
+    fn a_repeated_open_candle_keeps_its_latest_values() {
+        let raw: Vec<KrakenCandle> = serde_json::from_value(serde_json::json!([
+            [
+                1798326000, "49100.0", "49300.0", "49050.0", "49298.1", "49200.0", "31.5", 1500
+            ],
+            [
+                1798329600,
+                "49298.1",
+                "49419.7",
+                "49261.3",
+                "49401.0",
+                "49333.3",
+                "26.22082190",
+                1700
+            ],
+            [
+                1798329600,
+                "49298.1",
+                "49450.2",
+                "49261.3",
+                "49440.5",
+                "49350.1",
+                "27.90000000",
+                1760
+            ]
+        ]))
+        .unwrap();
+
+        let candles = to_candles(raw);
+
+        assert_eq!(candles.len(), 2);
+        assert_eq!(candles[1].close, 49440.5);
+    }
 }
