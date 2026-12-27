@@ -27,10 +27,19 @@ pub async fn get_calendar(
                 let horizon = chrono::TimeDelta::seconds(range.approx_duration_secs());
                 let tickers = Tickers::new(symbols).await?;
                 let calendar = tickers.calendar((now + horizon).date_naive()).await?;
-                calendar_response(calendar, now.timestamp(), (now + horizon).timestamp())
+                calendar_response(calendar, window_start(now), (now + horizon).timestamp())
             },
         )
         .await
+}
+
+/// Midnight UTC of today's New York date, the stamp an event dated today carries.
+fn window_start(now: chrono::DateTime<chrono::Utc>) -> i64 {
+    now.with_timezone(&chrono_tz::America::New_York)
+        .date_naive()
+        .and_time(chrono::NaiveTime::MIN)
+        .and_utc()
+        .timestamp()
 }
 
 /// Every event in `calendar` timestamped in `[start, end]`, sorted by timestamp.
@@ -85,6 +94,17 @@ mod tests {
             .collect();
 
         assert_eq!(timestamps, [120, 150]);
+    }
+
+    #[test]
+    fn the_window_opens_at_midnight_of_the_new_york_date() {
+        let evening_in_new_york = "2026-12-27T02:00:00Z".parse().unwrap();
+        let midnight = "2026-12-26T00:00:00Z"
+            .parse::<chrono::DateTime<chrono::Utc>>()
+            .unwrap()
+            .timestamp();
+
+        assert_eq!(window_start(evening_in_new_york), midnight);
     }
 
     #[test]
