@@ -8,8 +8,8 @@ use finance_query_server::graphql::{
     self,
     fields::{
         GQL_CANDLE_VALID_FIELDS, GQL_CHART_META_VALID_FIELDS, GQL_CHART_VALID_FIELDS,
-        GQL_SPARK_VALID_FIELDS, escape_gql_string, gql_string_list_literal, unwrap_field,
-        unwrap_ticker_field,
+        GQL_SPARK_VALID_FIELDS, escape_gql_string, gql_string_list_literal, split_symbol_list,
+        unwrap_field, unwrap_ticker_field,
     },
     pagination::{
         build_connection_selection, connection_nodes, connection_page_info,
@@ -99,7 +99,7 @@ pub(crate) async fn get_batch_charts(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchChartsQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let gql_interval = gql_literal!(interval, params.interval);
     let gql_range = gql_literal!(time_range, params.range);
     let patterns_arg = if params.patterns {
@@ -196,7 +196,7 @@ pub(crate) async fn get_spark(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<SparkQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let gql_interval = gql_literal!(interval, params.interval);
     let gql_range = gql_literal!(time_range, params.range);
     let syms_literal = gql_string_list_literal(&symbols);
