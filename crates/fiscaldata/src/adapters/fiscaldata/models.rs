@@ -53,4 +53,14 @@ impl FiscalError {
             (None, None) => None,
         }
     }
+
+    /// Whether the body names the request's own parameters or columns as the
+    /// fault.
+    pub(crate) fn blames_the_query(&self) -> bool {
+        self.error.as_deref() == Some("Invalid Query Param")
+            || self
+                .message
+                .as_deref()
+                .is_some_and(|m| m.contains("does not exist"))
+    }
 }
