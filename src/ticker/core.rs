@@ -4,7 +4,7 @@ use crate::ClientHandle;
 #[cfg(feature = "backtesting")]
 use crate::backtesting;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
-use crate::error::{FinanceError, Result};
+use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::format::Both;
 #[cfg(any(feature = "backtesting", feature = "indicators"))]
 use crate::indicators;
@@ -294,6 +294,15 @@ pub struct Ticker {
 /// The window `calendar` methods collect events in, from today in New York.
 pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
     finance_query_base::support::calendar::calendar_window(until, chrono::Utc::now())
+}
+
+/// Whether an options error means the symbol has no chain or nothing serves
+/// options, so `calendar` methods add no expiration events instead of failing.
+pub(crate) fn lists_no_options(category: ErrorCategory) -> bool {
+    matches!(
+        category,
+        ErrorCategory::NotFound | ErrorCategory::Validation
+    )
 }
 
 #[cfg(feature = "backtesting")]
@@ -1358,7 +1367,7 @@ impl Ticker {
         let calendar_events = calendar_events?;
         let options = match options {
             Ok(options) => Some(options),
-            Err(e) if e.is_not_served() || e.is_not_found() => None,
+            Err(e) if lists_no_options(e.category()) => None,
             Err(e) => return Err(e),
         };
         let extra_chains = match &options {
@@ -1546,6 +1555,27 @@ mod tests {
         let err = ticker.calendar(until).await.unwrap_err();
 
         assert!(err.to_string().contains("options upstream failed"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn calendar_answers_without_an_options_provider() {
+        use finance_query_base::providers::{Fetch, ProviderAdapter, ProviderSet, Routes};
+        let routes = Routes::new(Fetch::Sequential).route(
+            crate::providers::Capability::OPTIONS,
+            [crate::providers::Provider::custom("absent")],
+        );
+        let set = ProviderSet::new(
+            vec![CountingProvider::new() as Arc<dyn ProviderAdapter>],
+            routes,
+        );
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(Arc::new(set))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+
+        assert!(ticker.calendar(until).await.is_ok());
     }
 
     #[tokio::test]
