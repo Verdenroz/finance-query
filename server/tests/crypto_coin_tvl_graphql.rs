@@ -40,7 +40,9 @@ async fn execute(server: &Server, query: &str) -> Value {
         feed_hub: FeedHub::new(),
         providers: Arc::clone(&providers),
     });
-    let response = providers.scope(schema.execute(query)).await;
+    let response = providers
+        .scope(graphql::execute(&schema, query.into()))
+        .await;
     serde_json::to_value(response).unwrap()
 }
 
@@ -125,4 +127,32 @@ async fn a_defillama_outage_leaves_the_coins_and_reports_each_tvl() {
         response["errors"][0]["path"],
         json!(["cryptoCoins", "nodes", 0, "tvl"])
     );
+}
+
+#[tokio::test]
+async fn current_tvl_is_not_charged_to_the_history_budget() {
+    let ids: Vec<String> = (0..250).map(|i| format!("coin-{i}")).collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let mut server = coin_server(&ids).await;
+    server
+        .mock("GET", "/lite/protocols2")
+        .match_query(Matcher::Any)
+        .with_body(json!({"protocols": [], "parentProtocols": []}).to_string())
+        .create_async()
+        .await;
+
+    let response = execute(
+        &server,
+        "{ cryptoCoins(count: 250) { nodes { id tvl { tvl } } } }",
+    )
+    .await;
+
+    assert_eq!(
+        response["data"]["cryptoCoins"]["nodes"]
+            .as_array()
+            .unwrap()
+            .len(),
+        250
+    );
+    assert!(response.get("errors").is_none(), "{response}");
 }

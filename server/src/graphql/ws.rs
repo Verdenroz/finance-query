@@ -16,7 +16,7 @@ use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use super::FinanceSchema;
+use super::{FinanceSchema, budget::with_budget};
 use crate::limits;
 use crate::rate_limit::{ClientQuota, RATE_LIMITED};
 
@@ -42,8 +42,39 @@ pub(super) async fn graphql_ws(
         .protocols(ALL_WEBSOCKET_PROTOCOLS)
         .on_upgrade(move |socket| async move {
             let _permit = permit;
-            serve_operations(socket, schema, protocol, quota).await;
+            serve_schema(socket, schema, protocol, quota).await;
         })
+}
+
+/// Serve one socket's operations against the schema, each with its own budget.
+async fn serve_schema(
+    socket: WebSocket,
+    schema: FinanceSchema,
+    protocol: GraphQLProtocol,
+    quota: Option<ClientQuota>,
+) {
+    serve_operations(socket, BudgetedSchema(schema), protocol, quota).await;
+}
+
+/// The schema with a fresh per-request budget on every operation a socket runs.
+#[derive(Clone)]
+struct BudgetedSchema(FinanceSchema);
+
+impl Executor for BudgetedSchema {
+    fn execute(
+        &self,
+        request: async_graphql::Request,
+    ) -> impl Future<Output = async_graphql::Response> + Send {
+        Executor::execute(&self.0, with_budget(request))
+    }
+
+    fn execute_stream(
+        &self,
+        request: async_graphql::Request,
+        session_data: Option<Arc<async_graphql::Data>>,
+    ) -> futures_util::stream::BoxStream<'static, async_graphql::Response> {
+        Executor::execute_stream(&self.0, with_budget(request), session_data)
+    }
 }
 
 /// Serve one socket. An operation refused by the client's rate limit or the
@@ -379,6 +410,87 @@ mod tests {
         let refused = next_of_type(&mut socket, "error").await;
         let over_cap = format!(r#""id":"{}""#, limits::MAX_WS_OPERATIONS);
         assert!(refused.contains(&over_cap), "{refused}");
+    }
+
+    async fn coin_socket(
+        axum::extract::State(state): axum::extract::State<crate::AppState>,
+        protocol: GraphQLProtocol,
+        upgrade: WebSocketUpgrade,
+    ) -> Response {
+        let providers = Arc::clone(&state.providers);
+        let schema = super::super::build_schema(state);
+        upgrade
+            .protocols(ALL_WEBSOCKET_PROTOCOLS)
+            .on_upgrade(move |socket| async move {
+                providers
+                    .scope(serve_schema(socket, schema, protocol, None))
+                    .await
+            })
+    }
+
+    #[tokio::test]
+    async fn socket_operations_carry_a_coin_history_budget() {
+        let mut upstream = mockito::Server::new_with_opts_async(Default::default()).await;
+        upstream
+            .mock("GET", "/api/v3/coins/markets")
+            .match_query(mockito::Matcher::Any)
+            .with_body(r#"[{"id": "aave", "symbol": "aave", "name": "Aave"}]"#)
+            .create_async()
+            .await;
+        upstream
+            .mock("GET", "/protocol/aave")
+            .with_body(r#"{"tvl": [{"date": 1705276800, "totalLiquidityUSD": 4.0}]}"#)
+            .create_async()
+            .await;
+        let providers = finance_query::Providers::builder()
+            .providers([
+                finance_query::Provider::CoinGecko,
+                finance_query::Provider::DefiLlama,
+            ])
+            .endpoint(finance_query::Provider::CoinGecko, upstream.url())
+            .endpoint(finance_query::Provider::DefiLlama, upstream.url())
+            .route(
+                finance_query::Capability::CRYPTO,
+                [
+                    finance_query::Provider::CoinGecko,
+                    finance_query::Provider::DefiLlama,
+                ],
+            )
+            .build()
+            .await
+            .unwrap();
+        let state = crate::AppState {
+            cache: crate::cache::Cache::new(None).await,
+            stream_hub: crate::StreamHub::new(),
+            feed_hub: crate::FeedHub::new(),
+            providers: Arc::new(providers),
+        };
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let app = axum::Router::new()
+            .route("/", axum::routing::get(coin_socket))
+            .with_state(state);
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let mut request = format!("ws://{addr}/").into_client_request().unwrap();
+        request.headers_mut().insert(
+            "sec-websocket-protocol",
+            "graphql-transport-ws".parse().unwrap(),
+        );
+        let (mut socket, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+
+        for frame in [
+            r#"{"type":"connection_init"}"#,
+            r#"{"type":"subscribe","id":"1","payload":{"query":"{ cryptoCoins(count: 1) { nodes { tvlHistory { nodes { tvl } } } } }"}}"#,
+        ] {
+            socket.send(ClientMessage::text(frame)).await.unwrap();
+        }
+        let next = next_of_type(&mut socket, "next").await;
+
+        assert!(
+            next.contains(r#""tvlHistory":{"nodes":[{"tvl":4.0}]}"#),
+            "{next}"
+        );
+        assert!(!next.contains("errors"), "{next}");
     }
 
     #[test]
