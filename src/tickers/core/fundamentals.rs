@@ -4,7 +4,7 @@ use super::{
 };
 use crate::constants::{Frequency, StatementType};
 use crate::error::Result;
-use crate::models::corporate::news::News;
+use crate::models::corporate::news::scored;
 use crate::providers::Capability;
 use crate::providers::recommendation_from_similar;
 use crate::tickers::macros::batch_fetch_cached;
@@ -215,19 +215,6 @@ impl Tickers {
             },
         )
     }
-}
-
-/// Score each headline, as `Ticker::news` does, before any translation.
-fn scored(news: Vec<News>) -> Vec<News> {
-    #[cfg(feature = "sentiment")]
-    let news = {
-        let mut news = news;
-        for article in news.iter_mut() {
-            article.sentiment = Some(crate::models::sentiment::analyze(&article.title));
-        }
-        news
-    };
-    news
 }
 
 #[cfg(test)]

@@ -328,7 +328,7 @@ impl Market {
     /// Fetch market-wide crypto news, up to `limit` articles.
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
-    /// FMP and GDELT serve it.
+    /// FMP and GDELT serve it. With the `sentiment` feature, each title is scored.
     pub async fn crypto_news(
         &self,
         limit: u32,
@@ -342,12 +342,13 @@ impl Market {
             [],
             limit
         )
+        .map(crate::models::corporate::news::scored)
     }
 
     /// Fetch market-wide forex news, up to `limit` articles.
     ///
     /// Routes through [`Capability::FOREX`](crate::providers::Capability::FOREX).
-    /// FMP and GDELT serve it.
+    /// FMP and GDELT serve it. With the `sentiment` feature, each title is scored.
     pub async fn forex_news(
         &self,
         limit: u32,
@@ -361,5 +362,38 @@ impl Market {
             [],
             limit
         )
+        .map(crate::models::corporate::news::scored)
+    }
+}
+
+#[cfg(all(test, feature = "sentiment"))]
+mod tests {
+    use super::*;
+    use crate::models::sentiment::SentimentLabel;
+    use crate::providers::mock::HeadlineDesk;
+    use crate::providers::{Capability, Fetch, ProviderAdapter, Routes};
+
+    fn market() -> Market {
+        let desk: Arc<dyn ProviderAdapter> = Arc::new(HeadlineDesk);
+        let id = desk.id();
+        Market::with_providers(Arc::new(ProviderSet::new(
+            vec![desk],
+            Routes::new(Fetch::Sequential)
+                .route(Capability::CRYPTO, [id])
+                .route(Capability::FOREX, [id]),
+        )))
+    }
+
+    #[tokio::test]
+    async fn crypto_and_forex_headlines_are_scored() {
+        let market = market();
+        let crypto = market.crypto_news(1).await.unwrap();
+        let forex = market.forex_news(1).await.unwrap();
+
+        let label = |news: &[crate::models::corporate::news::News]| {
+            news[0].sentiment.as_ref().map(|s| s.label)
+        };
+        assert_eq!(label(&crypto), Some(SentimentLabel::Bullish));
+        assert_eq!(label(&forex), Some(SentimentLabel::Bearish));
     }
 }
