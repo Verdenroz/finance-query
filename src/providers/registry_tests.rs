@@ -259,3 +259,41 @@ async fn health_reports_the_local_calendar_after_it_serves_holidays() {
         .expect("local calendar is in the set");
     assert_eq!(local.recent_successes, 1);
 }
+
+#[tokio::test]
+async fn a_combined_route_applies_to_each_capability_in_it() {
+    let providers = crate::Providers::builder()
+        .route(Capability::QUOTE | Capability::CHART, [Provider::Edgar])
+        .build()
+        .await
+        .unwrap();
+
+    for cap in [Capability::QUOTE, Capability::CHART] {
+        let served_by = providers.set.fetch(cap, |p| {
+            let id = p.id();
+            async move { Ok(id) }
+        });
+        assert_eq!(served_by.await.unwrap(), Provider::Edgar, "{cap}");
+    }
+}
+
+#[tokio::test]
+async fn a_route_with_no_capability_is_rejected_at_build() {
+    for builder in [
+        crate::Providers::builder().route(Capability::NONE, [Provider::Edgar]),
+        crate::Providers::builder().route_with(
+            Capability::NONE,
+            [Provider::Edgar],
+            Fetch::Parallel,
+        ),
+    ] {
+        let err = builder
+            .build()
+            .await
+            .expect_err("an empty route is refused");
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
+    }
+}
