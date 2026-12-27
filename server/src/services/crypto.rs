@@ -64,7 +64,7 @@ pub async fn search(cache: &Cache, query: &str, limit: u32) -> ServiceResult {
         .await
 }
 
-/// Market-wide crypto news via `Capability::CRYPTO` (currently FMP only).
+/// Market-wide crypto news via `Capability::CRYPTO` (FMP, then GDELT).
 pub async fn get_news(cache: &Cache, providers: &Arc<Providers>, limit: u32) -> ServiceResult {
     let cache_key = Cache::key("crypto_news", &[&limit.to_string()]);
     let providers = Arc::clone(providers);

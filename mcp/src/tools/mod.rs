@@ -1601,7 +1601,9 @@ impl FinanceTools {
         .await
     }
 
-    #[tool(description = "Get market-wide crypto news (currently FMP only, requires FMP_API_KEY).")]
+    #[tool(
+        description = "Get market-wide crypto news (FMP when FMP_API_KEY is set, otherwise GDELT)."
+    )]
     async fn get_crypto_news(
         &self,
         p: Parameters<CryptoNewsParams>,
@@ -1745,7 +1747,9 @@ impl FinanceTools {
         fundamentals_ttm::get_ratios_ttm(&self.schema, p.0.symbol, p.0.fields).await
     }
 
-    #[tool(description = "Get market-wide forex news (currently FMP only, requires FMP_API_KEY).")]
+    #[tool(
+        description = "Get market-wide forex news (FMP when FMP_API_KEY is set, otherwise GDELT)."
+    )]
     async fn get_forex_news(
         &self,
         p: Parameters<ForexNewsParams>,

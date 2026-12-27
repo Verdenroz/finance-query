@@ -207,7 +207,7 @@ impl RootMetadataQuery {
         .await
     }
 
-    /// Market-wide crypto news (currently FMP only, requires `FMP_API_KEY`).
+    /// Market-wide crypto news (FMP when `FMP_API_KEY` is set, otherwise GDELT).
     /// Distinct from [`gdelt_news`](Self::gdelt_news)'s per-symbol shape.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn crypto_news(
@@ -245,7 +245,7 @@ impl RootMetadataQuery {
         from_gql_json(json)
     }
 
-    /// Market-wide forex news (currently FMP only, requires `FMP_API_KEY`).
+    /// Market-wide forex news (FMP when `FMP_API_KEY` is set, otherwise GDELT).
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn forex_news(
         &self,

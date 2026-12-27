@@ -160,7 +160,7 @@ pub(crate) fn api_routes() -> Router {
         .route("/financials", get(financials::get_batch_financials))
         // GET /v2/forex/{from}/{to}
         .route("/forex/{from}/{to}", get(forex::get_forex))
-        // GET /v2/forex/news?limit=<u32> (currently FMP only)
+        // GET /v2/forex/news?limit=<u32>
         .route("/forex/news", get(forex::get_forex_news))
         // GET /v2/fred/series/{id}
         .route("/fred/series/{id}", get(fred::get_fred_series))
