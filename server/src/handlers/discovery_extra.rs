@@ -14,7 +14,7 @@ use finance_query_server::graphql::fields::{
     SECTOR_PERFORMANCE_HISTORY_COMPOSITE_FIELDS, escape_gql_string, unwrap_field,
 };
 use finance_query_server::graphql::pagination::build_connection_selection;
-use finance_query_server::params::{AnalysisQuery, FilingsQuery};
+use finance_query_server::params::{AnalysisQuery, FilingsQuery, SectorPerformanceHistoryQuery};
 use tracing::info;
 
 use super::gql_bridge::{
@@ -133,14 +133,14 @@ pub(crate) async fn get_index_constituent_changes(
 /// GET /v2/sector-performance/history
 pub(crate) async fn get_sector_performance_history(
     Extension(schema): Extension<graphql::FinanceSchema>,
-    Query(params): Query<FilingsQuery>,
+    Query(params): Query<SectorPerformanceHistoryQuery>,
 ) -> impl IntoResponse {
     let selection = build_rest_composite_selection(
         params.fields.as_deref(),
         GQL_SECTOR_PERFORMANCE_HISTORY_VALID_FIELDS,
         SECTOR_PERFORMANCE_HISTORY_COMPOSITE_FIELDS,
     );
-    let limit = params.limit.unwrap_or(30);
+    let limit = params.limit;
     let query = format!(
         "query GetSectorHistory {{ sectorPerformanceHistory(limit: {limit}) {selection} }}"
     );

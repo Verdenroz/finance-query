@@ -476,6 +476,21 @@ pub struct SectorPerformanceQuery {
     pub fields: Option<String>,
 }
 
+/// Query parameters for `GET /v2/sector-performance/history`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SectorPerformanceHistoryQuery {
+    /// Comma-separated list of fields to include in response
+    pub fields: Option<String>,
+    /// Sessions to return, most recent first (default: 30)
+    #[serde(default = "default_sector_history_limit")]
+    pub limit: u32,
+}
+
+fn default_sector_history_limit() -> u32 {
+    30
+}
+
 /// Query parameters for `GET /v2/sector-pe`.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
