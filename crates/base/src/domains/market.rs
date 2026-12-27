@@ -342,7 +342,7 @@ impl Market {
             [],
             limit
         )
-        .map(scored)
+        .map(crate::models::corporate::news::scored)
     }
 
     /// Fetch market-wide forex news, up to `limit` articles.
@@ -362,23 +362,8 @@ impl Market {
             [],
             limit
         )
-        .map(scored)
+        .map(crate::models::corporate::news::scored)
     }
-}
-
-/// Score each title offline; a no-op without the `sentiment` feature.
-fn scored(
-    news: Vec<crate::models::corporate::news::News>,
-) -> Vec<crate::models::corporate::news::News> {
-    #[cfg(feature = "sentiment")]
-    let news = news
-        .into_iter()
-        .map(|mut article| {
-            article.sentiment = Some(crate::models::sentiment::analyze(&article.title));
-            article
-        })
-        .collect();
-    news
 }
 
 #[cfg(all(test, feature = "sentiment"))]
