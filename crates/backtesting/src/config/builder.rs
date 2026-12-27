@@ -103,7 +103,7 @@ impl BacktestConfigBuilder {
     /// - `365.0`: daily, for an asset that trades every day such as crypto
     /// - `52.0`: weekly
     /// - `12.0`: monthly
-    /// - `252.0 * 6.5` (≈ 1638): hourly (6.5-hour trading day)
+    /// - `252.0 * 7.0` (1764): hourly, seven bars in a 6.5-hour trading day
     /// - `8760.0`: hourly, trading around the clock
     pub fn bars_per_year(mut self, n: f64) -> Self {
         self.config.bars_per_year = n;
