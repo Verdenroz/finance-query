@@ -164,9 +164,9 @@ fn parse_earnings_calls(html: &str, symbol: &str) -> Result<Vec<EarningsCall>> {
     }
 
     if calls.is_empty() {
-        return Err(FinanceError::response_structure(
-            "earnings_calls",
-            format!("No earnings calls found for {}", symbol),
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            "no earnings calls found",
         ));
     }
 
@@ -388,5 +388,15 @@ mod tests {
         for call in list.iter().take(5) {
             println!("  {:?}", call);
         }
+    }
+
+    #[test]
+    fn a_page_without_calls_is_not_found() {
+        let err = parse_earnings_calls("<html></html>", "AAPL").unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
     }
 }
