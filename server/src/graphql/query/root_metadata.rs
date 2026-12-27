@@ -85,7 +85,11 @@ impl RootMetadataQuery {
     /// "aave"), provider-routed (DefiLlama, keyless). Unlike `cryptoCoin { tvl }`
     /// it needs no CoinGecko coin by the same id.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
-    async fn protocol_tvl(&self, ctx: &Context<'_>, id: String) -> Result<GqlProtocolTvl> {
+    async fn protocol_tvl(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(custom = "MaxLength"))] id: String,
+    ) -> Result<GqlProtocolTvl> {
         crate::graphql::types::crypto::protocol_tvl(ctx, &id).await
     }
 
@@ -94,7 +98,7 @@ impl RootMetadataQuery {
     async fn protocol_tvl_history(
         &self,
         ctx: &Context<'_>,
-        id: String,
+        #[graphql(validator(custom = "MaxLength"))] id: String,
         #[graphql(desc = "Max points per page; omitted = every fetched point in one page")]
         first: Option<i32>,
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
@@ -132,7 +136,7 @@ impl RootMetadataQuery {
     async fn commitments_of_traders(
         &self,
         ctx: &Context<'_>,
-        symbol: String,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
         #[graphql(desc = "First report date to include (YYYY-MM-DD); requires `to`")] from: Option<
             String,
         >,
@@ -251,7 +255,12 @@ impl RootMetadataQuery {
     async fn forex_news(
         &self,
         ctx: &Context<'_>,
-        #[graphql(default = 20, desc = "Overall cap on articles fetched")] limit: u32,
+        #[graphql(
+            default = 20,
+            desc = "Overall cap on articles fetched",
+            validator(custom = "AtMost(MAX_CRYPTO_RESULTS)")
+        )]
+        limit: u32,
         #[graphql(
             desc = "Max entries per page; omitted = every fetched article (up to `limit`) in one page"
         )]
@@ -291,7 +300,7 @@ impl RootMetadataQuery {
     async fn quote_type(
         &self,
         ctx: &Context<'_>,
-        symbol: String,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<Option<GqlQuoteTypeData>> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::metadata::get_quote_type(
@@ -348,7 +357,7 @@ impl RootMetadataQuery {
     async fn fred_series(
         &self,
         ctx: &Context<'_>,
-        id: String,
+        #[graphql(validator(custom = "MaxLength"))] id: String,
         #[graphql(desc = "Vintage date (YYYY-MM-DD): the series as it stood then, \
                           before later revisions. Omitted = latest values.")]
         as_of: Option<String>,
