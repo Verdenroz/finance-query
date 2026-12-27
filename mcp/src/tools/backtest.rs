@@ -137,8 +137,8 @@ fn paginate<T: Serialize>(
 /// A zero limit would return an empty page whose cursor points back at itself.
 fn check_page_limits(p: &RunBacktestParams) -> Result<(), McpError> {
     for (name, limit) in [
-        ("equityLimit", p.equity_limit),
-        ("tradesLimit", p.trades_limit),
+        ("equity_limit", p.equity_limit),
+        ("trades_limit", p.trades_limit),
     ] {
         if limit == Some(0) {
             return Err(invalid_params(format!("{name} must be at least 1")));
@@ -415,17 +415,24 @@ mod tests {
 
     #[test]
     fn a_zero_page_limit_is_rejected() {
-        for p in [
-            RunBacktestParams {
-                equity_limit: Some(0),
-                ..base_params("sma_crossover")
-            },
-            RunBacktestParams {
-                trades_limit: Some(0),
-                ..base_params("sma_crossover")
-            },
+        for (name, p) in [
+            (
+                "equity_limit",
+                RunBacktestParams {
+                    equity_limit: Some(0),
+                    ..base_params("sma_crossover")
+                },
+            ),
+            (
+                "trades_limit",
+                RunBacktestParams {
+                    trades_limit: Some(0),
+                    ..base_params("sma_crossover")
+                },
+            ),
         ] {
-            assert!(check_page_limits(&p).is_err());
+            let err = check_page_limits(&p).unwrap_err();
+            assert!(err.message.contains(name), "{}", err.message);
         }
         assert!(check_page_limits(&base_params("sma_crossover")).is_ok());
     }
