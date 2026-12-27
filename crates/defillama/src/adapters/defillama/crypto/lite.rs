@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use finance_query_base::error::{ErrorCategory, FinanceError, Result};
 use finance_query_types::Provider;
 use futures::FutureExt;
-use futures::future::{BoxFuture, Shared};
+use futures::future::{BoxFuture, WeakShared};
 
 use super::super::DEFAULT_TIMEOUT;
 use super::super::models::LiteResponse;
@@ -15,8 +15,8 @@ use super::super::models::LiteResponse;
 /// How long one download serves every protocol lookup.
 const LITE_TTL: Duration = Duration::from_secs(60);
 
-type Download =
-    Shared<BoxFuture<'static, std::result::Result<Arc<LiteResponse>, Arc<FinanceError>>>>;
+type Outcome = std::result::Result<Arc<LiteResponse>, Arc<FinanceError>>;
+type Download = BoxFuture<'static, Outcome>;
 
 struct Entry {
     base_url: String,
@@ -27,7 +27,7 @@ struct Entry {
 struct InFlight {
     id: u64,
     base_url: String,
-    download: Download,
+    download: WeakShared<Download>,
 }
 
 struct State {
@@ -37,7 +37,8 @@ struct State {
 }
 
 /// The newest lite list, keyed by the API origin it came from. Lookups that
-/// arrive while a download runs share its result, failure included.
+/// arrive while a download runs share its result, failure included; a download
+/// every lookup abandoned is dropped with the last of them.
 pub(super) struct LiteCache(Mutex<State>);
 
 impl LiteCache {
@@ -72,9 +73,11 @@ impl LiteCache {
             let running = state
                 .in_flight
                 .as_ref()
-                .filter(|f| f.base_url == base_url && !matches!(f.download.peek(), Some(Err(_))));
+                .filter(|f| f.base_url == base_url)
+                .and_then(|f| Some((f.id, f.download.upgrade()?)))
+                .filter(|(_, download)| !matches!(download.peek(), Some(Err(_))));
             match running {
-                Some(running) => (running.id, running.download.clone()),
+                Some(running) => running,
                 None => {
                     let id = state.next_id;
                     state.next_id += 1;
@@ -82,10 +85,10 @@ impl LiteCache {
                         .map(|r| r.map(Arc::new).map_err(Arc::new))
                         .boxed()
                         .shared();
-                    state.in_flight = Some(InFlight {
+                    state.in_flight = download.downgrade().map(|weak| InFlight {
                         id,
                         base_url: base_url.to_string(),
-                        download: download.clone(),
+                        download: weak,
                     });
                     (id, download)
                 }
@@ -204,6 +207,28 @@ mod tests {
             assert_eq!(err.category(), ErrorCategory::Timeout);
             assert!(err.is_retriable());
         }
+
+        cache
+            .get_or_fetch("https://a", counting(&downloads, listed))
+            .await
+            .unwrap();
+        assert_eq!(downloads.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn an_abandoned_download_is_not_joined() {
+        let cache = LiteCache::new();
+        let downloads = Arc::new(AtomicUsize::new(0));
+        let stalled = Arc::clone(&downloads);
+
+        let abandoned = cache.get_or_fetch("https://a", move || {
+            async move {
+                stalled.fetch_add(1, Ordering::SeqCst);
+                futures::future::pending::<Result<LiteResponse>>().await
+            }
+            .boxed()
+        });
+        assert!(abandoned.now_or_never().is_none());
 
         cache
             .get_or_fetch("https://a", counting(&downloads, listed))
