@@ -796,7 +796,8 @@ pub struct FredSeriesParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct TreasuryYieldsParams {
-    /// Year to fetch yield curve data for (default: current year)
+    /// Year to fetch yield curve data for (default: the current New York year, or the previous year until
+    /// Treasury publishes the current one)
     pub year: Option<u32>,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
