@@ -8,7 +8,7 @@ use finance_query_server::graphql::{
     self,
     fields::{
         GQL_INDICATORS_VALID_FIELDS, INDICATOR_COMPOSITE_FIELDS, gql_string_list_literal,
-        unwrap_field, unwrap_ticker_field,
+        split_symbol_list, unwrap_field, unwrap_ticker_field,
     },
     pagination::{build_connection_selection, unwrap_nested_connection},
 };
@@ -53,7 +53,7 @@ pub(crate) async fn get_batch_indicators(
 ) -> impl IntoResponse {
     let gql_interval = gql_literal!(interval, params.interval);
     let gql_range = gql_literal!(time_range, params.range);
-    let syms: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let syms: Vec<&str> = split_symbol_list(&params.symbols);
     let syms_literal = gql_string_list_literal(&syms);
     let item_selection = batch_indicators_item_selection(params.fields.as_deref());
     let selection = build_connection_selection(&item_selection);

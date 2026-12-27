@@ -48,10 +48,9 @@ pub fn range_to_gql(range: TimeRange) -> Result<&'static str, McpError> {
 /// Split a comma-separated symbols param into a trimmed, non-empty list of
 /// at most [`limits::MAX_BATCH`] symbols.
 pub fn split_symbols(symbols: &str) -> Result<Vec<String>, McpError> {
-    let symbols: Vec<String> = symbols
-        .split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
+    let symbols: Vec<String> = finance_query_server::graphql::fields::split_symbol_list(symbols)
+        .into_iter()
+        .map(str::to_string)
         .collect();
     if symbols.len() > limits::MAX_BATCH {
         return Err(invalid_params(limits::batch_too_large()));

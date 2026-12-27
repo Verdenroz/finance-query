@@ -9,7 +9,7 @@ use finance_query_server::graphql::{
     self,
     fields::{
         FINANCIAL_LINE_ITEM_COMPOSITE_FIELDS, GQL_FINANCIAL_LINE_ITEM_VALID_FIELDS,
-        gql_string_list_literal, unwrap_field, unwrap_ticker_field,
+        gql_string_list_literal, split_symbol_list, unwrap_field, unwrap_ticker_field,
     },
 };
 use finance_query_server::params::{BatchFinancialsQuery, FinancialsQuery};
@@ -82,7 +82,7 @@ pub(crate) async fn get_batch_financials(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchFinancialsQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let syms_literal = gql_string_list_literal(&symbols);
     let item_selection = build_rest_composite_selection(
         params.fields.as_deref(),
