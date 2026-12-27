@@ -12,11 +12,10 @@ use crate::tools::gql::{
 use crate::tools::helpers::{interval_to_gql, range_to_gql, split_symbols};
 
 /// Whether the `indicators` composite sub-field should be expanded for the
-/// batch item selection: true when the caller didn't restrict `fields` at
-/// all, or explicitly asked for `indicators`.
+/// batch item selection: true unless `fields` names nothing but `symbol`.
 fn wants_indicators_field(field_list: Option<&[String]>) -> bool {
     field_list
-        .map(|fs| fs.iter().any(|f| f == "indicators"))
+        .map(|fs| fs.iter().any(|f| f != "symbol"))
         .unwrap_or(true)
 }
 
@@ -149,6 +148,12 @@ mod tests {
         // restriction that excludes everything, `indicators` included.
         let empty: Vec<String> = Vec::new();
         assert!(!wants_indicators_field(Some(&empty)));
+    }
+
+    #[test]
+    fn wants_indicators_field_true_when_an_indicator_is_named() {
+        let fields = vec!["sma20".to_string()];
+        assert!(wants_indicators_field(Some(&fields)));
     }
 
     #[test]
