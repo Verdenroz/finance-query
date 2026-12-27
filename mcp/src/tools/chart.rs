@@ -193,9 +193,6 @@ async fn get_one_chart(
     ]))
 }
 
-/// Build the selection for a batch charts response: `charts` is a
-/// connection of `{ symbol [chart <chart_sel>] }` nodes, and the nested
-/// `chart` block is left out entirely when not requested.
 /// Whether a batch item keeps its nested `chart`: true unless `fields` names
 /// nothing but `symbol`.
 fn wants_chart_field(field_list: Option<&[String]>) -> bool {
@@ -204,6 +201,9 @@ fn wants_chart_field(field_list: Option<&[String]>) -> bool {
         .unwrap_or(true)
 }
 
+/// Build the selection for a batch charts response: `charts` is a
+/// connection of `{ symbol [chart <chart_sel>] }` nodes, and the nested
+/// `chart` block is left out entirely when not requested.
 fn build_batch_chart_selection(want_chart: bool, chart_sel: &str) -> String {
     let mut node = String::from("{ symbol ");
     if want_chart {
