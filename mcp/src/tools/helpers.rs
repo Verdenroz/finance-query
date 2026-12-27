@@ -7,8 +7,8 @@ use crate::error::{invalid_params, unmapped_variant};
 
 /// Parse a raw interval string such as `1d`.
 pub fn parse_interval(s: &str) -> Result<Interval, McpError> {
-    s.parse()
-        .map_err(|_| invalid_params(format!("Invalid interval '{s}' (e.g. 1m, 1h, 1d)")))
+    s.parse::<Interval>()
+        .map_err(|e| invalid_params(format!("{e} (e.g. 1m, 1h, 1d)")))
 }
 
 /// Parse a raw range string such as `1mo`.
@@ -93,6 +93,13 @@ mod tests {
         ] {
             assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
         }
+    }
+
+    #[test]
+    fn ambiguous_interval_names_both_spellings() {
+        let err = parse_interval("1M").unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(err.message.contains("\"1mo\""), "{}", err.message);
     }
 
     #[test]

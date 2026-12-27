@@ -28,7 +28,11 @@ impl ParseEnumError {
 
 impl fmt::Display for ParseEnumError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "invalid {}: {:?}", self.kind, self.input)
+        write!(f, "invalid {}: {:?}", self.kind, self.input)?;
+        if self.kind == "Interval" && self.input.trim() == "1M" {
+            f.write_str(r#" is ambiguous, use "1m" (one minute) or "1mo" (one month)"#)?;
+        }
+        Ok(())
     }
 }
 

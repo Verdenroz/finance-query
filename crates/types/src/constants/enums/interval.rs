@@ -121,8 +121,15 @@ impl std::str::FromStr for Interval {
     /// Parses the same short codes returned by [`Interval::as_str`] (e.g. `"1d"`,
     /// `"1wk"`), case-insensitively. `"60m"` is also accepted as an alias for
     /// [`Interval::OneHour`] (Yahoo itself normalizes `60m` to `1h`).
+    ///
+    /// `"1M"` is rejected: it conventionally means one month, but would fold to
+    /// `"1m"`, one minute.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s.trim().to_lowercase().as_str() {
+        let code = s.trim();
+        if code == "1M" {
+            return Err(crate::ParseEnumError::new("Interval", s));
+        }
+        match code.to_lowercase().as_str() {
             "1m" => Ok(Interval::OneMinute),
             "2m" => Ok(Interval::TwoMinutes),
             "5m" => Ok(Interval::FiveMinutes),
@@ -191,6 +198,18 @@ mod tests {
             "bogus".parse::<Interval>(),
             Err(crate::ParseEnumError::new("Interval", "bogus"))
         );
+    }
+
+    #[test]
+    fn test_interval_from_str_rejects_ambiguous_1m() {
+        for input in ["1M", " 1M "] {
+            let message = input.parse::<Interval>().unwrap_err().to_string();
+            assert!(message.contains("\"1m\""), "{message}");
+            assert!(message.contains("\"1mo\""), "{message}");
+        }
+        assert_eq!("1m".parse(), Ok(Interval::OneMinute));
+        assert_eq!("1mo".parse(), Ok(Interval::OneMonth));
+        assert_eq!("1MO".parse(), Ok(Interval::OneMonth));
     }
 
     #[test]
