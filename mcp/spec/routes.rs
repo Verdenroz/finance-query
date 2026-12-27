@@ -16,7 +16,7 @@ soothfast::bench_main!();
 )]
 fn route_mcp_get_quote() {}
 
-/// Get similar stock recommendations and analyst ratings for a symbol.
+/// Get similar stocks (peer tickers with a similarity score) for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_recommendations`.
 #[soothfast::route(
@@ -496,7 +496,7 @@ fn route_mcp_get_key_metrics_ttm() {}
 )]
 fn route_mcp_get_ratios_ttm() {}
 
-/// Get an index's current constituent list, provider-routed (Wikipedia, S&P 500 only).
+/// Get an index's current constituent list. Wikipedia serves the S&P 500 keyless; FMP serves the Nasdaq 100 and Dow Jones when FMP_API_KEY is set.
 ///
 /// Implements `tools::FinanceTools::get_index_constituents`.
 #[soothfast::route(
@@ -676,7 +676,7 @@ fn route_mcp_get_filing_sections() {}
 )]
 fn route_mcp_get_risk_factors() {}
 
-/// Get a company's own press releases, distinct from get_news (press coverage). Routes through EDGAR 8-K exhibits, falling back to FMP/Alpha Vantage when configured.
+/// Get a company's own press releases, distinct from get_news (press coverage). Served by FMP when FMP_API_KEY is set, otherwise by EDGAR 8-K exhibits.
 ///
 /// Implements `tools::FinanceTools::get_press_releases`.
 #[soothfast::route(

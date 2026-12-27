@@ -120,7 +120,8 @@ pub struct MarketCalendarParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct CommodityParams {
-    /// Commodity symbol (e.g. "GCUSD" for gold, "CLUSD" for crude oil)
+    /// Commodity symbol in Yahoo format (e.g. "GC=F" for gold, "CL=F" for crude oil).
+    /// FMP spells these "GCUSD" and "CLUSD"; Alpha Vantage takes names such as "WTI".
     pub symbol: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -128,7 +129,8 @@ pub struct CommodityParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct FuturesParams {
-    /// Futures contract symbol (e.g. "ESM26" for E-mini S&P June 2026)
+    /// Futures symbol in Yahoo format (e.g. "ES=F" for the E-mini S&P 500).
+    /// Massive takes contract tickers such as "ESZ6".
     pub symbol: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -146,7 +148,7 @@ pub struct ForexParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct IndexConstituentsParams {
-    /// Index symbol (e.g. "^GSPC" for the S&P 500; Wikipedia-backed, S&P 500 only)
+    /// Index symbol (e.g. "^GSPC" for the S&P 500). "^NDX" and "^DJI" need FMP_API_KEY.
     pub symbol: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -973,7 +975,7 @@ impl FinanceTools {
         .await
     }
 
-    #[tool(description = "Get similar stock recommendations and analyst ratings for a symbol.")]
+    #[tool(description = "Get similar stocks (peer tickers with a similarity score) for a symbol.")]
     async fn get_recommendations(
         &self,
         p: Parameters<RecommendationsParams>,
@@ -1236,7 +1238,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get a company's own press releases, distinct from get_news (press coverage). Routes through EDGAR 8-K exhibits, falling back to FMP/Alpha Vantage when configured."
+        description = "Get a company's own press releases, distinct from get_news (press coverage). Served by FMP when FMP_API_KEY is set, otherwise by EDGAR 8-K exhibits."
     )]
     async fn get_press_releases(
         &self,
@@ -1278,7 +1280,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get an index's current constituent list, provider-routed (Wikipedia, S&P 500 only)."
+        description = "Get an index's current constituent list. Wikipedia serves the S&P 500 keyless; FMP serves the Nasdaq 100 and Dow Jones when FMP_API_KEY is set."
     )]
     async fn get_index_constituents(
         &self,
