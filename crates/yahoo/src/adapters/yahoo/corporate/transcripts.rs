@@ -121,19 +121,27 @@ pub async fn fetch_all_for_symbol(
 
 /// The transcripts that loaded. A failure a retry could fix (timeout, rate
 /// limit, server or network error) fails the whole list; a call whose
-/// transcript is missing or unreadable is skipped.
+/// transcript is missing or unreadable is skipped. When none loaded and one was
+/// unreadable, the first such failure is returned.
 fn keep_readable<T>(results: Vec<(String, Result<T>)>) -> Result<Vec<T>> {
     let mut kept = Vec::with_capacity(results.len());
+    let mut unreadable = None;
     for (label, result) in results {
         match result {
             Ok(transcript) => kept.push(transcript),
             Err(e) if e.is_retriable() => return Err(e),
             Err(e) => {
                 tracing::warn!(target: log_target!(), "Skipping transcript for {label}: {e}");
+                if !e.is_not_found() {
+                    unreadable.get_or_insert(e);
+                }
             }
         }
     }
-    Ok(kept)
+    match unreadable {
+        Some(e) if kept.is_empty() => Err(e),
+        _ => Ok(kept),
+    }
 }
 
 /// Find a matching earnings call from the list
@@ -276,8 +284,8 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn a_list_with_no_transcripts_is_not_found() {
+    /// The error for a one-call list whose transcript request gets `status`.
+    async fn list_error(status: usize, limit: Option<usize>) -> FinanceError {
         use finance_query_base::config::ClientConfig;
 
         let mut server = mockito::Server::new_async().await;
@@ -298,6 +306,14 @@ mod tests {
             .with_body("/quote/AAPL/earnings/AAPL-Q4-2024-earnings_call-218053.html")
             .create_async()
             .await;
+        let _transcript = server
+            .mock("GET", "/xhr/transcript")
+            .match_query(mockito::Matcher::Any)
+            .with_status(status)
+            .with_header("content-type", "application/json")
+            .with_body("{}")
+            .create_async()
+            .await;
         let client = YahooClient::new(ClientConfig {
             origin: Some(server.url().into()),
             ..ClientConfig::default()
@@ -305,12 +321,32 @@ mod tests {
         .await
         .unwrap();
 
-        let err = fetch_all_for_symbol(&client, "AAPL", Some(0))
+        fetch_all_for_symbol(&client, "AAPL", limit)
             .await
-            .unwrap_err();
+            .unwrap_err()
+    }
 
-        assert!(
-            matches!(err, FinanceError::SymbolNotFound { .. }),
+    #[tokio::test]
+    async fn a_list_with_no_calls_to_read_is_not_found() {
+        let err = list_error(200, Some(0)).await;
+
+        assert!(err.is_not_found(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn a_list_of_missing_transcripts_is_not_found() {
+        let err = list_error(404, None).await;
+
+        assert!(err.is_not_found(), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn a_list_of_unreadable_transcripts_is_a_parse_failure() {
+        let err = list_error(200, None).await;
+
+        assert_eq!(
+            err.category(),
+            finance_query_base::error::ErrorCategory::Parsing,
             "{err:?}"
         );
     }
