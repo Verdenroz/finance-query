@@ -117,21 +117,23 @@ fn paginate<T: Serialize>(
     items: &[T],
     limit: Option<u32>,
     cursor: Option<&str>,
-) -> serde_json::Value {
+) -> Result<serde_json::Value, McpError> {
     let start = cursor
-        .and_then(|c| c.parse::<usize>().ok())
+        .map(str::parse::<usize>)
+        .transpose()
+        .map_err(|e| invalid_params(format!("Invalid cursor: {e}")))?
         .unwrap_or(0)
         .min(items.len());
     let page_size = limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE) as usize;
     let end = start.saturating_add(page_size).min(items.len());
     let has_next_page = end < items.len();
-    serde_json::json!({
+    Ok(serde_json::json!({
         "items": items[start..end],
         "pageInfo": {
             "hasNextPage": has_next_page,
             "endCursor": if has_next_page { Some(end.to_string()) } else { None::<String> },
         }
-    })
+    }))
 }
 
 /// A zero limit would return an empty page whose cursor points back at itself.
@@ -147,8 +149,11 @@ fn check_page_limits(p: &RunBacktestParams) -> Result<(), McpError> {
     Ok(())
 }
 
-fn build_response(result: &BacktestResult, p: &RunBacktestParams) -> serde_json::Value {
-    serde_json::json!({
+fn build_response(
+    result: &BacktestResult,
+    p: &RunBacktestParams,
+) -> Result<serde_json::Value, McpError> {
+    Ok(serde_json::json!({
         "symbol": result.symbol,
         "strategyName": result.strategy_name,
         "startTimestamp": result.start_timestamp,
@@ -157,11 +162,11 @@ fn build_response(result: &BacktestResult, p: &RunBacktestParams) -> serde_json:
         "finalEquity": result.final_equity,
         "maxLeverageUsed": result.max_leverage_used,
         "metrics": result.metrics,
-        "equityCurve": paginate(&result.equity_curve, p.equity_limit, p.equity_cursor.as_deref()),
-        "trades": paginate(&result.trades, p.trades_limit, p.trades_cursor.as_deref()),
+        "equityCurve": paginate(&result.equity_curve, p.equity_limit, p.equity_cursor.as_deref())?,
+        "trades": paginate(&result.trades, p.trades_limit, p.trades_cursor.as_deref())?,
         "openPosition": result.open_position,
         "diagnostics": result.diagnostics,
-    })
+    }))
 }
 
 pub async fn run_backtest(p: RunBacktestParams) -> Result<CallToolResult, McpError> {
@@ -183,7 +188,7 @@ pub async fn run_backtest(p: RunBacktestParams) -> Result<CallToolResult, McpErr
         .await
         .map_err(lib_err)?;
 
-    let response = build_response(&result, &p);
+    let response = build_response(&result, &p)?;
     Ok(CallToolResult::success(vec![
         rmcp::model::ContentBlock::text(serde_json::to_string(&response).map_err(ser_err)?),
     ]))
@@ -440,16 +445,27 @@ mod tests {
     #[test]
     fn paginate_defaults_to_first_page_with_default_size() {
         let items: Vec<i32> = (0..30).collect();
-        let page = paginate(&items, None, None);
+        let page = paginate(&items, None, None).unwrap();
         assert_eq!(page["items"].as_array().unwrap().len(), 25);
         assert_eq!(page["pageInfo"]["hasNextPage"], true);
         assert_eq!(page["pageInfo"]["endCursor"], "25");
     }
 
     #[test]
+    fn paginate_rejects_a_malformed_cursor() {
+        let err = paginate(&[1, 2, 3], Some(1), Some("garbage")).unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+        assert!(
+            err.message.starts_with("Invalid cursor: "),
+            "{}",
+            err.message
+        );
+    }
+
+    #[test]
     fn paginate_honors_cursor_and_limit() {
         let items: Vec<i32> = (0..30).collect();
-        let page = paginate(&items, Some(10), Some("25"));
+        let page = paginate(&items, Some(10), Some("25")).unwrap();
         let got: Vec<i64> = page["items"]
             .as_array()
             .unwrap()
