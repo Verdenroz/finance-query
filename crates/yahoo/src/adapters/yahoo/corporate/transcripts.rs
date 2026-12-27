@@ -72,7 +72,7 @@ pub async fn fetch_for_symbol(
 ) -> Result<EarningsTranscript> {
     let quartr_id = get_quartr_id(client, symbol).await?;
     let calls = scrape_earnings_calls(client.config(), symbol).await?;
-    let call = find_matching_call(&calls, quarter, year)?;
+    let call = find_matching_call(symbol, &calls, quarter, year)?;
     fetch(client, symbol, call, &quartr_id).await
 }
 
@@ -110,9 +110,9 @@ pub async fn fetch_all_for_symbol(
     let results = keep_readable(futures::future::join_all(fetches).await)?;
 
     if results.is_empty() {
-        return Err(FinanceError::response_structure(
-            "transcripts",
-            format!("No transcripts could be fetched for {}", symbol),
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            "no earnings call transcript could be fetched",
         ));
     }
 
@@ -137,11 +137,12 @@ fn keep_readable<T>(results: Vec<(String, Result<T>)>) -> Result<Vec<T>> {
 }
 
 /// Find a matching earnings call from the list
-fn find_matching_call(
-    calls: &[EarningsCall],
+fn find_matching_call<'a>(
+    symbol: &str,
+    calls: &'a [EarningsCall],
     quarter: Option<FiscalQuarter>,
     year: Option<i32>,
-) -> Result<&EarningsCall> {
+) -> Result<&'a EarningsCall> {
     match (quarter, year) {
         (Some(q), Some(y)) => calls
             .iter()
@@ -152,10 +153,7 @@ fn find_matching_call(
                     && c.year == Some(y)
             })
             .ok_or_else(|| {
-                FinanceError::response_structure(
-                    "earnings_call",
-                    format!("No earnings call found for {} {}", q, y),
-                )
+                FinanceError::symbol_not_found(symbol, format!("no earnings call for {q} {y}"))
             }),
         (Some(q), None) => calls
             .iter()
@@ -165,20 +163,14 @@ fn find_matching_call(
                     .is_some_and(|cq| cq.eq_ignore_ascii_case(q.as_str()))
             })
             .ok_or_else(|| {
-                FinanceError::response_structure(
-                    "earnings_call",
-                    format!("No earnings call found for quarter {}", q),
-                )
+                FinanceError::symbol_not_found(symbol, format!("no earnings call for quarter {q}"))
             }),
         (None, Some(y)) => calls.iter().find(|c| c.year == Some(y)).ok_or_else(|| {
-            FinanceError::response_structure(
-                "earnings_call",
-                format!("No earnings call found for year {}", y),
-            )
+            FinanceError::symbol_not_found(symbol, format!("no earnings call for year {y}"))
         }),
-        (None, None) => calls.first().ok_or_else(|| {
-            FinanceError::response_structure("earnings_call", "No earnings calls available")
-        }),
+        (None, None) => calls
+            .first()
+            .ok_or_else(|| FinanceError::symbol_not_found(symbol, "no earnings calls")),
     }
 }
 
@@ -231,7 +223,7 @@ mod tests {
             },
         ];
 
-        let result = find_matching_call(&calls, None, None).unwrap();
+        let result = find_matching_call("AAPL", &calls, None, None).unwrap();
         assert_eq!(result.event_id, "1");
     }
 
@@ -254,8 +246,73 @@ mod tests {
             },
         ];
 
-        let result = find_matching_call(&calls, Some(FiscalQuarter::Q3), Some(2024)).unwrap();
+        let result =
+            find_matching_call("AAPL", &calls, Some(FiscalQuarter::Q3), Some(2024)).unwrap();
         assert_eq!(result.event_id, "2");
+    }
+
+    #[test]
+    fn a_call_missing_from_the_list_is_not_found() {
+        let calls = [EarningsCall {
+            event_id: "1".to_string(),
+            quarter: Some("Q4".to_string()),
+            year: Some(2024),
+            title: "Q4 2024".to_string(),
+            url: String::new(),
+        }];
+        let wanted = [
+            (&calls[..], Some(FiscalQuarter::Q1), Some(1990)),
+            (&calls[..], Some(FiscalQuarter::Q1), None),
+            (&calls[..], None, Some(1990)),
+            (&calls[..0], None, None),
+        ];
+
+        for (calls, quarter, year) in wanted {
+            let err = find_matching_call("AAPL", calls, quarter, year).unwrap_err();
+            assert!(
+                matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "AAPL"),
+                "{quarter:?} {year:?}: {err:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_list_with_no_transcripts_is_not_found() {
+        use finance_query_base::config::ClientConfig;
+
+        let mut server = mockito::Server::new_async().await;
+        let _auth = server
+            .mock("GET", mockito::Matcher::Any)
+            .with_body("crumb")
+            .create_async()
+            .await;
+        let _quote_type = server
+            .mock("GET", "/v1/finance/quoteType/AAPL")
+            .match_query(mockito::Matcher::Any)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"quoteType":{"result":[{"quartrId":"4742"}]}}"#)
+            .create_async()
+            .await;
+        let _page = server
+            .mock("GET", "/quote/AAPL")
+            .with_body("/quote/AAPL/earnings/AAPL-Q4-2024-earnings_call-218053.html")
+            .create_async()
+            .await;
+        let client = YahooClient::new(ClientConfig {
+            origin: Some(server.url().into()),
+            ..ClientConfig::default()
+        })
+        .await
+        .unwrap();
+
+        let err = fetch_all_for_symbol(&client, "AAPL", Some(0))
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]

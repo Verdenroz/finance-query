@@ -40,10 +40,7 @@ fn dei_employee_counts(facts: &CompanyFacts, symbol: &str) -> Result<Vec<Employe
         .and_then(|dei| dei.0.get("EntityNumberOfEmployees"))
         .and_then(|concept| concept.units.get("pure"))
         .ok_or_else(|| {
-            FinanceError::response_structure(
-                "facts.dei.EntityNumberOfEmployees",
-                format!("{symbol} does not report this tag"),
-            )
+            FinanceError::symbol_not_found(symbol, "does not report EntityNumberOfEmployees")
         })?;
 
     let mut out: Vec<EmployeeCount> = units
@@ -134,7 +131,11 @@ mod tests {
         }))
         .unwrap();
 
-        assert!(dei_employee_counts(&facts, "AAPL").is_err());
+        let err = dei_employee_counts(&facts, "AAPL").unwrap_err();
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
     }
 
     /// HII tags `dei:EntityNumberOfEmployees`; most filers (including AAPL)
