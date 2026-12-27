@@ -212,8 +212,9 @@ impl Tickers {
     /// Collect upcoming financial events for every symbol.
     ///
     /// Each symbol gets its earnings, dividend, and standard-monthly
-    /// options-expiration events in a UTC window from the start of the current
-    /// UTC day through the end of `until`, sorted ascending by timestamp. When an `ECONOMIC` provider serves
+    /// options-expiration events in the window `Ticker::calendar` uses, from
+    /// midnight UTC of today's New York date through the end of `until`, sorted
+    /// ascending by timestamp. When an `ECONOMIC` provider serves
     /// release dates, major economic releases (CPI, NFP, GDP, …) in the same
     /// window go in [`BatchCalendarResponse::economic`].
     ///
@@ -224,9 +225,9 @@ impl Tickers {
     /// # Errors
     ///
     /// Returns [`FinanceError::InvalidParameter`](crate::FinanceError::InvalidParameter)
-    /// when `until` is more than one day before the current UTC day. The day
-    /// before is read as today, so a caller whose local date trails UTC is not
-    /// rejected.
+    /// when `until` is more than one day before today's New York date. The day
+    /// before is read as today, so a caller whose local date trails New York is
+    /// not rejected.
     ///
     /// # Example
     ///
@@ -622,9 +623,9 @@ mod tests {
             .build()
             .await
             .unwrap();
-        let two_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(2);
+        let three_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(3);
 
-        let err = tickers.calendar(two_days_ago).await.unwrap_err();
+        let err = tickers.calendar(three_days_ago).await.unwrap_err();
 
         assert!(
             matches!(err, crate::FinanceError::InvalidParameter { .. }),

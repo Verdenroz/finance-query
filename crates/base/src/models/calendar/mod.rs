@@ -438,6 +438,34 @@ mod tests {
     }
 
     #[test]
+    fn todays_events_stay_in_the_window_on_a_new_york_evening() {
+        use crate::models::economic::ReleaseDate;
+        use crate::support::calendar::{build_economic_events, calendar_window};
+
+        let nine_pm_in_new_york = "2026-12-29T02:00:00Z".parse().unwrap();
+        let today = NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
+        let ex_dividend = crate::kit::common::dates::midnight_epoch(today);
+        let after_the_close = ex_dividend + 21 * 3600 + 1800;
+        let cal: CalendarEvents = serde_json::from_value(json!({
+            "earnings": {"earningsDate": [{"raw": after_the_close, "fmt": "2026-12-28"}]},
+            "exDividendDate": {"raw": ex_dividend, "fmt": "2026-12-28"}
+        }))
+        .unwrap();
+        let cpi = ReleaseDate {
+            release_id: 10,
+            release_name: "Consumer Price Index".to_string(),
+            date: today,
+        };
+
+        let window = calendar_window(today, nine_pm_in_new_york).unwrap();
+        let events = build_symbol_events("AAPL", Some(&cal), None, &[], None, window);
+        let economic = build_economic_events(vec![cpi], window);
+
+        assert_eq!(events.len(), 2, "{events:?}");
+        assert_eq!(economic.len(), 1);
+    }
+
+    #[test]
     fn builds_earnings_dividend_events_in_window() {
         let cal = sample_calendar();
         let window = (1_770_000_000, 1_773_000_000);

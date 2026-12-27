@@ -1177,8 +1177,8 @@ Puts:
 `calendar(until)` aggregates this symbol's upcoming events into one list sorted
 ascending by timestamp: earnings (with analyst estimates), ex-dividend and
 dividend-payment dates, and standard monthly options expirations. Events are
-limited to a UTC window from the start of the current UTC day through the end
-of `until`. The day before the current UTC day is read as today, and an earlier
+limited to a window from midnight UTC of today's New York date through the end
+of `until` (UTC). The day before today is read as today, and an earlier
 date returns `FinanceError::InvalidParameter`. When an `ECONOMIC` provider
 serves release dates (FRED with the `fred` feature, or your own adapter),
 market-wide economic releases (CPI, NFP, GDP, …) are appended with a `None`
