@@ -60,7 +60,7 @@ pub(crate) async fn get_fred_series(
 
 /// GET /v2/fred/treasury-yields
 ///
-/// Query: `year` (u32, default: current year)
+/// Query: `year` (u32, default: the current New York year, or the previous year until the current one is published)
 pub(crate) async fn get_fred_treasury_yields(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<TreasuryYieldsQuery>,

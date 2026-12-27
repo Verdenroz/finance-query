@@ -375,21 +375,21 @@ impl RootMetadataQuery {
     async fn treasury_yields(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Calendar year (default: current year)")] year: Option<i32>,
+        #[graphql(
+            desc = "Calendar year (default: the current New York year, or the previous year until Treasury publishes the current one)"
+        )]
+        year: Option<i32>,
         #[graphql(desc = "Max rows to return; omitted = every matching row in one page")]
         first: Option<i32>,
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
     ) -> Result<Page<GqlTreasuryYield>> {
         let state = ctx.data::<AppState>()?;
-        let year = year.unwrap_or_else(|| {
-            chrono::Utc::now()
-                .format("%Y")
-                .to_string()
-                .parse()
-                .unwrap_or(2025)
-        });
-        let json = crate::services::fred::get_treasury_yields(&state.cache, year as u32)
+        let year = year
+            .map(u32::try_from)
+            .transpose()
+            .map_err(|_| bad_request("`year` must not be negative"))?;
+        let json = crate::services::fred::get_treasury_yields(&state.cache, year)
             .await
             .map_err(to_gql_error)?;
         let rows: Vec<GqlTreasuryYield> = from_gql_json(json)?;
