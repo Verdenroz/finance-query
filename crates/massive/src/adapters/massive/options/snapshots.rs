@@ -5,10 +5,10 @@ use finance_query_base::support::common::dates::parse_date;
 use serde::{Deserialize, Serialize};
 
 use finance_query_base::Provider;
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::options::OptionContract;
 use finance_query_base::models::options::Options;
-use finance_query_base::providers::{Operation, build_options};
+use finance_query_base::providers::build_options;
 use finance_query_base::support::common::encode_path_segment;
 
 use super::super::build_client;
@@ -240,7 +240,7 @@ pub(crate) async fn full_chain_snapshots_at(
 /// Follows every page of the chain, 250 contracts per request, so
 /// `expiration_dates` lists every expiration and no contract is dropped. A
 /// chain longer than 10,000 contracts is an error. A `date` no contract
-/// expires on is `NotSupported`, so dispatch falls through to the next provider.
+/// expires on is a not-found error, so dispatch falls through to the next provider.
 pub async fn fetch_options_response(
     symbol: &str,
     date: Option<chrono::NaiveDate>,
@@ -260,8 +260,11 @@ async fn options_at(
     }
 
     let snapshots = chain_snapshots(client, symbol, &params).await?;
-    if date.is_some() && snapshots.is_empty() {
-        return Err(Operation::Options.not_supported(Provider::Massive));
+    if let Some(date) = date.filter(|_| snapshots.is_empty()) {
+        return Err(FinanceError::symbol_not_found(
+            symbol,
+            format!("Massive lists no contracts expiring on {date}"),
+        ));
     }
 
     // Collect unique expiration dates (sorted).
@@ -357,7 +360,7 @@ mod tests {
         .await
         .unwrap_err();
 
-        assert!(err.is_not_served(), "{err}");
+        assert!(err.is_not_found(), "{err}");
     }
 
     #[tokio::test]

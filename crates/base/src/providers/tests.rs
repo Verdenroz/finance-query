@@ -1033,3 +1033,60 @@ async fn not_found_outranks_an_auth_error() {
     assert_reports(not_found, auth_failed, Fetch::Sequential).await;
     assert_reports(not_found, auth_failed, Fetch::Parallel).await;
 }
+
+struct NoContracts;
+
+impl ProviderCore for NoContracts {
+    fn id(&self) -> Provider {
+        Provider::Massive
+    }
+}
+
+#[async_trait::async_trait]
+impl OptionsProvider for NoContracts {
+    async fn fetch_options(
+        &self,
+        symbol: &str,
+        _: Option<chrono::NaiveDate>,
+    ) -> Result<crate::models::options::Options> {
+        Err(FinanceError::symbol_not_found(
+            symbol,
+            "no contracts expire on that date",
+        ))
+    }
+}
+
+impl ProviderAdapter for NoContracts {
+    fn as_options(&self) -> Option<&dyn OptionsProvider> {
+        Some(self)
+    }
+}
+
+#[tokio::test]
+async fn an_empty_options_answer_falls_through_to_the_next_provider() {
+    let counting = super::mock::CountingProvider::new();
+    let set = ProviderSet::new(
+        vec![
+            Arc::new(NoContracts) as Arc<dyn ProviderAdapter>,
+            counting.clone() as Arc<dyn ProviderAdapter>,
+        ],
+        Routes::new(Fetch::Sequential)
+            .route(Capability::OPTIONS, [Provider::Massive, Provider::Yahoo]),
+    );
+
+    let options = set
+        .fetch(Capability::OPTIONS, |p| {
+            let p = p.clone();
+            async move {
+                p.as_options()
+                    .ok_or_else(|| p.not_supported(Operation::Options))?
+                    .fetch_options("AAPL", chrono::NaiveDate::from_ymd_opt(2025, 1, 18))
+                    .await
+            }
+        })
+        .await
+        .expect("the next provider answers");
+
+    assert_eq!(options.provider_id, Some(Provider::Yahoo));
+    assert_eq!(counting.options(), 1);
+}
