@@ -992,3 +992,43 @@ fn a_full_scale_out_reversal_fills_like_the_single_symbol_engine() {
         ScaleOutThenReverse
     });
 }
+
+struct ExitThenReenter;
+
+impl Strategy for ExitThenReenter {
+    fn name(&self) -> &str {
+        "exit-then-reenter"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(match (ctx.index, ctx.has_position()) {
+            (0 | 6, false) => ctx.signal_long(),
+            (2, true) => ctx.signal_exit(),
+            _ => Signal::hold(),
+        })
+    }
+}
+
+#[test]
+fn max_idle_counts_the_gap_before_a_position_left_open() {
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let candles: Vec<Candle> = (0..10)
+        .map(|i| Candle::__new(i * 86400, 100.0, 101.0, 99.0, 100.0, 1_000.0, None, None))
+        .collect();
+    let portfolio = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(&[SymbolData::new("X", candles)], |_| ExitThenReenter)
+        .unwrap();
+
+    assert_eq!(portfolio.symbols["X"].trades.len(), 1);
+    assert_eq!(portfolio.symbols["X"].metrics.max_idle_secs, 4 * 86400);
+    assert_eq!(portfolio.portfolio_metrics.max_idle_secs, 4 * 86400);
+}

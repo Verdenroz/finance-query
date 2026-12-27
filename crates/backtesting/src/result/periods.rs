@@ -4,7 +4,7 @@ use chrono::{Datelike, Weekday};
 
 use super::stats::{
     calculate_periodic_returns, calculate_time_in_market, datetime_from_timestamp,
-    infer_bars_per_year, partial_period_adjust,
+    infer_bars_per_year, max_idle_within, partial_period_adjust,
 };
 use super::{BacktestResult, EquityPoint, PerformanceMetrics};
 use crate::position::Trade;
@@ -20,8 +20,9 @@ impl BacktestResult {
     /// the year's own running peak, starting at that opening equity.
     ///
     /// Years with no closed trades are omitted from the result.
-    /// `time_in_market` counts the time any position was open within the year,
-    /// whichever year it closed in, including one still open at the end.
+    /// `time_in_market` and `max_idle_secs` count every position open within
+    /// the year, whichever year it closed in, including one still open at the
+    /// end. A year with one position open in it has a `max_idle_secs` of 0.
     ///
     /// # Caveats
     ///
@@ -161,6 +162,20 @@ impl BacktestResult {
             }
         }
 
+        // Every position's span, open one included, sorted once by entry. O(T log T)
+        let run_end = self.equity_curve.last().map_or(0, |p| p.timestamp);
+        let mut spans: Vec<(i64, i64)> = self
+            .trades
+            .iter()
+            .map(|t| (t.entry_timestamp, t.exit_timestamp))
+            .chain(
+                self.open_position
+                    .iter()
+                    .map(|p| (p.entry_timestamp, run_end)),
+            )
+            .collect();
+        spans.sort_unstable();
+
         // Index range of each period in the time-ordered equity curve. O(N)
         let mut ranges: BTreeMap<K, (usize, usize)> = BTreeMap::new();
         for (i, p) in self.equity_curve.iter().enumerate() {
@@ -193,21 +208,17 @@ impl BacktestResult {
                     self.config.risk_free_rate,
                     self.config.bars_per_year,
                 );
+                let (start, end) = match (equity_slice.first(), equity_slice.last()) {
+                    (Some(first), Some(last)) => (first.timestamp, last.timestamp),
+                    _ => (0, 0),
+                };
                 let mut metrics = PerformanceMetrics {
                     time_in_market: calculate_time_in_market(&self.trades, &equity_slice),
+                    max_idle_secs: max_idle_within(&spans, start, end),
                     ..metrics
                 };
-                if let (Some(pos), Some(first), Some(last)) = (
-                    &self.open_position,
-                    equity_slice.first(),
-                    equity_slice.last(),
-                ) {
-                    metrics.add_open_position_time(
-                        pos,
-                        &self.trades,
-                        first.timestamp,
-                        last.timestamp,
-                    );
+                if let Some(pos) = &self.open_position {
+                    metrics.add_open_position_time(pos, &self.trades, start, end);
                 }
                 (key, partial_period_adjust(metrics, &equity_slice))
             })
@@ -324,6 +335,28 @@ mod tests {
             "{held_2022} vs {expected}"
         );
         assert_eq!(years[&2023].time_in_market, 1.0);
+    }
+
+    #[test]
+    fn by_year_max_idle_counts_a_trade_closed_the_next_year_as_held() {
+        let mut equity = Vec::new();
+        let mut t = ts("2022-01-03");
+        while t <= ts("2023-12-29") {
+            equity.push(equity_point(t, 10_000.0, 0.0));
+            t += 86_400;
+        }
+        let first = make_trade_timed(100.0, 0.01, ts("2022-01-10"), ts("2022-02-01"));
+        let carried_out = make_trade_timed(100.0, 0.01, ts("2022-03-01"), ts("2023-01-31"));
+        let last = make_trade_timed(100.0, 0.01, ts("2022-11-01"), ts("2022-12-01"));
+        let result = make_result(vec![first, carried_out, last], equity);
+
+        let years = result.by_year();
+
+        assert_eq!(
+            years[&2022].max_idle_secs,
+            ts("2022-03-01") - ts("2022-02-01")
+        );
+        assert_eq!(years[&2023].max_idle_secs, 0);
     }
 
     // ── by_year ───────────────────────────────────────────────────────────────
