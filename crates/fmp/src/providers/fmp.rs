@@ -579,7 +579,7 @@ fn within_window(
 }
 
 fn range_dates(range: TimeRange) -> (NaiveDate, NaiveDate) {
-    let to = chrono::Utc::now().date_naive();
+    let to = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
     let days = match range {
         TimeRange::YearToDate => i64::from(to.ordinal0()),
         _ => range.approx_duration_secs() / 86_400,

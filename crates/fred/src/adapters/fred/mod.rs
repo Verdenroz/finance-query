@@ -154,7 +154,8 @@ pub(crate) async fn latest_observation(
 /// Returns [`FinanceError::ProviderNotConfigured`] if neither [`init`] nor
 /// `FRED_API_KEY` is set.
 pub async fn release_dates() -> Result<Vec<ReleaseDate>> {
-    let today = chrono::Utc::now().format("%Y-%m-%d").to_string();
+    let today =
+        finance_query_base::support::calendar::new_york_date(chrono::Utc::now()).to_string();
     build_client()?.release_dates(&today, "9999-12-31").await
 }
 

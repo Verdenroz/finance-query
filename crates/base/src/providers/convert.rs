@@ -61,14 +61,10 @@ pub fn build_options(
 }
 
 pub fn range_to_dates(range: crate::TimeRange) -> (String, String) {
-    use chrono::{Datelike, Utc};
-    let end = Utc::now();
+    use chrono::Datelike;
+    let end = crate::models::calendar::release::new_york_date(chrono::Utc::now());
     if range == crate::TimeRange::YearToDate {
-        let year = end.year();
-        let start = chrono::NaiveDate::from_ymd_opt(year, 1, 1)
-            .and_then(|d| d.and_hms_opt(0, 0, 0))
-            .map(|dt| dt.and_utc())
-            .unwrap_or(end);
+        let start = chrono::NaiveDate::from_ymd_opt(end.year(), 1, 1).unwrap_or(end);
         return (
             start.format("%Y-%m-%d").to_string(),
             end.format("%Y-%m-%d").to_string(),

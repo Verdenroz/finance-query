@@ -47,7 +47,10 @@ pub async fn get_market_calendar(
     from: Option<NaiveDate>,
     to: Option<NaiveDate>,
 ) -> ServiceResult {
-    let range = range(kind, from, to, Utc::now().date_naive());
+    let today = Utc::now()
+        .with_timezone(&chrono_tz::America::New_York)
+        .date_naive();
+    let range = range(kind, from, to, today);
     let (from, to) = range
         .map(|(from, to)| (from.to_string(), to.to_string()))
         .unwrap_or_default();
