@@ -964,9 +964,7 @@ impl Ticker {
     }
 
     /// Fetch the aggregated analyst price-target consensus (high/low/mean/median)
-    /// via the configured [`Capability::FUNDAMENTALS`] provider (currently FMP
-    /// only). Route with
-    /// `.route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])`.
+    /// via the configured [`Capability::FUNDAMENTALS`] provider (Yahoo or FMP).
     pub async fn price_target_consensus(
         &self,
     ) -> Result<crate::models::fundamentals::PriceTargetConsensus> {
@@ -996,9 +994,9 @@ impl Ticker {
 
     /// Fetch the aggregated analyst rating consensus (grade distribution plus a
     /// headline label) via the configured [`Capability::FUNDAMENTALS`] provider
-    /// (currently FMP only). Distinct from
-    /// [`recommendation_trend`](Self::recommendation_trend), Yahoo's monthly
-    /// buy, hold and sell counts.
+    /// (Yahoo or FMP). From Yahoo it is the current month of
+    /// [`recommendation_trend`](Self::recommendation_trend), with no headline
+    /// label.
     pub async fn rating_consensus(&self) -> Result<crate::models::fundamentals::RatingConsensus> {
         ticker_fetch!(
             self,
@@ -1010,7 +1008,7 @@ impl Ticker {
     }
 
     /// Fetch the trailing-twelve-month key-metrics snapshot via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently FMP only).
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo or FMP).
     ///
     /// A TTM snapshot is a single always-current rollup, so callers do not need
     /// to fetch the latest fiscal period and reason about whether it is still
@@ -1026,7 +1024,7 @@ impl Ticker {
     }
 
     /// Fetch the trailing-twelve-month financial-ratios snapshot via the
-    /// configured [`Capability::FUNDAMENTALS`] provider (currently FMP only).
+    /// configured [`Capability::FUNDAMENTALS`] provider (Yahoo or FMP).
     pub async fn ratios_ttm(&self) -> Result<crate::models::fundamentals::FinancialRatiosTtm> {
         ticker_fetch!(
             self,
@@ -1038,8 +1036,8 @@ impl Ticker {
     }
 
     /// Fetch reported executive compensation (most recent fiscal year first)
-    /// via the configured [`Capability::CORPORATE`] provider (currently FMP
-    /// only). Extracted from DEF 14A proxy statements, so it lags the filing.
+    /// via the configured [`Capability::CORPORATE`] provider (EDGAR or FMP).
+    /// Extracted from DEF 14A proxy statements, so it lags the filing.
     pub async fn executive_compensation(
         &self,
     ) -> Result<Vec<crate::models::corporate::governance::ExecutiveCompensation>> {
@@ -1053,7 +1051,7 @@ impl Ticker {
     }
 
     /// Fetch reported employee headcount history (most recent period first) via
-    /// the configured [`Capability::CORPORATE`] provider (currently FMP only).
+    /// the configured [`Capability::CORPORATE`] provider (EDGAR or FMP).
     /// Taken from 10-K cover pages, so it is annual.
     pub async fn employee_count(
         &self,
@@ -1097,9 +1095,9 @@ impl Ticker {
     }
 
     /// Fetch the raw per-analyst grade-action history via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently FMP only). Distinct
-    /// from [`rating_consensus`](Self::rating_consensus), which returns the
-    /// aggregated rollup over this same history.
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo or FMP). Distinct from
+    /// [`rating_consensus`](Self::rating_consensus), which returns an aggregated
+    /// rollup of analyst grades.
     pub async fn grading_actions(&self) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
         ticker_fetch!(
             self,
