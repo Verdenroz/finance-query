@@ -56,7 +56,8 @@ impl Routes {
         }
     }
 
-    /// Route one capability to an ordered list of providers.
+    /// Route a capability to an ordered list of providers. A combined set such
+    /// as `QUOTE | CHART` routes each capability in it.
     ///
     /// Without this a hand-built table is empty and every capability falls
     /// back to its default, so a registered adapter would never be reached.
@@ -76,19 +77,22 @@ impl Routes {
         self.insert(cap, providers, Some(fetch))
     }
 
+    /// Dispatch looks routes up one capability at a time, so a combined `cap`
+    /// is stored under each capability in it.
     fn insert(
         mut self,
         cap: Capability,
         providers: impl IntoIterator<Item = Provider>,
         fetch: Option<Fetch>,
     ) -> Self {
-        self.map.insert(
-            cap,
-            Route {
-                providers: providers.into_iter().collect(),
+        let providers: Vec<Provider> = providers.into_iter().collect();
+        for single in Capability::all().filter(|single| cap.contains(*single)) {
+            let route = Route {
+                providers: providers.clone(),
                 fetch,
-            },
-        );
+            };
+            self.map.insert(single, route);
+        }
         self
     }
 
