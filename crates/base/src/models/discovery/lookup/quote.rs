@@ -48,6 +48,7 @@ pub struct LookupQuote {
     pub regular_market_change: Option<f64>,
     /// Price change percent
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(alias = "regularMarketPercentChange")]
     pub regular_market_change_percent: Option<f64>,
     /// Previous close price
     #[serde(skip_serializing_if = "Option::is_none")]
