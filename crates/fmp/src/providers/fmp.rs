@@ -579,12 +579,21 @@ fn within_window(
 }
 
 fn range_dates(range: TimeRange) -> (NaiveDate, NaiveDate) {
-    let to = chrono::Utc::now().date_naive();
-    let days = match range {
-        TimeRange::YearToDate => i64::from(to.ordinal0()),
-        _ => range.approx_duration_secs() / 86_400,
+    range_dates_at(range, chrono::Utc::now())
+}
+
+/// Ends on the UTC date, the day crypto and forex bars run on; year-to-date
+/// starts on January 1 of the New York year.
+fn range_dates_at(range: TimeRange, now: chrono::DateTime<chrono::Utc>) -> (NaiveDate, NaiveDate) {
+    let to = now.date_naive();
+    let from = match range {
+        TimeRange::YearToDate => {
+            let year = finance_query_base::support::calendar::new_york_date(now).year();
+            NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or(to)
+        }
+        _ => to - chrono::Duration::days(range.approx_duration_secs() / 86_400),
     };
-    (to - chrono::Duration::days(days), to)
+    (from, to)
 }
 
 /// FMP's native intraday intervals; its historical-chart endpoint documents
@@ -603,6 +612,21 @@ fn fmp_interval_str(interval: Interval) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn year_to_date_on_new_years_eve_evening_keeps_the_new_york_year_and_the_utc_end() {
+        let evening = "2027-01-01T01:30:00Z".parse().unwrap();
+        let day = |s: &str| s.parse::<NaiveDate>().unwrap();
+
+        assert_eq!(
+            range_dates_at(TimeRange::YearToDate, evening),
+            (day("2026-01-01"), day("2027-01-01"))
+        );
+        assert_eq!(
+            range_dates_at(TimeRange::OneDay, evening).1,
+            day("2027-01-01")
+        );
+    }
 
     #[test]
     fn fmp_interval_str_maps_native_intraday_intervals_only() {

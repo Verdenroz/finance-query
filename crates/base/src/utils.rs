@@ -5,7 +5,7 @@ use crate::models::chart::{CapitalGain, Dividend, Split};
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use tokio::sync::{Mutex, RwLock};
 // tokio's Instant tracks the runtime clock, so TTL expiry is testable under
 // `tokio::time::pause`. Outside tests it is std::time::Instant.
@@ -54,15 +54,6 @@ impl<K: Eq + Hash + Clone> FetchGuards<K> {
         }
         result
     }
-}
-
-/// Returns the current time as Unix timestamp in seconds.
-#[inline]
-pub fn now_unix_secs() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64
 }
 
 /// Default number of entries before we trigger an eviction sweep.
@@ -221,36 +212,23 @@ impl HasTimestamp for CapitalGain {
 
 /// Calculate cutoff timestamp for a given time range
 pub fn range_to_cutoff(range: TimeRange) -> i64 {
-    let now = now_unix_secs();
-
-    const DAY: i64 = 86400;
-
-    match range {
-        TimeRange::YearToDate => {
-            // Compute Jan 1 00:00:00 UTC of the current year from the Unix timestamp.
-            // Algorithm: convert epoch seconds to days, walk the Gregorian calendar.
-            let epoch_days = now / DAY;
-            let mut year = 1970i32;
-            let mut remaining = epoch_days;
-            loop {
-                let days_in_year = if is_leap_year(year) { 366 } else { 365 };
-                if remaining < days_in_year {
-                    break;
-                }
-                remaining -= days_in_year;
-                year += 1;
-            }
-            // Jan 1 of `year` is (epoch_days - remaining) days from epoch
-            (epoch_days - remaining) * DAY
-        }
-        TimeRange::Max => 0, // No cutoff
-        range => now - range.approx_duration_secs(),
-    }
+    cutoff_at(range, chrono::Utc::now())
 }
 
-/// Returns true if `year` is a Gregorian leap year.
-const fn is_leap_year(year: i32) -> bool {
-    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+/// The cutoff for `range` at `now`. Year-to-date starts at midnight UTC on
+/// January 1 of the New York year.
+fn cutoff_at(range: TimeRange, now: chrono::DateTime<chrono::Utc>) -> i64 {
+    use chrono::Datelike;
+    match range {
+        TimeRange::YearToDate => {
+            let year = crate::models::calendar::release::new_york_date(now).year();
+            chrono::NaiveDate::from_ymd_opt(year, 1, 1)
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+                .map_or(0, |d| d.and_utc().timestamp())
+        }
+        TimeRange::Max => 0, // No cutoff
+        range => now.timestamp() - range.approx_duration_secs(),
+    }
 }
 
 /// Filter a list of timestamped items by time range
@@ -270,6 +248,14 @@ pub fn filter_by_range<T: HasTimestamp>(items: Vec<T>, range: TimeRange) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn year_to_date_on_new_years_eve_evening_keeps_the_new_york_year() {
+        let evening = "2027-01-01T01:30:00Z".parse().unwrap();
+        let jan_1_2026 = 1_767_225_600;
+
+        assert_eq!(cutoff_at(TimeRange::YearToDate, evening), jan_1_2026);
+    }
 
     #[test]
     fn lifetime_mode_is_always_fresh() {
