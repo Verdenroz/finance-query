@@ -442,9 +442,7 @@ impl EdgarClient {
         let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
         // EFTS drops a custom range that is missing either bound.
         let dates = (filters.start_date.is_some() || filters.end_date.is_some()).then(|| {
-            let today = chrono::Utc::now()
-                .with_timezone(&chrono_tz::America::New_York)
-                .date_naive();
+            let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
             [
                 ("dateRange", "custom".to_string()),
                 (
