@@ -79,7 +79,7 @@ Passing anything that is neither a curated id nor a `dataset:column` pair return
 
 ## Treasury auctions
 
-Auction records and the forward schedule hang off the [`EconomicCatalog`](../economic.md) handle rather than a series id, since neither is a single value per date.
+Auction records and the forward schedule come from [TreasuryDirect](https://www.treasurydirect.gov/), under the same provider and feature. They hang off the [`EconomicCatalog`](../economic.md) handle rather than a series id, since neither is a single value per date.
 
 ```rust no_run feature=fiscaldata
 use finance_query::{Capability, Provider, Providers, TreasuryAuctionQuery, TreasurySecurityType};
@@ -136,12 +136,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Auctions come back newest first; the schedule comes back soonest first.
 
-Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many auctions are fetched from Treasury (default 100, maximum 1,000). `from` and `to` bound the auction date, inclusive. `security_term` is rejected with `FinanceError::InvalidParameter` if it carries a `,` or `:`, which FiscalData's filter grammar reads as clause separators. `security_types` takes any number of `TreasurySecurityType` values; an `Unknown` one is rejected the same way. `Bill`, `Note` and `Bond` exclude cash management bills, TIPS and FRNs, which have their own classes.
+Every filter on `TreasuryAuctionQuery` is optional, and `limit` caps how many auctions are fetched from Treasury (default 100, maximum 1,000). `from` and `to` bound the auction date, inclusive. `security_term` is rejected with `FinanceError::InvalidParameter` if it carries a `,`, which TreasuryDirect cannot take. `security_types` takes any number of `TreasurySecurityType` values; an `Unknown` one is rejected the same way. `Bill`, `Note` and `Bond` exclude cash management bills, TIPS and FRNs, which have their own classes.
 
 !!! warning "Result fields are empty until an auction settles"
-    `auctions_query` carries a row from the moment Treasury announces an auction, so the most recent rows have terms (`offering_amount`, `maturity_date`) but no results yet. Bills price off `high_discount_rate` and `high_investment_rate` and leave `high_yield` unset; notes and bonds do the reverse.
+    TreasuryDirect lists an auction from the moment it is announced, so the most recent rows have terms (`offering_amount`, `maturity_date`) but no results yet. Bills price off `high_discount_rate` and `high_investment_rate` and leave `high_yield` unset; notes and bonds do the reverse.
 
-`upcoming_auctions()` returns the auctions of the newest published schedule dated today or later in US Eastern time. The underlying dataset appends each week's snapshot without retiring the last, so its older rows describe auctions that have already been held, and the list is empty when Treasury has not yet published the coming week's schedule.
+`upcoming_auctions()` returns every auction on TreasuryDirect's upcoming list dated today or later in US Eastern time. `cusip` is empty and `offering_amount` is `None` until Treasury announces them.
 
 ## Response shape
 
@@ -163,11 +163,11 @@ FiscalData encodes every column as a string, including numbers, and marks a miss
 
 Series are fetched newest first at the API's maximum page size (10,000 rows) and pagination is followed automatically, capped at 5 pages. A dataset larger than that keeps its newest 50,000 rows, drops the oldest, and logs a warning.
 
-Auction queries ask for a single page sized to `limit`, so `limit` bounds the request itself rather than trimming a larger response.
+Auction queries ask TreasuryDirect for pages of `limit` rows (at least 100), one search per security type, and read further pages only while a filter leaves fewer than `limit` matches.
 
 ## Rate limits
 
-FiscalData publishes no documented quota. The client paces itself at 5 requests/second, and a `429` surfaces as [`FinanceError::RateLimited`](../error-handling.md).
+Neither service publishes a documented quota. The client paces itself at 5 requests/second, and a `429` surfaces as [`FinanceError::RateLimited`](../error-handling.md).
 
 ## Next steps
 

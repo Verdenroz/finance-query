@@ -4238,7 +4238,6 @@ result field `null`. Bills report `highDiscountRate`/`highInvestmentRate`
 and leave `highYield` unset; notes and bonds do the reverse.
 """
 type GqlTreasuryAuction {
-	recordDate: String!
 	cusip: String!
 	securityType: String!
 	securityTerm: String!
@@ -4445,7 +4444,6 @@ A US Treasury auction scheduled but not yet held. `offeringAmount` stays
 `null` until Treasury formally announces the auction's terms.
 """
 type GqlUpcomingAuction {
-	recordDate: String!
 	securityType: String!
 	securityTerm: String!
 	cusip: String!

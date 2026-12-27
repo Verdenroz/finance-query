@@ -1,5 +1,5 @@
 //! REST handlers for US Treasury securities auctions, served keylessly by
-//! FiscalData through `Capability::ECONOMIC`.
+//! TreasuryDirect through `Capability::ECONOMIC`.
 
 use async_graphql::{Name, Variables};
 use axum::{

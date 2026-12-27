@@ -1,7 +1,7 @@
 //! US Treasury securities auction models.
 //!
 //! Served through the [`Capability::ECONOMIC`](finance_query_types::Capability::ECONOMIC)
-//! route from US Treasury FiscalData. [`TreasuryAuction`] covers auctions that
+//! route from TreasuryDirect. [`TreasuryAuction`] covers auctions that
 //! have been announced or settled; [`UpcomingAuction`] covers the announced
 //! schedule ahead of the auction date.
 
@@ -28,10 +28,6 @@ use super::TreasurySecurityType;
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct TreasuryAuction {
-    /// Date the row was published (`YYYY-MM-DD`).
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    #[serde(with = "crate::kit::common::dates::iso_date")]
-    pub record_date: NaiveDate,
     /// CUSIP of the security offered.
     pub cusip: String,
     /// Security class.
@@ -100,15 +96,11 @@ pub struct TreasuryAuction {
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct UpcomingAuction {
-    /// Date the schedule was published (`YYYY-MM-DD`).
-    #[cfg_attr(feature = "dataframe", dataframe(date))]
-    #[serde(with = "crate::kit::common::dates::iso_date")]
-    pub record_date: NaiveDate,
     /// Security class.
     pub security_type: TreasurySecurityType,
     /// Term as Treasury states it (e.g. `"13-Week"`).
     pub security_term: String,
-    /// CUSIP of the security to be offered.
+    /// CUSIP of the security to be offered, empty until one is assigned.
     pub cusip: String,
     /// Whether the auction reopens an existing security.
     pub reopening: Option<bool>,
