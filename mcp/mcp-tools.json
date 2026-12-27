@@ -312,7 +312,7 @@
     },
     {
       "name": "get_crypto_news",
-      "description": "Market-wide crypto news (currently FMP only, requires FMP_API_KEY).",
+      "description": "Market-wide crypto news (FMP when FMP_API_KEY is set, otherwise GDELT).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -800,7 +800,7 @@
     },
     {
       "name": "get_forex_news",
-      "description": "Market-wide forex news (currently FMP only, requires FMP_API_KEY).",
+      "description": "Market-wide forex news (FMP when FMP_API_KEY is set, otherwise GDELT).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2199,7 +2199,7 @@
             "minimum": 0
           },
           "year": {
-            "description": "Year to fetch yield curve data for (default: current year)",
+            "description": "Year to fetch yield curve data for (default: the current New York year, or the previous year until\nTreasury publishes the current one)",
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -2332,7 +2332,7 @@
             "type": "string"
           },
           "equity_limit": {
-            "description": "Maximum equity-curve points per page; omitted = curated default (25)",
+            "description": "Maximum equity-curve points per page, at least 1; omitted = curated default (25)",
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -2454,7 +2454,7 @@
             "type": "string"
           },
           "trades_limit": {
-            "description": "Maximum trades per page; omitted = curated default (25)",
+            "description": "Maximum trades per page, at least 1; omitted = curated default (25)",
             "type": "integer",
             "format": "int32",
             "minimum": 0

@@ -3314,7 +3314,6 @@ and leave `highYield` unset; notes and bonds do the reverse."""
     cusip: str
     issue_date: str
     maturity_date: str
-    record_date: str
     security_term: str
     security_type: str
     auction_format: str | None = None
@@ -3353,7 +3352,6 @@ and leave `highYield` unset; notes and bonds do the reverse."""
         "noncompetitive_accepted": "noncompetitiveAccepted",
         "offering_amount": "offeringAmount",
         "primary_dealer_accepted": "primaryDealerAccepted",
-        "record_date": "recordDate",
         "security_term": "securityTerm",
         "security_type": "securityType",
         "total_accepted": "totalAccepted",
@@ -3449,7 +3447,6 @@ class GqlUpcomingAuction:
     auction_date: str
     cusip: str
     issue_date: str
-    record_date: str
     security_term: str
     security_type: str
     offering_amount: float | None = None
@@ -3460,7 +3457,6 @@ class GqlUpcomingAuction:
         "auction_date": "auctionDate",
         "issue_date": "issueDate",
         "offering_amount": "offeringAmount",
-        "record_date": "recordDate",
         "security_term": "securityTerm",
         "security_type": "securityType",
     }

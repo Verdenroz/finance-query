@@ -2645,7 +2645,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Calendar year (default: current year)"
+            description: "Calendar year (default: the current New York year, or the previous year until\nTreasury publishes the current one)"
             type: integer
             format: int32
             minimum: 0
@@ -11068,8 +11068,6 @@ components:
         primaryDealerAccepted:
           type: number
           format: double
-        recordDate:
-          type: string
         reopening:
           type: boolean
         securityTerm:
@@ -11083,7 +11081,6 @@ components:
           type: number
           format: double
       required:
-        - recordDate
         - cusip
         - securityType
         - securityTerm
@@ -11205,8 +11202,6 @@ components:
         offeringAmount:
           type: number
           format: double
-        recordDate:
-          type: string
         reopening:
           type: boolean
         securityTerm:
@@ -11214,7 +11209,6 @@ components:
         securityType:
           type: string
       required:
-        - recordDate
         - securityType
         - securityTerm
         - cusip
@@ -12407,7 +12401,7 @@ components:
           format: int32
           minimum: 0
         year:
-          description: "Calendar year (default: current year)"
+          description: "Calendar year (default: the current New York year, or the previous year until\nTreasury publishes the current one)"
           type: integer
           format: int32
           minimum: 0
