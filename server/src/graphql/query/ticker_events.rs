@@ -90,7 +90,7 @@ impl TickerEventsQuery {
     async fn risk(
         &self,
         ctx: &Context<'_>,
-        interval: GqlInterval,
+        #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
         #[graphql(default_with = "GqlTimeRange::OneYear")] range: GqlTimeRange,
         benchmark: Option<String>,
     ) -> Result<GqlRiskSummary> {
