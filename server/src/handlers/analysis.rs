@@ -181,8 +181,8 @@ pub(crate) async fn get_analysis(
 
 /// GET /v2/company-profile/{symbol}
 ///
-/// Company identity/classification profile. Currently Alpha Vantage only,
-/// requires `ALPHAVANTAGE_API_KEY` to be configured.
+/// Company identity/classification profile, from the providers routed for
+/// fundamentals.
 pub(crate) async fn get_company_profile(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
