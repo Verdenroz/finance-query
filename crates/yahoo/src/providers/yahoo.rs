@@ -96,11 +96,7 @@ impl ChartProvider for YahooProvider {
         interval: Interval,
         range: TimeRange,
     ) -> Result<finance_query_base::models::chart::Chart> {
-        crate::adapters::yahoo::chart::check_served(
-            interval,
-            range,
-            chrono::Utc::now().date_naive(),
-        )?;
+        crate::adapters::yahoo::chart::check_served(interval, range, chrono::Utc::now())?;
         crate::adapters::yahoo::chart::fetch_chart(&*self.client().await?, symbol, interval, range)
             .await
     }

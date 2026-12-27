@@ -6,13 +6,14 @@
 
 use std::ops::RangeInclusive;
 
-use chrono::{Datelike, Duration, Months, NaiveDate, Utc, Weekday};
+use chrono::{DateTime, Datelike, Duration, Months, NaiveDate, Utc, Weekday};
 
 use super::{CalendarProvider, ProviderAdapter, ProviderCore};
 use crate::error::{FinanceError, Result};
 use crate::models::calendar::market::{
     CalendarDetail, CalendarKind, HolidayStatus, MarketCalendarEntry,
 };
+use crate::models::calendar::release::new_york_date;
 use crate::providers::Operation;
 
 const SUPPORTED_YEARS: RangeInclusive<i32> = 1900..=2200;
@@ -38,7 +39,7 @@ impl CalendarProvider for LocalMarketCalendarProvider {
         if kind != CalendarKind::MarketHoliday {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
-        let (start, end) = range.unwrap_or_else(|| upcoming_year(Utc::now().date_naive()));
+        let (start, end) = range.unwrap_or_else(|| default_window(Utc::now()));
         for (param, date) in [("from", start), ("to", end)] {
             if !SUPPORTED_YEARS.contains(&date.year()) {
                 return Err(FinanceError::invalid_parameter(
@@ -49,6 +50,10 @@ impl CalendarProvider for LocalMarketCalendarProvider {
         }
         Ok(holidays_in_range(start, end))
     }
+}
+
+fn default_window(now: DateTime<Utc>) -> (NaiveDate, NaiveDate) {
+    upcoming_year(new_york_date(now))
 }
 
 fn upcoming_year(today: NaiveDate) -> (NaiveDate, NaiveDate) {
@@ -371,5 +376,11 @@ mod tests {
             err,
             crate::error::FinanceError::NotSupported { .. }
         ));
+    }
+
+    #[test]
+    fn the_default_window_opens_on_the_new_york_date() {
+        let (start, _) = default_window("2026-11-27T03:00:00Z".parse().unwrap());
+        assert_eq!(start, ymd(2026, 11, 26));
     }
 }
