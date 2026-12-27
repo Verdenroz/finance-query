@@ -2,8 +2,8 @@
 //!
 //! A born-digital filing renders `table.table-striped` with columns `#`,
 //! Transaction Date, Owner, Ticker, Asset Name, Asset Type, Type, Amount,
-//! Comment. Older/scanned ("paper") filings render no such table; they are
-//! recognised by their path and produce no rows.
+//! Comment. Older/scanned ("paper") filings render no such table and are
+//! dropped before the scan.
 
 use chromiumoxide::element::Element;
 use chrono::NaiveDate;
@@ -26,16 +26,12 @@ struct ParsedTransaction {
 }
 
 /// Open one filing's report page and return every transaction matching
-/// `symbol`. A paper filing has no transaction table and is skipped; a page
-/// that fails to load or render its table is an error.
+/// `symbol`. A page that fails to load or render its table is an error.
 pub(super) async fn matching_transactions(
     client: &SenateTradesClient,
     entry: SenateFilingEntry,
     symbol: &str,
 ) -> Result<Vec<CongressionalTrade>> {
-    if is_paper(&entry.path) {
-        return Ok(Vec::new());
-    }
     let page = client
         .new_page(&format!("{SENATE_BASE}{}", entry.path))
         .await?;
@@ -68,11 +64,6 @@ async fn matching_rows(
         }
     }
     trades
-}
-
-/// Scanned paper filings are served under `/search/view/paper/`.
-fn is_paper(path: &str) -> bool {
-    path.contains("/view/paper/")
 }
 
 async fn parse_row(row: &Element) -> Option<ParsedTransaction> {
@@ -139,16 +130,6 @@ fn to_congressional_trade(entry: &SenateFilingEntry, tx: ParsedTransaction) -> C
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn paper_filings_are_recognised_by_their_path() {
-        assert!(is_paper(
-            "/search/view/paper/0A1B2C3D-0000-0000-0000-000000000000/"
-        ));
-        assert!(!is_paper(
-            "/search/view/ptr/0A1B2C3D-0000-0000-0000-000000000000/"
-        ));
-    }
 
     fn entry() -> SenateFilingEntry {
         SenateFilingEntry {
