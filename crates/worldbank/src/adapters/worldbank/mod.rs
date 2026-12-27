@@ -173,37 +173,57 @@ mod tests {
         assert_eq!(series.observations[2].value, Some(27_720_700_000_000.0));
     }
 
-    #[tokio::test]
-    async fn rejected_request_surfaces_the_api_message() {
+    async fn rejection(indicator: &str, body: &str) -> FinanceError {
         let mut server = mockito::Server::new_async().await;
         let _m = server
-            .mock("GET", "/country/USA/indicator/NOT.A.REAL.CODE")
+            .mock(
+                "GET",
+                format!("/country/USA/indicator/{indicator}").as_str(),
+            )
             .match_query(mockito::Matcher::Any)
             .with_status(200)
             .with_header("content-type", "application/json")
-            .with_body(
-                serde_json::json!([{
-                    "message": [{
-                        "id": "120",
-                        "key": "Invalid value",
-                        "value": "The provided parameter value is not valid"
-                    }]
-                }])
-                .to_string(),
-            )
+            .with_body(body)
             .create_async()
             .await;
 
-        let err = test_client(&server.url())
-            .indicator("USA", "NOT.A.REAL.CODE")
+        test_client(&server.url())
+            .indicator("USA", indicator)
             .await
-            .unwrap_err();
+            .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn an_unknown_indicator_is_a_missing_symbol() {
+        let err = rejection(
+            "NOT.A.REAL.CODE",
+            r#"[{"message":[{"id":"120","key":"Invalid value","value":"The provided parameter value is not valid"}]}]"#,
+        )
+        .await;
+
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "USA/NOT.A.REAL.CODE"),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn rejected_request_surfaces_the_api_message() {
+        let err = rejection(
+            "NY.GDP.MKTP.CD",
+            r#"[{"message":[{"id":"105","key":"Service currently unavailable","value":"Try again later"}]}]"#,
+        )
+        .await;
+
         match err {
             FinanceError::Provider {
                 provider, context, ..
             } => {
                 assert_eq!(provider, Provider::WorldBank);
-                assert!(context.contains("Invalid value"), "got {context}");
+                assert!(
+                    context.contains("Service currently unavailable"),
+                    "got {context}"
+                );
             }
             other => panic!("expected Provider error, got {other:?}"),
         }
