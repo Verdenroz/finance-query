@@ -124,7 +124,6 @@ async fn crypto_tvl_services_shape_defillama_responses_and_map_errors() {
         .create_async()
         .await;
 
-
     let value = crypto::get_protocol_tvl(&cache, &providers, "aave-v3")
         .await
         .unwrap();
@@ -146,5 +145,4 @@ async fn crypto_tvl_services_shape_defillama_responses_and_map_errors() {
         .unwrap_err();
     assert!(!err.to_string().is_empty());
     failing.assert_async().await;
-
 }
