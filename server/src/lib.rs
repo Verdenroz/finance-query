@@ -856,7 +856,8 @@ struct FeedHubInner {
     /// Re-broadcast of `upstream`, outliving it while nothing is subscribed.
     fanout: Option<broadcast::Sender<HubEvent<FeedEntry>>>,
     pump: Option<tokio::task::JoinHandle<()>>,
-    source_ref_counts: HashMap<String, usize>,
+    /// Source URL to the source and how many subscribers hold it.
+    source_ref_counts: HashMap<String, (FeedSource, usize)>,
 }
 
 impl DropUpstream for FeedHubInner {
@@ -895,6 +896,21 @@ impl FeedHub {
     }
 
     pub async fn subscribe_sources(&self, sources: &[FeedSource]) -> Result<(), FinanceError> {
+        self.subscribe_sources_via(sources, |wanted| async move {
+            NewsStream::subscribe(wanted).await
+        })
+        .await
+    }
+
+    async fn subscribe_sources_via<F, Fut>(
+        &self,
+        sources: &[FeedSource],
+        connect: F,
+    ) -> Result<(), FinanceError>
+    where
+        F: FnOnce(Vec<FeedSource>) -> Fut,
+        Fut: std::future::Future<Output = Result<NewsStream, FinanceError>>,
+    {
         if sources.is_empty() {
             return Ok(());
         }
@@ -903,7 +919,14 @@ impl FeedHub {
 
         let creates_upstream = inner.upstream.is_none();
         if creates_upstream {
-            let stream = NewsStream::subscribe(sources.iter().cloned()).await?;
+            // Sources still counted from an upstream that failed.
+            let carried = inner
+                .source_ref_counts
+                .iter()
+                .filter(|(url, _)| sources.iter().all(|s| s.url() != **url))
+                .map(|(_, (source, _))| source.clone());
+            let wanted = sources.iter().cloned().chain(carried).collect();
+            let stream = connect(wanted).await?;
             inner.start_pump(stream.resubscribe(), Arc::clone(&self.inner));
             inner.upstream = Some(stream);
         }
@@ -927,7 +950,11 @@ impl FeedHub {
         }
 
         for source in sources {
-            *inner.source_ref_counts.entry(source.url()).or_insert(0) += 1;
+            inner
+                .source_ref_counts
+                .entry(source.url())
+                .or_insert_with(|| (source.clone(), 0))
+                .1 += 1;
         }
         metrics::FEED_SUBSCRIPTIONS_ACTIVE.set(inner.source_ref_counts.len() as f64);
         Ok(())
@@ -943,7 +970,7 @@ impl FeedHub {
         let mut newly_unneeded: Vec<FeedSource> = Vec::new();
         for source in sources {
             let url = source.url();
-            if let Some(count) = inner.source_ref_counts.get_mut(&url)
+            if let Some((_, count)) = inner.source_ref_counts.get_mut(&url)
                 && *count > 0
             {
                 *count -= 1;
@@ -1252,13 +1279,11 @@ mod feed_hub_tests {
             inner.start_pump(futures_util::stream::pending(), Arc::clone(&hub.inner));
             inner
                 .source_ref_counts
-                .insert(FeedSource::Bloomberg.url(), 1);
+                .insert(FeedSource::Bloomberg.url(), (FeedSource::Bloomberg, 1));
         }
         let mut client = hub.resubscribe().await.unwrap();
-        metrics::FEED_SUBSCRIPTIONS_ACTIVE.set(1.0);
         hub.unsubscribe_sources(&[FeedSource::Bloomberg]).await;
 
-        assert_eq!(metrics::FEED_SUBSCRIPTIONS_ACTIVE.get(), 0.0);
         {
             let inner = hub.inner.lock().await;
             assert!(inner.source_ref_counts.is_empty());
@@ -1289,7 +1314,7 @@ mod feed_hub_tests {
             inner.start_pump(futures_util::stream::pending(), Arc::clone(&hub.inner));
             inner
                 .source_ref_counts
-                .insert(FeedSource::Bloomberg.url(), 1);
+                .insert(FeedSource::Bloomberg.url(), (FeedSource::Bloomberg, 1));
         }
         let mut before = hub.resubscribe().await.unwrap();
         hub.unsubscribe_sources(&[FeedSource::Bloomberg]).await;
@@ -1304,6 +1329,42 @@ mod feed_hub_tests {
             let received = tokio::time::timeout(Duration::from_secs(1), client.next()).await;
             assert!(matches!(received, Ok(Some(Ok(_)))));
         }
+    }
+
+    #[tokio::test]
+    async fn a_new_upstream_carries_sources_still_counted() {
+        let hub = FeedHub::new();
+        let offline = |_| async { NewsStream::subscribe([]).await };
+        hub.subscribe_sources_via(&[FeedSource::Bloomberg], offline)
+            .await
+            .unwrap();
+        hub.inner.lock().await.drop_upstream();
+
+        let connected = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = Arc::clone(&connected);
+        hub.subscribe_sources_via(&[FeedSource::MarketWatch], |wanted| async move {
+            sink.lock()
+                .unwrap()
+                .extend(wanted.iter().map(FeedSource::url));
+            NewsStream::subscribe([]).await
+        })
+        .await
+        .unwrap();
+        hub.subscribe_sources_via(&[FeedSource::Bloomberg], offline)
+            .await
+            .unwrap();
+
+        let mut connected = connected.lock().unwrap().clone();
+        connected.sort();
+        let mut expected = [FeedSource::Bloomberg.url(), FeedSource::MarketWatch.url()];
+        expected.sort();
+        assert_eq!(connected, expected);
+
+        hub.unsubscribe_sources(&[FeedSource::Bloomberg, FeedSource::MarketWatch])
+            .await;
+        hub.unsubscribe_sources(&[FeedSource::Bloomberg]).await;
+        assert!(hub.inner.lock().await.source_ref_counts.is_empty());
+        assert_eq!(metrics::FEED_SUBSCRIPTIONS_ACTIVE.get(), 0.0);
     }
 
     #[tokio::test]
