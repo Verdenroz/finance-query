@@ -244,3 +244,5 @@ match &error {
     _ => {}
 }
 ```
+
+When every routed provider fails, the call returns one of their errors. A retriable error such as `RateLimited`, `Timeout` or `Server` is preferred over `SymbolNotFound`, so a caller still retries a symbol another provider could not find. `SymbolNotFound` and other failures are preferred over `AuthenticationFailed`, `NotEntitled` and `ProviderNotConfigured`, so an unknown symbol is not reported as a key problem. Among errors of the same kind, the last provider tried wins.

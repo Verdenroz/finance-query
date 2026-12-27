@@ -154,6 +154,24 @@ impl ProviderSet {
         FinanceError::no_provider_available(cap, cap.candidate_providers())
     }
 
+    /// The error to report of `kept` and a later `next`. A retriable failure outranks
+    /// a not-found, and a not-found outranks a key or plan problem; ties go to `next`.
+    fn stronger(kept: Option<FinanceError>, next: FinanceError) -> FinanceError {
+        fn rank(error: &FinanceError) -> u8 {
+            match error {
+                FinanceError::AuthenticationFailed { .. }
+                | FinanceError::NotEntitled { .. }
+                | FinanceError::ProviderNotConfigured { .. } => 0,
+                e if e.is_retriable() => 2,
+                _ => 1,
+            }
+        }
+        match kept {
+            Some(kept) if rank(&kept) > rank(&next) => kept,
+            _ => next,
+        }
+    }
+
     /// Real provider failures outrank `NotSupported` (which just means "next
     /// candidate"), but when *every* candidate lacked the operation, surface
     /// the per-operation outcome instead of collapsing to a capability-level
@@ -272,7 +290,7 @@ impl ProviderSet {
                     match result {
                         Ok(v) => return Ok(v),
                         Err(e @ FinanceError::NotSupported { .. }) => unsupported.push(e),
-                        Err(e) => last = Some(e),
+                        Err(e) => last = Some(Self::stronger(last, e)),
                     }
                 }
                 Err(Self::finish_err(cap, last, unsupported))
@@ -297,7 +315,7 @@ impl ProviderSet {
                     match r {
                         Ok(v) => return Ok(v),
                         Err(e @ FinanceError::NotSupported { .. }) => unsupported.push(e),
-                        Err(e) => last = Some(e),
+                        Err(e) => last = Some(Self::stronger(last, e)),
                     }
                 }
                 Err(Self::finish_err(cap, last, unsupported))
