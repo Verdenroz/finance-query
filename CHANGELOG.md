@@ -25,12 +25,12 @@ outage or a blocked Senate scan is an error, and when every provider
 fails, dispatch returns the error most worth retrying. The fixes also
 correct backtest warmups, higher-timeframe bars, annualisation on hourly
 bars, and forex prices from Massive and Alpha Vantage.
-A later round makes missing data a not-found instead of a malformed
-response, so it answers 404 and lets the next provider try: an EDGAR
-company with no employee count or proxy statement, an unknown CoinGecko
-coin or World Bank indicator, a quarter with no earnings call (#1350,
-#1331, #1352). Yahoo share counts are company-wide for multi-class
-companies (#1325, #1351).
+
+Missing data is now a not-found instead of a malformed response, so it
+answers 404 and lets the next provider try: an EDGAR company with no
+employee count or proxy statement, an unknown CoinGecko coin or World Bank
+indicator, a quarter with no earnings call (#1350, #1331, #1352). Yahoo
+share counts are company-wide for multi-class companies (#1325, #1351).
 
 ### ⬆️ Upgrade notes
 
@@ -89,14 +89,15 @@ moved.
   #1262).
 - `Ticker::calendar` returns the options error when the options fetch
   fails, and `Tickers::calendar` reports it in `errors` under the symbol
-  and keeps the events that loaded (#1304). The calendar window opens on
+  and keeps the events that loaded. Having no options provider is not a
+  failure (#1304, #1323). The calendar window opens on
   today's New York date, so today's dividends and expirations stay in all
   day (#1307).
 - `etf_profile` on a symbol that is not a fund returns `SymbolNotFound`
   from Yahoo and FMP, where it returned an empty profile (#1255).
 - When every provider fails, the error returned is the most useful one: a
-  retriable error beats a not-found, and a not-found beats a key or plan
-  error (#1300). A Yahoo news outage returns the upstream error, not
+  retriable error, a lost Yahoo session included, beats a not-found, and a
+  not-found beats a key or plan error (#1300, #1333). A Yahoo news outage returns the upstream error, not
   `SymbolNotFound` (#1282), and a Senate scan whose report pages all fail
   is an error, not an empty result (#1316).
 - Massive answers a dated options request with no contracts as not found,
@@ -133,14 +134,10 @@ moved.
   counts the gap before a position still open at the end (#1334, #1344).
 - MACD accepts input exactly as long as its warmup and returns a value
   where it returned `InsufficientData` (#1335).
-- `Ticker::calendar` without an options provider answers with its other
-  events, as `Tickers::calendar` already did (#1323).
 - A route given a combined set such as `Capability::QUOTE |
   Capability::CHART` routes each capability in it, where it was ignored,
   and a route for `Capability::NONE` fails `build` (#1332).
-- A Yahoo session failure outranks a fallback's not-found when every
-  provider fails, so a lost session no longer reads as an unknown symbol
-  (#1333). `Providers::health()` leaves out `InvalidParameter` and
+- `Providers::health()` leaves out `InvalidParameter` and
   `ProviderNotConfigured`, which are the caller's (#1354).
 - FRED release dates, year-to-date dividends and splits, FMP's YTD chart,
   the local holiday calendar's default window and Yahoo's year-to-date

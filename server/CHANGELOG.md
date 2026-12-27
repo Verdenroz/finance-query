@@ -13,7 +13,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [4.0.0-rc.3] - 2026-12-27
 
 Calendar and indices report the symbols that failed, upstream failures
-answer 502, and the API follows the library's rc.3 field changes. Clients
+answer 502, missing data answers 404, and the API follows the library's
+rc.3 field changes. Clients
 that read the calendar or indices list, an earnings surprise date or an
 auction's record date must update; none are aliased.
 
@@ -112,8 +113,8 @@ auction's record date must update; none are aliased.
 - Market status is cached for 10 seconds while the market is open and 60
   while closed, where it could read closed for 10 minutes after the open
   (#1362).
-- The market calendar's default window opens on today's New York date
-  (#1328).
+- The market calendar's default window opens on today's New York date,
+  for dated calendars (#1328) and for holidays (#1355).
 - Sector history's OpenAPI entry lists the query parameters it reads
   (#1339).
 - The library fixes in the root changelog reach the matching routes.
