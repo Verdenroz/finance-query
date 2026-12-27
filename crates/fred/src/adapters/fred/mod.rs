@@ -175,6 +175,9 @@ pub(crate) async fn release_dates_between(
 /// # Arguments
 ///
 /// * `year` - Calendar year (e.g., `2025`). Pass the current year for recent data.
+///
+/// The current year (New York time), or a later one, returns an empty list
+/// until Treasury publishes its first row.
 pub async fn treasury_yields(year: u32) -> Result<Vec<TreasuryYield>> {
     economic::treasury::fetch_yields(year).await
 }

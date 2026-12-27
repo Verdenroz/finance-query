@@ -551,10 +551,9 @@ pub const GQL_TREASURY_YIELD_VALID_FIELDS: &[&str] = &[
     "date", "y1M", "y2M", "y3M", "y4M", "y6M", "y1", "y2", "y3", "y5", "y7", "y10", "y20", "y30",
 ];
 
-// ── US Treasury auctions (FiscalData) ───────────────────────────────────────
+// ── US Treasury auctions (TreasuryDirect) ───────────────────────────────────
 
 pub const GQL_TREASURY_AUCTION_VALID_FIELDS: &[&str] = &[
-    "recordDate",
     "cusip",
     "securityType",
     "securityTerm",
@@ -581,7 +580,6 @@ pub const GQL_TREASURY_AUCTION_VALID_FIELDS: &[&str] = &[
 ];
 
 pub const GQL_UPCOMING_AUCTION_VALID_FIELDS: &[&str] = &[
-    "recordDate",
     "securityType",
     "securityTerm",
     "cusip",

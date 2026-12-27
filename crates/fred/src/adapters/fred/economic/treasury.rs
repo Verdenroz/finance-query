@@ -7,7 +7,8 @@ use finance_query_base::init;
 use finance_query_base::providers::Provider;
 use std::time::Duration;
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate, Utc};
+use chrono_tz::America::New_York;
 
 use super::super::models::TreasuryYield;
 use finance_query_base::error::{FinanceError, Result};
@@ -20,9 +21,18 @@ const TREASURY_CSV_BASE: &str = "https://home.treasury.gov/resource-center/data-
 /// Fetch the Treasury yield curve CSV for a given year and parse into typed records.
 ///
 /// Fetches annual data for `year`. Pass the current year to get the most recent data.
+/// Empty for the current year (New York time) or a later one while Treasury has no file.
 pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
+    fetch_from(TREASURY_CSV_BASE, year, new_york_year()).await
+}
+
+fn new_york_year() -> u32 {
+    Utc::now().with_timezone(&New_York).year() as u32
+}
+
+async fn fetch_from(base: &str, year: u32, current_year: u32) -> Result<Vec<TreasuryYield>> {
     async {
-        let url = format!("{TREASURY_CSV_BASE}-{year}.csv");
+        let url = format!("{base}-{year}.csv");
 
         info!(target: log_target!(), "Fetching Treasury yields for {year}");
 
@@ -33,6 +43,10 @@ pub(crate) async fn fetch_yields(year: u32) -> Result<Vec<TreasuryYield>> {
             .await?;
 
         let status = resp.status();
+        // Treasury has no file for a year until its first business day is published.
+        if status == reqwest::StatusCode::NOT_FOUND && year >= current_year {
+            return Ok(Vec::new());
+        }
         if !status.is_success() {
             return Err(FinanceError::external_api(status.as_u16()).with_provider(Provider::Fred));
         }
@@ -189,6 +203,38 @@ mod tests {
             parse_csv(html, 2025),
             Err(FinanceError::Provider { .. })
         ));
+    }
+
+    async fn fetch_missing_file(
+        status: usize,
+        year: u32,
+        current_year: u32,
+    ) -> Result<Vec<TreasuryYield>> {
+        let mut server = mockito::Server::new_async().await;
+        let _file = server
+            .mock("GET", format!("/rates-{year}.csv").as_str())
+            .with_status(status)
+            .create_async()
+            .await;
+        fetch_from(&format!("{}/rates", server.url()), year, current_year).await
+    }
+
+    #[tokio::test]
+    async fn test_missing_file_is_empty_from_the_current_year_on() {
+        for year in [2027, 2028] {
+            let yields = fetch_missing_file(404, year, 2027).await.unwrap();
+            assert!(yields.is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn test_missing_file_for_a_past_year_is_an_error() {
+        assert!(fetch_missing_file(404, 2026, 2027).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn test_server_error_for_the_current_year_is_an_error() {
+        assert!(fetch_missing_file(500, 2027, 2027).await.is_err());
     }
 
     #[tokio::test]

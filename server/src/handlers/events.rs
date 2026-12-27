@@ -125,19 +125,8 @@ pub(crate) async fn get_batch_dividends(
 ) -> impl IntoResponse {
     let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
     let gql_range = gql_literal!(time_range, params.range);
-    // Top-level wrapper fields are "symbol"/"dividends" (GqlSymbolDividends); "dividends" is a
-    // plain Vec<GqlDividend> list (no per-symbol analytics, unlike single-symbol GqlDividends).
-    let want_dividends = params
-        .fields
-        .as_deref()
-        .map(|f| f.split(',').any(|x| x.trim() == "dividends"))
-        .unwrap_or(true);
-    let item_selection = if want_dividends {
-        "{ symbol dividends { timestamp amount } }".to_string()
-    } else {
-        "{ symbol }".to_string()
-    };
-    let selection = build_connection_selection(&item_selection);
+    let selection =
+        build_connection_selection(batch_dividends_item_selection(params.fields.as_deref()));
     let syms_literal = finance_query_server::graphql::fields::gql_string_list_literal(&symbols);
 
     let mut conn_args = Vec::new();
@@ -234,4 +223,30 @@ pub(crate) async fn get_batch_capital_gains(
         Json(unwrap_field(data, "capitalGainsBatch")),
     )
         .into_response()
+}
+
+/// One batch dividends node. Only `fields=symbol` leaves the dividends out.
+fn batch_dividends_item_selection(fields: Option<&str>) -> &'static str {
+    let want_dividends = fields
+        .map(|f| f.split(',').any(|x| x.trim() != "symbol"))
+        .unwrap_or(true);
+    if want_dividends {
+        "{ symbol dividends { timestamp amount } }"
+    } else {
+        "{ symbol }"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn batch_fields_naming_dividend_fields_keep_the_dividends() {
+        assert_eq!(
+            batch_dividends_item_selection(Some("amount")),
+            "{ symbol dividends { timestamp amount } }"
+        );
+        assert_eq!(batch_dividends_item_selection(Some("symbol")), "{ symbol }");
+    }
 }

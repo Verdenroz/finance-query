@@ -5,28 +5,24 @@ use mockito::{Matcher, Server};
 use serde_json::json;
 use std::sync::Arc;
 
-const AUCTIONS: &str = "/services/api/fiscal_service/v1/accounting/od/auctions_query";
-const UPCOMING: &str = "/services/api/fiscal_service/v1/accounting/od/upcoming_auctions";
+const AUCTIONS: &str = "/TA_WS/securities/search";
+const UPCOMING: &str = "/TA_WS/securities/upcoming";
 
 // One test: the FiscalData endpoint override is process-global, so cases share a single server.
 #[tokio::test]
-async fn treasury_services_shape_fiscaldata_responses_and_map_errors() {
+async fn treasury_services_shape_treasurydirect_responses_and_map_errors() {
     let mut server = Server::new_async().await;
     let auctions = server
         .mock("GET", AUCTIONS)
         .match_query(Matcher::Any)
         .with_body(
-            json!({
-                "data": [{
-                    "record_date": "2026-09-02", "cusip": "912797UK1",
-                    "security_type": "Bill", "security_term": "13-Week",
-                    "auction_date": "2026-09-01", "issue_date": "2026-09-04",
-                    "maturity_date": "2026-12-03", "reopening": "No",
-                    "int_rate": "null", "high_yield": "4.125",
-                    "bid_to_cover_ratio": "2.9", "offering_amt": "70000000000"
-                }],
-                "meta": {"total-pages": 1}
-            })
+            json!([{
+                "cusip": "912797UK1", "type": "Bill", "securityTerm": "13-Week",
+                "competitiveAuctionCloseDate": "2026-09-01T00:00:00",
+                "issueDate": "2026-09-04T00:00:00", "maturityDate": "2026-12-03T00:00:00",
+                "reopening": "No", "interestRate": "", "highYield": "4.125",
+                "bidToCoverRatio": "2.9", "offeringAmount": "70000000000"
+            }])
             .to_string(),
         )
         .create_async()
@@ -35,19 +31,18 @@ async fn treasury_services_shape_fiscaldata_responses_and_map_errors() {
         .mock("GET", UPCOMING)
         .match_query(Matcher::Any)
         .with_body(
-            json!({
-                "data": [
-                    {"record_date": "2099-09-05", "security_type": "Note",
-                     "security_term": "10-Year", "reopening": "Yes", "cusip": "91282CNN7",
-                     "offering_amt": "39000000000", "announcemt_date": "2099-09-08",
-                     "auction_date": "2099-09-10", "issue_date": "2099-09-15"},
-                    {"record_date": "2099-09-05", "security_type": "Bill",
-                     "security_term": "4-Week", "reopening": "No", "cusip": "912797UL9",
-                     "offering_amt": "80000000000", "announcemt_date": "2099-09-02",
-                     "auction_date": "2099-09-04", "issue_date": "2099-09-09"}
-                ],
-                "meta": {"total-pages": 1}
-            })
+            json!([
+                {"type": "Note", "securityTerm": "10-Year", "reopening": "Yes",
+                 "cusip": "91282CNN7", "offeringAmount": "39000000000",
+                 "announcementDate": "2099-09-08T00:00:00",
+                 "competitiveAuctionCloseDate": "2099-09-10T00:00:00",
+                 "issueDate": "2099-09-15T00:00:00"},
+                {"type": "Bill", "securityTerm": "4-Week", "reopening": "No",
+                 "cusip": "912797UL9", "offeringAmount": "80000000000",
+                 "announcementDate": "2099-09-02T00:00:00",
+                 "competitiveAuctionCloseDate": "2099-09-04T00:00:00",
+                 "issueDate": "2099-09-09T00:00:00"}
+            ])
             .to_string(),
         )
         .create_async()

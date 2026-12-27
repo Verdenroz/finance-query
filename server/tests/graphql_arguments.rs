@@ -77,3 +77,9 @@ async fn risk_range_defaults_to_one_year() {
     let sdl = schema().await.sdl();
     assert!(sdl.contains("risk(interval: GqlInterval!, range: GqlTimeRange! = ONE_YEAR,"));
 }
+
+#[tokio::test]
+async fn a_negative_treasury_year_is_a_bad_request() {
+    let query = r#"{ treasuryYields(year: -1) { pageInfo { hasNextPage } } }"#;
+    assert_eq!(status_of(query).await, Some(400));
+}

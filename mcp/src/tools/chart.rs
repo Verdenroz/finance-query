@@ -193,6 +193,14 @@ async fn get_one_chart(
     ]))
 }
 
+/// Whether a batch item keeps its nested `chart`: true unless `fields` names
+/// nothing but `symbol`.
+fn wants_chart_field(field_list: Option<&[String]>) -> bool {
+    field_list
+        .map(|fs| fs.iter().any(|f| f != "symbol"))
+        .unwrap_or(true)
+}
+
 /// Build the selection for a batch charts response: `charts` is a
 /// connection of `{ symbol [chart <chart_sel>] }` nodes, and the nested
 /// `chart` block is left out entirely when not requested.
@@ -221,13 +229,7 @@ async fn get_many_charts(
 
     let field_list = parse_fields(fields);
 
-    // For batch charts, the top-level fields are "symbol" and "chart" (from GqlSymbolChart).
-    // We allow selecting "chart" to get the nested GqlChart.
-    let want_chart = field_list
-        .as_ref()
-        .map(|fs| fs.iter().any(|f| f == "chart"))
-        .unwrap_or(true); // default: include chart
-
+    let want_chart = wants_chart_field(field_list.as_deref());
     let chart_sel = if want_chart {
         build_chart_selection(field_list.as_deref(), None, None)
     } else {
@@ -430,6 +432,13 @@ mod tests {
 
         assert!(query.contains("interval: ONE_DAY"));
         assert!(query.contains("range: ONE_MONTH"));
+    }
+
+    #[test]
+    fn batch_fields_naming_chart_fields_keep_the_chart() {
+        assert!(wants_chart_field(Some(&fields(&["candles"]))));
+        assert!(wants_chart_field(None));
+        assert!(!wants_chart_field(Some(&fields(&["symbol"]))));
     }
 
     #[test]

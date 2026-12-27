@@ -4237,7 +4237,6 @@ result field `null`. Bills report `highDiscountRate`/`highInvestmentRate`
 and leave `highYield` unset; notes and bonds do the reverse.
 """
 type GqlTreasuryAuction {
-	recordDate: String!
 	cusip: String!
 	securityType: String!
 	securityTerm: String!
@@ -4444,7 +4443,6 @@ A US Treasury auction scheduled but not yet held. `offeringAmount` stays
 `null` until Treasury formally announces the auction's terms.
 """
 type GqlUpcomingAuction {
-	recordDate: String!
 	securityType: String!
 	securityTerm: String!
 	cusip: String!
@@ -5006,7 +5004,7 @@ type QueryRoot {
 	"""
 	treasuryYields(
 		"""
-		Calendar year (default: current year)
+		Calendar year (default: the current New York year, or the previous year until Treasury publishes the current one)
 		"""
 		year: Int,
 		"""

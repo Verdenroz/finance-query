@@ -746,7 +746,8 @@ pub struct FredSeriesQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TreasuryYieldsQuery {
-    /// Calendar year (default: current year)
+    /// Calendar year (default: the current New York year, or the previous year until
+    /// Treasury publishes the current one)
     pub year: Option<u32>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,

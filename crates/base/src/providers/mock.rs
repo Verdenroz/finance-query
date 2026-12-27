@@ -22,6 +22,7 @@ pub struct CountingProvider {
     options_calls: AtomicUsize,
     failing_events: Option<&'static str>,
     failing_quote: Option<&'static str>,
+    failing_options: Option<&'static str>,
     option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
     failing_chart: Option<&'static str>,
@@ -42,6 +43,14 @@ impl CountingProvider {
     pub fn failing_quote(symbol: &'static str) -> Arc<Self> {
         Arc::new(Self {
             failing_quote: Some(symbol),
+            ..Self::bare()
+        })
+    }
+
+    /// A provider whose options fetch fails for `symbol` alone.
+    pub fn failing_options(symbol: &'static str) -> Arc<Self> {
+        Arc::new(Self {
+            failing_options: Some(symbol),
             ..Self::bare()
         })
     }
@@ -104,6 +113,7 @@ impl CountingProvider {
             options_calls: AtomicUsize::new(0),
             failing_events: None,
             failing_quote: None,
+            failing_options: None,
             option_expiration: None,
             slow_chart: None,
             failing_chart: None,
@@ -241,8 +251,14 @@ impl CorporateProvider for CountingProvider {
 
 #[async_trait::async_trait]
 impl OptionsProvider for CountingProvider {
-    async fn fetch_options(&self, _: &str, _: Option<chrono::NaiveDate>) -> Result<Options> {
+    async fn fetch_options(&self, symbol: &str, _: Option<chrono::NaiveDate>) -> Result<Options> {
         self.options_calls.fetch_add(1, Ordering::SeqCst);
+        if self.failing_options == Some(symbol) {
+            return Err(crate::error::FinanceError::server(
+                502,
+                "options upstream failed",
+            ));
+        }
         Ok(Options {
             underlying_symbol: None,
             expiration_dates: self.option_expiration.into_iter().collect(),

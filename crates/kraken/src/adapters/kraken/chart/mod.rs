@@ -47,8 +47,10 @@ pub(super) fn exceeds_cap(span: i64, interval: Interval) -> bool {
 /// Turn Kraken candles into canonical candles.
 ///
 /// Kraken already timestamps in seconds. Volume is base-asset, fractional part kept.
+/// Kraken can list the open candle twice; the later row is kept.
 pub(super) fn to_candles(raw: Vec<KrakenCandle>) -> Vec<Candle> {
-    raw.into_iter()
+    let mut candles: Vec<Candle> = raw
+        .into_iter()
         .map(|c| {
             // Crypto has no corporate actions, so close is already adjusted.
             Candle::__new(
@@ -62,7 +64,15 @@ pub(super) fn to_candles(raw: Vec<KrakenCandle>) -> Vec<Candle> {
                 Some(Provider::Kraken),
             )
         })
-        .collect()
+        .collect();
+    candles.dedup_by(|later, earlier| {
+        let repeated = later.timestamp == earlier.timestamp;
+        if repeated {
+            std::mem::swap(later, earlier);
+        }
+        repeated
+    });
+    candles
 }
 
 /// Assemble a [`Chart`] around a candle series.

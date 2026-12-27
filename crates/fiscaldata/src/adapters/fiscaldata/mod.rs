@@ -16,12 +16,14 @@
 pub(crate) mod client;
 pub(crate) mod economic;
 pub(crate) mod models;
+pub(crate) mod treasurydirect;
 
 use std::time::Duration;
 
 use client::FiscalDataClient;
 use finance_query_base::error::Result;
 use finance_query_base::support::singleton::keyless_limiter;
+use treasurydirect::TreasuryDirectClient;
 
 /// Self-imposed pacing. FiscalData publishes no quota but is a small public
 /// service; stay polite.
@@ -34,14 +36,34 @@ keyless_limiter!(rate = FISCALDATA_RATE_PER_SEC);
 /// Build a client against the live API, or the scoped endpoint's origin,
 /// reusing the shared token bucket.
 fn client() -> Result<FiscalDataClient> {
-    let origin = finance_query_base::support::keys::scoped_key("fiscaldata")
-        .and_then(|scoped| scoped.base_url)
-        .unwrap_or_else(|| client::FISCALDATA_ORIGIN.to_string());
     FiscalDataClient::new(
         DEFAULT_TIMEOUT,
         shared_limiter(),
-        format!("{origin}{}", client::FISCALDATA_PATH),
+        format!(
+            "{}{}",
+            origin(client::FISCALDATA_ORIGIN),
+            client::FISCALDATA_PATH
+        ),
     )
+}
+
+/// [`client`], against TreasuryDirect.
+fn treasurydirect() -> Result<TreasuryDirectClient> {
+    TreasuryDirectClient::new(
+        DEFAULT_TIMEOUT,
+        shared_limiter(),
+        format!(
+            "{}{}",
+            origin(treasurydirect::TREASURYDIRECT_ORIGIN),
+            treasurydirect::SECURITIES_PATH
+        ),
+    )
+}
+
+fn origin(live: &str) -> String {
+    finance_query_base::support::keys::scoped_key("fiscaldata")
+        .and_then(|scoped| scoped.base_url)
+        .unwrap_or_else(|| live.to_string())
 }
 
 pub(crate) use economic::{
