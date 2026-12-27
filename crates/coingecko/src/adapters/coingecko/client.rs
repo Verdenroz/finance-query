@@ -83,7 +83,7 @@ impl CoinGeckoClient {
             .markets_request(vs_currency, Some(id), 1)
             .send()
             .await?;
-        CoinGeckoClient::check_status(&resp)?;
+        let resp = CoinGeckoClient::check_coin_status(resp, id, vs_currency).await?;
         let mut list: Vec<CoinQuoteDTO> = resp.json().await?;
 
         list.pop().ok_or_else(|| {
@@ -119,7 +119,7 @@ impl CoinGeckoClient {
                     .with_provider(Provider::CoinGecko),
             });
         }
-        CoinGeckoClient::check_status(&resp)?;
+        let resp = CoinGeckoClient::check_coin_status(resp, id, vs_currency).await?;
         Ok(resp.json().await?)
     }
 
@@ -194,6 +194,30 @@ impl CoinGeckoClient {
         let resp = self.http.get(&url).send().await?;
         CoinGeckoClient::check_status(&resp)?;
         Ok(resp.json().await?)
+    }
+
+    /// For a request about one coin, a 404 names an unknown coin id and a 400
+    /// an unknown quote currency.
+    async fn check_coin_status(
+        resp: reqwest::Response,
+        id: &str,
+        vs_currency: &str,
+    ) -> Result<reqwest::Response> {
+        match resp.status() {
+            StatusCode::NOT_FOUND => Err(FinanceError::symbol_not_found(
+                id,
+                format!("CoinGecko lists no coin with id '{id}'"),
+            )),
+            StatusCode::BAD_REQUEST => {
+                let body: serde_json::Value = resp.json().await.unwrap_or_default();
+                let reason = body["error"].as_str().unwrap_or("rejected");
+                Err(FinanceError::invalid_parameter(
+                    "vs_currency",
+                    format!("CoinGecko: {reason} ('{vs_currency}')"),
+                ))
+            }
+            _ => CoinGeckoClient::check_status(&resp).map(|()| resp),
+        }
     }
 
     fn check_status(resp: &reqwest::Response) -> Result<()> {
@@ -314,6 +338,50 @@ mod tests {
                 ("vs_currency".to_string(), "usd".to_string()),
                 ("days".to_string(), "30".to_string())
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unknown_coin_chart_is_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/coins/btc/ohlc")
+            .match_query(mockito::Matcher::Any)
+            .with_status(404)
+            .with_body(r#"{"error":"coin not found"}"#)
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .ohlc("btc", "usd", "1")
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unknown_quote_currency_is_an_invalid_parameter() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/coins/markets")
+            .match_query(mockito::Matcher::Any)
+            .with_status(400)
+            .with_body(r#"{"error":"invalid vs_currency"}"#)
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .coin_market("bitcoin", "zzz")
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
         );
     }
 }
