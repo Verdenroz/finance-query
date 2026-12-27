@@ -29,7 +29,9 @@ pub mod risk {
 
 /// Economic-release calendar events.
 pub mod calendar {
-    pub use crate::models::calendar::release::{build_economic_events, drop_phantom_daily_fills};
+    pub use crate::models::calendar::release::{
+        build_economic_events, calendar_window, drop_phantom_daily_fills,
+    };
 }
 
 /// Offline mock providers for handle tests.

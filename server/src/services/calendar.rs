@@ -27,37 +27,27 @@ pub async fn get_calendar(
                 let horizon = chrono::TimeDelta::seconds(range.approx_duration_secs());
                 let tickers = Tickers::new(symbols).await?;
                 let calendar = tickers.calendar((now + horizon).date_naive()).await?;
-                calendar_response(calendar, window_start(now), (now + horizon).timestamp())
+                calendar_response(calendar)
             },
         )
         .await
 }
 
-/// Midnight UTC of today's New York date, the stamp an event dated today carries.
-fn window_start(now: chrono::DateTime<chrono::Utc>) -> i64 {
-    now.with_timezone(&chrono_tz::America::New_York)
-        .date_naive()
-        .and_time(chrono::NaiveTime::MIN)
-        .and_utc()
-        .timestamp()
-}
-
-/// Every event in `calendar` timestamped in `[start, end]`, sorted by timestamp.
-fn events_between(calendar: BatchCalendarResponse, start: i64, end: i64) -> Vec<CalendarEvent> {
+/// Every event in `calendar`, sorted by timestamp.
+fn all_events(calendar: BatchCalendarResponse) -> Vec<CalendarEvent> {
     let mut events: Vec<_> = calendar
         .events
         .into_iter()
         .flat_map(|(_, events)| events)
         .chain(calendar.economic)
-        .filter(|e| (start..=end).contains(&e.timestamp))
         .collect();
     events.sort_by_key(|e| e.timestamp);
     events
 }
 
-fn calendar_response(calendar: BatchCalendarResponse, start: i64, end: i64) -> ServiceResult {
+fn calendar_response(calendar: BatchCalendarResponse) -> ServiceResult {
     let errors = serde_json::to_value(&calendar.errors)?;
-    let events = events_between(calendar, start, end);
+    let events = all_events(calendar);
     info!(
         "Calendar fetch complete: {} events, errors: {errors}",
         events.len()
@@ -80,7 +70,7 @@ mod tests {
     }
 
     #[test]
-    fn events_outside_the_range_window_are_dropped() {
+    fn symbol_and_economic_events_merge_in_time_order() {
         let calendar: BatchCalendarResponse = serde_json::from_value(json!({
             "events": {"AAPL": [event(99, Some("AAPL")), event(150, Some("AAPL"))]},
             "economic": [event(120, None), event(201, None)],
@@ -88,23 +78,9 @@ mod tests {
         }))
         .unwrap();
 
-        let timestamps: Vec<i64> = events_between(calendar, 100, 200)
-            .iter()
-            .map(|e| e.timestamp)
-            .collect();
+        let timestamps: Vec<i64> = all_events(calendar).iter().map(|e| e.timestamp).collect();
 
-        assert_eq!(timestamps, [120, 150]);
-    }
-
-    #[test]
-    fn the_window_opens_at_midnight_of_the_new_york_date() {
-        let evening_in_new_york = "2026-12-27T02:00:00Z".parse().unwrap();
-        let midnight = "2026-12-26T00:00:00Z"
-            .parse::<chrono::DateTime<chrono::Utc>>()
-            .unwrap()
-            .timestamp();
-
-        assert_eq!(window_start(evening_in_new_york), midnight);
+        assert_eq!(timestamps, [99, 120, 150, 201]);
     }
 
     #[test]
@@ -116,7 +92,7 @@ mod tests {
         }))
         .unwrap();
 
-        let response = calendar_response(calendar, 100, 200).unwrap();
+        let response = calendar_response(calendar).unwrap();
 
         assert_eq!(
             cache::write_ttl(&response, cache::ttl::HISTORICAL, true),
