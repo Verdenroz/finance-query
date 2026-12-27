@@ -385,7 +385,11 @@ impl RootMetadataQuery {
         after: Option<String>,
     ) -> Result<Page<GqlTreasuryYield>> {
         let state = ctx.data::<AppState>()?;
-        let json = crate::services::fred::get_treasury_yields(&state.cache, year.map(|y| y as u32))
+        let year = year
+            .map(u32::try_from)
+            .transpose()
+            .map_err(|_| bad_request("`year` must not be negative"))?;
+        let json = crate::services::fred::get_treasury_yields(&state.cache, year)
             .await
             .map_err(to_gql_error)?;
         let rows: Vec<GqlTreasuryYield> = from_gql_json(json)?;

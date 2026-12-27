@@ -62,7 +62,7 @@ async fn cached_yields(cache: &Cache, year: u32, current: u32) -> ServiceResult 
 
 /// The current and previous years still gain rows, so only older years cache for a day.
 fn yields_ttl(year: u32, current: u32) -> cache::CacheTtl {
-    if year + 1 >= current {
+    if year >= current - 1 {
         cache::ttl::ANALYSIS
     } else {
         cache::ttl::METADATA
