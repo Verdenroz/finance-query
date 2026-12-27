@@ -159,10 +159,10 @@ impl ProviderSet {
     fn stronger(kept: Option<FinanceError>, next: FinanceError) -> FinanceError {
         fn rank(error: &FinanceError) -> u8 {
             match error {
+                e if e.is_retriable() => 2,
                 FinanceError::AuthenticationFailed { .. }
                 | FinanceError::NotEntitled { .. }
                 | FinanceError::ProviderNotConfigured { .. } => 0,
-                e if e.is_retriable() => 2,
                 _ => 1,
             }
         }
