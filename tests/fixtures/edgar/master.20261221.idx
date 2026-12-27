@@ -1,0 +1,13 @@
+Description:           Daily Index of EDGAR Dissemination Feed
+Last Data Received:    Dec 21, 2026
+Comments:              webmaster@sec.gov
+Anonymous FTP:         ftp://ftp.sec.gov/edgar/
+
+CIK|Company Name|Form Type|Date Filed|File Name
+--------------------------------------------------------------------------------
+1000230|OPTICAL CABLE CORP|8-K|20261221|edgar/data/1000230/0001437749-26-040490.txt
+1000275|ROYAL BANK OF CANADA|424B2|20261221|edgar/data/1000275/0000950103-26-019550.txt
+1000275|ROYAL BANK OF CANADA|424B2|20261221|edgar/data/1000275/0000950103-26-019551.txt
+1003078|MSC INDUSTRIAL DIRECT CO INC|4|20261221|edgar/data/1003078/0001003078-26-000147.txt
+100493|TYSON FOODS, INC.|4|20261221|edgar/data/100493/0001628280-26-080564.txt
+100517|United Airlines Holdings, Inc.|8-K|20261221|edgar/data/100517/0001104659-26-139611.txt

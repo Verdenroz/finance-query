@@ -13,6 +13,8 @@ use serde::{Deserialize, Serialize};
 pub enum FilingSectionForm {
     /// Annual report (10-K) sections.
     TenK,
+    /// Quarterly report (10-Q) sections, served by EDGAR only.
+    TenQ,
     /// Current report (8-K) text.
     EightK,
 }
@@ -28,7 +30,9 @@ pub struct FilingSection {
     ///
     /// EDGAR names 10-K Item 1A `"risk_factors"` and Item 7 `"mdna"`, and keys
     /// every other 10-K item `item_<n>` (`"item_1"`, `"item_1b"`, `"item_7a"`)
-    /// and every 8-K item `item_<n>_<nn>` (`"item_5_02"`). Massive returns its
+    /// and every 8-K item `item_<n>_<nn>` (`"item_5_02"`). Both parts of a 10-Q
+    /// start at Item 1, so its keys name the part: `"part_1_item_2"` is the
+    /// MD&A and `"part_2_item_1a"` the risk factors. Massive returns its
     /// own section names (such as `"risk_factors"` and `"business"`) and an 8-K
     /// as a single `"items"` section.
     pub section: Option<String>,

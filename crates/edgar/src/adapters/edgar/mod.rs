@@ -3,8 +3,8 @@
 //! Provides access to SEC EDGAR data including filing history,
 //! structured XBRL financial data, and full-text search.
 //!
-//! All requests are rate-limited to 10 per second as required by SEC.
-//! Rate limiting and CIK caching are managed via a process-global singleton.
+//! All requests are spaced to 10 per second as required by SEC.
+//! Pacing and CIK caching are managed via a process-global singleton.
 //!
 //! # Quick Start
 //!
@@ -34,43 +34,48 @@
 #[cfg(feature = "bench-internals")]
 pub mod bench;
 mod cik_map;
-mod client;
+pub(crate) mod client;
 pub(crate) mod discovery; // DISCOVERY
 mod endpoints;
 pub(crate) mod filings; // FILINGS
+mod pace;
 mod search;
 mod submissions;
 
+use cik_map::CikCache;
 use client::EdgarClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
     CompanyFacts, EdgarFilingIndex, EdgarSubmissions, FilingSearchFilters, FilingSearchResults,
 };
-use finance_query_base::support::rate_limiter::RateLimiter;
+use pace::Pace;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
-use tokio::sync::RwLock;
+
+pub use filings::daily_index::filings_on;
+pub use filings::history::{find_filings, find_filings_under};
+pub use filings::insider::initial_insider_holdings;
 
 /// SEC EDGAR rate limit: 10 requests per second.
 const EDGAR_REQUESTS_PER_MINUTE: u32 = 600;
 
 /// Stable configuration stored in the EDGAR process-global singleton.
 ///
-/// Only configuration, the rate limiter, and the CIK cache are stored. NOT
+/// Only configuration, the pace, and the CIK cache are stored. NOT
 /// the `reqwest::Client`. `reqwest::Client` internally spawns hyper
 /// connection-pool tasks on whichever tokio runtime first uses them; when that
 /// runtime is dropped (e.g. at the end of a `#[tokio::test]`), those tasks die
 /// and subsequent calls from a different runtime receive `DispatchGone`. A fresh
 /// `reqwest::Client` is built per public function call via
-/// [`EdgarClientBuilder::build_with_shared_state`], reusing the shared rate
-/// limiter and CIK cache.
+/// [`EdgarClientBuilder::build_with_shared_state`], reusing the shared pace
+/// and CIK cache.
 struct EdgarSingleton {
     email: String,
     app_name: String,
     timeout: Duration,
-    rate_limiter: Arc<RateLimiter>,
-    cik_cache: cik_map::CikCache,
+    pace: Arc<Pace>,
+    cik_cache: CikCache,
 }
 
 static EDGAR_SINGLETON: OnceLock<EdgarSingleton> = OnceLock::new();
@@ -187,14 +192,15 @@ pub fn init_with(options: EdgarOptions) -> Result<()> {
             "limit must be positive",
         ));
     }
-    let rate_per_sec = f64::from(options.requests_per_minute.min(EDGAR_REQUESTS_PER_MINUTE)) / 60.0;
     EDGAR_SINGLETON
         .set(EdgarSingleton {
             email: options.email,
             app_name: options.app_name,
             timeout: options.timeout,
-            rate_limiter: Arc::new(RateLimiter::new(rate_per_sec)),
-            cik_cache: Arc::new(RwLock::new(None)),
+            pace: Arc::new(Pace::new(
+                options.requests_per_minute.min(EDGAR_REQUESTS_PER_MINUTE),
+            )),
+            cik_cache: CikCache::default(),
         })
         .map_err(|_| FinanceError::invalid_parameter("edgar", "EDGAR client already initialized"))
 }
@@ -204,11 +210,11 @@ fn not_configured() -> FinanceError {
 }
 
 /// Build a fresh [`EdgarClient`](client::EdgarClient) from the singleton's
-/// config, reusing the shared rate limiter and CIK cache.
+/// config, reusing the shared pace and CIK cache.
 ///
 /// If EDGAR hasn't been explicitly initialized, falls back to the `EDGAR_EMAIL`
 /// environment variable as a convenience (consistent with other adapters).
-fn build_client() -> Result<client::EdgarClient> {
+pub(crate) fn build_client() -> Result<client::EdgarClient> {
     if EDGAR_SINGLETON.get().is_none()
         && let Ok(email) = std::env::var("EDGAR_EMAIL")
     {
@@ -216,10 +222,8 @@ fn build_client() -> Result<client::EdgarClient> {
             email,
             app_name: "finance-query".to_string(),
             timeout: Duration::from_secs(30),
-            rate_limiter: Arc::new(RateLimiter::new(
-                f64::from(EDGAR_REQUESTS_PER_MINUTE) / 60.0,
-            )),
-            cik_cache: Arc::new(RwLock::new(None)),
+            pace: Arc::new(Pace::new(EDGAR_REQUESTS_PER_MINUTE)),
+            cik_cache: CikCache::default(),
         });
     }
     let s = EDGAR_SINGLETON.get().ok_or_else(not_configured)?;
@@ -228,26 +232,22 @@ fn build_client() -> Result<client::EdgarClient> {
         .map(Arc::from);
     // A mock origin serves its own ticker map, which must not reach the shared cache.
     let cik_cache = match origin {
-        Some(_) => Arc::new(RwLock::new(None)),
+        Some(_) => CikCache::default(),
         None => Arc::clone(&s.cik_cache),
     };
     EdgarClientBuilder::new(&s.email)
         .app_name(&s.app_name)
         .timeout(s.timeout)
         .origin(origin)
-        .build_with_shared_state(Arc::clone(&s.rate_limiter), cik_cache)
+        .build_with_shared_state(Arc::clone(&s.pace), cik_cache)
 }
 
 /// Split an accession number (`0000320193-26-000026`, dashes optional) into
 /// its filer CIK and the dash-free form used in archive paths.
 fn accession_parts(accession_number: &str) -> Result<(String, String)> {
     let digits = accession_number.replace('-', "");
-    let well_formed = digits.len() == 18
-        && digits.bytes().all(|b| b.is_ascii_digit())
-        && (accession_number.len() == 18 || is_dashed_accession(accession_number));
     let cik_part = digits.get(..10).unwrap_or("").trim_start_matches('0');
-
-    if !well_formed || cik_part.is_empty() {
+    if !is_accession(accession_number) || cik_part.is_empty() {
         return Err(FinanceError::invalid_parameter(
             "accession_number",
             format!(
@@ -255,8 +255,16 @@ fn accession_parts(accession_number: &str) -> Result<(String, String)> {
             ),
         ));
     }
-
     Ok((cik_part.to_string(), digits))
+}
+
+/// Whether `accession_number` has the form of one. Letters SEC's own staff
+/// file, such as `0000000000-11-068765`, name no filer in it.
+fn is_accession(accession_number: &str) -> bool {
+    let digits = accession_number.replace('-', "");
+    digits.len() == 18
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && (accession_number.len() == 18 || is_dashed_accession(accession_number))
 }
 
 fn is_dashed_accession(s: &str) -> bool {
@@ -270,6 +278,9 @@ fn is_dashed_accession(s: &str) -> bool {
 /// copy older than a day refetches it once before returning `SymbolNotFound`.
 /// Lookups ignore case and share-class separators, so `BRK-B`, `BRK.B` and
 /// `BRKB` all resolve.
+///
+/// A mutual fund or ETF share class that is no company's ticker resolves to
+/// the trust that runs the fund, whose filings cover all of its funds.
 ///
 /// # Example
 ///
@@ -297,7 +308,8 @@ pub async fn resolve_cik(symbol: &str) -> Result<u64> {
 /// Fetch filing history and company metadata for a CIK.
 ///
 /// Returns the most recent ~1000 filings inline, with references to
-/// additional history files for older filings.
+/// additional history files for older filings. [`find_filings`] reads those
+/// files too.
 ///
 /// # Example
 ///
@@ -519,15 +531,7 @@ pub async fn fetch_filings_response(
         .unwrap_or_default()
         .into_iter()
         .map(|f| {
-            let accession_no_dashes = f.accession_number.replace('-', "");
-            let url = cik
-                .zip(f.primary_document.as_deref())
-                .filter(|_| !accession_no_dashes.is_empty())
-                .map(|(cik, document)| {
-                    format!(
-                        "https://www.sec.gov/Archives/edgar/data/{cik}/{accession_no_dashes}/{document}"
-                    )
-                });
+            let url = (cik.is_some() && !f.accession_number.is_empty()).then(|| f.edgar_url());
             init!(ProviderFiling {
                 accession_number: Some(f.accession_number),
                 filing_date: f.filing_date,
@@ -720,7 +724,13 @@ mod tests {
 
         assert_eq!(cik, 42);
         tickers.assert_async().await;
-        let shared = EDGAR_SINGLETON.get().unwrap().cik_cache.read().await;
+        let shared = EDGAR_SINGLETON
+            .get()
+            .unwrap()
+            .cik_cache
+            .companies
+            .read()
+            .await;
         assert!(shared.as_ref().is_none_or(|map| map.get("MOCK").is_none()));
     }
 

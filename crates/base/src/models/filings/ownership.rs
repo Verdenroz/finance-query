@@ -30,7 +30,7 @@ pub struct InsiderTrade {
     pub symbol: Option<String>,
     /// Issuer name, as filed.
     pub issuer_name: Option<String>,
-    /// Reporting insider's name.
+    /// Reporting insider's name, the first one when several filed together.
     pub insider_name: Option<String>,
     /// Reporting insider's CIK.
     pub insider_cik: Option<u64>,
@@ -45,6 +45,13 @@ pub struct InsiderTrade {
     pub is_ten_percent_owner: Option<bool>,
     /// Officer title, when one was filed.
     pub officer_title: Option<String>,
+    /// Everyone who reported this transaction together, in filed order: an
+    /// insider and their trust, or a fund and its manager. The first is also
+    /// in the `insider_*` and `is_*` fields. Empty when the provider names one
+    /// insider only.
+    #[serde(default)]
+    #[cfg_attr(feature = "dataframe", dataframe(nested))]
+    pub reporting_owners: Vec<ReportingOwner>,
     /// Form the transaction was reported on (`"3"`, `"4"`, `"5"`).
     pub form_type: Option<String>,
     /// Accession number of the source filing.
@@ -75,6 +82,93 @@ pub struct InsiderTrade {
     /// Whether the line came from the derivative rather than non-derivative
     /// table, or `None` when the provider doesn't say.
     pub is_derivative: Option<bool>,
+}
+
+/// One person or entity named as a filer of a Form 3, 4 or 5.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
+#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
+pub struct ReportingOwner {
+    /// Name, as filed.
+    pub name: Option<String>,
+    /// CIK.
+    pub cik: Option<u64>,
+    /// Whether the owner is a director of the issuer.
+    pub is_director: bool,
+    /// Whether the owner is an officer of the issuer.
+    pub is_officer: bool,
+    /// Whether the owner holds 10% or more of a class of equity.
+    pub is_ten_percent_owner: bool,
+    /// Officer title, when one was filed.
+    pub officer_title: Option<String>,
+}
+
+/// A Form 3: what a new insider owned when they became one.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
+#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
+pub struct InsiderStatement {
+    /// Issuer's trading symbol, as filed.
+    pub symbol: Option<String>,
+    /// Issuer name, as filed.
+    pub issuer_name: Option<String>,
+    /// Everyone the statement was filed for, in filed order.
+    #[cfg_attr(feature = "dataframe", dataframe(nested))]
+    pub reporting_owners: Vec<ReportingOwner>,
+    /// Date they became an insider (`YYYY-MM-DD`).
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub event_date: Option<NaiveDate>,
+    /// Date the statement was filed (`YYYY-MM-DD`).
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub filing_date: Option<NaiveDate>,
+    /// Form filed: `"3"`, or `"3/A"` for a correction.
+    pub form_type: Option<String>,
+    /// Accession number of the source filing.
+    pub accession_number: Option<String>,
+    /// URL of the source XML document.
+    pub url: Option<String>,
+    /// What they owned. Empty when they reported owning nothing.
+    #[cfg_attr(feature = "dataframe", dataframe(nested))]
+    pub holdings: Vec<InsiderHolding>,
+}
+
+/// One holding on an [`InsiderStatement`].
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Init)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "dataframe", derive(crate::ToDataFrame))]
+#[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
+#[non_exhaustive]
+pub struct InsiderHolding {
+    /// Security held (e.g. `"Common Stock"`).
+    pub security_title: Option<String>,
+    /// Whether this is an option or other derivative rather than the security itself.
+    pub is_derivative: bool,
+    /// Shares held. `None` for a derivative, which reports `underlying_shares`.
+    pub shares: Option<f64>,
+    /// Whether it is held directly, rather than through a trust, spouse or fund.
+    pub is_direct: Option<bool>,
+    /// Who holds it when it is not held directly (e.g. `"By Trust"`).
+    pub ownership_nature: Option<String>,
+    /// Exercise or conversion price of a derivative.
+    pub exercise_price: Option<f64>,
+    /// Date a derivative can first be exercised (`YYYY-MM-DD`).
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub exercise_date: Option<NaiveDate>,
+    /// Date a derivative expires (`YYYY-MM-DD`).
+    #[cfg_attr(feature = "dataframe", dataframe(date))]
+    #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
+    pub expiration_date: Option<NaiveDate>,
+    /// Security a derivative converts into.
+    pub underlying_security: Option<String>,
+    /// Shares a derivative converts into.
+    pub underlying_shares: Option<f64>,
 }
 
 /// One position from a 13F-HR information table.

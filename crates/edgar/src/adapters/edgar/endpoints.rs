@@ -43,6 +43,10 @@ pub(crate) fn resolve<'a>(origin: Option<&str>, url: &'a str) -> Result<Cow<'a, 
 /// All ticker-to-CIK mappings (JSON, ~2MB).
 pub const COMPANY_TICKERS: &str = "https://www.sec.gov/files/company_tickers.json";
 
+/// Mutual fund and ETF share class tickers, with the CIK of the trust behind
+/// each (JSON, ~1.5MB). Most are missing from [`COMPANY_TICKERS`].
+pub const FUND_TICKERS: &str = "https://www.sec.gov/files/company_tickers_mf.json";
+
 /// Ticker-to-listing-exchange mappings (JSON, ~1MB). Covers active listings
 /// only, since SEC keeps no delisted-securities file.
 pub const COMPANY_TICKERS_EXCHANGE: &str =
@@ -53,6 +57,11 @@ pub const COMPANY_TICKERS_EXCHANGE: &str =
 /// CIK is zero-padded to 10 digits as required by the EDGAR API.
 pub fn submissions(cik: u64) -> String {
     format!("https://data.sec.gov/submissions/CIK{:010}.json", cik)
+}
+
+/// Build the URL of an older submissions page from its file name.
+pub fn submissions_page(name: &str) -> String {
+    format!("https://data.sec.gov/submissions/{name}")
 }
 
 /// Build the company facts URL for a CIK (structured XBRL financial data).
@@ -80,6 +89,18 @@ pub fn filing_index(cik: &str, accession_no_dashes: &str) -> String {
     )
 }
 
+/// The folder holding a quarter's daily lists of filings.
+pub fn daily_index_folder(year: i32, quarter: u32) -> String {
+    format!("https://www.sec.gov/Archives/edgar/daily-index/{year}/QTR{quarter}/")
+}
+
+/// SEC's feed of the newest filings, `count` of them after skipping `start`.
+pub fn latest_filings(start: usize, count: usize) -> String {
+    format!(
+        "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=&company=&dateb=&owner=include&start={start}&count={count}&output=atom"
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -88,7 +109,11 @@ mod tests {
         vec![
             COMPANY_TICKERS.into(),
             COMPANY_TICKERS_EXCHANGE.into(),
+            FUND_TICKERS.into(),
+            daily_index_folder(2026, 4),
+            latest_filings(0, 100),
             submissions(320193),
+            submissions_page("CIK0000320193-submissions-001.json"),
             company_facts(320193),
             FULL_TEXT_SEARCH.into(),
             filing_index("320193", "000032019324000123"),

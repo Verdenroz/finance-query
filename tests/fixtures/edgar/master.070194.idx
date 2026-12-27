@@ -1,0 +1,16 @@
+Description:           Daily Index of EDGAR Dissemination Feed
+Last Data Received:    July 01, 1994
+Discussion List:       edgar-interest@town.hall.org
+To Subscribe to List:  Majordomo@town.hall.org
+General Information:   info@radio.com
+E-mail server:         mail@town.hall.org
+Anonymous FTP:         ftp://town.hall.org/edgar/daily-index/master.070194.idx
+
+CIK       |Company Name        |Form Type |Date Filed|File Name
+--------------------------------------------------------------------------------
+100517|UAL CORP /DE/|POS AM|19940701|data/101001/0000950109-94-001141.txt
+100517|UNITED AIR LINES INC|POS AM|19940701|data/100517/0000950109-94-001141.txt
+100826|TESORO PETROLEUM CORP /NEW/|SC 13D/A|19940701|data/728618/0000728618-94-000046.txt
+100880|PARKER HANNIFIN CORP|11-K|19940629|data/76334/0000076334-94-000014.txt
+100880|UNION OIL CO OF CALIFORNIA|10-K/A|19940628|data/100880/0000716039-94-000033.txt
+100880|UNION OIL CO OF CALIFORNIA|8-K|19940628|data/100880/0000716039-94-000037.txt

@@ -129,10 +129,10 @@ fn doc_block_line_166() {
     }
 }
 
-// line 201: compile-only (no_run)
+// line 202: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_201() {
+fn doc_block_line_202() {
     use finance_query::streaming::PriceStream;
 
     #[tokio::main]
@@ -146,10 +146,10 @@ fn doc_block_line_201() {
     }
 }
 
-// line 227: compile-only (no_run)
+// line 228: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_227() {
+fn doc_block_line_228() {
     use finance_query::streaming::NewsStream;
     use finance_query::feeds::FeedSource;
     use futures::StreamExt;
@@ -167,10 +167,10 @@ fn doc_block_line_227() {
     }
 }
 
-// line 250
+// line 251
 #[rustfmt::skip]
 #[test]
-fn doc_block_line_250() {
+fn doc_block_line_251() {
     use finance_query::streaming::NewsStreamBuilder;
     use finance_query::feeds::FeedSource;
     use std::time::Duration;
@@ -191,10 +191,10 @@ fn doc_block_line_250() {
     main();
 }
 
-// line 276: compile-only (no_run)
+// line 277: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_276() {
+fn doc_block_line_277() {
     use finance_query::streaming::NewsStream;
     use finance_query::feeds::FeedSource;
 
@@ -212,10 +212,10 @@ fn doc_block_line_276() {
     }
 }
 
-// line 298: compile-only (no_run)
+// line 299: compile-only (no_run)
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_298() {
+fn doc_block_line_299() {
     use finance_query::streaming::{AlertCondition, AlertExt, AlertRule, PriceStream};
     use futures::StreamExt;
 
@@ -236,11 +236,11 @@ fn doc_block_line_298() {
     }
 }
 
-// line 340: compile-only (no_run)
+// line 341: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_340() {
+fn doc_block_line_341() {
     use finance_query::streaming::DepthStream;
     use futures::StreamExt;
 
@@ -256,11 +256,11 @@ fn doc_block_line_340() {
     }
 }
 
-// line 376: compile-only (no_run)
+// line 377: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_376() {
+fn doc_block_line_377() {
     use finance_query::streaming::TradeStream;
     use futures::StreamExt;
 
@@ -277,11 +277,11 @@ fn doc_block_line_376() {
     }
 }
 
-// line 413: compile-only (no_run)
+// line 414: compile-only (no_run)
 #[cfg(feature = "massive")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_413() {
+fn doc_block_line_414() {
     use finance_query::streaming::OptionsChainStream;
     use futures::StreamExt;
 
@@ -297,11 +297,11 @@ fn doc_block_line_413() {
     }
 }
 
-// line 458: compile-only (no_run)
+// line 459: compile-only (no_run)
 #[cfg(feature = "fred")]
 #[rustfmt::skip]
 #[allow(dead_code)]
-fn doc_block_line_458() {
+fn doc_block_line_459() {
     use finance_query::streaming::EconomicStream;
     use futures::StreamExt;
 
@@ -312,6 +312,33 @@ fn doc_block_line_458() {
         while let Some(release) = stream.next().await {
             let release = release?;
             println!("{} = {:?} ({})", release.series_id, release.value, release.date);
+        }
+        Ok(())
+    }
+}
+
+// line 496: compile-only (no_run)
+#[rustfmt::skip]
+#[allow(dead_code)]
+fn doc_block_line_496() {
+    use finance_query::edgar;
+    use finance_query::streaming::FilingStream;
+    use finance_query::{FinanceError, StreamErrorKind};
+    use futures::StreamExt;
+
+    #[tokio::main]
+    async fn main() -> Result<(), Box<dyn std::error::Error>> {
+        edgar::init("user@example.com")?;
+        let mut stream = FilingStream::subscribe().await?;
+
+        while let Some(filing) = stream.next().await {
+            match filing {
+                Ok(filing) => println!("{} {:?} {}", filing.form, filing.company_name, filing.edgar_url()),
+                Err(FinanceError::Stream { kind: StreamErrorKind::Lagged, .. }) => {
+                    println!("Some filings were missed");
+                }
+                Err(e) => return Err(e.into()),
+            }
         }
         Ok(())
     }

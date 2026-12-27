@@ -9,6 +9,7 @@ use serde::Deserialize;
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Debug)]
 pub enum GqlFilingSectionForm {
     TenK,
+    TenQ,
     EightK,
 }
 
@@ -16,6 +17,7 @@ impl From<GqlFilingSectionForm> for finance_query::FilingSectionForm {
     fn from(v: GqlFilingSectionForm) -> Self {
         match v {
             GqlFilingSectionForm::TenK => finance_query::FilingSectionForm::TenK,
+            GqlFilingSectionForm::TenQ => finance_query::FilingSectionForm::TenQ,
             GqlFilingSectionForm::EightK => finance_query::FilingSectionForm::EightK,
         }
     }

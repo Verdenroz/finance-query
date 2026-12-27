@@ -91,7 +91,7 @@ pub(crate) async fn get_fails_to_deliver(
     (StatusCode::OK, Json(result)).into_response()
 }
 
-/// GET /v2/filings/{symbol}/sections?accessionNumber=<str>&form=<ten-k|eight-k>
+/// GET /v2/filings/{symbol}/sections?accessionNumber=<str>&form=<ten-k|ten-q|eight-k>
 ///
 /// Sectioned text of one filing. Routes through EDGAR (best-effort HTML
 /// extraction) or Massive when configured.
@@ -103,6 +103,7 @@ pub(crate) async fn get_filing_sections(
     let selection = build_rest_selection(params.fields.as_deref(), GQL_FILING_SECTION_VALID_FIELDS);
     let gql_form = match params.form {
         finance_query_server::params::FilingSectionFormParam::TenK => "TEN_K",
+        finance_query_server::params::FilingSectionFormParam::TenQ => "TEN_Q",
         finance_query_server::params::FilingSectionFormParam::EightK => "EIGHT_K",
     };
     let query = format!(

@@ -117,7 +117,7 @@ Two keyless sources feed this: the [House Clerk](providers/housetrades.md) (`hou
 
 ## Filing sections
 
-Call `.sections(accession_number, form)` to fetch the sectioned text of one filing (10-K or 8-K), split into `FilingSection`s by item heading:
+Call `.sections(accession_number, form)` to fetch the sectioned text of one filing (10-K, 10-Q or 8-K), split into `FilingSection`s by item heading:
 
 ```rust no_run covers=finance_query::FilingSection
 use finance_query::{FilingSectionForm, Providers};
@@ -148,13 +148,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Keyless EDGAR (best-effort heading detection over the filing's own HTML; see the recall caveat under [risk factors](#risk-factors)) or Massive serves this, whichever the `FILINGS` route resolves to first. The default route already puts EDGAR first, so no explicit `.route()` call is required. EDGAR reads the filing from the folder of the CIK in the accession number. A filing submitted by a filing agent is not served there, so EDGAR then reads it from the folder of the handle's symbol; if neither folder has it, the call returns the first `SymbolNotFound`.
 
+Both parts of a 10-Q start again at Item 1, so its section keys name the part: `part_1_item_2` is the management discussion and `part_2_item_1a` the risk factors. An item found under no part heading is keyed `item_<n>`. Only EDGAR serves 10-Q sections (`FilingSectionForm::TenQ`).
+
+EDGAR sections follow the item headings in the report itself. An item without one is left out, and a filer that lists its items only as page numbers, as Intel does, yields no sections. An item that points at another part of the report comes back as that short pointer.
+
 Massive returns its parsed 10-K sections (such as `risk_factors`, `business` and `mda`) or an 8-K's Items text as a single `items` section. Massive indexes this text by issuer rather than accession number, so Massive searches the handle's symbol first and then the CIK in the accession number, which covers filings submitted by a filing agent as long as the handle names the issuer.
 
 <!-- soothfast:bind finance_query::FilingSection -->
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `section` | `Option<String>` | Section key: `"risk_factors"` and `"mdna"` for 10-K Items 1A and 7, `item_<n>` for other 10-K items and `item_<n>_<nn>` for 8-K items from EDGAR, Massive's own names otherwise |
+| `section` | `Option<String>` | Section key: `"risk_factors"` and `"mdna"` for 10-K Items 1A and 7, `item_<n>` for other 10-K items, `part_<p>_item_<n>` for 10-Q items and `item_<n>_<nn>` for 8-K items from EDGAR, Massive's own names otherwise |
 | `content` | `Option<String>` | Section text content |
 
 <!-- /soothfast:bind -->

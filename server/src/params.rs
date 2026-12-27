@@ -89,6 +89,7 @@ impl MarketCalendarKindParam {
 #[serde(rename_all = "kebab-case")]
 pub enum FilingSectionFormParam {
     TenK,
+    TenQ,
     EightK,
 }
 
@@ -96,6 +97,7 @@ impl From<FilingSectionFormParam> for finance_query::FilingSectionForm {
     fn from(v: FilingSectionFormParam) -> Self {
         match v {
             FilingSectionFormParam::TenK => finance_query::FilingSectionForm::TenK,
+            FilingSectionFormParam::TenQ => finance_query::FilingSectionForm::TenQ,
             FilingSectionFormParam::EightK => finance_query::FilingSectionForm::EightK,
         }
     }

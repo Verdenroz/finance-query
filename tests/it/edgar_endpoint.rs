@@ -80,6 +80,11 @@ async fn edgar_cik_map_does_not_leak_between_origins() {
         .with_body(r#"{"0":{"cik_str":7,"ticker":"OTHER","title":"Other Inc."}}"#)
         .create_async()
         .await;
+    second
+        .mock("GET", "/files/company_tickers_mf.json")
+        .with_body(r#"{"data":[]}"#)
+        .create_async()
+        .await;
     let first = providers(&first).await;
     let second = providers(&second).await;
 

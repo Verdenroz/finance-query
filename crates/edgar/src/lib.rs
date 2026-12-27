@@ -15,3 +15,7 @@ pub mod providers {
 }
 
 pub(crate) mod scrapers {}
+
+pub mod streaming {
+    pub mod edgar;
+}

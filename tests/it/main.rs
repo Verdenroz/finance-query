@@ -17,6 +17,7 @@ mod doc_openfigi;
 mod doc_worldbank;
 mod domain_charts;
 mod edgar_endpoint;
+mod edgar_live;
 mod feed_status;
 mod fmp_catalog;
 mod fmp_delisted;
