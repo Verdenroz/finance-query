@@ -4,10 +4,10 @@ from collections.abc import AsyncGenerator
 from fastapi import APIRouter, Query, Security
 from fastapi.responses import StreamingResponse
 from fastapi.security import APIKeyHeader
-from orjson import orjson
 
 from src.models import ValidationErrorResponse
 from src.services import get_simple_quotes
+from src.utils import serialization
 from src.utils.dependencies import FinanceClient
 
 router = APIRouter()
@@ -25,7 +25,7 @@ async def quotes_generator(finance_client: FinanceClient, symbols: list[str]) ->
     while True:
         quotes = await get_simple_quotes(finance_client, symbols)
         quotes = [quote if isinstance(quote, dict) else quote.model_dump(by_alias=True, exclude_none=True) for quote in quotes]
-        data = orjson.dumps(quotes).decode("utf-8")
+        data = serialization.dumps(quotes).decode("utf-8")
         yield f"quote: {data}\n\n"
         await asyncio.sleep(10)
 

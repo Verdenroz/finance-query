@@ -1,7 +1,7 @@
+import json
 from unittest.mock import ANY, AsyncMock, MagicMock, patch
 
 import pytest
-from orjson import orjson
 
 from src.models import SearchResult, Type
 from src.services import get_search
@@ -65,8 +65,8 @@ class TestSearch:
                         {"shortname": "Amazon Futures", "symbol": "AMZN-FUT", "exchange": "CME", "quoteType": "FUTURE"},
                     ]
                 }
-                return orjson.dumps(mock_data).decode("utf-8")
-            return orjson.dumps({}).decode("utf-8")
+                return json.dumps(mock_data)
+            return json.dumps({})
 
         return get_mock_response
 

@@ -1,8 +1,8 @@
+import json
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 from fastapi import HTTPException
-from orjson import orjson
 
 from src.models import HistoricalData, Interval, TimeRange
 from src.utils.cache import cache
@@ -125,5 +125,5 @@ async def get_historical(
 
         return history_dict
 
-    except orjson.JSONDecodeError as e:
+    except json.JSONDecodeError as e:
         raise HTTPException(status_code=500, detail="Invalid JSON response from Yahoo Finance API") from e

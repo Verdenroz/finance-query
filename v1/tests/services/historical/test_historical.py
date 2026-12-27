@@ -1,6 +1,6 @@
+import json
 from unittest.mock import AsyncMock
 
-import orjson
 import pytest
 from fastapi import HTTPException
 
@@ -69,7 +69,7 @@ class TestHistorical:
         }
 
         def get_mock_response(ticker):
-            response_content = orjson.dumps(MOCK_HISTORICAL_API_RESPONSES[ticker]).decode("utf-8")
+            response_content = json.dumps(MOCK_HISTORICAL_API_RESPONSES[ticker])
             return response_content
 
         return get_mock_response

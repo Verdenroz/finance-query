@@ -2,19 +2,20 @@ import asyncio
 import functools
 import gzip
 import hashlib
+import json
 import os
 import time
 from collections.abc import Callable
 from datetime import date
 from typing import Any, Optional, TypeVar, get_args, get_type_hints
 
-import orjson
 from pydantic import BaseModel
 from redis import RedisError
 
 from src import models as models_module
 from src.clients.fetch_client import CurlFetchClient
 from src.context import request_context
+from src.utils import serialization
 from src.utils.logging import get_logger, log_cache_operation
 from src.utils.market import MarketSchedule, MarketStatus
 
@@ -52,7 +53,7 @@ class RedisCacheHandler(BaseCacheHandler):
         raise TypeError(f"Object of type {type(obj)} is not JSON serializable")
 
     def serialize_data(self, data: Any) -> bytes:
-        return gzip.compress(orjson.dumps(data, default=self.handle_data))
+        return gzip.compress(serialization.dumps(data, default=self.handle_data))
 
     def reconstruct_type(self, data: Any, type_hint: type) -> Any:
         if data is None:
@@ -78,7 +79,7 @@ class RedisCacheHandler(BaseCacheHandler):
         return data
 
     def deserialize_data(self, data: bytes, type_hint: Optional[type] = None) -> Any:
-        deserialized = orjson.loads(gzip.decompress(data))
+        deserialized = serialization.loads(gzip.decompress(data))
         if type_hint:
             return self.reconstruct_type(deserialized, type_hint)
         return deserialized
@@ -102,7 +103,7 @@ class RedisCacheHandler(BaseCacheHandler):
                 item_type = get_args(return_type)[0] if hasattr(return_type, "__args__") else Any
                 return [self.deserialize_data(item, item_type) for item in items]
             return None
-        except (RedisError, orjson.JSONDecodeError, AttributeError):
+        except (RedisError, json.JSONDecodeError, AttributeError):
             return None
 
     async def set(self, key: str, result: Any, expire_time: int) -> None:
@@ -193,7 +194,7 @@ def cache(
             mock_types = (CurlFetchClient, AsyncMock, MagicMock, Mock)
             filtered_args = [a for a in args if not isinstance(a, mock_types)]
             filtered_kwargs = {k: v for k, v in kwargs.items() if not isinstance(v, mock_types)}
-            key_raw = orjson.dumps((filtered_args, filtered_kwargs))
+            key_raw = serialization.dumps((filtered_args, filtered_kwargs))
             key = f"v1:{func.__name__}:{hashlib.sha256(key_raw).hexdigest()}"
 
             # Use a fresh lock per call bound to the correct loop

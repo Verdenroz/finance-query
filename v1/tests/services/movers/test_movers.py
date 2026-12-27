@@ -1,6 +1,6 @@
+import json
 from unittest.mock import AsyncMock, patch
 
-import orjson
 import pytest
 
 from src.models.marketmover import MarketMover, MoverCount
@@ -138,7 +138,7 @@ class TestMovers:
             expected_movers.append(mover)
 
         with patch("src.services.movers.fetchers.movers_api.fetch", new_callable=AsyncMock) as mock_fetch:
-            mock_fetch.return_value = orjson.dumps(mock_response)
+            mock_fetch.return_value = json.dumps(mock_response)
             result = await fetch_movers(test_url)
 
         assert isinstance(result, list)

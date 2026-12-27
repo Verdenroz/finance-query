@@ -1,6 +1,5 @@
-from orjson import orjson
-
 from src.models import MarketMover
+from src.utils import serialization
 from src.utils.dependencies import fetch
 
 
@@ -14,7 +13,7 @@ async def fetch_movers(url: str) -> list[MarketMover]:
     }
 
     response = await fetch(url=url, params=params)
-    response = orjson.loads(response)
+    response = serialization.loads(response)
 
     data = response.get("finance", {}).get("result", [{}])[0].get("quotes", [])
     movers = []

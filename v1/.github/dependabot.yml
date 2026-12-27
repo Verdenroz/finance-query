@@ -86,7 +86,6 @@ updates:
           - "psutil*"
           - "websockets*"
           - "frozendict*"
-          - "orjson*"
           - "protobuf*"
           - "python-json-logger*"
           - "tqdm*"

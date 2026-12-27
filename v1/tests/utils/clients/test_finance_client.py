@@ -122,7 +122,7 @@ class TestYahooFinanceClient:
         assert result == {"data": "test"}
 
     @patch("src.clients.yahoo_client.CurlFetchClient.fetch")
-    @patch("src.clients.yahoo_client.orjson.loads")
+    @patch("src.clients.yahoo_client.serialization.loads")
     async def test_json_parse_error(self, mock_loads, mock_fetch, yahoo_client):
         """Test _json with JSON parsing error."""
         mock_response = MagicMock()

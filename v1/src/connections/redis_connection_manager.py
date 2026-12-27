@@ -1,8 +1,9 @@
 import asyncio
 
-from orjson import orjson
 from redis.client import PubSub
 from starlette.websockets import WebSocket, WebSocketDisconnect
+
+from src.utils import serialization
 
 
 class RedisConnectionManager:
@@ -73,7 +74,7 @@ class RedisConnectionManager:
             if message and message["type"] == "message":
                 message_channel = message["channel"].decode("utf-8")
                 if message_channel == channel:
-                    data = orjson.loads(message["data"])
+                    data = serialization.loads(message["data"])
                     await self._broadcast(channel, data)
             await asyncio.sleep(0.1)
 
@@ -101,7 +102,7 @@ class RedisConnectionManager:
         :param channel: the channel to publish to
         :return:
         """
-        await asyncio.to_thread(self.redis.publish, channel, orjson.dumps(message))
+        await asyncio.to_thread(self.redis.publish, channel, serialization.dumps(message))
 
     async def close(self):
         """

@@ -1,7 +1,7 @@
+import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from orjson import orjson
 
 from src.models import INDEX_REGIONS, Index, MarketIndex, Region
 from src.services import get_indices
@@ -153,7 +153,7 @@ class TestIndices:
                 },
             }
 
-            response_content = orjson.dumps(mock_responses[url]).decode("utf-8")
+            response_content = json.dumps(mock_responses[url])
             response_cache[url] = response_content
             return response_content
 
@@ -297,7 +297,7 @@ class TestIndices:
         # Prepare mock response data
         test_url = f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{index.name}"
         raw_response_str = mock_api_response(test_url)
-        mock_response_data = orjson.loads(raw_response_str)
+        mock_response_data = json.loads(raw_response_str)
         mock_finance_client.get_quote.return_value = mock_response_data
 
         # Execute the function

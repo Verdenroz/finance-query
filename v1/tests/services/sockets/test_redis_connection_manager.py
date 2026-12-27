@@ -1,8 +1,6 @@
 import asyncio
 from unittest.mock import AsyncMock
 
-import orjson
-
 
 class DummyPubSub:
     def __init__(self, message):
@@ -59,7 +57,7 @@ class TestRedisConnectionManager:
         # Check that the message was published to the Redis channel.
         redis_connection_manager.redis.publish.assert_called_once_with(
             channel,
-            orjson.dumps(message),
+            b'{"test":"data"}',
         )
 
     async def test__listen_to_channel_broadcasts_valid_message(self, monkeypatch, redis_connection_manager):
@@ -69,7 +67,7 @@ class TestRedisConnectionManager:
         """
         channel = "test_channel"
         # Prepare a valid message (the channel is encoded and the data is JSON bytes).
-        message = {"type": "message", "channel": channel.encode("utf-8"), "data": orjson.dumps({"test": "value"})}
+        message = {"type": "message", "channel": channel.encode("utf-8"), "data": b'{"test":"value"}'}
         # Inject a DummyOncePubSub that returns the message only once.
         dummy_pubsub = DummyPubSub(message)
         redis_connection_manager.pubsub = {channel: dummy_pubsub}

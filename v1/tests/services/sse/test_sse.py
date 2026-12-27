@@ -1,6 +1,5 @@
+import json
 from unittest.mock import AsyncMock, patch
-
-from orjson import orjson
 
 from src.models import SimpleQuote
 from src.routes import stream
@@ -47,7 +46,7 @@ class TestSSE:
 
             # Parse JSON data
             json_str = response[7:-2]  # Remove "quote: " prefix and "\n\n" suffix
-            data = orjson.loads(json_str)
+            data = json.loads(json_str)
 
             # Verify data structure
             assert isinstance(data, list)
@@ -80,7 +79,7 @@ class TestSSE:
         # Mock the generator function directly to return only one item
         async def mock_quotes_generator(symbols):
             quotes = [quote if isinstance(quote, dict) else quote.model_dump(by_alias=True, exclude_none=True) for quote in mock_quotes]
-            data = orjson.dumps(quotes).decode("utf-8")
+            data = json.dumps(quotes)
             yield f"quote: {data}\n\n"
             # No sleep or infinite loop here
 
@@ -103,7 +102,7 @@ class TestSSE:
 
             # Parse JSON data
             json_str = data_str[7 : data_str.find("\n\n")]
-            data = orjson.loads(json_str)
+            data = json.loads(json_str)
 
             # Verify data structure
             assert isinstance(data, list)

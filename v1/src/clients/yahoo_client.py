@@ -4,8 +4,8 @@ from typing import Optional
 
 from fastapi import HTTPException
 from lxml import html as lxml_html
-from orjson import orjson
 
+from src.utils import serialization
 from src.utils.logging import get_logger, log_external_api_call
 
 from .fetch_client import CurlFetchClient
@@ -67,7 +67,7 @@ class YahooFinanceClient(CurlFetchClient):
     async def _json(self, url: str, **kw):
         resp = await self._yahoo_request(url, **kw)
         try:
-            return orjson.loads(resp.text)
+            return serialization.loads(resp.text)
         except Exception as e:
             # If parsing fails, raise a more informative exception
             raise HTTPException(status_code=500, detail=f"Failed to parse JSON response from {url}: {str(e)}") from e

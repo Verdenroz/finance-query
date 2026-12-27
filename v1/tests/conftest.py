@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import threading
 from pathlib import Path
@@ -7,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import requests
 from fastapi.testclient import TestClient
-from orjson import orjson
 from starlette.websockets import WebSocket
 
 from src.connections import ConnectionManager, RedisConnectionManager
@@ -230,7 +230,7 @@ def historical_quotes():
     """Load historical price data from a JSON file for testing and convert to HistoricalData objects"""
     data_path = Path(__file__).parent / "data" / "historical_quotes.json"
     with open(data_path) as file:
-        raw_data = orjson.loads(file.read())
+        raw_data = json.loads(file.read())
 
     # Convert each date entry to a HistoricalData object
     return {date: HistoricalData(**quote_data) for date, quote_data in raw_data.items()}
