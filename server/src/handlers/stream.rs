@@ -20,11 +20,13 @@
 //! `percentChangeAbove`, `percentChangeBelow`, `volumeAbove`. Add
 //! `"repeat": true` to re-fire whenever the condition becomes true again.
 //! While a rule set is active the socket emits `AlertEvent` objects rather
-//! than raw ticks; send `{"alerts": []}` to go back to raw ticks.
+//! than raw ticks; send `{"alerts": []}` to go back to raw ticks. A symbol
+//! watched only by a rule is released once no rule names it.
 //!
 //! Errors (malformed commands, a command with none of `subscribe`,
 //! `unsubscribe` or `alerts`, a symbol list holding only blanks) arrive as
-//! `{"error": "..."}`; the connection stays open. A failure of the upstream
+//! `{"error": "..."}`; the connection stays open. When only one key of a
+//! command holds blanks, the others still apply. A failure of the upstream
 //! feed is sent the same way, and the server then closes the connection.
 //!
 //! Receive price updates:
@@ -55,7 +57,7 @@ use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics,
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use prometheus::Gauge;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Display;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -75,8 +77,11 @@ fn parse_rules(rules: &[WsAlertRule]) -> Result<Vec<AlertRule>, String> {
 }
 
 /// Parse a client command and charge it to the client's rate limit.
-fn parse_command(text: &str, quota: Option<&ClientQuota>) -> Result<StreamCommand, String> {
-    let cmd: StreamCommand =
+///
+/// A `subscribe` or `alerts` naming only blanks is dropped, and the flag says
+/// the client is owed [`NO_SYMBOLS`] for it.
+fn parse_command(text: &str, quota: Option<&ClientQuota>) -> Result<(StreamCommand, bool), String> {
+    let mut cmd: StreamCommand =
         serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))?;
     let subscribe = cmd.subscribe.as_deref().unwrap_or_default();
     if subscribe.is_empty() && cmd.unsubscribe.is_none() && cmd.alerts.is_none() {
@@ -84,11 +89,20 @@ fn parse_command(text: &str, quota: Option<&ClientQuota>) -> Result<StreamComman
             "Command must include a non-empty 'subscribe', 'unsubscribe' or 'alerts'".to_string(),
         );
     }
-    if !subscribe.is_empty() && normalized(subscribe.iter()).next().is_none() {
+    let blank_subscribe = cmd
+        .subscribe
+        .take_if(|s| !s.is_empty() && normalized(s.iter()).next().is_none())
+        .is_some();
+    let blank_alerts = cmd
+        .alerts
+        .take_if(|r| !r.is_empty() && normalized(r.iter().map(|r| &r.symbol)).next().is_none())
+        .is_some();
+    let refused = blank_subscribe || blank_alerts;
+    if refused && cmd.subscribe.is_none() && cmd.unsubscribe.is_none() && cmd.alerts.is_none() {
         return Err(NO_SYMBOLS.to_string());
     }
     charge_command(quota)?;
-    Ok(cmd)
+    Ok((cmd, refused))
 }
 
 /// One `{"error": ...}` frame.
@@ -111,7 +125,9 @@ fn normalized<'a>(symbols: impl Iterator<Item = &'a String>) -> impl Iterator<It
 /// so an async lock would add waker bookkeeping to the per-tick delivery path
 /// for nothing.
 struct ClientState {
-    subscriptions: RwLock<HashSet<String>>,
+    /// Every symbol the connection receives: `true` when the client subscribed
+    /// to it, `false` when only an alert rule names it.
+    subscriptions: RwLock<HashMap<String, bool>>,
     evaluator: Mutex<Option<AlertEvaluator>>,
     /// Mirrors `evaluator.is_some()` so delivery skips the lock entirely for
     /// the common case of a client with no rules.
@@ -122,7 +138,11 @@ struct ClientState {
 
 impl ClientState {
     fn new(symbols: &[String], rules: Option<Vec<AlertRule>>, symbols_gauge: Gauge) -> Self {
-        let subscriptions: HashSet<String> = normalized(symbols.iter()).collect();
+        let alerted = rules.iter().flatten().map(|r| &r.symbol);
+        let subscriptions: HashMap<String, bool> = normalized(alerted)
+            .map(|s| (s, false))
+            .chain(normalized(symbols.iter()).map(|s| (s, true)))
+            .collect();
         symbols_gauge.add(subscriptions.len() as f64);
         Self {
             subscriptions: RwLock::new(subscriptions),
@@ -136,7 +156,7 @@ impl ClientState {
         self.subscriptions
             .read()
             .expect("subscription lock poisoned")
-            .contains(symbol)
+            .contains_key(symbol)
     }
 
     fn len(&self) -> usize {
@@ -150,27 +170,53 @@ impl ClientState {
         self.subscriptions
             .read()
             .expect("subscription lock poisoned")
-            .iter()
+            .keys()
             .cloned()
             .collect()
     }
 
-    /// Add `symbols`, returning only those not already subscribed, or an
+    /// Subscribe `symbols`, returning only those not already held, or an
     /// error when the connection would hold more than [`MAX_BATCH`].
     fn add(&self, symbols: Vec<String>) -> Result<Vec<String>, String> {
         let mut subs = self
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
-        let mut fresh: Vec<String> = normalized(symbols.iter())
-            .filter(|s| !subs.contains(s))
-            .collect();
-        fresh.sort();
-        fresh.dedup();
+        let mut named: Vec<String> = normalized(symbols.iter()).collect();
+        named.sort();
+        named.dedup();
+        let (held, fresh): (Vec<String>, Vec<String>) =
+            named.into_iter().partition(|s| subs.contains_key(s));
         if subs.len() + fresh.len() > MAX_BATCH {
             return Err(limits::batch_too_large());
         }
-        subs.extend(fresh.iter().cloned());
+        subs.extend(held.into_iter().map(|s| (s, true)));
+        subs.extend(fresh.iter().map(|s| (s.clone(), true)));
+        self.symbols_gauge.add(fresh.len() as f64);
+        Ok(fresh)
+    }
+
+    /// Hold the symbols of a rule set about to replace the current one,
+    /// returning those not already held. The limit counts what will remain
+    /// once [`set_rules`](Self::set_rules) releases the replaced ones.
+    fn watch(&self, symbols: Vec<String>) -> Result<Vec<String>, String> {
+        let mut subs = self
+            .subscriptions
+            .write()
+            .expect("subscription lock poisoned");
+        let watched: HashSet<String> = normalized(symbols.iter()).collect();
+        let remaining = subs
+            .iter()
+            .filter(|(s, explicit)| **explicit || watched.contains(*s))
+            .count();
+        let fresh: Vec<String> = watched
+            .into_iter()
+            .filter(|s| !subs.contains_key(s))
+            .collect();
+        if remaining + fresh.len() > MAX_BATCH {
+            return Err(limits::batch_too_large());
+        }
+        subs.extend(fresh.iter().map(|s| (s.clone(), false)));
         self.symbols_gauge.add(fresh.len() as f64);
         Ok(fresh)
     }
@@ -182,18 +228,33 @@ impl ClientState {
             .write()
             .expect("subscription lock poisoned");
         let removed: Vec<String> = normalized(symbols.iter())
-            .filter(|s| subs.remove(s))
+            .filter(|s| subs.remove(s).is_some())
             .collect();
         self.symbols_gauge.sub(removed.len() as f64);
         removed
     }
 
     /// Install a rule set; an empty one reverts the socket to raw ticks.
-    fn set_rules(&self, rules: Vec<AlertRule>) {
+    /// Returns the symbols released because only the old rules named them.
+    fn set_rules(&self, rules: Vec<AlertRule>) -> Vec<String> {
+        let watched: HashSet<String> = normalized(rules.iter().map(|r| &r.symbol)).collect();
+        let mut released = Vec::new();
+        self.subscriptions
+            .write()
+            .expect("subscription lock poisoned")
+            .retain(|symbol, explicit| {
+                let keep = *explicit || watched.contains(symbol);
+                if !keep {
+                    released.push(symbol.clone());
+                }
+                keep
+            });
+        self.symbols_gauge.sub(released.len() as f64);
         let mut guard = self.evaluator.lock().expect("evaluator lock poisoned");
         *guard = (!rules.is_empty()).then(|| AlertEvaluator::new(rules));
         // Flagged under the lock, so a reader that sees `true` finds the rules.
         self.has_rules.store(guard.is_some(), Ordering::Release);
+        released
     }
 
     /// Alerts this tick fired, or `None` when the client wants raw ticks.
@@ -254,17 +315,18 @@ async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut s
         return;
     };
     metrics::WEBSOCKET_MESSAGES_RECEIVED.inc();
+    let client = Arc::new(ClientState::new(
+        &symbols,
+        initial_rules,
+        metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.clone(),
+    ));
+    let symbols = client.snapshot();
     info!("Starting stream for symbols: {:?}", symbols);
 
     let Some(hub_stream) = open_hub_stream(&state, &symbols, &mut socket).await else {
         return;
     };
 
-    let client = Arc::new(ClientState::new(
-        &symbols,
-        initial_rules,
-        metrics::WEBSOCKET_SYMBOLS_SUBSCRIBED.clone(),
-    ));
     let (out_tx, out_rx) = mpsc::channel::<Message>(OUTBOUND_CAPACITY);
     let (sender, receiver) = socket.split();
 
@@ -427,8 +489,8 @@ async fn run_recv_task(
         let Message::Text(text) = msg else {
             continue;
         };
-        let cmd = match parse_command(&text, quota.as_ref()) {
-            Ok(cmd) => cmd,
+        let (cmd, refused) = match parse_command(&text, quota.as_ref()) {
+            Ok(parsed) => parsed,
             Err(message) => {
                 let _ = out_tx.send(error_msg(message)).await;
                 continue;
@@ -446,24 +508,38 @@ async fn run_recv_task(
         if let Some(symbols) = cmd.unsubscribe {
             apply_unsubscribe(symbols, &client, &hub).await;
         }
+        if refused {
+            let _ = out_tx.send(error_msg(NO_SYMBOLS)).await;
+        }
     }
 }
 
-/// Subscribe the connection to `symbols`; `false` when that was refused.
 async fn apply_subscribe(
     symbols: Vec<String>,
     client: &ClientState,
     hub: &StreamHub,
     out_tx: &mpsc::Sender<Message>,
-) -> bool {
-    let added = match client.add(symbols) {
-        Ok(added) if added.is_empty() => return true,
-        Ok(added) => added,
+) {
+    match client.add(symbols) {
+        Ok(added) => {
+            subscribe_upstream(added, client, hub, out_tx).await;
+        }
         Err(message) => {
             let _ = out_tx.send(error_msg(message)).await;
-            return false;
         }
-    };
+    }
+}
+
+/// Count newly held symbols on the hub; `false`, releasing them, when it fails.
+async fn subscribe_upstream(
+    added: Vec<String>,
+    client: &ClientState,
+    hub: &StreamHub,
+    out_tx: &mpsc::Sender<Message>,
+) -> bool {
+    if added.is_empty() {
+        return true;
+    }
     if let Err(e) = hub.subscribe_symbols(&added).await {
         error!("Failed to subscribe symbols: {}", e);
         client.remove(added);
@@ -489,14 +565,19 @@ async fn apply_alerts(
 
     // Alert symbols need their own upstream subscription. A client may alert
     // on a symbol it never asked for ticks on.
-    let extra: Vec<String> = parsed
-        .iter()
-        .map(|r| r.symbol.clone())
-        .filter(|s| !s.is_empty())
-        .collect();
-    if apply_subscribe(extra, client, hub, out_tx).await {
-        client.set_rules(parsed);
+    let symbols = parsed.iter().map(|r| r.symbol.clone()).collect();
+    let fresh = match client.watch(symbols) {
+        Ok(fresh) => fresh,
+        Err(message) => {
+            let _ = out_tx.send(error_msg(message)).await;
+            return;
+        }
+    };
+    if !subscribe_upstream(fresh, client, hub, out_tx).await {
+        return;
     }
+    let released = client.set_rules(parsed);
+    hub.unsubscribe_symbols(&released).await;
 }
 
 async fn apply_unsubscribe(symbols: Vec<String>, client: &ClientState, hub: &StreamHub) {
@@ -509,9 +590,8 @@ async fn apply_unsubscribe(symbols: Vec<String>, client: &ClientState, hub: &Str
 
 /// Wait for the first message carrying symbols and/or alert rules.
 ///
-/// Returns the symbols to subscribe (the union of `subscribe` and the rules'
-/// own symbols, so a client need not list alert symbols twice) plus the
-/// parsed rules, if any.
+/// Returns the `subscribe` symbols plus the parsed rules, if any. A rule's
+/// symbol needs no listing in `subscribe`.
 async fn wait_for_subscription(
     socket: &mut WebSocket,
     quota: Option<&ClientQuota>,
@@ -520,13 +600,17 @@ async fn wait_for_subscription(
         let Message::Text(text) = msg else {
             continue;
         };
-        let cmd = match parse_command(&text, quota) {
-            Ok(cmd) => cmd,
+        let (cmd, refused) = match parse_command(&text, quota) {
+            Ok(parsed) => parsed,
             Err(message) => {
                 let _ = socket.send(error_msg(message)).await;
                 continue;
             }
         };
+
+        if refused {
+            let _ = socket.send(error_msg(NO_SYMBOLS)).await;
+        }
 
         let rules = match cmd.alerts.as_deref().map(parse_rules) {
             Some(Ok(parsed)) if !parsed.is_empty() => Some(parsed),
@@ -537,7 +621,8 @@ async fn wait_for_subscription(
             _ => None,
         };
 
-        let mut symbols = cmd.subscribe.unwrap_or_default();
+        let subscribe = cmd.subscribe.unwrap_or_default();
+        let mut symbols = subscribe.clone();
         if let Some(rules) = rules.as_ref() {
             for rule in rules {
                 if !symbols.contains(&rule.symbol) {
@@ -553,11 +638,7 @@ async fn wait_for_subscription(
         if symbols.is_empty() {
             continue;
         }
-        if normalized(symbols.iter()).next().is_none() {
-            let _ = socket.send(error_msg(NO_SYMBOLS)).await;
-            continue;
-        }
-        return Some((symbols, rules));
+        return Some((subscribe, rules));
     }
     None
 }
@@ -685,6 +766,119 @@ mod tests {
 
     fn test_gauge() -> Gauge {
         Gauge::new("symbols", "test").expect("valid metric")
+    }
+
+    /// A socket past its first message, subscribed as `client` without an upstream.
+    async fn mid_session_socket(client: Arc<ClientState>) -> test_support::Socket {
+        let route = |ws: WebSocketUpgrade| async move {
+            ws.on_upgrade(|socket| async move {
+                let (mut sender, receiver) = socket.split();
+                let (out_tx, mut out_rx) = mpsc::channel(OUTBOUND_CAPACITY);
+                tokio::spawn(run_recv_task(
+                    receiver,
+                    client,
+                    StreamHub::new(),
+                    out_tx,
+                    None,
+                ));
+                while let Some(msg) = out_rx.recv().await {
+                    let _ = sender.send(msg).await;
+                }
+            })
+        };
+        let router = axum::Router::new().route("/", axum::routing::get(route));
+        test_support::connect(router, "/").await
+    }
+
+    fn aapl_client() -> Arc<ClientState> {
+        Arc::new(ClientState::new(&["AAPL".to_string()], None, test_gauge()))
+    }
+
+    #[tokio::test]
+    async fn blank_alerts_mid_session_are_refused() {
+        let client = aapl_client();
+        let mut socket = mid_session_socket(Arc::clone(&client)).await;
+        let command = r#"{"alerts":[{"symbol":" ","condition":"priceAbove","value":1.0}]}"#;
+        let reply = test_support::round_trip(&mut socket, command.to_string())
+            .await
+            .unwrap();
+        assert!(reply.contains(NO_SYMBOLS), "{reply}");
+        assert!(!client.has_rules.load(Ordering::Acquire));
+    }
+
+    #[tokio::test]
+    async fn a_blank_subscribe_does_not_drop_the_unsubscribe() {
+        let client = aapl_client();
+        let mut socket = mid_session_socket(Arc::clone(&client)).await;
+        let command = r#"{"subscribe":[" "],"unsubscribe":["AAPL"]}"#;
+        let reply = test_support::round_trip(&mut socket, command.to_string())
+            .await
+            .unwrap();
+        assert!(reply.contains(NO_SYMBOLS), "{reply}");
+        // A second round trip proves the first command ran to its end.
+        test_support::round_trip(&mut socket, "not json".to_string()).await;
+        assert!(!client.wants("AAPL"));
+    }
+
+    fn above(symbol: impl Into<String>) -> AlertRule {
+        AlertRule::new(symbol, AlertCondition::PriceAbove(1.0))
+    }
+
+    #[test]
+    fn clearing_rules_releases_alert_only_symbols() {
+        let gauge = test_gauge();
+        let client = ClientState::new(
+            &["AAPL".to_string()],
+            Some(vec![above("TSLA"), above("AAPL")]),
+            gauge.clone(),
+        );
+        assert!(client.wants("TSLA"));
+        assert_eq!(client.set_rules(vec![]), ["TSLA"]);
+        assert!(!client.wants("TSLA"));
+        assert!(client.wants("AAPL"));
+        assert_eq!(gauge.get(), 1.0);
+    }
+
+    #[test]
+    fn subscribing_an_alerted_symbol_keeps_it_past_its_rule() {
+        let client = ClientState::new(&[], Some(vec![above("TSLA")]), test_gauge());
+        assert!(client.add(vec!["tsla".to_string()]).unwrap().is_empty());
+        assert!(client.set_rules(vec![]).is_empty());
+        assert!(client.wants("TSLA"));
+    }
+
+    #[test]
+    fn replaced_rule_sets_do_not_accumulate_toward_the_batch_limit() {
+        let client = ClientState::new(&[], None, test_gauge());
+        for i in 0..=MAX_BATCH {
+            let symbol = format!("S{i}");
+            assert_eq!(
+                client.watch(vec![symbol.clone()]).unwrap(),
+                [symbol.as_str()]
+            );
+            client.set_rules(vec![above(symbol)]);
+        }
+        assert_eq!(client.snapshot(), [format!("S{MAX_BATCH}")]);
+    }
+
+    #[test]
+    fn a_full_rule_set_can_replace_another() {
+        let client = ClientState::new(&[], None, test_gauge());
+        for prefix in ["A", "B"] {
+            let symbols: Vec<String> = (0..MAX_BATCH).map(|i| format!("{prefix}{i}")).collect();
+            client.watch(symbols.clone()).unwrap();
+            client.set_rules(symbols.into_iter().map(above).collect());
+        }
+        assert_eq!(client.len(), MAX_BATCH);
+    }
+
+    #[test]
+    fn a_blank_half_is_dropped_and_the_others_kept() {
+        let command = r#"{"subscribe":["AAPL"],"alerts":[{"symbol":" ","condition":"priceAbove","value":1.0}]}"#;
+        let (cmd, refused) = parse_command(command, None).unwrap();
+        assert!(refused);
+        assert!(cmd.alerts.is_none());
+        assert_eq!(cmd.subscribe.unwrap(), ["AAPL"]);
     }
 
     async fn stream_socket() -> test_support::Socket {
