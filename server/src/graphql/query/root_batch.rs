@@ -3,8 +3,8 @@
 use async_graphql::{Context, Object, Result};
 
 use super::{
-    GqlTicker, build_gql_options, extract_batch_errors, order_by_input, relabel_symbol,
-    resolve_gql_lang,
+    GqlTicker, build_gql_options, extract_batch_errors, order_by_input, relabel_by_input,
+    relabel_symbol, resolve_gql_lang,
 };
 use crate::AppState;
 use crate::graphql::error::{date_or_epoch, from_gql_json, to_gql_error};
@@ -64,7 +64,7 @@ impl RootBatchQuery {
             .unwrap_or_default();
 
         let lib_format = finance_query::ValueFormat::from(format);
-        let entries = order_by_input(quotes_map, &symbols);
+        let entries = relabel_by_input(quotes_map, &symbols);
         let mut quotes = Vec::with_capacity(entries.len());
         for (_, v) in entries {
             let v = lib_format.transform(v);

@@ -3,7 +3,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::extract_batch_errors;
+use super::{exec_labelled_gql, exec_symbol_gql, extract_batch_errors};
 use crate::AppState;
 use crate::graphql::error::{
     bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
@@ -271,7 +271,11 @@ impl RootMetadataQuery {
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn edgar_cik(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlEdgarCik> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::edgar::get_cik(&state.cache, &symbol)).await
+        exec_symbol_gql(
+            &symbol,
+            crate::services::edgar::get_cik(&state.cache, &symbol),
+        )
+        .await
     }
 
     /// Market open/close hours, optionally for a specific region.
@@ -359,15 +363,18 @@ impl RootMetadataQuery {
         // taking a nullable date.
         match optional_date("asOf", as_of.as_deref())? {
             Some(date) => {
-                exec_gql(crate::services::fred::get_series_as_of(
+                let series = crate::services::fred::get_series_as_of(
                     &state.cache,
                     &state.providers,
                     &id,
                     date,
-                ))
-                .await
+                );
+                exec_labelled_gql("id", &id, series).await
             }
-            None => exec_gql(crate::services::fred::get_series(&state.cache, &id)).await,
+            None => {
+                let series = crate::services::fred::get_series(&state.cache, &id);
+                exec_labelled_gql("id", &id, series).await
+            }
         }
     }
 

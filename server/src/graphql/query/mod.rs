@@ -98,14 +98,28 @@ fn order_by_input(
         .collect()
 }
 
-/// A cached payload keeps the `symbol` spelling of the request that filled it,
-/// so single-symbol resolvers relabel it with the caller's.
-fn relabel_symbol(json: serde_json::Value, symbol: &str) -> serde_json::Value {
+/// `order_by_input` for a map of payloads that each carry their own `symbol`.
+fn relabel_by_input(
+    map: serde_json::Map<String, serde_json::Value>,
+    symbols: &[String],
+) -> Vec<(String, serde_json::Value)> {
+    order_by_input(map, symbols)
+        .into_iter()
+        .map(|(symbol, payload)| {
+            let payload = relabel_symbol(payload, &symbol);
+            (symbol, payload)
+        })
+        .collect()
+}
+
+/// A cached payload keeps the spelling of the request that filled it, so
+/// resolvers relabel its `field` with the caller's.
+fn relabel_field(json: serde_json::Value, field: &str, value: &str) -> serde_json::Value {
     let relabel = |mut item: serde_json::Value| {
-        if let Some(serde_json::Value::String(label)) = item.get_mut("symbol")
-            && label.eq_ignore_ascii_case(symbol)
+        if let Some(serde_json::Value::String(label)) = item.get_mut(field)
+            && label.eq_ignore_ascii_case(value)
         {
-            *label = symbol.to_string();
+            *label = value.to_string();
         }
         item
     };
@@ -115,13 +129,26 @@ fn relabel_symbol(json: serde_json::Value, symbol: &str) -> serde_json::Value {
     }
 }
 
+fn relabel_symbol(json: serde_json::Value, symbol: &str) -> serde_json::Value {
+    relabel_field(json, "symbol", symbol)
+}
+
 /// `exec_gql` for a payload labelled with the caller's `symbol`.
 async fn exec_symbol_gql<T, F>(symbol: &str, fut: F) -> async_graphql::Result<T>
 where
     T: DeserializeOwned,
     F: Future<Output = ServiceResult>,
 {
-    exec_gql(async move { fut.await.map(|json| relabel_symbol(json, symbol)) }).await
+    exec_labelled_gql("symbol", symbol, fut).await
+}
+
+/// `exec_gql` for a payload whose `field` carries the caller's `value`.
+async fn exec_labelled_gql<T, F>(field: &str, value: &str, fut: F) -> async_graphql::Result<T>
+where
+    T: DeserializeOwned,
+    F: Future<Output = ServiceResult>,
+{
+    exec_gql(async move { fut.await.map(|json| relabel_field(json, field, value)) }).await
 }
 
 /// Convert a library `Options` chain into its GraphQL representation,
@@ -300,6 +327,35 @@ mod tests {
             serde_json::Value::Null,
         ] {
             assert_eq!(relabel_symbol(json.clone(), "AAPL"), json);
+        }
+    }
+
+    #[test]
+    fn relabel_by_input_gives_each_spelling_its_own_payload_label() {
+        let map: serde_json::Map<_, _> = ["AAPL", "aapl"]
+            .into_iter()
+            .map(|s| (s.to_string(), serde_json::json!({ "symbol": "Aapl" })))
+            .collect();
+        let symbols = ["aapl".to_string(), "AAPL".to_string()];
+
+        let labels: Vec<_> = relabel_by_input(map, &symbols)
+            .into_iter()
+            .map(|(_, quote)| quote["symbol"].clone())
+            .collect();
+
+        assert_eq!(labels, ["aapl", "AAPL"]);
+    }
+
+    #[tokio::test]
+    async fn a_series_cached_by_another_spelling_resolves_with_the_callers_id() {
+        use super::super::types::fred::GqlMacroSeries;
+
+        for caller in ["GDP", "gdp"] {
+            let cached = serde_json::json!({ "id": "Gdp", "observations": [] });
+            let series: GqlMacroSeries = exec_labelled_gql("id", caller, async { Ok(cached) })
+                .await
+                .unwrap();
+            assert_eq!(series.id, caller);
         }
     }
 
