@@ -199,12 +199,16 @@ mod tests {
             .article_search("\"AAPL\"", "2w", 50)
             .await
             .unwrap_err();
-        match err {
-            FinanceError::ResponseStructure { context, .. } => {
-                assert!(context.contains("limit requests"), "got {context}");
-            }
-            other => panic!("expected ResponseStructure, got {other:?}"),
-        }
+        assert!(
+            matches!(
+                err,
+                FinanceError::RateLimited {
+                    retry_after: Some(d),
+                    ..
+                } if d == std::time::Duration::from_secs(5)
+            ),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]
