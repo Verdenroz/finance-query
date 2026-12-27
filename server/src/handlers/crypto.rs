@@ -171,7 +171,7 @@ pub(crate) async fn get_crypto_global(
 
 /// GET /v2/crypto/news
 ///
-/// Market-wide crypto news. Currently FMP only, requires `FMP_API_KEY`.
+/// Market-wide crypto news from FMP when `FMP_API_KEY` is set, otherwise GDELT.
 pub(crate) async fn get_crypto_news(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<MarketNewsQuery>,
