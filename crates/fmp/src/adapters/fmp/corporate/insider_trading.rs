@@ -71,7 +71,7 @@ pub struct FailToDeliverDTO {
     pub description: Option<String>,
 }
 
-/// Congressional/senate trading record.
+/// Congressional (House or Senate) trading record.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct CongressionalTradeDTO {
@@ -130,12 +130,10 @@ pub async fn fail_to_deliver(symbol: &str) -> Result<Vec<FailToDeliverDTO>> {
         .await
 }
 
-/// Fetch congressional (senate) trading data for a symbol.
-pub async fn congressional_trading(symbol: &str) -> Result<Vec<CongressionalTradeDTO>> {
+/// Fetch a symbol's trades from one chamber's endpoint.
+pub async fn congressional_trading(path: &str, symbol: &str) -> Result<Vec<CongressionalTradeDTO>> {
     let client = build_client()?;
-    client
-        .get("/stable/senate-trades", &[("symbol", symbol)])
-        .await
+    client.get(path, &[("symbol", symbol)]).await
 }
 
 /// The insider's relationship to the issuer, read from FMP's `typeOfOwner`,
@@ -214,7 +212,7 @@ pub async fn fetch_insider_trades_response(symbol: &str, limit: u32) -> Result<V
         .collect())
 }
 
-fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
+fn to_congressional_trade(dto: CongressionalTradeDTO, chamber: Chamber) -> CongressionalTrade {
     let (amount_low, amount_high) = dto
         .amount
         .as_deref()
@@ -225,7 +223,7 @@ fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
         first_name: dto.first_name,
         last_name: dto.last_name,
         office: dto.office,
-        chamber: Some(Chamber::Senate),
+        chamber: Some(chamber),
         district: dto.district,
         trade_type: dto.trade_type.and_then(|t| t.parse().ok()),
         amount_low,
@@ -240,11 +238,17 @@ fn to_congressional_trade(dto: CongressionalTradeDTO) -> CongressionalTrade {
 
 /// Fetch canonical congressional trades for a symbol.
 pub async fn fetch_congressional_trades_response(symbol: &str) -> Result<Vec<CongressionalTrade>> {
-    Ok(congressional_trading(symbol)
-        .await?
+    let (house, senate) = tokio::try_join!(
+        congressional_trading("/stable/house-trades", symbol),
+        congressional_trading("/stable/senate-trades", symbol),
+    )?;
+    let house = house
         .into_iter()
-        .map(to_congressional_trade)
-        .collect())
+        .map(|dto| to_congressional_trade(dto, Chamber::House));
+    let senate = senate
+        .into_iter()
+        .map(|dto| to_congressional_trade(dto, Chamber::Senate));
+    Ok(house.chain(senate).collect())
 }
 
 fn to_fail_to_deliver(dto: FailToDeliverDTO) -> FailToDeliver {
@@ -332,7 +336,7 @@ mod tests {
         }))
         .unwrap();
 
-        let out = to_congressional_trade(dto);
+        let out = to_congressional_trade(dto, Chamber::Senate);
         assert_eq!(out.last_name.as_deref(), Some("Doe"));
         assert_eq!(out.trade_type, Some(TradeType::Purchase));
         assert_eq!(out.amount.as_deref(), Some("$1,001 - $15,000"));
@@ -446,5 +450,63 @@ mod tests {
             .unwrap();
         assert_eq!(resp.len(), 1);
         assert_eq!(resp[0].last_name.as_deref(), Some("Doe"));
+    }
+
+    async fn congressional_trades_from(
+        house_status: usize,
+        senate_status: usize,
+    ) -> Result<Vec<CongressionalTrade>> {
+        let mut server = mockito::Server::new_async().await;
+        for (path, status, name) in [
+            ("/stable/house-trades", house_status, "Roe"),
+            ("/stable/senate-trades", senate_status, "Doe"),
+        ] {
+            server
+                .mock("GET", path)
+                .match_query(mockito::Matcher::UrlEncoded("symbol".into(), "AAPL".into()))
+                .with_status(status)
+                .with_body(serde_json::json!([{ "symbol": "AAPL", "lastName": name }]).to_string())
+                .create_async()
+                .await;
+        }
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            "test-key".into(),
+            std::time::Duration::from_secs(5),
+        );
+        key.base_url = Some(server.url());
+        let keys = std::sync::Arc::new([("fmp", key)].into_iter().collect());
+        finance_query_base::support::keys::scope(keys, fetch_congressional_trades_response("AAPL"))
+            .await
+    }
+
+    #[tokio::test]
+    async fn congressional_trades_cover_both_chambers() {
+        let trades = congressional_trades_from(200, 200).await.unwrap();
+
+        let rows: Vec<_> = trades
+            .iter()
+            .map(|t| (t.last_name.as_deref(), t.chamber))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (Some("Roe"), Some(Chamber::House)),
+                (Some("Doe"), Some(Chamber::Senate)),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn congressional_trades_fail_when_the_house_request_fails() {
+        let result = congressional_trades_from(500, 200).await;
+
+        assert!(result.is_err(), "{result:?}");
+    }
+
+    #[tokio::test]
+    async fn congressional_trades_fail_when_the_senate_request_fails() {
+        let result = congressional_trades_from(200, 500).await;
+
+        assert!(result.is_err(), "{result:?}");
     }
 }
