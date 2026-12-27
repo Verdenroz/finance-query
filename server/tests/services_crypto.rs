@@ -62,6 +62,30 @@ async fn crypto_news_service_shapes_fmp_response_and_maps_errors() {
 #[tokio::test]
 async fn crypto_tvl_services_shape_defillama_responses_and_map_errors() {
     let mut server = Server::new_async().await;
+    let providers = Arc::new(
+        Providers::builder()
+            .providers([Provider::DefiLlama])
+            .endpoint(Provider::DefiLlama, server.url())
+            .route(Capability::CRYPTO, [Provider::DefiLlama])
+            .build()
+            .await
+            .unwrap(),
+    );
+    let cache = Cache::new(None).await;
+
+    let failing_lite = server
+        .mock("GET", "/lite/protocols2")
+        .match_query(Matcher::Any)
+        .with_status(500)
+        .create_async()
+        .await;
+    let err = crypto::get_protocol_tvl(&cache, &providers, "other")
+        .await
+        .unwrap_err();
+    assert!(!err.to_string().is_empty());
+    failing_lite.assert_async().await;
+    server.reset();
+
     let lite = server
         .mock("GET", "/lite/protocols2")
         .match_query(Matcher::Any)
@@ -100,17 +124,6 @@ async fn crypto_tvl_services_shape_defillama_responses_and_map_errors() {
         .create_async()
         .await;
 
-    let providers = Arc::new(
-        Providers::builder()
-            .providers([Provider::DefiLlama])
-            .endpoint(Provider::DefiLlama, server.url())
-            .route(Capability::CRYPTO, [Provider::DefiLlama])
-            .build()
-            .await
-            .unwrap(),
-    );
-    let cache = Cache::new(None).await;
-
     let value = crypto::get_protocol_tvl(&cache, &providers, "aave-v3")
         .await
         .unwrap();
@@ -132,17 +145,4 @@ async fn crypto_tvl_services_shape_defillama_responses_and_map_errors() {
         .unwrap_err();
     assert!(!err.to_string().is_empty());
     failing.assert_async().await;
-
-    server.reset();
-    let failing_lite = server
-        .mock("GET", "/lite/protocols2")
-        .match_query(Matcher::Any)
-        .with_status(500)
-        .create_async()
-        .await;
-    let err = crypto::get_protocol_tvl(&cache, &providers, "other")
-        .await
-        .unwrap_err();
-    assert!(!err.to_string().is_empty());
-    failing_lite.assert_async().await;
 }

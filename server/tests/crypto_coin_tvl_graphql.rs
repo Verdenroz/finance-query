@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use finance_query::{Capability, Provider, Providers};
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
-use mockito::{Matcher, Server, ServerGuard};
+use mockito::{Matcher, Server, ServerOpts};
 use serde_json::{Value, json};
 
-async fn coin_server(ids: &[&str]) -> ServerGuard {
-    let mut server = Server::new_async().await;
+async fn coin_server(ids: &[&str]) -> Server {
+    let mut server = Server::new_with_opts_async(ServerOpts::default()).await;
     let coins: Vec<Value> = ids
         .iter()
         .map(|id| json!({"id": id, "symbol": id, "name": id}))
@@ -20,7 +20,7 @@ async fn coin_server(ids: &[&str]) -> ServerGuard {
     server
 }
 
-async fn execute(server: &ServerGuard, query: &str) -> Value {
+async fn execute(server: &Server, query: &str) -> Value {
     let providers = Arc::new(
         Providers::builder()
             .providers([Provider::CoinGecko, Provider::DefiLlama])
