@@ -469,8 +469,7 @@ fn profile_and_price_to_symbol_details(
             list_date: None,
             shares_outstanding: key_stats
                 .as_ref()
-                .and_then(|k| k.shares_outstanding.as_ref())
-                .and_then(|v| v.raw),
+                .and_then(super::yahoo_ttm::company_shares),
             composite_figi: None,
             share_class_figi: None,
             active: None,
@@ -1348,6 +1347,19 @@ mod tests {
         assert_eq!(details.cik, None);
         assert_eq!(details.sic_code, None);
         assert_eq!(details.list_date, None);
+    }
+
+    #[test]
+    fn symbol_details_counts_shares_across_every_class() {
+        let key_stats = serde_json::from_value(serde_json::json!({
+            "sharesOutstanding": {"raw": 5_888_000_000i64},
+            "impliedSharesOutstanding": {"raw": 12_294_000_000i64}
+        }))
+        .unwrap();
+
+        let details = profile_and_price_to_symbol_details("GOOGL", None, None, Some(key_stats));
+
+        assert_eq!(details.shares_outstanding, Some(12_294_000_000));
     }
 
     #[test]
