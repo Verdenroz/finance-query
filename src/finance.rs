@@ -227,15 +227,9 @@ pub async fn custom_screener<F: CustomScreenerField>(
 /// # }
 /// ```
 pub async fn news() -> Result<Vec<crate::models::corporate::news::News>> {
-    let news = finance_query_yahoo::scrapers::stockanalysis::scrape_general_news().await;
-    #[cfg(feature = "sentiment")]
-    let news = news.map(|mut articles| {
-        for article in articles.iter_mut() {
-            article.sentiment = Some(crate::models::sentiment::analyze(&article.title));
-        }
-        articles
-    });
-    news
+    finance_query_yahoo::scrapers::stockanalysis::scrape_general_news()
+        .await
+        .map(crate::models::corporate::news::scored)
 }
 
 /// Get earnings transcript for a symbol

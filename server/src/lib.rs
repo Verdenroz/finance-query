@@ -447,6 +447,8 @@ mod provider_routing_tests {
         let serves = |cap, provider| route(&routes, cap).unwrap().contains(&provider);
         assert!(serves(Capability::FUNDAMENTALS, Provider::Finra));
         assert!(serves(Capability::CRYPTO, Provider::DefiLlama));
+        assert!(serves(Capability::CRYPTO, Provider::Gdelt));
+        assert!(serves(Capability::FOREX, Provider::Gdelt));
         assert!(serves(Capability::FUTURES, Provider::Cftc));
         assert!(serves(Capability::DISCOVERY, Provider::LocalExchange));
         assert!(serves(Capability::ECONOMIC, Provider::Bls));

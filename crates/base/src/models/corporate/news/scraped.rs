@@ -106,6 +106,21 @@ fn absolute_time(time: &str) -> Option<DateTime<Utc>> {
         .map(|naive| naive.and_utc())
 }
 
+/// Score each title offline with the VADER lexicon; a no-op without the
+/// `sentiment` feature.
+#[doc(hidden)]
+pub fn scored(news: Vec<News>) -> Vec<News> {
+    #[cfg(feature = "sentiment")]
+    let news = news
+        .into_iter()
+        .map(|mut article| {
+            article.sentiment = Some(crate::models::sentiment::analyze(&article.title));
+            article
+        })
+        .collect();
+    news
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

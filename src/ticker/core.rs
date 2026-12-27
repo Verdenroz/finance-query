@@ -665,16 +665,8 @@ impl Ticker {
             }
         }
         let data = ticker_fetch!(self, CORPORATE, as_corporate, News, fetch_news)?;
-        let news = data;
         // Score titles before translation: VADER is English-lexicon based.
-        #[cfg(feature = "sentiment")]
-        let news = {
-            let mut news = news;
-            for article in news.iter_mut() {
-                article.sentiment = Some(crate::models::sentiment::analyze(&article.title));
-            }
-            news
-        };
+        let news = crate::models::corporate::news::scored(data);
         #[cfg(feature = "translation")]
         let news = {
             let mut news = news;

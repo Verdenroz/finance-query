@@ -30,7 +30,7 @@ pub async fn get_quote(
         .await
 }
 
-/// Market-wide forex news via `Capability::FOREX` (currently FMP only).
+/// Market-wide forex news via `Capability::FOREX` (FMP, then GDELT).
 pub async fn get_news(cache: &Cache, providers: &Arc<Providers>, limit: u32) -> ServiceResult {
     let cache_key = Cache::key("forex_news", &[&limit.to_string()]);
     let providers = Arc::clone(providers);
