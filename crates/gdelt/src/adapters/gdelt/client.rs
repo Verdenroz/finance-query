@@ -56,6 +56,7 @@ impl GdeltClient {
                 .query(&[
                     ("query", query),
                     ("mode", "artlist"),
+                    ("sort", "datedesc"),
                     ("format", "json"),
                     ("timespan", timespan),
                     ("maxrecords", &max_records.to_string()),
