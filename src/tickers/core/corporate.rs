@@ -303,9 +303,17 @@ impl Tickers {
         let mut extra_chains: HashMap<String, Vec<crate::models::options::Options>> =
             HashMap::new();
         for day in extra_dates {
-            if let Ok(resp) = self.options(Some(day)).await {
-                for (sym, opts) in resp.options {
-                    extra_chains.entry(sym).or_default().push(opts);
+            match self.options(Some(day)).await {
+                Ok(resp) => {
+                    for (sym, error) in &resp.errors {
+                        tracing::warn!(target: module_path!(), "{sym} options chain for {day} failed: {error}");
+                    }
+                    for (sym, opts) in resp.options {
+                        extra_chains.entry(sym).or_default().push(opts);
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!(target: module_path!(), "options chains for {day} failed: {e}")
                 }
             }
         }

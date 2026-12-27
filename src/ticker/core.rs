@@ -1393,7 +1393,13 @@ impl Ticker {
                 )
                 .await
                 .into_iter()
-                .filter_map(Result::ok)
+                .filter_map(|chain| {
+                    chain
+                        .inspect_err(|e| {
+                            tracing::warn!(target: module_path!(), "{} options chain failed: {e}", self.symbol);
+                        })
+                        .ok()
+                })
                 .collect()
             }
             None => Vec::new(),
