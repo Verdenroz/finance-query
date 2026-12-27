@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, HashMap};
 use chrono::{Datelike, Weekday};
 
 use super::stats::{
-    calculate_periodic_returns, datetime_from_timestamp, infer_bars_per_year, partial_period_adjust,
+    calculate_periodic_returns, calculate_time_in_market, datetime_from_timestamp,
+    infer_bars_per_year, partial_period_adjust,
 };
 use super::{BacktestResult, EquityPoint, PerformanceMetrics};
 use crate::position::Trade;
@@ -19,6 +20,8 @@ impl BacktestResult {
     /// the year's own running peak, starting at that opening equity.
     ///
     /// Years with no closed trades are omitted from the result.
+    /// `time_in_market` counts the time every trade was open within the year,
+    /// whichever year it closed in.
     ///
     /// # Caveats
     ///
@@ -190,6 +193,10 @@ impl BacktestResult {
                     self.config.risk_free_rate,
                     self.config.bars_per_year,
                 );
+                let metrics = PerformanceMetrics {
+                    time_in_market: calculate_time_in_market(&self.trades, &equity_slice),
+                    ..metrics
+                };
                 (key, partial_period_adjust(metrics, &equity_slice))
             })
             .collect()
@@ -243,6 +250,31 @@ mod tests {
             "{} vs {expected}",
             year.time_in_market
         );
+    }
+
+    #[test]
+    fn by_year_time_in_market_counts_a_position_closed_the_next_year() {
+        let mut equity = Vec::new();
+        let mut t = ts("2022-01-03");
+        while t <= ts("2023-12-29") {
+            equity.push(equity_point(t, 10_000.0, 0.0));
+            t += 86_400;
+        }
+        let closed_in_2022 = make_trade_timed(100.0, 0.01, ts("2022-02-01"), ts("2022-03-01"));
+        let carried_out = make_trade_timed(100.0, 0.01, ts("2022-06-01"), ts("2023-01-31"));
+        let result = make_result(vec![closed_in_2022, carried_out], equity);
+
+        let year = &result.by_year()[&2022];
+
+        let (start, end) = (ts("2022-01-03"), ts("2022-12-31"));
+        let held = (ts("2022-03-01") - ts("2022-02-01")) + (end - ts("2022-06-01"));
+        let expected = held as f64 / (end - start) as f64;
+        assert!(
+            (year.time_in_market - expected).abs() < 1e-9,
+            "{} vs {expected}",
+            year.time_in_market
+        );
+        assert_eq!(year.total_trades, 1);
     }
 
     // ── by_year ───────────────────────────────────────────────────────────────
