@@ -37,6 +37,10 @@ impl BacktestResult {
     /// - `total_signals` / `executed_signals`: these fields are `0` in
     ///   period breakdowns because signal records are not partitioned per
     ///   period.  Use [`BacktestResult::signals`] directly if needed.
+    /// - Open position costs: `total_commission`, `total_dividend_income` and
+    ///   `total_financing_cost` cover closed trades only.  The whole-run
+    ///   metrics also include the amounts accrued by a position still open at
+    ///   the end, so period totals need not sum to the whole-run totals.
     pub fn by_year(&self) -> BTreeMap<i32, PerformanceMetrics> {
         self.temporal_metrics(|ts| datetime_from_timestamp(ts).map(|dt| dt.year()))
     }
