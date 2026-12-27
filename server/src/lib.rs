@@ -2,6 +2,7 @@
 //! HTTP server binary and the MCP server.
 
 pub mod cache;
+mod feed_dedup;
 pub mod graphql;
 pub mod lang;
 pub mod limits;
@@ -13,7 +14,7 @@ pub mod responses;
 pub mod services;
 
 use finance_query::feeds::{FeedEntry, FeedSource};
-use finance_query::streaming::{NewsStream, PriceStream, PriceUpdate};
+use finance_query::streaming::{NewsStream, NewsStreamBuilder, PriceStream, PriceUpdate};
 use finance_query::{FinanceError, StreamErrorKind};
 use futures_util::{Stream, StreamExt};
 use std::collections::{HashMap, HashSet};
@@ -23,6 +24,8 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::sync::broadcast;
 use tokio_stream::wrappers::BroadcastStream;
+
+pub use feed_dedup::SentLinks;
 
 /// Fan-out channel depth, matching the library's own price-stream capacity.
 const FANOUT_CAPACITY: usize = 1024;
@@ -842,7 +845,8 @@ impl StreamHub {
 /// own: see `finance_query::streaming::NewsStream`).
 ///
 /// Multiple downstream WebSocket/GraphQL clients can subscribe/unsubscribe to
-/// sources. Sources are ref-counted by URL (mirroring `StreamHub`'s symbol
+/// sources. The fan-out carries an article once per source listing it, so each
+/// client filters through [`SentLinks`]. Sources are ref-counted by URL (mirroring `StreamHub`'s symbol
 /// ref-counting) so each source is only polled once upstream regardless of
 /// how many clients want it.
 #[derive(Clone, Default)]
@@ -897,7 +901,11 @@ impl FeedHub {
 
     pub async fn subscribe_sources(&self, sources: &[FeedSource]) -> Result<(), FinanceError> {
         self.subscribe_sources_via(sources, |wanted| async move {
-            NewsStream::subscribe(wanted).await
+            NewsStreamBuilder::new()
+                .sources(wanted)
+                .dedup_per_source()
+                .build()
+                .await
         })
         .await
     }
@@ -1365,6 +1373,35 @@ mod feed_hub_tests {
         hub.unsubscribe_sources(&[FeedSource::Bloomberg]).await;
         assert!(hub.inner.lock().await.source_ref_counts.is_empty());
         assert_eq!(metrics::FEED_SUBSCRIPTIONS_ACTIVE.get(), 0.0);
+    }
+
+    #[tokio::test]
+    async fn clients_with_overlapping_sources_each_get_a_shared_entry() {
+        let mut server = mockito::Server::new_async().await;
+        let rss = r#"<?xml version="1.0"?><rss version="2.0"><channel><title>t</title>
+            <item><title>shared</title><link>https://example.com/shared</link></item>
+            </channel></rss>"#;
+        for path in ["/a", "/b"] {
+            server.mock("GET", path).with_body(rss).create_async().await;
+        }
+        let sources =
+            ["/a", "/b"].map(|path| FeedSource::Custom(format!("{}{path}", server.url())));
+        let hub = FeedHub::new();
+        hub.subscribe_sources(&sources).await.unwrap();
+        let mut client = hub.resubscribe().await.unwrap();
+
+        let mut received = Vec::new();
+        while let Ok(Some(entry)) =
+            tokio::time::timeout(Duration::from_secs(2), client.next()).await
+        {
+            received.push(entry.unwrap().source.clone());
+        }
+        received.sort();
+
+        let mut expected = sources.each_ref().map(FeedSource::name);
+        expected.sort();
+        assert_eq!(received, expected);
+        hub.unsubscribe_sources(&sources).await;
     }
 
     #[tokio::test]
