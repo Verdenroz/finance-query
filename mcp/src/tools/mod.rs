@@ -567,11 +567,11 @@ pub struct RunBacktestParams {
     pub margin_interest_rate: Option<f64>,
 
     // ── Pagination (equity curve and trade list paginate independently) ──
-    /// Maximum equity-curve points per page; omitted = curated default (25)
+    /// Maximum equity-curve points per page, at least 1; omitted = curated default (25)
     pub equity_limit: Option<u32>,
     /// Opaque continuation token for the equity curve from a previous response's `equityCurve.pageInfo.endCursor`
     pub equity_cursor: Option<String>,
-    /// Maximum trades per page; omitted = curated default (25)
+    /// Maximum trades per page, at least 1; omitted = curated default (25)
     pub trades_limit: Option<u32>,
     /// Opaque continuation token for the trade list from a previous response's `trades.pageInfo.endCursor`
     pub trades_cursor: Option<String>,
