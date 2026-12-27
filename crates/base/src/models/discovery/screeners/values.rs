@@ -42,7 +42,7 @@
 ///
 /// These are Yahoo Finance's proprietary peer group classifications used to group
 /// stocks for comparison purposes. Values are broader than [`Industry`](finance_query_types::constants::industries::Industry)
-/// names. Yahoo also files some listings under fund peer groups ("US Fund Technology",
+/// names. Yahoo also files some listings under fund peer groups ("China Fund Equity Funds",
 /// "EAA Fund China Equity"); those are the variants named after a fund family.
 ///
 /// # Example
@@ -227,8 +227,6 @@ pub enum ScreenerPeerGroup {
     UsCePreferredStock,
     /// "US Equity Large Cap Blend"
     UsEquityLargeCapBlend,
-    /// "US Fund Technology"
-    UsFundTechnology,
 }
 
 impl ScreenerPeerGroup {
@@ -312,7 +310,6 @@ impl ScreenerPeerGroup {
             ScreenerPeerGroup::UsCeOptionsBased,
             ScreenerPeerGroup::UsCePreferredStock,
             ScreenerPeerGroup::UsEquityLargeCapBlend,
-            ScreenerPeerGroup::UsFundTechnology,
         ]
     }
 
@@ -422,7 +419,6 @@ impl ScreenerPeerGroup {
             ScreenerPeerGroup::UsCeOptionsBased => "US CE Options-based",
             ScreenerPeerGroup::UsCePreferredStock => "US CE Preferred Stock",
             ScreenerPeerGroup::UsEquityLargeCapBlend => "US Equity Large Cap Blend",
-            ScreenerPeerGroup::UsFundTechnology => "US Fund Technology",
         }
     }
 }
