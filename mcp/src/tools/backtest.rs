@@ -118,12 +118,7 @@ fn paginate<T: Serialize>(
     limit: Option<u32>,
     cursor: Option<&str>,
 ) -> Result<serde_json::Value, McpError> {
-    let start = cursor
-        .map(str::parse::<usize>)
-        .transpose()
-        .map_err(|e| invalid_params(format!("Invalid cursor: {e}")))?
-        .unwrap_or(0)
-        .min(items.len());
+    let start = cursor_offset(cursor)?.min(items.len());
     let page_size = limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE) as usize;
     let end = start.saturating_add(page_size).min(items.len());
     let has_next_page = end < items.len();
@@ -136,8 +131,19 @@ fn paginate<T: Serialize>(
     }))
 }
 
-/// A zero limit would return an empty page whose cursor points back at itself.
+fn cursor_offset(cursor: Option<&str>) -> Result<usize, McpError> {
+    cursor
+        .map(str::parse::<usize>)
+        .transpose()
+        .map_err(|e| invalid_params(format!("Invalid cursor: {e}")))
+        .map(Option::unwrap_or_default)
+}
+
+/// Rejected before the backtest runs. A zero limit would return an empty page
+/// whose cursor points back at itself.
 fn check_page_limits(p: &RunBacktestParams) -> Result<(), McpError> {
+    cursor_offset(p.equity_cursor.as_deref())?;
+    cursor_offset(p.trades_cursor.as_deref())?;
     for (name, limit) in [
         ("equity_limit", p.equity_limit),
         ("trades_limit", p.trades_limit),
@@ -449,6 +455,16 @@ mod tests {
         assert_eq!(page["items"].as_array().unwrap().len(), 25);
         assert_eq!(page["pageInfo"]["hasNextPage"], true);
         assert_eq!(page["pageInfo"]["endCursor"], "25");
+    }
+
+    #[test]
+    fn a_malformed_cursor_is_rejected_before_the_backtest_runs() {
+        let p = RunBacktestParams {
+            trades_cursor: Some("garbage".into()),
+            ..base_params("sma_crossover")
+        };
+        let err = check_page_limits(&p).unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
     }
 
     #[test]
