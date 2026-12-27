@@ -7,6 +7,7 @@ use finance_query_base::init;
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::Operation;
 use finance_query_base::support::common::dates::{epoch_day_of, midnight_epoch, parse_date};
+use finance_query_base::support::common::sessions::last_sessions;
 use finance_query_base::{Interval, TimeRange};
 
 use super::super::models::*;
@@ -112,32 +113,6 @@ fn trim_to_range(candles: Vec<Candle>, range: TimeRange) -> Vec<Candle> {
         .collect()
 }
 
-/// Keep the bars of the last `sessions` trading dates in US/Eastern.
-fn trim_to_sessions(candles: Vec<Candle>, sessions: usize) -> Vec<Candle> {
-    let session_of = |c: &Candle| {
-        chrono::DateTime::from_timestamp(c.timestamp, 0).map(|utc| {
-            utc.with_timezone(&chrono_tz::America::New_York)
-                .date_naive()
-        })
-    };
-    let mut dates = Vec::with_capacity(sessions);
-    for date in candles.iter().rev().filter_map(session_of) {
-        if dates.last() != Some(&date) {
-            if dates.len() == sessions {
-                break;
-            }
-            dates.push(date);
-        }
-    }
-    let Some(&first) = dates.last() else {
-        return candles;
-    };
-    candles
-        .into_iter()
-        .filter(|c| session_of(c).is_some_and(|date| date >= first))
-        .collect()
-}
-
 fn chart(
     symbol: &str,
     interval: Interval,
@@ -171,8 +146,8 @@ pub async fn fetch_chart_response(
     let full = !series.compact_spans(range.approx_duration_secs());
     let candles = fetch_candles(symbol, series, full, None).await?;
     let candles = match (series, range) {
-        (Series::Intraday(_), TimeRange::OneDay) => trim_to_sessions(candles, 1),
-        (Series::Intraday(_), TimeRange::FiveDays) => trim_to_sessions(candles, 5),
+        (Series::Intraday(_) | Series::Daily, TimeRange::OneDay) => last_sessions(candles, 1),
+        (Series::Intraday(_) | Series::Daily, TimeRange::FiveDays) => last_sessions(candles, 5),
         _ => trim_to_range(candles, range),
     };
     Ok(chart(symbol, interval, Some(range), candles))
@@ -468,6 +443,39 @@ mod tests {
         assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
     }
 
+    #[tokio::test]
+    async fn a_five_day_daily_chart_holds_five_sessions() {
+        let bars: serde_json::Map<String, serde_json::Value> =
+            ["15", "16", "17", "18", "21", "22", "23"]
+                .iter()
+                .map(|day| {
+                    let bar = serde_json::json!({"1. open": "1", "2. high": "1",
+                        "3. low": "1", "4. close": "1", "5. volume": "1"});
+                    (format!("2026-12-{day}"), bar)
+                })
+                .collect();
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "TIME_SERIES_DAILY".into(),
+            ))
+            .with_status(200)
+            .with_body(serde_json::json!({ "Time Series (Daily)": bars }).to_string())
+            .create_async()
+            .await;
+
+        let chart = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_chart_response("IBM", Interval::OneDay, TimeRange::FiveDays),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(chart.candles.len(), 5);
+    }
+
     fn week_of_bars() -> Vec<Candle> {
         let keys = [
             "2026-12-07 15:00:00",
@@ -500,7 +508,7 @@ mod tests {
 
     #[test]
     fn five_days_from_a_monday_keeps_five_sessions() {
-        let kept = trim_to_sessions(week_of_bars(), 5);
+        let kept = last_sessions(week_of_bars(), 5);
         let dates = session_dates(&kept);
         assert_eq!(dates.len(), 5);
         assert_eq!(
@@ -511,7 +519,7 @@ mod tests {
 
     #[test]
     fn one_day_keeps_only_the_newest_session() {
-        let kept = trim_to_sessions(week_of_bars(), 1);
+        let kept = last_sessions(week_of_bars(), 1);
         assert_eq!(kept.len(), 2);
         assert_eq!(
             session_dates(&kept),
