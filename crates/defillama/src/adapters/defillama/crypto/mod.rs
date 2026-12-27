@@ -8,6 +8,8 @@ use finance_query_base::models::crypto::defi::{ChainAllocation, ProtocolTvl, Tvl
 
 use super::models::{LiteProtocol, LiteResponse, Period, ProtocolResponse};
 
+mod lite;
+
 /// Normalise a handle id or a protocol name into a DefiLlama protocol slug.
 ///
 /// DefiLlama slugs are lowercase and hyphenated (`"aave"`, `"uniswap"`,
@@ -245,7 +247,10 @@ pub(super) fn to_protocol_tvl(slug: &str, list: &LiteResponse) -> Result<Protoco
 /// Fetch a protocol's current TVL summary.
 pub(crate) async fn fetch_protocol_tvl_response(protocol: &str) -> Result<ProtocolTvl> {
     let slug = slug(protocol);
-    let list = super::client()?.lite_protocols().await?;
+    let client = super::client()?;
+    let list = lite::LITE
+        .get_or_fetch(client.base_url(), || client.lite_protocols())
+        .await?;
     to_protocol_tvl(&slug, &list)
 }
 

@@ -51,6 +51,10 @@ impl DefiLlamaClient {
     }
 
     /// Fetch the shared list of every protocol's current TVL.
+    pub(super) fn base_url(&self) -> &str {
+        &self.base_url
+    }
+
     pub(super) async fn lite_protocols(&self) -> Result<LiteResponse> {
         let url = format!("{}/lite/protocols2", self.base_url);
         self.get(&url, None).await
