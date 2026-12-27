@@ -18,7 +18,8 @@
 //! {"unsubscribe": ["bloomberg"]}
 //! ```
 //!
-//! An `unsubscribe` naming no source releases nothing.
+//! A `subscribe` naming no source is an error, and an `unsubscribe` naming no
+//! source releases nothing.
 //!
 //! Receive feed entries:
 //! ```json
@@ -35,10 +36,11 @@
 //! `formType` applies only to `sec-filings`, and each form type counts as its
 //! own source. A socket holds at most 32 sources.
 //!
-//! Errors (unknown slug, a subscribe with `formType` but without `sec-filings`
-//! or past the source cap, malformed or unrecognized commands) arrive as
-//! `{"error": "..."}`; the connection stays open. A failure of the upstream poll
-//! loop is sent the same way, and the server then closes the connection.
+//! Errors (unknown slug, a subscribe naming no source, a subscribe with
+//! `formType` but without `sec-filings` or past the source cap, malformed or
+//! unrecognized commands) arrive as `{"error": "..."}`; the connection stays
+//! open. A failure of the upstream poll loop is sent the same way, and the
+//! server then closes the connection.
 
 use axum::{
     extract::{
@@ -84,8 +86,12 @@ pub(crate) async fn ws_feeds_stream_handler(
     })
 }
 
-/// Parse requested source slugs into `FeedSource`s.
+/// Parse requested source slugs into `FeedSource`s, refusing a list that
+/// names none rather than falling back to the REST defaults.
 fn parse_slugs(slugs: &[String], form_type: Option<&str>) -> Result<Vec<FeedSource>, String> {
+    if slugs.iter().all(|slug| slug.trim().is_empty()) {
+        return Err("at least one source is required".to_string());
+    }
     finance_query_server::services::feeds::parse_sources(Some(slugs), form_type)
 }
 
@@ -478,6 +484,29 @@ mod tests {
         );
         assert!(sources_to_add(full, &held).unwrap().is_empty());
         assert!(sources_to_add(vec![FeedSource::Bloomberg], &held).is_err());
+    }
+
+    #[test]
+    fn a_subscribe_naming_no_source_is_refused() {
+        for slugs in [vec![], vec![" ".to_string()]] {
+            let err = parse_slugs(&slugs, None).unwrap_err();
+            assert_eq!(err, "at least one source is required", "{slugs:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_blank_subscribe_gets_an_error_and_keeps_the_socket() {
+        let router = axum::Router::new().route(
+            "/v2/feeds/stream",
+            axum::routing::get(ws_feeds_stream_handler),
+        );
+        let mut socket = test_support::connect(router, "/v2/feeds/stream").await;
+        for command in [r#"{"subscribe":[]}"#, r#"{"subscribe":[" "]}"#] {
+            let reply = test_support::round_trip(&mut socket, command.to_string())
+                .await
+                .unwrap();
+            assert!(reply.contains("at least one source is required"), "{reply}");
+        }
     }
 
     #[tokio::test]
