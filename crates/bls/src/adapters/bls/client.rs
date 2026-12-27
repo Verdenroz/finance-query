@@ -133,7 +133,14 @@ impl BlsClient {
         if parsed.status != "REQUEST_SUCCEEDED" {
             let context = self.scrub(&format!("{}: {}", parsed.status, parsed.message.join("; ")));
             let normalized = context.to_ascii_lowercase();
-            if normalized.contains("registration key") || normalized.contains("registrationkey") {
+            if [
+                "registration key",
+                "registrationkey",
+                "provided by the user is invalid",
+            ]
+            .iter()
+            .any(|rejection| normalized.contains(rejection))
+            {
                 return Err(
                     FinanceError::authentication_failed(context).with_provider(Provider::Bls)
                 );
