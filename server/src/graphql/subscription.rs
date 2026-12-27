@@ -167,10 +167,11 @@ impl SubscriptionRoot {
 
         let filtered = hub_stream
             .filter(move |entry| {
-                std::future::ready(match entry {
-                    Ok(entry) => subscribed.contains(&entry.source),
-                    Err(e) => !crate::is_lag(e),
-                })
+                std::future::ready(
+                    entry
+                        .as_ref()
+                        .map_or(true, |entry| subscribed.contains(&entry.source)),
+                )
             })
             .map(|entry| {
                 entry
