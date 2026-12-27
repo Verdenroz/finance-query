@@ -23,7 +23,7 @@ pub struct MacdResult {
 /// MACD shows the relationship between two moving averages and helps identify trend changes.
 /// Standard parameters are (12, 26, 9).
 ///
-/// Needs `slow + signal` bars. The line starts at index `slow - 1`, and the
+/// Needs `slow + signal - 1` bars. The line starts at index `slow - 1`, and the
 /// signal and histogram at index `slow + signal - 2`.
 ///
 /// # Arguments
@@ -63,7 +63,7 @@ pub fn macd(data: &[f64], fast: usize, slow: usize, signal: usize) -> Result<Mac
         ));
     }
 
-    let min_data_points = slow + signal;
+    let min_data_points = slow + signal - 1;
     if data.len() < min_data_points {
         return Err(IndicatorError::InsufficientData {
             need: min_data_points,
@@ -156,6 +156,16 @@ mod tests {
         let result = macd(&data, 12, 26, 9);
 
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn warmup_bars_are_enough_for_a_signal_value() {
+        let data: Vec<f64> = (1..=34).map(f64::from).collect();
+
+        let result = macd(&data, 12, 26, 9).unwrap();
+
+        assert!(result.signal[33].is_some());
+        assert!(macd(&data[..33], 12, 26, 9).is_err());
     }
 
     #[test]
