@@ -71,6 +71,15 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
         .collect()
 }
 
+/// The entry of `symbols` naming `label`, an exact match winning over one that
+/// differs in case.
+fn input_position(symbols: &[String], label: &str) -> Option<usize> {
+    symbols
+        .iter()
+        .position(|s| s == label)
+        .or_else(|| symbols.iter().position(|s| s.eq_ignore_ascii_case(label)))
+}
+
 /// REST JSON objects are unordered and a cached map keeps the spelling of the
 /// request that filled it, so batch resolvers restore the caller's symbol order
 /// and spelling here. Symbols the caller did not send sort last.
@@ -80,15 +89,9 @@ fn order_by_input(
 ) -> Vec<(String, serde_json::Value)> {
     let mut entries: Vec<_> = map
         .into_iter()
-        .map(|(key, value)| {
-            let position = symbols
-                .iter()
-                .position(|s| *s == key)
-                .or_else(|| symbols.iter().position(|s| s.eq_ignore_ascii_case(&key)));
-            match position {
-                Some(i) => (i, symbols[i].clone(), value),
-                None => (usize::MAX, key, value),
-            }
+        .map(|(key, value)| match input_position(symbols, &key) {
+            Some(i) => (i, symbols[i].clone(), value),
+            None => (usize::MAX, key, value),
         })
         .collect();
     entries.sort_by_key(|(position, ..)| *position);
@@ -131,6 +134,24 @@ fn relabel_field(json: serde_json::Value, field: &str, value: &str) -> serde_jso
 
 fn relabel_symbol(json: serde_json::Value, symbol: &str) -> serde_json::Value {
     relabel_field(json, "symbol", symbol)
+}
+
+/// `relabel_symbol` for a list whose items name different symbols.
+fn relabel_items_by_input(json: serde_json::Value, symbols: &[String]) -> serde_json::Value {
+    let relabel = |item: serde_json::Value| {
+        let position = item
+            .get("symbol")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|label| input_position(symbols, label));
+        match position {
+            Some(i) => relabel_symbol(item, &symbols[i]),
+            None => item,
+        }
+    };
+    match json {
+        serde_json::Value::Array(items) => items.into_iter().map(relabel).collect(),
+        item => item,
+    }
 }
 
 /// `exec_gql` for a payload labelled with the caller's `symbol`.
@@ -328,6 +349,21 @@ mod tests {
         ] {
             assert_eq!(relabel_symbol(json.clone(), "AAPL"), json);
         }
+    }
+
+    #[test]
+    fn relabel_items_by_input_gives_each_item_the_callers_spelling() {
+        let events = serde_json::json!([
+            { "symbol": "aapl" }, { "symbol": "MSFT" }, { "symbol": null }, { "symbol": "zzz" }
+        ]);
+        let symbols = ["AAPL".to_string(), "Msft".to_string()];
+
+        assert_eq!(
+            relabel_items_by_input(events, &symbols),
+            serde_json::json!([
+                { "symbol": "AAPL" }, { "symbol": "Msft" }, { "symbol": null }, { "symbol": "zzz" }
+            ])
+        );
     }
 
     #[test]
