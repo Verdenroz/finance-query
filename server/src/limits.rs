@@ -149,8 +149,8 @@ impl CustomValidator<String> for MaxChars {
 /// Most results a Yahoo search or lookup may ask for.
 pub const MAX_SEARCH_RESULTS: u32 = 100;
 
-/// Most coins, matches or articles a crypto request may ask for: CoinGecko's
-/// page size, and the GDELT article cap.
+/// Most coins, matches or articles one crypto or news request may ask for:
+/// CoinGecko's page size, and the GDELT article cap.
 pub const MAX_CRYPTO_RESULTS: u32 = 250;
 
 /// Most auctions one Treasury request returns.
