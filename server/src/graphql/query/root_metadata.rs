@@ -26,7 +26,8 @@ use crate::graphql::types::{
     news::GqlNews,
 };
 use crate::limits::{
-    AtMost, MAX_CRYPTO_RESULTS, MAX_TREASURY_AUCTIONS, MaxBatch, MaxLength, SYMBOL_COMPLEXITY,
+    AtMost, MAX_CRYPTO_RESULTS, MAX_FULL_TEXT_QUERY, MAX_TREASURY_AUCTIONS, MaxBatch, MaxChars,
+    MaxLength, SYMBOL_COMPLEXITY,
 };
 
 #[derive(Default)]
@@ -110,7 +111,7 @@ impl RootMetadataQuery {
     async fn gdelt_news(
         &self,
         ctx: &Context<'_>,
-        symbol: String,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
         #[graphql(desc = "Max articles per page; omitted = every article in one page")]
         first: Option<i32>,
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
@@ -484,8 +485,8 @@ impl RootMetadataQuery {
     async fn edgar_search(
         &self,
         ctx: &Context<'_>,
-        query: String,
-        #[graphql(default)] forms: Option<String>,
+        #[graphql(validator(custom = "MaxChars(MAX_FULL_TEXT_QUERY)"))] query: String,
+        #[graphql(default, validator(custom = "MaxLength"))] forms: Option<String>,
         #[graphql(default)] start_date: Option<String>,
         #[graphql(default)] end_date: Option<String>,
         #[graphql(desc = "Pagination offset (default: 0)")] from: Option<i32>,

@@ -118,14 +118,28 @@ impl<T: InputType> CustomValidator<Vec<T>> for MaxBatch {
 /// may pass; each distinct value is its own cache entry.
 pub const MAX_ARG_LENGTH: usize = 128;
 
+/// Longest EDGAR full-text query, room for a boolean query over several
+/// quoted phrases.
+pub const MAX_FULL_TEXT_QUERY: usize = 512;
+
 /// GraphQL argument validator enforcing [`MAX_ARG_LENGTH`].
 pub struct MaxLength;
 
 impl CustomValidator<String> for MaxLength {
     fn check(&self, value: &String) -> Result<(), InputValueError<String>> {
-        if value.chars().count() > MAX_ARG_LENGTH {
+        MaxChars(MAX_ARG_LENGTH).check(value)
+    }
+}
+
+/// GraphQL argument validator capping a string at this many characters.
+pub struct MaxChars(pub usize);
+
+impl CustomValidator<String> for MaxChars {
+    fn check(&self, value: &String) -> Result<(), InputValueError<String>> {
+        if value.chars().count() > self.0 {
             return Err(InputValueError::custom(format!(
-                "must be at most {MAX_ARG_LENGTH} characters"
+                "must be at most {} characters",
+                self.0
             )));
         }
         Ok(())
