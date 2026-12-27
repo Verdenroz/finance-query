@@ -1353,14 +1353,15 @@ impl Ticker {
     /// window is in UTC, from the start of the current UTC day through the end
     /// of `until`, and events are sorted ascending by timestamp.
     ///
-    /// Options are best-effort: a symbol with no listed options contributes no
-    /// expiration events rather than failing the call.
+    /// A symbol with no listed options contributes no expiration events rather
+    /// than failing the call.
     ///
     /// # Errors
     ///
     /// Returns [`FinanceError::InvalidParameter`] when `until` is more than one
     /// day before the current UTC day. The day before is read as today, so a
-    /// caller whose local date trails UTC is not rejected.
+    /// caller whose local date trails UTC is not rejected. Returns the options
+    /// error when the options fetch fails.
     pub async fn calendar(
         &self,
         until: NaiveDate,
@@ -1376,7 +1377,11 @@ impl Ticker {
         );
 
         let calendar_events = calendar_events?;
-        let options = options.ok();
+        let options = match options {
+            Ok(options) => Some(options),
+            Err(e) if e.is_not_served() || e.is_not_found() => None,
+            Err(e) => return Err(e),
+        };
         let extra_chains = match &options {
             Some(opts) => {
                 let dates = crate::models::calendar::uncounted_monthly_expirations(opts, window);
@@ -1542,6 +1547,20 @@ mod tests {
         }
         let unavailable = FinanceError::no_provider_available(Capability::CORPORATE, Vec::new());
         assert!(split_dividends(Err(unavailable)).1.is_some());
+    }
+
+    #[tokio::test]
+    async fn calendar_fails_when_options_fail() {
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::failing_options("AAPL")))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+
+        let err = ticker.calendar(until).await.unwrap_err();
+
+        assert!(err.to_string().contains("options upstream failed"), "{err}");
     }
 
     #[tokio::test]
