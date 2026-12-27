@@ -1,4 +1,5 @@
 use super::Tickers;
+use super::spellings::{AsciiCaseless, answer_other_spellings, distinct, spellings};
 use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
@@ -95,26 +96,6 @@ impl<F: Format> crate::translation::Translatable for BatchQuotesAs<F> {
     }
 }
 
-/// A symbol hashed and compared without regard to ASCII case.
-struct AsciiCaseless<'a>(&'a str);
-
-impl std::hash::Hash for AsciiCaseless<'_> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        for byte in self.0.bytes() {
-            state.write_u8(byte.to_ascii_uppercase());
-        }
-        state.write_u8(0xff);
-    }
-}
-
-impl PartialEq for AsciiCaseless<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq_ignore_ascii_case(other.0)
-    }
-}
-
-impl Eq for AsciiCaseless<'_> {}
-
 impl Tickers {
     /// Batch fetch quotes in format `F`, e.g. `quotes_as::<Raw>()`.
     ///
@@ -173,7 +154,11 @@ impl Tickers {
             }
         }
 
-        let symbol_strings: Vec<String> = self.symbols.iter().map(|s| s.to_string()).collect();
+        let requested = spellings(&self.symbols);
+        let symbol_strings: Vec<String> = distinct(&self.symbols, &requested)
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let mut response = BatchQuotesResponse::with_capacity(self.symbols.len());
 
         // Fire logo fetch in parallel with quote fetch
@@ -182,12 +167,6 @@ impl Tickers {
             self.fetch_logos(&symbol_strings)
         );
         let quote_data = quote_data?;
-
-        let requested: HashMap<AsciiCaseless<'_>, &str> = self
-            .symbols
-            .iter()
-            .map(|symbol| (AsciiCaseless(symbol), &**symbol))
-            .collect();
 
         for (symbol, summary) in quote_data {
             let logo_url = logo_map.get(&symbol).and_then(|(l, _)| l.clone());
@@ -204,6 +183,13 @@ impl Tickers {
         // and repeat reads don't re-run the translation backend.
         #[cfg(feature = "translation")]
         self.translate_response(&mut response).await?;
+
+        answer_other_spellings(
+            &self.symbols,
+            &requested,
+            &mut response.quotes,
+            &mut response.errors,
+        );
 
         if self.cache_mode.enabled() {
             let mut cache = self.quote_cache.write().await;
@@ -441,6 +427,45 @@ mod tests {
         assert_eq!(raw.error_count(), 1);
         assert!(!raw.all_successful());
         assert_eq!(raw.quotes["AAPL"].symbol, "AAPL");
+    }
+
+    #[tokio::test]
+    async fn case_variants_share_one_quote_request() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::batch_not_entitled();
+        let tickers = Tickers::builder(["aapl", "MSFT", "AAPL"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        for _ in 0..2 {
+            let response = tickers.quotes().await.unwrap();
+            let keys: Vec<_> = response.quotes.keys().collect();
+            assert_eq!(keys, ["aapl", "MSFT", "AAPL"], "{:?}", response.errors);
+            assert!(response.errors.is_empty());
+        }
+        assert_eq!(provider.quotes(), 2);
+    }
+
+    #[tokio::test]
+    async fn case_variants_share_a_quote_failure() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::failing_quote("AAPL");
+        let tickers = Tickers::builder(["aapl", "AAPL"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        let keys: Vec<_> = response.errors.keys().collect();
+        assert_eq!(keys, ["aapl", "AAPL"]);
+        assert_eq!(response.errors["aapl"], response.errors["AAPL"]);
+        assert_eq!(provider.quotes(), 1);
     }
 
     #[tokio::test]

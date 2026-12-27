@@ -130,3 +130,85 @@ pub(crate) async fn get_quotes(
     let result = unwrap_nested_connection(unwrap_field(data, "quotes"), "quotes", paginated);
     (StatusCode::OK, Json(result)).into_response()
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::handlers::test_support;
+    use finance_query_server::graphql;
+    use mockito::Matcher;
+
+    #[tokio::test]
+    async fn batch_quotes_and_sparks_answer_both_case_variants() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/v1/test/getcrumb")
+            .with_body("mock-crumb")
+            .create_async()
+            .await;
+        let quote = server
+            .mock("GET", "/v7/finance/quote")
+            .match_query(Matcher::UrlEncoded("symbols".into(), "aapl".into()))
+            .with_body(
+                serde_json::json!({"quoteResponse": {
+                    "result": [{"symbol": "AAPL"}],
+                    "error": null
+                }})
+                .to_string(),
+            )
+            .expect(1)
+            .create_async()
+            .await;
+        let spark = server
+            .mock("GET", "/v7/finance/spark")
+            .match_query(Matcher::UrlEncoded("symbols".into(), "aapl".into()))
+            .with_body(
+                serde_json::json!({"spark": {"result": [{"symbol": "AAPL", "response": [{
+                    "meta": {"symbol": "AAPL"},
+                    "timestamp": [1705276800],
+                    "indicators": {"quote": [{"close": [1.5]}]}
+                }]}], "error": null}})
+                .to_string(),
+            )
+            .expect(1)
+            .create_async()
+            .await;
+
+        let state = test_support::yahoo_state(&server).await;
+        let providers = state.providers.clone();
+        let schema = graphql::build_schema(state);
+        let response = providers
+            .scope(schema.execute(
+                r#"{
+                    quotes(symbols: ["aapl", "AAPL"]) {
+                        quotes { edges { node { symbol } } }
+                        errors { symbol }
+                    }
+                    spark(symbols: ["aapl", "AAPL"]) {
+                        sparks { symbol }
+                        errors { symbol }
+                    }
+                }"#,
+            ))
+            .await;
+
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        assert_eq!(
+            response.data.into_json().unwrap(),
+            serde_json::json!({
+                "quotes": {
+                    "quotes": {"edges": [
+                        {"node": {"symbol": "aapl"}},
+                        {"node": {"symbol": "AAPL"}},
+                    ]},
+                    "errors": [],
+                },
+                "spark": {
+                    "sparks": [{"symbol": "aapl"}, {"symbol": "AAPL"}],
+                    "errors": [],
+                },
+            })
+        );
+        quote.assert_async().await;
+        spark.assert_async().await;
+    }
+}

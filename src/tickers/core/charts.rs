@@ -1,3 +1,4 @@
+use super::spellings::{answer_other_spellings, distinct, spellings};
 use super::{BatchChartsResponse, BatchSparksResponse, Tickers};
 use crate::constants::{Interval, TimeRange};
 use crate::error::{ErrorCategory, FinanceError, Result};
@@ -319,9 +320,11 @@ impl Tickers {
             }
         }
 
+        let requested = spellings(&self.symbols);
+        let symbols = distinct(&self.symbols, &requested);
         // Collected first: a lazy `map` closure here is not `Send` for the server's resolvers.
         let mut chunks = Vec::new();
-        for chunk in self.symbols.chunks(SPARK_CHUNK_SYMBOLS) {
+        for chunk in symbols.chunks(SPARK_CHUNK_SYMBOLS) {
             chunks.push(self.fetch_spark_chunk(chunk, interval, range));
         }
         let mut chunks = chunks.into_iter();
@@ -330,7 +333,7 @@ impl Tickers {
         if let Some(first) = chunks.next() {
             let first = first.await;
             match first.1.as_ref().err().filter(|e| super::halts_batch(e)) {
-                Some(e) => unsent = Some((&self.symbols[first.0.len()..], SymbolError::from(e))),
+                Some(e) => unsent = Some((&symbols[first.0.len()..], SymbolError::from(e))),
                 None => fetched.extend(
                     stream::iter(chunks)
                         .buffer_unordered(self.max_concurrency)
@@ -355,13 +358,6 @@ impl Tickers {
                             (key, spark)
                         })
                         .collect();
-                    if self.cache_mode.enabled() {
-                        let mut cache = self.spark_cache.write().await;
-                        for (symbol, spark) in &parsed_sparks {
-                            let key: Arc<str> = symbol.as_str().into();
-                            self.cache_insert(&mut cache, (key, interval, range), spark.clone());
-                        }
-                    }
                     for (symbol, spark) in parsed_sparks {
                         response.sparks.insert(symbol, spark);
                     }
@@ -385,6 +381,20 @@ impl Tickers {
         if let Some((symbols, error)) = unsent {
             for symbol in symbols {
                 response.errors.insert(symbol.to_string(), error.clone());
+            }
+        }
+        answer_other_spellings(
+            &self.symbols,
+            &requested,
+            &mut response.sparks,
+            &mut response.errors,
+        );
+
+        if self.cache_mode.enabled() {
+            let mut cache = self.spark_cache.write().await;
+            for (symbol, spark) in &response.sparks {
+                let key: Arc<str> = symbol.as_str().into();
+                self.cache_insert(&mut cache, (key, interval, range), spark.clone());
             }
         }
 
@@ -440,6 +450,29 @@ async fn fetch_single_chart(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn case_variants_share_one_spark_request() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let tickers = Tickers::builder(["aapl", "MSFT", "AAPL"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        for _ in 0..2 {
+            let response = tickers
+                .sparks(Interval::FiveMinutes, TimeRange::OneDay)
+                .await
+                .unwrap();
+            let keys: Vec<_> = response.sparks.keys().collect();
+            assert_eq!(keys, ["aapl", "MSFT", "AAPL"], "{:?}", response.errors);
+            assert!(response.errors.is_empty());
+        }
+        assert_eq!(provider.spark_symbols(), 2);
+    }
 
     #[tokio::test]
     #[ignore = "requires network access"]

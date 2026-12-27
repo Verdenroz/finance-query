@@ -35,6 +35,7 @@ mod corporate;
 mod fundamentals;
 mod membership;
 mod quotes;
+mod spellings;
 
 #[cfg(feature = "backtesting")]
 pub use analysis::BatchBacktestResponse;
