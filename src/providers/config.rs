@@ -280,6 +280,7 @@ pub struct ProvidersBuilder {
     api_keys: std::collections::HashMap<&'static str, String>,
     request_limits: std::collections::HashMap<&'static str, u32>,
     endpoints: std::collections::HashMap<&'static str, String>,
+    empty_route: bool,
 }
 
 impl std::fmt::Debug for ProvidersBuilder {
@@ -311,6 +312,7 @@ impl Default for ProvidersBuilder {
             api_keys: std::collections::HashMap::new(),
             request_limits: std::collections::HashMap::new(),
             endpoints: std::collections::HashMap::new(),
+            empty_route: false,
         }
     }
 }
@@ -407,7 +409,9 @@ impl ProvidersBuilder {
     ///
     /// Providers referenced in the route are automatically added to the
     /// initialisation list if not already present. If omitted for a capability,
-    /// Yahoo is used as default.
+    /// Yahoo is used as default. A combined set such as `QUOTE | CHART` routes
+    /// each capability in it; [`Capability::NONE`](crate::providers::Capability::NONE)
+    /// makes [`build`](Self::build) fail.
     pub fn route(
         self,
         cap: crate::providers::Capability,
@@ -446,9 +450,12 @@ impl ProvidersBuilder {
                 self.provider_ids.push(*provider);
             }
         }
-        self.routes
-            .map
-            .insert(cap, super::routes::Route { providers, fetch });
+        self.empty_route |= cap == crate::providers::Capability::NONE;
+        let routes = std::mem::replace(&mut self.routes, Routes::new(Fetch::Sequential));
+        self.routes = match fetch {
+            Some(fetch) => routes.route_with(cap, providers, fetch),
+            None => routes.route(cap, providers),
+        };
         self
     }
 
@@ -575,6 +582,12 @@ impl ProvidersBuilder {
         }
         let budgets: Vec<&'static str> = self.request_limits.keys().copied().collect();
         let endpoints: Vec<&'static str> = self.endpoints.keys().copied().collect();
+        if self.empty_route {
+            return Err(crate::FinanceError::invalid_parameter(
+                "route",
+                "a route needs at least one capability",
+            ));
+        }
         if self.retry.is_some_and(|policy| policy.max_attempts == 0) {
             return Err(crate::FinanceError::invalid_parameter(
                 "retry",

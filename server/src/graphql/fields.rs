@@ -18,6 +18,14 @@ pub fn escape_gql_string(s: &str) -> String {
     s.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
+/// The symbols in a comma-separated list, trimmed, with blank entries dropped.
+pub fn split_symbol_list(raw: &str) -> Vec<&str> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
 /// Build a `"a", "b", "c"` GraphQL list literal from a list of raw strings,
 /// escaping each element. Generic over `&[String]` (MCP, from parsed CSV) and
 /// `&[&str]` (REST, split in place) alike.
@@ -1383,6 +1391,14 @@ pub const SECTOR_PERFORMANCE_HISTORY_COMPOSITE_FIELDS: &[(&str, &str)] =
 
 #[cfg(test)]
 mod valid_field_tests {
+    #[test]
+    fn a_trailing_comma_adds_no_blank_symbol() {
+        assert_eq!(
+            super::split_symbol_list(" AAPL, ,MSFT,"),
+            vec!["AAPL", "MSFT"]
+        );
+    }
+
     #[test]
     fn facts_data_points_carry_their_period_start() {
         let (_, selection) = super::EDGAR_FACTS_COMPOSITE_FIELDS

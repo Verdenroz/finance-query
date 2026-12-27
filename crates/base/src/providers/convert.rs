@@ -61,14 +61,20 @@ pub fn build_options(
 }
 
 pub fn range_to_dates(range: crate::TimeRange) -> (String, String) {
-    use chrono::{Datelike, Utc};
-    let end = Utc::now();
+    range_to_dates_at(range, chrono::Utc::now())
+}
+
+/// Ends on the UTC date, the day crypto and forex bars run on; year-to-date
+/// starts on January 1 of the New York year.
+fn range_to_dates_at(
+    range: crate::TimeRange,
+    now: chrono::DateTime<chrono::Utc>,
+) -> (String, String) {
+    use chrono::Datelike;
+    let end = now.date_naive();
     if range == crate::TimeRange::YearToDate {
-        let year = end.year();
-        let start = chrono::NaiveDate::from_ymd_opt(year, 1, 1)
-            .and_then(|d| d.and_hms_opt(0, 0, 0))
-            .map(|dt| dt.and_utc())
-            .unwrap_or(end);
+        let year = crate::models::calendar::release::new_york_date(now).year();
+        let start = chrono::NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or(end);
         return (
             start.format("%Y-%m-%d").to_string(),
             end.format("%Y-%m-%d").to_string(),
@@ -80,4 +86,19 @@ pub fn range_to_dates(range: crate::TimeRange) -> (String, String) {
         start.format("%Y-%m-%d").to_string(),
         end.format("%Y-%m-%d").to_string(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn year_to_date_on_new_years_eve_evening_keeps_the_new_york_year_and_the_utc_end() {
+        let evening = "2027-01-01T01:30:00Z".parse().unwrap();
+
+        assert_eq!(
+            range_to_dates_at(crate::TimeRange::YearToDate, evening),
+            ("2026-01-01".to_string(), "2027-01-01".to_string())
+        );
+    }
 }

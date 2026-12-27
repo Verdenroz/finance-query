@@ -20,8 +20,13 @@ static BLOCK_TAG: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?is)</?(?:p|div|tr|li|br|table|h[1-6])(?:\s[^>]*)?/?>").unwrap()
 });
 
-static SCRIPT_OR_STYLE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?is)<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>").unwrap()
+/// Markup with no visible text, including the hidden inline XBRL header that
+/// carries a filing's dei facts.
+static NON_TEXT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?is)<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>|<ix:header\b[^>]*>.*?</ix:header>",
+    )
+    .unwrap()
 });
 
 static ANY_TAG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?is)<[^>]+>").unwrap());
@@ -58,7 +63,7 @@ static NUMERIC_ENTITY: LazyLock<Regex> =
 
 /// Flatten filing HTML to plain text with block tags as line breaks for heading extraction.
 pub(super) fn html_to_text(html: &str) -> String {
-    let no_script = SCRIPT_OR_STYLE.replace_all(html, "");
+    let no_script = NON_TEXT.replace_all(html, "");
     let with_breaks = BLOCK_TAG.replace_all(&no_script, "\n");
     let flat = ANY_TAG.replace_all(&with_breaks, "");
     decode_entities(&flat)
@@ -311,6 +316,12 @@ pub async fn fetch_risk_factors_response(symbol: &str) -> Result<Vec<RiskFactor>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn html_to_text_skips_the_hidden_inline_xbrl_header() {
+        let html = r#"<div style="display:none"><ix:header><ix:hidden>false0000831001</ix:hidden></ix:header></div><p>Microsoft Announces Results</p>"#;
+        assert_eq!(html_to_text(html).trim(), "Microsoft Announces Results");
+    }
 
     #[test]
     fn block_tags_become_breaks_inline_tags_stay_adjacent() {

@@ -1019,13 +1019,23 @@ fn not_found() -> FinanceError {
 }
 
 fn auth_failed() -> FinanceError {
-    FinanceError::authentication_failed("bad key")
+    FinanceError::authentication_failed("bad key").with_provider(Provider::Fmp)
 }
 
 #[tokio::test]
 async fn a_retriable_error_outranks_not_found() {
     assert_reports(rate_limited, not_found, Fetch::Sequential).await;
     assert_reports(rate_limited, not_found, Fetch::Parallel).await;
+}
+
+fn yahoo_session_failed() -> FinanceError {
+    FinanceError::authentication_failed("crumb expired").with_provider(Provider::Yahoo)
+}
+
+#[tokio::test]
+async fn a_retriable_auth_failure_outranks_not_found() {
+    assert_reports(yahoo_session_failed, not_found, Fetch::Sequential).await;
+    assert_reports(yahoo_session_failed, not_found, Fetch::Parallel).await;
 }
 
 #[tokio::test]

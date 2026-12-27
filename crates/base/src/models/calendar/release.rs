@@ -91,6 +91,13 @@ pub fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> 
         .collect()
 }
 
+/// The date in New York at `now`, the calendar day US markets and SEC
+/// filings run on.
+pub fn new_york_date(now: chrono::DateTime<chrono::Utc>) -> chrono::NaiveDate {
+    now.with_timezone(&chrono_tz::America::New_York)
+        .date_naive()
+}
+
 /// The `[start of today, end of until]` window, in Unix seconds, that calendar
 /// events are collected in.
 ///
@@ -102,9 +109,7 @@ pub fn calendar_window(
     until: chrono::NaiveDate,
     now: chrono::DateTime<chrono::Utc>,
 ) -> crate::error::Result<(i64, i64)> {
-    let today = now
-        .with_timezone(&chrono_tz::America::New_York)
-        .date_naive();
+    let today = new_york_date(now);
     if until < today - chrono::Days::new(1) {
         return Err(crate::error::FinanceError::invalid_parameter(
             "until",
@@ -122,6 +127,16 @@ mod tests {
 
     fn day(date: &str) -> NaiveDate {
         date.parse().unwrap()
+    }
+
+    #[test]
+    fn the_new_york_date_lags_utc_in_the_evening() {
+        let at = |instant: &str| new_york_date(instant.parse().unwrap());
+
+        assert_eq!(at("2026-07-01T23:59:00Z"), day("2026-07-01"));
+        assert_eq!(at("2026-07-02T03:30:00Z"), day("2026-07-01"));
+        assert_eq!(at("2027-01-01T04:30:00Z"), day("2026-12-31"));
+        assert_eq!(at("2027-01-01T05:00:00Z"), day("2027-01-01"));
     }
 
     #[test]

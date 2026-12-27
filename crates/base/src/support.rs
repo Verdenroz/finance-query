@@ -30,7 +30,7 @@ pub mod risk {
 /// Economic-release calendar events.
 pub mod calendar {
     pub use crate::models::calendar::release::{
-        build_economic_events, calendar_window, drop_phantom_daily_fills,
+        build_economic_events, calendar_window, drop_phantom_daily_fills, new_york_date,
     };
 }
 

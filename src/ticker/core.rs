@@ -1068,8 +1068,7 @@ impl Ticker {
     }
 
     /// Fetch this fund's profile and portfolio holdings via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently Alpha Vantage only,
-    /// and the only wired source of ETF holdings at all).
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo, Alpha Vantage, or FMP).
     ///
     /// Holdings come back heaviest-first. Errors for a symbol that is not a
     /// fund.

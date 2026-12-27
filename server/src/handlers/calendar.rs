@@ -8,7 +8,7 @@ use finance_query_server::graphql::{
     self,
     fields::{
         CALENDAR_EVENT_UNION_SELECTION, GQL_CALENDAR_VALID_FIELDS, gql_string_list_literal,
-        unwrap_field,
+        split_symbol_list, unwrap_field,
     },
 };
 use finance_query_server::params::CalendarQuery;
@@ -33,7 +33,7 @@ pub(crate) async fn get_calendar(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<CalendarQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let syms_literal = gql_string_list_literal(&symbols);
     let gql_range = gql_literal!(time_range, params.range);
     let selection = build_rest_calendar_selection(params.fields.as_deref());
