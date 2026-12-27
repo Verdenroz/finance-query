@@ -248,8 +248,12 @@ pub(super) fn to_protocol_tvl(slug: &str, list: &LiteResponse) -> Result<Protoco
 pub(crate) async fn fetch_protocol_tvl_response(protocol: &str) -> Result<ProtocolTvl> {
     let slug = slug(protocol);
     let client = super::client()?;
+    let base_url = client.base_url().to_string();
     let list = lite::LITE
-        .get_or_fetch(client.base_url(), || client.lite_protocols())
+        .get_or_fetch(
+            &base_url,
+            move || async move { client.lite_protocols().await },
+        )
         .await?;
     to_protocol_tvl(&slug, &list)
 }
