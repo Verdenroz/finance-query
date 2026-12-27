@@ -633,3 +633,49 @@ fn aggregate_time_in_market_includes_open_positions() {
         oos.metrics.time_in_market
     );
 }
+
+#[derive(Clone)]
+struct ExitThenReenter;
+
+impl Strategy for ExitThenReenter {
+    fn name(&self) -> &str {
+        "exit-then-reenter"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &crate::StrategyContext) -> Result<crate::Signal> {
+        Ok(match (ctx.index, ctx.has_position()) {
+            (0 | 6, false) => ctx.signal_long(),
+            (2, true) => ctx.signal_exit(),
+            _ => crate::Signal::hold(),
+        })
+    }
+}
+
+#[test]
+fn aggregate_max_idle_counts_the_gap_before_an_open_position() {
+    let candles = make_candles(&trending_prices(30));
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+    let config = BacktestConfig::builder()
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let report = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(20)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |_| ExitThenReenter)
+        .unwrap();
+    let oos = &report.windows[0].out_of_sample;
+    assert_eq!(oos.trades.len(), 1);
+    assert!(oos.open_position.is_some());
+    assert!(oos.metrics.max_idle_secs > 0);
+    assert_eq!(
+        report.aggregate_metrics.max_idle_secs,
+        oos.metrics.max_idle_secs
+    );
+}

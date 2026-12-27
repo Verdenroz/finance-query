@@ -924,3 +924,41 @@ fn a_gapped_stop_fills_before_the_ruin_check() {
             .all(|d| !d.contains("Equity reached zero"))
     );
 }
+
+struct ExitThenReenter;
+
+impl Strategy for ExitThenReenter {
+    fn name(&self) -> &str {
+        "exit-then-reenter"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(match (ctx.index, ctx.has_position()) {
+            (0 | 6, false) => ctx.signal_long(),
+            (2, true) => ctx.signal_exit(),
+            _ => Signal::hold(),
+        })
+    }
+}
+
+#[test]
+fn max_idle_counts_the_gap_before_a_position_left_open() {
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run("TEST", &make_candles(&[100.0; 10]), ExitThenReenter)
+        .unwrap();
+
+    assert_eq!(result.trades.len(), 1);
+    assert!(result.open_position.is_some());
+    // Closed at bar 3's open, re-entered at bar 7's open.
+    assert_eq!(result.metrics.max_idle_secs, 4);
+}

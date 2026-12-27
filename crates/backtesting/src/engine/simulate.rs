@@ -512,6 +512,7 @@ impl BacktestEngine {
             metrics.add_open_position_totals(pos);
             if let (Some(first), Some(last)) = (candles.get(start), candles.last()) {
                 metrics.add_open_position_time(pos, &trades, first.timestamp, last.timestamp);
+                metrics.add_open_position_idle(&trades, &[(pos.entry_timestamp, last.timestamp)]);
             }
         }
 

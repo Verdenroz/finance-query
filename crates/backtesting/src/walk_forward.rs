@@ -488,14 +488,17 @@ fn aggregate_oos_metrics(
         (Some(first), Some(last)) => last.timestamp - first.timestamp,
         _ => 0,
     };
+    let mut open_spans = Vec::new();
     for oos in windows.iter().map(|w| &w.out_of_sample) {
         if let Some(pos) = &oos.open_position {
             metrics.add_open_position_totals(pos);
             if let Some(held_to) = oos.equity_curve.last() {
                 metrics.add_open_position_span(pos, &oos.trades, held_to.timestamp, run_span);
+                open_spans.push((pos.entry_timestamp, held_to.timestamp));
             }
         }
     }
+    metrics.add_open_position_idle(&all_trades, &open_spans);
     metrics
 }
 

@@ -402,24 +402,23 @@ pub(super) fn calculate_time_in_market(trades: &[Trade], equity_curve: &[EquityP
     (total_duration_secs as f64 / (end - start) as f64).min(1.0)
 }
 
-/// Longest stretch (seconds) with no trade open: each entry, in entry order,
-/// against the latest exit of every trade entered before it, so overlapping
-/// positions count as held.
+/// Longest stretch (seconds) with no position open: each entry, in entry
+/// order, against the latest exit of every position entered before it, so
+/// overlapping positions count as held. `open_spans` are the entry and
+/// held-to timestamps of positions no trade has closed.
 ///
-/// Returns 0 if there are fewer than 2 trades.
-pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
-    if trades.len() < 2 {
-        return 0;
+/// Returns 0 if there are fewer than 2 positions.
+pub(super) fn calculate_max_idle_secs(trades: &[Trade], open_spans: &[(i64, i64)]) -> i64 {
+    let spans = trades
+        .iter()
+        .map(|t| (t.entry_timestamp, t.exit_timestamp))
+        .chain(open_spans.iter().copied());
+    if open_spans.is_empty() && trades.is_sorted_by_key(|t| t.entry_timestamp) {
+        return max_gap(spans);
     }
-    if !trades.is_sorted_by_key(|t| t.entry_timestamp) {
-        let mut spans: Vec<(i64, i64)> = trades
-            .iter()
-            .map(|t| (t.entry_timestamp, t.exit_timestamp))
-            .collect();
-        spans.sort_unstable();
-        return max_gap(spans.into_iter());
-    }
-    max_gap(trades.iter().map(|t| (t.entry_timestamp, t.exit_timestamp)))
+    let mut sorted: Vec<(i64, i64)> = spans.collect();
+    sorted.sort_unstable();
+    max_gap(sorted.into_iter())
 }
 
 /// Longest gap between the `spans` (sorted by entry) that are open during
