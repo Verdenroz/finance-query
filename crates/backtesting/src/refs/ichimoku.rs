@@ -114,9 +114,9 @@ indicator_ref! {
 /// Chikou Span reference: the close from `lagging` bars ago.
 ///
 /// This is the price level the chikou span is compared against at decision
-/// time, not the plot-aligned span itself. That array is stored shifted
-/// forward for charting (slot `j` holds `close[j + lagging]`) and would leak
-/// future closes if read directly at the current bar.
+/// time, not the plot-aligned span itself. The charting array is shifted
+/// forward (slot `j` holds `close[j + lagging]`), so backtests store this
+/// decision-time value under the lagging span key instead.
 ///
 /// Reads base-timeframe candles directly, so inside an `htf()` wrapper it
 /// still lags by base bars, not HTF bars.
@@ -208,6 +208,43 @@ mod tests {
             .enumerate()
             .map(|(i, &c)| Candle::__new(i as i64 * 86_400, c, c, c, c, 1_000.0, Some(c), None))
             .collect()
+    }
+
+    #[test]
+    fn lagging_span_key_matches_the_lagging_ref_on_every_bar() {
+        use crate::signal::Signal;
+        use crate::strategy::{Strategy, StrategyContext};
+        use std::sync::{Arc, Mutex};
+
+        struct Compare(Arc<Mutex<Vec<usize>>>);
+        impl Strategy for Compare {
+            fn name(&self) -> &str {
+                "compare"
+            }
+            fn required_indicators(&self) -> Vec<Indicator> {
+                vec![Indicator::ichimoku(9, 26, 52, 26, 26)]
+            }
+            fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+                let raw = ctx.indicator("ichimoku_lagging_span_9_26_52_26_26");
+                let lagging = ichimoku(9, 26, 52, 26, 26).lagging_span().value(ctx);
+                if raw != lagging {
+                    self.0.lock().unwrap().push(ctx.index);
+                }
+                Ok(Signal::hold())
+            }
+        }
+
+        let closes: Vec<f64> = (0..120).map(|i| 100.0 + i as f64).collect();
+        let mismatched = Arc::new(Mutex::new(Vec::new()));
+        BacktestEngine::new(BacktestConfig::default())
+            .run(
+                "T",
+                &flat_candles(&closes),
+                Compare(Arc::clone(&mismatched)),
+            )
+            .unwrap();
+
+        assert_eq!(*mismatched.lock().unwrap(), Vec::<usize>::new());
     }
 
     #[test]
