@@ -22,8 +22,10 @@
 //! While a rule set is active the socket emits `AlertEvent` objects rather
 //! than raw ticks; send `{"alerts": []}` to go back to raw ticks.
 //!
-//! Errors arrive as `{"error": "..."}`. A failure of the upstream feed
-//! is sent the same way, and the server then closes the connection.
+//! Errors (malformed commands, a command with none of `subscribe`,
+//! `unsubscribe` or `alerts`, a symbol list holding only blanks) arrive as
+//! `{"error": "..."}`; the connection stays open. A failure of the upstream
+//! feed is sent the same way, and the server then closes the connection.
 //!
 //! Receive price updates:
 //! ```json
@@ -46,7 +48,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use finance_query::streaming::{AlertEvaluator, AlertEvent, AlertRule};
-use finance_query_server::limits::{self, MAX_BATCH};
+use finance_query_server::limits::{self, MAX_BATCH, NO_SYMBOLS};
 use finance_query_server::params::{StreamCommand, WsAlertRule};
 use finance_query_server::rate_limit::{ClientQuota, charge_command};
 use finance_query_server::{AppState, SharedTick, StreamHub, TickStream, metrics, stream_symbol};
@@ -74,7 +76,17 @@ fn parse_rules(rules: &[WsAlertRule]) -> Result<Vec<AlertRule>, String> {
 
 /// Parse a client command and charge it to the client's rate limit.
 fn parse_command(text: &str, quota: Option<&ClientQuota>) -> Result<StreamCommand, String> {
-    let cmd = serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))?;
+    let cmd: StreamCommand =
+        serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))?;
+    let subscribe = cmd.subscribe.as_deref().unwrap_or_default();
+    if subscribe.is_empty() && cmd.unsubscribe.is_none() && cmd.alerts.is_none() {
+        return Err(
+            "Command must include a non-empty 'subscribe', 'unsubscribe' or 'alerts'".to_string(),
+        );
+    }
+    if !subscribe.is_empty() && normalized(subscribe.iter()).next().is_none() {
+        return Err(NO_SYMBOLS.to_string());
+    }
     charge_command(quota)?;
     Ok(cmd)
 }
@@ -538,9 +550,14 @@ async fn wait_for_subscription(
             let _ = socket.send(error_msg(limits::batch_too_large())).await;
             continue;
         }
-        if !symbols.is_empty() {
-            return Some((symbols, rules));
+        if symbols.is_empty() {
+            continue;
         }
+        if normalized(symbols.iter()).next().is_none() {
+            let _ = socket.send(error_msg(NO_SYMBOLS)).await;
+            continue;
+        }
+        return Some((symbols, rules));
     }
     None
 }
@@ -695,6 +712,33 @@ mod tests {
         let mut socket = stream_socket().await;
         let reply = test_support::round_trip(&mut socket, "not json".to_string()).await;
         assert!(reply.unwrap().contains("Invalid command"));
+    }
+
+    #[tokio::test]
+    async fn a_command_naming_nothing_to_do_gets_an_error_and_keeps_the_socket() {
+        let mut socket = stream_socket().await;
+        for command in [r#"{"action":"subscribe"}"#, r#"{"subscribe":[]}"#] {
+            let reply = test_support::round_trip(&mut socket, command.to_string())
+                .await
+                .unwrap();
+            for name in ["'subscribe'", "'unsubscribe'", "'alerts'"] {
+                assert!(reply.contains(name), "{reply}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn blank_symbols_get_an_error_reply() {
+        let mut socket = stream_socket().await;
+        for command in [
+            r#"{"subscribe":[" "]}"#,
+            r#"{"alerts":[{"symbol":" ","condition":"priceAbove","value":1.0}]}"#,
+        ] {
+            let reply = test_support::round_trip(&mut socket, command.to_string())
+                .await
+                .unwrap();
+            assert!(reply.contains("at least one symbol is required"), "{reply}");
+        }
     }
 
     #[tokio::test]
