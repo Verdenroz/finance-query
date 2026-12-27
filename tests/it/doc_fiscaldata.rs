@@ -167,7 +167,7 @@ async fn auction_query_window_bounds_the_results() {
 
 #[tokio::test]
 #[ignore = "requires network access"]
-async fn upcoming_auctions_are_the_newest_schedule() {
+async fn upcoming_auctions_are_scheduled_from_today() {
     let providers = Providers::builder()
         .route(Capability::ECONOMIC, [Provider::FiscalData])
         .build()
@@ -181,10 +181,10 @@ async fn upcoming_auctions_are_the_newest_schedule() {
         .unwrap();
 
     assert!(!upcoming.is_empty());
-    let published = &upcoming[0].record_date;
+    let yesterday = chrono::Utc::now().date_naive() - chrono::Days::new(1);
     assert!(
-        upcoming.iter().all(|a| a.record_date == *published),
-        "stale schedule rows leaked in alongside the newest one"
+        upcoming.iter().all(|a| a.auction_date >= yesterday),
+        "held auctions leaked into the schedule"
     );
     assert!(
         upcoming

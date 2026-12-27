@@ -99,7 +99,7 @@ fn macro_series_and_yield_frames() {
 #[test]
 fn auction_frames_columns() {
     let auctions: Vec<TreasuryAuction> = serde_json::from_value(json!([{
-        "recordDate": "2024-01-02", "cusip": "912797", "securityType": "Bill",
+        "cusip": "912797", "securityType": "Bill",
         "securityTerm": "13-Week", "auctionDate": "2024-01-02",
         "issueDate": "2024-01-04", "maturityDate": "2024-04-04",
         "reopening": false, "offeringAmount": 1.0e10
@@ -107,8 +107,8 @@ fn auction_frames_columns() {
     .unwrap();
     let df = TreasuryAuction::vec_to_dataframe(&auctions).unwrap();
     let cols = columns(&df);
-    assert_eq!(df.width(), 24);
-    assert_eq!(cols[0], "record_date:date");
+    assert_eq!(df.width(), 23);
+    assert_eq!(cols[0], "cusip:str");
     for date in ["auction_date", "issue_date", "maturity_date"] {
         assert!(cols.contains(&format!("{date}:date")), "{date}");
     }
@@ -116,7 +116,7 @@ fn auction_frames_columns() {
     assert!(cols.contains(&"offering_amount:f64".to_string()));
 
     let upcoming: Vec<UpcomingAuction> = serde_json::from_value(json!([{
-        "recordDate": "2024-01-02", "securityType": "Bill", "securityTerm": "13-Week",
+        "securityType": "Bill", "securityTerm": "13-Week",
         "cusip": "912797", "announcementDate": "2024-01-01",
         "auctionDate": "2024-01-02", "issueDate": "2024-01-04"
     }]))
@@ -124,7 +124,6 @@ fn auction_frames_columns() {
     assert_eq!(
         columns(&UpcomingAuction::vec_to_dataframe(&upcoming).unwrap()),
         [
-            "record_date:date",
             "security_type:enum",
             "security_term:str",
             "cusip:str",

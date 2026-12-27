@@ -12,7 +12,7 @@ fn auctions_key(query: &TreasuryAuctionQuery) -> String {
     let mut security_types: Vec<&str> = query.security_types.iter().map(|t| t.as_str()).collect();
     security_types.sort_unstable();
     Cache::key(
-        "treasury_auctions",
+        "treasury_auctions_v2",
         &[
             &security_types.join(","),
             query.security_term.as_deref().unwrap_or(""),
@@ -44,7 +44,7 @@ pub async fn get_treasury_auctions(
 
 /// Auctions Treasury has scheduled but not yet held, soonest first.
 pub async fn get_upcoming_auctions(cache: &Cache, providers: &Arc<Providers>) -> ServiceResult {
-    let cache_key = Cache::key("upcoming_auctions", &[]);
+    let cache_key = Cache::key("upcoming_auctions_v2", &[]);
     let providers = Arc::clone(providers);
     cache
         .get_or_fetch(&cache_key, cache::ttl::ANALYSIS, false, || async move {

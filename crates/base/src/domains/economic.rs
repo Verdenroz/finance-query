@@ -64,7 +64,7 @@ impl EconomicIndicator {
 ///
 /// Routes through [`Capability::ECONOMIC`]. [`EconomicIndicator`] needs a
 /// series id you already know; this handle is how you find one. FRED serves
-/// the catalog searches; US Treasury FiscalData serves the auction methods.
+/// the catalog searches; TreasuryDirect serves the auction methods.
 pub struct EconomicCatalog {
     providers: Arc<ProviderSet>,
 }
