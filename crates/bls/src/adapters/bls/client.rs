@@ -133,6 +133,10 @@ impl BlsClient {
         if parsed.status != "REQUEST_SUCCEEDED" {
             let context = self.scrub(&format!("{}: {}", parsed.status, parsed.message.join("; ")));
             let normalized = context.to_ascii_lowercase();
+            // The threshold message can name the registration key, so this goes first.
+            if normalized.contains("threshold") {
+                return Err(FinanceError::rate_limited(None).with_provider(Provider::Bls));
+            }
             if [
                 "registration key",
                 "registrationkey",
