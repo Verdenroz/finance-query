@@ -48,7 +48,7 @@ async fn fetch_one(
     );
     let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));
-    let body = strip_leading_chrome(text.trim());
+    let body = strip_leading_chrome(trim_visible(&text));
     if body.is_empty() {
         return Ok(None);
     }
@@ -141,9 +141,17 @@ fn is_viewer_chrome(line: &str) -> bool {
 
 fn extract_title(text: &str) -> Option<String> {
     text.lines()
-        .map(str::trim)
+        .map(trim_visible)
         .find(|l| !l.is_empty() && !is_viewer_chrome(l))
         .map(str::to_string)
+}
+
+/// `line` without surrounding whitespace or zero-width characters, which
+/// `str::trim` keeps and some filers use as spacer paragraphs.
+fn trim_visible(line: &str) -> &str {
+    line.trim_matches(|c: char| {
+        c.is_whitespace() || matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')
+    })
 }
 
 /// Drop the inline-viewer chrome lines from the front of the body, not just
@@ -154,7 +162,7 @@ fn strip_leading_chrome(text: &str) -> String {
     let start = lines
         .iter()
         .position(|l| {
-            let trimmed = l.trim();
+            let trimmed = trim_visible(l);
             !trimmed.is_empty() && !is_viewer_chrome(trimmed)
         })
         .unwrap_or(lines.len());
@@ -216,6 +224,15 @@ mod tests {
         assert_eq!(
             strip_leading_chrome(text),
             "Apple reports third quarter results\n\nCUPERTINO, CALIFORNIA..."
+        );
+    }
+
+    #[test]
+    fn zero_width_spacer_lines_are_not_the_title() {
+        let text = "\u{200b}\n\n\u{200b}\nCitigroup Reports Fourth Quarter Results\n\nNEW YORK ...";
+        assert_eq!(
+            extract_title(&strip_leading_chrome(text)).as_deref(),
+            Some("Citigroup Reports Fourth Quarter Results")
         );
     }
 
