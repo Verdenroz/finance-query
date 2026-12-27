@@ -236,7 +236,7 @@ fn to_congressional_trade(dto: CongressionalTradeDTO, chamber: Chamber) -> Congr
     })
 }
 
-/// Fetch canonical congressional trades for a symbol.
+/// Fetch canonical congressional trades for a symbol, newest first.
 pub async fn fetch_congressional_trades_response(symbol: &str) -> Result<Vec<CongressionalTrade>> {
     let (house, senate) = tokio::try_join!(
         congressional_trading("/stable/house-trades", symbol),
@@ -248,7 +248,9 @@ pub async fn fetch_congressional_trades_response(symbol: &str) -> Result<Vec<Con
     let senate = senate
         .into_iter()
         .map(|dto| to_congressional_trade(dto, Chamber::Senate));
-    Ok(house.chain(senate).collect())
+    let mut trades: Vec<_> = house.chain(senate).collect();
+    trades.sort_by_key(|t| std::cmp::Reverse(t.transaction_date));
+    Ok(trades)
 }
 
 fn to_fail_to_deliver(dto: FailToDeliverDTO) -> FailToDeliver {
@@ -457,15 +459,20 @@ mod tests {
         senate_status: usize,
     ) -> Result<Vec<CongressionalTrade>> {
         let mut server = mockito::Server::new_async().await;
-        for (path, status, name) in [
-            ("/stable/house-trades", house_status, "Roe"),
-            ("/stable/senate-trades", senate_status, "Doe"),
+        for (path, status, name, date) in [
+            ("/stable/house-trades", house_status, "Roe", "2024-01-05"),
+            ("/stable/senate-trades", senate_status, "Doe", "2024-01-10"),
         ] {
             server
                 .mock("GET", path)
                 .match_query(mockito::Matcher::UrlEncoded("symbol".into(), "AAPL".into()))
                 .with_status(status)
-                .with_body(serde_json::json!([{ "symbol": "AAPL", "lastName": name }]).to_string())
+                .with_body(
+                    serde_json::json!([
+                        { "symbol": "AAPL", "lastName": name, "transactionDate": date }
+                    ])
+                    .to_string(),
+                )
                 .create_async()
                 .await;
         }
@@ -480,7 +487,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn congressional_trades_cover_both_chambers() {
+    async fn congressional_trades_merge_both_chambers_newest_first() {
         let trades = congressional_trades_from(200, 200).await.unwrap();
 
         let rows: Vec<_> = trades
@@ -490,8 +497,8 @@ mod tests {
         assert_eq!(
             rows,
             [
-                (Some("Roe"), Some(Chamber::House)),
                 (Some("Doe"), Some(Chamber::Senate)),
+                (Some("Roe"), Some(Chamber::House)),
             ]
         );
     }
