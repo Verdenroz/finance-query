@@ -422,6 +422,19 @@ pub(super) fn calculate_max_idle_secs(trades: &[Trade]) -> i64 {
     max_gap(trades.iter().map(|t| (t.entry_timestamp, t.exit_timestamp)))
 }
 
+/// Longest gap between the `spans` (sorted by entry) that are open during
+/// `start..end`, each clipped to it; idle time before the first and after the
+/// last does not count.
+pub(super) fn max_idle_within(spans: &[(i64, i64)], start: i64, end: i64) -> i64 {
+    max_gap(
+        spans
+            .iter()
+            .take_while(|&&(entry, _)| entry < end)
+            .filter(|&&(_, exit)| exit > start)
+            .map(|&(entry, exit)| (entry.max(start), exit.min(end))),
+    )
+}
+
 fn max_gap(mut spans: impl Iterator<Item = (i64, i64)>) -> i64 {
     let Some((_, first_exit)) = spans.next() else {
         return 0;
