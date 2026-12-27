@@ -354,7 +354,11 @@ impl PerformanceMetrics {
         first: i64,
         last: i64,
     ) {
-        self.add_open_position_span(pos, trades, last, last - first);
+        if last <= first {
+            return;
+        }
+        let open_span = (last - last_logged_exit(pos, trades).max(first)).max(0) as f64;
+        self.time_in_market = (self.time_in_market + open_span / (last - first) as f64).min(1.0);
     }
 
     /// Add the span a still-open position has held from its last logged exit
@@ -369,13 +373,7 @@ impl PerformanceMetrics {
         if run_span <= 0 {
             return;
         }
-        let counted_to = trades
-            .iter()
-            .filter(|t| t.entry_timestamp == pos.entry_timestamp)
-            .map(|t| t.exit_timestamp)
-            .max()
-            .unwrap_or(pos.entry_timestamp);
-        let open_span = (held_to - counted_to).max(0) as f64;
+        let open_span = (held_to - last_logged_exit(pos, trades)).max(0) as f64;
         self.time_in_market = (self.time_in_market + open_span / run_span as f64).min(1.0);
     }
 
@@ -614,6 +612,16 @@ impl PerformanceMetrics {
             martin_ratio,
         }
     }
+}
+
+/// The latest exit of a trade scaled out of `pos`, or its entry if none was.
+fn last_logged_exit(pos: &Position, trades: &[Trade]) -> i64 {
+    trades
+        .iter()
+        .filter(|t| t.entry_timestamp == pos.entry_timestamp)
+        .map(|t| t.exit_timestamp)
+        .max()
+        .unwrap_or(pos.entry_timestamp)
 }
 
 #[cfg(test)]
