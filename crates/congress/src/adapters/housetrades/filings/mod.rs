@@ -114,7 +114,7 @@ pub(crate) async fn fetch_congressional_trades_response(
         .buffer_unordered(CONCURRENT_FETCHES)
         .collect::<Vec<_>>()
         .await;
-    keep_successes(results)
+    crate::adapters::keep_successes("House", results)
 }
 
 /// The newest [`MAX_FILINGS_SCANNED`] PTR index entries of `year`, topped up
@@ -140,32 +140,6 @@ async fn recent_ptr_entries(client: &HouseTradesClient, year: i32) -> Result<Vec
     });
     entries.truncate(MAX_FILINGS_SCANNED);
     Ok(entries)
-}
-
-/// Flatten per-filing results, skipping filings that failed to download.
-/// Fails with the first error only when every filing failed.
-fn keep_successes(
-    results: Vec<Result<Vec<CongressionalTrade>>>,
-) -> Result<Vec<CongressionalTrade>> {
-    let mut first_error = None;
-    let mut succeeded = results.is_empty();
-    let mut trades = Vec::new();
-    for result in results {
-        match result {
-            Ok(rows) => {
-                succeeded = true;
-                trades.extend(rows);
-            }
-            Err(e) => {
-                tracing::warn!(target: log_target!(), "House PTR download failed: {e}");
-                first_error.get_or_insert(e);
-            }
-        }
-    }
-    match first_error {
-        Some(e) if !succeeded => Err(e),
-        _ => Ok(trades),
-    }
 }
 
 #[cfg(test)]
@@ -201,25 +175,6 @@ mod tests {
         let bytes = std::fs::read(path).expect("fixture");
         let lines = super::super::pdf::extract_lines(bytes).expect("text layer");
         parse_transactions(&lines)
-    }
-
-    fn download_failed() -> Result<Vec<CongressionalTrade>> {
-        Err(FinanceError::rate_limited(None))
-    }
-
-    #[test]
-    fn every_filing_failing_to_download_is_an_error() {
-        assert!(keep_successes(vec![download_failed(), download_failed()]).is_err());
-    }
-
-    #[test]
-    fn filings_that_downloaded_are_kept_beside_failed_ones() {
-        let trades = keep_successes(vec![
-            download_failed(),
-            Ok(vec![CongressionalTrade::default()]),
-        ])
-        .unwrap();
-        assert_eq!(trades.len(), 1);
     }
 
     #[test]
