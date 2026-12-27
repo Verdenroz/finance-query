@@ -99,11 +99,9 @@ async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
 /// Shares across every class. `sharesOutstanding` counts only the listed
 /// class, which understates multi-class companies such as GOOGL or BRK-B.
 pub(super) fn company_shares(stats: &DefaultKeyStatistics) -> Option<i64> {
-    stats
-        .implied_shares_outstanding
-        .as_ref()
-        .or(stats.shares_outstanding.as_ref())
-        .and_then(|v| v.raw)
+    [&stats.implied_shares_outstanding, &stats.shares_outstanding]
+        .into_iter()
+        .find_map(|count| count.as_ref().and_then(|v| v.raw).filter(|&n| n > 0))
 }
 
 /// Facts for the latest trailing period: income, cash-flow and balance values
@@ -602,6 +600,26 @@ mod tests {
             facts_from(&quote, &none, &none).shares_outstanding,
             Some(12_294e6)
         );
+    }
+
+    #[test]
+    fn an_empty_or_zero_implied_count_falls_back_to_the_listed_class() {
+        let none = Statement::new();
+        for implied in [serde_json::json!({}), serde_json::json!({ "raw": 0 })] {
+            let stats = serde_json::from_value(serde_json::json!({
+                "sharesOutstanding": { "raw": 14_532_182_000_i64 },
+                "impliedSharesOutstanding": implied
+            }));
+            let quote = init!(QuoteSummaryResponse {
+                default_key_statistics: Some(Box::new(stats.unwrap())),
+                ..Default::default()
+            });
+
+            assert_eq!(
+                facts_from(&quote, &none, &none).shares_outstanding,
+                Some(14_532_182e3)
+            );
+        }
     }
 
     #[test]
