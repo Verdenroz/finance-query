@@ -2,6 +2,7 @@ use crate::adapters::yahoo::endpoints::{api, base, resolve};
 use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::providers::Provider;
+use finance_query_base::support::common::check_status;
 use reqwest::Proxy;
 use std::borrow::Cow;
 use std::sync::{Arc, RwLock};
@@ -87,10 +88,7 @@ impl YahooAuth {
             })?;
         let crumb = get_crumb(&self.http_client, &crumb_url)
             .await
-            .map_err(|e| {
-                FinanceError::authentication_failed(format!("Failed to refresh crumb: {}", e))
-                    .with_provider(Provider::Yahoo)
-            })?;
+            .map_err(|e| crumb_failure("Failed to refresh crumb", e))?;
 
         *self.crumb.write().unwrap_or_else(|e| e.into_inner()) = crumb.into();
         Ok(())
@@ -132,8 +130,7 @@ impl YahooAuth {
         debug!(target: log_target!(), "Attempting to fetch crumb from query1");
         let crumb = get_crumb(&client, &crumb_url).await.map_err(|e| {
             warn!(target: log_target!(), "Failed to fetch crumb: {}", e);
-            FinanceError::authentication_failed(format!("Failed to fetch crumb: {}", e))
-                .with_provider(Provider::Yahoo)
+            crumb_failure("Failed to fetch crumb", e)
         })?;
 
         info!(target: log_target!(), "Successfully authenticated with Yahoo Finance");
@@ -146,18 +143,22 @@ impl YahooAuth {
     }
 }
 
+/// A rate limit passes through; any other crumb failure means the session
+/// handshake was refused.
+fn crumb_failure(context: &str, e: FinanceError) -> FinanceError {
+    if matches!(e, FinanceError::RateLimited { .. }) {
+        return e;
+    }
+    FinanceError::authentication_failed(format!("{context}: {e}")).with_provider(Provider::Yahoo)
+}
+
 /// Fetch crumb token from Yahoo Finance
 async fn get_crumb(client: &reqwest::Client, crumb_url: &str) -> Result<String> {
     let response = client.get(crumb_url).send().await.map_err(|e| {
         FinanceError::provider_error(Provider::Yahoo, format!("Crumb request failed: {}", e))
     })?;
 
-    if !response.status().is_success() {
-        return Err(FinanceError::provider_error(
-            Provider::Yahoo,
-            format!("Crumb request returned status {}", response.status()),
-        ));
-    }
+    check_status(Provider::Yahoo, response.status())?;
 
     let crumb = response.text().await.map_err(|e| {
         FinanceError::provider_error(
@@ -211,6 +212,49 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(crumb, "aéééééé");
+    }
+
+    async fn crumb_rate_limited_server() -> mockito::ServerGuard {
+        let mut server = mockito::Server::new_async().await;
+        server.mock("GET", "/").create_async().await;
+        server
+            .mock("GET", "/v1/test/getcrumb")
+            .with_status(429)
+            .create_async()
+            .await;
+        server
+    }
+
+    #[tokio::test]
+    async fn a_rate_limited_crumb_fetch_is_not_an_authentication_failure() {
+        let server = crumb_rate_limited_server().await;
+        let config = ClientConfig {
+            origin: Some(Arc::from(server.url())),
+            ..ClientConfig::default()
+        };
+        let err = YahooAuth::authenticate_with_config(&config)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::RateLimited { .. }),
+            "got {err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_rate_limited_crumb_refresh_is_not_an_authentication_failure() {
+        let server = crumb_rate_limited_server().await;
+        let auth = YahooAuth {
+            crumb: RwLock::new("old".into()),
+            refresh_guard: tokio::sync::Mutex::new(()),
+            http_client: reqwest::Client::new(),
+            origin: Some(Arc::from(server.url())),
+        };
+        let err = auth.refresh().await.unwrap_err();
+        assert!(
+            matches!(err, FinanceError::RateLimited { .. }),
+            "got {err:?}"
+        );
     }
 
     #[tokio::test]
