@@ -162,15 +162,15 @@ pub struct ChartParams {
     /// Time range: 1d|5d|1mo|3mo|6mo|1y|2y|5y|10y|ytd|max (default: 1mo). Ignored when `start` is set.
     #[schemars(with = "String")]
     pub range: Option<TimeRange>,
-    /// Start date as Unix timestamp (seconds). When provided, overrides `range`.
+    /// Start date as Unix timestamp (seconds). When provided, overrides `range`. Single symbol only; rejected with several.
     pub start: Option<i64>,
-    /// End date as Unix timestamp (seconds). Defaults to now when `start` is set.
+    /// End date as Unix timestamp (seconds). Defaults to now when `start` is set. Single symbol only; rejected with several.
     pub end: Option<i64>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
-    /// Maximum candles per page; omitted = curated default (25)
+    /// Maximum candles per page, applied to each symbol; omitted = curated default (25)
     pub limit: Option<u32>,
-    /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page
+    /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page. With several symbols it resumes every symbol's list at the same position
     pub cursor: Option<String>,
 }
 
@@ -471,9 +471,9 @@ pub struct DividendsParams {
     pub range: Option<TimeRange>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
-    /// Maximum dividend payments per page; omitted = curated default (25)
+    /// Maximum dividend payments per page, applied to each symbol; omitted = curated default (25)
     pub limit: Option<u32>,
-    /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page
+    /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page. With several symbols it resumes every symbol's list at the same position
     pub cursor: Option<String>,
 }
 
@@ -987,7 +987,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only, no start/end)."
+        description = "Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only; start/end are rejected), each with its own pageInfo."
     )]
     async fn get_chart(&self, p: Parameters<ChartParams>) -> Result<CallToolResult, McpError> {
         chart::get_chart(
