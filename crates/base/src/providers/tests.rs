@@ -951,3 +951,85 @@ mod injected_fred {
         assert!(is_yahoo_unsupported(&err));
     }
 }
+
+struct FailingWith {
+    id: Provider,
+    error: fn() -> FinanceError,
+}
+
+impl ProviderCore for FailingWith {
+    fn id(&self) -> Provider {
+        self.id
+    }
+}
+
+#[async_trait::async_trait]
+impl ChartProvider for FailingWith {
+    async fn fetch_chart(
+        &self,
+        _: &str,
+        _: crate::Interval,
+        _: crate::TimeRange,
+    ) -> Result<crate::models::chart::Chart> {
+        Err((self.error)())
+    }
+}
+
+#[async_trait::async_trait]
+impl ProviderAdapter for FailingWith {
+    fn as_chart(&self) -> Option<&dyn ChartProvider> {
+        Some(self)
+    }
+}
+
+async fn assert_reports(expected: fn() -> FinanceError, other: fn() -> FinanceError, fetch: Fetch) {
+    for (first, second) in [(expected, other), (other, expected)] {
+        let routes =
+            Routes::new(fetch).route(Capability::CHART, [Provider::Yahoo, Provider::Edgar]);
+        let set = ProviderSet::new(
+            vec![
+                Arc::new(FailingWith {
+                    id: Provider::Yahoo,
+                    error: first,
+                }),
+                Arc::new(FailingWith {
+                    id: Provider::Edgar,
+                    error: second,
+                }),
+            ],
+            routes,
+        );
+        let err = fetch_chart_via(&set).await.unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&err),
+            std::mem::discriminant(&expected()),
+            "{fetch:?}: {first:?}, then {second:?}: got {err:?}",
+            first = first(),
+            second = second(),
+        );
+    }
+}
+
+fn rate_limited() -> FinanceError {
+    FinanceError::rate_limited(None)
+}
+
+fn not_found() -> FinanceError {
+    FinanceError::symbol_not_found("AAPL", "no data")
+}
+
+fn auth_failed() -> FinanceError {
+    FinanceError::authentication_failed("bad key")
+}
+
+#[tokio::test]
+async fn a_retriable_error_outranks_not_found() {
+    assert_reports(rate_limited, not_found, Fetch::Sequential).await;
+    assert_reports(rate_limited, not_found, Fetch::Parallel).await;
+}
+
+#[tokio::test]
+async fn not_found_outranks_an_auth_error() {
+    assert_reports(not_found, auth_failed, Fetch::Sequential).await;
+    assert_reports(not_found, auth_failed, Fetch::Parallel).await;
+}
