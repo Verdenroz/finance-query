@@ -47,7 +47,9 @@ pub(crate) use crypto::fetch_crypto_quote_response;
 
 #[cfg(test)]
 mod tests {
-    use super::chart::{MAX_CANDLES, capped_start, collect_klines, interval_code, to_candles};
+    use super::chart::{
+        MAX_CANDLES, build_chart, capped_start, collect_klines, interval_code, to_candles,
+    };
     use super::crypto::to_quote;
     use super::models::Kline;
     use super::*;
@@ -150,7 +152,7 @@ mod tests {
             .ticker_24hr("BTCUSDT")
             .await
             .unwrap();
-        let quote = to_quote("bitcoin", raw);
+        let quote = to_quote("bitcoin", "BTC", raw);
 
         assert_eq!(quote.id, "bitcoin");
         assert_eq!(quote.symbol, "BTC");
@@ -189,7 +191,7 @@ mod tests {
             .ticker_24hr(&market)
             .await
             .unwrap();
-        let quote = to_quote("avalanche-2", raw);
+        let quote = to_quote("avalanche-2", "AVAX", raw);
         assert_eq!(quote.symbol, "AVAX");
         assert_eq!(quote.name.as_deref(), Some("Avalanche"));
         assert_eq!(quote.price, Some(5.509));
@@ -204,11 +206,24 @@ mod tests {
     }
 
     #[test]
+    fn the_base_does_not_depend_on_the_quote_asset() {
+        let ticker: super::models::Ticker24hr =
+            serde_json::from_str(&ticker_payload().replace("BTCUSDT", "BTCPLN")).unwrap();
+        let quote = to_quote("bitcoin", "BTC", ticker);
+        assert_eq!(quote.symbol, "BTC");
+        assert_eq!(quote.name.as_deref(), Some("Bitcoin"));
+    }
+
+    #[test]
+    fn a_chart_in_an_unlisted_quote_asset_names_its_currency() {
+        let chart = build_chart("BTC-PLN", "BTCPLN", Vec::new(), None, None);
+        assert_eq!(chart.meta.currency.as_deref(), Some("PLN"));
+    }
+
+    #[test]
     fn an_unrecognised_coin_has_no_name() {
-        let mut ticker: super::models::Ticker24hr =
-            serde_json::from_str(&ticker_payload()).unwrap();
-        ticker.symbol = "WIFUSDT".to_string();
-        let quote = to_quote("wif", ticker);
+        let ticker: super::models::Ticker24hr = serde_json::from_str(&ticker_payload()).unwrap();
+        let quote = to_quote("wif", "WIF", ticker);
         assert_eq!(quote.symbol, "WIF");
         assert_eq!(quote.name, None);
     }

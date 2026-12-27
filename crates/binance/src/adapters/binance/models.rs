@@ -9,7 +9,6 @@ use std::fmt;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Ticker24hr {
-    pub symbol: String,
     pub price_change: String,
     pub price_change_percent: String,
     pub last_price: String,

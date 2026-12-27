@@ -8,7 +8,7 @@
 
 use finance_query_base::support::common::coins;
 
-pub(crate) use coins::asset_name;
+pub(crate) use coins::{asset_name, resolve_ticker};
 
 /// Quote assets Binance actually lists, longest first.
 ///
@@ -33,7 +33,7 @@ pub(crate) fn quote_asset(vs_currency: &str) -> String {
 /// Build a Binance market symbol from a coin id/ticker and a quote currency,
 /// or `None` when the id maps to no ticker.
 pub(crate) fn pair(base_id: &str, vs_currency: &str) -> Option<String> {
-    let ticker = coins::resolve_ticker(base_id)?;
+    let ticker = resolve_ticker(base_id)?;
     Some(format!("{ticker}{}", quote_asset(vs_currency)))
 }
 
