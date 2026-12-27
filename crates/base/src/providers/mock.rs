@@ -355,3 +355,63 @@ impl ProviderAdapter for ScheduledFred {
         Some(self)
     }
 }
+
+/// A news source that serves one crypto and one forex headline.
+pub struct HeadlineDesk;
+
+impl HeadlineDesk {
+    fn headline(title: &str) -> Vec<News> {
+        vec![News {
+            title: title.to_string(),
+            ..News::default()
+        }]
+    }
+}
+
+impl ProviderCore for HeadlineDesk {
+    fn id(&self) -> Provider {
+        Provider::custom("headlines")
+    }
+}
+
+#[async_trait::async_trait]
+impl super::CryptoProvider for HeadlineDesk {
+    async fn fetch_crypto_quote(
+        &self,
+        _: &str,
+        _: &str,
+    ) -> Result<crate::models::crypto::CryptoQuote> {
+        Err(self.not_supported(super::Operation::CryptoQuote))
+    }
+
+    async fn fetch_crypto_news(&self, _: u32) -> Result<Vec<News>> {
+        Ok(Self::headline("Bitcoin soars to a great record high"))
+    }
+}
+
+#[async_trait::async_trait]
+impl super::ForexProvider for HeadlineDesk {
+    async fn fetch_forex_quote(
+        &self,
+        _: &str,
+        _: &str,
+    ) -> Result<crate::models::forex::ForexQuote> {
+        Err(self.not_supported(super::Operation::ForexQuote))
+    }
+
+    async fn fetch_forex_news(&self, _: u32) -> Result<Vec<News>> {
+        Ok(Self::headline(
+            "Dollar slumps in a terrible, painful selloff",
+        ))
+    }
+}
+
+impl ProviderAdapter for HeadlineDesk {
+    fn as_crypto(&self) -> Option<&dyn super::CryptoProvider> {
+        Some(self)
+    }
+
+    fn as_forex(&self) -> Option<&dyn super::ForexProvider> {
+        Some(self)
+    }
+}
