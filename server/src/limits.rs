@@ -50,6 +50,10 @@ pub fn ping_interval() -> Interval {
 /// Most WebSockets one client may hold open at once.
 pub const MAX_SOCKETS_PER_CLIENT: usize = 10;
 
+/// Most feed sources one `/v2/feeds/stream` socket may hold. Each `formType`
+/// of `sec-filings` is its own source, polled against sec.gov.
+pub const MAX_FEED_SOURCES: usize = 32;
+
 /// Most operations one `/graphql/ws` socket may run at once.
 pub const MAX_WS_OPERATIONS: usize = 10;
 
