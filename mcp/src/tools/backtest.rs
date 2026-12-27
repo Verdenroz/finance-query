@@ -134,6 +134,19 @@ fn paginate<T: Serialize>(
     })
 }
 
+/// A zero limit would return an empty page whose cursor points back at itself.
+fn check_page_limits(p: &RunBacktestParams) -> Result<(), McpError> {
+    for (name, limit) in [
+        ("equityLimit", p.equity_limit),
+        ("tradesLimit", p.trades_limit),
+    ] {
+        if limit == Some(0) {
+            return Err(invalid_params(format!("{name} must be at least 1")));
+        }
+    }
+    Ok(())
+}
+
 fn build_response(result: &BacktestResult, p: &RunBacktestParams) -> serde_json::Value {
     serde_json::json!({
         "symbol": result.symbol,
@@ -152,6 +165,7 @@ fn build_response(result: &BacktestResult, p: &RunBacktestParams) -> serde_json:
 }
 
 pub async fn run_backtest(p: RunBacktestParams) -> Result<CallToolResult, McpError> {
+    check_page_limits(&p)?;
     let interval = parse_interval(
         p.interval
             .as_deref()
@@ -397,6 +411,23 @@ mod tests {
         let schema = schemars::schema_for!(RunBacktestParams);
         let spec = schema.as_value()["properties"]["spec"].to_string();
         assert!(spec.contains("object"), "{spec}");
+    }
+
+    #[test]
+    fn a_zero_page_limit_is_rejected() {
+        for p in [
+            RunBacktestParams {
+                equity_limit: Some(0),
+                ..base_params("sma_crossover")
+            },
+            RunBacktestParams {
+                trades_limit: Some(0),
+                ..base_params("sma_crossover")
+            },
+        ] {
+            assert!(check_page_limits(&p).is_err());
+        }
+        assert!(check_page_limits(&base_params("sma_crossover")).is_ok());
     }
 
     #[test]
