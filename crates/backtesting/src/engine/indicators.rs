@@ -191,7 +191,10 @@ fn compute_one(
                 ich.base_line,
                 ich.leading_span_a,
                 ich.leading_span_b,
-                ich.lagging_span,
+                // The plot-aligned span holds `close[i + lagging]` at slot `i`.
+                (0..closes.len())
+                    .map(|i| i.checked_sub(lagging).map(|k| closes[k]))
+                    .collect(),
             ]
         }
         Indicator::ParabolicSar { step, max, .. } => {

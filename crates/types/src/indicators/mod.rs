@@ -948,7 +948,7 @@ impl Indicator {
                 span_b,
                 lagging,
                 displacement,
-            } => (conversion.max(base).max(span_b) + displacement).max(lagging),
+            } => (conversion.max(base).max(span_b) + displacement).max(lagging + 1),
             Self::ParabolicSar { .. } => 3,
             Self::ElderRay { period } => period,
             Self::KeltnerChannels {
