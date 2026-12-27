@@ -745,21 +745,23 @@ impl StreamHub {
             return false;
         }
 
-        let mut newly_needed: Vec<&str> = Vec::new();
-        for symbol in unique {
-            let count = inner.symbol_ref_counts.entry(symbol.clone()).or_insert(0);
-            if *count == 0 {
-                newly_needed.push(symbol);
-            }
-            *count += 1;
-        }
-        metrics::STREAM_SUBSCRIPTIONS_ACTIVE.set(inner.symbol_ref_counts.len() as f64);
-
+        // Counts are raised only after the add: a cancelled add sends nothing
+        // and must count nothing.
+        let newly_needed: Vec<&str> = unique
+            .iter()
+            .filter(|symbol| !inner.symbol_ref_counts.contains_key(*symbol))
+            .map(String::as_str)
+            .collect();
         if !newly_needed.is_empty()
             && let Some(upstream) = inner.upstream.as_ref()
         {
             upstream.add_symbols(newly_needed).await;
         }
+
+        for symbol in unique {
+            *inner.symbol_ref_counts.entry(symbol.clone()).or_insert(0) += 1;
+        }
+        metrics::STREAM_SUBSCRIPTIONS_ACTIVE.set(inner.symbol_ref_counts.len() as f64);
         true
     }
 
@@ -852,23 +854,28 @@ impl FeedHub {
             inner.upstream = Some(NewsStream::subscribe(sources.iter().cloned()).await?);
         }
 
-        // Track which sources are newly needed upstream.
+        // Counts are raised only after the add: a cancelled add sends nothing
+        // and must count nothing.
         let mut newly_needed: Vec<FeedSource> = Vec::new();
         for source in sources {
-            let count = inner.source_ref_counts.entry(source.url()).or_insert(0);
-            if *count == 0 {
+            let url = source.url();
+            if !inner.source_ref_counts.contains_key(&url)
+                && !newly_needed.iter().any(|s| s.url() == url)
+            {
                 newly_needed.push(source.clone());
             }
-            *count += 1;
         }
-        metrics::FEED_SUBSCRIPTIONS_ACTIVE.set(inner.source_ref_counts.len() as f64);
-
         if !creates_upstream
             && !newly_needed.is_empty()
             && let Some(upstream) = inner.upstream.as_ref()
         {
             upstream.add_sources(newly_needed).await;
         }
+
+        for source in sources {
+            *inner.source_ref_counts.entry(source.url()).or_insert(0) += 1;
+        }
+        metrics::FEED_SUBSCRIPTIONS_ACTIVE.set(inner.source_ref_counts.len() as f64);
         Ok(())
     }
 
