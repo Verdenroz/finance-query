@@ -65,10 +65,10 @@ pub struct EdgarSubmissionsParams {
 pub struct EdgarFactsParams {
     /// Stock ticker symbol (e.g., "AAPL", "MSFT", "TSLA")
     pub symbol: String,
-    /// XBRL taxonomy (default: "us-gaap"); also try "ifrs-full" or "dei"
+    /// XBRL taxonomy (default: "us-gaap"); for "ifrs-full" or "dei", also pass `concepts`
     pub taxonomy: Option<String>,
     /// Comma-separated XBRL concept names to filter to (e.g. "Revenues,Assets");
-    /// omitted = curated defaults (headline financials)
+    /// omitted = headline us-gaap financial concepts
     pub concepts: Option<String>,
     /// Comma-separated GraphQL sub-fields to include per concept (e.g. "concept,dataPoints");
     /// omitted = curated default set
@@ -325,7 +325,7 @@ pub struct FailsToDeliverParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct ProtocolTvlParams {
-    /// CoinGecko coin id (e.g. aave)
+    /// DefiLlama protocol slug (e.g. aave, lido)
     pub id: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -333,7 +333,7 @@ pub struct ProtocolTvlParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct ProtocolTvlHistoryParams {
-    /// CoinGecko coin id (e.g. aave)
+    /// DefiLlama protocol slug (e.g. aave, lido)
     pub id: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -1469,7 +1469,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get SEC EDGAR XBRL structured financial data (all reported accounting concepts) for a company. Requires EDGAR_EMAIL env var."
+        description = "Get SEC EDGAR XBRL structured financial data for a company: headline us-gaap concepts, or those named in `concepts`. Requires EDGAR_EMAIL env var."
     )]
     async fn get_edgar_facts(
         &self,
