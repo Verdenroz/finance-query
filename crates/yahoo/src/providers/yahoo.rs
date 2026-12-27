@@ -237,7 +237,7 @@ impl FundamentalsProvider for YahooProvider {
                 symbol: Some(symbol.to_string()),
                 float_percent: None,
                 float_shares: stats.float_shares.as_ref().and_then(|v| v.raw),
-                shares_outstanding: stats.shares_outstanding.as_ref().and_then(|v| v.raw),
+                shares_outstanding: super::yahoo_ttm::company_shares(&stats),
                 date: None,
             }
         ))

@@ -7,7 +7,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::adapters::yahoo::client::YahooClient;
 use finance_query_base::error::Result;
-use finance_query_base::models::fundamentals::{FinancialRatiosTtm, KeyMetricsTtm};
+use finance_query_base::models::fundamentals::{
+    DefaultKeyStatistics, FinancialRatiosTtm, KeyMetricsTtm,
+};
 use finance_query_base::models::quote::QuoteSummaryResponse;
 use finance_query_base::models::quote::price::Price;
 use finance_query_types::constants::fundamental_types::*;
@@ -94,14 +96,23 @@ async fn gather_facts(client: &YahooClient, symbol: &str) -> Result<Facts> {
     Ok(facts_from(&quote, &trailing, &balance))
 }
 
+/// Shares across every class. `sharesOutstanding` counts only the listed
+/// class, which understates multi-class companies such as GOOGL or BRK-B.
+pub(super) fn company_shares(stats: &DefaultKeyStatistics) -> Option<i64> {
+    stats
+        .implied_shares_outstanding
+        .as_ref()
+        .or(stats.shares_outstanding.as_ref())
+        .and_then(|v| v.raw)
+}
+
 /// Facts for the latest trailing period: income, cash-flow and balance values
 /// at its [`period_end`], plus balances a year before it.
 fn facts_from(quote: &QuoteSummaryResponse, trailing: &Statement, balance: &Statement) -> Facts {
     let shares_outstanding = quote
         .default_key_statistics
-        .as_ref()
-        .and_then(|s| s.shares_outstanding.as_ref())
-        .and_then(|v| v.raw)
+        .as_deref()
+        .and_then(company_shares)
         .map(|r| r as f64);
     let price_data: Option<&Price> = quote.price.as_deref();
     let quote_currency = price_data.and_then(|p| p.currency.as_deref());
@@ -573,6 +584,24 @@ mod tests {
             financial_data: Some(Box::new(data.unwrap())),
             ..Default::default()
         })
+    }
+
+    #[test]
+    fn per_share_facts_use_the_company_wide_share_count() {
+        let stats = serde_json::from_value(serde_json::json!({
+            "sharesOutstanding": { "raw": 5_888_000_000_i64 },
+            "impliedSharesOutstanding": { "raw": 12_294_000_000_i64 }
+        }));
+        let quote = init!(QuoteSummaryResponse {
+            default_key_statistics: Some(Box::new(stats.unwrap())),
+            ..Default::default()
+        });
+        let none = Statement::new();
+
+        assert_eq!(
+            facts_from(&quote, &none, &none).shares_outstanding,
+            Some(12_294e6)
+        );
     }
 
     #[test]
