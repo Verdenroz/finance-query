@@ -8,7 +8,7 @@ use finance_query_base::Provider;
 use finance_query_base::error::Result;
 use finance_query_base::models::options::OptionContract;
 use finance_query_base::models::options::Options;
-use finance_query_base::providers::build_options;
+use finance_query_base::providers::{Operation, build_options};
 use finance_query_base::support::common::encode_path_segment;
 
 use super::super::build_client;
@@ -239,8 +239,17 @@ pub(crate) async fn full_chain_snapshots_at(
 ///
 /// Follows every page of the chain, 250 contracts per request, so
 /// `expiration_dates` lists every expiration and no contract is dropped. A
-/// chain longer than 10,000 contracts is an error.
+/// chain longer than 10,000 contracts is an error. A `date` no contract
+/// expires on is `NotSupported`, so dispatch falls through to the next provider.
 pub async fn fetch_options_response(
+    symbol: &str,
+    date: Option<chrono::NaiveDate>,
+) -> Result<Options> {
+    options_at(&build_client()?, symbol, date).await
+}
+
+async fn options_at(
+    client: &MassiveClient,
     symbol: &str,
     date: Option<chrono::NaiveDate>,
 ) -> Result<Options> {
@@ -250,7 +259,10 @@ pub async fn fetch_options_response(
         params.push(("expiration_date", ds.as_str()));
     }
 
-    let snapshots = chain_snapshots(&build_client()?, symbol, &params).await?;
+    let snapshots = chain_snapshots(client, symbol, &params).await?;
+    if date.is_some() && snapshots.is_empty() {
+        return Err(Operation::Options.not_supported(Provider::Massive));
+    }
 
     // Collect unique expiration dates (sorted).
     let expiration_dates: Vec<chrono::NaiveDate> = snapshots
@@ -321,6 +333,31 @@ mod tests {
             map_snapshot_to_contract(&snapshot).unwrap().expiration,
             chrono::NaiveDate::from_ymd_opt(2026, 1, 15)
         );
+    }
+
+    #[tokio::test]
+    async fn a_date_with_no_contracts_falls_through() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/v3/snapshot/options/AAPL")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "expiration_date".into(),
+                "2025-01-18".into(),
+            ))
+            .with_body(r#"{"status": "OK", "results": []}"#)
+            .create_async()
+            .await;
+        let client = super::super::super::build_test_client(&server.url()).unwrap();
+
+        let err = options_at(
+            &client,
+            "AAPL",
+            chrono::NaiveDate::from_ymd_opt(2025, 1, 18),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(err.is_not_served(), "{err}");
     }
 
     #[tokio::test]
