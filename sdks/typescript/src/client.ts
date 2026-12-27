@@ -645,7 +645,7 @@ export interface GetFredSeriesIterOptions extends GetFredSeriesOptions {
 export interface GetFredTreasuryYieldsOptions {
   /** Comma-separated list of fields to include in response */
   fields?: string;
-  /** Calendar year (default: current year) */
+  /** Calendar year (default: the current New York year, or the previous year until Treasury publishes the current one) */
   year?: number;
 }
 

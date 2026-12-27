@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Read Treasury auctions from TreasuryDirect (#1305)
+- screener: Drop an empty peer group value (#1303)
+- Reject "1M" as an ambiguous interval (#1301)
 - Report the base ticker on CryptoQuote (#1287)
 - server: Answer upstream failures with 502 (#1291)
 - Return errors from calendar and indices (#1293)
@@ -37,6 +40,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Release feed sources on every exit path (#1320)
+- Cap the sources one feeds socket holds (#1319)
+- Reject a zero page limit in run_backtest (#1318)
+- Fail a Senate scan whose report pages all fail (#1316)
+- Score crypto and forex news sentiment (#1314)
+- Let Massive pass on an expiry with no contracts (#1315)
+- Cap coin TVL history fetches per request (#1313)
+- Open the calendar window on the New York date (#1307)
+- Count a session's partial last bar in a year (#1309)
+- Report failed options fetches in calendar (#1304)
+- Quote Alpha Vantage batches past 100 symbols (#1306)
+- Keep batch data when fields name its fields (#1311)
+- Count open positions in walk-forward market time (#1310)
+- Drop Kraken's repeated open candle (#1308)
+- Keep treasury yields working in a new year (#1302)
+- Report the most useful error when every provider fails (#1300)
 - server: Total stream symbols across sockets (#1280)
 - feeds: Allow '>' inside a quoted attribute (#1271)
 - yahoo: Error from sector P/E when all fail (#1268)
@@ -108,8 +127,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - cftc: Map NG=F to the NYMEX natural gas code (#1213)
 - Pass the new unnecessary_lazy_evaluations lint (#1212)
 
+### ⚡ Performance
+
+- Share one DefiLlama lite list download (#1312)
+
 ### 📝 Documentation
 
+- Say crypto and forex news fall back to GDELT (#1317)
 - Correct three field descriptions (#1274)
 
 ### 🔧 Internal
@@ -126,6 +150,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🔍 API surface
 
 ```
+CHANGED  finance_query::BatchCalendarResponse (body)
 CHANGED  finance_query::CalendarDetail (signature)
 CHANGED  finance_query::CryptoQuote (body)
 CHANGED  finance_query::EarningsSurprise (signature)
@@ -134,13 +159,21 @@ CHANGED  finance_query::EventKind (body)
 CHANGED  finance_query::ExchangeCode (signature)
 CHANGED  finance_query::FactUnit (signature)
 CHANGED  finance_query::MarketCalendarEntry::vec_to_dataframe (body)
+CHANGED  finance_query::ScreenerPeerGroup (signature)
 CHANGED  finance_query::ScreenerQuote (body)
 CHANGED  finance_query::TranscriptParagraph (signature)
+CHANGED  finance_query::TreasuryAuction (signature)
+CHANGED  finance_query::UpcomingAuction (signature)
+CHANGED  finance_query::backtesting::BacktestConfig (body)
+CHANGED  finance_query::backtesting::config::BacktestConfig (body)
+CHANGED  finance_query::finance::news (body)
 CHANGED  finance_query::quote::NetSharePurchaseActivity (body)
 CHANGED  finance_query::risk::drawdown::max_drawdown (body)
 CHANGED  finance_query::risk::max_drawdown (body)
+CHANGED  finance_query::ticker::core::Ticker::news (body)
 CHANGED  finance_query::tickers::core::Tickers::charts (body)
 CHANGED  finance_query::tickers::core::Tickers::quotes (body)
+CHANGED  finance_query::tickers::core::corporate::BatchCalendarResponse (body)
 ```
 
 
