@@ -1,6 +1,6 @@
 //! Stock aggregate bar endpoints: OHLCV bars, daily summary, previous close.
 
-use chrono::{Datelike, Months, NaiveDate};
+use chrono::{DateTime, Datelike, Months, NaiveDate, Utc};
 use chrono_tz::America::New_York;
 use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result};
@@ -8,6 +8,7 @@ use finance_query_base::init;
 use finance_query_base::models::chart::{Candle, Chart, ChartMeta};
 use finance_query_base::models::quote::QuoteType;
 use finance_query_base::providers::Operation;
+use finance_query_base::support::calendar::new_york_date;
 use finance_query_base::support::common::encode_path_segment;
 use finance_query_base::support::common::sessions::{SESSION_LOOKBACK_DAYS, last_sessions};
 use finance_query_base::{Interval, TimeRange};
@@ -100,9 +101,12 @@ pub(crate) fn exchange_today() -> NaiveDate {
     chrono::Utc::now().with_timezone(&New_York).date_naive()
 }
 
-/// The `(from, to)` dates spanning `range` and ending on `today`. One and five
-/// day ranges reach back far enough to be cut to sessions.
-fn range_to_dates(range: TimeRange, today: NaiveDate) -> Result<(NaiveDate, NaiveDate)> {
+/// The `(from, to)` dates spanning `range`, ending on the UTC date, the day
+/// crypto and FX bars run on. Year-to-date starts on January 1 of the New York
+/// year, and one and five day ranges reach back far enough to be cut to
+/// sessions.
+fn range_to_dates(range: TimeRange, now: DateTime<Utc>) -> Result<(NaiveDate, NaiveDate)> {
+    let today = now.date_naive();
     let months = |n| today.checked_sub_months(Months::new(n));
     let from = match range {
         TimeRange::OneDay | TimeRange::FiveDays => {
@@ -115,7 +119,7 @@ fn range_to_dates(range: TimeRange, today: NaiveDate) -> Result<(NaiveDate, Naiv
         TimeRange::TwoYears => months(24),
         TimeRange::FiveYears => months(60),
         TimeRange::TenYears => months(120),
-        TimeRange::YearToDate => today.with_ordinal(1),
+        TimeRange::YearToDate => NaiveDate::from_ymd_opt(new_york_date(now).year(), 1, 1),
         TimeRange::Max => None,
         _ => return Err(Operation::Chart.not_supported(Provider::Massive)),
     };
@@ -236,19 +240,14 @@ async fn chart_at(
     symbol: &str,
     interval: Interval,
     range: TimeRange,
-    now: chrono::DateTime<chrono::Utc>,
+    now: DateTime<Utc>,
 ) -> Result<Chart> {
     let sessions = match range {
         TimeRange::OneDay => Some(1),
         TimeRange::FiveDays => Some(5),
         _ => None,
     };
-    // Crypto and FX bars run on the UTC day, which is ahead of New York's at night.
-    let today = match sessions {
-        Some(_) => now.date_naive(),
-        None => now.with_timezone(&New_York).date_naive(),
-    };
-    let (from, to) = range_to_dates(range, today)?;
+    let (from, to) = range_to_dates(range, now)?;
     let (mult, timespan) = interval_to_massive(interval)?;
     let aggs = stock_aggregates(
         symbol,
@@ -352,6 +351,7 @@ mod tests {
 
     #[test]
     fn range_to_dates_spans_each_range_in_calendar_terms() {
+        let now = "2024-03-31T16:00:00Z".parse().unwrap();
         let today = NaiveDate::from_ymd_opt(2024, 3, 31).unwrap();
         let cases = [
             (TimeRange::OneDay, "2024-03-21"),
@@ -368,7 +368,7 @@ mod tests {
         ];
         for (range, from) in cases {
             assert_eq!(
-                range_to_dates(range, today).unwrap(),
+                range_to_dates(range, now).unwrap(),
                 (from.parse().unwrap(), today),
                 "{range:?}"
             );
@@ -516,11 +516,50 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn a_longer_range_runs_past_utc_midnight() {
+        let bars = [
+            "2025-05-31T12:00:00Z".to_string(),
+            "2025-06-01T00:30:00Z".to_string(),
+        ];
+        assert_eq!(
+            bars_at(
+                "X:BTCUSD",
+                "2025-06-01T01:00:00Z",
+                Interval::OneHour,
+                TimeRange::OneMonth,
+                &bars
+            )
+            .await,
+            ["2025-05-31T12:00Z", "2025-06-01T00:30Z"]
+        );
+    }
+
+    #[tokio::test]
+    async fn year_to_date_on_new_years_eve_keeps_the_new_york_year_and_the_utc_end() {
+        let bars = [
+            "2025-12-31T12:00:00Z".to_string(),
+            "2026-01-01T12:00:00Z".to_string(),
+            "2027-01-01T00:30:00Z".to_string(),
+        ];
+        assert_eq!(
+            bars_at(
+                "X:BTCUSD",
+                "2027-01-01T01:00:00Z",
+                Interval::OneHour,
+                TimeRange::YearToDate,
+                &bars
+            )
+            .await,
+            ["2026-01-01T12:00Z", "2027-01-01T00:30Z"]
+        );
+    }
+
     #[test]
     fn range_to_dates_starts_no_earlier_than_the_first_aggregate() {
-        let today = NaiveDate::from_ymd_opt(2010, 1, 4).unwrap();
+        let now = "2010-01-04T16:00:00Z".parse().unwrap();
         assert_eq!(
-            range_to_dates(TimeRange::TenYears, today).unwrap().0,
+            range_to_dates(TimeRange::TenYears, now).unwrap().0,
             FIRST_AGGREGATE_DATE
         );
     }
