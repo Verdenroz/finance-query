@@ -68,7 +68,7 @@ impl CikMap {
     }
 }
 
-fn compact_ticker(ticker: &str) -> String {
+pub(super) fn compact_ticker(ticker: &str) -> String {
     ticker
         .chars()
         .filter(|c| !matches!(c, '-' | '.' | '/'))

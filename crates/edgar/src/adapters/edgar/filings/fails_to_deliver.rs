@@ -13,6 +13,7 @@ use std::io::{Cursor, Read};
 use chrono::{Datelike, NaiveDate, Utc};
 
 use crate::adapters::edgar::build_client;
+use crate::adapters::edgar::cik_map::compact_ticker;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::FailToDeliver;
 use finance_query_base::providers::Provider;
@@ -58,8 +59,10 @@ fn parse_settlement_date(raw: &str) -> Option<NaiveDate> {
 }
 
 /// Parse one period's `SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE`
-/// rows, keeping only those matching `symbol` (already uppercased).
+/// rows, keeping only those matching `symbol`. SEC writes share classes without
+/// a separator (`BRKB` for `BRK-B`).
 fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
+    let wanted = compact_ticker(&symbol.to_uppercase());
     text.lines()
         .skip(1)
         .filter_map(|line| {
@@ -67,7 +70,7 @@ fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
             let date = cols.next()?;
             let _cusip = cols.next()?;
             let sym = cols.next()?;
-            if sym != symbol {
+            if compact_ticker(sym) != wanted {
                 return None;
             }
             let quantity = cols.next()?;
@@ -116,7 +119,6 @@ async fn fetch_fails_to_deliver_with(
     max_attempts: usize,
 ) -> Result<Vec<FailToDeliver>> {
     let client = build_client()?;
-    let symbol = symbol.to_uppercase();
     let mut records = Vec::new();
     let mut periods_found = 0;
 
@@ -130,7 +132,7 @@ async fn fetch_fails_to_deliver_with(
             Err(FinanceError::SymbolNotFound { .. }) => continue,
             Err(e) => return Err(e),
         };
-        records.extend(parse_period(&bytes, &symbol)?);
+        records.extend(parse_period(&bytes, symbol)?);
         periods_found += 1;
     }
     if periods_found == 0 {
@@ -191,6 +193,19 @@ mod tests {
         let text = "SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE\n\
                      20250602|B38564108|CMBT|51003|CMB.TECH NV (BEL)|8.83\n";
         assert!(parse_rows(text, "AAPL").is_empty());
+    }
+
+    #[test]
+    fn share_class_spellings_match_the_sec_compact_symbol() {
+        let text = "SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE\n\
+                     20251103|084670702|BRKB|120|BERKSHIRE HATHAWAY INC CL B|478.00\n";
+
+        for symbol in ["BRK-B", "brk.b", "BRKB"] {
+            let rows = parse_rows(text, symbol);
+            assert_eq!(rows.len(), 1, "{symbol}");
+            assert_eq!(rows[0].symbol.as_deref(), Some("BRKB"));
+        }
+        assert!(parse_rows(text, "BRK").is_empty());
     }
 
     fn zip_bytes(inner_name: &str, contents: &str) -> Vec<u8> {
