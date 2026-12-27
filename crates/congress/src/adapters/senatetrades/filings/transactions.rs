@@ -2,12 +2,12 @@
 //!
 //! A born-digital filing renders `table.table-striped` with columns `#`,
 //! Transaction Date, Owner, Ticker, Asset Name, Asset Type, Type, Amount,
-//! Comment. Older/scanned ("paper") filings render no such table; those
-//! produce no rows here rather than being specially detected, the same
-//! boundary the House adapter draws around non-text-layer PDFs.
+//! Comment. Older/scanned ("paper") filings render no such table; they are
+//! recognised by their path and produce no rows.
 
 use chromiumoxide::element::Element;
 use chrono::NaiveDate;
+use finance_query_base::error::Result;
 use finance_query_base::init;
 
 use finance_query_base::models::filings::{Chamber, CongressionalTrade};
@@ -26,37 +26,53 @@ struct ParsedTransaction {
 }
 
 /// Open one filing's report page and return every transaction matching
-/// `symbol`. Any failure along the way (navigation, missing table, a paper
-/// filing) resolves to an empty list rather than an error.
+/// `symbol`. A paper filing has no transaction table and is skipped; a page
+/// that fails to load or render its table is an error.
 pub(super) async fn matching_transactions(
     client: &SenateTradesClient,
     entry: SenateFilingEntry,
     symbol: &str,
-) -> Vec<CongressionalTrade> {
-    let Ok(page) = client
+) -> Result<Vec<CongressionalTrade>> {
+    if is_paper(&entry.path) {
+        return Ok(Vec::new());
+    }
+    let page = client
         .new_page(&format!("{SENATE_BASE}{}", entry.path))
-        .await
-    else {
-        return Vec::new();
+        .await?;
+    let rows = wait_for_elements(&page, "table.table-striped tbody tr").await;
+    let trades = match rows {
+        Ok(rows) => matching_rows(&rows, &entry, symbol).await,
+        Err(e) => {
+            page.close().await.ok();
+            return Err(e);
+        }
     };
-    let Ok(rows) = wait_for_elements(&page, "table.table-striped tbody tr").await else {
-        page.close().await.ok();
-        return Vec::new();
-    };
+    page.close().await.ok();
+    Ok(trades)
+}
 
+async fn matching_rows(
+    rows: &[Element],
+    entry: &SenateFilingEntry,
+    symbol: &str,
+) -> Vec<CongressionalTrade> {
     let mut trades = Vec::new();
-    for row in &rows {
+    for row in rows {
         if let Some(tx) = parse_row(row).await
             && tx
                 .symbol
                 .as_deref()
                 .is_some_and(|s| crate::adapters::same_ticker(s, symbol))
         {
-            trades.push(to_congressional_trade(&entry, tx));
+            trades.push(to_congressional_trade(entry, tx));
         }
     }
-    page.close().await.ok();
     trades
+}
+
+/// Scanned paper filings are served under `/search/view/paper/`.
+fn is_paper(path: &str) -> bool {
+    path.contains("/view/paper/")
 }
 
 async fn parse_row(row: &Element) -> Option<ParsedTransaction> {
@@ -123,6 +139,16 @@ fn to_congressional_trade(entry: &SenateFilingEntry, tx: ParsedTransaction) -> C
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn paper_filings_are_recognised_by_their_path() {
+        assert!(is_paper(
+            "/search/view/paper/0A1B2C3D-0000-0000-0000-000000000000/"
+        ));
+        assert!(!is_paper(
+            "/search/view/ptr/0A1B2C3D-0000-0000-0000-000000000000/"
+        ));
+    }
 
     fn entry() -> SenateFilingEntry {
         SenateFilingEntry {

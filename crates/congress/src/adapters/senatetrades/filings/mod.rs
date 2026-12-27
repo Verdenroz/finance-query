@@ -47,15 +47,12 @@ async fn scan(client: &SenateTradesClient, symbol: &str) -> Result<Vec<Congressi
     let mut entries = search_recent_ptrs(client).await?;
     entries.truncate(MAX_FILINGS_SCANNED);
 
-    let trades = stream::iter(entries)
+    let results = stream::iter(entries)
         .map(|entry| async move { matching_transactions(client, entry, symbol).await })
         .buffer_unordered(CONCURRENT_FETCHES)
         .collect::<Vec<_>>()
-        .await
-        .into_iter()
-        .flatten()
-        .collect();
-    Ok(trades)
+        .await;
+    crate::adapters::keep_successes("Senate", results)
 }
 
 #[cfg(test)]
