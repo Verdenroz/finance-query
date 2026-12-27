@@ -428,3 +428,28 @@ fn test_commission_above_the_allocation_opens_nothing() {
 
     assert!(result.symbols["A"].trades.is_empty());
 }
+
+#[test]
+fn test_margin_call_never_exits_a_symbol_without_a_bar() {
+    let data = vec![
+        SymbolData::new("A", make_candles(&[100.0, 100.0, 100.0, 100.0, 60.0])),
+        SymbolData::new(
+            "B",
+            make_candles(&[100.0, 100.0, 100.0, 100.0, 100.0, 1.0, 1.0]),
+        ),
+    ];
+    let a_timestamps: Vec<i64> = data[0].candles.iter().map(|c| c.timestamp).collect();
+
+    let result = PortfolioEngine::new(levered_pair_config())
+        .run(&data, |_| FirstBarLongElseHold { enabled: true })
+        .unwrap();
+
+    assert!(margin_calls(&result) > 0);
+    for trade in &result.symbols["A"].trades {
+        assert!(
+            a_timestamps.contains(&trade.exit_timestamp),
+            "A exited at {}, where it has no bar",
+            trade.exit_timestamp,
+        );
+    }
+}
