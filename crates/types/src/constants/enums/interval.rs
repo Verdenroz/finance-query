@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 
 /// Chart intervals
 ///
-/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
+/// Deserializing (axum query extraction, JSON) takes the exact codes and listed
+/// `alias`es. [`FromStr`](std::str::FromStr) also accepts other casing (except
+/// `1M`) and surrounding whitespace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum Interval {

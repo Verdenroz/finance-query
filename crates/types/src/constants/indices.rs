@@ -1,7 +1,7 @@
 /// Region categories for world indices
 ///
-/// The `alias`es mirror the shorthands [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
+/// Deserializing (axum query extraction, JSON) takes the exact kebab-case names and
+/// listed `alias`es. [`FromStr`](std::str::FromStr) also ignores casing, `-` and `_`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]

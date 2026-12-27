@@ -114,6 +114,10 @@ pub(super) fn build_portfolio_result<S: Strategy>(
             {
                 metrics.add_open_position_totals(pos);
                 metrics.add_open_position_time(pos, &state.trades, first.timestamp, last.timestamp);
+                metrics.add_open_position_idle(
+                    &state.trades,
+                    &[(pos.entry_timestamp, last.timestamp)],
+                );
             }
 
             let start_ts = state.candles.first().map(|c| c.timestamp).unwrap_or(0);
@@ -166,12 +170,14 @@ pub(super) fn build_portfolio_result<S: Strategy>(
         config.base.bars_per_year,
     );
     portfolio_metrics.time_in_market = compute_portfolio_time_in_market(&allocation_history);
-    for pos in symbol_results
-        .values()
-        .filter_map(|r| r.open_position.as_ref())
-    {
-        portfolio_metrics.add_open_position_totals(pos);
+    let mut open_spans = Vec::new();
+    for result in symbol_results.values() {
+        if let Some(pos) = &result.open_position {
+            portfolio_metrics.add_open_position_totals(pos);
+            open_spans.push((pos.entry_timestamp, result.end_timestamp));
+        }
     }
+    portfolio_metrics.add_open_position_idle(&all_trades, &open_spans);
 
     PortfolioResult {
         symbols: symbol_results,

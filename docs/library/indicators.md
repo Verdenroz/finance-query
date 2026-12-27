@@ -364,7 +364,7 @@ Support levels, swing points and transformed candles.
 
 ### Conventions
 
-- `Indicator::warmup_bars` is the index of the first bar where every output of the indicator is defined, plus one. MACD needs `slow + signal` bars although its signal line starts at index `slow + signal - 2`.
+- `Indicator::warmup_bars` is the index of the first bar where every output of the indicator is defined, plus one. MACD's is `slow + signal - 1`, the fewest bars it accepts.
 - `sma` and `vwma` return `None` for a window that holds a NaN or infinite input, and compute later windows normally.
 - RSI and MFI read 100 for a window with no losses or no negative money flow, a flat window included. Stochastic %K reads 50 and Williams %R reads -50 when the window's highest high equals its lowest low.
 - ATR seeds with the mean true range of the first `period` bars, taking high minus low for the first bar, so its first value is at index `period - 1`. TA-Lib starts one bar later.

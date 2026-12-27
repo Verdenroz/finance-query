@@ -159,10 +159,10 @@ impl ProviderSet {
     fn stronger(kept: Option<FinanceError>, next: FinanceError) -> FinanceError {
         fn rank(error: &FinanceError) -> u8 {
             match error {
+                e if e.is_retriable() => 2,
                 FinanceError::AuthenticationFailed { .. }
                 | FinanceError::NotEntitled { .. }
                 | FinanceError::ProviderNotConfigured { .. } => 0,
-                e if e.is_retriable() => 2,
                 _ => 1,
             }
         }
@@ -236,14 +236,20 @@ impl ProviderSet {
         }
     }
 
-    /// Record a candidate's outcome in the health tracker. `NotSupported`
-    /// (try the next candidate) and `SymbolNotFound` (the provider answered,
-    /// the caller asked for a bad symbol) aren't provider failures, so they
-    /// are excluded from health accounting entirely.
+    /// Record a candidate's outcome in the health tracker. Some errors aren't
+    /// provider failures and are excluded from health accounting:
+    /// `NotSupported` (try the next candidate), `SymbolNotFound` and
+    /// `InvalidParameter` (the caller asked for something invalid), and
+    /// `ProviderNotConfigured` (the caller supplied no credentials).
     fn record_health<T>(&self, provider: Provider, result: &Result<T>) {
         match result {
             Ok(_) => self.health.record(provider, true, None),
-            Err(FinanceError::NotSupported { .. } | FinanceError::SymbolNotFound { .. }) => {}
+            Err(
+                FinanceError::NotSupported { .. }
+                | FinanceError::SymbolNotFound { .. }
+                | FinanceError::InvalidParameter { .. }
+                | FinanceError::ProviderNotConfigured { .. },
+            ) => {}
             Err(e) => self.health.record(provider, false, Some(e.to_string())),
         }
     }

@@ -4,7 +4,7 @@ use crate::ClientHandle;
 #[cfg(feature = "backtesting")]
 use crate::backtesting;
 use crate::constants::{Frequency, Interval, Region, StatementType, TimeRange};
-use crate::error::{FinanceError, Result};
+use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::format::Both;
 #[cfg(any(feature = "backtesting", feature = "indicators"))]
 use crate::indicators;
@@ -294,6 +294,15 @@ pub struct Ticker {
 /// The window `calendar` methods collect events in, from today in New York.
 pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
     finance_query_base::support::calendar::calendar_window(until, chrono::Utc::now())
+}
+
+/// Whether an options error means the symbol has no chain or nothing serves
+/// options, so `calendar` methods add no expiration events instead of failing.
+pub(crate) fn lists_no_options(category: ErrorCategory) -> bool {
+    matches!(
+        category,
+        ErrorCategory::NotFound | ErrorCategory::Validation
+    )
 }
 
 #[cfg(feature = "backtesting")]
@@ -955,9 +964,7 @@ impl Ticker {
     }
 
     /// Fetch the aggregated analyst price-target consensus (high/low/mean/median)
-    /// via the configured [`Capability::FUNDAMENTALS`] provider (currently FMP
-    /// only). Route with
-    /// `.route(Capability::FUNDAMENTALS, [Provider::Fmp, Provider::Yahoo])`.
+    /// via the configured [`Capability::FUNDAMENTALS`] provider (Yahoo or FMP).
     pub async fn price_target_consensus(
         &self,
     ) -> Result<crate::models::fundamentals::PriceTargetConsensus> {
@@ -987,9 +994,9 @@ impl Ticker {
 
     /// Fetch the aggregated analyst rating consensus (grade distribution plus a
     /// headline label) via the configured [`Capability::FUNDAMENTALS`] provider
-    /// (currently FMP only). Distinct from
-    /// [`recommendation_trend`](Self::recommendation_trend), Yahoo's monthly
-    /// buy, hold and sell counts.
+    /// (Yahoo or FMP). From Yahoo it is the current month of
+    /// [`recommendation_trend`](Self::recommendation_trend), with no headline
+    /// label.
     pub async fn rating_consensus(&self) -> Result<crate::models::fundamentals::RatingConsensus> {
         ticker_fetch!(
             self,
@@ -1001,7 +1008,7 @@ impl Ticker {
     }
 
     /// Fetch the trailing-twelve-month key-metrics snapshot via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently FMP only).
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo or FMP).
     ///
     /// A TTM snapshot is a single always-current rollup, so callers do not need
     /// to fetch the latest fiscal period and reason about whether it is still
@@ -1017,7 +1024,7 @@ impl Ticker {
     }
 
     /// Fetch the trailing-twelve-month financial-ratios snapshot via the
-    /// configured [`Capability::FUNDAMENTALS`] provider (currently FMP only).
+    /// configured [`Capability::FUNDAMENTALS`] provider (Yahoo or FMP).
     pub async fn ratios_ttm(&self) -> Result<crate::models::fundamentals::FinancialRatiosTtm> {
         ticker_fetch!(
             self,
@@ -1029,8 +1036,8 @@ impl Ticker {
     }
 
     /// Fetch reported executive compensation (most recent fiscal year first)
-    /// via the configured [`Capability::CORPORATE`] provider (currently FMP
-    /// only). Extracted from DEF 14A proxy statements, so it lags the filing.
+    /// via the configured [`Capability::CORPORATE`] provider (EDGAR or FMP).
+    /// Extracted from DEF 14A proxy statements, so it lags the filing.
     pub async fn executive_compensation(
         &self,
     ) -> Result<Vec<crate::models::corporate::governance::ExecutiveCompensation>> {
@@ -1044,7 +1051,7 @@ impl Ticker {
     }
 
     /// Fetch reported employee headcount history (most recent period first) via
-    /// the configured [`Capability::CORPORATE`] provider (currently FMP only).
+    /// the configured [`Capability::CORPORATE`] provider (EDGAR or FMP).
     /// Taken from 10-K cover pages, so it is annual.
     pub async fn employee_count(
         &self,
@@ -1059,8 +1066,7 @@ impl Ticker {
     }
 
     /// Fetch this fund's profile and portfolio holdings via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently Alpha Vantage only,
-    /// and the only wired source of ETF holdings at all).
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo, Alpha Vantage, or FMP).
     ///
     /// Holdings come back heaviest-first. Errors for a symbol that is not a
     /// fund.
@@ -1089,9 +1095,9 @@ impl Ticker {
     }
 
     /// Fetch the raw per-analyst grade-action history via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently FMP only). Distinct
-    /// from [`rating_consensus`](Self::rating_consensus), which returns the
-    /// aggregated rollup over this same history.
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo or FMP). Distinct from
+    /// [`rating_consensus`](Self::rating_consensus), which returns an aggregated
+    /// rollup of analyst grades.
     pub async fn grading_actions(&self) -> Result<Vec<crate::models::fundamentals::GradingAction>> {
         ticker_fetch!(
             self,
@@ -1358,7 +1364,7 @@ impl Ticker {
         let calendar_events = calendar_events?;
         let options = match options {
             Ok(options) => Some(options),
-            Err(e) if e.is_not_served() || e.is_not_found() => None,
+            Err(e) if lists_no_options(e.category()) => None,
             Err(e) => return Err(e),
         };
         let extra_chains = match &options {
@@ -1546,6 +1552,27 @@ mod tests {
         let err = ticker.calendar(until).await.unwrap_err();
 
         assert!(err.to_string().contains("options upstream failed"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn calendar_answers_without_an_options_provider() {
+        use finance_query_base::providers::{Fetch, ProviderAdapter, ProviderSet, Routes};
+        let routes = Routes::new(Fetch::Sequential).route(
+            crate::providers::Capability::OPTIONS,
+            [crate::providers::Provider::custom("absent")],
+        );
+        let set = ProviderSet::new(
+            vec![CountingProvider::new() as Arc<dyn ProviderAdapter>],
+            routes,
+        );
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(Arc::new(set))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+
+        assert!(ticker.calendar(until).await.is_ok());
     }
 
     #[tokio::test]

@@ -33,11 +33,19 @@ or removed.
 - **`get_calendar` returns events through the end of the last day** and
   opens on today's New York date, so today's dividends and expirations
   stay in all day (#1307).
+- **`get_chart` and `get_dividends` with several symbols return at most
+  25 rows per symbol** unless `limit` says otherwise, with `pageInfo`.
+  Multi-symbol `get_dividends` entries are `{items, pageInfo}`, and
+  multi-symbol `get_chart` with `start` or `end` returns invalid params
+  (#1345).
 - EDGAR facts data points carry `start`, `null` for instant facts (#1294),
   a transcript paragraph's `start` and `end` can be `null` (#1289), and
   crypto quotes report the base ticker as `symbol` (#1287).
 - The `get_crypto_news` and `get_forex_news` descriptions say they fall
   back to GDELT without an FMP key (#1317).
+- An unknown symbol returns invalid params, and a tool that needs an
+  unconfigured EDGAR or FRED returns an internal error (-32603) where it
+  returned invalid params (#1338, #1346).
 
 ### Fixed
 
@@ -46,6 +54,10 @@ or removed.
   `candles` or `amount` (#1311).
 - `search` returns news and pages through every quote, where news was
   always empty and quotes stopped at 10 (#1265).
+- A `search` or `lookup` query with a line break works (#1361).
+- Missing provider data, an unknown CoinGecko coin and an unknown World
+  Bank indicator return invalid params where they returned an internal
+  error (#1350, #1331, #1352).
 
 ## [4.0.0-rc.2] - 2026-12-21
 

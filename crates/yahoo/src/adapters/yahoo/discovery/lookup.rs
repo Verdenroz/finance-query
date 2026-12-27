@@ -236,6 +236,19 @@ mod tests {
     }
 
     #[test]
+    fn lookup_reads_the_percent_change_under_yahoos_key() {
+        let body = br#"{"finance": {"result": [{"documents": [
+            {"symbol": "AAPL", "regularMarketChange": 2.5, "regularMarketPercentChange": 1.02}
+        ]}]}}"#;
+
+        let parsed: LookupResults = serde_json::from_slice::<LookupResponseDTO>(body)
+            .unwrap()
+            .into();
+
+        assert_eq!(parsed.quotes()[0].regular_market_change_percent, Some(1.02));
+    }
+
+    #[test]
     fn lookup_results_parse_from_bytes_empty_result() {
         let parsed: LookupResults =
             serde_json::from_slice::<LookupResponseDTO>(br#"{"finance": {"result": []}}"#)

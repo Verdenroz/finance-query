@@ -96,33 +96,18 @@ pub async fn fetch_all_for_symbol(
         None => calls,
     };
 
-    // Fetch all transcripts in parallel
-    let futures: Vec<_> = calls_to_fetch
-        .into_iter()
-        .map(|call| {
-            let quartr_id = quartr_id.clone();
-            async move {
-                match fetch(client, symbol, &call, &quartr_id).await {
-                    Ok(transcript) => Some(transcript),
-                    Err(e) => {
-                        tracing::warn!(target: log_target!(),
-                            "Failed to fetch transcript for Q{} {}: {}",
-                            call.quarter.as_deref().unwrap_or("?"),
-                            call.year.map(|y| y.to_string()).unwrap_or_default(),
-                            e
-                        );
-                        None
-                    }
-                }
-            }
-        })
-        .collect();
-
-    let results: Vec<_> = futures::future::join_all(futures)
-        .await
-        .into_iter()
-        .flatten()
-        .collect();
+    let fetches = calls_to_fetch.into_iter().map(|call| {
+        let quartr_id = quartr_id.clone();
+        async move {
+            let label = format!(
+                "Q{} {}",
+                call.quarter.as_deref().unwrap_or("?"),
+                call.year.map(|y| y.to_string()).unwrap_or_default()
+            );
+            (label, fetch(client, symbol, &call, &quartr_id).await)
+        }
+    });
+    let results = keep_readable(futures::future::join_all(fetches).await)?;
 
     if results.is_empty() {
         return Err(FinanceError::response_structure(
@@ -132,6 +117,23 @@ pub async fn fetch_all_for_symbol(
     }
 
     Ok(results)
+}
+
+/// The transcripts that loaded. A failure a retry could fix (timeout, rate
+/// limit, server or network error) fails the whole list; a call whose
+/// transcript is missing or unreadable is skipped.
+fn keep_readable<T>(results: Vec<(String, Result<T>)>) -> Result<Vec<T>> {
+    let mut kept = Vec::with_capacity(results.len());
+    for (label, result) in results {
+        match result {
+            Ok(transcript) => kept.push(transcript),
+            Err(e) if e.is_retriable() => return Err(e),
+            Err(e) => {
+                tracing::warn!(target: log_target!(), "Skipping transcript for {label}: {e}");
+            }
+        }
+    }
+    Ok(kept)
 }
 
 /// Find a matching earnings call from the list
@@ -183,6 +185,32 @@ fn find_matching_call(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_retriable_failure_fails_the_list() {
+        let results = vec![
+            ("Q1 2026".to_string(), Ok(1)),
+            (
+                "Q4 2025".to_string(),
+                Err(FinanceError::timeout(std::time::Duration::from_secs(30))),
+            ),
+        ];
+
+        assert!(keep_readable(results).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_transcript_is_skipped() {
+        let results = vec![
+            ("Q1 2026".to_string(), Ok(1)),
+            (
+                "Q4 2025".to_string(),
+                Err(FinanceError::response_structure("transcript", "no content")),
+            ),
+        ];
+
+        assert_eq!(keep_readable(results).unwrap(), vec![1]);
+    }
 
     #[test]
     fn test_find_matching_call_latest() {

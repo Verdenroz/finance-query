@@ -7,6 +7,7 @@ use super::cik_map::{CikCache, CikMap};
 use super::endpoints as urls;
 use super::search::EdgarSearchResultsDTO;
 use super::submissions::EdgarSubmissionsDTO;
+use chrono::NaiveDate;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::filings::{
@@ -28,6 +29,9 @@ const SEARCH_PAGE: usize = 100;
 
 /// EFTS serves no hit past this position, whatever `from` asks for.
 const SEARCH_WINDOW: usize = 10_000;
+
+/// First filing date EDGAR full-text search covers (SEC indexes filings from 2001).
+const FULL_TEXT_SEARCH_START: NaiveDate = NaiveDate::from_ymd_opt(2001, 1, 1).unwrap();
 
 /// One row of SEC's ticker reference file.
 #[derive(Debug, Clone, Deserialize)]
@@ -436,18 +440,24 @@ impl EdgarClient {
             ));
         }
         let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
-        let has_date_filter = filters.start_date.is_some() || filters.end_date.is_some();
-        params.extend(
+        // EFTS drops a custom range that is missing either bound.
+        let dates = (filters.start_date.is_some() || filters.end_date.is_some()).then(|| {
+            let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
             [
-                filters.forms.as_ref().map(|f| ("forms", f.join(","))),
-                has_date_filter.then(|| ("dateRange", "custom".to_string())),
-                filters.start_date.map(|s| ("startdt", s.to_string())),
-                filters.end_date.map(|e| ("enddt", e.to_string())),
-                filters.cik.map(|cik| ("ciks", format!("{cik:010}"))),
+                ("dateRange", "custom".to_string()),
+                (
+                    "startdt",
+                    filters
+                        .start_date
+                        .unwrap_or(FULL_TEXT_SEARCH_START)
+                        .to_string(),
+                ),
+                ("enddt", filters.end_date.unwrap_or(today).to_string()),
             ]
-            .into_iter()
-            .flatten(),
-        );
+        });
+        params.extend(filters.forms.as_ref().map(|f| ("forms", f.join(","))));
+        params.extend(dates.into_iter().flatten());
+        params.extend(filters.cik.map(|cik| ("ciks", format!("{cik:010}"))));
 
         let mut hits = Vec::new();
         let mut total = None;
@@ -623,6 +633,48 @@ mod tests {
             .unwrap();
 
         search.assert_async().await;
+    }
+
+    async fn search_dates(filters: FilingSearchFilters, start: &str, end: &str) {
+        let mut server = mockito::Server::new_async().await;
+        let search = server
+            .mock("GET", "/LATEST/search-index")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("dateRange".into(), "custom".into()),
+                mockito::Matcher::Regex(format!("startdt={start}")),
+                mockito::Matcher::Regex(format!("enddt={end}")),
+            ]))
+            .with_body(r#"{"hits": {"hits": []}}"#)
+            .create_async()
+            .await;
+        client_for(&server)
+            .search("tariff", &filters)
+            .await
+            .unwrap();
+
+        search.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn search_with_only_an_end_date_starts_at_full_text_coverage() {
+        let end = chrono::NaiveDate::from_ymd_opt(2015, 6, 1).unwrap();
+        search_dates(
+            FilingSearchFilters::default().to(end),
+            "2001-01-01",
+            "2015-06-01",
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn search_with_only_a_start_date_ends_today() {
+        let start = chrono::NaiveDate::from_ymd_opt(2026, 6, 1).unwrap();
+        search_dates(
+            FilingSearchFilters::default().from(start),
+            "2026-06-01",
+            r"\d{4}-\d{2}-\d{2}",
+        )
+        .await;
     }
 
     fn search_page(count: usize, total: u64) -> String {

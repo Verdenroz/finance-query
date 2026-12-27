@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use finance_query::{Providers, TimeRange};
+use finance_query::{Interval, Providers, TimeRange};
 use finance_query_server::params::RiskQuery;
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
 
@@ -56,10 +56,16 @@ async fn cache_keyed_arguments_are_bounded() {
         format!(r#"{{ cryptoSearch(query: "{long}") {{ __typename }} }}"#),
         format!(r#"{{ cryptoCoin(id: "{long}") {{ __typename }} }}"#),
         format!(r#"{{ treasuryAuctions(securityTerm: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ protocolTvl(id: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ protocolTvlHistory(id: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ fredSeries(id: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ commitmentsOfTraders(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ quoteType(symbol: "{long}") {{ __typename }} }}"#),
         r#"{ search(query: "apple", quotes: 101) { __typename } }"#.to_string(),
         r#"{ lookup(query: "apple", count: 101) { __typename } }"#.to_string(),
         r#"{ cryptoCoins(count: 251) { __typename } }"#.to_string(),
         r#"{ cryptoNews(limit: 251) { __typename } }"#.to_string(),
+        r#"{ forexNews(limit: 251) { __typename } }"#.to_string(),
         r#"{ treasuryAuctions(count: 1001) { __typename } }"#.to_string(),
         r#"{ ticker(symbol: "AAPL") { pressReleases(limit: 51) { __typename } } }"#.to_string(),
     ] {
@@ -70,12 +76,15 @@ async fn cache_keyed_arguments_are_bounded() {
 }
 
 #[tokio::test]
-async fn risk_range_defaults_to_one_year() {
+async fn risk_defaults_to_one_day_over_one_year_as_on_rest() {
     let rest: RiskQuery = serde_json::from_str("{}").unwrap();
+    assert_eq!(rest.interval, Interval::OneDay);
     assert_eq!(rest.range, TimeRange::OneYear);
 
     let sdl = schema().await.sdl();
-    assert!(sdl.contains("risk(interval: GqlInterval!, range: GqlTimeRange! = ONE_YEAR,"));
+    assert!(
+        sdl.contains("risk(interval: GqlInterval! = ONE_DAY, range: GqlTimeRange! = ONE_YEAR,")
+    );
 }
 
 #[tokio::test]

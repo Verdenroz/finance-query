@@ -1,6 +1,6 @@
 use super::{BatchCapitalGainsResponse, BatchDividendsResponse, BatchSplitsResponse, Tickers};
 use crate::constants::TimeRange;
-use crate::error::{ErrorCategory, Result};
+use crate::error::Result;
 use crate::models::calendar::CalendarEvent;
 use crate::models::chart::events::ChartEvents;
 use crate::providers::Capability;
@@ -17,15 +17,6 @@ fn events_error(failures: &HashMap<Arc<str>, SymbolError>, symbol: &Arc<str>) ->
         .get(symbol)
         .cloned()
         .unwrap_or_else(|| SymbolError::not_found("No events data available"))
-}
-
-/// Whether an options failure means the fetch failed, rather than the symbol
-/// having no options or no provider serving them.
-fn is_fetch_failure(error: &SymbolError) -> bool {
-    !matches!(
-        error.category,
-        ErrorCategory::NotFound | ErrorCategory::Validation
-    )
 }
 
 /// Upcoming calendar events for multiple symbols.
@@ -328,7 +319,9 @@ impl Tickers {
                     None
                 }
             };
-            if let Some(error) = options_errors.get(&sym).filter(|e| is_fetch_failure(e))
+            if let Some(error) = options_errors
+                .get(&sym)
+                .filter(|e| !crate::ticker::lists_no_options(e.category))
                 && !response.errors.contains_key(&sym)
             {
                 response.errors.push(sym.clone(), error.clone());

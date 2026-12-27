@@ -36,6 +36,13 @@ fn window(
     (from, to)
 }
 
+fn ttl_for(kind: CalendarKind) -> cache::CacheTtl {
+    match kind {
+        CalendarKind::MarketStatus => cache::ttl::QUOTES,
+        _ => cache::ttl::HISTORICAL,
+    }
+}
+
 /// Market-wide event calendar of `kind` over `[from, to]`, via
 /// `Capability::CALENDAR` (Yahoo market status; the always-on local holiday
 /// calendar; Nasdaq earnings/IPO/dividend/split; FRED economic releases when
@@ -47,7 +54,10 @@ pub async fn get_market_calendar(
     from: Option<NaiveDate>,
     to: Option<NaiveDate>,
 ) -> ServiceResult {
-    let range = range(kind, from, to, Utc::now().date_naive());
+    let today = Utc::now()
+        .with_timezone(&chrono_tz::America::New_York)
+        .date_naive();
+    let range = range(kind, from, to, today);
     let (from, to) = range
         .map(|(from, to)| (from.to_string(), to.to_string()))
         .unwrap_or_default();
@@ -57,7 +67,7 @@ pub async fn get_market_calendar(
     cache
         .get_or_fetch(
             &cache_key,
-            cache::ttl::HISTORICAL,
+            ttl_for(kind),
             cache::is_market_open(),
             || async move {
                 let calendar = providers.calendar();
@@ -123,6 +133,18 @@ mod tests {
             assert_eq!(range(kind, None, None, today()), None);
             assert_eq!(range(kind, given, given, today()), None);
         }
+    }
+
+    #[test]
+    fn market_status_is_cached_as_live_data() {
+        let ttl = ttl_for(CalendarKind::MarketStatus);
+        assert_eq!(
+            (ttl.market_open, ttl.market_closed),
+            (
+                cache::ttl::QUOTES.market_open,
+                cache::ttl::QUOTES.market_closed
+            )
+        );
     }
 
     #[test]

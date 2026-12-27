@@ -2,12 +2,12 @@
 //!
 //! A born-digital filing renders `table.table-striped` with columns `#`,
 //! Transaction Date, Owner, Ticker, Asset Name, Asset Type, Type, Amount,
-//! Comment. Older/scanned ("paper") filings render no such table; those
-//! produce no rows here rather than being specially detected, the same
-//! boundary the House adapter draws around non-text-layer PDFs.
+//! Comment. Older/scanned ("paper") filings render no such table and are
+//! dropped before the scan.
 
 use chromiumoxide::element::Element;
 use chrono::NaiveDate;
+use finance_query_base::error::Result;
 use finance_query_base::init;
 
 use finance_query_base::models::filings::{Chamber, CongressionalTrade};
@@ -26,36 +26,43 @@ struct ParsedTransaction {
 }
 
 /// Open one filing's report page and return every transaction matching
-/// `symbol`. Any failure along the way (navigation, missing table, a paper
-/// filing) resolves to an empty list rather than an error.
+/// `symbol`. A page that fails to load or render its table is an error.
 pub(super) async fn matching_transactions(
     client: &SenateTradesClient,
     entry: SenateFilingEntry,
     symbol: &str,
-) -> Vec<CongressionalTrade> {
-    let Ok(page) = client
+) -> Result<Vec<CongressionalTrade>> {
+    let page = client
         .new_page(&format!("{SENATE_BASE}{}", entry.path))
-        .await
-    else {
-        return Vec::new();
+        .await?;
+    let rows = wait_for_elements(&page, "table.table-striped tbody tr").await;
+    let trades = match rows {
+        Ok(rows) => matching_rows(&rows, &entry, symbol).await,
+        Err(e) => {
+            page.close().await.ok();
+            return Err(e);
+        }
     };
-    let Ok(rows) = wait_for_elements(&page, "table.table-striped tbody tr").await else {
-        page.close().await.ok();
-        return Vec::new();
-    };
+    page.close().await.ok();
+    Ok(trades)
+}
 
+async fn matching_rows(
+    rows: &[Element],
+    entry: &SenateFilingEntry,
+    symbol: &str,
+) -> Vec<CongressionalTrade> {
     let mut trades = Vec::new();
-    for row in &rows {
+    for row in rows {
         if let Some(tx) = parse_row(row).await
             && tx
                 .symbol
                 .as_deref()
                 .is_some_and(|s| crate::adapters::same_ticker(s, symbol))
         {
-            trades.push(to_congressional_trade(&entry, tx));
+            trades.push(to_congressional_trade(entry, tx));
         }
     }
-    page.close().await.ok();
     trades
 }
 

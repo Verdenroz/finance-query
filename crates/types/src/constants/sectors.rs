@@ -2,8 +2,9 @@ use serde::{Deserialize, Serialize};
 
 /// Market sector types available on Yahoo Finance
 ///
-/// The `alias`es mirror the shorthands [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing (axum path extraction, JSON) takes the same spellings parsing does.
+/// Deserializing (axum path extraction, JSON) takes the exact kebab-case names and
+/// listed `alias`es. [`FromStr`](std::str::FromStr) also accepts other casing and
+/// `_` in place of `-`.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

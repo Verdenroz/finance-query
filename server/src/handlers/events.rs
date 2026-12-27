@@ -8,7 +8,7 @@ use finance_query_server::graphql::{
     self,
     fields::{
         DIVIDENDS_COMPOSITE_FIELDS, GQL_DIVIDENDS_VALID_FIELDS, GQL_SPLIT_VALID_FIELDS,
-        gql_string_list_literal, unwrap_field, unwrap_ticker_field,
+        gql_string_list_literal, split_symbol_list, unwrap_field, unwrap_ticker_field,
     },
     pagination::{
         build_connection_selection, build_paginated_composite_selection, unwrap_nested_connection,
@@ -123,7 +123,7 @@ pub(crate) async fn get_batch_dividends(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchDividendsQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let gql_range = gql_literal!(time_range, params.range);
     let selection =
         build_connection_selection(batch_dividends_item_selection(params.fields.as_deref()));
@@ -170,7 +170,7 @@ pub(crate) async fn get_batch_splits(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchSplitsQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let gql_range = gql_literal!(time_range, params.range);
     let syms_literal = gql_string_list_literal(&symbols);
     let item_selection = build_rest_selection(params.fields.as_deref(), GQL_SPLIT_VALID_FIELDS);
@@ -198,7 +198,7 @@ pub(crate) async fn get_batch_capital_gains(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchCapitalGainsQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let gql_range = gql_literal!(time_range, params.range);
     let syms_literal = gql_string_list_literal(&symbols);
     let item_selection = build_rest_selection(params.fields.as_deref(), &["timestamp", "amount"]);

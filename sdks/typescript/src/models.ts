@@ -2022,7 +2022,6 @@ export interface GqlTreasuryAuction {
   noncompetitiveAccepted?: number;
   offeringAmount?: number;
   primaryDealerAccepted?: number;
-  recordDate: string;
   reopening?: boolean;
   securityTerm: string;
   securityType: string;
@@ -2084,7 +2083,6 @@ export interface GqlUpcomingAuction {
   cusip: string;
   issueDate: string;
   offeringAmount?: number;
-  recordDate: string;
   reopening?: boolean;
   securityTerm: string;
   securityType: string;

@@ -17,7 +17,7 @@ use finance_query_server::graphql::{
         GQL_PRICE_TARGET_CONSENSUS_VALID_FIELDS, GQL_RATING_CONSENSUS_VALID_FIELDS,
         GQL_RECOMMENDATION_TREND_COMPOSITE, GQL_RECOMMENDATION_TREND_VALID_FIELDS,
         GQL_RECOMMENDATION_VALID_FIELDS, RECOMMENDATION_COMPOSITE_FIELDS, gql_string_list_literal,
-        unwrap_field, unwrap_ticker_field,
+        split_symbol_list, unwrap_field, unwrap_ticker_field,
     },
     pagination::{build_connection_selection, unwrap_nested_connection},
 };
@@ -102,7 +102,7 @@ pub(crate) async fn get_batch_recommendations(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchRecommendationsQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let syms_literal = gql_string_list_literal(&symbols);
     let item_selection = build_rest_composite_selection(
         params.fields.as_deref(),
@@ -181,8 +181,8 @@ pub(crate) async fn get_analysis(
 
 /// GET /v2/company-profile/{symbol}
 ///
-/// Company identity/classification profile. Currently Alpha Vantage only,
-/// requires `ALPHAVANTAGE_API_KEY` to be configured.
+/// Company identity/classification profile, from the providers routed for
+/// fundamentals.
 pub(crate) async fn get_company_profile(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,

@@ -8,7 +8,7 @@ use finance_query_server::graphql::{
     self,
     fields::{
         GQL_OPTIONS_VALID_FIELDS, OPTIONS_COMPOSITE_FIELDS, escape_gql_string,
-        gql_string_list_literal, unwrap_field, unwrap_ticker_field,
+        gql_string_list_literal, split_symbol_list, unwrap_field, unwrap_ticker_field,
     },
     pagination::{
         build_connection_selection, connection_nodes, connection_page_info,
@@ -116,7 +116,7 @@ pub(crate) async fn get_batch_options(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Query(params): Query<BatchOptionsQuery>,
 ) -> impl IntoResponse {
-    let symbols: Vec<&str> = params.symbols.split(',').map(|s| s.trim()).collect();
+    let symbols: Vec<&str> = split_symbol_list(&params.symbols);
     let syms_literal = gql_string_list_literal(&symbols);
     let date_arg = match params.date.as_deref() {
         Some(date) => format!(", date: \"{}\"", escape_gql_string(date)),

@@ -60,8 +60,27 @@ auction's record date must update; none are aliased.
   stay in all day (#1307).
 - **`DEFAULT_INTERVAL=1M` falls back to `1d`.** It set one-minute bars;
   "1M" no longer parses (#1301).
+- **More argument limits.** An EDGAR search query over 512 characters,
+  a `forms` list over 128, a forex news `limit` over 250, and a
+  `protocolTvl` or `protocolTvlHistory` id, `fredSeries` id,
+  `commitmentsOfTraders` symbol or `quoteType` symbol over 128 characters
+  answer 400 (#1337, #1360).
+- **Missing data answers 404** where it answered 502: an EDGAR company
+  with no employee count or proxy statement, Massive float with no
+  results, a transcript that isn't listed, an unknown CoinGecko coin or
+  World Bank indicator. An unknown `vs_currency` on the coin list answers
+  400 (#1350, #1331, #1352, #1349).
+- **Batch results use the request's spelling.** A batch answered from a
+  cache filled by `aapl` labelled `AAPL` results and errors `aapl`; each
+  request now gets its own spelling back (#1363).
+- **GraphQL `risk`'s `interval` defaults to `1d`** (#1340).
 - Crypto quotes report the base ticker as `symbol`, and forex quotes from
   Massive and Alpha Vantage price at the bid-ask midpoint (#1287, #1257).
+- `symbols=` or `symbols=,` on a REST batch answers an empty result with
+  no errors, where it listed an error for `""` (#1341).
+- Sockets and GraphQL subscriptions stay open while the server has
+  nothing subscribed, and a feed upstream that fails is replaced on the
+  next subscribe, carrying the sources other clients still hold (#1347).
 
 ### Fixed
 
@@ -88,6 +107,15 @@ auction's record date must update; none are aliased.
   (#1279, #1320, #1224).
 - The crypto and forex news docs say they fall back to GDELT without an
   FMP key (#1317).
+- A search or lookup with a line break or other control character works
+  on REST and MCP, where it answered a GraphQL parse error (#1361).
+- Market status is cached for 10 seconds while the market is open and 60
+  while closed, where it could read closed for 10 minutes after the open
+  (#1362).
+- The market calendar's default window opens on today's New York date
+  (#1328).
+- Sector history's OpenAPI entry lists the query parameters it reads
+  (#1339).
 - The library fixes in the root changelog reach the matching routes.
 
 ## [4.0.0-rc.2] - 2026-12-21

@@ -65,13 +65,14 @@ fn intraday_window(interval: Interval) -> Option<(u32, &'static [TimeRange])> {
     }
 }
 
-/// `InvalidParameter` naming `range` for a pair Yahoo does not serve on `today`.
+/// `InvalidParameter` naming `range` for a pair Yahoo does not serve at `now`.
 pub(crate) fn check_served(
     interval: Interval,
     range: TimeRange,
-    today: chrono::NaiveDate,
+    now: chrono::DateTime<chrono::Utc>,
 ) -> Result<()> {
     use chrono::Datelike;
+    let today = finance_query_base::support::calendar::new_york_date(now);
     let served = match intraday_window(interval) {
         None => true,
         Some((days, _)) if range == TimeRange::YearToDate => today.ordinal() <= days,
@@ -722,8 +723,8 @@ mod tests {
         assert!(json.get("chart").is_some());
     }
 
-    fn day(s: &str) -> chrono::NaiveDate {
-        s.parse().unwrap()
+    fn day(s: &str) -> chrono::DateTime<chrono::Utc> {
+        format!("{s}T12:00:00Z").parse().unwrap()
     }
 
     #[test]
@@ -764,6 +765,12 @@ mod tests {
     }
 
     #[test]
+    fn year_to_date_counts_the_new_york_days() {
+        let evening = "2027-01-08T01:00:00Z".parse().unwrap();
+        assert!(check_served(Interval::OneMinute, TimeRange::YearToDate, evening).is_ok());
+    }
+
+    #[test]
     fn served_pairs_pass_and_longer_intraday_ranges_fail() {
         assert!(check_served(Interval::OneMinute, TimeRange::FiveDays, day("2026-12-17")).is_ok());
         assert!(
@@ -790,6 +797,7 @@ mod tests {
 
     fn epoch(s: &str) -> i64 {
         day(s)
+            .date_naive()
             .and_time(chrono::NaiveTime::MIN)
             .and_utc()
             .timestamp()

@@ -175,8 +175,9 @@ pub struct PerformanceMetrics {
     /// Fraction of backtest time spent with an open position (0.0-1.0)
     pub time_in_market: f64,
 
-    /// Longest period with no trade open, in seconds (0 if fewer than 2
-    /// trades). Overlapping trades, across symbols in a portfolio, count as held.
+    /// Longest period with no position open, in seconds (0 if fewer than 2
+    /// positions). Overlapping positions, across symbols in a portfolio, count
+    /// as held, and so does one still open at the end.
     pub max_idle_secs: i64,
 
     /// Total dividend income received across all trades
@@ -354,7 +355,11 @@ impl PerformanceMetrics {
         first: i64,
         last: i64,
     ) {
-        self.add_open_position_span(pos, trades, last, last - first);
+        if last <= first {
+            return;
+        }
+        let open_span = (last - last_logged_exit(pos, trades).max(first)).max(0) as f64;
+        self.time_in_market = (self.time_in_market + open_span / (last - first) as f64).min(1.0);
     }
 
     /// Add the span a still-open position has held from its last logged exit
@@ -369,14 +374,14 @@ impl PerformanceMetrics {
         if run_span <= 0 {
             return;
         }
-        let counted_to = trades
-            .iter()
-            .filter(|t| t.entry_timestamp == pos.entry_timestamp)
-            .map(|t| t.exit_timestamp)
-            .max()
-            .unwrap_or(pos.entry_timestamp);
-        let open_span = (held_to - counted_to).max(0) as f64;
+        let open_span = (held_to - last_logged_exit(pos, trades)).max(0) as f64;
         self.time_in_market = (self.time_in_market + open_span / run_span as f64).min(1.0);
+    }
+
+    /// Recompute `max_idle_secs` from `trades` with positions still open at
+    /// the end held over their `(entry, held_to)` spans.
+    pub(crate) fn add_open_position_idle(&mut self, trades: &[Trade], open_spans: &[(i64, i64)]) {
+        self.max_idle_secs = calculate_max_idle_secs(trades, open_spans);
     }
 
     /// Calculate performance metrics from trades and equity curve.
@@ -539,7 +544,7 @@ impl PerformanceMetrics {
         // Trade duration analysis
         let (avg_win_duration_secs, avg_loss_duration_secs) = calculate_win_loss_durations(trades);
         let time_in_market = calculate_time_in_market(trades, equity_curve);
-        let max_idle_secs = calculate_max_idle_secs(trades);
+        let max_idle_secs = calculate_max_idle_secs(trades, &[]);
 
         // Extended metrics
         let decisive_trades = stats.winning_trades + stats.losing_trades;
@@ -614,6 +619,16 @@ impl PerformanceMetrics {
             martin_ratio,
         }
     }
+}
+
+/// The latest exit of a trade scaled out of `pos`, or its entry if none was.
+fn last_logged_exit(pos: &Position, trades: &[Trade]) -> i64 {
+    trades
+        .iter()
+        .filter(|t| t.entry_timestamp == pos.entry_timestamp)
+        .map(|t| t.exit_timestamp)
+        .max()
+        .unwrap_or(pos.entry_timestamp)
 }
 
 #[cfg(test)]

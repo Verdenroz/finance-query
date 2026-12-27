@@ -30,10 +30,11 @@
 //! ```
 //!
 //! Source slugs are the same ones accepted by `GET /v2/feeds?sources=...`.
-//! `formType` applies only to `sec-filings`.
+//! `formType` applies only to `sec-filings`, and each form type counts as its
+//! own source. A socket holds at most 32 sources.
 //!
-//! Errors (unknown slug, `formType` without `sec-filings`, malformed or
-//! unrecognized commands) arrive as `{"error": "..."}`; the connection stays
+//! Errors (unknown slug, `formType` without `sec-filings`, a subscribe past the
+//! source cap, malformed or unrecognized commands) arrive as `{"error": "..."}`; the connection stays
 //! open. A failure of the upstream poll loop is sent the same way, and the
 //! server then closes the connection.
 
@@ -102,6 +103,22 @@ fn take_held(sources: Vec<FeedSource>, names: &mut HashSet<String>) -> Vec<FeedS
         .collect()
 }
 
+/// The sources in `sources` not in `names`, refused when adding them would
+/// take the socket past [`limits::MAX_FEED_SOURCES`].
+fn sources_to_add(
+    sources: Vec<FeedSource>,
+    names: &HashSet<String>,
+) -> Result<Vec<FeedSource>, String> {
+    let fresh = not_subscribed(sources, names);
+    match names.len() + fresh.len() > limits::MAX_FEED_SOURCES {
+        true => Err(format!(
+            "a feeds socket may hold at most {} sources",
+            limits::MAX_FEED_SOURCES
+        )),
+        false => Ok(fresh),
+    }
+}
+
 fn parse_command(text: &str) -> Result<FeedStreamCommand, String> {
     let cmd: FeedStreamCommand =
         serde_json::from_str(text).map_err(|e| format!("Invalid command: {e}"))?;
@@ -152,6 +169,7 @@ async fn handle_feeds_stream_socket(
     let mut hub_stream = match state.feed_hub.resubscribe().await {
         Some(s) => s,
         None => {
+            state.feed_hub.unsubscribe_sources(&initial_sources).await;
             let _ = socket
                 .send(Message::Text(
                     serde_json::json!({"error": "feed stream unavailable"})
@@ -207,9 +225,6 @@ async fn handle_feeds_stream_socket(
                                 metrics::WEBSOCKET_MESSAGES_SENT.inc();
                             }
                         }
-                        Some(Err(e)) if finance_query_server::is_lag(&e) => {
-                            warn!("Feed client fell behind: {}", e);
-                        }
                         Some(Err(e)) => {
                             warn!("Feed stream ended: {}", e);
                             let _ = sender.send(error_message(&e.to_string())).await;
@@ -227,8 +242,14 @@ async fn handle_feeds_stream_socket(
     let names_for_recv = Arc::clone(&subscribed_names);
     let sources_for_recv = Arc::clone(&subscribed_sources);
     let feed_hub = state.feed_hub.clone();
+    let (stop_tx, mut stop_rx) = tokio::sync::oneshot::channel::<()>();
     let mut recv_task = tokio::spawn(async move {
-        while let Some(msg) = limits::next_message(&mut receiver).await {
+        // Stops only between commands: an abort mid-command would leave the
+        // hub's counts and this socket's held sources out of step.
+        while let Some(msg) = tokio::select! {
+            msg = limits::next_message(&mut receiver) => msg,
+            _ = &mut stop_rx => None,
+        } {
             match msg {
                 Message::Text(text) => match read_command(&text, quota.as_ref()) {
                     Err(msg) => {
@@ -239,25 +260,25 @@ async fn handle_feeds_stream_socket(
                         info!("Received feeds stream command: {:?}", cmd);
 
                         if let Some(slugs) = cmd.subscribe {
-                            match parse_slugs(&slugs, cmd.form_type.as_deref()) {
-                                Ok(sources) => {
-                                    let sources =
-                                        not_subscribed(sources, &*names_for_recv.read().await);
-                                    match feed_hub.subscribe_sources(&sources).await {
-                                        Ok(()) => {
-                                            let mut names = names_for_recv.write().await;
-                                            let mut all = sources_for_recv.lock().await;
-                                            for source in sources {
-                                                names.insert(source.name());
-                                                all.push(source);
-                                            }
-                                        }
-                                        Err(e) => {
-                                            let _ =
-                                                out_tx.send(error_message(&e.to_string())).await;
+                            let parsed = {
+                                let names = names_for_recv.read().await;
+                                parse_slugs(&slugs, cmd.form_type.as_deref())
+                                    .and_then(|sources| sources_to_add(sources, &names))
+                            };
+                            match parsed {
+                                Ok(sources) => match feed_hub.subscribe_sources(&sources).await {
+                                    Ok(()) => {
+                                        let mut names = names_for_recv.write().await;
+                                        let mut all = sources_for_recv.lock().await;
+                                        for source in sources {
+                                            names.insert(source.name());
+                                            all.push(source);
                                         }
                                     }
-                                }
+                                    Err(e) => {
+                                        let _ = out_tx.send(error_message(&e.to_string())).await;
+                                    }
+                                },
                                 Err(msg) => {
                                     let _ = out_tx.send(error_message(&msg)).await;
                                 }
@@ -291,13 +312,16 @@ async fn handle_feeds_stream_socket(
         }
     });
 
-    tokio::select! {
-        _ = &mut send_task => info!("Feeds send task completed"),
-        _ = &mut recv_task => info!("Feeds receive task completed"),
-    }
+    let recv_done = tokio::select! {
+        _ = &mut send_task => false,
+        _ = &mut recv_task => true,
+    };
 
     send_task.abort();
-    recv_task.abort();
+    if !recv_done {
+        let _ = stop_tx.send(());
+        let _ = recv_task.await;
+    }
 
     // Release this client's active subscriptions from the global hub.
     let sources_to_release = subscribed_sources.lock().await.clone();
@@ -330,14 +354,15 @@ async fn wait_for_subscription(
                 .await;
             continue;
         };
-        let sources = match parse_slugs(&slugs, cmd.form_type.as_deref()) {
+        let sources = match parse_slugs(&slugs, cmd.form_type.as_deref())
+            .and_then(|sources| sources_to_add(sources, &HashSet::new()))
+        {
             Ok(sources) => sources,
             Err(msg) => {
                 let _ = socket.send(error_message(&msg)).await;
                 continue;
             }
         };
-        let sources = not_subscribed(sources, &HashSet::new());
         let names: HashSet<String> = sources.iter().map(FeedSource::name).collect();
         return Some((sources, names));
     }
@@ -398,6 +423,20 @@ mod tests {
         assert_eq!(held, [FeedSource::Bloomberg.name()]);
         assert!(names.is_empty());
         assert!(take_held(vec![FeedSource::Cnbc], &mut names).is_empty());
+    }
+
+    #[test]
+    fn subscribing_past_the_source_cap_is_refused() {
+        let sec = |form: usize| FeedSource::SecFilings(format!("F{form}"));
+        let full: Vec<FeedSource> = (0..limits::MAX_FEED_SOURCES).map(sec).collect();
+        let held: HashSet<String> = full.iter().map(FeedSource::name).collect();
+
+        assert_eq!(
+            sources_to_add(full.clone(), &HashSet::new()).unwrap().len(),
+            limits::MAX_FEED_SOURCES
+        );
+        assert!(sources_to_add(full, &held).unwrap().is_empty());
+        assert!(sources_to_add(vec![FeedSource::Bloomberg], &held).is_err());
     }
 
     #[tokio::test]

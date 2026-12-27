@@ -304,7 +304,7 @@ fn route_mcp_get_company_profile() {}
 )]
 fn route_mcp_get_congressional_trades() {}
 
-/// Market-wide crypto news (currently FMP only, requires FMP_API_KEY).
+/// Market-wide crypto news (FMP when FMP_API_KEY is set, otherwise GDELT).
 ///
 /// Implements `tools::FinanceTools::get_crypto_news`.
 #[soothfast::route(
@@ -352,7 +352,7 @@ fn route_mcp_get_earnings_transcript() {}
 )]
 fn route_mcp_get_fails_to_deliver() {}
 
-/// Market-wide forex news (currently FMP only, requires FMP_API_KEY).
+/// Market-wide forex news (FMP when FMP_API_KEY is set, otherwise GDELT).
 ///
 /// Implements `tools::FinanceTools::get_forex_news`.
 #[soothfast::route(

@@ -324,7 +324,7 @@ mod tests {
             .with_body(
                 serde_json::json!({
                     "status": "REQUEST_NOT_PROCESSED",
-                    "message": ["The registration key is invalid."],
+                    "message": ["The key:bad-key provided by the User is invalid. Please provide a proper key or use the API without a key."],
                     "Results": {}
                 })
                 .to_string(),
@@ -336,7 +336,12 @@ mod tests {
             .series("CUUR0000SA0")
             .await
             .unwrap_err();
-        assert!(matches!(err, FinanceError::AuthenticationFailed { .. }));
+        match err {
+            FinanceError::AuthenticationFailed { context, .. } => {
+                assert!(!context.contains("bad-key"), "key leaked: {context}");
+            }
+            other => panic!("expected AuthenticationFailed, got {other:?}"),
+        }
     }
 
     #[tokio::test]

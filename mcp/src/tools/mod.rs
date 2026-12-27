@@ -162,15 +162,15 @@ pub struct ChartParams {
     /// Time range: 1d|5d|1mo|3mo|6mo|1y|2y|5y|10y|ytd|max (default: 1mo). Ignored when `start` is set.
     #[schemars(with = "String")]
     pub range: Option<TimeRange>,
-    /// Start date as Unix timestamp (seconds). When provided, overrides `range`.
+    /// Start date as Unix timestamp (seconds). When provided, overrides `range`. Single symbol only; rejected with several.
     pub start: Option<i64>,
-    /// End date as Unix timestamp (seconds). Defaults to now when `start` is set.
+    /// End date as Unix timestamp (seconds). Defaults to now when `start` is set. Single symbol only; rejected with several.
     pub end: Option<i64>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
-    /// Maximum candles per page; omitted = curated default (25)
+    /// Maximum candles per page, applied to each symbol; omitted = curated default (25)
     pub limit: Option<u32>,
-    /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page
+    /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page. With several symbols it resumes every symbol's list at the same position
     pub cursor: Option<String>,
 }
 
@@ -471,9 +471,9 @@ pub struct DividendsParams {
     pub range: Option<TimeRange>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
-    /// Maximum dividend payments per page; omitted = curated default (25)
+    /// Maximum dividend payments per page, applied to each symbol; omitted = curated default (25)
     pub limit: Option<u32>,
-    /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page
+    /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page. With several symbols it resumes every symbol's list at the same position
     pub cursor: Option<String>,
 }
 
@@ -567,11 +567,11 @@ pub struct RunBacktestParams {
     pub margin_interest_rate: Option<f64>,
 
     // ── Pagination (equity curve and trade list paginate independently) ──
-    /// Maximum equity-curve points per page; omitted = curated default (25)
+    /// Maximum equity-curve points per page, at least 1; omitted = curated default (25)
     pub equity_limit: Option<u32>,
     /// Opaque continuation token for the equity curve from a previous response's `equityCurve.pageInfo.endCursor`
     pub equity_cursor: Option<String>,
-    /// Maximum trades per page; omitted = curated default (25)
+    /// Maximum trades per page, at least 1; omitted = curated default (25)
     pub trades_limit: Option<u32>,
     /// Opaque continuation token for the trade list from a previous response's `trades.pageInfo.endCursor`
     pub trades_cursor: Option<String>,
@@ -987,7 +987,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only, no start/end)."
+        description = "Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only; start/end are rejected), each with its own pageInfo."
     )]
     async fn get_chart(&self, p: Parameters<ChartParams>) -> Result<CallToolResult, McpError> {
         chart::get_chart(
@@ -1601,7 +1601,9 @@ impl FinanceTools {
         .await
     }
 
-    #[tool(description = "Get market-wide crypto news (currently FMP only, requires FMP_API_KEY).")]
+    #[tool(
+        description = "Get market-wide crypto news (FMP when FMP_API_KEY is set, otherwise GDELT)."
+    )]
     async fn get_crypto_news(
         &self,
         p: Parameters<CryptoNewsParams>,
@@ -1745,7 +1747,9 @@ impl FinanceTools {
         fundamentals_ttm::get_ratios_ttm(&self.schema, p.0.symbol, p.0.fields).await
     }
 
-    #[tool(description = "Get market-wide forex news (currently FMP only, requires FMP_API_KEY).")]
+    #[tool(
+        description = "Get market-wide forex news (FMP when FMP_API_KEY is set, otherwise GDELT)."
+    )]
     async fn get_forex_news(
         &self,
         p: Parameters<ForexNewsParams>,

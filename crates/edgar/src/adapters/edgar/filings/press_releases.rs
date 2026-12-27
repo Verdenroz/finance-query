@@ -48,7 +48,7 @@ async fn fetch_one(
     );
     let bytes = client.get_document(&url).await?;
     let text = html_to_text(&String::from_utf8_lossy(&bytes));
-    let body = strip_leading_chrome(text.trim());
+    let body = strip_leading_chrome(trim_visible(&text));
     if body.is_empty() {
         return Ok(None);
     }
@@ -89,13 +89,35 @@ fn is_text_document(name: &str) -> bool {
         .any(|ext| name.ends_with(ext))
 }
 
-/// Some filers split the exhibit across multiple ex99-named entries (an
-/// image asset alongside the document); pick the largest text document.
+/// The sub-number of an EX-99 file name: 1 for `ex99_1`, `ex991`, `ex-99-1`,
+/// `ex99d1` or `exhibit991`, and `None` for a plain `ex99`.
+fn exhibit_number(name: &str) -> Option<u32> {
+    let name = name.to_ascii_lowercase();
+    let rest = ["exhibit99", "ex-99", "ex99"]
+        .iter()
+        .find_map(|marker| name.find(marker).map(|at| &name[at + marker.len()..]))?;
+    let rest = rest.strip_prefix(['_', '-', '.', 'd']).unwrap_or(rest);
+    let digits: String = rest
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .take(2)
+        .collect();
+    digits.parse().ok()
+}
+
+/// The release is EX-99.1; a bank's larger EX-99.2 is a financial supplement.
+/// Lowest exhibit number first, then a plain ex99, the largest file within
+/// each, which also passes over an image filed alongside the document.
 fn select_exhibit(items: &[EdgarFilingIndexItem]) -> Option<&EdgarFilingIndexItem> {
     items
         .iter()
         .filter(|i| is_ex99_exhibit(&i.name) && is_text_document(&i.name))
-        .max_by_key(|i| i.size.unwrap_or(0))
+        .min_by_key(|i| {
+            (
+                exhibit_number(&i.name).unwrap_or(u32::MAX),
+                std::cmp::Reverse(i.size.unwrap_or(0)),
+            )
+        })
 }
 
 /// Some filers embed the SEC inline-viewer's own chrome (exhibit label,
@@ -119,9 +141,17 @@ fn is_viewer_chrome(line: &str) -> bool {
 
 fn extract_title(text: &str) -> Option<String> {
     text.lines()
-        .map(str::trim)
+        .map(trim_visible)
         .find(|l| !l.is_empty() && !is_viewer_chrome(l))
         .map(str::to_string)
+}
+
+/// `line` without surrounding whitespace or zero-width characters, which
+/// `str::trim` keeps and some filers use as spacer paragraphs.
+fn trim_visible(line: &str) -> &str {
+    line.trim_matches(|c: char| {
+        c.is_whitespace() || matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')
+    })
 }
 
 /// Drop the inline-viewer chrome lines from the front of the body, not just
@@ -132,7 +162,7 @@ fn strip_leading_chrome(text: &str) -> String {
     let start = lines
         .iter()
         .position(|l| {
-            let trimmed = l.trim();
+            let trimmed = trim_visible(l);
             !trimmed.is_empty() && !is_viewer_chrome(trimmed)
         })
         .unwrap_or(lines.len());
@@ -198,6 +228,15 @@ mod tests {
     }
 
     #[test]
+    fn zero_width_spacer_lines_are_not_the_title() {
+        let text = "\u{200b}\n\n\u{200b}\nCitigroup Reports Fourth Quarter Results\n\nNEW YORK ...";
+        assert_eq!(
+            extract_title(&strip_leading_chrome(text)).as_deref(),
+            Some("Citigroup Reports Fourth Quarter Results")
+        );
+    }
+
+    #[test]
     fn strip_leading_chrome_is_a_no_op_when_there_is_none() {
         let text = "Apple reports third quarter results\n\nCUPERTINO, CALIFORNIA...";
         assert_eq!(strip_leading_chrome(text), text);
@@ -240,6 +279,57 @@ mod tests {
             select_exhibit(&items).map(|i| &i.name),
             Some(&"aapl-ex99_1.htm".to_string())
         );
+    }
+
+    #[test]
+    fn select_exhibit_prefers_the_release_over_a_larger_supplement() {
+        let item = |name: &str, size: u64| {
+            init!(EdgarFilingIndexItem {
+                name: name.to_string(),
+                item_type: "text.gif".to_string(),
+                size: Some(size),
+            })
+        };
+        let items = vec![
+            item("a3q26erfex992supplement.htm", 3_388_051),
+            item("a3q26erfexhibit991narrative.htm", 206_054),
+        ];
+        assert_eq!(
+            select_exhibit(&items).map(|i| &i.name),
+            Some(&"a3q26erfexhibit991narrative.htm".to_string())
+        );
+    }
+
+    #[test]
+    fn select_exhibit_takes_the_largest_unnumbered_ex99() {
+        let item = |name: &str, size: u64| {
+            init!(EdgarFilingIndexItem {
+                name: name.to_string(),
+                item_type: "text.gif".to_string(),
+                size: Some(size),
+            })
+        };
+        let items = vec![item("d123ex99.htm", 9_000), item("d123ex99a.htm", 40_000)];
+        assert_eq!(
+            select_exhibit(&items).map(|i| &i.name),
+            Some(&"d123ex99a.htm".to_string())
+        );
+    }
+
+    #[test]
+    fn exhibit_numbers_are_read_from_every_filer_spelling() {
+        for (name, number) in [
+            ("msft-ex99_1.htm", Some(1)),
+            ("a8-kex991q3202606272026.htm", Some(1)),
+            ("ex-99-1.htm", Some(1)),
+            ("EX-99.1.htm", Some(1)),
+            ("d555ex99d2.htm", Some(2)),
+            ("exhibit991.htm", Some(1)),
+            ("a3q26erfex992supplement.htm", Some(2)),
+            ("d123ex99.htm", None),
+        ] {
+            assert_eq!(exhibit_number(name), number, "{name}");
+        }
     }
 
     #[test]

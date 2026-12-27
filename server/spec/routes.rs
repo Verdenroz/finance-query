@@ -459,7 +459,7 @@ fn route_discovery_extra_get_index_constituent_changes() {}
     operation = "getSectorPerformanceHistory",
     method = "GET",
     path = "/v2/sector-performance/history",
-    params = "FilingsQuery",
+    params = "SectorPerformanceHistoryQuery",
     response = "[GqlSectorPerformanceHistory]"
 )]
 fn route_discovery_extra_get_sector_performance_history() {}

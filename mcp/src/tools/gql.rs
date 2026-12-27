@@ -558,10 +558,10 @@ pub fn build_union_selection(
 /// Map `async_graphql::Response::errors` to an `McpError`.
 ///
 /// An error with a `status` extension (set by `to_gql_error` and the resolver
-/// helpers) is a caller mistake only when its `code` is `BAD_REQUEST`: the
-/// status alone can't tell, since an upstream HTTP 400 arrives as
-/// `SERVER_ERROR` with status 400. Everything else with a status is an
-/// internal error, message passthrough either way.
+/// helpers) is a caller mistake only when its `code` is `BAD_REQUEST` or
+/// `NOT_FOUND` (an unknown symbol): the status alone can't tell, since an
+/// upstream HTTP 400 or 404 arrives as `SERVER_ERROR`. Everything else with a
+/// status is an internal error, message passthrough either way.
 ///
 /// Errors without a `status` extension (pure GraphQL-layer: parse failure,
 /// unknown field, depth/complexity limit exceeded) are mapped to
@@ -572,7 +572,10 @@ pub fn gql_errors_to_mcp(errors: &[async_graphql::ServerError]) -> McpError {
     };
     let caller_fault = errors.iter().all(|e| {
         extension(e, "status").is_none()
-            || extension(e, "code") == Some(async_graphql::Value::from("BAD_REQUEST"))
+            || matches!(
+                extension(e, "code"),
+                Some(async_graphql::Value::String(code)) if code == "BAD_REQUEST" || code == "NOT_FOUND"
+            )
     });
     let msg: String = errors
         .iter()
@@ -698,6 +701,18 @@ mod tests {
     fn a_validation_error_is_invalid_params() {
         let err = gql_errors_to_mcp(&[server_error("Invalid sector", Some(("BAD_REQUEST", 400)))]);
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn an_unknown_symbol_is_invalid_params() {
+        let err = gql_errors_to_mcp(&[server_error("Symbol not found", Some(("NOT_FOUND", 404)))]);
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn an_upstream_404_is_an_internal_error() {
+        let err = gql_errors_to_mcp(&[server_error("upstream", Some(("SERVER_ERROR", 404)))]);
+        assert_eq!(err.code, ErrorCode::INTERNAL_ERROR);
     }
 
     #[test]

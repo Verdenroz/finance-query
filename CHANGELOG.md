@@ -25,6 +25,12 @@ outage or a blocked Senate scan is an error, and when every provider
 fails, dispatch returns the error most worth retrying. The fixes also
 correct backtest warmups, higher-timeframe bars, annualisation on hourly
 bars, and forex prices from Massive and Alpha Vantage.
+A later round makes missing data a not-found instead of a malformed
+response, so it answers 404 and lets the next provider try: an EDGAR
+company with no employee count or proxy statement, an unknown CoinGecko
+coin or World Bank indicator, a quarter with no earnings call (#1350,
+#1331, #1352). Yahoo share counts are company-wide for multi-class
+companies (#1325, #1351).
 
 ### ⬆️ Upgrade notes
 
@@ -98,6 +104,53 @@ moved.
   provider, that date is an error where it was an empty chain (#1315).
 - Crypto and forex market news carry a sentiment score with the
   `sentiment` feature, like every other news call (#1314).
+- Yahoo `shares_outstanding`, in quotes and in symbol details, is the
+  company-wide count where it was the class's, so Alphabet and other
+  multi-class companies read higher. A zero count is `None` (#1325,
+  #1351).
+- Missing data returns `SymbolNotFound` where it returned
+  `ResponseStructure`: an EDGAR company with no employee count tag or no
+  DEF 14A, Massive float with no results, and a Yahoo transcript or
+  earnings call that isn't listed. An unknown CoinGecko coin and an
+  unknown World Bank indicator are `SymbolNotFound` too, and none of them
+  count against provider health (#1350, #1331, #1352).
+- An unknown `vs_currency` on the CoinGecko coin list is
+  `InvalidParameter`, and a rejected BLS key is an authentication error
+  (#1349, #1329).
+- The Yahoo transcript list fails on a timeout, rate limit or server
+  error instead of returning fewer transcripts. When none of the listed
+  transcripts can be read, it returns that parse error (#1330, #1350).
+- Alpha Vantage `options(None)` returns the first chain that hasn't
+  expired, and its expiration dates leave out past ones (#1348).
+- `fear_and_greed_crypto(0)` returns `InvalidParameter`. It sent
+  `limit=0`, which the upstream reads as the full history (#1353).
+- The raw `ichimoku_lagging_span_*` key in a backtest holds the close
+  from 26 bars back, as `IchimokuLaggingRef` already did, where it held
+  the close 26 bars ahead. No built-in strategy reads it (#1324).
+- `by_year` and `by_month` measure `time_in_market` from every trade
+  open during the period, so a position held across a year end counts in
+  both years. With `close_at_end(false)`, the whole-run `max_idle_secs`
+  counts the gap before a position still open at the end (#1334, #1344).
+- MACD accepts input exactly as long as its warmup and returns a value
+  where it returned `InsufficientData` (#1335).
+- `Ticker::calendar` without an options provider answers with its other
+  events, as `Tickers::calendar` already did (#1323).
+- A route given a combined set such as `Capability::QUOTE |
+  Capability::CHART` routes each capability in it, where it was ignored,
+  and a route for `Capability::NONE` fails `build` (#1332).
+- A Yahoo session failure outranks a fallback's not-found when every
+  provider fails, so a lost session no longer reads as an unknown symbol
+  (#1333). `Providers::health()` leaves out `InvalidParameter` and
+  `ProviderNotConfigured`, which are the caller's (#1354).
+- FRED release dates, year-to-date dividends and splits, FMP's YTD chart,
+  the local holiday calendar's default window and Yahoo's year-to-date
+  intraday check take today from the New York date (#1328, #1355).
+- EDGAR full-text search with only `from` or only `to` fills the other
+  bound, where it came back unfiltered (#1326). EDGAR press releases come
+  from exhibit 99.1 instead of the largest EX-99 file, and titles skip
+  zero-width text and inline XBRL headers (#1327, #1343).
+- `finance::lookup` reads Yahoo's percent change, which was always
+  `None` (#1336).
 
 REST, GraphQL and MCP clients should also read the server and MCP
 changelogs: calendar and indices return objects, upstream failures answer
@@ -130,20 +183,56 @@ nullable.
 
 ### 🐛 Fixes
 
-- server: Release feed sources on every exit path (#1320)
-- server: Cap the sources one feeds socket holds (#1319)
-- mcp: Reject a zero page limit in run_backtest (#1318)
-- senate: Fail a scan whose report pages all fail (#1316)
-- massive: Let an expiry with no contracts fall through (#1315)
+- Report missing provider data as not found (#1350)
+- Escape control characters in GraphQL strings (#1361)
+- Keep stream sockets open when emptied (#1347)
+- Label batch results with caller's symbols (#1363)
+- Cache market status for a short TTL (#1362)
+- Cap forex news and free-text arguments (#1360)
+- Keep caller errors out of provider health (#1354)
+- Take New York dates for calendar defaults (#1355)
+- Map unknown World Bank ids to not found (#1352)
+- Reject a zero fear and greed limit (#1353)
+- Use company-wide Yahoo shares in details (#1351)
+- Skip expired Alpha Vantage expirations (#1348)
+- Map CoinGecko list vs_currency to a 400 (#1349)
+- Cap and validate MCP batch chart calls (#1345)
+- Report unconfigured MCP providers as internal (#1346)
+- Count every held position in max idle time (#1344)
+- Report an unknown symbol as invalid MCP params (#1338)
+- Measure period time in market from held time (#1334)
+- Skip hidden and zero-width text in EDGAR titles (#1343)
+- Drop blank symbols from REST batch lists (#1341)
+- Default GraphQL risk interval to 1d (#1340)
+- Describe sector history's real query params (#1339)
+- Cap EDGAR search and GDELT text arguments (#1337)
+- Read the lookup percent change (#1336)
+- Accept MACD input of exactly its warmup (#1335)
+- Rank a retriable auth failure as retriable (#1333)
+- Route each capability in a combined set (#1332)
+- Take today from the New York date (#1328)
+- Map unknown CoinGecko coins to not found (#1331)
+- Fail the transcript list on a retriable error (#1330)
+- Report a rejected BLS key as an auth error (#1329)
+- Pick EX-99.1 as the EDGAR press release (#1327)
+- Use company-wide Yahoo share counts (#1325)
+- Send both dates on a one-sided EDGAR search (#1326)
+- Stop the Ichimoku lagging key leaking closes (#1324)
+- Answer calendar without an options provider (#1323)
+- Release feed sources on every exit path (#1320)
+- Cap the sources one feeds socket holds (#1319)
+- Reject a zero page limit in run_backtest (#1318)
+- Fail a Senate scan whose report pages all fail (#1316)
 - Score crypto and forex news sentiment (#1314)
-- server: Cap coin TVL history fetches per request (#1313)
-- Keep batch data when fields name its fields (#1311)
-- backtest: Count open positions in walk-forward market time (#1310)
-- Count a session's partial last bar in a year (#1309)
-- kraken: Drop the repeated open candle (#1308)
+- Let Massive pass on an expiry with no contracts (#1315)
+- Cap coin TVL history fetches per request (#1313)
 - Open the calendar window on the New York date (#1307)
-- alphavantage: Quote batches past 100 symbols (#1306)
+- Count a session's partial last bar in a year (#1309)
 - Report failed options fetches in calendar (#1304)
+- Quote Alpha Vantage batches past 100 symbols (#1306)
+- Keep batch data when fields name its fields (#1311)
+- Count open positions in walk-forward market time (#1310)
+- Drop Kraken's repeated open candle (#1308)
 - Keep treasury yields working in a new year (#1302)
 - Report the most useful error when every provider fails (#1300)
 - server: Total stream symbols across sockets (#1280)
@@ -219,15 +308,20 @@ nullable.
 
 ### ⚡ Performance
 
-- defillama: Share one lite list download (#1312)
+- Share one DefiLlama lite list download (#1312)
 
 ### 📝 Documentation
 
+- Correct enum spelling and provider notes (#1357)
+- Note open position totals in periods (#1356)
+- Name every ETF and company profile provider (#1342)
 - Say crypto and forex news fall back to GDELT (#1317)
 - Correct three field descriptions (#1274)
 
 ### 🔧 Internal
 
+- Keep the MCP batch complexity test offline (#1358)
+- Accept new probe fields into probes.lock (#1322)
 - Accept new probe fields into probes.lock (#1299)
 - Turn on the soothfast accept comment (#1297)
 - Bump soothfast to 0.17.1, one lock file per docs bind (#1295)
@@ -235,6 +329,38 @@ nullable.
 - Check indicators against TA-Lib (#1123)
 - Give the SDK publish plain cargo output (#1206)
 - Start the SDK publish from the tag workflow (#1205)
+
+---
+
+### 🔍 API surface
+
+```
+CHANGED  finance_query::BatchCalendarResponse (body)
+CHANGED  finance_query::CalendarDetail (signature)
+CHANGED  finance_query::CryptoQuote (body)
+CHANGED  finance_query::EarningsSurprise (signature)
+CHANGED  finance_query::EdgarSubmissions (body)
+CHANGED  finance_query::EventKind (body)
+CHANGED  finance_query::ExchangeCode (signature)
+CHANGED  finance_query::FactUnit (signature)
+CHANGED  finance_query::MarketCalendarEntry::vec_to_dataframe (body)
+CHANGED  finance_query::ScreenerPeerGroup (signature)
+CHANGED  finance_query::ScreenerQuote (body)
+CHANGED  finance_query::TranscriptParagraph (signature)
+CHANGED  finance_query::TreasuryAuction (signature)
+CHANGED  finance_query::UpcomingAuction (signature)
+CHANGED  finance_query::backtesting::BacktestConfig (body)
+CHANGED  finance_query::backtesting::config::BacktestConfig (body)
+CHANGED  finance_query::finance::news (body)
+CHANGED  finance_query::quote::NetSharePurchaseActivity (body)
+CHANGED  finance_query::risk::drawdown::max_drawdown (body)
+CHANGED  finance_query::risk::max_drawdown (body)
+CHANGED  finance_query::ticker::core::Ticker::news (body)
+CHANGED  finance_query::tickers::core::Tickers::charts (body)
+CHANGED  finance_query::tickers::core::Tickers::quotes (body)
+CHANGED  finance_query::tickers::core::corporate::BatchCalendarResponse (body)
+```
+
 
 ## [4.0.0-rc.2] - 2026-12-21
 

@@ -1,7 +1,7 @@
 use finance_query_server::graphql::FinanceSchema;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 
-use crate::error::{invalid_params, ser_err};
+use crate::error::ser_err;
 use crate::tools::gql::{
     DEFAULT_MCP_PAGE_SIZE, GQL_MACRO_SERIES_VALID_FIELDS, GQL_TREASURY_YIELD_VALID_FIELDS,
     MACRO_SERIES_COMPOSITE_FIELDS, build_connection_selection, build_paginated_composite_selection,
@@ -19,6 +19,16 @@ fn observations_selection() -> &'static str {
         .unwrap_or("{ date value }")
 }
 
+fn fred_guard() -> Result<(), McpError> {
+    if std::env::var("FRED_API_KEY").is_err() {
+        return Err(McpError::internal_error(
+            "FRED not configured — set the FRED_API_KEY environment variable to enable FRED tools",
+            None,
+        ));
+    }
+    Ok(())
+}
+
 pub async fn get_fred_series(
     schema: &FinanceSchema,
     id: String,
@@ -27,11 +37,7 @@ pub async fn get_fred_series(
     cursor: Option<String>,
     as_of: Option<String>,
 ) -> Result<CallToolResult, McpError> {
-    if std::env::var("FRED_API_KEY").is_err() {
-        return Err(invalid_params(
-            "FRED not configured — set the FRED_API_KEY environment variable to enable FRED tools",
-        ));
-    }
+    fred_guard()?;
     let field_list = parse_fields(fields);
     let observations_item_selection = observations_selection();
     let fields_csv = field_list.as_ref().map(|fs| fs.join(","));
@@ -101,6 +107,24 @@ pub async fn get_treasury_yields(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fred_guard_errs_without_env_var_and_ok_with_it() {
+        // Single test to avoid two tests racing on the same process-wide env var.
+        let saved = std::env::var("FRED_API_KEY").ok();
+
+        unsafe { std::env::remove_var("FRED_API_KEY") };
+        let err = fred_guard().unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
+
+        unsafe { std::env::set_var("FRED_API_KEY", "test-key") };
+        assert!(fred_guard().is_ok());
+
+        match saved {
+            Some(v) => unsafe { std::env::set_var("FRED_API_KEY", v) },
+            None => unsafe { std::env::remove_var("FRED_API_KEY") },
+        }
+    }
 
     #[test]
     fn observations_selection_returns_a_nonempty_brace_wrapped_selection() {

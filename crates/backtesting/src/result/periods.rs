@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, HashMap};
 use chrono::{Datelike, Weekday};
 
 use super::stats::{
-    calculate_periodic_returns, datetime_from_timestamp, infer_bars_per_year, partial_period_adjust,
+    calculate_periodic_returns, calculate_time_in_market, datetime_from_timestamp,
+    infer_bars_per_year, max_idle_within, partial_period_adjust,
 };
 use super::{BacktestResult, EquityPoint, PerformanceMetrics};
 use crate::position::Trade;
@@ -19,6 +20,9 @@ impl BacktestResult {
     /// the year's own running peak, starting at that opening equity.
     ///
     /// Years with no closed trades are omitted from the result.
+    /// `time_in_market` and `max_idle_secs` count every position open within
+    /// the year, whichever year it closed in, including one still open at the
+    /// end. A year with one position open in it has a `max_idle_secs` of 0.
     ///
     /// # Caveats
     ///
@@ -34,6 +38,10 @@ impl BacktestResult {
     /// - `total_signals` / `executed_signals`: these fields are `0` in
     ///   period breakdowns because signal records are not partitioned per
     ///   period.  Use [`BacktestResult::signals`] directly if needed.
+    /// - Open position costs: `total_commission`, `total_dividend_income` and
+    ///   `total_financing_cost` cover closed trades only.  The whole-run
+    ///   metrics also include the amounts accrued by a position still open at
+    ///   the end, so period totals need not sum to the whole-run totals.
     pub fn by_year(&self) -> BTreeMap<i32, PerformanceMetrics> {
         self.temporal_metrics(|ts| datetime_from_timestamp(ts).map(|dt| dt.year()))
     }
@@ -158,6 +166,20 @@ impl BacktestResult {
             }
         }
 
+        // Every position's span, open one included, sorted once by entry. O(T log T)
+        let run_end = self.equity_curve.last().map_or(0, |p| p.timestamp);
+        let mut spans: Vec<(i64, i64)> = self
+            .trades
+            .iter()
+            .map(|t| (t.entry_timestamp, t.exit_timestamp))
+            .chain(
+                self.open_position
+                    .iter()
+                    .map(|p| (p.entry_timestamp, run_end)),
+            )
+            .collect();
+        spans.sort_unstable();
+
         // Index range of each period in the time-ordered equity curve. O(N)
         let mut ranges: BTreeMap<K, (usize, usize)> = BTreeMap::new();
         for (i, p) in self.equity_curve.iter().enumerate() {
@@ -190,6 +212,18 @@ impl BacktestResult {
                     self.config.risk_free_rate,
                     self.config.bars_per_year,
                 );
+                let (start, end) = match (equity_slice.first(), equity_slice.last()) {
+                    (Some(first), Some(last)) => (first.timestamp, last.timestamp),
+                    _ => (0, 0),
+                };
+                let mut metrics = PerformanceMetrics {
+                    time_in_market: calculate_time_in_market(&self.trades, &equity_slice),
+                    max_idle_secs: max_idle_within(&spans, start, end),
+                    ..metrics
+                };
+                if let Some(pos) = &self.open_position {
+                    metrics.add_open_position_time(pos, &self.trades, start, end);
+                }
                 (key, partial_period_adjust(metrics, &equity_slice))
             })
             .collect()
@@ -220,6 +254,114 @@ fn rebase_drawdowns(points: &[EquityPoint]) -> Vec<EquityPoint> {
 mod tests {
     use super::super::fixtures::{equity_point, make_result, make_trade_timed, ts};
     use super::*;
+
+    #[test]
+    fn by_year_time_in_market_counts_only_time_held_that_year() {
+        let mut equity = Vec::new();
+        let mut t = ts("2022-06-01");
+        while t <= ts("2023-12-29") {
+            equity.push(equity_point(t, 10_000.0, 0.0));
+            t += 86_400;
+        }
+        let carried_in = make_trade_timed(100.0, 0.01, ts("2022-06-01"), ts("2023-01-31"));
+        let within = make_trade_timed(100.0, 0.01, ts("2023-03-01"), ts("2023-03-31"));
+        let result = make_result(vec![carried_in, within], equity);
+
+        let year = &result.by_year()[&2023];
+
+        let start = ts("2022-12-31");
+        let held = (ts("2023-01-31") - start) + (ts("2023-03-31") - ts("2023-03-01"));
+        let expected = held as f64 / (ts("2023-12-29") - start) as f64;
+        assert!(
+            (year.time_in_market - expected).abs() < 1e-9,
+            "{} vs {expected}",
+            year.time_in_market
+        );
+    }
+
+    #[test]
+    fn by_year_time_in_market_counts_a_position_closed_the_next_year() {
+        let mut equity = Vec::new();
+        let mut t = ts("2022-01-03");
+        while t <= ts("2023-12-29") {
+            equity.push(equity_point(t, 10_000.0, 0.0));
+            t += 86_400;
+        }
+        let closed_in_2022 = make_trade_timed(100.0, 0.01, ts("2022-02-01"), ts("2022-03-01"));
+        let carried_out = make_trade_timed(100.0, 0.01, ts("2022-06-01"), ts("2023-01-31"));
+        let result = make_result(vec![closed_in_2022, carried_out], equity);
+
+        let year = &result.by_year()[&2022];
+
+        let (start, end) = (ts("2022-01-03"), ts("2022-12-31"));
+        let held = (ts("2022-03-01") - ts("2022-02-01")) + (end - ts("2022-06-01"));
+        let expected = held as f64 / (end - start) as f64;
+        assert!(
+            (year.time_in_market - expected).abs() < 1e-9,
+            "{} vs {expected}",
+            year.time_in_market
+        );
+        assert_eq!(year.total_trades, 1);
+    }
+
+    #[test]
+    fn by_year_time_in_market_counts_a_position_still_open_at_the_end() {
+        use crate::position::{Position, PositionSide};
+        use crate::signal::Signal;
+
+        let mut equity = Vec::new();
+        let mut t = ts("2022-01-03");
+        while t <= ts("2023-12-29") {
+            equity.push(equity_point(t, 10_000.0, 0.0));
+            t += 86_400;
+        }
+        let closed_2022 = make_trade_timed(100.0, 0.01, ts("2022-02-01"), ts("2022-03-01"));
+        let closed_2023 = make_trade_timed(100.0, 0.01, ts("2023-02-01"), ts("2023-03-01"));
+        let opened = ts("2022-06-01");
+        let mut result = make_result(vec![closed_2022, closed_2023], equity);
+        result.open_position = Some(Position::new(
+            PositionSide::Long,
+            opened,
+            100.0,
+            10.0,
+            0.0,
+            Signal::long(opened, 100.0),
+        ));
+
+        let years = result.by_year();
+
+        let (start, end) = (ts("2022-01-03"), ts("2022-12-31"));
+        let held = (ts("2022-03-01") - ts("2022-02-01")) + (end - opened);
+        let expected = held as f64 / (end - start) as f64;
+        let held_2022 = years[&2022].time_in_market;
+        assert!(
+            (held_2022 - expected).abs() < 1e-9,
+            "{held_2022} vs {expected}"
+        );
+        assert_eq!(years[&2023].time_in_market, 1.0);
+    }
+
+    #[test]
+    fn by_year_max_idle_counts_a_trade_closed_the_next_year_as_held() {
+        let mut equity = Vec::new();
+        let mut t = ts("2022-01-03");
+        while t <= ts("2023-12-29") {
+            equity.push(equity_point(t, 10_000.0, 0.0));
+            t += 86_400;
+        }
+        let first = make_trade_timed(100.0, 0.01, ts("2022-01-10"), ts("2022-02-01"));
+        let carried_out = make_trade_timed(100.0, 0.01, ts("2022-03-01"), ts("2023-01-31"));
+        let last = make_trade_timed(100.0, 0.01, ts("2022-11-01"), ts("2022-12-01"));
+        let result = make_result(vec![first, carried_out, last], equity);
+
+        let years = result.by_year();
+
+        assert_eq!(
+            years[&2022].max_idle_secs,
+            ts("2022-03-01") - ts("2022-02-01")
+        );
+        assert_eq!(years[&2023].max_idle_secs, 0);
+    }
 
     // ── by_year ───────────────────────────────────────────────────────────────
 

@@ -50,6 +50,10 @@ pub fn ping_interval() -> Interval {
 /// Most WebSockets one client may hold open at once.
 pub const MAX_SOCKETS_PER_CLIENT: usize = 10;
 
+/// Most feed sources one `/v2/feeds/stream` socket may hold. Each `formType`
+/// of `sec-filings` is its own source, polled against sec.gov.
+pub const MAX_FEED_SOURCES: usize = 32;
+
 /// Most operations one `/graphql/ws` socket may run at once.
 pub const MAX_WS_OPERATIONS: usize = 10;
 
@@ -114,14 +118,28 @@ impl<T: InputType> CustomValidator<Vec<T>> for MaxBatch {
 /// may pass; each distinct value is its own cache entry.
 pub const MAX_ARG_LENGTH: usize = 128;
 
+/// Longest EDGAR full-text query, room for a boolean query over several
+/// quoted phrases.
+pub const MAX_FULL_TEXT_QUERY: usize = 512;
+
 /// GraphQL argument validator enforcing [`MAX_ARG_LENGTH`].
 pub struct MaxLength;
 
 impl CustomValidator<String> for MaxLength {
     fn check(&self, value: &String) -> Result<(), InputValueError<String>> {
-        if value.chars().count() > MAX_ARG_LENGTH {
+        MaxChars(MAX_ARG_LENGTH).check(value)
+    }
+}
+
+/// GraphQL argument validator capping a string at this many characters.
+pub struct MaxChars(pub usize);
+
+impl CustomValidator<String> for MaxChars {
+    fn check(&self, value: &String) -> Result<(), InputValueError<String>> {
+        if value.chars().count() > self.0 {
             return Err(InputValueError::custom(format!(
-                "must be at most {MAX_ARG_LENGTH} characters"
+                "must be at most {} characters",
+                self.0
             )));
         }
         Ok(())
@@ -131,8 +149,8 @@ impl CustomValidator<String> for MaxLength {
 /// Most results a Yahoo search or lookup may ask for.
 pub const MAX_SEARCH_RESULTS: u32 = 100;
 
-/// Most coins, matches or articles a crypto request may ask for: CoinGecko's
-/// page size, and the GDELT article cap.
+/// Most coins, matches or articles one crypto or news request may ask for:
+/// CoinGecko's page size, and the GDELT article cap.
 pub const MAX_CRYPTO_RESULTS: u32 = 250;
 
 /// Most auctions one Treasury request returns.
