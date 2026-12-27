@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 
 /// Statement types for financial data
 ///
-/// The `alias`es mirror the spellings [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing (axum path/query extraction, JSON) takes the same spellings parsing does.
+/// Deserializing (axum path/query extraction, JSON) takes the exact lowercase names
+/// and listed `alias`es. [`FromStr`](std::str::FromStr) also accepts other casing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]

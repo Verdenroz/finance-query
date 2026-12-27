@@ -20,6 +20,10 @@ const SUPPORTED_YEARS: RangeInclusive<i32> = 1900..=2200;
 
 /// Computes holidays for years 1900 through 2200. A range reaching outside
 /// them is an invalid parameter.
+///
+/// Apart from Juneteenth, listed from 2022, every year follows the current NYSE
+/// schedule, so earlier years are approximate. Martin Luther King Jr. Day, for
+/// example, was first observed in 1998.
 #[doc(hidden)]
 pub struct LocalMarketCalendarProvider;
 
