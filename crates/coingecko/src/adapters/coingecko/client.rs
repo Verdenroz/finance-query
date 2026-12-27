@@ -64,7 +64,7 @@ impl CoinGeckoClient {
             .markets_request(vs_currency, None, limit as usize)
             .send()
             .await?;
-        CoinGeckoClient::check_status(&resp)?;
+        let resp = CoinGeckoClient::check_quote_status(resp, vs_currency).await?;
         let list: Vec<CoinQuoteDTO> = resp.json().await?;
         Ok(list.into_iter().map(CoinQuote::from).collect())
     }
@@ -196,8 +196,7 @@ impl CoinGeckoClient {
         Ok(resp.json().await?)
     }
 
-    /// For a request about one coin, a 404 names an unknown coin id and a 400
-    /// an unknown quote currency.
+    /// For a request about one coin, a 404 names an unknown coin id.
     async fn check_coin_status(
         resp: reqwest::Response,
         id: &str,
@@ -208,6 +207,16 @@ impl CoinGeckoClient {
                 id,
                 format!("CoinGecko lists no coin with id '{id}'"),
             )),
+            _ => CoinGeckoClient::check_quote_status(resp, vs_currency).await,
+        }
+    }
+
+    /// For a request priced in a quote currency, a 400 names an unknown one.
+    async fn check_quote_status(
+        resp: reqwest::Response,
+        vs_currency: &str,
+    ) -> Result<reqwest::Response> {
+        match resp.status() {
             StatusCode::BAD_REQUEST => {
                 let body: serde_json::Value = resp.json().await.unwrap_or_default();
                 let reason = body["error"].as_str().unwrap_or("rejected");
@@ -376,6 +385,28 @@ mod tests {
 
         let err = test_client(&server.url())
             .coin_market("bitcoin", "zzz")
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_unknown_quote_currency_for_the_coin_list_is_an_invalid_parameter() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/coins/markets")
+            .match_query(mockito::Matcher::Any)
+            .with_status(400)
+            .with_body(r#"{"error":"invalid vs_currency"}"#)
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .coins("zzz", 10)
             .await
             .unwrap_err();
 
