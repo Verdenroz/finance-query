@@ -4,6 +4,7 @@ use async_graphql::{ComplexObject, Context, Result, SimpleObject, Value};
 use serde::Deserialize;
 
 use crate::AppState;
+use crate::graphql::budget::spend_coin_history;
 use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::limits::SYMBOL_COMPLEXITY;
@@ -168,7 +169,7 @@ impl GqlCoinQuote {
 
     /// TVL history for this coin's protocol, oldest first. Null when DefiLlama
     /// has no protocol by the coin's id, or with a field error when the fetch
-    /// fails.
+    /// fails or the request has already fetched history for 200 coins.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn tvl_history(
         &self,
@@ -178,6 +179,10 @@ impl GqlCoinQuote {
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
     ) -> Option<Page<GqlTvlPoint>> {
-        coin_field(ctx, protocol_tvl_history(ctx, &self.id, first, after).await)
+        let history = match spend_coin_history(ctx) {
+            Ok(()) => protocol_tvl_history(ctx, &self.id, first, after).await,
+            Err(refused) => Err(refused),
+        };
+        coin_field(ctx, history)
     }
 }

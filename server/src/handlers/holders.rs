@@ -149,7 +149,7 @@ mod tests {
                 None => build_rest_composite_selection(None, valid_fields, composite_fields),
             };
             let query = format!("{{ ticker(symbol: \"AAPL\") {{ {gql_field} {selection} }} }}");
-            let response = schema.execute(query).await;
+            let response = crate::graphql::execute(&schema, query.into()).await;
             let unknown: Vec<_> = response
                 .errors
                 .iter()

@@ -91,6 +91,30 @@ pub fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> 
         .collect()
 }
 
+/// The `[start of today, end of until]` window, in Unix seconds, that calendar
+/// events are collected in.
+///
+/// Today is the New York date at `now`, and each day runs from midnight UTC,
+/// the stamp an event dated that day carries. `until` may be the day before
+/// today, read as today, so a caller whose local date trails New York is not
+/// rejected.
+pub fn calendar_window(
+    until: chrono::NaiveDate,
+    now: chrono::DateTime<chrono::Utc>,
+) -> crate::error::Result<(i64, i64)> {
+    let today = now
+        .with_timezone(&chrono_tz::America::New_York)
+        .date_naive();
+    if until < today - chrono::Days::new(1) {
+        return Err(crate::error::FinanceError::invalid_parameter(
+            "until",
+            format!("{until} is before today ({today} in New York)"),
+        ));
+    }
+    let until = until.max(today);
+    Ok((midnight_epoch(today), midnight_epoch(until) + 86_399))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -98,6 +122,26 @@ mod tests {
 
     fn day(date: &str) -> NaiveDate {
         date.parse().unwrap()
+    }
+
+    #[test]
+    fn the_window_opens_at_midnight_utc_of_the_new_york_date() {
+        let nine_pm_in_new_york = "2026-12-29T02:00:00Z".parse().unwrap();
+
+        let (start, end) = calendar_window(day("2026-12-30"), nine_pm_in_new_york).unwrap();
+
+        assert_eq!(start, midnight_epoch(day("2026-12-28")));
+        assert_eq!(end, midnight_epoch(day("2026-12-31")) - 1);
+    }
+
+    #[test]
+    fn the_day_before_new_york_today_reads_as_today() {
+        let nine_pm_in_new_york = "2026-12-29T02:00:00Z".parse().unwrap();
+
+        let window = calendar_window(day("2026-12-27"), nine_pm_in_new_york).unwrap();
+
+        assert_eq!(window.1, midnight_epoch(day("2026-12-29")) - 1);
+        assert!(calendar_window(day("2026-12-26"), nine_pm_in_new_york).is_err());
     }
 
     #[test]

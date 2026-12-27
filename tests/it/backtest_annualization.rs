@@ -223,7 +223,7 @@ async fn portfolio_at(
 async fn a_mixed_portfolio_annualizes_each_symbol_on_its_calendar() {
     let result = portfolio_of(["ACME", "BTC-USD"]).await;
 
-    assert_eq!(result.symbols["ACME"].config.bars_per_year, 1_638.0);
+    assert_eq!(result.symbols["ACME"].config.bars_per_year, 1_764.0);
     assert_eq!(result.symbols["BTC-USD"].config.bars_per_year, 8_760.0);
     let volatility = result
         .portfolio_metrics
@@ -290,7 +290,7 @@ async fn crypto_risk_annualizes_on_the_crypto_calendar() {
     };
 
     let ratio = sharpe("BTC-USD").await / sharpe("ACME").await;
-    assert!((ratio - (8_760.0_f64 / 1_638.0).sqrt()).abs() < 1e-9);
+    assert!((ratio - (8_760.0_f64 / 1_764.0).sqrt()).abs() < 1e-9);
 }
 
 #[tokio::test]

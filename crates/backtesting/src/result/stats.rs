@@ -269,7 +269,7 @@ pub(super) fn calculate_periodic_returns(equity_curve: &[EquityPoint]) -> Vec<f6
 /// Convert an annual risk-free rate to a per-bar rate.
 ///
 /// `bars_per_year` controls the compounding frequency (e.g. 252 for daily US
-/// equity bars, 52 for weekly, 1638 for hourly). The resulting per-bar rate is
+/// equity bars, 52 for weekly, 1764 for hourly). The resulting per-bar rate is
 /// subtracted from each return before computing Sharpe/Sortino.
 fn annual_to_periodic_rf(annual_rate: f64, bars_per_year: f64) -> f64 {
     (1.0 + annual_rate).powf(1.0 / bars_per_year) - 1.0

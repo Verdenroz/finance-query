@@ -119,11 +119,10 @@ fn batch_dividends_query(
     let gql_range = crate::tools::helpers::range_to_gql(range.unwrap_or(DEFAULT_RANGE))?;
 
     let field_list = parse_fields(fields);
-    // "dividends" here is Vec<GqlDividend> (no per-symbol analytics, unlike
-    // single-symbol GqlDividends), so it needs its own nested sub-selection.
+    // Only `symbol` alone leaves the dividends out; any other name keeps them.
     let want_dividends = field_list
         .as_ref()
-        .map(|fs| fs.iter().any(|f| f == "dividends"))
+        .map(|fs| fs.iter().any(|f| f != "symbol"))
         .unwrap_or(true);
     let selection = build_batch_dividends_selection(want_dividends);
 
@@ -159,6 +158,13 @@ mod tests {
 
     fn fields(names: &[&str]) -> Vec<String> {
         names.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn batch_fields_naming_dividend_fields_keep_the_dividends() {
+        let query =
+            batch_dividends_query(&fields(&["AAPL"]), None, Some("amount".to_string())).unwrap();
+        assert!(query.contains("dividends { timestamp amount }"), "{query}");
     }
 
     #[test]

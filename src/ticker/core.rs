@@ -291,22 +291,9 @@ pub struct Ticker {
     edgar_facts_fetch: Arc<tokio::sync::Mutex<()>>,
 }
 
-/// The `[start of today, end of until]` UTC window, in Unix seconds, that
-/// `calendar` methods collect events in.
-///
-/// `until` may be the day before UTC today, read as today, so a caller whose
-/// local date is still a day behind UTC is not rejected.
+/// The window `calendar` methods collect events in, from today in New York.
 pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
-    let today = chrono::Utc::now().date_naive();
-    if until < today - chrono::Days::new(1) {
-        return Err(FinanceError::invalid_parameter(
-            "until",
-            format!("{until} is before today ({today} UTC)"),
-        ));
-    }
-    let until = until.max(today);
-    let midnight = |day: NaiveDate| day.and_time(chrono::NaiveTime::MIN).and_utc().timestamp();
-    Ok((midnight(today), midnight(until) + 86_399))
+    finance_query_base::support::calendar::calendar_window(until, chrono::Utc::now())
 }
 
 #[cfg(feature = "backtesting")]
@@ -1350,17 +1337,18 @@ impl Ticker {
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
     /// monthly options expirations, plus, when an `ECONOMIC` provider serves
     /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). The
-    /// window is in UTC, from the start of the current UTC day through the end
-    /// of `until`, and events are sorted ascending by timestamp.
+    /// window runs from midnight UTC of today's New York date through the end
+    /// of `until` (UTC), and events are sorted ascending by timestamp.
     ///
-    /// Options are best-effort: a symbol with no listed options contributes no
-    /// expiration events rather than failing the call.
+    /// A symbol with no listed options contributes no expiration events rather
+    /// than failing the call.
     ///
     /// # Errors
     ///
     /// Returns [`FinanceError::InvalidParameter`] when `until` is more than one
-    /// day before the current UTC day. The day before is read as today, so a
-    /// caller whose local date trails UTC is not rejected.
+    /// day before today's New York date. The day before is read as today, so a
+    /// caller whose local date trails New York is not rejected. Returns the
+    /// options error when the options fetch fails.
     pub async fn calendar(
         &self,
         until: NaiveDate,
@@ -1376,7 +1364,11 @@ impl Ticker {
         );
 
         let calendar_events = calendar_events?;
-        let options = options.ok();
+        let options = match options {
+            Ok(options) => Some(options),
+            Err(e) if e.is_not_served() || e.is_not_found() => None,
+            Err(e) => return Err(e),
+        };
         let extra_chains = match &options {
             Some(opts) => {
                 let dates = crate::models::calendar::uncounted_monthly_expirations(opts, window);
@@ -1388,7 +1380,13 @@ impl Ticker {
                 )
                 .await
                 .into_iter()
-                .filter_map(Result::ok)
+                .filter_map(|chain| {
+                    chain
+                        .inspect_err(|e| {
+                            tracing::warn!(target: module_path!(), "{} options chain failed: {e}", self.symbol);
+                        })
+                        .ok()
+                })
                 .collect()
             }
             None => Vec::new(),
@@ -1542,6 +1540,20 @@ mod tests {
         }
         let unavailable = FinanceError::no_provider_available(Capability::CORPORATE, Vec::new());
         assert!(split_dividends(Err(unavailable)).1.is_some());
+    }
+
+    #[tokio::test]
+    async fn calendar_fails_when_options_fail() {
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::failing_options("AAPL")))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+
+        let err = ticker.calendar(until).await.unwrap_err();
+
+        assert!(err.to_string().contains("options upstream failed"), "{err}");
     }
 
     #[tokio::test]
@@ -1795,40 +1807,6 @@ mod tests {
         assert_eq!(ticker.translate_lang, Some(ja));
     }
 
-    #[test]
-    fn calendar_window_covers_today_through_until_inclusive() {
-        let today = chrono::Utc::now().date_naive();
-        let until = today + chrono::Days::new(3);
-        let (start, end) = calendar_window(until).unwrap();
-
-        let midnight = |d: NaiveDate| d.and_time(chrono::NaiveTime::MIN).and_utc().timestamp();
-        assert_eq!(start, midnight(today));
-        assert_eq!(end, midnight(until + chrono::Days::new(1)) - 1);
-    }
-
-    #[test]
-    fn calendar_window_accepts_today() {
-        assert!(calendar_window(chrono::Utc::now().date_naive()).is_ok());
-    }
-
-    #[test]
-    fn calendar_window_reads_the_day_before_utc_today_as_today() {
-        let today = chrono::Utc::now().date_naive();
-        assert_eq!(
-            calendar_window(today - chrono::Days::new(1)).unwrap(),
-            calendar_window(today).unwrap()
-        );
-    }
-
-    #[test]
-    fn calendar_window_rejects_two_days_past() {
-        let two_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(2);
-        assert!(matches!(
-            calendar_window(two_days_ago),
-            Err(FinanceError::InvalidParameter { .. })
-        ));
-    }
-
     #[tokio::test]
     async fn calendar_rejects_a_past_date() {
         let ticker = Ticker::builder("AAPL")
@@ -1836,9 +1814,9 @@ mod tests {
             .build()
             .await
             .unwrap();
-        let two_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(2);
+        let three_days_ago = chrono::Utc::now().date_naive() - chrono::Days::new(3);
 
-        let err = ticker.calendar(two_days_ago).await.unwrap_err();
+        let err = ticker.calendar(three_days_ago).await.unwrap_err();
 
         assert!(
             matches!(err, FinanceError::InvalidParameter { .. }),

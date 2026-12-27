@@ -354,7 +354,19 @@ impl PerformanceMetrics {
         first: i64,
         last: i64,
     ) {
-        if last <= first {
+        self.add_open_position_span(pos, trades, last, last - first);
+    }
+
+    /// Add the span a still-open position has held from its last logged exit
+    /// until `held_to` to `time_in_market`, as a share of `run_span` seconds.
+    pub(crate) fn add_open_position_span(
+        &mut self,
+        pos: &Position,
+        trades: &[Trade],
+        held_to: i64,
+        run_span: i64,
+    ) {
+        if run_span <= 0 {
             return;
         }
         let counted_to = trades
@@ -363,9 +375,8 @@ impl PerformanceMetrics {
             .map(|t| t.exit_timestamp)
             .max()
             .unwrap_or(pos.entry_timestamp);
-        let span = (last - first) as f64;
-        let open_span = (last - counted_to).max(0) as f64;
-        self.time_in_market = (self.time_in_market + open_span / span).min(1.0);
+        let open_span = (held_to - counted_to).max(0) as f64;
+        self.time_in_market = (self.time_in_market + open_span / run_span as f64).min(1.0);
     }
 
     /// Calculate performance metrics from trades and equity curve.
