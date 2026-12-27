@@ -221,6 +221,30 @@ mod tests {
     use super::super::fixtures::{equity_point, make_result, make_trade_timed, ts};
     use super::*;
 
+    #[test]
+    fn by_year_time_in_market_counts_only_time_held_that_year() {
+        let mut equity = Vec::new();
+        let mut t = ts("2022-06-01");
+        while t <= ts("2023-12-29") {
+            equity.push(equity_point(t, 10_000.0, 0.0));
+            t += 86_400;
+        }
+        let carried_in = make_trade_timed(100.0, 0.01, ts("2022-06-01"), ts("2023-01-31"));
+        let within = make_trade_timed(100.0, 0.01, ts("2023-03-01"), ts("2023-03-31"));
+        let result = make_result(vec![carried_in, within], equity);
+
+        let year = &result.by_year()[&2023];
+
+        let start = ts("2022-12-31");
+        let held = (ts("2023-01-31") - start) + (ts("2023-03-31") - ts("2023-03-01"));
+        let expected = held as f64 / (ts("2023-12-29") - start) as f64;
+        assert!(
+            (year.time_in_market - expected).abs() < 1e-9,
+            "{} vs {expected}",
+            year.time_in_market
+        );
+    }
+
     // ── by_year ───────────────────────────────────────────────────────────────
 
     #[test]

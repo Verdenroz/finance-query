@@ -372,6 +372,14 @@ pub(super) fn calculate_win_loss_durations(trades: &[Trade]) -> (Option<f64>, Op
 /// summing trades would double-count the overlap, and a position that only
 /// ever scaled out leaves nothing but partial trades in the log.
 pub(super) fn calculate_time_in_market(trades: &[Trade], equity_curve: &[EquityPoint]) -> f64 {
+    let (start, end) = match (equity_curve.first(), equity_curve.last()) {
+        (Some(first), Some(last)) if last.timestamp > first.timestamp => {
+            (first.timestamp, last.timestamp)
+        }
+        _ => return 0.0,
+    };
+    let held = |(entry, exit): (i64, i64)| (exit.min(end) - entry.max(start)).max(0);
+
     let mut total_duration_secs: i64 = 0;
     let mut current: Option<(i64, i64)> = None;
     for t in trades {
@@ -380,25 +388,18 @@ pub(super) fn calculate_time_in_market(trades: &[Trade], equity_curve: &[EquityP
                 *max_exit = (*max_exit).max(t.exit_timestamp);
             }
             _ => {
-                if let Some((entry, max_exit)) = current {
-                    total_duration_secs += max_exit - entry;
+                if let Some(span) = current {
+                    total_duration_secs += held(span);
                 }
                 current = Some((t.entry_timestamp, t.exit_timestamp));
             }
         }
     }
-    if let Some((entry, max_exit)) = current {
-        total_duration_secs += max_exit - entry;
+    if let Some(span) = current {
+        total_duration_secs += held(span);
     }
 
-    let backtest_secs = match (equity_curve.first(), equity_curve.last()) {
-        (Some(first), Some(last)) if last.timestamp > first.timestamp => {
-            last.timestamp - first.timestamp
-        }
-        _ => return 0.0,
-    };
-
-    (total_duration_secs as f64 / backtest_secs as f64).min(1.0)
+    (total_duration_secs as f64 / (end - start) as f64).min(1.0)
 }
 
 /// Longest stretch (seconds) with no trade open: each entry, in entry order,
