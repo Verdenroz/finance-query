@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use finance_query::{Provider, Providers};
-use finance_query_mcp::tools::chart;
+use finance_query_mcp::tools::{chart, dividends};
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
 use rmcp::model::ErrorCode;
 
@@ -32,4 +32,36 @@ async fn batch_charts_reject_start_and_end() {
         let err = result.expect_err("batch chart accepted a date range");
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS, "{}", err.message);
     }
+}
+
+#[tokio::test]
+async fn batch_dividends_reject_a_zero_limit() {
+    // Nothing listens on the discard port, so an accepted call stays offline.
+    let providers = Providers::builder()
+        .providers([Provider::Yahoo])
+        .endpoint(Provider::Yahoo, "http://127.0.0.1:9")
+        .build()
+        .await
+        .unwrap();
+    let providers = Arc::new(providers);
+    let schema = graphql::build_schema(AppState {
+        cache: Cache::new(None).await,
+        stream_hub: StreamHub::new(),
+        feed_hub: FeedHub::new(),
+        providers: providers.clone(),
+    });
+
+    let symbols = "AAPL,KO".to_string();
+    let result = providers
+        .scope(dividends::get_dividends(
+            &schema,
+            symbols,
+            None,
+            None,
+            Some(0),
+            None,
+        ))
+        .await;
+    let err = result.expect_err("batch dividends accepted a zero limit");
+    assert_eq!(err.code, ErrorCode::INVALID_PARAMS, "{}", err.message);
 }

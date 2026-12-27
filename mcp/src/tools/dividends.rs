@@ -1,6 +1,7 @@
 use async_graphql::connection::{CursorType, OpaqueCursor};
 use finance_query::TimeRange;
 use finance_query_server::graphql::FinanceSchema;
+use finance_query_server::graphql::pagination::ZERO_PAGE_SIZE;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 use serde_json::{Value, json};
 
@@ -178,6 +179,9 @@ async fn get_many_dividends(
     limit: Option<u32>,
     cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
+    if limit == Some(0) {
+        return Err(invalid_params(ZERO_PAGE_SIZE));
+    }
     let start = page_start(cursor.as_deref())?;
     let query = batch_dividends_query(&syms, range, fields)?;
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
