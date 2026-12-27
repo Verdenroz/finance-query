@@ -1,5 +1,5 @@
 //! US Treasury securities auction services, provider-routed through
-//! `Capability::ECONOMIC` (FiscalData is the only provider that serves them).
+//! `Capability::ECONOMIC` (TreasuryDirect, under `Provider::FiscalData`, serves them).
 
 use std::sync::Arc;
 
