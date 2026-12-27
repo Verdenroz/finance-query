@@ -484,11 +484,17 @@ fn aggregate_oos_metrics(
         risk_free_rate,
         bars_per_year,
     );
-    for pos in windows
-        .iter()
-        .filter_map(|w| w.out_of_sample.open_position.as_ref())
-    {
-        metrics.add_open_position_totals(pos);
+    let run_span = match (combined_equity.first(), combined_equity.last()) {
+        (Some(first), Some(last)) => last.timestamp - first.timestamp,
+        _ => 0,
+    };
+    for oos in windows.iter().map(|w| &w.out_of_sample) {
+        if let Some(pos) = &oos.open_position {
+            metrics.add_open_position_totals(pos);
+            if let Some(held_to) = oos.equity_curve.last() {
+                metrics.add_open_position_span(pos, &oos.trades, held_to.timestamp, run_span);
+            }
+        }
     }
     metrics
 }

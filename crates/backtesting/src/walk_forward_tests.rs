@@ -607,3 +607,29 @@ fn test_aggregate_oos_equity_timestamps_are_gapless_across_windows() {
         "First combined timestamp should equal the first OOS equity point timestamp"
     );
 }
+
+#[test]
+fn aggregate_time_in_market_includes_open_positions() {
+    let candles = make_candles(&trending_prices(30));
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+    let config = BacktestConfig::builder()
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let report = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(20)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |_| LongOnFirstBar)
+        .unwrap();
+    let oos = &report.windows[0].out_of_sample;
+    assert!(oos.open_position.is_some());
+    assert!(oos.metrics.time_in_market > 0.0);
+    assert!(
+        (report.aggregate_metrics.time_in_market - oos.metrics.time_in_market).abs() < 1e-12,
+        "aggregate {} window {}",
+        report.aggregate_metrics.time_in_market,
+        oos.metrics.time_in_market
+    );
+}
