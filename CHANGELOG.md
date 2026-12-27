@@ -5,18 +5,111 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (draft vs v4.0.0-rc.2)
+## [4.0.0-rc.3] - 2026-12-27
 
 <!-- soothfast:notes -->
-<!-- ### Overview -->
-<!-- What this release means for someone using it. One paragraph. -->
+### 📖 Overview
 
-<!-- ### Upgrade notes -->
-<!-- What a consumer has to do. "Nothing" is a useful answer. -->
+The third release candidate is ready for the new year. House trade lookups
+failed for the first days of every year until the Clerk posted the new
+archive, and Treasury yields without a year failed from New Year's Eve in
+New York until Treasury posted the new file. Both now fall back to the
+previous year (#1236, #1302). Treasury auctions come from TreasuryDirect,
+since FiscalData's auction tables stopped updating in October (#1305).
+
+Most of the rest is about telling a failure from an empty answer. A
+provider that fails no longer turns into an empty list, a not-found or a
+missing symbol: calendar and indices report failed symbols beside their
+results, a calendar whose options fetch failed says so, a Yahoo news
+outage or a blocked Senate scan is an error, and when every provider
+fails, dispatch returns the error most worth retrying. The fixes also
+correct backtest warmups, higher-timeframe bars, annualisation on hourly
+bars, and forex prices from Massive and Alpha Vantage.
+
+### ⬆️ Upgrade notes
+
+Coming from 3.4, apply the rc.1 and rc.2 Upgrade notes first, then these.
+The type changes below fail to compile. The rest change results with no
+change on your side; each entry under "Results that change" says what
+moved.
+
+**Types**
+
+- `EarningsSurprise::date` is replaced by `period_end`, the quarter the
+  result covers, and `report_date`, the day it was announced (#1227).
+- `TranscriptParagraph::start` and `end` are `Option<f64>`, `None` for a
+  paragraph without timing where they were `0.0` (#1289).
+- `FactUnit::filed` is `filing_date`, and `CalendarDetail::Ipo`'s
+  `actions` is `status`. JSON, GraphQL and DataFrame names are unchanged
+  (#1288).
+- `TreasuryAuction::record_date` and `UpcomingAuction::record_date` are
+  removed. For a held auction it repeated `issue_date`; read that instead
+  (#1305).
+- `EventKind` variants are non-exhaustive. Code outside the library can no
+  longer construct one, and destructures it with `..`, such as
+  `EventKind::ExDividend { amount, .. }` (#1281).
+- `ExchangeCode::Tyo` and `ExchangeCode::Krx` are removed, and "TYO" and
+  "KRX" no longer parse. Neither matched anything in a screener. Use
+  `ExchangeCode::Jpx` for Tokyo, and `ExchangeCode::Ksc` (KOSPI) or
+  `ExchangeCode::Koe` (KOSDAQ) for Korea (#1283).
+- `ScreenerPeerGroup::UsFundTechnology` is removed. It matched no rows;
+  screen funds with `FundCategory.is(ScreenerFundCategory::UsTechnology)`
+  instead (#1303).
+- `"1M"` no longer parses as an `Interval`. It read as one minute, where
+  most tools read it as one month. Write `"1m"` or `"1mo"`. "2M", "5M",
+  "15M" and "30M" still parse as minutes (#1301).
+
+**Results that change**
+
+- `CryptoQuote::symbol` is the base ticker (`BTC`) from every provider.
+  Massive returned `X:BTCUSD`, FMP `BTCUSD` and Alpha Vantage the casing
+  passed in. From Massive, `CryptoQuote::id` is the requested `BTC`
+  (#1287).
+- `ForexQuote::price` from Massive and Alpha Vantage is the bid-ask
+  midpoint where it was the bid, half a spread higher. Read `bid` for the
+  old value (#1257).
+- Annualised metrics count a session's partial last bar. Hourly and
+  90-minute US equity bars count 7 and 5 bars a session, 1,764 and 1,260 a
+  year where they used 1,638 and 1,092, and 90-minute bars over a 23-hour
+  futures session count 16 a session, 4,032 a year. An hourly Sharpe ratio
+  reads about 3.8% higher. Intervals that divide the session evenly are
+  unchanged (#1309).
+- A 5d higher timeframe is one bar per local trading week, closing on the
+  week's last candle, where it was fixed five-day windows counted from
+  1970. Backtests that read a 5d timeframe change (#1285).
+- `RsiReversal`, `DonchianBreakout` and strategies built on `lag`,
+  `highest` or `lowest` start one bar later, and a strategy that reads a
+  scoped custom series starts where that series is first defined (#1260,
+  #1262).
+- `Ticker::calendar` returns the options error when the options fetch
+  fails, and `Tickers::calendar` reports it in `errors` under the symbol
+  and keeps the events that loaded (#1304). The calendar window opens on
+  today's New York date, so today's dividends and expirations stay in all
+  day (#1307).
+- `etf_profile` on a symbol that is not a fund returns `SymbolNotFound`
+  from Yahoo and FMP, where it returned an empty profile (#1255).
+- When every provider fails, the error returned is the most useful one: a
+  retriable error beats a not-found, and a not-found beats a key or plan
+  error (#1300). A Yahoo news outage returns the upstream error, not
+  `SymbolNotFound` (#1282), and a Senate scan whose report pages all fail
+  is an error, not an empty result (#1316).
+- Massive answers a dated options request with no contracts as not found,
+  so the next options provider is tried. With Massive as the only options
+  provider, that date is an error where it was an empty chain (#1315).
+- Crypto and forex market news carry a sentiment score with the
+  `sentiment` feature, like every other news call (#1314).
+
+REST, GraphQL and MCP clients should also read the server and MCP
+changelogs: calendar and indices return objects, upstream failures answer
+502, the risk default is one year, and several fields are renamed or
+nullable.
 <!-- /soothfast:notes -->
 
 ### 💥 Breaking changes
 
+- Read Treasury auctions from TreasuryDirect (#1305)
+- screener: Drop an empty peer group value (#1303)
+- Reject "1M" as an ambiguous interval (#1301)
 - Report the base ticker on CryptoQuote (#1287)
 - server: Answer upstream failures with 502 (#1291)
 - Return errors from calendar and indices (#1293)
@@ -37,6 +130,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- server: Release feed sources on every exit path (#1320)
+- server: Cap the sources one feeds socket holds (#1319)
+- mcp: Reject a zero page limit in run_backtest (#1318)
+- senate: Fail a scan whose report pages all fail (#1316)
+- massive: Let an expiry with no contracts fall through (#1315)
+- Score crypto and forex news sentiment (#1314)
+- server: Cap coin TVL history fetches per request (#1313)
+- Keep batch data when fields name its fields (#1311)
+- backtest: Count open positions in walk-forward market time (#1310)
+- Count a session's partial last bar in a year (#1309)
+- kraken: Drop the repeated open candle (#1308)
+- Open the calendar window on the New York date (#1307)
+- alphavantage: Quote batches past 100 symbols (#1306)
+- Report failed options fetches in calendar (#1304)
+- Keep treasury yields working in a new year (#1302)
+- Report the most useful error when every provider fails (#1300)
 - server: Total stream symbols across sockets (#1280)
 - feeds: Allow '>' inside a quoted attribute (#1271)
 - yahoo: Error from sector P/E when all fail (#1268)
@@ -108,41 +217,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - cftc: Map NG=F to the NYMEX natural gas code (#1213)
 - Pass the new unnecessary_lazy_evaluations lint (#1212)
 
+### ⚡ Performance
+
+- defillama: Share one lite list download (#1312)
+
 ### 📝 Documentation
 
+- Say crypto and forex news fall back to GDELT (#1317)
 - Correct three field descriptions (#1274)
 
 ### 🔧 Internal
 
+- Accept new probe fields into probes.lock (#1299)
 - Turn on the soothfast accept comment (#1297)
 - Bump soothfast to 0.17.1, one lock file per docs bind (#1295)
 - Stop starting the SDK publish on tags (#1296)
 - Check indicators against TA-Lib (#1123)
 - Give the SDK publish plain cargo output (#1206)
 - Start the SDK publish from the tag workflow (#1205)
-
----
-
-### 🔍 API surface
-
-```
-CHANGED  finance_query::CalendarDetail (signature)
-CHANGED  finance_query::CryptoQuote (body)
-CHANGED  finance_query::EarningsSurprise (signature)
-CHANGED  finance_query::EdgarSubmissions (body)
-CHANGED  finance_query::EventKind (body)
-CHANGED  finance_query::ExchangeCode (signature)
-CHANGED  finance_query::FactUnit (signature)
-CHANGED  finance_query::MarketCalendarEntry::vec_to_dataframe (body)
-CHANGED  finance_query::ScreenerQuote (body)
-CHANGED  finance_query::TranscriptParagraph (signature)
-CHANGED  finance_query::quote::NetSharePurchaseActivity (body)
-CHANGED  finance_query::risk::drawdown::max_drawdown (body)
-CHANGED  finance_query::risk::max_drawdown (body)
-CHANGED  finance_query::tickers::core::Tickers::charts (body)
-CHANGED  finance_query::tickers::core::Tickers::quotes (body)
-```
-
 
 ## [4.0.0-rc.2] - 2026-12-21
 
