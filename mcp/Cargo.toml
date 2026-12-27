@@ -70,6 +70,7 @@ axum = "0.8"
 # compiled into the production binary (this crate isn't published anyway).
 soothfast = { version = "0.17.1", features = ["runner"] }
 tower = "0.5"
+mockito.workspace = true
 
 [[bench]]
 name = "soothfast-routes"
