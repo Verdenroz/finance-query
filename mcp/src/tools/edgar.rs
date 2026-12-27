@@ -1,7 +1,7 @@
 use finance_query_server::graphql::FinanceSchema;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 
-use crate::error::{invalid_params, ser_err};
+use crate::error::ser_err;
 use crate::tools::gql::{
     DEFAULT_MCP_PAGE_SIZE, EDGAR_FACTS_COMPOSITE_FIELDS, EDGAR_SUBMISSIONS_COMPOSITE_FIELDS,
     GQL_EDGAR_FACTS_DEFAULT_FIELDS, GQL_EDGAR_FACTS_VALID_FIELDS,
@@ -11,8 +11,9 @@ use crate::tools::gql::{
 };
 fn edgar_guard() -> Result<(), McpError> {
     if std::env::var("EDGAR_EMAIL").is_err() {
-        return Err(invalid_params(
+        return Err(McpError::internal_error(
             "EDGAR not configured — set the EDGAR_EMAIL environment variable to enable SEC EDGAR tools",
+            None,
         ));
     }
     Ok(())
@@ -172,7 +173,8 @@ mod tests {
         let saved = std::env::var("EDGAR_EMAIL").ok();
 
         unsafe { std::env::remove_var("EDGAR_EMAIL") };
-        assert!(edgar_guard().is_err());
+        let err = edgar_guard().unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INTERNAL_ERROR);
 
         unsafe { std::env::set_var("EDGAR_EMAIL", "test@example.com") };
         assert!(edgar_guard().is_ok());
