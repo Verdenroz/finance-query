@@ -263,21 +263,28 @@ fn bulk_quote_to_canonical(q: &BulkQuoteDTO) -> QuoteSummaryResponse {
     })
 }
 
-/// Fetch canonical quote summaries for many symbols in one request.
+/// Most symbols `REALTIME_BULK_QUOTES` takes in one request.
+const BULK_QUOTE_LIMIT: usize = 100;
+
+/// Fetch canonical quote summaries for many symbols, 100 per request.
 ///
 /// Alpha Vantage's `REALTIME_BULK_QUOTES` takes up to 100 comma-separated
-/// symbols, so an N-symbol batch costs one request instead of N, which matters on
-/// the 25 req/day free tier. Note this endpoint is premium-only; on a free key
-/// it errors and `ProviderSet` falls back to per-symbol fetches.
+/// symbols, so a batch costs one request per 100 symbols instead of one per
+/// symbol, which matters on the 25 req/day free tier. Note this endpoint is
+/// premium-only; on a free key it errors and `ProviderSet` falls back to
+/// per-symbol fetches.
 pub async fn fetch_quotes_batch_response(
     symbols: &[&str],
 ) -> Result<Vec<(String, QuoteSummaryResponse)>> {
-    let joined = symbols.join(",");
-    let quotes = realtime_bulk_quotes(&joined).await?;
-    Ok(quotes
-        .iter()
-        .map(|q| (q.symbol.clone(), bulk_quote_to_canonical(q)))
-        .collect())
+    let mut quotes = Vec::with_capacity(symbols.len());
+    for chunk in symbols.chunks(BULK_QUOTE_LIMIT) {
+        let rows = realtime_bulk_quotes(&chunk.join(",")).await?;
+        quotes.extend(
+            rows.iter()
+                .map(|q| (q.symbol.clone(), bulk_quote_to_canonical(q))),
+        );
+    }
+    Ok(quotes)
 }
 
 #[cfg(test)]
@@ -627,5 +634,46 @@ mod tests {
             msg.contains("premium endpoint"),
             "expected error to include AV info text, got: {msg}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_batch_over_100_symbols_quotes_every_symbol() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "REALTIME_BULK_QUOTES".into(),
+            ))
+            .with_status(200)
+            .with_body_from_request(|req| {
+                let query = req
+                    .path_and_query()
+                    .split_once('?')
+                    .map(|(_, q)| q.to_string())
+                    .unwrap_or_default();
+                let symbols = query
+                    .split('&')
+                    .find_map(|kv| kv.strip_prefix("symbol="))
+                    .unwrap_or("")
+                    .replace("%2C", ",");
+                let data: Vec<_> = symbols
+                    .split(',')
+                    .take(100)
+                    .map(|s| serde_json::json!({ "symbol": s, "close": "1.0" }))
+                    .collect();
+                serde_json::json!({ "endpoint": "Realtime Bulk Quotes", "data": data })
+                    .to_string()
+                    .into()
+            })
+            .create_async()
+            .await;
+        let symbols: Vec<String> = (0..150).map(|i| format!("S{i}")).collect();
+        let refs: Vec<&str> = symbols.iter().map(String::as_str).collect();
+        let quotes =
+            super::super::with_mock_server(&server.url(), fetch_quotes_batch_response(&refs))
+                .await
+                .unwrap();
+        assert_eq!(quotes.len(), 150);
     }
 }
