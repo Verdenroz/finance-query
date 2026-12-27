@@ -122,10 +122,8 @@ fn batch_dividends_query(
 
     let field_list = parse_fields(fields);
     // Only `symbol` alone leaves the dividends out; any other name keeps them.
-    let want_dividends = field_list
-        .as_ref()
-        .map(|fs| fs.iter().any(|f| f != "symbol"))
-        .unwrap_or(true);
+    let want_dividends =
+        field_list.is_none_or(|fs| fs.is_empty() || fs.iter().any(|f| f != "symbol"));
     let selection = build_batch_dividends_selection(want_dividends);
 
     let syms_literal = gql_string_list_literal(syms);
@@ -209,6 +207,12 @@ mod tests {
     fn batch_dividends_default_to_the_full_history() {
         let query = batch_dividends_query(&fields(&["AAPL", "KO"]), None, None).unwrap();
         assert!(query.contains("range: MAX"), "{query}");
+    }
+
+    #[test]
+    fn batch_dividends_with_empty_fields_keep_the_dividends() {
+        let query = batch_dividends_query(&fields(&["AAPL"]), None, Some(String::new())).unwrap();
+        assert!(query.contains("dividends { timestamp amount }"), "{query}");
     }
 
     fn batch_response(count: usize) -> Value {
