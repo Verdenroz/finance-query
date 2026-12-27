@@ -3057,6 +3057,7 @@
         "[].auctionDate": "sometimes",
         "[].cusip": "sometimes",
         "[].issueDate": "sometimes",
+        "[].offeringAmount": "always",
         "[].offeringAmt": "sometimes",
         "[].recordDate": "sometimes",
         "[].reopening": "sometimes",
