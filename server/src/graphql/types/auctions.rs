@@ -11,7 +11,6 @@ use serde::Deserialize;
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlTreasuryAuction {
-    pub record_date: String,
     pub cusip: String,
     pub security_type: String,
     pub security_term: String,
@@ -43,7 +42,6 @@ pub struct GqlTreasuryAuction {
 #[graphql(rename_fields = "camelCase")]
 #[serde(rename_all = "camelCase", default)]
 pub struct GqlUpcomingAuction {
-    pub record_date: String,
     pub security_type: String,
     pub security_term: String,
     pub cusip: String,

@@ -64,7 +64,7 @@ impl EconomicIndicator {
 ///
 /// Routes through [`Capability::ECONOMIC`]. [`EconomicIndicator`] needs a
 /// series id you already know; this handle is how you find one. FRED serves
-/// the catalog searches; US Treasury FiscalData serves the auction methods.
+/// the catalog searches; TreasuryDirect serves the auction methods.
 pub struct EconomicCatalog {
     providers: Arc<ProviderSet>,
 }
@@ -119,8 +119,8 @@ impl EconomicCatalog {
     /// auction date first.
     ///
     /// Covers auctions from announcement onwards, so the newest rows carry
-    /// their terms with the result figures still unset. US Treasury FiscalData
-    /// is the only provider.
+    /// their terms with the result figures still unset. TreasuryDirect, under
+    /// `Provider::FiscalData`, is the only provider.
     pub async fn treasury_auctions(
         &self,
         query: &TreasuryAuctionQuery,
@@ -140,7 +140,7 @@ impl EconomicCatalog {
     /// Fetch the US Treasury auctions scheduled for today or later (US
     /// Eastern time), soonest first.
     ///
-    /// US Treasury FiscalData is the only provider.
+    /// TreasuryDirect, under `Provider::FiscalData`, is the only provider.
     pub async fn upcoming_auctions(&self) -> Result<Vec<UpcomingAuction>> {
         dispatch_via!(
             self,

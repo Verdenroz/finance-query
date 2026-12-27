@@ -14,12 +14,9 @@ use mockito::{Matcher, Server};
 async fn fiscaldata_endpoint_reaches_the_client_without_a_key() {
     let mut server = Server::new_async().await;
     let auctions = server
-        .mock(
-            "GET",
-            "/services/api/fiscal_service/v1/accounting/od/auctions_query",
-        )
+        .mock("GET", "/TA_WS/securities/search")
         .match_query(Matcher::Any)
-        .with_body(r#"{"data":[],"meta":{"total-pages":0}}"#)
+        .with_body("[]")
         .expect(1)
         .create_async()
         .await;
