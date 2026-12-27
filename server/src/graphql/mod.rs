@@ -5,6 +5,7 @@
 //! - `GET  /graphql`: Apollo Sandbox / Playground UI
 //! - `GET  /graphql/ws`: WebSocket subscription endpoint (graphql-ws protocol)
 
+mod budget;
 pub mod error;
 pub mod fields;
 pub mod literals;
@@ -36,7 +37,7 @@ pub fn build_schema(state: AppState) -> FinanceSchema {
     Schema::build(QueryRoot::default(), EmptyMutation, SubscriptionRoot)
         .data(state)
         .limit_depth(20)
-        .limit_complexity(2000)
+        .limit_complexity(crate::limits::MAX_COMPLEXITY)
         .finish()
 }
 
@@ -48,7 +49,7 @@ pub fn execute(
     schema: &FinanceSchema,
     request: async_graphql::Request,
 ) -> BoxFuture<'_, async_graphql::Response> {
-    Box::pin(schema.execute(request))
+    Box::pin(schema.execute(budget::with_budget(request)))
 }
 
 /// HTTP handler: execute a GraphQL query or mutation.

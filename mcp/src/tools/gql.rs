@@ -600,9 +600,11 @@ pub async fn execute_query(
     query: &str,
     variables: async_graphql::Variables,
 ) -> Result<serde_json::Value, McpError> {
-    let response: Response = schema
-        .execute(async_graphql::Request::new(query).variables(variables))
-        .await;
+    let response: Response = finance_query_server::graphql::execute(
+        schema,
+        async_graphql::Request::new(query).variables(variables),
+    )
+    .await;
 
     if !response.errors.is_empty() {
         return Err(gql_errors_to_mcp(&response.errors));

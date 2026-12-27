@@ -86,6 +86,13 @@ pub const MAX_BATCH: usize = 100;
 /// however many aliases it uses.
 pub const SYMBOL_COMPLEXITY: usize = 10;
 
+/// Complexity limit of one GraphQL request.
+pub const MAX_COMPLEXITY: usize = 2000;
+
+/// Coins one request may fetch TVL history for: as many upstream fetches as the
+/// complexity limit allows a root field.
+pub const COIN_HISTORY_BUDGET: usize = MAX_COMPLEXITY / SYMBOL_COMPLEXITY;
+
 /// The error a list over [`MAX_BATCH`] gets on every surface.
 pub fn batch_too_large() -> String {
     format!("a request may name at most {MAX_BATCH} entries")
