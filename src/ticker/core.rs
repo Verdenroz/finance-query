@@ -918,7 +918,7 @@ impl Ticker {
     }
 
     /// Fetch daily short-volume data via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently Massive only).
+    /// [`Capability::FUNDAMENTALS`] provider (FINRA or Massive).
     pub async fn short_volume(&self) -> Result<Vec<crate::models::fundamentals::ShortVolume>> {
         ticker_fetch!(
             self,
@@ -1081,7 +1081,7 @@ impl Ticker {
     }
 
     /// Fetch earnings-surprise history (most recent first) via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (FMP or Alpha Vantage).
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo, Alpha Vantage, or FMP).
     pub async fn earnings_surprises(
         &self,
     ) -> Result<Vec<crate::models::fundamentals::EarningsSurprise>> {

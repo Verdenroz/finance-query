@@ -99,7 +99,7 @@ pub(crate) fn api_routes() -> Router {
         .route("/dividends/{symbol}", get(events::get_dividends))
         // GET /v2/dividends?symbols=<csv>&range=<str>
         .route("/dividends", get(events::get_batch_dividends))
-        // GET /v2/earnings-surprises/{symbol} (currently FMP and Alpha Vantage)
+        // GET /v2/earnings-surprises/{symbol} (Yahoo, Alpha Vantage, or FMP)
         .route(
             "/earnings-surprises/{symbol}",
             get(analysis::get_earnings_surprises),

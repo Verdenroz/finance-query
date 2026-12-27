@@ -3933,7 +3933,7 @@ type GqlTicker {
 	"""
 	companyProfile: GqlCompanyProfile!
 	"""
-	Earnings-surprise history (currently FMP and Alpha Vantage).
+	Earnings-surprise history (Yahoo, Alpha Vantage, or FMP).
 	"""
 	earningsSurprises: GqlEarningsSurpriseHistory!
 	"""
