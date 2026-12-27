@@ -12,7 +12,7 @@ pub mod rejections;
 pub mod responses;
 pub mod services;
 
-use finance_query::feeds::FeedSource;
+use finance_query::feeds::{FeedEntry, FeedSource};
 use finance_query::streaming::{NewsStream, PriceStream, PriceUpdate};
 use finance_query::{FinanceError, StreamErrorKind};
 use futures_util::{Stream, StreamExt};
@@ -541,25 +541,29 @@ impl SharedTick {
     }
 }
 
-/// One fan-out item: a tick, or the error that ended the upstream stream.
-pub type HubEvent = Result<Arc<SharedTick>, Arc<FinanceError>>;
+/// One fan-out item: an update, or the error that ended the upstream stream.
+pub type HubEvent<T = Arc<SharedTick>> = Result<T, Arc<FinanceError>>;
 
-/// A per-client receiver over the hub's shared tick fan-out.
+/// A per-client receiver over a hub's shared fan-out.
 ///
-/// When the upstream fails it yields that error once and ends.
-pub struct TickStream {
-    inner: BroadcastStream<HubEvent>,
+/// It stays open while nothing is subscribed. When the upstream fails it
+/// yields that error once and ends.
+pub struct HubStream<T> {
+    inner: BroadcastStream<HubEvent<T>>,
 }
 
-impl Stream for TickStream {
-    type Item = HubEvent;
+/// A client's receiver on the [`StreamHub`].
+pub type TickStream = HubStream<Arc<SharedTick>>;
+
+impl<T: Clone + Send + 'static> Stream for HubStream<T> {
+    type Item = HubEvent<T>;
 
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
         loop {
             match Pin::new(&mut this.inner).poll_next(cx) {
                 Poll::Ready(Some(Ok(event))) => return Poll::Ready(Some(event)),
-                // A lag means this client missed ticks, not that the feed ended.
+                // A lag means this client missed updates, not that the feed ended.
                 Poll::Ready(Some(Err(_))) => continue,
                 Poll::Ready(None) => return Poll::Ready(None),
                 Poll::Pending => return Poll::Pending,
@@ -610,33 +614,60 @@ pub fn is_lag(error: &FinanceError) -> bool {
     )
 }
 
-/// Read the upstream stream once and hand every client the same tick.
+/// Hub state that can forget an upstream which has failed.
+trait DropUpstream {
+    fn drop_upstream(&mut self);
+}
+
+impl DropUpstream for StreamHubInner {
+    fn drop_upstream(&mut self) {
+        self.fanout = None;
+        self.pump = None;
+        self.upstream = None;
+    }
+}
+
+/// Read the upstream stream once and hand every client the same update.
 ///
 /// An upstream error goes to every client, and the hub drops the dead
 /// upstream so the next subscribe connects a new one. A lag is logged and
 /// the pump carries on.
-async fn pump_ticks<S>(
+async fn pump_upstream<S, T, H>(
     mut upstream: S,
-    fanout: broadcast::Sender<HubEvent>,
-    hub: Arc<tokio::sync::Mutex<StreamHubInner>>,
+    fanout: broadcast::Sender<HubEvent<T>>,
+    hub: Arc<tokio::sync::Mutex<H>>,
 ) where
-    S: Stream<Item = Result<PriceUpdate, FinanceError>> + Unpin,
+    S: Stream<Item = Result<T, FinanceError>> + Unpin,
+    H: DropUpstream,
 {
     while let Some(update) = upstream.next().await {
         match update {
             Ok(update) => {
-                let _ = fanout.send(Ok(Arc::new(SharedTick::new(update))));
+                let _ = fanout.send(Ok(update));
             }
-            Err(e) if is_lag(&e) => tracing::warn!("Price hub fell behind upstream: {e}"),
+            Err(e) if is_lag(&e) => tracing::warn!("Hub fell behind upstream: {e}"),
             Err(e) => {
                 let mut inner = hub.lock().await;
                 let _ = fanout.send(Err(Arc::new(e)));
-                inner.fanout = None;
-                inner.pump = None;
-                inner.upstream = None;
+                inner.drop_upstream();
                 return;
             }
         }
+    }
+}
+
+impl StreamHubInner {
+    /// Pump `upstream` into the fan-out clients already hold, or a new one.
+    fn start_pump<S>(&mut self, upstream: S, hub: Arc<tokio::sync::Mutex<Self>>)
+    where
+        S: Stream<Item = Result<PriceUpdate, FinanceError>> + Unpin + Send + 'static,
+    {
+        let fanout = self
+            .fanout
+            .get_or_insert_with(|| broadcast::channel(FANOUT_CAPACITY).0)
+            .clone();
+        let ticks = upstream.map(|update| update.map(|u| Arc::new(SharedTick::new(u))));
+        self.pump = Some(tokio::spawn(pump_upstream(ticks, fanout, hub)));
     }
 }
 
@@ -648,7 +679,7 @@ impl StreamHub {
 
     pub async fn resubscribe(&self) -> Option<TickStream> {
         let inner = self.inner.lock().await;
-        inner.fanout.as_ref().map(|fanout| TickStream {
+        inner.fanout.as_ref().map(|fanout| HubStream {
             inner: BroadcastStream::new(fanout.subscribe()),
         })
     }
@@ -726,13 +757,7 @@ impl StreamHub {
         }
         metrics::STREAM_SUBSCRIPTIONS_ACTIVE.set(inner.symbol_ref_counts.len() as f64);
 
-        let (fanout, _) = broadcast::channel(FANOUT_CAPACITY);
-        inner.pump = Some(tokio::spawn(pump_ticks(
-            stream.resubscribe(),
-            fanout.clone(),
-            Arc::clone(&self.inner),
-        )));
-        inner.fanout = Some(fanout);
+        inner.start_pump(stream.resubscribe(), Arc::clone(&self.inner));
         inner.upstream = Some(stream);
         Ok(())
     }
@@ -800,11 +825,11 @@ impl StreamHub {
         }
 
         // If nothing is subscribed anywhere, close upstream to stop background tasks.
+        // The fan-out stays so connected clients can subscribe again.
         if inner.symbol_ref_counts.is_empty() {
             if let Some(pump) = inner.pump.take() {
                 pump.abort();
             }
-            inner.fanout = None;
             if let Some(upstream) = inner.upstream.take() {
                 upstream.close().await;
             }
@@ -828,7 +853,32 @@ pub struct FeedHub {
 #[derive(Default)]
 struct FeedHubInner {
     upstream: Option<NewsStream>,
+    /// Re-broadcast of `upstream`, outliving it while nothing is subscribed.
+    fanout: Option<broadcast::Sender<HubEvent<FeedEntry>>>,
+    pump: Option<tokio::task::JoinHandle<()>>,
     source_ref_counts: HashMap<String, usize>,
+}
+
+impl DropUpstream for FeedHubInner {
+    fn drop_upstream(&mut self) {
+        self.fanout = None;
+        self.pump = None;
+        self.upstream = None;
+    }
+}
+
+impl FeedHubInner {
+    /// Pump `upstream` into the fan-out clients already hold, or a new one.
+    fn start_pump<S>(&mut self, upstream: S, hub: Arc<tokio::sync::Mutex<Self>>)
+    where
+        S: Stream<Item = Result<FeedEntry, FinanceError>> + Unpin + Send + 'static,
+    {
+        let fanout = self
+            .fanout
+            .get_or_insert_with(|| broadcast::channel(FANOUT_CAPACITY).0)
+            .clone();
+        self.pump = Some(tokio::spawn(pump_upstream(upstream, fanout, hub)));
+    }
 }
 
 impl FeedHub {
@@ -837,9 +887,11 @@ impl FeedHub {
         Self::default()
     }
 
-    pub async fn resubscribe(&self) -> Option<NewsStream> {
+    pub async fn resubscribe(&self) -> Option<HubStream<FeedEntry>> {
         let inner = self.inner.lock().await;
-        inner.upstream.as_ref().map(|s| s.resubscribe())
+        inner.fanout.as_ref().map(|fanout| HubStream {
+            inner: BroadcastStream::new(fanout.subscribe()),
+        })
     }
 
     pub async fn subscribe_sources(&self, sources: &[FeedSource]) -> Result<(), FinanceError> {
@@ -851,7 +903,9 @@ impl FeedHub {
 
         let creates_upstream = inner.upstream.is_none();
         if creates_upstream {
-            inner.upstream = Some(NewsStream::subscribe(sources.iter().cloned()).await?);
+            let stream = NewsStream::subscribe(sources.iter().cloned()).await?;
+            inner.start_pump(stream.resubscribe(), Arc::clone(&self.inner));
+            inner.upstream = Some(stream);
         }
 
         // Counts are raised only after the add: a cancelled add sends nothing
@@ -911,10 +965,14 @@ impl FeedHub {
         }
 
         // If nothing is subscribed anywhere, close upstream to stop the poll loop.
-        if inner.source_ref_counts.is_empty()
-            && let Some(upstream) = inner.upstream.take()
-        {
-            upstream.close().await;
+        // The fan-out stays so connected clients can subscribe again.
+        if inner.source_ref_counts.is_empty() {
+            if let Some(pump) = inner.pump.take() {
+                pump.abort();
+            }
+            if let Some(upstream) = inner.upstream.take() {
+                upstream.close().await;
+            }
         }
     }
 }
@@ -1082,8 +1140,9 @@ mod stream_hub_tests {
             )),
             Ok(PriceUpdate::default()),
         ]);
+        let ticks = upstream.map(|u| u.map(|u| Arc::new(SharedTick::new(u))));
 
-        pump_ticks(upstream, fanout, Arc::clone(&hub.inner)).await;
+        pump_upstream(ticks, fanout, Arc::clone(&hub.inner)).await;
 
         assert!(matches!(client.next().await, Some(Ok(_))));
         assert!(matches!(client.next().await, Some(Ok(_))));
@@ -1104,8 +1163,9 @@ mod stream_hub_tests {
             Ok(PriceUpdate::default()),
             Err(FinanceError::stream(StreamErrorKind::Connect, "gave up")),
         ]);
+        let ticks = upstream.map(|u| u.map(|u| Arc::new(SharedTick::new(u))));
 
-        pump_ticks(upstream, fanout, Arc::clone(&hub.inner)).await;
+        pump_upstream(ticks, fanout, Arc::clone(&hub.inner)).await;
 
         assert!(matches!(client.next().await, Some(Ok(_))));
         assert!(matches!(
@@ -1126,5 +1186,140 @@ mod stream_hub_tests {
         let mut requested = requested.lock().unwrap().clone();
         requested.sort();
         assert_eq!(requested, ["AAPL", "NVDA"]);
+    }
+
+    #[tokio::test]
+    async fn emptying_the_hub_keeps_client_streams_open() {
+        let hub = StreamHub::new();
+        let (fanout, _) = broadcast::channel(16);
+        {
+            let mut inner = hub.inner.lock().await;
+            inner.fanout = Some(fanout);
+            inner.symbol_ref_counts.insert("AAPL".into(), 1);
+        }
+        let mut client = hub.resubscribe().await.unwrap();
+        metrics::STREAM_SUBSCRIPTIONS_ACTIVE.set(1.0);
+        hub.unsubscribe_symbols(&symbols(&["AAPL"])).await;
+
+        assert_eq!(metrics::STREAM_SUBSCRIPTIONS_ACTIVE.get(), 0.0);
+        assert!(hub.inner.lock().await.symbol_ref_counts.is_empty());
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), client.next())
+                .await
+                .is_err(),
+            "client stream ended when the hub emptied"
+        );
+        assert!(
+            hub.resubscribe().await.is_some(),
+            "no stream for a client joining an empty hub"
+        );
+    }
+
+    #[tokio::test]
+    async fn clients_receive_ticks_after_the_hub_is_emptied_and_refilled() {
+        let hub = StreamHub::new();
+        {
+            let mut inner = hub.inner.lock().await;
+            inner.start_pump(futures_util::stream::pending(), Arc::clone(&hub.inner));
+            inner.symbol_ref_counts.insert("AAPL".into(), 1);
+        }
+        let mut before = hub.resubscribe().await.unwrap();
+        hub.unsubscribe_symbols(&symbols(&["AAPL"])).await;
+        let mut during = hub.resubscribe().await.unwrap();
+
+        hub.inner.lock().await.start_pump(
+            futures_util::stream::iter([Ok(PriceUpdate::default())]),
+            Arc::clone(&hub.inner),
+        );
+
+        for client in [&mut before, &mut during] {
+            let tick = tokio::time::timeout(Duration::from_secs(1), client.next()).await;
+            assert!(matches!(tick, Ok(Some(Ok(_)))));
+        }
+    }
+}
+
+#[cfg(test)]
+mod feed_hub_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn emptying_the_hub_keeps_client_streams_open() {
+        let hub = FeedHub::new();
+        {
+            let mut inner = hub.inner.lock().await;
+            inner.upstream = Some(NewsStream::subscribe([]).await.unwrap());
+            inner.start_pump(futures_util::stream::pending(), Arc::clone(&hub.inner));
+            inner
+                .source_ref_counts
+                .insert(FeedSource::Bloomberg.url(), 1);
+        }
+        let mut client = hub.resubscribe().await.unwrap();
+        metrics::FEED_SUBSCRIPTIONS_ACTIVE.set(1.0);
+        hub.unsubscribe_sources(&[FeedSource::Bloomberg]).await;
+
+        assert_eq!(metrics::FEED_SUBSCRIPTIONS_ACTIVE.get(), 0.0);
+        {
+            let inner = hub.inner.lock().await;
+            assert!(inner.source_ref_counts.is_empty());
+            assert!(inner.upstream.is_none() && inner.pump.is_none());
+        }
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), client.next())
+                .await
+                .is_err(),
+            "client stream ended when the hub emptied"
+        );
+    }
+
+    fn entry() -> FeedEntry {
+        serde_json::from_value(serde_json::json!({
+            "title": "headline",
+            "link": "https://example.com/1",
+            "source": FeedSource::Bloomberg.name(),
+        }))
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn clients_receive_entries_after_the_hub_is_emptied_and_refilled() {
+        let hub = FeedHub::new();
+        {
+            let mut inner = hub.inner.lock().await;
+            inner.start_pump(futures_util::stream::pending(), Arc::clone(&hub.inner));
+            inner
+                .source_ref_counts
+                .insert(FeedSource::Bloomberg.url(), 1);
+        }
+        let mut before = hub.resubscribe().await.unwrap();
+        hub.unsubscribe_sources(&[FeedSource::Bloomberg]).await;
+        let mut during = hub.resubscribe().await.unwrap();
+
+        hub.inner.lock().await.start_pump(
+            futures_util::stream::iter([Ok(entry())]),
+            Arc::clone(&hub.inner),
+        );
+
+        for client in [&mut before, &mut during] {
+            let received = tokio::time::timeout(Duration::from_secs(1), client.next()).await;
+            assert!(matches!(received, Ok(Some(Ok(_)))));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_upstream_ends_client_streams() {
+        let hub = FeedHub::new();
+        hub.inner.lock().await.start_pump(
+            futures_util::stream::iter([Err(FinanceError::stream(
+                StreamErrorKind::Connect,
+                "gave up",
+            ))]),
+            Arc::clone(&hub.inner),
+        );
+        let mut client = hub.resubscribe().await.unwrap();
+
+        assert!(matches!(client.next().await, Some(Err(_))));
+        assert!(client.next().await.is_none());
+        assert!(hub.resubscribe().await.is_none());
     }
 }
