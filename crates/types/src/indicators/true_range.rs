@@ -27,8 +27,8 @@ pub fn true_range(highs: &[f64], lows: &[f64], closes: &[f64]) -> Result<Vec<Opt
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
-    if len < 2 {
-        return Err(IndicatorError::InsufficientData { need: 2, got: len });
+    if len == 0 {
+        return Err(IndicatorError::InsufficientData { need: 1, got: 0 });
     }
 
     let mut result = vec![None; len];
@@ -61,5 +61,17 @@ mod tests {
         assert!(result[0].is_some());
         assert!(result[1].is_some());
         assert!(result[2].is_some());
+    }
+
+    #[test]
+    fn true_range_needs_one_bar() {
+        assert!(matches!(
+            true_range(&[], &[], &[]),
+            Err(IndicatorError::InsufficientData { need: 1, got: 0 })
+        ));
+        assert_eq!(
+            true_range(&[10.0], &[8.0], &[9.0]).unwrap(),
+            vec![Some(2.0)]
+        );
     }
 }

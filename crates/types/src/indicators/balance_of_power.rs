@@ -37,6 +37,12 @@ pub fn balance_of_power(
     if highs.len() != len || lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
+    if len == 0 {
+        return Err(IndicatorError::InsufficientData {
+            need: period.unwrap_or(1),
+            got: 0,
+        });
+    }
 
     let mut bop_raw = Vec::with_capacity(len);
 
@@ -72,5 +78,24 @@ mod tests {
         assert_eq!(result.len(), 10);
         assert!(result[1].is_none());
         assert!(result[2].is_some());
+    }
+
+    #[test]
+    fn balance_of_power_needs_one_bar() {
+        assert!(matches!(
+            balance_of_power(&[], &[], &[], &[], None),
+            Err(IndicatorError::InsufficientData { need: 1, got: 0 })
+        ));
+        let result = balance_of_power(&[9.0], &[10.0], &[8.0], &[9.5], None).unwrap();
+        assert_eq!(result, vec![Some(0.25)]);
+    }
+
+    #[test]
+    fn smoothed_balance_of_power_needs_period_bars() {
+        let prices = [9.0, 9.0];
+        assert!(matches!(
+            balance_of_power(&prices, &prices, &prices, &prices, Some(3)),
+            Err(IndicatorError::InsufficientData { need: 3, got: 2 })
+        ));
     }
 }
