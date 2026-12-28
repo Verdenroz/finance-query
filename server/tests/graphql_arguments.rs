@@ -109,10 +109,16 @@ async fn a_negative_count_argument_is_a_bad_request() {
         feed_hub: FeedHub::new(),
         providers: Arc::clone(&providers),
     });
-    for (query, param) in [(
-        r#"{ ticker(symbol: "AAPL") { transcripts(limit: -1) { __typename } } }"#,
-        "`limit`",
-    )] {
+    for (query, param) in [
+        (
+            r#"{ ticker(symbol: "AAPL") { transcripts(limit: -1) { __typename } } }"#,
+            "`limit`",
+        ),
+        (
+            r#"{ edgarSearch(query: "iphone", from: -50) { totalHits } }"#,
+            "`from`",
+        ),
+    ] {
         let response = providers.scope(schema.execute(query)).await;
         let error = response.errors.first().expect(query);
         assert!(error.message.contains(param), "{query}: {}", error.message);

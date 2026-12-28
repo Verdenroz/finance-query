@@ -504,6 +504,10 @@ impl RootMetadataQuery {
         let state = ctx.data::<AppState>()?;
         let start_date = optional_date("startDate", start_date.as_deref())?;
         let end_date = optional_date("endDate", end_date.as_deref())?;
+        let from = from
+            .map(usize::try_from)
+            .transpose()
+            .map_err(|_| bad_request("`from` must not be negative"))?;
         let size = size.unwrap_or(100);
         if !(1..=100).contains(&size) {
             return Err(bad_request("`size` must be between 1 and 100"));
@@ -514,7 +518,7 @@ impl RootMetadataQuery {
             forms.as_deref(),
             start_date,
             end_date,
-            from.map(|v| v.max(0) as usize),
+            from,
             Some(size as usize),
         )
         .await
@@ -532,7 +536,7 @@ impl RootMetadataQuery {
             })
             .collect();
         let total_hits = results.total.map(|v| v as i64);
-        let effective_from = from.map(|v| v.max(0) as usize).unwrap_or(0);
+        let effective_from = from.unwrap_or(0);
         let effective_size = hits.len();
         Ok(GqlEdgarSearchResults {
             total_hits,
