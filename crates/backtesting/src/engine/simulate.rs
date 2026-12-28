@@ -286,6 +286,12 @@ impl BacktestEngine {
                 true // keep unfilled order
             });
 
+            // The bar-top accrual ran before this fill, and a market entry pays
+            // for the bar it fills on.
+            if financing_enabled && fill_bar.is_some() {
+                self.accrue_financing(&mut position, &mut cash, candle);
+            }
+
             // The bar-top snapshot ran before this fill, so a limit/stop entry
             // would otherwise go unmeasured until the next bar (never, on the
             // final bar). Equity is recomputed: the fill moved cash.

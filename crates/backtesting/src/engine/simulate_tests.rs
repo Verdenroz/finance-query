@@ -1191,3 +1191,38 @@ fn a_short_limit_liquidated_below_zero_on_its_fill_bar_ruins_the_run_there() {
     );
     assert_eq!(result.equity_curve[1].equity, 0.0);
 }
+
+fn entry_financing_cost(entry: Signal) -> f64 {
+    let candles = make_candles(&[100.0; 4]);
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .allow_short(true)
+        .max_leverage(2.0)
+        .short_borrow_rate(0.252)
+        .margin_interest_rate(0.252)
+        .bars_per_year(252.0)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EmitOnce(entry))
+        .unwrap();
+    result.trades[0].financing_cost
+}
+
+#[test]
+fn a_pending_entry_pays_financing_on_its_fill_bar_like_a_market_entry() {
+    let market_short = entry_financing_cost(Signal::short(0, 100.0));
+    assert!(market_short > 0.0);
+    assert_eq!(
+        entry_financing_cost(Signal::sell_limit(0, 100.0, 100.0)),
+        market_short
+    );
+
+    let market_long = entry_financing_cost(Signal::long(0, 100.0));
+    assert!(market_long > 0.0);
+    assert_eq!(
+        entry_financing_cost(Signal::buy_limit(0, 100.0, 100.0)),
+        market_long
+    );
+}
