@@ -173,3 +173,12 @@ async fn edgar_search_start_after_end_is_a_bad_request() {
     assert!(error.message.contains("`startDate`"), "{}", error.message);
     assert_eq!(status_of(query).await, Some(400));
 }
+
+#[tokio::test]
+async fn a_search_asking_for_nothing_is_a_bad_request() {
+    let query = r#"{ search(query: "apple", quotes: 0, news: 0) { __typename } }"#;
+    let response = execute(query).await;
+    let error = response.errors.first().expect(query);
+    assert!(error.message.contains("quotes"), "{}", error.message);
+    assert_eq!(status_of(query).await, Some(400));
+}
