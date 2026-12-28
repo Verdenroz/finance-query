@@ -1,7 +1,9 @@
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use crate::cache::{self, Cache};
 use finance_query::{Region, Tickers, finance};
 
-use super::{ServiceError, ServiceResult, lang_key};
+use super::{ServiceError, ServiceResult, enrichment_complete, lang_key};
 
 /// Boolean feature flags for a search request.
 #[derive(Clone, Copy, Default)]
@@ -112,12 +114,15 @@ pub async fn lookup(
     let cache_key = lookup_key(query, lookup_type, count, logo, region, lang);
     let query = query.to_string();
     let lang = lang.map(str::to_string);
+    let complete = AtomicBool::new(true);
+    let complete = &complete;
 
     cache
-        .get_or_fetch(
+        .get_or_fetch_complete(
             &cache_key,
             cache::ttl::SEARCH,
             cache::is_market_open(),
+            |_| complete.load(Ordering::Relaxed),
             || async move {
                 let mut options = finance_query::LookupOptions::new()
                     .lookup_type(lookup_type)
@@ -144,12 +149,12 @@ pub async fn lookup(
                 let quotes = if symbols.is_empty() {
                     finance_query::SymbolMap::new()
                 } else {
-                    Tickers::builder(symbols)
-                        .build()
-                        .await?
-                        .quotes()
-                        .await?
-                        .quotes
+                    let response = Tickers::builder(symbols).build().await?.quotes().await?;
+                    complete.store(
+                        enrichment_complete(response.errors.values()),
+                        Ordering::Relaxed,
+                    );
+                    response.quotes
                 };
                 // `Quote`'s numeric fields are format-generic (`F::Value<f64>`)
                 // and may serialize as `{"raw": .., "fmt": ..}` rather than a
