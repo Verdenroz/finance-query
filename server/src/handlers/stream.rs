@@ -221,14 +221,32 @@ impl ClientState {
         Ok(fresh)
     }
 
-    /// Remove `symbols`, returning only those that were actually subscribed.
+    /// Drop the client's subscription to `symbols`, returning those released.
+    /// A symbol a rule names stays watched until the rule goes.
     fn remove(&self, symbols: Vec<String>) -> Vec<String> {
+        let alerted: HashSet<String> = self
+            .evaluator
+            .lock()
+            .expect("evaluator lock poisoned")
+            .as_ref()
+            .map(AlertEvaluator::symbols)
+            .unwrap_or_default()
+            .into_iter()
+            .collect();
         let mut subs = self
             .subscriptions
             .write()
             .expect("subscription lock poisoned");
         let removed: Vec<String> = normalized(symbols.iter())
-            .filter(|s| subs.remove(s).is_some())
+            .filter(|s| {
+                if !alerted.contains(s) {
+                    return subs.remove(s).is_some();
+                }
+                if let Some(explicit) = subs.get_mut(s) {
+                    *explicit = false;
+                }
+                false
+            })
             .collect();
         self.symbols_gauge.sub(removed.len() as f64);
         removed
@@ -870,6 +888,21 @@ mod tests {
             client.set_rules(symbols.into_iter().map(above).collect());
         }
         assert_eq!(client.len(), MAX_BATCH);
+    }
+
+    #[test]
+    fn unsubscribing_an_alerted_symbol_keeps_it_until_its_rule_goes() {
+        let gauge = test_gauge();
+        let client = ClientState::new(
+            &["AAPL".to_string()],
+            Some(vec![above("AAPL")]),
+            gauge.clone(),
+        );
+        assert!(client.remove(vec!["aapl".to_string()]).is_empty());
+        assert!(client.wants("AAPL"));
+        assert_eq!(client.set_rules(vec![]), ["AAPL"]);
+        assert!(!client.wants("AAPL"));
+        assert_eq!(gauge.get(), 0.0);
     }
 
     #[test]
