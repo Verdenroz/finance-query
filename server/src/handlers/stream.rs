@@ -34,7 +34,7 @@
 //!   "price": 178.52,
 //!   "timestampMs": 1703123456000,
 //!   "exchange": "NMS",
-//!   "quoteType": "Equity",
+//!   "quoteType": "EQUITY",
 //!   "marketHours": "REGULAR_MARKET",
 //!   "changePercent": 1.33,
 //!   "change": 2.34
