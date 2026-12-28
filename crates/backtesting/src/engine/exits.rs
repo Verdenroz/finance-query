@@ -75,43 +75,40 @@ pub(crate) fn check_sl_tp(
             position.entry_price * (1.0 + sl_rate)
         }
     });
-    let opened_through_stop = stop_price.is_some_and(|stop_price| {
-        if position.is_long() {
-            candle.open <= stop_price
-        } else {
-            candle.open >= stop_price
-        }
+
+    // A trail is a stop: the tighter of the two levels is the only one that fills.
+    let trail_stop = trail_stop.filter(|&(_, level)| {
+        stop_price.is_none_or(|stop_price| {
+            if position.is_long() {
+                level > stop_price
+            } else {
+                level < stop_price
+            }
+        })
     });
+    let stop = match trail_stop {
+        Some((extreme, level)) => Some((level, Some(extreme))),
+        None => stop_price.map(|level| (level, None)),
+    };
 
-    // A trail the bar opens through fills at the open before the range can
-    // reach any other level, like every level the open gaps past. A stop-loss
-    // the open also gaps past fills at the same price and reports itself.
-    if !opened_through_stop && let Some((extreme, level)) = trail_stop {
-        let opened_through = if position.is_long() {
-            candle.open <= level
-        } else {
-            candle.open >= level
-        };
-        if opened_through {
-            return Some(trailing_exit(position, candle, extreme, candle.open));
-        }
-    }
-
-    // Stop-loss: intrabar breach via low (long) or high (short)
-    if let Some(stop_price) = stop_price {
+    // Stop: intrabar breach via low (long) or high (short)
+    if let Some((level, extreme)) = stop {
         let triggered = if position.is_long() {
-            candle.low <= stop_price
+            candle.low <= level
         } else {
-            candle.high >= stop_price
+            candle.high >= level
         };
         if triggered {
             // if the bar already opened through the stop level, fill
             // at the open (slippage/gap) rather than the stop price.
             let fill_price = if position.is_long() {
-                candle.open.min(stop_price)
+                candle.open.min(level)
             } else {
-                candle.open.max(stop_price)
+                candle.open.max(level)
             };
+            if let Some(extreme) = extreme {
+                return Some(trailing_exit(position, candle, extreme, fill_price));
+            }
             let unrealized_return = position.unrealized_return(fill_price);
             return Some(
                 Signal::exit(candle.timestamp, fill_price).with_reason(format!(
@@ -131,19 +128,6 @@ pub(crate) fn check_sl_tp(
         };
         if triggered {
             return Some(take_profit_exit(position, candle, tp_price, tp_price));
-        }
-    }
-
-    // Trailing stop touched intrabar: checked after SL/TP so explicit levels
-    // take priority.
-    if let Some((extreme, level)) = trail_stop {
-        let triggered = if position.is_long() {
-            candle.low <= level
-        } else {
-            candle.high >= level
-        };
-        if triggered {
-            return Some(trailing_exit(position, candle, extreme, level));
         }
     }
 
@@ -250,7 +234,7 @@ pub(crate) fn update_trailing_hwm(
 #[cfg(test)]
 mod tests {
     use super::super::BacktestEngine;
-    use crate::config::BacktestConfig;
+    use crate::config::{BacktestConfig, BacktestConfigBuilder};
     use crate::engine::fixtures::*;
 
     // ── Intrabar stop / take-profit tests ────────────────────────────────────
@@ -932,5 +916,48 @@ mod tests {
         let trade = result.trades.first().expect("the trail should have fired");
         assert_eq!(trade.exit_price, 110.0);
         assert_eq!(trade.exit_timestamp, 3);
+    }
+
+    fn trailed_exit(bar3: finance_query_types::Candle, config: BacktestConfigBuilder) -> f64 {
+        let candles = vec![
+            make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(1, 100.0, 100.0, 100.0, 100.0),
+            make_candle_ohlc(2, 100.0, 120.0, 100.0, 118.0),
+            bar3,
+        ];
+        let config = config
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .trailing_stop_rate(0.05)
+            .close_at_end(false)
+            .build()
+            .unwrap();
+        let result = BacktestEngine::new(config)
+            .run("TEST", &candles, EnterLongHold)
+            .unwrap();
+        let trade = result.trades.first().expect("the trail should have fired");
+        assert!(
+            trade
+                .exit_signal
+                .reason
+                .as_deref()
+                .unwrap()
+                .starts_with("Trailing stop")
+        );
+        trade.exit_price
+    }
+
+    #[test]
+    fn a_trail_tighter_than_the_stop_loss_fills_first() {
+        let bar = make_candle_ohlc(3, 116.0, 117.0, 90.0, 92.0);
+        let config = BacktestConfig::builder().stop_loss_rate(0.05);
+        assert_eq!(trailed_exit(bar, config), 120.0 * (1.0 - 0.05));
+    }
+
+    #[test]
+    fn a_bar_reaching_the_trail_and_the_target_fills_the_trail() {
+        let bar = make_candle_ohlc(3, 118.0, 126.0, 113.0, 120.0);
+        let config = BacktestConfig::builder().take_profit_rate(0.25);
+        assert_eq!(trailed_exit(bar, config), 120.0 * (1.0 - 0.05));
     }
 }
