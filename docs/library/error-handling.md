@@ -26,7 +26,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `Internal` | Internal library error | ✗ |
 | `Io` | I/O error | ✗ |
 | `Indicator` | Indicator calculation failure (`indicators` feature) | ✗ |
-| `ExternalApi` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |
+| `ExternalApi` | A provider or other service API returned an HTTP error status (any status, unlike `Server`) | ✓ (5xx only) |
 | `Provider` | A provider failed in a way no other variant describes, such as a BLS quota rejection or a FiscalData query error | ✗ |
 | `FeedParse` | RSS/Atom feed parse failure | ✗ |
 | `Translation` | Translation backend failure (`translation` feature) | ✗ |
@@ -245,4 +245,4 @@ match &error {
 }
 ```
 
-When every routed provider fails, the call returns one of their errors. A retriable error such as `RateLimited`, `Timeout` or `Server` is preferred over `SymbolNotFound`, so a caller still retries a symbol another provider could not find. `SymbolNotFound` and other failures are preferred over `AuthenticationFailed`, `NotEntitled` and `ProviderNotConfigured`, so an unknown symbol is not reported as a key problem. Among errors of the same kind, the last provider tried wins.
+When every routed provider fails, the call returns one of their errors. A retriable error such as `RateLimited`, `Timeout` or `Server` is preferred over `SymbolNotFound`, so a caller still retries a symbol another provider could not find. `SymbolNotFound` and other failures are preferred over `AuthenticationFailed`, `NotEntitled` and `ProviderNotConfigured`, so an unknown symbol is not reported as a key problem. Among errors of the same kind, the last one to arrive wins: the last provider tried under `Fetch::Sequential`, the last to finish under `Fetch::Parallel`.

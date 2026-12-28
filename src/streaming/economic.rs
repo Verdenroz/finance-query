@@ -75,7 +75,8 @@ stream_handle! {
     /// revised. Requires the `fred` feature and
     /// [`fred::init`](crate::fred::init) or `FRED_API_KEY`.
     ///
-    /// A failed poll is logged and retried on the next interval, unless FRED
+    /// A series id FRED does not know yields no error and no updates. A failed
+    /// poll is logged and retried on the next interval, unless FRED
     /// rejected it for credentials or plan
     /// ([`FinanceError::AuthenticationFailed`], [`FinanceError::NotEntitled`],
     /// [`FinanceError::ProviderNotConfigured`]): the stream yields that error
