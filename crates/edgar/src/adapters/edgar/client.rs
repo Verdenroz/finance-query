@@ -290,11 +290,12 @@ impl EdgarClient {
     }
 
     /// `symbol` as SEC's separator-free data files spell it (`BRKB` for
-    /// `BRK.B`). Without a loadable ticker map it stays an exact match.
-    pub(crate) async fn sec_file_symbol(&self, symbol: &str) -> String {
+    /// `BRK.B`). A symbol with a separator needs a fresh ticker map, and the
+    /// map's load error is returned when it cannot be fetched.
+    pub(crate) async fn sec_file_symbol(&self, symbol: &str) -> Result<String> {
         let upper = symbol.trim().to_uppercase();
         if !upper.contains(['.', '/', '-']) {
-            return upper;
+            return Ok(upper);
         }
         let fresh = self
             .cik_cache
@@ -304,18 +305,15 @@ impl EdgarClient {
             .filter(|map| !map.is_stale())
             .map(|map| map.sec_file_symbol(&upper));
         if let Some(spelled) = fresh {
-            return spelled;
+            return Ok(spelled);
         }
         let mut cache = self.cik_cache.write().await;
         if cache.as_ref().is_none_or(CikMap::is_stale) {
-            match self.fetch_cik_map().await {
-                Ok(map) => *cache = Some(map),
-                Err(e) => debug!(target: log_target!(), "Ticker map unavailable: {e}"),
-            }
+            *cache = Some(self.fetch_cik_map().await?);
         }
-        cache
+        Ok(cache
             .as_ref()
-            .map_or(upper.clone(), |map| map.sec_file_symbol(&upper))
+            .map_or(upper.clone(), |map| map.sec_file_symbol(&upper)))
     }
 
     async fn fetch_cik_map(&self) -> Result<CikMap> {
@@ -884,12 +882,12 @@ mod tests {
             .await;
         let client = client_with_map(&server, Duration::from_secs(25 * 60 * 60));
 
-        assert_eq!(client.sec_file_symbol("brk.b").await, "BRKB");
-        assert_eq!(client.sec_file_symbol("NG.L").await, "NG.L");
+        assert_eq!(client.sec_file_symbol("brk.b").await.unwrap(), "BRKB");
+        assert_eq!(client.sec_file_symbol("NG.L").await.unwrap(), "NG.L");
     }
 
     #[tokio::test]
-    async fn file_spelling_without_a_ticker_map_is_exact() {
+    async fn file_spelling_without_a_ticker_map_fails_for_a_separated_symbol() {
         let mut server = mockito::Server::new_async().await;
         let _tickers = server
             .mock("GET", "/files/company_tickers.json")
@@ -904,7 +902,9 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(client.sec_file_symbol("BRK.B").await, "BRK.B");
+        let err = client.sec_file_symbol("BRK.B").await.unwrap_err();
+        assert!(err.is_retriable(), "{err:?}");
+        assert_eq!(client.sec_file_symbol("aapl").await.unwrap(), "AAPL");
     }
 
     #[tokio::test]

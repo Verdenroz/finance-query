@@ -116,7 +116,7 @@ async fn fetch_fails_to_deliver_with(
     max_attempts: usize,
 ) -> Result<Vec<FailToDeliver>> {
     let client = build_client()?;
-    let wanted = client.sec_file_symbol(symbol).await;
+    let wanted = client.sec_file_symbol(symbol).await?;
     let mut records = Vec::new();
     let mut periods_found = 0;
 
