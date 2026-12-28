@@ -155,3 +155,21 @@ async fn a_zero_news_count_is_a_bad_request() {
         assert_eq!(status_of(query).await, Some(400), "{query}");
     }
 }
+
+#[tokio::test]
+async fn treasury_auctions_from_after_to_is_a_bad_request() {
+    let query = r#"{ treasuryAuctions(from: "2026-02-01", to: "2026-01-01") { __typename } }"#;
+    let response = execute(query).await;
+    let error = response.errors.first().expect(query);
+    assert!(error.message.contains("`from`"), "{}", error.message);
+    assert_eq!(status_of(query).await, Some(400));
+}
+
+#[tokio::test]
+async fn edgar_search_start_after_end_is_a_bad_request() {
+    let query = r#"{ edgarSearch(query: "x", startDate: "2026-02-01", endDate: "2026-01-01") { __typename } }"#;
+    let response = execute(query).await;
+    let error = response.errors.first().expect(query);
+    assert!(error.message.contains("`startDate`"), "{}", error.message);
+    assert_eq!(status_of(query).await, Some(400));
+}

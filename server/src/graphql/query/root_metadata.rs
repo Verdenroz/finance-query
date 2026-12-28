@@ -446,11 +446,16 @@ impl RootMetadataQuery {
         after: Option<String>,
     ) -> Result<Page<GqlTreasuryAuction>> {
         let state = ctx.data::<AppState>()?;
+        let from = optional_date("from", from.as_deref())?;
+        let to = optional_date("to", to.as_deref())?;
+        if from.zip(to).is_some_and(|(from, to)| from > to) {
+            return Err(bad_request("`from` must not be after `to`"));
+        }
         let mut query = finance_query::TreasuryAuctionQuery::new();
-        if let Some(from) = optional_date("from", from.as_deref())? {
+        if let Some(from) = from {
             query = query.from(from);
         }
-        if let Some(to) = optional_date("to", to.as_deref())? {
+        if let Some(to) = to {
             query = query.to(to);
         }
         if let Some(security_type) = security_type {
@@ -505,6 +510,12 @@ impl RootMetadataQuery {
         let state = ctx.data::<AppState>()?;
         let start_date = optional_date("startDate", start_date.as_deref())?;
         let end_date = optional_date("endDate", end_date.as_deref())?;
+        if start_date
+            .zip(end_date)
+            .is_some_and(|(start, end)| start > end)
+        {
+            return Err(bad_request("`startDate` must not be after `endDate`"));
+        }
         let size = size.unwrap_or(100);
         if !(1..=100).contains(&size) {
             return Err(bad_request("`size` must be between 1 and 100"));
