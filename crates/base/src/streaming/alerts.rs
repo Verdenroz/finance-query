@@ -177,7 +177,8 @@ impl AlertCondition {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct AlertRule {
-    /// Symbol this rule watches (matched against `PriceUpdate::symbol`).
+    /// Symbol this rule watches, matched against `PriceUpdate::symbol` as
+    /// [`AlertEvaluator::evaluate`] describes.
     pub symbol: String,
     /// Predicate to evaluate.
     pub condition: AlertCondition,
@@ -269,6 +270,8 @@ impl AlertEvent {
 /// Per-rule firing state.
 struct RuleState {
     rule: AlertRule,
+    /// `rule.symbol` in the form ticks are matched under; see [`with_alert_key`].
+    key: String,
     /// `false` after firing; a repeating rule re-arms when the condition
     /// stops holding, a one-shot rule never does.
     armed: bool,
@@ -292,10 +295,14 @@ impl AlertEvaluator {
     pub fn new(rules: impl IntoIterator<Item = AlertRule>) -> Self {
         let rules: Vec<RuleState> = rules
             .into_iter()
-            .map(|rule| RuleState { rule, armed: true })
+            .map(|rule| RuleState {
+                key: with_alert_key(&rule.symbol, str::to_string),
+                rule,
+                armed: true,
+            })
             .collect();
         Self {
-            watched: rules.iter().map(|s| s.rule.symbol.clone()).collect(),
+            watched: rules.iter().map(|s| s.key.clone()).collect(),
             rules,
             last_price: HashMap::new(),
         }
@@ -320,16 +327,24 @@ impl AlertEvaluator {
     }
 
     /// Feed one tick, returning the alerts it triggered.
+    ///
+    /// A rule matches a tick whatever the case of either symbol and whichever
+    /// pair separator (`EUR/USD`, `EUR-USD`) or index prefix (`I:SPX`, `SPX`)
+    /// each uses. A preferred share keeps its case, so `TpC` never matches `TPC`.
     pub fn evaluate(&mut self, update: &PriceUpdate) -> Vec<AlertEvent> {
-        if !self.watched.contains(&update.symbol) {
+        with_alert_key(&update.symbol, |key| self.evaluate_key(key, update))
+    }
+
+    fn evaluate_key(&mut self, key: &str, update: &PriceUpdate) -> Vec<AlertEvent> {
+        if !self.watched.contains(key) {
             return Vec::new();
         }
-        let last = self.last_price.get_mut(&update.symbol);
+        let last = self.last_price.get_mut(key);
         let previous = last.as_deref().copied();
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
-            if state.rule.symbol != update.symbol {
+            if state.key != key {
                 continue;
             }
             let Some(holds) = state.rule.condition.holds(update, previous) else {
@@ -353,12 +368,58 @@ impl AlertEvaluator {
             match last {
                 Some(last) => *last = price,
                 None => {
-                    self.last_price.insert(update.symbol.clone(), price);
+                    self.last_price.insert(key.to_string(), price);
                 }
             }
         }
         fired
     }
+}
+
+/// Run `f` on `symbol` folded to the form alerts match under: ASCII case and
+/// the pair separator `/` fold, and a leading `I:` index prefix drops. A
+/// preferred share (`TpC`: uppercase root, `p`, uppercase series) keeps its
+/// case. Folds on the stack, so a tick costs no allocation.
+fn with_alert_key<R>(symbol: &str, f: impl FnOnce(&str) -> R) -> R {
+    let body = match symbol.get(..2) {
+        Some(prefix) if prefix.eq_ignore_ascii_case("I:") && symbol.len() > 2 => &symbol[2..],
+        _ => symbol,
+    };
+    let keep_case = is_preferred_share(body);
+    let fold = |c: u8| match c {
+        b'/' => b'-',
+        c if keep_case => c,
+        c => c.to_ascii_uppercase(),
+    };
+    let mut buf = [0u8; 64];
+    let folded = buf.get_mut(..body.len()).and_then(|slot| {
+        for (out, c) in slot.iter_mut().zip(body.bytes()) {
+            *out = fold(c);
+        }
+        std::str::from_utf8(slot).ok()
+    });
+    match folded {
+        Some(key) => f(key),
+        None => f(&body
+            .chars()
+            .map(|c| {
+                if c.is_ascii() {
+                    char::from(fold(c as u8))
+                } else {
+                    c
+                }
+            })
+            .collect::<String>()),
+    }
+}
+
+/// `true` for a preferred-share ticker such as `TpC` or `ABRp`.
+fn is_preferred_share(symbol: &str) -> bool {
+    symbol.split_once('p').is_some_and(|(root, series)| {
+        !root.is_empty()
+            && root.bytes().all(|b| b.is_ascii_uppercase())
+            && series.bytes().all(|b| b.is_ascii_uppercase())
+    })
 }
 
 /// A `Stream<Item = Result<AlertEvent>>` over any price stream.
@@ -572,6 +633,43 @@ mod tests {
         let fired = evaluator.evaluate(&up);
         assert_eq!(fired.len(), 1);
         assert_eq!(fired[0].condition, AlertCondition::PercentChangeAbove(5.0));
+    }
+
+    fn fires(rule: &str, tick_symbol: &str) -> bool {
+        let mut evaluator =
+            AlertEvaluator::new([AlertRule::new(rule, AlertCondition::PriceAbove(1.0))]);
+        !evaluator.evaluate(&tick(tick_symbol, 2.0)).is_empty()
+    }
+
+    #[test]
+    fn rules_fire_on_any_spelling_of_their_symbol() {
+        for (rule, tick) in [
+            ("EUR/USD", "EUR/USD"),
+            ("EUR-USD", "EUR/USD"),
+            ("EUR/USD", "EUR-USD"),
+            ("aapl", "AAPL"),
+            ("AAPL", "aapl"),
+            ("SPX", "I:SPX"),
+            ("I:SPX", "SPX"),
+            ("TpC", "TpC"),
+        ] {
+            assert!(fires(rule, tick), "{rule} on {tick}");
+        }
+    }
+
+    #[test]
+    fn a_preferred_share_stays_apart_from_its_uppercase_ticker() {
+        assert!(!fires("TpC", "TPC"));
+        assert!(!fires("TPC", "TpC"));
+        assert!(!fires("tpc", "TpC"));
+    }
+
+    #[test]
+    fn crossing_history_is_shared_across_spellings() {
+        let mut evaluator =
+            AlertEvaluator::new([AlertRule::new("eur/usd", AlertCondition::CrossesAbove(1.1))]);
+        assert!(evaluator.evaluate(&tick("EUR-USD", 1.0)).is_empty());
+        assert_eq!(evaluator.evaluate(&tick("EUR/USD", 1.2)).len(), 1);
     }
 
     #[test]
