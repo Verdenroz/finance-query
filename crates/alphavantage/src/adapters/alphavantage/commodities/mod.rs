@@ -75,13 +75,7 @@ pub async fn fetch_commodities_quote_response(
 ) -> Result<finance_query_base::models::commodities::CommodityQuote> {
     let series = fetch_commodity(symbol, Some("daily"))
         .await
-        .map_err(|error| match error {
-            FinanceError::InvalidParameter { reason, .. } => {
-                FinanceError::symbol_not_found(symbol, reason)
-                    .with_provider(finance_query_base::Provider::AlphaVantage)
-            }
-            other => other,
-        })?;
+        .map_err(|error| super::unknown_symbol(symbol, error))?;
     Ok(series_to_quote(symbol, series))
 }
 
