@@ -5,8 +5,10 @@
 use chrono::{DateTime, NaiveDateTime, Utc};
 use finance_query_base::init;
 
+use finance_query_base::Provider;
 use finance_query_base::error::Result;
 use finance_query_base::models::corporate::news::News;
+use finance_query_base::providers::Operation;
 
 use super::models::GdeltArticle;
 
@@ -36,14 +38,7 @@ const MIN_PHRASE_LEN: usize = 5;
 pub(crate) fn build_query(symbol: &str) -> Result<String> {
     let symbol = symbol.trim();
     if symbol.len() < MIN_PHRASE_LEN {
-        return Err(finance_query_base::error::FinanceError::invalid_parameter(
-            "symbol",
-            format!(
-                "GDELT rejects phrase queries shorter than {MIN_PHRASE_LEN} characters, so it \
-                 cannot serve news for {symbol:?}; route CORPORATE to another provider for \
-                 short tickers"
-            ),
-        ));
+        return Err(Operation::News.not_supported(Provider::Gdelt));
     }
     Ok(format!("\"{symbol}\""))
 }
@@ -96,16 +91,16 @@ mod tests {
     }
 
     #[test]
-    fn a_symbol_below_gdelts_phrase_minimum_is_rejected_up_front() {
+    fn a_symbol_below_gdelts_phrase_minimum_is_not_supported() {
         // GDELT answers "The specified phrase is too short" for these, which
         // would otherwise surface as an opaque parse error.
         for symbol in ["AAPL", "TSLA", "AMD", "F"] {
             assert!(
                 matches!(
                     build_query(symbol),
-                    Err(finance_query_base::error::FinanceError::InvalidParameter { .. })
+                    Err(finance_query_base::error::FinanceError::NotSupported { .. })
                 ),
-                "{symbol} should be rejected"
+                "{symbol} should be not supported"
             );
         }
     }

@@ -355,7 +355,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_series_unknown_id_maps_400_to_invalid_parameter() {
+    async fn test_series_bodiless_400_maps_to_invalid_parameter() {
         let mut server = mockito::Server::new_async().await;
         let _mock = server
             .mock("GET", "/series/observations")

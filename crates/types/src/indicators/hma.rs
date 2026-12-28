@@ -31,15 +31,15 @@ pub fn hma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
             format_args!("must be at least 2, got {period}"),
         ));
     }
-    if data.len() < period {
+    let half_period = period / 2;
+    let sqrt_period = (period as f64).sqrt() as usize;
+    let need = period + sqrt_period - 1;
+    if data.len() < need {
         return Err(IndicatorError::InsufficientData {
-            need: period,
+            need,
             got: data.len(),
         });
     }
-
-    let half_period = period / 2;
-    let sqrt_period = (period as f64).sqrt() as usize;
 
     // wma_raw eliminates 2 × Vec<Option<f64>>(N) and the Option-check collection loop
     let half_raw = wma_raw(data, half_period); // len = N - (half_period - 1)
@@ -52,13 +52,6 @@ pub fn hma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
         .enumerate()
         .map(|(k, &fv)| 2.0 * half_raw[k + shift] - fv)
         .collect();
-
-    if diff.len() < sqrt_period {
-        return Err(IndicatorError::InsufficientData {
-            need: period + sqrt_period,
-            got: data.len(),
-        });
-    }
 
     let hma_raw = wma_raw(&diff, sqrt_period);
 
@@ -106,5 +99,17 @@ mod tests {
             ));
         }
         assert!(hma(&prices, 2).is_ok());
+    }
+
+    #[test]
+    fn hma_needs_period_plus_sqrt_period_minus_one_bars() {
+        let prices: Vec<f64> = (0..11).map(|i| 100.0 + i as f64).collect();
+        for len in [5, 10] {
+            assert!(matches!(
+                hma(&prices[..len], 9),
+                Err(IndicatorError::InsufficientData { need: 11, got }) if got == len
+            ));
+        }
+        assert!(hma(&prices, 9).unwrap()[10].is_some());
     }
 }
