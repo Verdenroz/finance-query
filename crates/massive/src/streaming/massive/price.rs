@@ -137,7 +137,6 @@ impl PriceMerger {
                 if let Some(t) = trade.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             MassiveMessage::Quote(quote) => {
@@ -162,7 +161,6 @@ impl PriceMerger {
                     && wire_price(class, quote.ap).is_some()
                 {
                     snapshot.price = midpoint(snapshot);
-                    recompute_change(snapshot);
                 }
                 Some(snapshot.clone())
             }
@@ -174,7 +172,6 @@ impl PriceMerger {
                     snapshot.timestamp_ms = Some(t);
                 }
                 snapshot.price = midpoint(snapshot).or(snapshot.price);
-                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             MassiveMessage::Aggregate(agg) => {
@@ -189,7 +186,6 @@ impl PriceMerger {
                 if let Some(e) = agg.e {
                     snapshot.timestamp_ms = Some(e);
                 }
-                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             MassiveMessage::IndexValue(index) => {
@@ -198,25 +194,11 @@ impl PriceMerger {
                 if let Some(t) = index.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             _ => None,
         }
     }
-}
-
-/// Intraday change against the official open. Massive's real-time feed carries
-/// no previous close, so that field stays absent.
-fn recompute_change(snapshot: &mut PriceUpdate) {
-    let change = snapshot
-        .price
-        .zip(snapshot.open_price)
-        .map(|(price, open)| price - open);
-    snapshot.change = change;
-    snapshot.change_percent = change
-        .zip(snapshot.open_price.filter(|open| *open > 0.0))
-        .map(|(change, open)| change / open * 100.0);
 }
 
 fn midpoint(snapshot: &PriceUpdate) -> Option<f64> {
@@ -293,7 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn aggregate_fills_ohlcv_and_intraday_change() {
+    fn aggregate_fills_ohlcv_but_no_change_from_the_open() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
         let frame = r#"[{"ev":"AM","sym":"AAPL","op":100.0,"o":104.0,"h":110.0,"l":95.0,"c":105.0,"v":1500,"av":90000,"s":1,"e":2}]"#;
         let snapshot = merger
@@ -303,8 +285,8 @@ mod tests {
         assert_eq!(snapshot.open_price, Some(100.0));
         assert_eq!(snapshot.day_high, Some(110.0));
         assert_eq!(snapshot.day_low, Some(95.0));
-        assert_eq!(snapshot.change, Some(5.0));
-        assert_eq!(snapshot.change_percent, Some(5.0));
+        assert_eq!(snapshot.change, None);
+        assert_eq!(snapshot.change_percent, None);
     }
 
     #[test]
@@ -456,7 +438,7 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_official_open_clears_the_change() {
+    fn a_zero_official_open_is_absent() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
         let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":186.0,"av":100,"e":1},
                         {"ev":"AM","sym":"AAPL","op":0,"c":187.0,"av":200,"e":2}]"#;
@@ -587,22 +569,6 @@ mod tests {
             .last()
             .expect("aggregate dropped");
         assert_eq!(snapshot.price, Some(186.19));
-        assert!(snapshot.change.is_some_and(|c| (c - 6.19).abs() < 1e-9));
-    }
-
-    #[test]
-    fn a_trade_after_the_aggregate_moves_the_change() {
-        let mut merger = PriceMerger::new(AssetClass::Stocks);
-        let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":185.0,"e":1},
-                        {"ev":"T","sym":"AAPL","p":189.0,"t":2}]"#;
-        let snapshot = events(frame)
-            .into_iter()
-            .filter_map(|msg| merger.apply(msg))
-            .last()
-            .expect("trade dropped");
-        assert_eq!(snapshot.price, Some(189.0));
-        assert_eq!(snapshot.change, Some(9.0));
-        assert_eq!(snapshot.change_percent, Some(5.0));
     }
 
     #[test]

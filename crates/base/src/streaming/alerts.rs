@@ -31,8 +31,10 @@ pub enum AlertCondition {
     /// Price is below the threshold (fires on the first matching tick).
     PriceBelow(f64),
     /// Percent change from the previous close is at or above the threshold.
+    /// Never fires on a Massive price stream, which sets no percent change.
     PercentChangeAbove(f64),
     /// Percent change from the previous close is at or below the threshold.
+    /// Never fires on a Massive price stream, which sets no percent change.
     PercentChangeBelow(f64),
     /// Day volume is at or above the threshold.
     VolumeAbove(f64),
