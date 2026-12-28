@@ -191,13 +191,20 @@ pub async fn get_industry(
 }
 
 /// How long a per-sector list stays cached. A list missing a sector may have
-/// lost it to a refused or failed fetch, so it is refetched sooner.
+/// lost it to a refused or failed fetch, so it is refetched sooner. Providers
+/// may list a sector once per exchange, so sectors are counted by name.
 fn sectors_ttl(sectors: &serde_json::Value) -> cache::CacheTtl {
-    match sectors.as_array() {
-        Some(list) if list.len() < finance_query::Sector::all().len() => {
-            brief_ttl(cache::ttl::SECTORS)
-        }
-        _ => cache::ttl::SECTORS,
+    let Some(list) = sectors.as_array() else {
+        return cache::ttl::SECTORS;
+    };
+    let named: std::collections::HashSet<&str> = list
+        .iter()
+        .filter_map(|row| row.get("sector")?.as_str())
+        .collect();
+    if named.len() < finance_query::Sector::all().len() {
+        brief_ttl(cache::ttl::SECTORS)
+    } else {
+        cache::ttl::SECTORS
     }
 }
 
@@ -289,7 +296,20 @@ mod tests {
         ProviderCore, Sector, SectorPe, SectorPerformance,
     };
 
-    struct Sectors(usize);
+    struct Sectors {
+        names: usize,
+        exchanges: usize,
+    }
+
+    impl Sectors {
+        fn rows<T>(&self, row: impl Fn(&str) -> T) -> Vec<T> {
+            Sector::all()[..self.names]
+                .iter()
+                .flat_map(|sector| (0..self.exchanges).map(move |_| sector.display_name()))
+                .map(row)
+                .collect()
+        }
+    }
 
     impl ProviderCore for Sectors {
         fn id(&self) -> Provider {
@@ -307,11 +327,19 @@ mod tests {
         }
 
         async fn fetch_sector_performance(&self) -> finance_query::Result<Vec<SectorPerformance>> {
-            Ok(vec![SectorPerformance::default(); self.0])
+            Ok(self.rows(|name| {
+                let mut row = SectorPerformance::default();
+                row.sector = name.to_string();
+                row
+            }))
         }
 
         async fn fetch_sector_pe(&self) -> finance_query::Result<Vec<SectorPe>> {
-            Ok(vec![SectorPe::default(); self.0])
+            Ok(self.rows(|name| {
+                let mut row = SectorPe::default();
+                row.sector = name.to_string();
+                row
+            }))
         }
     }
 
@@ -321,11 +349,11 @@ mod tests {
         }
     }
 
-    async fn ttls_for(count: usize) -> [cache::CacheTtl; 2] {
+    async fn ttls_for(names: usize, exchanges: usize) -> [cache::CacheTtl; 2] {
         let providers = Arc::new(
             Providers::builder()
                 .providers([])
-                .with_adapter(Arc::new(Sectors(count)))
+                .with_adapter(Arc::new(Sectors { names, exchanges }))
                 .route(Capability::MARKET, [Provider::custom("sectors")])
                 .build()
                 .await
@@ -343,14 +371,24 @@ mod tests {
 
     #[tokio::test]
     async fn every_sector_keeps_the_sector_ttl() {
-        for ttl in ttls_for(Sector::all().len()).await {
+        for ttl in ttls_for(Sector::all().len(), 1).await {
             assert_eq!(seconds(ttl), seconds(cache::ttl::SECTORS));
         }
     }
 
     #[tokio::test]
+    async fn rows_per_exchange_count_each_sector_once() {
+        for ttl in ttls_for(Sector::all().len(), 2).await {
+            assert_eq!(seconds(ttl), seconds(cache::ttl::SECTORS));
+        }
+        for ttl in ttls_for(Sector::all().len() - 1, 2).await {
+            assert_eq!(seconds(ttl), (120, 120));
+        }
+    }
+
+    #[tokio::test]
     async fn a_missing_sector_is_cached_briefly() {
-        for ttl in ttls_for(Sector::all().len() - 1).await {
+        for ttl in ttls_for(Sector::all().len() - 1, 1).await {
             assert_eq!(seconds(ttl), (120, 120));
         }
     }
