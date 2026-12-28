@@ -40,8 +40,10 @@ impl CacheTtl {
 
     /// A closed-market TTL that depends on market state ends at the next open,
     /// and is at least 1s since Redis rejects an expiry of 0.
+    /// `market_open` is read before the fetch, so a session that opened
+    /// while it ran also gets the open TTL.
     fn get_at(&self, market_open: bool, now: chrono::DateTime<chrono::Utc>) -> u64 {
-        if market_open {
+        if market_open || is_market_open_at(now) {
             return self.market_open;
         }
         if self.market_closed <= self.market_open {
@@ -363,11 +365,15 @@ fn seconds_until_next_open(now: chrono::DateTime<chrono::Utc>) -> Option<u64> {
 
 /// Check if US stock market is currently open (9:30 AM - 4:00 PM ET, Mon-Fri)
 pub fn is_market_open() -> bool {
-    use chrono::{Datelike, Timelike, Utc};
+    is_market_open_at(chrono::Utc::now())
+}
+
+fn is_market_open_at(now: chrono::DateTime<chrono::Utc>) -> bool {
+    use chrono::{Datelike, Timelike};
     use chrono_tz::America::New_York;
 
     // Get current time in US Eastern timezone
-    let now_et = Utc::now().with_timezone(&New_York);
+    let now_et = now.with_timezone(&New_York);
     let weekday = now_et.weekday();
 
     // Weekend check
@@ -439,6 +445,11 @@ mod tests {
     #[test]
     fn a_closed_ttl_in_the_last_second_before_the_open_is_at_least_one() {
         assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:29:59.900Z")), 1);
+    }
+
+    #[test]
+    fn a_fetch_that_ends_after_the_open_gets_the_open_ttl() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:30:03Z")), 15);
     }
 
     #[test]
