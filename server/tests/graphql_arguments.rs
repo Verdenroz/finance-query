@@ -317,3 +317,24 @@ async fn a_crypto_coin_id_with_a_comma_is_a_bad_request() {
     let query = r#"{ cryptoCoin(id: "bitcoin,ethereum") { __typename } }"#;
     assert_eq!(status_of(query).await, Some(400), "{query}");
 }
+
+async fn a_blank_symbol_is_a_bad_request_on_every_single_symbol_root() {
+    let roots = [
+        "indexConstituentChanges(symbol: SYMBOL) { __typename }",
+        "gdeltNews(symbol: SYMBOL) { __typename }",
+        "commitmentsOfTraders(symbol: SYMBOL) { __typename }",
+        "quoteType(symbol: SYMBOL) { __typename }",
+        "backtest(symbol: SYMBOL) { __typename }",
+    ];
+    for root in roots {
+        let query = format!("{{ {} }}", root.replace("SYMBOL", r#"" ""#));
+        let response = execute(&query).await;
+        let error = response.errors.first().expect(&query);
+        assert!(
+            error.message.contains(NO_SYMBOLS),
+            "{query}: {}",
+            error.message
+        );
+        assert_eq!(status_of(&query).await, Some(400), "{query}");
+    }
+}

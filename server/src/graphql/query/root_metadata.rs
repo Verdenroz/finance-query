@@ -121,6 +121,7 @@ impl RootMetadataQuery {
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
     ) -> Result<Page<GqlNews>> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::keyless::get_gdelt_news(&state.cache, &symbol)
             .await
@@ -145,6 +146,7 @@ impl RootMetadataQuery {
         )]
         to: Option<String>,
     ) -> Result<GqlCommitmentsOfTraders> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let range = match (
             optional_date("from", from.as_deref())?,
@@ -303,6 +305,7 @@ impl RootMetadataQuery {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<Option<GqlQuoteTypeData>> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::metadata::get_quote_type(
             &state.cache,
