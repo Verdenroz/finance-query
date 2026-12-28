@@ -68,12 +68,10 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
         .collect()
 }
 
-/// Refuse a symbol list holding only blanks before anything is fetched or cached.
-fn require_symbols(symbols: &[String]) -> async_graphql::Result<()> {
-    if symbols.iter().all(|s| s.trim().is_empty()) {
-        return Err(bad_request(NO_SYMBOLS));
-    }
-    Ok(())
+/// Trim each symbol and drop blanks, as REST does, refusing a list left empty
+/// before anything is fetched or cached.
+fn require_symbols(symbols: Vec<String>) -> async_graphql::Result<Vec<String>> {
+    non_blank(Some(symbols)).ok_or_else(|| bad_request(NO_SYMBOLS))
 }
 
 /// A list argument holding only blanks counts as omitted, as on REST.

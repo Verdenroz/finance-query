@@ -334,7 +334,7 @@ impl RootMetadataQuery {
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
     ) -> Result<GqlCalendarBatch> {
-        require_symbols(&symbols)?;
+        let symbols = require_symbols(symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let mut json = crate::services::calendar::get_calendar(
