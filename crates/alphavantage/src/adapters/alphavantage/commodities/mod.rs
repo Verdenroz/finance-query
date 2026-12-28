@@ -73,7 +73,15 @@ pub(crate) async fn fetch_commodity(
 pub async fn fetch_commodities_quote_response(
     symbol: &str,
 ) -> Result<finance_query_base::models::commodities::CommodityQuote> {
-    let series = fetch_commodity(symbol, Some("daily")).await?;
+    let series = fetch_commodity(symbol, Some("daily"))
+        .await
+        .map_err(|error| match error {
+            FinanceError::InvalidParameter { reason, .. } => {
+                FinanceError::symbol_not_found(symbol, reason)
+                    .with_provider(finance_query_base::Provider::AlphaVantage)
+            }
+            other => other,
+        })?;
     Ok(series_to_quote(symbol, series))
 }
 
@@ -177,6 +185,31 @@ mod tests {
         assert_eq!(quote.unit.as_deref(), Some("dollars per barrel"));
         assert_eq!(quote.price, Some(72.68));
         assert!(quote.change.is_none(), "single point has no change");
+    }
+
+    #[tokio::test]
+    async fn an_unknown_commodity_function_is_symbol_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "GOLD".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"Error Message":"This API function (GOLD) does not exist."}"#)
+            .create_async()
+            .await;
+
+        let err =
+            super::super::with_mock_server(&server.url(), fetch_commodities_quote_response("GOLD"))
+                .await
+                .unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "GOLD"),
+            "{err:?}"
+        );
     }
 
     fn wti_series(data: serde_json::Value) -> CommoditySeriesDTO {
