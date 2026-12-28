@@ -760,7 +760,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     - Indicators need a minimum number of data points to calculate:
         - A 14-period indicator needs at least 14 candles; RSI, MFI, CMO, Aroon and Choppiness need 15, and ADX needs 28
         - MACD needs 34 candles (26 for the slow EMA, then 8 more for the 9-bar signal)
-        - Ichimoku needs 52 candles (the Senkou Span B period)
+        - Ichimoku computes from 52 candles (the Senkou Span B period), but its leading spans need 78 (52 plus the 26-bar displacement)
         - Short-period indicators (SMA/EMA 10) need at least 10 candles
         - Candlestick patterns need 3+ candles for three-bar patterns
         - With insufficient data, the indicator returns `None`
