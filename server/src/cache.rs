@@ -170,15 +170,19 @@ impl Cache {
         Self::key(&format!("batch-{endpoint}"), &parts)
     }
 
-    /// Cache-key segment for a symbol list: distinct spellings, ASCII
-    /// case-folded before sorting, so `["aapl", "MSFT"]` and `["AAPL", "msft"]`
-    /// share one entry. A list holding two casings of one symbol keeps its
-    /// spellings, since its response answers each casing separately.
+    /// Cache-key segment for a symbol list: distinct spellings, folded to their
+    /// ticker key before sorting, so `["aapl", "MSFT"]` and `["AAPL", "msft"]`
+    /// share one entry while `TpC` stays apart from `TPC`. A list holding two
+    /// casings of one symbol keeps its spellings, since its response answers
+    /// each casing separately.
     pub fn symbols_key(symbols: &[impl AsRef<str>]) -> String {
         let mut spellings: Vec<&str> = symbols.iter().map(AsRef::as_ref).collect();
         spellings.sort_unstable();
         spellings.dedup();
-        let mut upper: Vec<String> = spellings.iter().map(|s| s.to_ascii_uppercase()).collect();
+        let mut upper: Vec<String> = spellings
+            .iter()
+            .map(|s| finance_query::ticker_key(s).into_owned())
+            .collect();
         upper.sort_unstable();
         if upper.windows(2).any(|pair| pair[0] == pair[1]) {
             return spellings.join(",");
@@ -462,6 +466,17 @@ mod tests {
         assert_ne!(
             Cache::symbols_key(&["m\u{17f}ft"]),
             Cache::symbols_key(&["MSFT"])
+        );
+    }
+
+    #[test]
+    fn symbols_key_keeps_a_preferred_share_apart_from_its_uppercase_ticker() {
+        assert_ne!(Cache::symbols_key(&["TpC"]), Cache::symbols_key(&["TPC"]));
+        assert_eq!(Cache::symbols_key(&["tpc"]), Cache::symbols_key(&["TPC"]));
+        assert_eq!(Cache::symbols_key(&["TPC", "TpC"]), "TPC,TpC");
+        assert_ne!(
+            Cache::batch_key("quotes", &["TpC"], &[]),
+            Cache::batch_key("quotes", &["TPC"], &[])
         );
     }
 

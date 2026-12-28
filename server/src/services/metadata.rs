@@ -1,4 +1,5 @@
 use crate::cache::{self, Cache};
+use finance_query::ticker_key;
 use finance_query::{Region, Ticker, finance};
 
 use super::{ServiceError, ServiceResult};
@@ -53,7 +54,7 @@ pub async fn get_hours(cache: &Cache, region: Option<Region>) -> ServiceResult {
 }
 
 pub async fn get_quote_type(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("quote-type", &[&symbol.to_ascii_uppercase()]);
+    let cache_key = Cache::key("quote-type", &[&*ticker_key(symbol)]);
     let symbol = symbol.to_string();
 
     cache

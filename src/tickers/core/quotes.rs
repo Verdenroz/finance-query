@@ -1,11 +1,12 @@
 use super::Tickers;
-use super::spellings::{AsciiCaseless, answer_other_spellings, distinct, spellings};
+use super::spellings::{SameTicker, answer_other_spellings, distinct, spellings};
 use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
 use crate::providers::{Capability, ProviderSet};
 use crate::tickers::SymbolError;
+use finance_query_types::ticker_key;
 use finance_query_yahoo::adapters::yahoo::session::client_of;
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
@@ -170,11 +171,11 @@ impl Tickers {
 
         for (symbol, summary) in quote_data {
             let (logo_url, company_logo_url) = logo_map
-                .get(&symbol.to_ascii_uppercase())
+                .get(&*ticker_key(&symbol))
                 .cloned()
                 .unwrap_or_default();
             let quote = Quote::from_response(&summary, logo_url, company_logo_url);
-            let key = match requested.get(&AsciiCaseless(&symbol)) {
+            let key = match requested.get(&SameTicker(&symbol)) {
                 Some(&requested) if requested != symbol => requested.to_string(),
                 _ => symbol,
             };
@@ -222,7 +223,7 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Logo and company logo URLs by ASCII-uppercased symbol, empty unless logos are enabled.
+    /// Logo and company logo URLs by ticker key, empty unless logos are enabled.
     async fn fetch_logos(
         &self,
         symbols: &[String],
@@ -249,7 +250,7 @@ impl Tickers {
             results
                 .iter()
                 .filter_map(|r| {
-                    let symbol = r.get("symbol")?.as_str()?.to_ascii_uppercase();
+                    let symbol = ticker_key(r.get("symbol")?.as_str()?).into_owned();
                     let logo_url = r.get("logoUrl").and_then(|v| v.as_str()).map(String::from);
                     let company_logo_url = r
                         .get("companyLogoUrl")
@@ -375,9 +376,8 @@ impl Tickers {
             fetch_single_quote(&self.providers, symbol),
             self.fetch_logos(&symbols)
         );
-        let (logo_url, company_logo_url) = logo_map
-            .remove(&symbol.to_ascii_uppercase())
-            .unwrap_or_default();
+        let (logo_url, company_logo_url) =
+            logo_map.remove(&*ticker_key(symbol)).unwrap_or_default();
         let quote = Quote::from_response(&summary?, logo_url, company_logo_url);
         #[cfg(feature = "translation")]
         let quote = {
@@ -451,6 +451,26 @@ mod tests {
             assert!(response.errors.is_empty());
         }
         assert_eq!(provider.quotes(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_preferred_share_and_its_uppercase_ticker_are_asked_apart() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::failing_quote("TPC");
+        let tickers = Tickers::builder(["TpC", "TPC"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        assert_eq!(provider.quotes(), 2);
+        assert!(response.quotes.contains_key("TpC"), "{:?}", response.errors);
+        assert!(!response.quotes.contains_key("TPC"));
+        assert!(response.errors.contains_key("TPC"));
+        assert!(!response.errors.contains_key("TpC"));
     }
 
     #[tokio::test]

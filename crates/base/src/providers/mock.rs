@@ -231,7 +231,7 @@ impl ChartProvider for CountingProvider {
         Ok(symbols
             .iter()
             .map(|symbol| {
-                let symbol = symbol.to_ascii_uppercase();
+                let symbol = finance_query_types::ticker_key(symbol).into_owned();
                 let spark = init!(Spark {
                     symbol: symbol.clone(),
                     closes: vec![100.0],

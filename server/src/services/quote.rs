@@ -1,4 +1,5 @@
 use crate::cache::{self, Cache};
+use finance_query::ticker_key;
 use finance_query::{Ticker, Tickers};
 use tracing::info;
 
@@ -11,10 +12,7 @@ pub async fn get_quote(
     lang: Option<&str>,
 ) -> ServiceResult {
     let logo_str = if logo { "1" } else { "0" };
-    let cache_key = Cache::key(
-        "quote",
-        &[&symbol.to_ascii_uppercase(), logo_str, lang_key(lang)],
-    );
+    let cache_key = Cache::key("quote", &[&*ticker_key(symbol), logo_str, lang_key(lang)]);
     let symbol = symbol.to_string();
     let lang = lang.map(str::to_string);
 

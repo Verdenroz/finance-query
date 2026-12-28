@@ -1,3 +1,4 @@
+use finance_query::ticker_key;
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
@@ -13,10 +14,7 @@ use super::{ServiceError, ServiceResult};
 /// See `services::holders` (fixed for the same reason) and
 /// `services::quote::get_quote` for the one-path shape.
 pub async fn get_recommendation_trend(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "recommendations"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "recommendations"]);
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -33,10 +31,7 @@ pub async fn get_recommendation_trend(cache: &Cache, symbol: &str) -> ServiceRes
 }
 
 pub async fn get_grading_history(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "upgrades-downgrades"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "upgrades-downgrades"]);
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -53,10 +48,7 @@ pub async fn get_grading_history(cache: &Cache, symbol: &str) -> ServiceResult {
 }
 
 pub async fn get_earnings_trend(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "earnings-estimate"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "earnings-estimate"]);
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -73,10 +65,7 @@ pub async fn get_earnings_trend(cache: &Cache, symbol: &str) -> ServiceResult {
 }
 
 pub async fn get_earnings_history(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "earnings-history"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "earnings-history"]);
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -95,7 +84,7 @@ pub async fn get_earnings_history(cache: &Cache, symbol: &str) -> ServiceResult 
 pub async fn get_recommendations(cache: &Cache, symbol: &str, limit: u32) -> ServiceResult {
     let cache_key = Cache::key(
         "recommendations",
-        &[&symbol.to_ascii_uppercase(), &limit.to_string()],
+        &[&*ticker_key(symbol), &limit.to_string()],
     );
     let symbol = symbol.to_string();
 
@@ -141,10 +130,7 @@ pub async fn get_company_profile(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "company-profile"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "company-profile"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache
@@ -166,10 +152,7 @@ pub async fn get_earnings_surprises(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "earnings-surprises"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "earnings-surprises"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache
@@ -192,10 +175,7 @@ pub async fn get_rating_consensus(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "rating-consensus"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "rating-consensus"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache
@@ -219,7 +199,7 @@ pub async fn get_price_target_consensus(
 ) -> ServiceResult {
     let cache_key = Cache::key(
         "analysis",
-        &[&symbol.to_ascii_uppercase(), "price-target-consensus"],
+        &[&*ticker_key(symbol), "price-target-consensus"],
     );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
@@ -242,7 +222,7 @@ pub async fn get_etf_profile(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("analysis", &[&symbol.to_ascii_uppercase(), "etf-profile"]);
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "etf-profile"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache
@@ -273,7 +253,7 @@ pub async fn get_earnings_transcript(
     let cache_key = Cache::key(
         "analysis",
         &[
-            &symbol.to_ascii_uppercase(),
+            &*ticker_key(symbol),
             "earnings-transcript",
             quarter_key,
             &year_key,
@@ -300,10 +280,7 @@ pub async fn get_grading_actions(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "grading-actions"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "grading-actions"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache
@@ -325,10 +302,7 @@ pub async fn get_price_target_summary(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key(
-        "analysis",
-        &[&symbol.to_ascii_uppercase(), "price-target-summary"],
-    );
+    let cache_key = Cache::key("analysis", &[&*ticker_key(symbol), "price-target-summary"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache

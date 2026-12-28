@@ -1,4 +1,5 @@
 use crate::cache::{self, Cache};
+use finance_query::ticker_key;
 use finance_query::{Interval, Ticker, TimeRange};
 
 use super::{ServiceError, ServiceResult};
@@ -15,7 +16,7 @@ pub async fn get_risk(
     let cache_key = Cache::key(
         "risk",
         &[
-            &symbol.to_ascii_uppercase(),
+            &*ticker_key(symbol),
             interval_str,
             range_str,
             benchmark.unwrap_or(""),

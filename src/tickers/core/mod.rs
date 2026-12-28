@@ -521,16 +521,11 @@ impl Tickers {
         session_of(&self.providers).map(ClientHandle)
     }
 
-    /// The handle's own spelling of `symbol`: an exact match, else one matched
-    /// case-insensitively, else `symbol` itself.
+    /// The handle's own spelling of `symbol`: an exact match, else one with the
+    /// same ticker key (ASCII case aside, a preferred share kept apart), else
+    /// `symbol` itself.
     fn resolve_symbol<'a>(&'a self, symbol: &'a str) -> &'a str {
-        if self.symbols.iter().any(|own| **own == *symbol) {
-            return symbol;
-        }
-        self.symbols
-            .iter()
-            .find(|own| own.eq_ignore_ascii_case(symbol))
-            .map_or(symbol, |own| own)
+        spellings::own_spelling(&self.symbols, symbol).unwrap_or(symbol)
     }
 
     /// Returns `true` if a cache entry exists and is still usable.
@@ -628,6 +623,26 @@ mod tests {
         assert_eq!(tickers.resolve_symbol("AAPL"), "AAPL");
         assert_eq!(tickers.resolve_symbol("aapl"), "aapl");
         assert_eq!(tickers.resolve_symbol("Aapl"), "aapl");
+    }
+
+    #[tokio::test]
+    async fn a_preferred_share_never_resolves_to_its_uppercase_ticker() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let build = |symbols: [&'static str; 2]| async move {
+            Tickers::builder(symbols)
+                .with_provider_set(provider_set(CountingProvider::new()))
+                .build()
+                .await
+                .unwrap()
+        };
+        let preferred = build(["TpC", "aapl"]).await;
+        assert_eq!(preferred.resolve_symbol("TPC"), "TPC");
+        assert_eq!(preferred.resolve_symbol("tpc"), "tpc");
+        assert_eq!(preferred.resolve_symbol("AAPL"), "aapl");
+        let common = build(["TPC", "MSFT"]).await;
+        assert_eq!(common.resolve_symbol("TpC"), "TpC");
+        assert_eq!(common.resolve_symbol("tpc"), "TPC");
     }
 
     #[tokio::test]

@@ -1,10 +1,11 @@
 use crate::cache::{self, Cache};
 use chrono::NaiveDate;
+use finance_query::ticker_key;
 
 use super::{ServiceError, ServiceResult};
 
 pub async fn get_cik(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("edgar_cik", &[&symbol.to_ascii_uppercase()]);
+    let cache_key = Cache::key("edgar_cik", &[&*ticker_key(symbol)]);
     let symbol = symbol.to_string();
 
     cache
@@ -17,7 +18,7 @@ pub async fn get_cik(cache: &Cache, symbol: &str) -> ServiceResult {
 }
 
 pub async fn get_submissions(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("edgar_submissions", &[&symbol.to_ascii_uppercase()]);
+    let cache_key = Cache::key("edgar_submissions", &[&*ticker_key(symbol)]);
     let symbol = symbol.to_string();
 
     cache
@@ -30,7 +31,7 @@ pub async fn get_submissions(cache: &Cache, symbol: &str) -> ServiceResult {
 }
 
 pub async fn get_facts(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("edgar_facts", &[&symbol.to_ascii_uppercase()]);
+    let cache_key = Cache::key("edgar_facts", &[&*ticker_key(symbol)]);
     let symbol = symbol.to_string();
 
     cache
