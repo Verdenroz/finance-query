@@ -53,7 +53,7 @@ pub async fn get_hours(cache: &Cache, region: Option<Region>) -> ServiceResult {
 }
 
 pub async fn get_quote_type(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("quote-type", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("quote-type", &[&symbol.to_ascii_uppercase()]);
     let symbol = symbol.to_string();
 
     cache

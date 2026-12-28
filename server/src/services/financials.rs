@@ -32,7 +32,7 @@ pub async fn get_financials(
     frequency: Frequency,
     frequency_str: &str,
 ) -> ServiceResult {
-    let cache_key = statements_key(&symbol.to_uppercase(), statement_str, frequency_str);
+    let cache_key = statements_key(&symbol.to_ascii_uppercase(), statement_str, frequency_str);
     let symbol = symbol.to_string();
 
     cache
@@ -78,7 +78,10 @@ pub async fn get_key_metrics_ttm(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("financials", &[&symbol.to_uppercase(), "key-metrics-ttm"]);
+    let cache_key = Cache::key(
+        "financials",
+        &[&symbol.to_ascii_uppercase(), "key-metrics-ttm"],
+    );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache
@@ -100,7 +103,7 @@ pub async fn get_ratios_ttm(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("financials", &[&symbol.to_uppercase(), "ratios-ttm"]);
+    let cache_key = Cache::key("financials", &[&symbol.to_ascii_uppercase(), "ratios-ttm"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache

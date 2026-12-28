@@ -14,7 +14,7 @@ pub async fn get_indicators(
 ) -> ServiceResult {
     let cache_key = Cache::key(
         "indicators",
-        &[&symbol.to_uppercase(), interval_str, range_str],
+        &[&symbol.to_ascii_uppercase(), interval_str, range_str],
     );
     let symbol = symbol.to_string();
 

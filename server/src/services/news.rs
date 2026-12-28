@@ -12,7 +12,7 @@ pub async fn get_news(
     count: usize,
     lang: Option<&str>,
 ) -> ServiceResult {
-    let cache_key = Cache::key("news", &[&symbol.to_uppercase(), lang_key(lang)]);
+    let cache_key = Cache::key("news", &[&symbol.to_ascii_uppercase(), lang_key(lang)]);
     let symbol = symbol.to_string();
     let lang = lang.map(str::to_string);
 
@@ -75,7 +75,7 @@ pub async fn get_press_releases(
 ) -> ServiceResult {
     let cache_key = Cache::key(
         "press-releases",
-        &[&symbol.to_uppercase(), &limit.to_string()],
+        &[&symbol.to_ascii_uppercase(), &limit.to_string()],
     );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();

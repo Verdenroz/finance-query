@@ -228,7 +228,7 @@ pub async fn get_index_constituent_changes(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("index_constituent_changes", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("index_constituent_changes", &[&symbol.to_ascii_uppercase()]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache

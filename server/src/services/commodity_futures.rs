@@ -11,7 +11,7 @@ pub async fn get_commodity_quote(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("commodity-quote", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("commodity-quote", &[&symbol.to_ascii_uppercase()]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
@@ -34,7 +34,7 @@ pub async fn get_futures_quote(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("futures-quote", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("futures-quote", &[&symbol.to_ascii_uppercase()]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
@@ -58,7 +58,7 @@ pub async fn get_index_constituents(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("index-constituents", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("index-constituents", &[&symbol.to_ascii_uppercase()]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 

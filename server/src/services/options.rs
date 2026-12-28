@@ -7,7 +7,7 @@ use super::{ServiceError, ServiceResult};
 
 pub async fn get_options(cache: &Cache, symbol: &str, date: Option<NaiveDate>) -> ServiceResult {
     let date_str = date.map(|d| d.to_string()).unwrap_or_default();
-    let cache_key = Cache::key("options", &[&symbol.to_uppercase(), &date_str]);
+    let cache_key = Cache::key("options", &[&symbol.to_ascii_uppercase(), &date_str]);
     let symbol = symbol.to_string();
 
     cache

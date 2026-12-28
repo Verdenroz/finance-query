@@ -12,7 +12,10 @@ pub async fn get_congressional_trades(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("filings", &[&symbol.to_uppercase(), "congressional-trades"]);
+    let cache_key = Cache::key(
+        "filings",
+        &[&symbol.to_ascii_uppercase(), "congressional-trades"],
+    );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
@@ -36,7 +39,10 @@ pub async fn get_fails_to_deliver(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("filings", &[&symbol.to_uppercase(), "fails-to-deliver"]);
+    let cache_key = Cache::key(
+        "filings",
+        &[&symbol.to_ascii_uppercase(), "fails-to-deliver"],
+    );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
@@ -77,7 +83,7 @@ pub async fn get_risk_factors(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("filings", &[&symbol.to_uppercase(), "risk-factors"]);
+    let cache_key = Cache::key("filings", &[&symbol.to_ascii_uppercase(), "risk-factors"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
@@ -99,7 +105,7 @@ pub async fn get_short_volume(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("filings", &[&symbol.to_uppercase(), "short-volume"]);
+    let cache_key = Cache::key("filings", &[&symbol.to_ascii_uppercase(), "short-volume"]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache

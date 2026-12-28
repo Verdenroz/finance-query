@@ -11,7 +11,7 @@ use super::{ServiceError, ServiceResult};
 /// `opt-level=0` (un-inlined) dev profile was deep enough to overflow the
 /// worker stack. See `services::quote::get_quote` for the same one-path shape.
 pub async fn get_major_holders(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("holders", &[&symbol.to_uppercase(), "major"]);
+    let cache_key = Cache::key("holders", &[&symbol.to_ascii_uppercase(), "major"]);
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -28,7 +28,7 @@ pub async fn get_major_holders(cache: &Cache, symbol: &str) -> ServiceResult {
 }
 
 pub async fn get_institutional_holders(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("holders", &[&symbol.to_uppercase(), "institutional"]);
+    let cache_key = Cache::key("holders", &[&symbol.to_ascii_uppercase(), "institutional"]);
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -45,7 +45,7 @@ pub async fn get_institutional_holders(cache: &Cache, symbol: &str) -> ServiceRe
 }
 
 pub async fn get_mutual_fund_holders(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("holders", &[&symbol.to_uppercase(), "mutualfund"]);
+    let cache_key = Cache::key("holders", &[&symbol.to_ascii_uppercase(), "mutualfund"]);
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -62,7 +62,10 @@ pub async fn get_mutual_fund_holders(cache: &Cache, symbol: &str) -> ServiceResu
 }
 
 pub async fn get_insider_transactions(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("holders", &[&symbol.to_uppercase(), "insider-transactions"]);
+    let cache_key = Cache::key(
+        "holders",
+        &[&symbol.to_ascii_uppercase(), "insider-transactions"],
+    );
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -79,7 +82,10 @@ pub async fn get_insider_transactions(cache: &Cache, symbol: &str) -> ServiceRes
 }
 
 pub async fn get_insider_purchases(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("holders", &[&symbol.to_uppercase(), "insider-purchases"]);
+    let cache_key = Cache::key(
+        "holders",
+        &[&symbol.to_ascii_uppercase(), "insider-purchases"],
+    );
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -96,7 +102,7 @@ pub async fn get_insider_purchases(cache: &Cache, symbol: &str) -> ServiceResult
 }
 
 pub async fn get_insider_roster(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("holders", &[&symbol.to_uppercase(), "insider-roster"]);
+    let cache_key = Cache::key("holders", &[&symbol.to_ascii_uppercase(), "insider-roster"]);
     let symbol = symbol.to_string();
     cache
         .get_or_fetch(
@@ -119,7 +125,7 @@ pub async fn get_executive_compensation(
 ) -> ServiceResult {
     let cache_key = Cache::key(
         "holders",
-        &[&symbol.to_uppercase(), "executive-compensation"],
+        &[&symbol.to_ascii_uppercase(), "executive-compensation"],
     );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
