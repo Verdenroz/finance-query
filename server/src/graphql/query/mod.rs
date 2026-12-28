@@ -55,11 +55,15 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
         .unwrap_or_default();
     order_by_input(errors, symbols)
         .into_iter()
-        .map(|(symbol, error)| GqlBatchError {
-            symbol,
-            message: serde_json::from_value::<finance_query::SymbolError>(error)
-                .map(|e| super::error::client_symbol_message(&e))
-                .unwrap_or_default(),
+        .map(|(symbol, error)| {
+            let message = match serde_json::from_value::<finance_query::SymbolError>(error) {
+                Ok(e) => super::error::client_symbol_message(&e),
+                Err(e) => {
+                    tracing::warn!("Unreadable batch error for {symbol}: {e}");
+                    "Request failed".to_string()
+                }
+            };
+            GqlBatchError { symbol, message }
         })
         .collect()
 }
@@ -225,6 +229,13 @@ mod tests {
             .collect();
 
         assert_eq!(ordered, ["aapl", "AAPL"]);
+    }
+
+    #[test]
+    fn an_unreadable_batch_error_gets_a_generic_message() {
+        let json = serde_json::json!({ "errors": { "BAD": { "message": "no category" } } });
+        let errors = extract_batch_errors(&json, &["BAD".to_string()]);
+        assert_eq!(errors[0].message, "Request failed");
     }
 
     #[test]
