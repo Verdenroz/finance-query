@@ -305,6 +305,16 @@ impl Subscribed {
     }
 }
 
+/// The removed keys whose wire channel no remaining subscription still uses:
+/// `SPX` and `I:SPX` share one channel.
+fn released(class: AssetClass, removed: Vec<String>, remaining: &HashSet<String>) -> Vec<String> {
+    let in_use: HashSet<String> = remaining.iter().map(|s| class.wire_symbol(s)).collect();
+    removed
+        .into_iter()
+        .filter(|s| !in_use.contains(&class.wire_symbol(s)))
+        .collect()
+}
+
 /// Run one connected Massive session, decoding wire events via `handler`.
 pub(crate) async fn run_massive_session<T, H>(
     class: AssetClass,
@@ -388,10 +398,15 @@ where
                 let Some(changed) = apply_command(&cmd, subscriptions).await else {
                     return Ok(());
                 };
+                let subscribing = matches!(cmd, StreamCommand::Subscribe(_));
+                let changed = if subscribing {
+                    changed
+                } else {
+                    released(class, changed, &*subscriptions.read().await)
+                };
                 if changed.is_empty() {
                     continue;
                 }
-                let subscribing = matches!(cmd, StreamCommand::Subscribe(_));
                 if !subscribing {
                     handler.on_unsubscribe(&changed);
                 }
@@ -495,6 +510,17 @@ mod tests {
             Some(vec!["AAPL".to_string()])
         );
         assert!(subscriptions.read().await.is_empty());
+    }
+
+    #[test]
+    fn removing_an_alias_keeps_the_channel_another_entry_still_uses() {
+        let remaining = HashSet::from(["I:SPX".to_string(), "O:MSFT*".to_string()]);
+        assert!(released(AssetClass::Indices, vec!["SPX".to_string()], &remaining).is_empty());
+        assert!(released(AssetClass::Options, vec!["MSFT".to_string()], &remaining).is_empty());
+        assert_eq!(
+            released(AssetClass::Indices, vec!["NDX".to_string()], &remaining),
+            ["NDX"]
+        );
     }
 
     fn status(frame: &str) -> serde_json::Value {
