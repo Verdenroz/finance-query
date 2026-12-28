@@ -248,7 +248,8 @@ impl Tickers {
     ///
     /// Spark data is optimized for sparkline rendering, returning only close prices.
     /// Unlike `charts()`, this batches symbols instead of sending one request
-    /// each, so it suits price trends on dashboards or watchlists.
+    /// each, so it suits price trends on dashboards or watchlists. A symbol
+    /// holding a comma is not requested and gets a validation error in `errors`.
     ///
     /// # Arguments
     ///
@@ -319,9 +320,10 @@ impl Tickers {
             }
         }
 
+        let (batchable, rejected) = super::batchable(&self.symbols);
         // Collected first: a lazy `map` closure here is not `Send` for the server's resolvers.
         let mut chunks = Vec::new();
-        for chunk in self.symbols.chunks(SPARK_CHUNK_SYMBOLS) {
+        for chunk in batchable.chunks(SPARK_CHUNK_SYMBOLS) {
             chunks.push(self.fetch_spark_chunk(chunk, interval, range));
         }
         let mut chunks = chunks.into_iter();
@@ -330,7 +332,7 @@ impl Tickers {
         if let Some(first) = chunks.next() {
             let first = first.await;
             match first.1.as_ref().err().filter(|e| super::halts_batch(e)) {
-                Some(e) => unsent = Some((&self.symbols[first.0.len()..], SymbolError::from(e))),
+                Some(e) => unsent = Some((&batchable[first.0.len()..], SymbolError::from(e))),
                 None => fetched.extend(
                     stream::iter(chunks)
                         .buffer_unordered(self.max_concurrency)
@@ -342,6 +344,9 @@ impl Tickers {
         }
 
         let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
+        for (symbol, error) in rejected {
+            response.errors.insert(symbol, error);
+        }
         for (chunk, result) in fetched {
             match result {
                 Ok(parsed_sparks) => {
@@ -440,6 +445,31 @@ async fn fetch_single_chart(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_spark_symbol_with_a_comma_is_a_per_symbol_error() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL,MSFT", "GOOG"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers
+            .sparks(Interval::OneDay, TimeRange::FiveDays)
+            .await
+            .unwrap();
+
+        let error = &response.errors["AAPL,MSFT"];
+        assert_eq!(
+            error.category,
+            ErrorCategory::Validation,
+            "{}",
+            error.message
+        );
+        assert!(error.message.contains("comma"), "{}", error.message);
+    }
 
     #[tokio::test]
     #[ignore = "requires network access"]

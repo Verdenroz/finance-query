@@ -134,7 +134,8 @@ impl Tickers {
     /// Dispatches through the configured provider set. When logos are enabled,
     /// fetches logo URLs in parallel via the Yahoo client. When the batch call
     /// fails, each symbol is fetched on its own, except after a rate-limit or
-    /// authentication error, which is returned as is.
+    /// authentication error, which is returned as is. A symbol holding a comma
+    /// is not requested and gets a validation error in `errors`.
     ///
     /// Use [`TickersBuilder::logo()`](super::TickersBuilder::logo) to enable logo fetching
     /// for this tickers instance.
@@ -173,8 +174,15 @@ impl Tickers {
             }
         }
 
-        let symbol_strings: Vec<String> = self.symbols.iter().map(|s| s.to_string()).collect();
+        let (batchable, rejected) = super::batchable(&self.symbols);
         let mut response = BatchQuotesResponse::with_capacity(self.symbols.len());
+        for (symbol, error) in rejected {
+            response.errors.push(symbol, error);
+        }
+        if batchable.is_empty() {
+            return Ok(response.in_symbol_order(&self.symbols));
+        }
+        let symbol_strings: Vec<String> = batchable.iter().map(|s| s.to_string()).collect();
 
         // Fire logo fetch in parallel with quote fetch
         let (quote_data, logo_map) = tokio::join!(
@@ -479,6 +487,27 @@ mod tests {
 
         assert_eq!(response.success_count(), 2);
         assert_eq!(yahoo.quotes(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_symbol_with_a_comma_is_a_per_symbol_error() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let tickers = Tickers::builder(["AAPL,MSFT", "GOOG"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        assert_eq!(response.quotes.keys().collect::<Vec<_>>(), ["GOOG"]);
+        assert_eq!(
+            response.errors["AAPL,MSFT"].category,
+            ErrorCategory::Validation
+        );
+        assert_eq!(provider.quotes(), 1);
     }
 
     #[test]
