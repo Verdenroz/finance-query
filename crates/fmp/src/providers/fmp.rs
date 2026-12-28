@@ -573,11 +573,15 @@ async fn range_candles(
     range: TimeRange,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Result<Vec<finance_query_base::models::chart::Candle>> {
-    let (from, to) = range_dates_at(range, now);
     let sessions = match range {
-        TimeRange::OneDay => 1,
-        TimeRange::FiveDays => 5,
-        _ => return fetch_candles(symbol, interval, from, to, Operation::Chart).await,
+        TimeRange::OneDay => Some(1),
+        TimeRange::FiveDays => Some(5),
+        _ => None,
+    }
+    .filter(|_| !trades_around_the_clock(symbol));
+    let (from, to) = range_dates_at(range, now, sessions.is_some());
+    let Some(sessions) = sessions else {
+        return fetch_candles(symbol, interval, from, to, Operation::Chart).await;
     };
     let candles = if interval == Interval::OneMinute && sessions == 1 {
         newest_minute_candles(symbol, from, to).await?
@@ -616,17 +620,38 @@ fn within_window(
     candles
 }
 
+/// Whether `symbol` is an FMP crypto or forex pair (`BTCUSD`, `EURUSD`), which
+/// trades around the clock instead of in New York sessions.
+fn trades_around_the_clock(symbol: &str) -> bool {
+    const QUOTES: [&str; 12] = [
+        "USD", "USDT", "USDC", "EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "NZD", "BTC", "ETH",
+    ];
+    symbol.len() >= 6
+        && symbol
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        && QUOTES.iter().any(|quote| {
+            symbol
+                .strip_suffix(quote)
+                .is_some_and(|base| base.len() >= 3)
+        })
+}
+
 /// Ends on the UTC date, the day crypto and forex bars run on; year-to-date
-/// starts on January 1 of the New York year, and one and five day ranges
-/// reach back far enough to be cut to sessions.
-fn range_dates_at(range: TimeRange, now: chrono::DateTime<chrono::Utc>) -> (NaiveDate, NaiveDate) {
+/// starts on January 1 of the New York year, and one and five day ranges cut
+/// to sessions reach back far enough to hold them.
+fn range_dates_at(
+    range: TimeRange,
+    now: chrono::DateTime<chrono::Utc>,
+    cut_to_sessions: bool,
+) -> (NaiveDate, NaiveDate) {
     let to = now.date_naive();
     let from = match range {
         TimeRange::YearToDate => {
             let year = finance_query_base::support::calendar::new_york_date(now).year();
             NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or(to)
         }
-        TimeRange::OneDay | TimeRange::FiveDays => {
+        TimeRange::OneDay | TimeRange::FiveDays if cut_to_sessions => {
             to - chrono::Duration::days(SESSION_LOOKBACK_DAYS)
         }
         _ => to - chrono::Duration::days(range.approx_duration_secs() / 86_400),
@@ -657,11 +682,11 @@ mod tests {
         let day = |s: &str| s.parse::<NaiveDate>().unwrap();
 
         assert_eq!(
-            range_dates_at(TimeRange::YearToDate, evening),
+            range_dates_at(TimeRange::YearToDate, evening, false),
             (day("2026-01-01"), day("2027-01-01"))
         );
         assert_eq!(
-            range_dates_at(TimeRange::OneDay, evening).1,
+            range_dates_at(TimeRange::OneDay, evening, true).1,
             day("2027-01-01")
         );
     }
@@ -754,11 +779,11 @@ mod tests {
 
     #[test]
     fn range_dates_span_the_range_ending_today() {
-        let (from, to) = range_dates_at(TimeRange::OneMonth, chrono::Utc::now());
+        let (from, to) = range_dates_at(TimeRange::OneMonth, chrono::Utc::now(), false);
         assert_eq!(to, chrono::Utc::now().date_naive());
         assert_eq!((to - from).num_days(), 30);
 
-        let (from, _) = range_dates_at(TimeRange::YearToDate, chrono::Utc::now());
+        let (from, _) = range_dates_at(TimeRange::YearToDate, chrono::Utc::now(), false);
         assert_eq!(from.ordinal(), 1);
     }
 
@@ -776,6 +801,21 @@ mod tests {
         "2025-05-30",
         "2025-06-02",
     ];
+
+    async fn with_server<T>(
+        server: &mockito::Server,
+        fetch: impl std::future::Future<Output = Result<T>>,
+    ) -> T {
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            "test-key".into(),
+            std::time::Duration::from_secs(5),
+        );
+        key.base_url = Some(server.url());
+        let keys = std::sync::Arc::new([("fmp", key)].into_iter().collect());
+        finance_query_base::support::keys::scope(keys, fetch)
+            .await
+            .unwrap()
+    }
 
     /// Sessions of the bars returned at `now` by a server holding `SESSIONS`
     /// up to that day and answering only the requested window.
@@ -815,18 +855,7 @@ mod tests {
             })
             .create_async()
             .await;
-        let mut key = finance_query_base::support::keys::ScopedKey::new(
-            "test-key".into(),
-            std::time::Duration::from_secs(5),
-        );
-        key.base_url = Some(server.url());
-        let keys = std::sync::Arc::new([("fmp", key)].into_iter().collect());
-        let candles = finance_query_base::support::keys::scope(
-            keys,
-            range_candles("AAPL", interval, range, now),
-        )
-        .await
-        .unwrap();
+        let candles = with_server(&server, range_candles("AAPL", interval, range, now)).await;
         let mut days: Vec<String> = candles
             .iter()
             .map(|c| {
@@ -887,6 +916,63 @@ mod tests {
                 "{interval:?}"
             );
         }
+    }
+
+    #[test]
+    fn crypto_and_forex_pairs_trade_around_the_clock() {
+        for symbol in ["BTCUSD", "EURUSD", "ETHBTC", "DOGEUSDT"] {
+            assert!(trades_around_the_clock(symbol), "{symbol}");
+        }
+        for symbol in ["AAPL", "GOOGL", "BRK.B", "SPY", "VOD.L"] {
+            assert!(!trades_around_the_clock(symbol), "{symbol}");
+        }
+    }
+
+    #[tokio::test]
+    async fn one_day_of_crypto_after_new_york_midnight_keeps_the_trailing_day() {
+        // 00:30 New York on 2025-06-03; FMP serves hourly New York bars of every requested day.
+        let now: chrono::DateTime<chrono::Utc> = "2025-06-03T04:30:00Z".parse().unwrap();
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock(
+                "GET",
+                mockito::Matcher::Regex("^/stable/historical-chart/".into()),
+            )
+            .with_body_from_request(move |request| {
+                let url = request.path_and_query();
+                let param = |name: &str| {
+                    let value = url
+                        .split(['?', '&'])
+                        .find_map(|pair| pair.strip_prefix(name))
+                        .unwrap();
+                    value.parse::<NaiveDate>().unwrap()
+                };
+                let (from, to) = (param("from="), param("to="));
+                let rows: Vec<_> = from
+                    .iter_days()
+                    .take_while(|day| *day <= to)
+                    .flat_map(|day| (0..24).map(move |hour| day.and_hms_opt(hour, 0, 0).unwrap()))
+                    .filter(|at| {
+                        crate::adapters::fmp::quote::bars::new_york_seconds(*at)
+                            .is_some_and(|t| t <= now.timestamp())
+                    })
+                    .map(|at| {
+                        serde_json::json!({"date": at.format("%Y-%m-%d %H:%M:%S").to_string(),
+                            "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0})
+                    })
+                    .collect();
+                serde_json::Value::from(rows).to_string().into()
+            })
+            .create_async()
+            .await;
+
+        let candles = with_server(
+            &server,
+            range_candles("BTCUSD", Interval::FiveMinutes, TimeRange::OneDay, now),
+        )
+        .await;
+
+        assert_eq!(candles.len(), 25, "{candles:?}");
     }
 
     #[tokio::test]
