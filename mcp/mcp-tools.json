@@ -129,11 +129,11 @@
         "type": "object",
         "properties": {
           "cursor": {
-            "description": "Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page",
+            "description": "Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page. With several symbols it resumes every symbol's list at the same position",
             "type": "string"
           },
           "end": {
-            "description": "End date as Unix timestamp (seconds). Defaults to now when `start` is set.",
+            "description": "End date as Unix timestamp (seconds). Defaults to now when `start` is set. Single symbol only; rejected with several.",
             "type": "integer",
             "format": "int64"
           },
@@ -146,7 +146,7 @@
             "$ref": "#/$defs/Interval"
           },
           "limit": {
-            "description": "Maximum candles per page; omitted = curated default (25)",
+            "description": "Maximum candles per page, applied to each symbol; omitted = curated default (25)",
             "type": "integer",
             "format": "int32",
             "minimum": 0
@@ -156,7 +156,7 @@
             "$ref": "#/$defs/TimeRange"
           },
           "start": {
-            "description": "Start date as Unix timestamp (seconds). When provided, overrides `range`.",
+            "description": "Start date as Unix timestamp (seconds). When provided, overrides `range`. Single symbol only; rejected with several.",
             "type": "integer",
             "format": "int64"
           },
@@ -346,7 +346,7 @@
         "type": "object",
         "properties": {
           "cursor": {
-            "description": "Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page",
+            "description": "Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page. With several symbols it resumes every symbol's list at the same position",
             "type": "string"
           },
           "fields": {
@@ -354,7 +354,7 @@
             "type": "string"
           },
           "limit": {
-            "description": "Maximum dividend payments per page; omitted = curated default (25)",
+            "description": "Maximum dividend payments per page, applied to each symbol; omitted = curated default (25)",
             "type": "integer",
             "format": "int32",
             "minimum": 0
