@@ -977,11 +977,9 @@ export interface GetSectorPerformanceOptions {
 
 /** Query parameters for {@link Client.getSectorPerformanceHistory}. */
 export interface GetSectorPerformanceHistoryOptions {
-  /** Opaque continuation cursor from a previous response's `pageInfo.endCursor` */
-  cursor?: string;
   /** Comma-separated list of fields to include in response */
   fields?: string;
-  /** Max entries per page; omitted (with cursor also omitted) = every fetched entry as a bare array, unchanged from pre-pagination behavior */
+  /** Sessions to return, most recent first (default: 30) */
   limit?: number;
 }
 
