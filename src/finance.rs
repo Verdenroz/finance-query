@@ -130,7 +130,7 @@ pub async fn lookup(
 /// # Arguments
 ///
 /// * `screener` - The predefined screener to use
-/// * `options` - Page size (max 250) and the index of the first result
+/// * `options` - Page size (1 to 250) and the index of the first result
 ///
 /// # Examples
 ///
