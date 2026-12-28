@@ -22,19 +22,22 @@
 //! While a rule set is active the socket emits `AlertEvent` objects rather
 //! than raw ticks; send `{"alerts": []}` to go back to raw ticks.
 //!
-//! Errors arrive as `{"error": "..."}`. A failure of the upstream feed
-//! is sent the same way, and the server then closes the connection.
+//! Errors arrive as `{"error": "..."}`, with no status code. A failure of
+//! the upstream feed is sent the same way, and the server then closes the
+//! connection.
 //!
-//! Receive price updates:
+//! Receive price updates as camelCase `PriceUpdate` objects. Fields the tick
+//! does not carry are left out, except `timestampMs`, which is `null`:
 //! ```json
 //! {
-//!   "id": "AAPL",
+//!   "symbol": "AAPL",
 //!   "price": 178.52,
-//!   "change": 2.34,
-//!   "changePercent": 1.33,
-//!   "time": 1703123456000,
+//!   "timestampMs": 1703123456000,
 //!   "exchange": "NMS",
-//!   "marketHours": 2
+//!   "quoteType": "Equity",
+//!   "marketHours": "REGULAR_MARKET",
+//!   "changePercent": 1.33,
+//!   "change": 2.34
 //! }
 //! ```
 
