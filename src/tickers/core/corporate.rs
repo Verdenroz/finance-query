@@ -1,6 +1,6 @@
 use super::{BatchCapitalGainsResponse, BatchDividendsResponse, BatchSplitsResponse, Tickers};
 use crate::constants::TimeRange;
-use crate::error::{ErrorCategory, Result};
+use crate::error::Result;
 use crate::models::calendar::CalendarEvent;
 use crate::models::chart::events::ChartEvents;
 use crate::providers::Capability;
@@ -17,19 +17,6 @@ fn events_error(failures: &HashMap<Arc<str>, SymbolError>, symbol: &Arc<str>) ->
         .get(symbol)
         .cloned()
         .unwrap_or_else(|| SymbolError::not_found("No events data available"))
-}
-
-/// A failure that a later fetch may not repeat. `Auth` covers Yahoo's
-/// retriable expired-session error, which a `SymbolError` cannot tell apart.
-fn retriable(category: ErrorCategory) -> bool {
-    matches!(
-        category,
-        ErrorCategory::Auth
-            | ErrorCategory::RateLimit
-            | ErrorCategory::Timeout
-            | ErrorCategory::Server
-            | ErrorCategory::Network
-    )
 }
 
 /// Upcoming calendar events for multiple symbols.
@@ -315,7 +302,7 @@ impl Tickers {
                 Ok(resp) => {
                     for (sym, error) in resp.errors {
                         tracing::warn!(target: module_path!(), "{sym} options chain for {day} failed: {error}");
-                        if retriable(error.category) {
+                        if crate::ticker::retriable(error.category) {
                             extra_errors.entry(sym).or_insert(error);
                         }
                     }
@@ -510,6 +497,7 @@ impl Tickers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::ErrorCategory;
 
     #[tokio::test]
     async fn a_failed_events_fetch_reports_its_own_error() {

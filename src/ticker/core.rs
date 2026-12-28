@@ -296,6 +296,19 @@ pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
     finance_query_base::support::calendar::calendar_window(until, chrono::Utc::now())
 }
 
+/// A failure that a later fetch may not repeat. `Auth` covers Yahoo's
+/// retriable expired-session error, which a `SymbolError` cannot tell apart.
+pub(crate) fn retriable(category: ErrorCategory) -> bool {
+    matches!(
+        category,
+        ErrorCategory::Auth
+            | ErrorCategory::RateLimit
+            | ErrorCategory::Timeout
+            | ErrorCategory::Server
+            | ErrorCategory::Network
+    )
+}
+
 /// Whether an options error means the symbol has no chain or nothing serves
 /// options, so `calendar` methods add no expiration events instead of failing.
 pub(crate) fn lists_no_options(category: ErrorCategory) -> bool {
@@ -1346,7 +1359,8 @@ impl Ticker {
     /// Returns [`FinanceError::InvalidParameter`] when `until` is more than one
     /// day before today's New York date. The day before is read as today, so a
     /// caller whose local date trails New York is not rejected. Returns the
-    /// options error when the options fetch fails.
+    /// options error when the options fetch fails, or when an extra monthly
+    /// chain fails with a rate limit, timeout, server, network or auth error.
     pub async fn calendar(
         &self,
         until: NaiveDate,
@@ -1367,28 +1381,26 @@ impl Ticker {
             Err(e) if lists_no_options(e.category()) => None,
             Err(e) => return Err(e),
         };
-        let extra_chains = match &options {
-            Some(opts) => {
-                let dates = crate::models::calendar::uncounted_monthly_expirations(opts, window);
-                futures::future::join_all(
-                    dates
-                        .into_iter()
-                        .filter_map(epoch_day_of)
-                        .map(|day| self.options(Some(day))),
-                )
-                .await
-                .into_iter()
-                .filter_map(|chain| {
-                    chain
-                        .inspect_err(|e| {
-                            tracing::warn!(target: module_path!(), "{} options chain failed: {e}", self.symbol);
-                        })
-                        .ok()
-                })
-                .collect()
+        let mut extra_chains = Vec::new();
+        if let Some(opts) = &options {
+            let dates = crate::models::calendar::uncounted_monthly_expirations(opts, window);
+            let chains = futures::future::join_all(
+                dates
+                    .into_iter()
+                    .filter_map(epoch_day_of)
+                    .map(|day| self.options(Some(day))),
+            )
+            .await;
+            for chain in chains {
+                match chain {
+                    Ok(chain) => extra_chains.push(chain),
+                    Err(e) if retriable(e.category()) => return Err(e),
+                    Err(e) => {
+                        tracing::warn!(target: module_path!(), "{} options chain failed: {e}", self.symbol);
+                    }
+                }
             }
-            None => Vec::new(),
-        };
+        }
         let dividend_amount = self
             .default_key_statistics()
             .await?
@@ -1552,6 +1564,50 @@ mod tests {
         let err = ticker.calendar(until).await.unwrap_err();
 
         assert!(err.to_string().contains("options upstream failed"), "{err}");
+    }
+
+    fn next_third_friday() -> NaiveDate {
+        use chrono::Datelike;
+        chrono::Utc::now()
+            .date_naive()
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_failed_extra_options_chain_fails_the_calendar() {
+        let third_friday = next_third_friday();
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::failing_dated_options(
+                "AAPL",
+                third_friday,
+            )))
+            .build()
+            .await
+            .unwrap();
+
+        let err = ticker.calendar(third_friday).await.unwrap_err();
+
+        assert!(
+            err.to_string().contains("dated options upstream failed"),
+            "{err}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_extra_options_chain_that_cannot_load_is_skipped() {
+        let third_friday = next_third_friday();
+        let provider = CountingProvider::failing_dated_options_with("AAPL", third_friday, || {
+            FinanceError::symbol_not_found("AAPL", "no chain")
+        });
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(provider))
+            .build()
+            .await
+            .unwrap();
+
+        assert!(ticker.calendar(third_friday).await.is_ok());
     }
 
     #[tokio::test]
