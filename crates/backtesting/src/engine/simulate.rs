@@ -268,15 +268,7 @@ impl BacktestEngine {
                                 p.entry_price.min(candle.low)
                             }
                         });
-                        signals.push(SignalRecord {
-                            timestamp: candle.timestamp,
-                            price: fill_price,
-                            direction: order.signal.direction,
-                            strength: order.signal.strength.value(),
-                            reason: order.signal.reason.clone(),
-                            executed: true,
-                            tags: order.signal.tags.clone(),
-                        });
+                        signals[order.record_index].executed = true;
                         filled_this_bar = true;
                         return false; // drop — order filled
                     }
@@ -361,6 +353,7 @@ impl BacktestEngine {
             // ScaleOut) are always treated as market orders.
             let executed = self.dispatch_entry_signal(
                 &signal,
+                signals.len(),
                 i,
                 candles,
                 &mut position,
@@ -407,6 +400,7 @@ impl BacktestEngine {
                 if !follow.is_hold() && follow.strength.value() >= self.config.min_signal_strength {
                     let follow_executed = self.dispatch_entry_signal(
                         &follow,
+                        signals.len(),
                         i,
                         candles,
                         &mut position,
@@ -741,11 +735,13 @@ impl BacktestEngine {
 
     /// Dispatch a signal's order type: `Market` (and non-Long/Short directions)
     /// execute against the next bar's open; a Long/Short signal carrying a
-    /// limit/stop order type is queued as a [`PendingOrder`] instead.
+    /// limit/stop order type is queued as a [`PendingOrder`] instead, tied to
+    /// `record_index`, the position its signal record takes in the log.
     #[allow(clippy::too_many_arguments)]
     fn dispatch_entry_signal(
         &self,
         signal: &Signal,
+        record_index: usize,
         i: usize,
         candles: &[Candle],
         position: &mut Option<Position>,
@@ -780,12 +776,13 @@ impl BacktestEngine {
                 if matches!(signal.direction, SignalDirection::Short) && !self.config.allow_short {
                     false
                 } else {
-                    // Queue as a pending order; the signal record below will
-                    // show executed: false (order placed but not yet filled).
+                    // Queue as a pending order; its signal record shows
+                    // executed: false until the order fills.
                     pending_orders.push(PendingOrder {
                         order_type: signal.order_type.clone(),
                         expires_in_bars: signal.expires_in_bars,
                         created_bar: i,
+                        record_index,
                         signal: signal.clone(),
                     });
                     false
