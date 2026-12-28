@@ -5,14 +5,154 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (draft vs v4.0.0-rc.2)
+## [4.0.0-rc.3] - 2026-12-28
 
 <!-- soothfast:notes -->
-<!-- ### Overview -->
-<!-- What this release means for someone using it. One paragraph. -->
+### 📖 Overview
 
-<!-- ### Upgrade notes -->
-<!-- What a consumer has to do. "Nothing" is a useful answer. -->
+The third release candidate is ready for the new year. House trade lookups
+failed for the first days of every year until the Clerk posted the new
+archive, and Treasury yields without a year failed from New Year's Eve in
+New York until Treasury posted the new file. Both now fall back to the
+previous year (#1236, #1302). Treasury auctions come from TreasuryDirect,
+since FiscalData's auction tables stopped updating in October (#1305).
+
+Most of the rest is about telling a failure from an empty answer. A
+provider that fails no longer turns into an empty list, a not-found or a
+missing symbol: calendar and indices report failed symbols beside their
+results, a calendar whose options fetch failed says so, a Yahoo news
+outage or a blocked Senate scan is an error, and when every provider
+fails, dispatch returns the error most worth retrying. The fixes also
+correct backtest warmups, higher-timeframe bars, annualisation on hourly
+bars, and forex prices from Massive and Alpha Vantage.
+
+Missing data is now a not-found instead of a malformed response, so it
+answers 404 and lets the next provider try: an EDGAR company with no
+employee count or proxy statement, an unknown CoinGecko coin or World Bank
+indicator, a quarter with no earnings call (#1350, #1331, #1352). Yahoo
+share counts are company-wide for multi-class companies (#1325, #1351).
+
+### ⬆️ Upgrade notes
+
+Coming from 3.4, apply the rc.1 and rc.2 Upgrade notes first, then these.
+The type changes below fail to compile. The rest change results with no
+change on your side; each entry under "Results that change" says what
+moved.
+
+**Types**
+
+- `EarningsSurprise::date` is replaced by `period_end`, the quarter the
+  result covers, and `report_date`, the day it was announced (#1227).
+- `TranscriptParagraph::start` and `end` are `Option<f64>`, `None` for a
+  paragraph without timing where they were `0.0` (#1289).
+- `FactUnit::filed` is `filing_date`, and `CalendarDetail::Ipo`'s
+  `actions` is `status`. JSON, GraphQL and DataFrame names are unchanged
+  (#1288).
+- `TreasuryAuction::record_date` and `UpcomingAuction::record_date` are
+  removed. For a held auction it repeated `issue_date`; read that instead
+  (#1305).
+- `EventKind` variants are non-exhaustive. Code outside the library can no
+  longer construct one, and destructures it with `..`, such as
+  `EventKind::ExDividend { amount, .. }` (#1281).
+- `ExchangeCode::Tyo` and `ExchangeCode::Krx` are removed, and "TYO" and
+  "KRX" no longer parse. Neither matched anything in a screener. Use
+  `ExchangeCode::Jpx` for Tokyo, and `ExchangeCode::Ksc` (KOSPI) or
+  `ExchangeCode::Koe` (KOSDAQ) for Korea (#1283).
+- `ScreenerPeerGroup::UsFundTechnology` is removed. It matched no rows;
+  screen funds with `FundCategory.is(ScreenerFundCategory::UsTechnology)`
+  instead (#1303).
+- `"1M"` no longer parses as an `Interval`. It read as one minute, where
+  most tools read it as one month. Write `"1m"` or `"1mo"`. "2M", "5M",
+  "15M" and "30M" still parse as minutes (#1301).
+
+**Results that change**
+
+- `CryptoQuote::symbol` is the base ticker (`BTC`) from every provider.
+  Massive returned `X:BTCUSD`, FMP `BTCUSD` and Alpha Vantage the casing
+  passed in. From Massive, `CryptoQuote::id` is the requested `BTC`
+  (#1287).
+- `ForexQuote::price` from Massive and Alpha Vantage is the bid-ask
+  midpoint where it was the bid, half a spread higher. Read `bid` for the
+  old value (#1257).
+- Annualised metrics count a session's partial last bar. Hourly and
+  90-minute US equity bars count 7 and 5 bars a session, 1,764 and 1,260 a
+  year where they used 1,638 and 1,092, and 90-minute bars over a 23-hour
+  futures session count 16 a session, 4,032 a year. An hourly Sharpe ratio
+  reads about 3.8% higher. Intervals that divide the session evenly are
+  unchanged (#1309).
+- A 5d higher timeframe is one bar per local trading week, closing on the
+  week's last candle, where it was fixed five-day windows counted from
+  1970. Backtests that read a 5d timeframe change (#1285).
+- `RsiReversal`, `DonchianBreakout` and strategies built on `lag`,
+  `highest` or `lowest` start one bar later, and a strategy that reads a
+  scoped custom series starts where that series is first defined (#1260,
+  #1262).
+- `Ticker::calendar` returns the options error when the options fetch
+  fails, and `Tickers::calendar` reports it in `errors` under the symbol
+  and keeps the events that loaded. Having no options provider is not a
+  failure (#1304, #1323). The calendar window opens on
+  today's New York date, so today's dividends and expirations stay in all
+  day (#1307).
+- `etf_profile` on a symbol that is not a fund returns `SymbolNotFound`
+  from Yahoo and FMP, where it returned an empty profile (#1255).
+- When every provider fails, the error returned is the most useful one: a
+  retriable error, a lost Yahoo session included, beats a not-found, and a
+  not-found beats a key or plan error (#1300, #1333). A Yahoo news outage returns the upstream error, not
+  `SymbolNotFound` (#1282), and a Senate scan whose report pages all fail
+  is an error, not an empty result (#1316).
+- Massive answers a dated options request with no contracts as not found,
+  so the next options provider is tried. With Massive as the only options
+  provider, that date is an error where it was an empty chain (#1315).
+- Crypto and forex market news carry a sentiment score with the
+  `sentiment` feature, like every other news call (#1314).
+- Yahoo `shares_outstanding`, in quotes and in symbol details, is the
+  company-wide count where it was the class's, so Alphabet and other
+  multi-class companies read higher. A zero count is `None` (#1325,
+  #1351).
+- Missing data returns `SymbolNotFound` where it returned
+  `ResponseStructure`: an EDGAR company with no employee count tag or no
+  DEF 14A, Massive float with no results, and a Yahoo transcript or
+  earnings call that isn't listed. An unknown CoinGecko coin and an
+  unknown World Bank indicator are `SymbolNotFound` too, and none of them
+  count against provider health (#1350, #1331, #1352).
+- An unknown `vs_currency` on the CoinGecko coin list is
+  `InvalidParameter`, and a rejected BLS key is an authentication error
+  (#1349, #1329).
+- The Yahoo transcript list fails on a timeout, rate limit or server
+  error instead of returning fewer transcripts. When none of the listed
+  transcripts can be read, it returns that parse error (#1330, #1350).
+- Alpha Vantage `options(None)` returns the first chain that hasn't
+  expired, and its expiration dates leave out past ones (#1348).
+- `fear_and_greed_crypto(0)` returns `InvalidParameter`. It sent
+  `limit=0`, which the upstream reads as the full history (#1353).
+- The raw `ichimoku_lagging_span_*` key in a backtest holds the close
+  from 26 bars back, as `IchimokuLaggingRef` already did, where it held
+  the close 26 bars ahead. No built-in strategy reads it (#1324).
+- `by_year` and `by_month` measure `time_in_market` from every trade
+  open during the period, so a position held across a year end counts in
+  both years. With `close_at_end(false)`, the whole-run `max_idle_secs`
+  counts the gap before a position still open at the end (#1334, #1344).
+- MACD accepts input exactly as long as its warmup and returns a value
+  where it returned `InsufficientData` (#1335).
+- A route given a combined set such as `Capability::QUOTE |
+  Capability::CHART` routes each capability in it, where it was ignored,
+  and a route for `Capability::NONE` fails `build` (#1332).
+- `Providers::health()` leaves out `InvalidParameter` and
+  `ProviderNotConfigured`, which are the caller's (#1354).
+- FRED release dates, year-to-date dividends and splits, FMP's YTD chart,
+  the local holiday calendar's default window and Yahoo's year-to-date
+  intraday check take today from the New York date (#1328, #1355).
+- EDGAR full-text search with only `from` or only `to` fills the other
+  bound, where it came back unfiltered (#1326). EDGAR press releases come
+  from exhibit 99.1 instead of the largest EX-99 file, and titles skip
+  zero-width text and inline XBRL headers (#1327, #1343).
+- `finance::lookup` reads Yahoo's percent change, which was always
+  `None` (#1336).
+
+REST, GraphQL and MCP clients should also read the server and MCP
+changelogs: calendar and indices return objects, upstream failures answer
+502, the risk default is one year, and several fields are renamed or
+nullable.
 <!-- /soothfast:notes -->
 
 ### 💥 Breaking changes
@@ -178,6 +318,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🔧 Internal
 
 - Keep the MCP batch complexity test offline (#1358)
+- Accept new probe fields into probes.lock (#1322)
+- Accept new probe fields into probes.lock (#1299)
 - Turn on the soothfast accept comment (#1297)
 - Bump soothfast to 0.17.1, one lock file per docs bind (#1295)
 - Stop starting the SDK publish on tags (#1296)
