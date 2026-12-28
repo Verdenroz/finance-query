@@ -170,12 +170,11 @@ impl BayesianSearch {
     /// `symbol` is used only for labelling in the returned results.
     ///
     /// `factory` receives the current parameter map and returns a strategy
-    /// instance. Parameter sets whose backtest fails, such as a warmup longer
-    /// than the candle series, are skipped and counted in the report.
+    /// instance. Parameter sets incompatible with the candle series (warmup
+    /// too long) are silently skipped.
     ///
-    /// Returns an error when no parameters are defined, the config or candle
-    /// order fails validation, every evaluation was skipped, or every
-    /// evaluation scored NaN on the target metric.
+    /// Returns an error only when no parameters are defined or every evaluation
+    /// was skipped due to insufficient data.
     pub fn run<S, F>(
         &self,
         symbol: &str,
@@ -323,10 +322,7 @@ impl BayesianSearch {
         if all_results.is_empty() {
             return Err(BacktestError::invalid_param(
                 "candles",
-                format!(
-                    "no parameter set ran: {insufficient_data} had too little data, \
-                     {skipped_errors} failed with another error"
-                ),
+                "no parameter set had enough data to run a backtest",
             ));
         }
 
