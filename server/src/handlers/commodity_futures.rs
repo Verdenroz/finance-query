@@ -98,3 +98,53 @@ pub(crate) async fn get_index_constituents(
     )
         .into_response()
 }
+
+#[cfg(test)]
+mod tests {
+    use axum::{Extension, Router, body::Body, http::Request, routing::get};
+    use finance_query_server::graphql;
+    use finance_query_server::limits::NO_SYMBOLS;
+    use tower::ServiceExt;
+
+    use crate::handlers::test_support;
+
+    #[tokio::test]
+    async fn a_blank_symbol_is_a_400_on_every_symbol_route() {
+        let schema = graphql::build_schema(test_support::empty_state().await);
+        let app = Router::new()
+            .route("/quote/{symbol}", get(crate::handlers::quote::get_quote))
+            .route("/cik/{symbol}", get(crate::handlers::edgar::get_edgar_cik))
+            .route(
+                "/details/{symbol}",
+                get(crate::handlers::discovery_extra::get_symbol_details),
+            )
+            .route("/commodity/{symbol}", get(super::get_commodity))
+            .route("/futures/{symbol}", get(super::get_futures))
+            .route("/constituents/{symbol}", get(super::get_index_constituents))
+            .layer(Extension(schema));
+        for route in [
+            "quote",
+            "cik",
+            "details",
+            "commodity",
+            "futures",
+            "constituents",
+        ] {
+            let request = Request::get(format!("/{route}/%20"))
+                .body(Body::empty())
+                .unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
+            let status = response.status();
+            let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+                .await
+                .unwrap();
+            let body = String::from_utf8_lossy(&body);
+            assert_eq!(
+                status,
+                axum::http::StatusCode::BAD_REQUEST,
+                "{route}: {body}"
+            );
+            assert!(body.contains(NO_SYMBOLS), "{route}: {body}");
+        }
+    }
+}

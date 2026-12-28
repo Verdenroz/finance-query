@@ -3,8 +3,8 @@
 use async_graphql::{Context, Object, Result};
 
 use super::{
-    GqlTicker, build_gql_options, extract_batch_errors, non_blank, order_by_input, require_symbols,
-    resolve_gql_lang,
+    GqlTicker, build_gql_options, extract_batch_errors, non_blank, order_by_input, require_symbol,
+    require_symbols, resolve_gql_lang,
 };
 use crate::AppState;
 use crate::graphql::error::{date_or_epoch, from_gql_json, to_gql_error};
@@ -33,8 +33,8 @@ pub(super) struct RootBatchQuery;
 impl RootBatchQuery {
     /// Fetch data for a single ticker symbol.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
-    async fn ticker(&self, symbol: String) -> GqlTicker {
-        GqlTicker::new(symbol)
+    async fn ticker(&self, symbol: String) -> Result<GqlTicker> {
+        Ok(GqlTicker::new(require_symbol(symbol)?))
     }
 
     /// Batch quotes: one upstream call for multiple symbols.

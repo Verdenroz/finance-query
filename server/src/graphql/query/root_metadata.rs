@@ -3,7 +3,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{extract_batch_errors, require_symbols};
+use super::{extract_batch_errors, require_symbol, require_symbols};
 use crate::AppState;
 use crate::graphql::error::{
     bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
@@ -279,6 +279,7 @@ impl RootMetadataQuery {
     /// Resolve a ticker symbol to its SEC CIK number. Requires `EDGAR_EMAIL`.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn edgar_cik(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlEdgarCik> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::edgar::get_cik(&state.cache, &symbol)).await
     }

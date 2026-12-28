@@ -215,3 +215,28 @@ async fn input_errors_carry_a_bad_request_status() {
         assert_eq!(status(&error), Some(400), "{query}: {}", error.message);
     }
 }
+
+#[tokio::test]
+async fn a_blank_symbol_is_a_bad_request() {
+    let roots = [
+        "ticker(symbol: SYMBOL) { quote { __typename } }",
+        "edgarCik(symbol: SYMBOL) { __typename }",
+        "symbolDetails(symbol: SYMBOL) { __typename }",
+        "commodity(symbol: SYMBOL) { __typename }",
+        "futures(symbol: SYMBOL) { __typename }",
+        "indexConstituents(symbol: SYMBOL) { __typename }",
+    ];
+    for root in roots {
+        for symbol in [r#""""#, r#""  ""#] {
+            let query = format!("{{ {} }}", root.replace("SYMBOL", symbol));
+            let response = execute(&query).await;
+            let error = response.errors.first().expect(&query);
+            assert!(
+                error.message.contains(NO_SYMBOLS),
+                "{query}: {}",
+                error.message
+            );
+            assert_eq!(status_of(&query).await, Some(400), "{query}");
+        }
+    }
+}

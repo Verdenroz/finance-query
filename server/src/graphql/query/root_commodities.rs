@@ -5,6 +5,7 @@
 
 use async_graphql::{Context, Object, Result};
 
+use super::require_symbol;
 use crate::AppState;
 use crate::graphql::error::{from_gql_json, optional_date, to_gql_error};
 use crate::graphql::types::commodity_futures::GqlIndexConstituentChange;
@@ -53,6 +54,7 @@ impl RootCommodityQuery {
     /// provider-routed via `Providers::commodity()` (Yahoo, keyless).
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn commodity(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlCommodityQuote> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_commodity_quote(
             &state.cache,
@@ -68,6 +70,7 @@ impl RootCommodityQuery {
     /// `Providers::futures()` (Yahoo, keyless).
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn futures(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlFuturesQuote> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_futures_quote(
             &state.cache,
@@ -87,6 +90,7 @@ impl RootCommodityQuery {
         ctx: &Context<'_>,
         symbol: String,
     ) -> Result<Vec<GqlIndexConstituent>> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_index_constituents(
             &state.cache,

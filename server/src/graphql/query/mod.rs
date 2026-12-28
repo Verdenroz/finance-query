@@ -74,6 +74,15 @@ fn require_symbols(symbols: Vec<String>) -> async_graphql::Result<Vec<String>> {
     non_blank(Some(symbols)).ok_or_else(|| bad_request(NO_SYMBOLS))
 }
 
+/// Trim a symbol argument, refusing a blank one before anything is fetched or
+/// cached.
+fn require_symbol(symbol: String) -> async_graphql::Result<String> {
+    match symbol.trim() {
+        "" => Err(bad_request(NO_SYMBOLS)),
+        trimmed => Ok(trimmed.to_string()),
+    }
+}
+
 /// A list argument holding only blanks counts as omitted, as on REST.
 fn non_blank(list: Option<Vec<String>>) -> Option<Vec<String>> {
     let list: Vec<String> = list?
