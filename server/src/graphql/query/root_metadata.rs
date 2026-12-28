@@ -242,7 +242,12 @@ impl RootMetadataQuery {
     /// A currency pair's current exchange rate, provider-routed via
     /// `Providers::forex()`.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
-    async fn forex(&self, ctx: &Context<'_>, from: String, to: String) -> Result<GqlForexQuote> {
+    async fn forex(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(custom = "MaxLength"))] from: String,
+        #[graphql(validator(custom = "MaxLength"))] to: String,
+    ) -> Result<GqlForexQuote> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::forex::get_quote(&state.cache, &state.providers, &from, &to)
             .await
@@ -278,7 +283,11 @@ impl RootMetadataQuery {
 
     /// Resolve a ticker symbol to its SEC CIK number. Requires `EDGAR_EMAIL`.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
-    async fn edgar_cik(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlEdgarCik> {
+    async fn edgar_cik(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
+    ) -> Result<GqlEdgarCik> {
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::edgar::get_cik(&state.cache, &symbol)).await
     }
