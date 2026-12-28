@@ -1032,3 +1032,68 @@ fn max_idle_counts_the_gap_before_a_position_left_open() {
     assert_eq!(portfolio.symbols["X"].metrics.max_idle_secs, 4 * 86400);
     assert_eq!(portfolio.portfolio_metrics.max_idle_secs, 4 * 86400);
 }
+
+#[derive(Clone)]
+enum SignalLogCase {
+    AlwaysLong,
+    AlwaysExit,
+    ExitWithWeakReentry,
+}
+
+impl Strategy for SignalLogCase {
+    fn name(&self) -> &str {
+        "Signal Log Case"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        let (ts, close) = (ctx.timestamp(), ctx.close());
+        let weak = crate::signal::SignalStrength::clamped(0.1);
+        Ok(match (self, ctx.has_position()) {
+            (Self::AlwaysLong, _) => Signal::long(ts, close),
+            (Self::AlwaysExit, _) => Signal::exit(ts, close),
+            (Self::ExitWithWeakReentry, true) => Signal::exit(ts, close),
+            (Self::ExitWithWeakReentry, false) if ctx.index == 0 => Signal::long(ts, close),
+            (Self::ExitWithWeakReentry, false) => Signal::long(ts, close).with_strength(weak),
+        })
+    }
+}
+
+#[test]
+fn portfolio_logs_the_same_signals_as_the_single_symbol_engine() {
+    let candles = make_candles(&[100.0; 4]);
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .min_signal_strength(0.5)
+        .build()
+        .unwrap();
+    for case in [
+        SignalLogCase::AlwaysLong,
+        SignalLogCase::AlwaysExit,
+        SignalLogCase::ExitWithWeakReentry,
+    ] {
+        let single = BacktestEngine::new(config.clone())
+            .run("X", &candles, case.clone())
+            .unwrap();
+        let portfolio = PortfolioEngine::new(PortfolioConfig::new(config.clone()))
+            .run(&[SymbolData::new("X", candles.clone())], |_| case.clone())
+            .unwrap();
+        let log = |signals: &[crate::SignalRecord]| -> Vec<(i64, SignalDirection, bool)> {
+            let mut log: Vec<_> = signals
+                .iter()
+                .map(|s| (s.timestamp, s.direction, s.executed))
+                .collect();
+            log.sort_by_key(|&(ts, direction, _)| (ts, direction as u8));
+            log
+        };
+        assert_eq!(
+            portfolio.symbols["X"].metrics.total_signals,
+            single.metrics.total_signals
+        );
+        assert_eq!(log(&portfolio.symbols["X"].signals), log(&single.signals));
+    }
+}
