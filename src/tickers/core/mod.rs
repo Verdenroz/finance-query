@@ -466,8 +466,9 @@ impl Tickers {
     /// Creates new tickers with default configuration
     ///
     /// Symbols are trimmed, and blank or repeated entries are dropped. A handle
-    /// left with no symbols answers every batch call with an empty response
-    /// and sends no request.
+    /// left with no symbols sends no request and answers every batch call with
+    /// an empty response, except `backtest`, which returns
+    /// `BacktestError::InvalidParameter` because a portfolio needs a symbol.
     ///
     /// # Arguments
     ///
@@ -854,6 +855,23 @@ mod tests {
             ];
             assert_eq!(calls, [0; 5], "{symbols:?} cache {cache}");
             assert!(tickers.quote_cache.read().await.is_empty());
+
+            #[cfg(feature = "backtesting")]
+            {
+                let backtest = tickers
+                    .backtest(day, month, None, |_| {
+                        crate::backtesting::SmaCrossover::new(2, 3)
+                    })
+                    .await;
+                assert!(
+                    matches!(
+                        backtest,
+                        Err(crate::backtesting::BacktestError::InvalidParameter { .. })
+                    ),
+                    "{symbols:?} cache {cache}"
+                );
+                assert_eq!(provider.charts(), 0);
+            }
         }
     }
 
