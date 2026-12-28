@@ -21,8 +21,9 @@ pub(super) const BINANCE_BASE: &str = "https://data-api.binance.vision";
 /// Binance's per-request candle cap.
 pub(super) const MAX_KLINES: u32 = 1000;
 
-/// Error code Binance sends with a 400 for an unlisted market.
-const UNKNOWN_SYMBOL_CODE: i64 = -1121;
+/// Error codes Binance sends with a 400 for an unlisted market and for a
+/// symbol with characters no market can carry.
+const UNKNOWN_SYMBOL_CODES: [i64; 2] = [-1121, -1100];
 
 pub(super) struct BinanceClient {
     http: Client,
@@ -116,7 +117,7 @@ impl BinanceClient {
         let code = detail.as_ref().and_then(|e| e.code);
         let msg = detail.and_then(|e| e.msg);
         Err(match status {
-            StatusCode::BAD_REQUEST if code == Some(UNKNOWN_SYMBOL_CODE) => {
+            StatusCode::BAD_REQUEST if code.is_some_and(|c| UNKNOWN_SYMBOL_CODES.contains(&c)) => {
                 FinanceError::symbol_not_found(
                     symbol,
                     msg.unwrap_or_else(|| "Binance rejected this market symbol".to_string()),
