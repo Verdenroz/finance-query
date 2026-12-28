@@ -169,8 +169,10 @@ impl Tickers {
         let quote_data = quote_data?;
 
         for (symbol, summary) in quote_data {
-            let logo_url = logo_map.get(&symbol).and_then(|(l, _)| l.clone());
-            let company_logo_url = logo_map.get(&symbol).and_then(|(_, c)| c.clone());
+            let (logo_url, company_logo_url) = logo_map
+                .get(&symbol.to_ascii_uppercase())
+                .cloned()
+                .unwrap_or_default();
             let quote = Quote::from_response(&summary, logo_url, company_logo_url);
             let key = match requested.get(&AsciiCaseless(&symbol)) {
                 Some(&requested) if requested != symbol => requested.to_string(),
@@ -220,7 +222,7 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Logo and company logo URLs by symbol, empty unless logos are enabled.
+    /// Logo and company logo URLs by ASCII-uppercased symbol, empty unless logos are enabled.
     async fn fetch_logos(
         &self,
         symbols: &[String],
@@ -247,7 +249,7 @@ impl Tickers {
             results
                 .iter()
                 .filter_map(|r| {
-                    let symbol = r.get("symbol")?.as_str()?.to_string();
+                    let symbol = r.get("symbol")?.as_str()?.to_ascii_uppercase();
                     let logo_url = r.get("logoUrl").and_then(|v| v.as_str()).map(String::from);
                     let company_logo_url = r
                         .get("companyLogoUrl")
@@ -373,7 +375,9 @@ impl Tickers {
             fetch_single_quote(&self.providers, symbol),
             self.fetch_logos(&symbols)
         );
-        let (logo_url, company_logo_url) = logo_map.remove(symbol).unwrap_or_default();
+        let (logo_url, company_logo_url) = logo_map
+            .remove(&symbol.to_ascii_uppercase())
+            .unwrap_or_default();
         let quote = Quote::from_response(&summary?, logo_url, company_logo_url);
         #[cfg(feature = "translation")]
         let quote = {
