@@ -159,9 +159,10 @@ impl ParamRange {
         let index_of = |count: usize| ((t * count as f64).floor() as usize).min(count - 1);
         match self {
             ParamRange::IntRange { start, end, step } => {
-                let step = (*step).max(1);
-                let count = ((*end - *start) / step).max(0) as usize + 1;
-                ParamValue::Int(*start + index_of(count) as i64 * step)
+                let step = i128::from((*step).max(1));
+                let steps = ((i128::from(*end) - i128::from(*start)) / step).max(0);
+                let i = ((t * (steps + 1) as f64).floor() as i128).min(steps);
+                ParamValue::Int((i128::from(*start) + i * step) as i64)
             }
             ParamRange::FloatRange { start, end, step } if *step > 0.0 => {
                 let (steps, last) = float_grid(*start, *end, *step);
@@ -196,13 +197,10 @@ impl ParamRange {
                 if *step <= 0 {
                     return vec![];
                 }
-                let mut v = Vec::new();
-                let mut cur = *start;
-                while cur <= *end {
-                    v.push(ParamValue::Int(cur));
-                    cur += step;
-                }
-                v
+                std::iter::successors(Some(*start), |cur| cur.checked_add(*step))
+                    .take_while(|cur| cur <= end)
+                    .map(ParamValue::Int)
+                    .collect()
             }
             ParamRange::FloatRange { start, end, step } => {
                 if *step <= 0.0 || end < start {

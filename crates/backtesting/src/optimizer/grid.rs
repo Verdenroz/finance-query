@@ -379,6 +379,24 @@ mod tests {
     }
 
     #[test]
+    fn int_range_ending_near_i64_max_stops_without_overflow() {
+        let r = ParamRange::int_range(i64::MAX - 2, i64::MAX, 2);
+        assert_eq!(
+            r.expand(),
+            vec![ParamValue::Int(i64::MAX - 2), ParamValue::Int(i64::MAX)]
+        );
+        let r = ParamRange::int_range(i64::MAX - 1, i64::MAX, 5);
+        assert_eq!(r.expand(), vec![ParamValue::Int(i64::MAX - 1)]);
+    }
+
+    #[test]
+    fn int_bounds_spanning_all_of_i64_sample_without_overflow() {
+        let r = ParamRange::int_bounds(i64::MIN, i64::MAX);
+        assert_eq!(r.sample_at(0.0), ParamValue::Int(i64::MIN));
+        assert_eq!(r.sample_at(1.0), ParamValue::Int(i64::MAX));
+    }
+
+    #[test]
     fn test_float_bounds_expand_returns_empty() {
         // float_bounds has step=0.0, which is intentionally invalid for GridSearch.
         let r = ParamRange::float_bounds(0.1, 0.9);
