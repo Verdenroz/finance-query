@@ -318,6 +318,7 @@ async fn a_crypto_coin_id_with_a_comma_is_a_bad_request() {
     assert_eq!(status_of(query).await, Some(400), "{query}");
 }
 
+#[tokio::test]
 async fn a_blank_symbol_is_a_bad_request_on_every_single_symbol_root() {
     let roots = [
         "indexConstituentChanges(symbol: SYMBOL) { __typename }",
