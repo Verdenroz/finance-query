@@ -182,6 +182,20 @@ pub(super) fn to_canonical(
         .map(|row| row.ok_or_else(date_error))
         .collect::<Result<Vec<_>>>()?;
 
+    if let Resolved::Passthrough { dataset, .. } = resolved
+        && observations
+            .windows(2)
+            .any(|pair| pair[0].date == pair[1].date)
+    {
+        return Err(FinanceError::invalid_parameter(
+            "series_id",
+            format!(
+                "dataset '{dataset}' stacks several series per date, so a single \
+                 column does not identify one value per date"
+            ),
+        ));
+    }
+
     Ok(init!(EconomicSeries {
         series_id: series_id.to_string(),
         title,

@@ -75,7 +75,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Dataset paths and column names come from the [FiscalData dataset catalogue](https://fiscaldata.treasury.gov/datasets/). Passthrough series report `units` from the column's declared type and leave `frequency` as `None`, since the adapter does not guess it.
 
-Passing anything that is neither a curated id nor a `dataset:column` pair returns `FinanceError::InvalidParameter` listing the curated catalogue.
+Passing anything that is neither a curated id nor a `dataset:column` pair returns `FinanceError::InvalidParameter` listing the curated catalogue. A passthrough of a dataset that stacks several series per date (more than one row per `record_date`, as in `avg_interest_rates`) also returns `FinanceError::InvalidParameter`, since one column does not pick out a single series.
 
 ## Treasury auctions
 

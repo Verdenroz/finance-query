@@ -283,6 +283,38 @@ mod tests {
         assert_eq!(series.observations[0].value, Some(3.383));
     }
 
+    #[test]
+    fn passthrough_of_a_dataset_stacking_series_per_date_is_rejected() {
+        let id = "v2/accounting/od/avg_interest_rates:avg_interest_rate_amt";
+        let rows = [
+            ("2026-06-30", "3.383"),
+            ("2026-06-30", "3.112"),
+            ("2026-05-31", "3.371"),
+        ]
+        .into_iter()
+        .map(|(date, value)| {
+            [
+                ("record_date".to_string(), date.to_string()),
+                ("avg_interest_rate_amt".to_string(), value.to_string()),
+            ]
+            .into_iter()
+            .collect()
+        })
+        .collect();
+        let resolved = resolve(id).unwrap();
+        let err = to_canonical(id, &resolved, rows, &Default::default()).unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
+        let message = err.to_string();
+        assert!(
+            message.contains("v2/accounting/od/avg_interest_rates"),
+            "{message}"
+        );
+        assert!(message.contains("several series per date"), "{message}");
+    }
+
     #[tokio::test]
     async fn passthrough_units_fall_back_to_the_column_type() {
         let mut server = mockito::Server::new_async().await;
