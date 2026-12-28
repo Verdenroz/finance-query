@@ -27,7 +27,8 @@ static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLoc
         ("V", "TSXV"),  // TSX Venture Exchange
         ("CN", "CSE"),  // Canadian Securities Exchange
         ("SA", "BVMF"), // Brazil Stock Exchange
-        ("CR", "BVC"),  // Colombia Stock Exchange
+        ("CL", "BVC"),  // Colombia Stock Exchange
+        ("CR", "CCSE"), // Caracas Stock Exchange
         // Asia Pacific
         ("BO", "BOM"),    // Bombay Stock Exchange
         ("NS", "NSE"),    // National Stock Exchange of India
@@ -46,34 +47,32 @@ static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLoc
         ("NZ", "NZE"),    // New Zealand Stock Exchange
         ("SI", "SGX"),    // Singapore Exchange
         // Europe
-        ("L", "LON"),    // London Stock Exchange
-        ("IL", "LON"),   // London Stock Exchange
-        ("PA", "EPA"),   // Euronext Paris
-        ("F", "FRA"),    // Frankfurt Stock Exchange
-        ("DE", "ETR"),   // Deutsche Börse Xetra
-        ("MI", "BIT"),   // Borsa Italiana
-        ("MC", "BME"),   // Madrid Stock Exchange
-        ("AS", "AMS"),   // Euronext Amsterdam
-        ("BR", "EBR"),   // Euronext Brussels
-        ("ST", "STO"),   // Nasdaq Stockholm
-        ("CO", "CPH"),   // Copenhagen Stock Exchange
-        ("HE", "HEL"),   // Nasdaq Helsinki
-        ("OL", "OSL"),   // Oslo Børs
-        ("SW", "SWX"),   // SIX Swiss Exchange
-        ("LS", "ELI"),   // Euronext Lisbon
-        ("AT", "ATH"),   // Athens Stock Exchange
-        ("VI", "VIE"),   // Vienna Stock Exchange
-        ("BE", "BELEX"), // Belgrade Stock Exchange
-        ("PR", "PRA"),   // Prague Stock Exchange
-        ("WA", "WSE"),   // Warsaw Stock Exchange
+        ("L", "LON"),  // London Stock Exchange
+        ("IL", "LON"), // London Stock Exchange
+        ("PA", "EPA"), // Euronext Paris
+        ("F", "FRA"),  // Frankfurt Stock Exchange
+        ("DE", "ETR"), // Deutsche Börse Xetra
+        ("MI", "BIT"), // Borsa Italiana
+        ("MC", "BME"), // Madrid Stock Exchange
+        ("AS", "AMS"), // Euronext Amsterdam
+        ("BR", "EBR"), // Euronext Brussels
+        ("ST", "STO"), // Nasdaq Stockholm
+        ("CO", "CPH"), // Copenhagen Stock Exchange
+        ("HE", "HEL"), // Nasdaq Helsinki
+        ("OL", "OSL"), // Oslo Børs
+        ("SW", "SWX"), // SIX Swiss Exchange
+        ("LS", "ELI"), // Euronext Lisbon
+        ("AT", "ATH"), // Athens Stock Exchange
+        ("VI", "VIE"), // Vienna Stock Exchange
+        ("PR", "PRA"), // Prague Stock Exchange
+        ("WA", "WSE"), // Warsaw Stock Exchange
         // Middle East & Africa
-        ("TA", "TLV"),     // Tel Aviv Stock Exchange
-        ("KW", "KWSE"),    // Kuwait Stock Exchange
-        ("QA", "QSE"),     // Qatar Stock Exchange
-        ("SR", "TADAWUL"), // Saudi Stock Exchange
-        ("JO", "ASE"),     // Amman Stock Exchange
-        ("CA", "CBSE"),    // Casablanca Stock Exchange
-        ("J", "JSE"),      // Johannesburg Stock Exchange
+        ("TA", "TLV"),      // Tel Aviv Stock Exchange
+        ("KW", "KWSE"),     // Kuwait Stock Exchange
+        ("QA", "QSE"),      // Qatar Stock Exchange
+        ("SAU", "TADAWUL"), // Saudi Stock Exchange
+        ("JO", "JSE"),      // Johannesburg Stock Exchange
+        ("CA", "EGX"),      // Egyptian Exchange
     ])
 });
 
@@ -260,6 +259,20 @@ mod tests {
         assert_eq!(parse_symbol_exchange("7203.T"), ("7203", Some("TYO")));
         assert_eq!(parse_symbol_exchange("NVDA.TO"), ("NVDA", Some("TSX")));
         assert_eq!(parse_symbol_exchange("INVALID.XX"), ("INVALID", None));
+    }
+
+    #[test]
+    fn yahoo_suffixes_map_to_the_matching_stockanalysis_exchange() {
+        assert_eq!(parse_symbol_exchange("NPN.JO"), ("NPN", Some("JSE")));
+        assert_eq!(parse_symbol_exchange("COMI.CA"), ("COMI", Some("EGX")));
+        assert_eq!(
+            parse_symbol_exchange("ECOPETROL.CL"),
+            ("ECOPETROL", Some("BVC"))
+        );
+        assert_eq!(parse_symbol_exchange("BVCC.CR"), ("BVCC", Some("CCSE")));
+        assert_eq!(parse_symbol_exchange("2222.SAU"), ("2222", Some("TADAWUL")));
+        assert_eq!(parse_symbol_exchange("BMW.BE"), ("BMW", None));
+        assert_eq!(parse_symbol_exchange("NPN.J"), ("NPN", None));
     }
 
     #[test]
