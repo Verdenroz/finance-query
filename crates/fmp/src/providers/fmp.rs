@@ -8,6 +8,7 @@ use finance_query_base::providers::{
     DiscoveryProvider, FilingsProvider, ForexProvider, FundamentalsProvider, IndicesProvider,
     MarketProvider, Operation, Provider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
+use finance_query_base::support::common::crypto_chart::range_start;
 use finance_query_base::support::common::dates::epoch_day_of;
 use finance_query_base::support::common::sessions::{SESSION_LOOKBACK_DAYS, last_sessions};
 use finance_query_base::{Interval, TimeRange};
@@ -581,7 +582,14 @@ async fn range_candles(
     .filter(|_| !trades_around_the_clock(symbol));
     let (from, to) = range_dates_at(range, now, sessions.is_some());
     let Some(sessions) = sessions else {
-        return fetch_candles(symbol, interval, from, to, Operation::Chart).await;
+        if !trades_around_the_clock(symbol) {
+            return fetch_candles(symbol, interval, from, to, Operation::Chart).await;
+        }
+        // FMP days run on New York time, so the day before `from` holds the start.
+        let from = from - chrono::Duration::days(1);
+        let candles = fetch_candles(symbol, interval, from, to, Operation::Chart).await?;
+        let now = now.timestamp();
+        return Ok(within_window(candles, range_start(range, now), now));
     };
     let candles = if interval == Interval::OneMinute && sessions == 1 {
         newest_minute_candles(symbol, from, to).await?
@@ -928,10 +936,10 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn one_day_of_crypto_after_new_york_midnight_keeps_the_trailing_day() {
-        // 00:30 New York on 2025-06-03; FMP serves hourly New York bars of every requested day.
-        let now: chrono::DateTime<chrono::Utc> = "2025-06-03T04:30:00Z".parse().unwrap();
+    /// Hourly bars of `range` for BTCUSD at `now` from a server that serves
+    /// every New York hour of each requested day up to `now`.
+    async fn crypto_hours_at(now: &str, range: TimeRange) -> Vec<i64> {
+        let now: chrono::DateTime<chrono::Utc> = now.parse().unwrap();
         let mut server = mockito::Server::new_async().await;
         server
             .mock(
@@ -968,11 +976,47 @@ mod tests {
 
         let candles = with_server(
             &server,
-            range_candles("BTCUSD", Interval::FiveMinutes, TimeRange::OneDay, now),
+            range_candles("BTCUSD", Interval::FiveMinutes, range, now),
         )
         .await;
+        candles.iter().map(|c| c.timestamp).collect()
+    }
 
-        assert_eq!(candles.len(), 25, "{candles:?}");
+    fn hourly_from(start: &str, hours: i64) -> Vec<i64> {
+        let start = start.parse::<chrono::DateTime<chrono::Utc>>().unwrap();
+        (0..hours).map(|h| start.timestamp() + h * 3_600).collect()
+    }
+
+    #[tokio::test]
+    async fn one_day_of_crypto_after_new_york_midnight_keeps_the_trailing_day() {
+        assert_eq!(
+            crypto_hours_at("2025-06-03T04:30:00Z", TimeRange::OneDay).await,
+            hourly_from("2025-06-02T05:00:00Z", 24)
+        );
+    }
+
+    #[tokio::test]
+    async fn one_day_of_crypto_in_the_new_york_afternoon_keeps_the_trailing_day() {
+        assert_eq!(
+            crypto_hours_at("2025-06-03T20:00:00Z", TimeRange::OneDay).await,
+            hourly_from("2025-06-02T20:00:00Z", 25)
+        );
+    }
+
+    #[tokio::test]
+    async fn one_day_of_crypto_before_utc_dawn_keeps_the_trailing_day() {
+        assert_eq!(
+            crypto_hours_at("2025-06-03T02:00:00Z", TimeRange::OneDay).await,
+            hourly_from("2025-06-02T02:00:00Z", 25)
+        );
+    }
+
+    #[tokio::test]
+    async fn five_days_of_crypto_keep_the_trailing_five_days() {
+        assert_eq!(
+            crypto_hours_at("2025-06-03T20:00:00Z", TimeRange::FiveDays).await,
+            hourly_from("2025-05-29T20:00:00Z", 5 * 24 + 1)
+        );
     }
 
     #[tokio::test]
