@@ -142,8 +142,8 @@ pub(crate) fn channels_for(
 ) -> Vec<String> {
     let symbols: Vec<String> = symbols
         .into_iter()
+        .filter(|s| !s.trim().is_empty())
         .map(|s| class.wire_symbol(&s))
-        .filter(|s| !s.is_empty())
         .collect();
     prefixes
         .iter()
@@ -242,7 +242,13 @@ fn subscription_key(symbol: &str) -> String {
 }
 
 fn normalize_command(command: StreamCommand) -> StreamCommand {
-    let keys = |symbols: Vec<String>| symbols.iter().map(|s| subscription_key(s)).collect();
+    let keys = |symbols: Vec<String>| {
+        symbols
+            .iter()
+            .map(|s| subscription_key(s))
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
     match command {
         StreamCommand::Subscribe(symbols) => StreamCommand::Subscribe(keys(symbols)),
         StreamCommand::Unsubscribe(symbols) => StreamCommand::Unsubscribe(keys(symbols)),
@@ -338,7 +344,11 @@ where
     let cluster = class.cluster()?;
     let initial: Vec<String> = {
         let mut subs = subscriptions.write().await;
-        *subs = subs.drain().map(|s| subscription_key(&s)).collect();
+        *subs = subs
+            .drain()
+            .map(|s| subscription_key(&s))
+            .filter(|s| !s.is_empty())
+            .collect();
         subs.iter().cloned().collect()
     };
     let channels = channels_for(class, prefixes, initial);
@@ -632,6 +642,22 @@ mod tests {
             Some(FinanceError::Stream { kind: StreamErrorKind::Protocol, ref context, .. })
                 if context.contains("Maximum number")
         ));
+    }
+
+    #[test]
+    fn a_blank_symbol_subscribes_no_channel() {
+        assert!(channels_for(AssetClass::Options, &["T"], vec![" ".into()]).is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_blank_symbol_never_enters_the_subscription_set() {
+        let subscriptions = Arc::new(RwLock::new(HashSet::new()));
+        let subscribe = normalize_command(StreamCommand::Subscribe(vec![" ".to_string()]));
+        assert_eq!(
+            apply_command(&subscribe, &subscriptions).await,
+            Some(Vec::new())
+        );
+        assert!(subscriptions.read().await.is_empty());
     }
 
     #[test]
