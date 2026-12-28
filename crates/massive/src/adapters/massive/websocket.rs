@@ -119,10 +119,29 @@ pub struct StreamQuote {
     pub bx: Option<i32>,
     /// Ask exchange.
     pub ax: Option<i32>,
-    /// Conditions.
+    /// Conditions. The stocks cluster sends a single integer, normalized to a one-element list.
+    #[serde(default, deserialize_with = "one_or_many")]
     pub c: Option<Vec<i32>>,
     /// Timestamp (milliseconds).
     pub t: Option<i64>,
+}
+
+fn one_or_many<'de, D>(deserializer: D) -> std::result::Result<Option<Vec<i32>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum OneOrMany {
+        One(i32),
+        Many(Vec<i32>),
+    }
+    Ok(
+        Option::<OneOrMany>::deserialize(deserializer)?.map(|c| match c {
+            OneOrMany::One(code) => vec![code],
+            OneOrMany::Many(codes) => codes,
+        }),
+    )
 }
 
 impl StreamQuote {
@@ -608,6 +627,28 @@ mod tests {
                 assert!((q.bp.unwrap() - 186.18).abs() < 0.01);
                 assert!((q.ap.unwrap() - 186.25).abs() < 0.01);
             }
+            other => panic!("Expected Quote, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn stock_quote_with_a_single_condition_parses() {
+        let msg =
+            r#"[{"ev":"Q","sym":"AAPL","bp":1.0,"bs":1,"ap":1.1,"as":1,"c":0,"i":[604],"t":1}]"#;
+        match first(msg) {
+            MassiveMessage::Quote(q) => {
+                assert_eq!(q.sym.as_deref(), Some("AAPL"));
+                assert_eq!(q.c, Some(vec![0]));
+            }
+            other => panic!("Expected Quote, got {:?}", other),
+        }
+    }
+
+    #[test]
+    fn quote_with_a_condition_list_parses() {
+        let msg = r#"[{"ev":"Q","sym":"AAPL","bp":1.0,"bs":1,"ap":1.1,"as":1,"c":[1,2],"t":1}]"#;
+        match first(msg) {
+            MassiveMessage::Quote(q) => assert_eq!(q.c, Some(vec![1, 2])),
             other => panic!("Expected Quote, got {:?}", other),
         }
     }

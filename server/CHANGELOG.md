@@ -10,6 +10,115 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0-rc.3] - 2026-12-28
+
+Calendar and indices report the symbols that failed, upstream failures
+answer 502, missing data answers 404, and the API follows the library's
+rc.3 field changes. Clients
+that read the calendar or indices list, an earnings surprise date or an
+auction's record date must update; none are aliased.
+
+### Changed
+
+- **Calendar and indices return objects.** `GET /v2/calendar` returns
+  `{events, errors}` and `GET /v2/indices` `{quotes, errors}` where they
+  returned a bare array, and the GraphQL `calendar` and `indices` fields
+  return `GqlCalendarBatch` and `GqlIndicesBatch`. A failed symbol is
+  listed in `errors` with a message instead of vanishing (#1293).
+- **Upstream failures answer 502** with code `BAD_GATEWAY`. A malformed or
+  unexpected provider response, a feed parse error, an `ExternalApi`
+  status or a provider error answered 500 with `INTERNAL_ERROR`, and an
+  upstream HTTP error passed its own status through, such as a provider's
+  400 or 503, with `SERVER_ERROR`. Upstream 404, 429 and 504 keep their
+  status. Clients that retry on 500 or 503 should retry on 502 too
+  (#1291).
+- **`GET /v2/risk/{symbol}` defaults to one year**, where it covered one
+  month or `DEFAULT_RANGE`. GraphQL `risk`'s `range` argument is optional
+  and defaults to `ONE_YEAR` (#1290).
+- **`earningsSurprises` returns `periodEnd` and `reportDate`** in place of
+  `date`: the quarter the result covers and the day it was announced
+  (#1227).
+- **Treasury auctions come from TreasuryDirect** and drop `recordDate`.
+  FiscalData's tables stopped updating in October, so upcoming auctions
+  were empty and held ones stale (#1305).
+- **`GqlCoinQuote.tvl` and `tvlHistory` are nullable.** A coin with no
+  DefiLlama protocol returns `null` with no error, and each selected field
+  counts toward query complexity (#1286). One request may fetch
+  `tvlHistory` for at most 200 coins; past that the field is `null` with
+  an error (#1313).
+- **A transcript paragraph's `start` and `end` are nullable**, `null`
+  where a paragraph has no timing instead of `0` (#1289).
+- **EDGAR facts data points carry `start`**, `null` for instant facts
+  (#1294).
+- **GraphQL `priceStream` and `priceAlerts` send serde enum names**:
+  `EQUITY`, `PRE_MARKET` and `CALL` where they sent `Equity`, `PreMarket`
+  and `Call` (#1284).
+- **A `/v2/feeds/stream` socket holds at most 32 sources.** Each
+  `sec-filings` form type counts as its own source, and a subscribe past
+  the cap is refused with an error (#1319).
+- **The calendar returns events through the end of the last day** and
+  opens on today's New York date, so today's dividends and expirations
+  stay in all day (#1307).
+- **`DEFAULT_INTERVAL=1M` falls back to `1d`.** It set one-minute bars;
+  "1M" no longer parses (#1301).
+- **More argument limits.** An EDGAR search query over 512 characters,
+  a `forms` list over 128, a forex news `limit` over 250, and a
+  `protocolTvl` or `protocolTvlHistory` id, `fredSeries` id,
+  `commitmentsOfTraders` symbol or `quoteType` symbol over 128 characters
+  answer 400 (#1337, #1360).
+- **Missing data answers 404** where it answered 502: an EDGAR company
+  with no employee count or proxy statement, Massive float with no
+  results, a transcript that isn't listed, an unknown CoinGecko coin or
+  World Bank indicator. An unknown `vs_currency` on the coin list answers
+  400 (#1350, #1331, #1352, #1349).
+- **Batch results use the request's spelling.** A batch answered from a
+  cache filled by `aapl` labelled `AAPL` results and errors `aapl`; each
+  request now gets its own spelling back (#1363).
+- **GraphQL `risk`'s `interval` defaults to `1d`** (#1340).
+- Crypto quotes report the base ticker as `symbol`, and forex quotes from
+  Massive and Alpha Vantage price at the bid-ask midpoint (#1287, #1257).
+- `symbols=` or `symbols=,` on a REST batch answers an empty result with
+  no errors, where it listed an error for `""` (#1341).
+- Sockets and GraphQL subscriptions stay open while the server has
+  nothing subscribed, and a feed upstream that fails is replaced on the
+  next subscribe, carrying the sources other clients still hold (#1347).
+
+### Fixed
+
+- `treasuryYields` without a year keeps working in the new year, and House
+  trades no longer fail before the Clerk posts the new archive (#1302,
+  #1236).
+- REST batch dividends keep their data when `fields` names a dividend
+  field such as `amount` (#1311).
+- A calendar with failed symbols and a chart whose requested events failed
+  are not cached (#1292, #1278). Forex, commodity and futures quotes use
+  the 10 and 60 second quote TTLs where they could be an hour old (#1245),
+  and the latest transcript expires after a day (#1244).
+- Market holidays and status ignore `from` and `to` as documented, where
+  a call without dates returned only next week's holidays (#1229).
+- `Accept-Language` ties go to the first listed language, and `q=0`
+  refuses a language (#1275).
+- `/v2/stream` and GraphQL streams match symbols case-insensitively
+  (#1225). A socket that reuses a running operation id is closed with 4409
+  (#1226), reused ids stay counted against the operation cap (#1276), and
+  the subscribed-symbols gauge totals every live socket (#1280).
+- A stream or feeds socket that closes mid-command, and a GraphQL feed
+  subscription that ends early, release every symbol and source they
+  counted, and a feeds socket can unsubscribe only sources it holds
+  (#1279, #1320, #1224).
+- The crypto and forex news docs say they fall back to GDELT without an
+  FMP key (#1317).
+- A search or lookup with a line break or other control character works
+  on REST and MCP, where it answered a GraphQL parse error (#1361).
+- Market status is cached for 10 seconds while the market is open and 60
+  while closed, where it could read closed for 10 minutes after the open
+  (#1362).
+- The market calendar's default window opens on today's New York date,
+  for dated calendars (#1328) and for holidays (#1355).
+- Sector history's OpenAPI entry lists the query parameters it reads
+  (#1339).
+- The library fixes in the root changelog reach the matching routes.
+
 ## [4.0.0-rc.2] - 2026-12-21
 
 Field names and types follow the library's rc.2 models, and the API stops
