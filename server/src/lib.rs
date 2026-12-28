@@ -21,7 +21,7 @@ use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll};
 use std::time::Duration;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc};
 use tokio_stream::wrappers::BroadcastStream;
 
 /// Fan-out channel depth, matching the library's own price-stream capacity.
@@ -592,7 +592,8 @@ pub struct StreamHub {
 
 #[derive(Default)]
 struct StreamHubInner {
-    upstream: Option<PriceStream>,
+    /// Subscription changes queued for the live upstream.
+    upstream: Option<mpsc::UnboundedSender<UpstreamChange>>,
     /// Re-broadcast of `upstream` carrying shareable ticks.
     fanout: Option<broadcast::Sender<HubEvent>>,
     pump: Option<tokio::task::JoinHandle<()>>,
@@ -654,6 +655,50 @@ async fn pump_upstream<S, T, H>(
             }
         }
     }
+}
+
+/// A subscription change for the upstream, applied in the order queued.
+enum UpstreamChange {
+    Add(Vec<String>),
+    Remove(Vec<String>),
+}
+
+/// Live subscription control of an upstream stream.
+trait SymbolControl: Send + Sync + 'static {
+    fn add(&self, symbols: Vec<String>) -> impl Future<Output = ()> + Send;
+    fn remove(&self, symbols: Vec<String>) -> impl Future<Output = ()> + Send;
+    fn close(&self) -> impl Future<Output = ()> + Send;
+}
+
+impl SymbolControl for PriceStream {
+    async fn add(&self, symbols: Vec<String>) {
+        self.add_symbols(symbols).await;
+    }
+
+    async fn remove(&self, symbols: Vec<String>) {
+        self.remove_symbols(symbols).await;
+    }
+
+    async fn close(&self) {
+        PriceStream::close(self).await;
+    }
+}
+
+/// Hand `upstream` to a task that applies queued changes in order and closes
+/// it once the returned sender is dropped. Queuing never waits, so an
+/// upstream that stops reading commands holds no hub lock.
+fn spawn_forwarder(upstream: impl SymbolControl) -> mpsc::UnboundedSender<UpstreamChange> {
+    let (changes_tx, mut changes) = mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Some(change) = changes.recv().await {
+            match change {
+                UpstreamChange::Add(symbols) => upstream.add(symbols).await,
+                UpstreamChange::Remove(symbols) => upstream.remove(symbols).await,
+            }
+        }
+        upstream.close().await;
+    });
+    changes_tx
 }
 
 impl StreamHubInner {
@@ -758,7 +803,7 @@ impl StreamHub {
         metrics::STREAM_SUBSCRIPTIONS_ACTIVE.set(inner.symbol_ref_counts.len() as f64);
 
         inner.start_pump(stream.resubscribe(), Arc::clone(&self.inner));
-        inner.upstream = Some(stream);
+        inner.upstream = Some(spawn_forwarder(stream));
         Ok(())
     }
 
@@ -766,21 +811,17 @@ impl StreamHub {
     /// yet carrying. `false` when there is no upstream to join.
     async fn join_upstream(&self, unique: &[String]) -> bool {
         let mut inner = self.inner.lock().await;
-        if inner.upstream.is_none() {
+        let Some(changes) = inner.upstream.as_ref() else {
             return false;
-        }
+        };
 
-        // Counts are raised only after the add: a cancelled add sends nothing
-        // and must count nothing.
-        let newly_needed: Vec<&str> = unique
+        let newly_needed: Vec<String> = unique
             .iter()
             .filter(|symbol| !inner.symbol_ref_counts.contains_key(*symbol))
-            .map(String::as_str)
+            .cloned()
             .collect();
-        if !newly_needed.is_empty()
-            && let Some(upstream) = inner.upstream.as_ref()
-        {
-            upstream.add_symbols(newly_needed).await;
+        if !newly_needed.is_empty() {
+            let _ = changes.send(UpstreamChange::Add(newly_needed));
         }
 
         for symbol in unique {
@@ -816,12 +857,10 @@ impl StreamHub {
         }
         metrics::STREAM_SUBSCRIPTIONS_ACTIVE.set(inner.symbol_ref_counts.len() as f64);
 
-        if let Some(upstream) = inner.upstream.as_ref()
+        if let Some(changes) = inner.upstream.as_ref()
             && !newly_unneeded.is_empty()
         {
-            upstream
-                .remove_symbols(newly_unneeded.iter().map(|s| s.as_str()))
-                .await;
+            let _ = changes.send(UpstreamChange::Remove(newly_unneeded));
         }
 
         // If nothing is subscribed anywhere, close upstream to stop background tasks.
@@ -830,9 +869,7 @@ impl StreamHub {
             if let Some(pump) = inner.pump.take() {
                 pump.abort();
             }
-            if let Some(upstream) = inner.upstream.take() {
-                upstream.close().await;
-            }
+            inner.upstream = None;
         }
     }
 }
@@ -1080,6 +1117,50 @@ mod stream_hub_tests {
                 .is_ok()
         );
         release.notify_one();
+    }
+
+    struct StuckUpstream;
+
+    impl SymbolControl for StuckUpstream {
+        async fn add(&self, _symbols: Vec<String>) {
+            std::future::pending().await
+        }
+
+        async fn remove(&self, _symbols: Vec<String>) {
+            std::future::pending().await
+        }
+
+        async fn close(&self) {
+            std::future::pending().await
+        }
+    }
+
+    #[tokio::test]
+    async fn a_stuck_upstream_blocks_no_other_subscribe_or_unsubscribe() {
+        let hub = StreamHub::new();
+        {
+            let mut inner = hub.inner.lock().await;
+            inner.upstream = Some(spawn_forwarder(StuckUpstream));
+            inner.symbol_ref_counts.insert("AAPL".into(), 1);
+        }
+
+        let timeout = Duration::from_secs(1);
+        for symbol in ["NVDA", "TSLA", "MSFT"] {
+            let subscribed = tokio::time::timeout(
+                timeout,
+                hub.subscribe_symbols_via(&symbols(&[symbol]), |_| async {
+                    std::future::pending().await
+                }),
+            )
+            .await;
+            assert!(matches!(subscribed, Ok(Ok(()))), "{symbol}");
+        }
+        assert!(
+            tokio::time::timeout(timeout, hub.unsubscribe_symbols(&symbols(&["NVDA"])))
+                .await
+                .is_ok()
+        );
+        assert_eq!(hub.inner.lock().await.symbol_ref_counts.len(), 3);
     }
 
     #[tokio::test]
