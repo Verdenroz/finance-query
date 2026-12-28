@@ -195,10 +195,14 @@ pub async fn get_industry(
 fn sectors_ttl(sectors: &serde_json::Value) -> cache::CacheTtl {
     match sectors.as_array() {
         Some(list) if list.len() < finance_query::Sector::all().len() => {
-            cache::ttl::INCOMPLETE_SECTORS
+            brief_ttl(cache::ttl::SECTORS)
         }
         _ => cache::ttl::SECTORS,
     }
+}
+
+fn brief_ttl(full: cache::CacheTtl) -> cache::CacheTtl {
+    full.at_most(cache::ttl::INCOMPLETE_SECTORS_MAX)
 }
 
 /// Aggregate performance for every sector, via `Capability::MARKET`
@@ -334,7 +338,7 @@ mod tests {
     }
 
     fn seconds(ttl: cache::CacheTtl) -> (u64, u64) {
-        (ttl.market_open, ttl.market_closed)
+        (ttl.get(true), ttl.get(false))
     }
 
     #[tokio::test]
@@ -347,14 +351,17 @@ mod tests {
     #[tokio::test]
     async fn a_missing_sector_is_cached_briefly() {
         for ttl in ttls_for(Sector::all().len() - 1).await {
-            assert_eq!(seconds(ttl), seconds(cache::ttl::INCOMPLETE_SECTORS));
+            assert_eq!(seconds(ttl), (120, 120));
         }
     }
 
     #[test]
     fn the_brief_ttl_never_outlasts_the_sector_ttl() {
-        let (brief, full) = (cache::ttl::INCOMPLETE_SECTORS, cache::ttl::SECTORS);
-        assert!(brief.market_open <= full.market_open);
-        assert!(brief.market_closed <= full.market_closed);
+        for full in [cache::ttl::SECTORS, cache::CacheTtl::new(30, 90)] {
+            let brief = brief_ttl(full);
+            for open in [true, false] {
+                assert_eq!(brief.get(open), full.get(open).min(120), "open: {open}");
+            }
+        }
     }
 }
