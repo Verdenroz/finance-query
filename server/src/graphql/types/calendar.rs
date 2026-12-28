@@ -133,7 +133,7 @@ pub struct GqlCalendarBatch {
 }
 
 /// The economic release-dates failure within a `calendar` result.
-#[derive(SimpleObject, Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(SimpleObject, Debug, Clone)]
 #[graphql(rename_fields = "camelCase")]
 pub struct GqlCalendarEconomicError {
     pub message: String,

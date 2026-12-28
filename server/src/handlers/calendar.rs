@@ -138,4 +138,64 @@ mod tests {
         assert_eq!(body["errors"][0]["symbol"], "BADSYM");
         assert!(!body["errors"][0]["message"].as_str().unwrap().is_empty());
     }
+    #[tokio::test]
+    async fn an_unreachable_economic_provider_names_no_host() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/v1/test/getcrumb")
+            .with_body("mock-crumb")
+            .create_async()
+            .await;
+        let summary = json!({"quoteSummary": {"result": [{"price": {"symbol": "AAPL"}}]}});
+        server
+            .mock("GET", "/v10/finance/quoteSummary/AAPL")
+            .match_query(Matcher::Any)
+            .with_body(summary.to_string())
+            .create_async()
+            .await;
+        server
+            .mock("GET", "/v7/finance/options/AAPL")
+            .match_query(Matcher::Any)
+            .with_body(json!({"optionChain": {"result": [], "error": null}}).to_string())
+            .create_async()
+            .await;
+        let providers = finance_query::Providers::builder()
+            .providers([
+                finance_query::Provider::Yahoo,
+                finance_query::Provider::Fred,
+            ])
+            .endpoint(finance_query::Provider::Yahoo, server.url())
+            .api_key(finance_query::Provider::Fred, "fixture")
+            .endpoint(finance_query::Provider::Fred, "http://127.0.0.1:9")
+            .route(
+                finance_query::Capability::ECONOMIC,
+                [finance_query::Provider::Fred],
+            )
+            .build()
+            .await
+            .unwrap();
+        let state = finance_query_server::AppState {
+            providers: std::sync::Arc::new(providers),
+            ..test_support::empty_state().await
+        };
+        let providers = state.providers.clone();
+        let app = Router::new()
+            .route("/v2/calendar", get(get_calendar))
+            .layer(Extension(graphql::build_schema(state)));
+        let request = Request::get("/v2/calendar?symbols=AAPL")
+            .body(Body::empty())
+            .unwrap();
+
+        let response = providers.scope(app.oneshot(request)).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+
+        assert_eq!(
+            body["economicError"]["message"], "Request to upstream failed",
+            "{body}"
+        );
+        assert!(!body.to_string().contains("127.0.0.1"), "{body}");
+    }
 }
