@@ -532,7 +532,7 @@ fn route_mcp_get_market_hours() {}
 )]
 fn route_mcp_get_sector() {}
 
-/// Get aggregate performance for every market sector, provider-routed (Yahoo screener fan-out, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut).
+/// Get aggregate performance for every market sector, provider-routed (Yahoo per-sector overview pages, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut).
 ///
 /// Implements `tools::FinanceTools::get_sector_performance`.
 #[soothfast::route(

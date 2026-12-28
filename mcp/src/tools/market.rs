@@ -218,8 +218,8 @@ pub async fn get_industry(
     ]))
 }
 
-/// Aggregate performance for every sector, provider-routed (Yahoo screener
-/// fan-out, keyless). Distinct from `get_sector` (per-sector Yahoo-only
+/// Aggregate performance for every sector, provider-routed (Yahoo per-sector
+/// overview pages, keyless). Distinct from `get_sector` (per-sector Yahoo-only
 /// shortcut).
 pub async fn get_sector_performance(
     schema: &FinanceSchema,

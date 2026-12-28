@@ -32,8 +32,10 @@ pub struct CryptoQuote {
     pub price: Option<f64>,
     /// Market capitalisation
     pub market_cap: Option<f64>,
-    /// 24-hour traded volume in the quote currency. `None` when the provider
-    /// reports only base-asset volume.
+    /// Traded volume in the quote currency. Trailing 24 hours from Binance,
+    /// CoinGecko and Kraken; the current UTC day from Massive, and as its
+    /// quote endpoint reports it from FMP. `None` when the provider reports
+    /// only base-asset volume.
     pub volume_24h: Option<f64>,
     /// Absolute price change. Binance and CoinGecko measure it over the
     /// trailing 24 hours, Kraken from the 00:00 UTC open, Massive against the
