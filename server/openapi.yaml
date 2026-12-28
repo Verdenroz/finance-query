@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Finance Query v2
-  version: 6.0.0
+  version: 7.0.0
   description: High-performance financial data API server built on finance-query library
 servers:
   - url: "https://finance-query.com"
@@ -5113,12 +5113,6 @@ paths:
       operationId: getSectorPerformanceHistory
       summary: Sector performance per session.
       parameters:
-        - name: cursor
-          in: query
-          required: false
-          schema:
-            description: "Opaque continuation cursor from a previous response's `pageInfo.endCursor`"
-            type: string
         - name: fields
           in: query
           required: false
@@ -5129,7 +5123,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "Max entries per page; omitted (with cursor also omitted) = every\nfetched entry as a bare array, unchanged from pre-pagination behavior"
+            description: "Sessions to return, most recent first (default: 30)"
             type: integer
             format: int32
             minimum: 0
@@ -12293,6 +12287,18 @@ components:
         fields:
           description: Comma-separated list of fields to include in response
           type: string
+    SectorPerformanceHistoryQuery:
+      description: "Query parameters for `GET /v2/sector-performance/history`."
+      type: object
+      properties:
+        fields:
+          description: Comma-separated list of fields to include in response
+          type: string
+        limit:
+          description: "Sessions to return, most recent first (default: 30)"
+          type: integer
+          format: int32
+          minimum: 0
     SectorPerformanceQuery:
       description: "Query parameters for `GET /v2/sector-performance`."
       type: object
