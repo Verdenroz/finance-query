@@ -1,7 +1,5 @@
 //! Corporate action endpoints: dividends, splits, IPOs, ticker events.
 
-use std::collections::BTreeMap;
-
 use chrono::{NaiveDate, NaiveTime};
 use serde::{Deserialize, Serialize};
 
@@ -84,9 +82,9 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
     ))
 }
 
-/// Dividends are keyed by ex-dividend date, the date the price adjusts on, and
-/// rows sharing one are summed. Rows typed `LT` or `ST` are long- and
-/// short-term capital gain distributions, reported as capital gains.
+/// Dividends are keyed by ex-dividend date, the date the price adjusts on.
+/// Rows typed `LT` or `ST` are long- and short-term capital gain
+/// distributions, reported as capital gains.
 /// `cash_amount` is the amount paid on that date, so it is divided by every
 /// later split executed by `today` to match aggregates, which are
 /// split-adjusted by default and do not reflect an announced split until it
@@ -108,7 +106,7 @@ fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>, today: NaiveDate) 
             }))
         })
         .collect();
-    let mut paid: BTreeMap<(bool, i64), f64> = BTreeMap::new();
+    let (mut paid, mut gains) = (Vec::new(), Vec::new());
     for d in dividends {
         let Some((date, amount)) = parse_date(&d.ex_dividend_date).zip(d.cash_amount) else {
             continue;
@@ -118,22 +116,18 @@ fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>, today: NaiveDate) 
             .filter(|s| s.timestamp > date && s.timestamp <= today)
             .map(|s| s.numerator / s.denominator)
             .product();
-        let is_gain = matches!(d.dividend_type.as_deref(), Some("LT" | "ST"));
-        *paid.entry((is_gain, date)).or_default() += amount / later_splits;
-    }
-    let (mut dividends, mut capital_gains) = (Vec::new(), Vec::new());
-    for ((is_gain, timestamp), amount) in paid {
-        if is_gain {
-            capital_gains.push(init!(events::CapitalGain {
-                timestamp,
+        let amount = amount / later_splits;
+        if matches!(d.dividend_type.as_deref(), Some("LT" | "ST")) {
+            gains.push(init!(events::CapitalGain {
+                timestamp: date,
                 amount,
                 provider_id: None,
             }));
         } else {
-            dividends.push(events::Dividend::__new(timestamp, amount, None));
+            paid.push(events::Dividend::__new(date, amount, None));
         }
     }
-    ChartEvents::from_parts(dividends, splits, capital_gains)
+    ChartEvents::from_parts(paid, splits, gains)
 }
 
 #[cfg(test)]

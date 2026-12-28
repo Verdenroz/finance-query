@@ -152,11 +152,34 @@ impl ChartEvents {
     /// The only way to construct this outside the crate, for a
     /// `CorporateProvider` implementation returning
     /// events it fetched itself.
+    ///
+    /// Rows sharing a timestamp become one row carrying the first row's
+    /// `provider_id`: dividend and capital gain amounts are summed, and split
+    /// numerators and denominators are multiplied.
     pub fn from_parts(
         dividends: Vec<Dividend>,
         splits: Vec<Split>,
         capital_gains: Vec<CapitalGain>,
     ) -> Self {
+        let dividends = merged(
+            dividends,
+            |d| d.timestamp,
+            |kept, next| kept.amount += next.amount,
+        );
+        let splits = merged(
+            splits,
+            |s| s.timestamp,
+            |kept, next| {
+                kept.numerator *= next.numerator;
+                kept.denominator *= next.denominator;
+                kept.ratio = format!("{}:{}", kept.numerator, kept.denominator);
+            },
+        );
+        let capital_gains = merged(
+            capital_gains,
+            |g| g.timestamp,
+            |kept, next| kept.amount += next.amount,
+        );
         let events = Self {
             dividends: dividends
                 .iter()
@@ -199,16 +222,8 @@ impl ChartEvents {
             ..Default::default()
         };
         // Seeding the caches keeps `provider_id`, which the wire DTOs cannot carry.
-        let sorted = |mut v: Vec<Dividend>| {
-            v.sort_by_key(|d| d.timestamp);
-            v
-        };
-        let _ = events.dividends_cache.set(sorted(dividends));
-        let mut splits = splits;
-        splits.sort_by_key(|s| s.timestamp);
+        let _ = events.dividends_cache.set(dividends);
         let _ = events.splits_cache.set(splits);
-        let mut capital_gains = capital_gains;
-        capital_gains.sort_by_key(|g| g.timestamp);
         let _ = events.capital_gains_cache.set(capital_gains);
         events
     }
@@ -266,5 +281,114 @@ impl ChartEvents {
                 gains
             })
             .clone()
+    }
+}
+
+/// `rows` sorted by timestamp, with each run sharing one folded into its first row.
+fn merged<T>(mut rows: Vec<T>, timestamp: fn(&T) -> i64, combine: fn(&mut T, &T)) -> Vec<T> {
+    rows.sort_by_key(timestamp);
+    rows.dedup_by(|next, kept| {
+        let same = timestamp(next) == timestamp(kept);
+        if same {
+            combine(kept, next);
+        }
+        same
+    });
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dividend(timestamp: i64, amount: f64, provider_id: Option<Provider>) -> Dividend {
+        Dividend::__new(timestamp, amount, provider_id)
+    }
+
+    fn split(timestamp: i64, numerator: f64, denominator: f64) -> Split {
+        Split {
+            timestamp,
+            numerator,
+            denominator,
+            ratio: format!("{numerator}:{denominator}"),
+            provider_id: None,
+        }
+    }
+
+    fn gain(timestamp: i64, amount: f64) -> CapitalGain {
+        CapitalGain {
+            timestamp,
+            amount,
+            provider_id: None,
+        }
+    }
+
+    #[test]
+    fn rows_sharing_a_timestamp_are_combined_in_the_accessors_and_the_serialized_form() {
+        let events = ChartEvents::from_parts(
+            vec![
+                dividend(200, 1.0, None),
+                dividend(100, 0.5, Some(Provider::Massive)),
+                dividend(100, 1.0, None),
+            ],
+            vec![split(300, 2.0, 1.0), split(300, 3.0, 1.0)],
+            vec![gain(400, 0.25), gain(400, 0.5)],
+        );
+
+        let dividends = events.to_dividends();
+        assert_eq!(
+            dividends
+                .iter()
+                .map(|d| (d.timestamp, d.amount))
+                .collect::<Vec<_>>(),
+            [(100, 1.5), (200, 1.0)]
+        );
+        assert_eq!(dividends[0].provider_id, Some(Provider::Massive));
+        let splits = events.to_splits();
+        assert_eq!(splits.len(), 1);
+        assert_eq!((splits[0].numerator, splits[0].denominator), (6.0, 1.0));
+        assert_eq!(splits[0].ratio, "6:1");
+        assert_eq!(
+            events
+                .to_capital_gains()
+                .iter()
+                .map(|g| (g.timestamp, g.amount))
+                .collect::<Vec<_>>(),
+            [(400, 0.75)]
+        );
+
+        let round_trip: ChartEvents =
+            serde_json::from_value(serde_json::to_value(&events).unwrap()).unwrap();
+        let strip = |d: Dividend| (d.timestamp, d.amount);
+        assert_eq!(
+            round_trip
+                .to_dividends()
+                .into_iter()
+                .map(strip)
+                .collect::<Vec<_>>(),
+            dividends.into_iter().map(strip).collect::<Vec<_>>()
+        );
+        let split_row = |s: Split| (s.timestamp, s.numerator, s.denominator, s.ratio);
+        assert_eq!(
+            round_trip
+                .to_splits()
+                .into_iter()
+                .map(split_row)
+                .collect::<Vec<_>>(),
+            splits.into_iter().map(split_row).collect::<Vec<_>>()
+        );
+        let gain_row = |g: CapitalGain| (g.timestamp, g.amount);
+        assert_eq!(
+            round_trip
+                .to_capital_gains()
+                .into_iter()
+                .map(gain_row)
+                .collect::<Vec<_>>(),
+            events
+                .to_capital_gains()
+                .into_iter()
+                .map(gain_row)
+                .collect::<Vec<_>>()
+        );
     }
 }
