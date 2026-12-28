@@ -593,7 +593,7 @@ pub struct StreamHub {
 #[derive(Default)]
 struct StreamHubInner {
     /// Subscription changes queued for the live upstream.
-    upstream: Option<mpsc::UnboundedSender<UpstreamChange>>,
+    upstream: Option<mpsc::UnboundedSender<UpstreamChange<String>>>,
     /// Re-broadcast of `upstream` carrying shareable ticks.
     fanout: Option<broadcast::Sender<HubEvent>>,
     pump: Option<tokio::task::JoinHandle<()>>,
@@ -658,19 +658,19 @@ async fn pump_upstream<S, T, H>(
 }
 
 /// A subscription change for the upstream, applied in the order queued.
-enum UpstreamChange {
-    Add(Vec<String>),
-    Remove(Vec<String>),
+enum UpstreamChange<T> {
+    Add(Vec<T>),
+    Remove(Vec<T>),
 }
 
 /// Live subscription control of an upstream stream.
-trait SymbolControl: Send + Sync + 'static {
-    fn add(&self, symbols: Vec<String>) -> impl Future<Output = ()> + Send;
-    fn remove(&self, symbols: Vec<String>) -> impl Future<Output = ()> + Send;
+trait UpstreamControl<T>: Send + Sync + 'static {
+    fn add(&self, items: Vec<T>) -> impl Future<Output = ()> + Send;
+    fn remove(&self, items: Vec<T>) -> impl Future<Output = ()> + Send;
     fn close(&self) -> impl Future<Output = ()> + Send;
 }
 
-impl SymbolControl for PriceStream {
+impl UpstreamControl<String> for PriceStream {
     async fn add(&self, symbols: Vec<String>) {
         self.add_symbols(symbols).await;
     }
@@ -684,10 +684,26 @@ impl SymbolControl for PriceStream {
     }
 }
 
+impl UpstreamControl<FeedSource> for NewsStream {
+    async fn add(&self, sources: Vec<FeedSource>) {
+        self.add_sources(sources).await;
+    }
+
+    async fn remove(&self, sources: Vec<FeedSource>) {
+        self.remove_sources(sources).await;
+    }
+
+    async fn close(&self) {
+        NewsStream::close(self).await;
+    }
+}
+
 /// Hand `upstream` to a task that applies queued changes in order and closes
 /// it once the returned sender is dropped. Queuing never waits, so an
 /// upstream that stops reading commands holds no hub lock.
-fn spawn_forwarder(upstream: impl SymbolControl) -> mpsc::UnboundedSender<UpstreamChange> {
+fn spawn_forwarder<T: Send + 'static>(
+    upstream: impl UpstreamControl<T>,
+) -> mpsc::UnboundedSender<UpstreamChange<T>> {
     let (changes_tx, mut changes) = mpsc::unbounded_channel();
     tokio::spawn(async move {
         while let Some(change) = changes.recv().await {
@@ -889,7 +905,8 @@ pub struct FeedHub {
 
 #[derive(Default)]
 struct FeedHubInner {
-    upstream: Option<NewsStream>,
+    /// Source changes queued for the live upstream.
+    upstream: Option<mpsc::UnboundedSender<UpstreamChange<FeedSource>>>,
     /// Re-broadcast of `upstream`, outliving it while nothing is subscribed.
     fanout: Option<broadcast::Sender<HubEvent<FeedEntry>>>,
     pump: Option<tokio::task::JoinHandle<()>>,
@@ -965,11 +982,9 @@ impl FeedHub {
             let wanted = sources.iter().cloned().chain(carried).collect();
             let stream = connect(wanted).await?;
             inner.start_pump(stream.resubscribe(), Arc::clone(&self.inner));
-            inner.upstream = Some(stream);
+            inner.upstream = Some(spawn_forwarder(stream));
         }
 
-        // Counts are raised only after the add: a cancelled add sends nothing
-        // and must count nothing.
         let mut newly_needed: Vec<FeedSource> = Vec::new();
         for source in sources {
             let url = source.url();
@@ -981,9 +996,9 @@ impl FeedHub {
         }
         if !creates_upstream
             && !newly_needed.is_empty()
-            && let Some(upstream) = inner.upstream.as_ref()
+            && let Some(changes) = inner.upstream.as_ref()
         {
-            upstream.add_sources(newly_needed).await;
+            let _ = changes.send(UpstreamChange::Add(newly_needed));
         }
 
         for source in sources {
@@ -1022,10 +1037,10 @@ impl FeedHub {
         }
         metrics::FEED_SUBSCRIPTIONS_ACTIVE.set(inner.source_ref_counts.len() as f64);
 
-        if let Some(upstream) = inner.upstream.as_ref()
+        if let Some(changes) = inner.upstream.as_ref()
             && !newly_unneeded.is_empty()
         {
-            upstream.remove_sources(newly_unneeded).await;
+            let _ = changes.send(UpstreamChange::Remove(newly_unneeded));
         }
 
         // If nothing is subscribed anywhere, close upstream to stop the poll loop.
@@ -1034,9 +1049,7 @@ impl FeedHub {
             if let Some(pump) = inner.pump.take() {
                 pump.abort();
             }
-            if let Some(upstream) = inner.upstream.take() {
-                upstream.close().await;
-            }
+            inner.upstream = None;
         }
     }
 }
@@ -1119,14 +1132,14 @@ mod stream_hub_tests {
         release.notify_one();
     }
 
-    struct StuckUpstream;
+    pub(super) struct StuckUpstream;
 
-    impl SymbolControl for StuckUpstream {
-        async fn add(&self, _symbols: Vec<String>) {
+    impl<T: Send + 'static> UpstreamControl<T> for StuckUpstream {
+        async fn add(&self, _items: Vec<T>) {
             std::future::pending().await
         }
 
-        async fn remove(&self, _symbols: Vec<String>) {
+        async fn remove(&self, _items: Vec<T>) {
             std::future::pending().await
         }
 
@@ -1356,7 +1369,7 @@ mod feed_hub_tests {
         let hub = FeedHub::new();
         {
             let mut inner = hub.inner.lock().await;
-            inner.upstream = Some(NewsStream::subscribe([]).await.unwrap());
+            inner.upstream = Some(spawn_forwarder(NewsStream::subscribe([]).await.unwrap()));
             inner.start_pump(futures_util::stream::pending(), Arc::clone(&hub.inner));
             inner
                 .source_ref_counts
@@ -1446,6 +1459,40 @@ mod feed_hub_tests {
         hub.unsubscribe_sources(&[FeedSource::Bloomberg]).await;
         assert!(hub.inner.lock().await.source_ref_counts.is_empty());
         assert_eq!(metrics::FEED_SUBSCRIPTIONS_ACTIVE.get(), 0.0);
+    }
+
+    #[tokio::test]
+    async fn a_stuck_upstream_blocks_no_other_subscribe_or_unsubscribe() {
+        let hub = FeedHub::new();
+        {
+            let mut inner = hub.inner.lock().await;
+            inner.upstream = Some(spawn_forwarder(super::stream_hub_tests::StuckUpstream));
+            inner
+                .source_ref_counts
+                .insert(FeedSource::Bloomberg.url(), (FeedSource::Bloomberg, 1));
+        }
+
+        let timeout = Duration::from_secs(1);
+        for source in [
+            FeedSource::MarketWatch,
+            FeedSource::Cnbc,
+            FeedSource::FinancialTimes,
+        ] {
+            let subscribed = tokio::time::timeout(
+                timeout,
+                hub.subscribe_sources_via(std::slice::from_ref(&source), |_| async {
+                    std::future::pending().await
+                }),
+            )
+            .await;
+            assert!(matches!(subscribed, Ok(Ok(()))), "{}", source.url());
+        }
+        assert!(
+            tokio::time::timeout(timeout, hub.unsubscribe_sources(&[FeedSource::MarketWatch]))
+                .await
+                .is_ok()
+        );
+        assert_eq!(hub.inner.lock().await.source_ref_counts.len(), 3);
     }
 
     #[tokio::test]
