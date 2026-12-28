@@ -8,7 +8,6 @@ use finance_query_base::providers::{
     DiscoveryProvider, FilingsProvider, ForexProvider, FundamentalsProvider, IndicesProvider,
     MarketProvider, Operation, Provider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
-use finance_query_base::support::common::dates::epoch_day_of;
 use finance_query_base::{Interval, TimeRange};
 
 use crate::adapters::fmp::quote::bars::MINUTE_WINDOW_DAYS;
@@ -80,10 +79,13 @@ impl ChartProvider for FmpProvider {
         start: i64,
         end: i64,
     ) -> Result<finance_query_base::models::chart::Chart> {
+        // FMP days are New York days, so a UTC date would skip the evening bars.
         let day = |ts: i64, name: &str| {
-            epoch_day_of(ts).ok_or_else(|| {
-                FinanceError::invalid_parameter(name, format!("{ts} is out of range"))
-            })
+            chrono::DateTime::from_timestamp(ts, 0)
+                .map(finance_query_base::support::calendar::new_york_date)
+                .ok_or_else(|| {
+                    FinanceError::invalid_parameter(name, format!("{ts} is out of range"))
+                })
         };
         let (from, to) = (day(start, "start")?, day(end, "end")?);
         let candles = fetch_candles(symbol, interval, from, to, Operation::ChartRange).await?;
@@ -712,6 +714,41 @@ mod tests {
             matches!(err, FinanceError::InvalidParameter { .. }),
             "{err:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_range_starting_on_a_new_york_evening_queries_that_new_york_day() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/stable/historical-chart/5min")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("from".into(), "2026-12-21".into()),
+                mockito::Matcher::UrlEncoded("to".into(), "2026-12-21".into()),
+            ]))
+            .with_body(
+                r#"[{"date":"2026-12-21 19:30:00","open":1.0,"high":2.0,"low":0.5,"close":1.5,"volume":10}]"#,
+            )
+            .expect(1)
+            .create_async()
+            .await;
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            "test-key".into(),
+            std::time::Duration::from_secs(5),
+        );
+        key.base_url = Some(server.url());
+        let keys = finance_query_base::support::keys::KeyMap::from([("fmp", key)]);
+
+        let start = 1_797_897_600;
+        let chart = finance_query_base::support::keys::scope(
+            std::sync::Arc::new(keys),
+            FmpProvider.fetch_chart_range("BTCUSD", Interval::FiveMinutes, start, start + 10_800),
+        )
+        .await
+        .unwrap();
+
+        mock.assert_async().await;
+        let stamps: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
+        assert_eq!(stamps, [start + 1_800]);
     }
 
     #[test]
