@@ -208,6 +208,18 @@ plus any per-symbol fetch errors.
 type GqlCalendarBatch {
 	events: [GqlCalendarEvent!]!
 	errors: [GqlBatchError!]!
+	"""
+	Set when economic release dates failed with an error a retry may fix;
+	the events then hold no economic releases.
+	"""
+	economicError: GqlCalendarEconomicError
+}
+
+"""
+The economic release-dates failure within a `calendar` result.
+"""
+type GqlCalendarEconomicError {
+	message: String!
 }
 
 """

@@ -39,7 +39,7 @@ pub(crate) async fn get_calendar(
     let selection = build_rest_calendar_selection(params.fields.as_deref());
 
     let query = format!(
-        "query {{ calendar(symbols: [{}], range: {}) {{ events {} errors {{ symbol message }} }} }}",
+        "query {{ calendar(symbols: [{}], range: {}) {{ events {} errors {{ symbol message }} economicError {{ message }} }} }}",
         syms_literal, gql_range, selection
     );
 

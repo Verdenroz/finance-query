@@ -346,9 +346,11 @@ impl RootMetadataQuery {
         .map_err(to_gql_error)?;
         let errors = extract_batch_errors(&json, &symbols);
         let events: Vec<finance_query::CalendarEvent> = from_gql_json(json["events"].take())?;
+        let economic_error = from_gql_json(json["economicError"].take())?;
         Ok(GqlCalendarBatch {
             events: events.into_iter().map(GqlCalendarEvent::from).collect(),
             errors,
+            economic_error,
         })
     }
 
