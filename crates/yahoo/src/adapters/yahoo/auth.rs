@@ -83,12 +83,7 @@ impl YahooAuth {
             .get(fc.as_ref())
             .send()
             .await
-            .map_err(|e| {
-                FinanceError::provider_error(
-                    Provider::Yahoo,
-                    format!("Failed to establish session: {}", e),
-                )
-            })?;
+            .map_err(|e| YahooClient::map_request_error(self.timeout, e))?;
         let crumb = get_crumb(&self.http_client, &crumb_url, self.timeout)
             .await
             .map_err(|e| crumb_failure("Failed to refresh crumb", e))?;
@@ -122,12 +117,11 @@ impl YahooAuth {
         // Visit fc.yahoo.com to establish session
         let (fc, crumb_url) = urls(config.origin.as_deref())?;
         debug!(target: log_target!(), "Visiting {} to establish session", fc);
-        client.get(fc.as_ref()).send().await.map_err(|e| {
-            FinanceError::provider_error(
-                Provider::Yahoo,
-                format!("Failed to establish session: {}", e),
-            )
-        })?;
+        client
+            .get(fc.as_ref())
+            .send()
+            .await
+            .map_err(|e| YahooClient::map_request_error(config.timeout, e))?;
 
         // Try to get crumb from query1
         debug!(target: log_target!(), "Attempting to fetch crumb from query1");
@@ -324,6 +318,50 @@ mod tests {
         );
 
         assert!(matches!(err, FinanceError::Timeout { .. }), "got {err:?}");
+    }
+
+    async fn silent_origin() -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            drop(socket);
+        });
+        origin
+    }
+
+    #[tokio::test]
+    async fn a_session_visit_timeout_is_a_retriable_timeout() {
+        let config = ClientConfig {
+            origin: Some(Arc::from(silent_origin().await)),
+            timeout: Duration::from_millis(50),
+            ..ClientConfig::default()
+        };
+        let err = YahooAuth::authenticate_with_config(&config)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::Timeout { .. }) && err.is_retriable(),
+            "got {err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_session_visit_timeout_on_refresh_is_a_retriable_timeout() {
+        let timeout = Duration::from_millis(50);
+        let auth = YahooAuth {
+            crumb: RwLock::new("old".into()),
+            refresh_guard: tokio::sync::Mutex::new(()),
+            http_client: reqwest::Client::builder().timeout(timeout).build().unwrap(),
+            origin: Some(Arc::from(silent_origin().await)),
+            timeout,
+        };
+        let err = auth.refresh().await.unwrap_err();
+        assert!(
+            matches!(err, FinanceError::Timeout { .. }) && err.is_retriable(),
+            "got {err:?}"
+        );
     }
 
     #[tokio::test]
