@@ -80,8 +80,8 @@ impl SessionHandler<PriceUpdate> for PriceMerger {
         self.apply(msg).into_iter().collect()
     }
 
-    fn on_unsubscribe(&mut self, removed: &[String]) {
-        prune_symbols(&mut self.snapshots, self.class, removed);
+    fn on_unsubscribe(&mut self, removed: &[String], remaining: &HashSet<String>) {
+        prune_symbols(&mut self.snapshots, self.class, removed, remaining);
         let snapshots = &self.snapshots;
         self.traded.retain(|symbol| snapshots.contains_key(symbol));
     }
@@ -681,7 +681,7 @@ mod tests {
         }
         assert_eq!(merger.snapshots.len(), 2);
 
-        merger.on_unsubscribe(&["aapl".to_string()]);
+        merger.on_unsubscribe(&["aapl".to_string()], &HashSet::new());
         assert_eq!(merger.snapshots.keys().collect::<Vec<_>>(), vec!["NVDA"]);
         assert_eq!(merger.traded.iter().collect::<Vec<_>>(), vec!["NVDA"]);
     }

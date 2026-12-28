@@ -184,8 +184,8 @@ impl SessionHandler<OptionContractUpdate> for ContractMerger {
 
     /// A wildcard subscription accumulates one entry per contract in the
     /// chain, thousands per underlying if never pruned.
-    fn on_unsubscribe(&mut self, removed: &[String]) {
-        prune_symbols(&mut self.contracts, AssetClass::Options, removed);
+    fn on_unsubscribe(&mut self, removed: &[String], remaining: &HashSet<String>) {
+        prune_symbols(&mut self.contracts, AssetClass::Options, removed, remaining);
     }
 }
 
@@ -204,8 +204,8 @@ impl SessionHandler<OptionContractUpdate> for SharedMerger {
         lock(self).on_event(msg)
     }
 
-    fn on_unsubscribe(&mut self, removed: &[String]) {
-        lock(self).on_unsubscribe(removed);
+    fn on_unsubscribe(&mut self, removed: &[String], remaining: &HashSet<String>) {
+        lock(self).on_unsubscribe(removed, remaining);
     }
 }
 
@@ -698,11 +698,35 @@ mod tests {
         ));
         assert_eq!(merger.contracts.len(), 2);
 
-        merger.on_unsubscribe(&["AAPL".to_string()]);
+        merger.on_unsubscribe(&["AAPL".to_string()], &HashSet::new());
         assert_eq!(
             merger.contracts.keys().collect::<Vec<_>>(),
             vec!["O:SPY261218P00512500"]
         );
+    }
+
+    #[test]
+    fn unsubscribing_an_underlying_keeps_a_contract_still_subscribed() {
+        let contract = "O:AAPL250117C00150000";
+        let mut merger = ContractMerger::default();
+        let snapshot: OptionsSnapshotDTO = serde_json::from_value(serde_json::json!({
+            "details": {"ticker": contract},
+            "last_trade": {"price": 3.3, "size": 5, "sip_timestamp": 1_000_000_000_i64}
+        }))
+        .unwrap();
+        merger.merge_snapshot(&snapshot);
+
+        merger.on_unsubscribe(
+            &["AAPL".to_string()],
+            &HashSet::from([contract.to_string()]),
+        );
+        let update = merger
+            .apply(event(
+                r#"[{"ev":"Q","sym":"O:AAPL250117C00150000","bp":3.2,"ap":3.4,"t":2000}]"#,
+            ))
+            .unwrap();
+
+        assert_eq!(update.last_price, Some(3.3));
     }
 
     fn chain() -> Vec<OptionsSnapshotDTO> {

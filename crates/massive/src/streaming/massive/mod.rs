@@ -159,8 +159,9 @@ pub(crate) trait SessionHandler<T>: Send {
     /// Decode one wire event.
     fn on_event(&mut self, msg: MassiveMessage) -> Vec<T>;
 
-    /// Forget state for symbols that just left the subscription set.
-    fn on_unsubscribe(&mut self, _removed: &[String]) {}
+    /// Forget state for symbols that just left the subscription set and that
+    /// no `remaining` subscription still covers.
+    fn on_unsubscribe(&mut self, _removed: &[String], _remaining: &HashSet<String>) {}
 }
 
 /// Adapts a stateless decode function to [`SessionHandler`].
@@ -196,14 +197,19 @@ pub(crate) fn covers(pattern: &str, key: &str) -> bool {
 /// Drop per-symbol state for symbols that just left the subscription set.
 ///
 /// Keys are wire symbols, so user input is normalised the same way the
-/// subscription was; an options wildcard prunes the whole chain it created.
+/// subscription was; an options wildcard prunes the whole chain it created,
+/// except keys a `remaining` subscription still covers.
 pub(crate) fn prune_symbols<V>(
     state: &mut HashMap<String, V>,
     class: AssetClass,
     removed: &[String],
+    remaining: &HashSet<String>,
 ) {
-    let patterns: Vec<String> = removed.iter().map(|s| class.wire_symbol(s)).collect();
-    state.retain(|key, _| !patterns.iter().any(|p| covers(p, key)));
+    let pruned: Vec<String> = removed.iter().map(|s| class.wire_symbol(s)).collect();
+    let kept: Vec<String> = remaining.iter().map(|s| class.wire_symbol(s)).collect();
+    state.retain(|key, _| {
+        !pruned.iter().any(|p| covers(p, key)) || kept.iter().any(|p| covers(p, key))
+    });
 }
 
 /// A wire price as the asset class reads it. A non-finite price carries no value,
@@ -402,13 +408,15 @@ where
                 let changed = if subscribing {
                     changed
                 } else {
-                    released(class, changed, &*subscriptions.read().await)
+                    let remaining = subscriptions.read().await;
+                    let released = released(class, changed, &remaining);
+                    if !released.is_empty() {
+                        handler.on_unsubscribe(&released, &remaining);
+                    }
+                    released
                 };
                 if changed.is_empty() {
                     continue;
-                }
-                if !subscribing {
-                    handler.on_unsubscribe(&changed);
                 }
                 let channels = channels_for(class, prefixes, changed);
                 let result = if subscribing {
@@ -454,13 +462,23 @@ mod tests {
 
         // A bare underlying was subscribed as the `O:AAPL*` wildcard, so it
         // must take the whole chain with it.
-        prune_symbols(&mut state, AssetClass::Options, &["AAPL".to_string()]);
+        prune_symbols(
+            &mut state,
+            AssetClass::Options,
+            &["AAPL".to_string()],
+            &HashSet::new(),
+        );
         assert_eq!(state.len(), 1);
         assert!(state.contains_key("O:SPY250117C00500000"));
 
         let mut equities: HashMap<String, u8> =
             HashMap::from([("AAPL".to_string(), 1), ("NVDA".to_string(), 2)]);
-        prune_symbols(&mut equities, AssetClass::Stocks, &["aapl".to_string()]);
+        prune_symbols(
+            &mut equities,
+            AssetClass::Stocks,
+            &["aapl".to_string()],
+            &HashSet::new(),
+        );
         assert_eq!(equities.keys().collect::<Vec<_>>(), vec!["NVDA"]);
     }
 
@@ -470,7 +488,12 @@ mod tests {
             ("O:F261218C00012000".to_string(), 1),
             ("O:FDX261218C00250000".to_string(), 2),
         ]);
-        prune_symbols(&mut state, AssetClass::Options, &["F".to_string()]);
+        prune_symbols(
+            &mut state,
+            AssetClass::Options,
+            &["F".to_string()],
+            &HashSet::new(),
+        );
         assert_eq!(
             state.keys().collect::<Vec<_>>(),
             vec!["O:FDX261218C00250000"]
