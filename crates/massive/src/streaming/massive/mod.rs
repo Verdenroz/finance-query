@@ -176,14 +176,35 @@ pub(crate) trait SessionHandler<T>: Send {
 }
 
 /// Adapts a stateless decode function to [`SessionHandler`].
-pub(crate) struct Decode<F>(pub(crate) F);
+pub(crate) struct Decode<F> {
+    decode: F,
+    /// Events for any symbol outside these patterns are late arrivals from an
+    /// unsubscribe.
+    subscribed: Patterns,
+}
+
+impl<F> Decode<F> {
+    pub(crate) fn new(decode: F) -> Self {
+        Self {
+            decode,
+            subscribed: Patterns::default(),
+        }
+    }
+}
 
 impl<T, F> SessionHandler<T> for Decode<F>
 where
     F: FnMut(MassiveMessage) -> Vec<T> + Send,
 {
     fn on_event(&mut self, msg: MassiveMessage) -> Vec<T> {
-        (self.0)(msg)
+        if !subscribed_to(&self.subscribed, &msg) {
+            return Vec::new();
+        }
+        (self.decode)(msg)
+    }
+
+    fn on_subscriptions(&mut self, subscribed: &[String]) {
+        self.subscribed = Patterns::new(subscribed);
     }
 }
 
@@ -263,6 +284,7 @@ pub(crate) fn subscribed_to(patterns: &Patterns, msg: &MassiveMessage) -> bool {
         MassiveMessage::Aggregate(agg) => agg.symbol(),
         MassiveMessage::ForexQuote(quote) => quote.p.as_deref(),
         MassiveMessage::IndexValue(index) => index.ticker.as_deref(),
+        MassiveMessage::Level2(book) => book.pair.as_deref(),
         _ => None,
     };
     symbol.is_some_and(|symbol| patterns.covers(symbol))
