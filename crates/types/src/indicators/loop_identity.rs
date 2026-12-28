@@ -31,11 +31,9 @@ fn mfi(
     if lows.len() != len || closes.len() != len || volumes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
-    if len < period + 1 {
-        return Err(IndicatorError::InsufficientData {
-            need: period + 1,
-            got: len,
-        });
+    let need = period.saturating_add(1);
+    if len < need {
+        return Err(IndicatorError::InsufficientData { need, got: len });
     }
 
     let mut typical_prices = Vec::with_capacity(len);
@@ -107,9 +105,10 @@ fn mfi(
 
 fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    if data.len() < period + 1 {
+    let need = period.saturating_add(1);
+    if data.len() < need {
         return Err(IndicatorError::InsufficientData {
-            need: period + 1,
+            need,
             got: data.len(),
         });
     }

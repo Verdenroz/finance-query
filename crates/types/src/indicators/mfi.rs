@@ -41,11 +41,9 @@ pub fn mfi(
     if lows.len() != len || closes.len() != len || volumes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
-    if len < period + 1 {
-        return Err(IndicatorError::InsufficientData {
-            need: period + 1,
-            got: len,
-        });
+    let need = period.saturating_add(1);
+    if len < need {
+        return Err(IndicatorError::InsufficientData { need, got: len });
     }
 
     let typical_prices: Vec<f64> = highs
@@ -153,5 +151,17 @@ mod tests {
 
         assert_eq!(result[7], Some(100.0));
         assert!(result.iter().flatten().all(|v| (0.0..=100.0).contains(v)));
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            mfi(&BARS, &BARS, &BARS, &BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData {
+                need: usize::MAX,
+                got: 30
+            })
+        ));
     }
 }

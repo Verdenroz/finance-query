@@ -24,7 +24,7 @@ pub fn roc(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
     if data.len() <= period {
         return Err(IndicatorError::InsufficientData {
-            need: period + 1,
+            need: period.saturating_add(1),
             got: data.len(),
         });
     }
@@ -63,5 +63,17 @@ mod tests {
         assert_eq!(result[2], Some(20.0));
         // i=3: (13-11)/11 * 100 = 18.18...
         assert!(result[3].is_some());
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            roc(&BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData {
+                need: usize::MAX,
+                got: 30
+            })
+        ));
     }
 }

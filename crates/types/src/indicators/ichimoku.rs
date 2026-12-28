@@ -104,22 +104,22 @@ pub fn ichimoku(
         let lo = lows[i];
 
         // Evict fronts
-        while conv_max.front().is_some_and(|&j| j + conversion <= i) {
+        while conv_max.front().is_some_and(|&j| i - j >= conversion) {
             conv_max.pop_front();
         }
-        while conv_min.front().is_some_and(|&j| j + conversion <= i) {
+        while conv_min.front().is_some_and(|&j| i - j >= conversion) {
             conv_min.pop_front();
         }
-        while base_max.front().is_some_and(|&j| j + base <= i) {
+        while base_max.front().is_some_and(|&j| i - j >= base) {
             base_max.pop_front();
         }
-        while base_min.front().is_some_and(|&j| j + base <= i) {
+        while base_min.front().is_some_and(|&j| i - j >= base) {
             base_min.pop_front();
         }
-        while sb_max.front().is_some_and(|&j| j + span_b_period <= i) {
+        while sb_max.front().is_some_and(|&j| i - j >= span_b_period) {
             sb_max.pop_front();
         }
-        while sb_min.front().is_some_and(|&j| j + span_b_period <= i) {
+        while sb_min.front().is_some_and(|&j| i - j >= span_b_period) {
             sb_min.pop_front();
         }
 
@@ -162,15 +162,17 @@ pub fn ichimoku(
             let bv = (highs[*base_max.front().unwrap()] + lows[*base_min.front().unwrap()]) / 2.0;
             base_line[i] = Some(bv);
             if let Some(cv) = conv_val
-                && i + displacement < len
+                && let Some(lead) = leading_span_a.get_mut(i.saturating_add(displacement))
             {
-                leading_span_a[i + displacement] = Some((cv + bv) / 2.0);
+                *lead = Some((cv + bv) / 2.0);
             }
         }
 
-        if i >= span_b_off && i + displacement < len {
+        if i >= span_b_off
+            && let Some(lead) = leading_span_b.get_mut(i.saturating_add(displacement))
+        {
             let bv = (highs[*sb_max.front().unwrap()] + lows[*sb_min.front().unwrap()]) / 2.0;
-            leading_span_b[i + displacement] = Some(bv);
+            *lead = Some(bv);
         }
 
         if i >= lagging {
@@ -228,5 +230,14 @@ mod tests {
         assert!(default.conversion_line[idx].is_some());
         assert!(custom.conversion_line[idx].is_some());
         assert_ne!(default.conversion_line[idx], custom.conversion_line[idx]);
+    }
+
+    #[test]
+    fn usize_max_periods_do_not_overflow() {
+        const BARS: [f64; 30] = [1.0; 30];
+        let result = ichimoku(&BARS, &BARS, &BARS, usize::MAX, 3, 3, 3, usize::MAX).unwrap();
+        assert!(result.conversion_line.iter().all(Option::is_none));
+        assert!(result.leading_span_a.iter().all(Option::is_none));
+        assert!(result.leading_span_b.iter().all(Option::is_none));
     }
 }

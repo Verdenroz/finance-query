@@ -904,16 +904,20 @@ impl Indicator {
         match *self {
             Self::Sma { period } => period,
             Self::Ema { period } => period,
-            Self::Rsi { period } => period + 1,
-            Self::Macd { fast, slow, signal } => (slow.max(fast) + signal).saturating_sub(1),
+            Self::Rsi { period } => period.saturating_add(1),
+            Self::Macd { fast, slow, signal } => {
+                slow.max(fast).saturating_add(signal).saturating_sub(1)
+            }
             Self::BollingerBands { period, .. } => period,
             Self::Atr { period } => period,
             Self::Obv { .. } => 1,
             Self::Vwap { .. } => 1,
             Self::Wma { period } => period,
-            Self::Dema { period } => (2 * period).saturating_sub(1),
-            Self::Tema { period } => (3 * period).saturating_sub(2),
-            Self::Hma { period } => (period + (period as f64).sqrt() as usize).saturating_sub(1),
+            Self::Dema { period } => period.saturating_mul(2).saturating_sub(1),
+            Self::Tema { period } => period.saturating_mul(3).saturating_sub(2),
+            Self::Hma { period } => period
+                .saturating_add((period as f64).sqrt() as usize)
+                .saturating_sub(1),
             Self::Vwma { period } => period,
             Self::Alma { period, .. } => period,
             Self::McginleyDynamic { period } => period,
@@ -921,26 +925,33 @@ impl Indicator {
                 k_period,
                 k_slow,
                 d_period,
-            } => (k_period + k_slow + d_period).saturating_sub(2),
+            } => k_period
+                .saturating_add(k_slow)
+                .saturating_add(d_period)
+                .saturating_sub(2),
             Self::StochasticRsi {
                 rsi_period,
                 stoch_period,
                 k_period,
                 d_period,
-            } => (rsi_period + stoch_period + k_period + d_period).saturating_sub(2),
+            } => rsi_period
+                .saturating_add(stoch_period)
+                .saturating_add(k_period)
+                .saturating_add(d_period)
+                .saturating_sub(2),
             Self::Cci { period } => period,
             Self::WilliamsR { period } => period,
-            Self::Roc { period } => period + 1,
-            Self::Momentum { period } => period + 1,
-            Self::Cmo { period } => period + 1,
+            Self::Roc { period } => period.saturating_add(1),
+            Self::Momentum { period } => period.saturating_add(1),
+            Self::Cmo { period } => period.saturating_add(1),
             Self::AwesomeOscillator { slow, .. } => slow,
             Self::CoppockCurve {
                 long_roc,
                 short_roc,
                 wma_period,
-            } => long_roc.max(short_roc) + wma_period,
-            Self::Adx { period } => 2 * period,
-            Self::Aroon { period } => period + 1,
+            } => long_roc.max(short_roc).saturating_add(wma_period),
+            Self::Adx { period } => period.saturating_mul(2),
+            Self::Aroon { period } => period.saturating_add(1),
             Self::Supertrend { period, .. } => period,
             Self::Ichimoku {
                 conversion,
@@ -948,7 +959,11 @@ impl Indicator {
                 span_b,
                 lagging,
                 displacement,
-            } => (conversion.max(base).max(span_b) + displacement).max(lagging + 1),
+            } => conversion
+                .max(base)
+                .max(span_b)
+                .saturating_add(displacement)
+                .max(lagging.saturating_add(1)),
             Self::ParabolicSar { .. } => 3,
             Self::ElderRay { period } => period,
             Self::KeltnerChannels {
@@ -956,8 +971,8 @@ impl Indicator {
             } => period.max(atr_period),
             Self::DonchianChannels { period } => period,
             Self::TrueRange { .. } => 1,
-            Self::ChoppinessIndex { period } => period + 1,
-            Self::Mfi { period } => period + 1,
+            Self::ChoppinessIndex { period } => period.saturating_add(1),
+            Self::Mfi { period } => period.saturating_add(1),
             Self::Cmf { period } => period,
             Self::ChaikinOscillator { .. } => 10,
             Self::AccumulationDistribution { .. } => 1,
@@ -1065,6 +1080,32 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn warmup_bars_saturates_on_usize_max_periods() {
+        let m = usize::MAX;
+        let indicators = [
+            Indicator::rsi(m),
+            Indicator::macd(m, m, m),
+            Indicator::dema(m),
+            Indicator::tema(m),
+            Indicator::hma(m),
+            Indicator::stochastic(m, m, m),
+            Indicator::stochastic_rsi(m, m, m, m),
+            Indicator::roc(m),
+            Indicator::momentum(m),
+            Indicator::cmo(m),
+            Indicator::coppock_curve(m, m, m),
+            Indicator::adx(m),
+            Indicator::aroon(m),
+            Indicator::ichimoku(m, m, m, m, m),
+            Indicator::choppiness_index(m),
+            Indicator::mfi(m),
+        ];
+        for indicator in indicators {
+            assert!(indicator.warmup_bars() >= m - 2, "{indicator:?}");
         }
     }
 }
