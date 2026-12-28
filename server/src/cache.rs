@@ -38,7 +38,8 @@ impl CacheTtl {
         self.get_at(market_open, chrono::Utc::now())
     }
 
-    /// A closed-market TTL that depends on market state ends at the next open.
+    /// A closed-market TTL that depends on market state ends at the next open,
+    /// and is at least 1s since Redis rejects an expiry of 0.
     fn get_at(&self, market_open: bool, now: chrono::DateTime<chrono::Utc>) -> u64 {
         if market_open {
             return self.market_open;
@@ -46,7 +47,7 @@ impl CacheTtl {
         if self.market_closed <= self.market_open {
             return self.market_closed;
         }
-        seconds_until_next_open(now).map_or(self.market_closed, |s| s.min(self.market_closed))
+        seconds_until_next_open(now).map_or(self.market_closed, |s| s.clamp(1, self.market_closed))
     }
 }
 
@@ -433,6 +434,11 @@ mod tests {
         assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-25T22:00:00Z")), 3600);
         assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T13:30:00Z")), 3600);
         assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:00:00Z")), 1800);
+    }
+
+    #[test]
+    fn a_closed_ttl_in_the_last_second_before_the_open_is_at_least_one() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:29:59.900Z")), 1);
     }
 
     #[test]
