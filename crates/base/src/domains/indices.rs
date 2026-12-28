@@ -15,16 +15,8 @@ domain_handle! {
 impl Index {
     /// Fetch the current quote for this index.
     pub async fn quote(&self) -> Result<crate::models::indices::IndexQuote> {
-        crate::kit::common::validate_symbol(&self.symbol)?;
-        fetch_via!(
-            self,
-            symbol,
-            INDICES,
-            as_indices,
-            IndexQuote,
-            fetch_index_quote,
-            crate::models::indices::IndexQuote
-        )
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?;
+        fetch_via!(symbol: symbol, self, INDICES, as_indices, IndexQuote, fetch_index_quote)
     }
 
     /// Fetch historical OHLCV candles for this index.
@@ -32,8 +24,8 @@ impl Index {
     /// The symbol is passed to the `CHART` route as-is, so it should be in the
     /// form the route expects (e.g. Yahoo index symbols like `^GSPC`).
     pub async fn chart(&self, interval: Interval, range: TimeRange) -> Result<Chart> {
-        crate::kit::common::validate_symbol(&self.symbol)?;
-        fetch_chart_via!(self, self.symbol.to_string(), interval, range)
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
+        fetch_chart_via!(self, symbol, interval, range)
     }
 
     /// Fetch historical candles over `range` at a sensible default interval

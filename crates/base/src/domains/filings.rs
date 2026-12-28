@@ -14,16 +14,8 @@ domain_handle! {
 impl Filings {
     /// Fetch SEC filings for this symbol.
     pub async fn get(&self) -> Result<crate::models::filings::ProviderFilings> {
-        crate::kit::common::validate_symbol(&self.symbol)?;
-        fetch_via!(
-            self,
-            symbol,
-            FILINGS,
-            as_filings,
-            Filings,
-            fetch_filings,
-            crate::models::filings::ProviderFilings
-        )
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?;
+        fetch_via!(symbol: symbol, self, FILINGS, as_filings, Filings, fetch_filings)
     }
 
     /// Fetch the sectioned text of one filing by accession number via the

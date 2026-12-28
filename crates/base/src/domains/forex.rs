@@ -24,7 +24,7 @@ impl ForexPair {
     /// [`FinanceError::InvalidParameter`](crate::error::FinanceError::InvalidParameter)
     /// before any request, here and in [`chart`](Self::chart).
     pub async fn quote(&self) -> Result<crate::models::forex::ForexQuote> {
-        self.check_sides()?;
+        let (from, to) = self.sides()?;
         fetch_via_two!(
             self,
             from,
@@ -32,8 +32,7 @@ impl ForexPair {
             FOREX,
             as_forex,
             ForexQuote,
-            fetch_forex_quote,
-            crate::models::forex::ForexQuote
+            fetch_forex_quote
         )
     }
 
@@ -42,10 +41,10 @@ impl ForexPair {
     /// The pair is mapped to the `CHART` route's symbol form `"{FROM}{TO}=X"`
     /// (e.g. `"USDEUR=X"`, the Yahoo FX convention).
     pub async fn chart(&self, interval: Interval, range: TimeRange) -> Result<Chart> {
-        self.check_sides()?;
+        let (from, to) = self.sides()?;
         fetch_chart_via!(
             self,
-            chart_symbol(&self.from, &self.to),
+            chart_symbol(from, to),
             interval,
             range,
             crate::models::quote::QuoteType::Currency
@@ -58,20 +57,23 @@ impl ForexPair {
         self.chart(range.default_interval(), range).await
     }
 
-    fn check_sides(&self) -> Result<()> {
-        for (param, code) in [("from", &self.from), ("to", &self.to)] {
-            if code.trim().is_empty() {
-                return Err(crate::error::FinanceError::invalid_parameter(
-                    param,
-                    "must not be blank",
-                ));
-            }
-        }
-        Ok(())
+    fn sides(&self) -> Result<(&str, &str)> {
+        Ok((side("from", &self.from)?, side("to", &self.to)?))
     }
 }
 
 impl_chartable_analytics!(ForexPair, crate::risk::TradingCalendar::Forex);
+
+/// `code` trimmed, or an `InvalidParameter` on `param` when it is blank.
+fn side<'a>(param: &str, code: &'a str) -> Result<&'a str> {
+    match code.trim() {
+        "" => Err(crate::error::FinanceError::invalid_parameter(
+            param,
+            "must not be blank",
+        )),
+        trimmed => Ok(trimmed),
+    }
+}
 
 /// Map a currency pair to the `CHART` route's symbol form `"{FROM}{TO}=X"`
 /// (the Yahoo FX convention, e.g. `"USDEUR=X"`).

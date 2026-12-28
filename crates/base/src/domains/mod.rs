@@ -373,8 +373,14 @@ macro_rules! fetch_via {
     ($self:expr, $field:ident, $cap:ident, $acc:ident, $op:ident, $fetch:ident, $ret:ty) => {
         fetch_via!(cache: cache, $self, $field, $cap, $acc, $op, $fetch, $ret)
     };
-    (cache: $store:ident, $self:expr, $field:ident, $cap:ident, $acc:ident, $op:ident, $fetch:ident, $ret:ty) => {{
-        let __sym = $self.$field.clone();
+    (cache: $store:ident, $self:expr, $field:ident, $cap:ident, $acc:ident, $op:ident, $fetch:ident, $ret:ty) => {
+        fetch_via!(@send $self.$field.clone(), $store, $self, $cap, $acc, $op, $fetch)
+    };
+    (symbol: $sym:expr, $self:expr, $cap:ident, $acc:ident, $op:ident, $fetch:ident) => {
+        fetch_via!(@send std::sync::Arc::<str>::from($sym), cache, $self, $cap, $acc, $op, $fetch)
+    };
+    (@send $sym:expr, $store:ident, $self:expr, $cap:ident, $acc:ident, $op:ident, $fetch:ident) => {{
+        let __sym = $sym;
         let __providers = std::sync::Arc::clone(&$self.providers);
         $self
             .$store
@@ -396,12 +402,12 @@ macro_rules! fetch_via {
     }};
 }
 
-/// Fetch via the provider dispatch for two identifier fields (e.g. forex's
+/// Fetch via the provider dispatch for two identifiers (e.g. forex's
 /// `from`/`to`), cached under the empty-string key. Use inside a method body.
 macro_rules! fetch_via_two {
-    ($self:expr, $field1:ident, $field2:ident, $cap:ident, $acc:ident, $op:ident, $fetch:ident, $ret:ty) => {{
-        let __a = $self.$field1.clone();
-        let __b = $self.$field2.clone();
+    ($self:expr, $a:expr, $b:expr, $cap:ident, $acc:ident, $op:ident, $fetch:ident) => {{
+        let __a: std::sync::Arc<str> = $a.into();
+        let __b: std::sync::Arc<str> = $b.into();
         let __providers = std::sync::Arc::clone(&$self.providers);
         $self
             .cache
@@ -830,5 +836,26 @@ mod tests {
             }
             assert_eq!(provider.charts(), 0, "{symbol:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn symbol_handles_send_the_trimmed_symbol() {
+        use crate::constants::{Interval, TimeRange};
+        use crate::providers::mock::{CountingProvider, provider_set};
+
+        let providers = provider_set(CountingProvider::new());
+        let commodity =
+            super::commodities::Commodity::with_providers(" GC=F ".into(), Arc::clone(&providers));
+        let pair = super::forex::ForexPair::with_providers(" EUR".into(), "USD ".into(), providers);
+        let (interval, range) = (Interval::OneDay, TimeRange::OneMonth);
+
+        assert_eq!(
+            commodity.chart(interval, range).await.unwrap().symbol,
+            "GC=F"
+        );
+        assert_eq!(
+            pair.chart(interval, range).await.unwrap().symbol,
+            "EURUSD=X"
+        );
     }
 }

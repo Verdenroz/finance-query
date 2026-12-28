@@ -15,16 +15,8 @@ domain_handle! {
 impl Commodity {
     /// Fetch the current quote for this commodity.
     pub async fn quote(&self) -> Result<crate::models::commodities::CommodityQuote> {
-        crate::kit::common::validate_symbol(&self.symbol)?;
-        fetch_via!(
-            self,
-            symbol,
-            COMMODITIES,
-            as_commodities,
-            CommodityQuote,
-            fetch_commodity_quote,
-            crate::models::commodities::CommodityQuote
-        )
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?;
+        fetch_via!(symbol: symbol, self, COMMODITIES, as_commodities, CommodityQuote, fetch_commodity_quote)
     }
 
     /// Fetch historical OHLCV candles for this commodity.
@@ -34,8 +26,8 @@ impl Commodity {
     /// gold), which differs from the commodity *names* (`WHEAT`) some providers
     /// use for [`quote`](Self::quote).
     pub async fn chart(&self, interval: Interval, range: TimeRange) -> Result<Chart> {
-        crate::kit::common::validate_symbol(&self.symbol)?;
-        fetch_chart_via!(self, self.symbol.to_string(), interval, range)
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
+        fetch_chart_via!(self, symbol, interval, range)
     }
 
     /// Fetch historical candles over `range` at a sensible default interval
