@@ -19,10 +19,16 @@ use crate::indicators::{
     true_range, vwap, vwma, williams_r, wma::wma_raw, zigzag,
 };
 
-/// Helper to extract last value from Result-returning indicators
+/// The final bar's value, `None` when the indicator is undefined there.
+#[inline]
+fn latest(values: &[Option<f64>]) -> Option<f64> {
+    values.last().copied().flatten()
+}
+
+/// Helper to extract the final bar's value from Result-returning indicators
 #[inline]
 fn last_from_result(result: crate::indicators::Result<Vec<Option<f64>>>) -> Option<f64> {
-    result.ok().and_then(|v| last_value(&v))
+    result.ok().and_then(|v| latest(&v))
 }
 
 /// Calculate all technical indicators from candle data.
@@ -75,18 +81,12 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
         wma_200: wma_raw(&closes, 200).last().copied(),
 
         // Advanced Moving Averages (Result types)
-        dema_20: dema(&closes, 20).ok().and_then(|v| last_value(&v)),
-        tema_20: tema(&closes, 20).ok().and_then(|v| last_value(&v)),
-        hma_20: hma(&closes, 20).ok().and_then(|v| last_value(&v)),
-        vwma_20: vwma(&closes, &volumes, 20)
-            .ok()
-            .and_then(|v| last_value(&v)),
-        alma_9: alma(&closes, 9, 0.85, 6.0)
-            .ok()
-            .and_then(|v| last_value(&v)),
-        mcginley_dynamic_20: mcginley_dynamic(&closes, 20)
-            .ok()
-            .and_then(|v| last_value(&v)),
+        dema_20: dema(&closes, 20).ok().and_then(|v| latest(&v)),
+        tema_20: tema(&closes, 20).ok().and_then(|v| latest(&v)),
+        hma_20: hma(&closes, 20).ok().and_then(|v| latest(&v)),
+        vwma_20: vwma(&closes, &volumes, 20).ok().and_then(|v| latest(&v)),
+        alma_9: alma(&closes, 9, 0.85, 6.0).ok().and_then(|v| latest(&v)),
+        mcginley_dynamic_20: mcginley_dynamic(&closes, 20).ok().and_then(|v| latest(&v)),
 
         // === MOMENTUM OSCILLATORS ===
         rsi_14: rsi_14_dense.as_deref().and_then(|v| v.last().copied()),
@@ -94,8 +94,8 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
             stochastic(&highs, &lows, &closes, 14, 1, 3)
                 .ok()
                 .map(|result| StochasticData {
-                    k: last_value(&result.k),
-                    d: last_value(&result.d),
+                    k: latest(&result.k),
+                    d: latest(&result.d),
                 })
         },
         stochastic_rsi: {
@@ -103,8 +103,8 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
                 stochastic_rsi_from_rsi_dense(rsi_dense, len, 14, 14, 3, 3)
                     .ok()
                     .map(|result| StochasticData {
-                        k: last_value(&result.k),
-                        d: last_value(&result.d),
+                        k: latest(&result.k),
+                        d: latest(&result.d),
                     })
             })
         },
@@ -119,16 +119,16 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
         // === TREND INDICATORS ===
         macd: {
             macd(&closes, 12, 26, 9).ok().map(|result| MacdData {
-                line: last_value(&result.line),
-                signal: last_value(&result.signal),
-                histogram: last_value(&result.histogram),
+                line: latest(&result.line),
+                signal: latest(&result.signal),
+                histogram: latest(&result.histogram),
             })
         },
         adx_14: last_from_result(adx(&highs, &lows, &closes, 14)),
         aroon: {
             aroon(&highs, &lows, 25).ok().map(|result| AroonData {
-                up: last_value(&result.up),
-                down: last_value(&result.down),
+                up: latest(&result.up),
+                down: latest(&result.down),
             })
         },
         supertrend: {
@@ -136,7 +136,7 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
                 supertrend_with_atr_dense(&highs, &lows, &closes, atr_dense, 10, 3.0)
                     .ok()
                     .map(|result| SupertrendData {
-                        value: last_value(&result.value),
+                        value: latest(&result.value),
                         is_uptrend: result.is_uptrend.last().copied().flatten(),
                     })
             })
@@ -145,10 +145,10 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
             ichimoku(&highs, &lows, &closes, 9, 26, 52, 26, 26)
                 .ok()
                 .map(|result| IchimokuData {
-                    conversion_line: last_value(&result.conversion_line),
-                    base_line: last_value(&result.base_line),
-                    leading_span_a: last_value(&result.leading_span_a),
-                    leading_span_b: last_value(&result.leading_span_b),
+                    conversion_line: latest(&result.conversion_line),
+                    base_line: latest(&result.base_line),
+                    leading_span_a: latest(&result.leading_span_a),
+                    leading_span_b: latest(&result.leading_span_b),
                     lagging_span: last_value(&result.lagging_span),
                 })
         },
@@ -157,8 +157,8 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
             elder_ray(&highs, &lows, &closes, 13)
                 .ok()
                 .map(|result| ElderRayData {
-                    bull_power: last_value(&result.bull_power),
-                    bear_power: last_value(&result.bear_power),
+                    bull_power: latest(&result.bull_power),
+                    bear_power: latest(&result.bear_power),
                 })
         },
 
@@ -167,9 +167,9 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
             bollinger_bands(&closes, 20, 2.0)
                 .ok()
                 .map(|result| BollingerBandsData {
-                    upper: last_value(&result.upper),
-                    middle: last_value(&result.middle),
-                    lower: last_value(&result.lower),
+                    upper: latest(&result.upper),
+                    middle: latest(&result.middle),
+                    lower: latest(&result.lower),
                 })
         },
         keltner_channels: {
@@ -177,9 +177,9 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
                 keltner_with_atr_dense(&closes, 20, atr_dense, 10, 2.0)
                     .ok()
                     .map(|result| KeltnerChannelsData {
-                        upper: last_value(&result.upper),
-                        middle: last_value(&result.middle),
-                        lower: last_value(&result.lower),
+                        upper: latest(&result.upper),
+                        middle: latest(&result.middle),
+                        lower: latest(&result.lower),
                     })
             })
         },
@@ -187,9 +187,9 @@ pub fn calculate_indicators(candles: &[Candle]) -> IndicatorsSummary {
             donchian_channels(&highs, &lows, 20)
                 .ok()
                 .map(|result| DonchianChannelsData {
-                    upper: last_value(&result.upper),
-                    middle: last_value(&result.middle),
-                    lower: last_value(&result.lower),
+                    upper: latest(&result.upper),
+                    middle: latest(&result.middle),
+                    lower: latest(&result.lower),
                 })
         },
         atr_14: last_from_result(atr(&highs, &lows, &closes, 14)),
@@ -635,4 +635,38 @@ pub struct ElderRayData {
     /// Bear power value
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bear_power: Option<f64>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn candles(closes: &[f64], volumes: &[f64]) -> Vec<Candle> {
+        closes
+            .iter()
+            .zip(volumes)
+            .enumerate()
+            .map(|(i, (&c, &v))| {
+                Candle::__new(i as i64 * 86_400, c, c + 1.0, c - 1.0, c, v, None, None)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn vwma_is_none_when_the_final_window_has_no_volume() {
+        let closes: Vec<f64> = (0..40).map(|i| 100.0 + i as f64).collect();
+        let volumes: Vec<f64> = (0..40)
+            .map(|i| if i < 20 { 1_000.0 } else { 0.0 })
+            .collect();
+        let summary = calculate_indicators(&candles(&closes, &volumes));
+        assert_eq!(summary.vwma_20, None);
+    }
+
+    #[test]
+    fn roc_is_none_when_the_final_base_close_is_zero() {
+        let mut closes: Vec<f64> = (0..30).map(|i| 100.0 + i as f64).collect();
+        closes[30 - 1 - 12] = 0.0;
+        let summary = calculate_indicators(&candles(&closes, &[1_000.0; 30]));
+        assert_eq!(summary.roc_12, None);
+    }
 }
