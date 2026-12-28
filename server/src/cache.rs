@@ -105,6 +105,9 @@ pub mod ttl {
 
     /// Metadata missing a field a flaky upstream supplies: 15m
     pub const INCOMPLETE_METADATA: CacheTtl = CacheTtl::new(900, 900);
+
+    /// A per-sector list missing a sector: 2m
+    pub const INCOMPLETE_SECTORS: CacheTtl = CacheTtl::new(120, 120);
 }
 
 /// Cache client wrapper

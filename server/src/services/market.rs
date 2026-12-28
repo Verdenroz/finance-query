@@ -190,6 +190,17 @@ pub async fn get_industry(
         .await
 }
 
+/// How long a per-sector list stays cached. A list missing a sector may have
+/// lost it to a refused or failed fetch, so it is refetched sooner.
+fn sectors_ttl(sectors: &serde_json::Value) -> cache::CacheTtl {
+    match sectors.as_array() {
+        Some(list) if list.len() < finance_query::Sector::all().len() => {
+            cache::ttl::INCOMPLETE_SECTORS
+        }
+        _ => cache::ttl::SECTORS,
+    }
+}
+
 /// Aggregate performance for every sector, via `Capability::MARKET`
 /// (Yahoo screener fan-out, keyless).
 pub async fn get_sector_performance(cache: &Cache, providers: &Arc<Providers>) -> ServiceResult {
@@ -197,10 +208,10 @@ pub async fn get_sector_performance(cache: &Cache, providers: &Arc<Providers>) -
     let providers = Arc::clone(providers);
 
     cache
-        .get_or_fetch(
+        .get_or_fetch_with(
             &cache_key,
-            cache::ttl::SECTORS,
             cache::is_market_open(),
+            |sectors| Some(sectors_ttl(sectors)),
             || async move {
                 let data = providers.market().sector_performance().await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
@@ -216,10 +227,10 @@ pub async fn get_sector_pe(cache: &Cache, providers: &Arc<Providers>) -> Service
     let providers = Arc::clone(providers);
 
     cache
-        .get_or_fetch(
+        .get_or_fetch_with(
             &cache_key,
-            cache::ttl::SECTORS,
             cache::is_market_open(),
+            |sectors| Some(sectors_ttl(sectors)),
             || async move {
                 let data = providers.market().sector_pe().await?;
                 serde_json::to_value(data).map_err(|e| Box::new(e) as ServiceError)
@@ -264,4 +275,86 @@ pub async fn get_sector_performance_history(
             },
         )
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use finance_query::{
+        Capability, MarketProvider, MoverDirection, MoverQuote, Provider, ProviderAdapter,
+        ProviderCore, Sector, SectorPe, SectorPerformance,
+    };
+
+    struct Sectors(usize);
+
+    impl ProviderCore for Sectors {
+        fn id(&self) -> Provider {
+            Provider::custom("sectors")
+        }
+    }
+
+    #[finance_query::async_trait]
+    impl MarketProvider for Sectors {
+        async fn fetch_market_movers(
+            &self,
+            _: MoverDirection,
+        ) -> finance_query::Result<Vec<MoverQuote>> {
+            Ok(Vec::new())
+        }
+
+        async fn fetch_sector_performance(&self) -> finance_query::Result<Vec<SectorPerformance>> {
+            Ok(vec![SectorPerformance::default(); self.0])
+        }
+
+        async fn fetch_sector_pe(&self) -> finance_query::Result<Vec<SectorPe>> {
+            Ok(vec![SectorPe::default(); self.0])
+        }
+    }
+
+    impl ProviderAdapter for Sectors {
+        fn as_market(&self) -> Option<&dyn MarketProvider> {
+            Some(self)
+        }
+    }
+
+    async fn ttls_for(count: usize) -> [cache::CacheTtl; 2] {
+        let providers = Arc::new(
+            Providers::builder()
+                .providers([])
+                .with_adapter(Arc::new(Sectors(count)))
+                .route(Capability::MARKET, [Provider::custom("sectors")])
+                .build()
+                .await
+                .unwrap(),
+        );
+        let cache = Cache::new(None).await;
+        let performance = get_sector_performance(&cache, &providers).await.unwrap();
+        let pe = get_sector_pe(&cache, &providers).await.unwrap();
+        [sectors_ttl(&performance), sectors_ttl(&pe)]
+    }
+
+    fn seconds(ttl: cache::CacheTtl) -> (u64, u64) {
+        (ttl.market_open, ttl.market_closed)
+    }
+
+    #[tokio::test]
+    async fn every_sector_keeps_the_sector_ttl() {
+        for ttl in ttls_for(Sector::all().len()).await {
+            assert_eq!(seconds(ttl), seconds(cache::ttl::SECTORS));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_missing_sector_is_cached_briefly() {
+        for ttl in ttls_for(Sector::all().len() - 1).await {
+            assert_eq!(seconds(ttl), seconds(cache::ttl::INCOMPLETE_SECTORS));
+        }
+    }
+
+    #[test]
+    fn the_brief_ttl_never_outlasts_the_sector_ttl() {
+        let (brief, full) = (cache::ttl::INCOMPLETE_SECTORS, cache::ttl::SECTORS);
+        assert!(brief.market_open <= full.market_open);
+        assert!(brief.market_closed <= full.market_closed);
+    }
 }
