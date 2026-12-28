@@ -165,7 +165,7 @@ pub async fn fetch_chart_range_response(
     })?;
     let start = match series {
         Series::Intraday(_) => start,
-        _ => start - start.rem_euclid(86_400),
+        _ => new_york_midnight(start),
     };
     let now = chrono::Utc::now().timestamp();
     let month = match series {
@@ -182,6 +182,18 @@ pub async fn fetch_chart_range_response(
         .filter(|c| (start..=end).contains(&c.timestamp))
         .collect();
     Ok(chart(symbol, interval, None, candles))
+}
+
+/// Midnight in New York of the New York date holding `seconds`.
+fn new_york_midnight(seconds: i64) -> i64 {
+    let zone = chrono_tz::America::New_York;
+    chrono::DateTime::from_timestamp(seconds, 0)
+        .and_then(|utc| {
+            let day = utc.with_timezone(&zone).date_naive();
+            zone.from_local_datetime(&day.and_time(chrono::NaiveTime::MIN))
+                .earliest()
+        })
+        .map_or(seconds, |midnight| midnight.timestamp())
 }
 
 /// The `month` an intraday window needs: none inside the trailing series, else
@@ -256,16 +268,15 @@ fn series_zone(time_zone: Option<&str>) -> Tz {
 
 /// Parse an Alpha Vantage time series key into a Unix timestamp.
 ///
-/// Daily series are keyed `YYYY-MM-DD` and map to UTC midnight; intraday keys
-/// carry a wall-clock time in `zone`.
+/// Intraday keys carry a wall-clock time in `zone`; daily, weekly and monthly
+/// series are keyed `YYYY-MM-DD` and map to midnight in `zone`.
 fn parse_entry_timestamp(key: &str, zone: Tz) -> Option<i64> {
-    match chrono::NaiveDateTime::parse_from_str(key, "%Y-%m-%d %H:%M:%S") {
-        Ok(local) => zone
-            .from_local_datetime(&local)
-            .earliest()
-            .map(|t| t.timestamp()),
-        Err(_) => parse_date(key).map(midnight_epoch),
-    }
+    let local = chrono::NaiveDateTime::parse_from_str(key, "%Y-%m-%d %H:%M:%S")
+        .ok()
+        .or_else(|| parse_date(key).map(|date| date.and_time(chrono::NaiveTime::MIN)))?;
+    zone.from_local_datetime(&local)
+        .earliest()
+        .map(|t| t.timestamp())
 }
 
 #[cfg(test)]
@@ -304,6 +315,13 @@ mod tests {
     }
 
     #[test]
+    fn daily_keys_are_stamped_at_new_york_midnight() {
+        let candles =
+            entries_to_candles(vec![entry("2024-01-05", 1.0)], chrono_tz::America::New_York);
+        assert_eq!(candles[0].timestamp, 1_704_430_800);
+    }
+
+    #[test]
     fn intraday_keys_are_eastern_wall_clock_in_winter_and_summer() {
         let zone = series_zone(Some("US/Eastern"));
         let candles = entries_to_candles(
@@ -329,7 +347,7 @@ mod tests {
         assert_eq!(parse_entry_timestamp("not-a-date", zone), None);
         assert_eq!(
             parse_entry_timestamp("2024-01-02", zone),
-            Some(1_704_153_600)
+            Some(1_704_171_600)
         );
         assert!(entries_to_candles(vec![entry("not-a-date", 1.0)], zone).is_empty());
     }
@@ -386,7 +404,7 @@ mod tests {
 
         let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
         // 2026-12-11 and 2026-12-14; the November and October bars fall outside one month.
-        assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
+        assert_eq!(days, vec![1_796_965_200, 1_797_224_400]);
         assert_eq!(chart.interval, Some(Interval::OneDay));
         assert_eq!(chart.range, Some(TimeRange::OneMonth));
         mock.assert_async().await;
@@ -415,7 +433,7 @@ mod tests {
 
         let chart = crate::adapters::alphavantage::with_mock_server(
             &server.url(),
-            fetch_chart_range_response("IBM", Interval::OneDay, 1_794_528_000, 1_796_947_200),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_794_528_000, 1_796_965_200),
         )
         .await
         .unwrap();
@@ -431,16 +449,16 @@ mod tests {
         let mut server = mockito::Server::new_async().await;
         let _mock = daily_mock(&mut server, false).await;
 
-        // 2026-12-11T14:30:00Z to 2026-12-14T00:00:00Z.
+        // 2026-12-11T14:30:00Z to 2026-12-14T05:00:00Z.
         let chart = crate::adapters::alphavantage::with_mock_server(
             &server.url(),
-            fetch_chart_range_response("IBM", Interval::OneDay, 1_796_999_400, 1_797_206_400),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_796_999_400, 1_797_224_400),
         )
         .await
         .unwrap();
 
         let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
-        assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
+        assert_eq!(days, vec![1_796_965_200, 1_797_224_400]);
     }
 
     #[tokio::test]
