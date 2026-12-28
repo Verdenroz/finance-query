@@ -240,3 +240,56 @@ async fn a_blank_symbol_is_a_bad_request() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_blank_risk_benchmark_means_no_benchmark() {
+    let mut server = mockito::Server::new_async().await;
+    server
+        .mock("GET", "/v1/test/getcrumb")
+        .with_body("mock-crumb")
+        .create_async()
+        .await;
+    server
+        .mock("GET", "/v8/finance/chart/AAPL")
+        .match_query(mockito::Matcher::Any)
+        .with_body(
+            serde_json::json!({"chart": {"result": [{
+                "meta": {"symbol": "AAPL", "currency": "USD"},
+                "timestamp": [1705276800, 1705363200, 1705449600, 1705536000, 1705622400],
+                "indicators": {"quote": [{
+                    "open": [1.0, 2.0, 2.0, 3.0, 2.5], "high": [2.0, 3.0, 3.0, 3.5, 3.0],
+                    "low": [0.5, 1.5, 1.5, 2.5, 2.0], "close": [1.5, 2.5, 2.0, 3.0, 2.8],
+                    "volume": [10, 20, 30, 40, 50]
+                }]}
+            }], "error": null}})
+            .to_string(),
+        )
+        .create_async()
+        .await;
+    let providers = Arc::new(
+        Providers::builder()
+            .providers([finance_query::Provider::Yahoo])
+            .endpoint(finance_query::Provider::Yahoo, server.url())
+            .build()
+            .await
+            .unwrap(),
+    );
+    let schema = graphql::build_schema(AppState {
+        cache: Cache::new(None).await,
+        stream_hub: StreamHub::new(),
+        feed_hub: FeedHub::new(),
+        providers: Arc::clone(&providers),
+    });
+
+    for benchmark in ["", " "] {
+        let query = format!(
+            r#"{{ ticker(symbol: "AAPL") {{ risk(benchmark: "{benchmark}") {{ __typename }} }} }}"#
+        );
+        let response = providers.scope(schema.execute(query)).await;
+        assert!(
+            response.errors.is_empty(),
+            "{benchmark:?}: {:?}",
+            response.errors
+        );
+    }
+}
