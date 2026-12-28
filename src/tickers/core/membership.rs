@@ -62,8 +62,11 @@ impl Tickers {
         I: IntoIterator<Item = S>,
     {
         use std::collections::HashSet;
-        let owned: Vec<String> = symbols.into_iter().map(Into::into).collect();
-        let to_remove: HashSet<&str> = owned.iter().map(|s| s.as_str()).collect();
+        let owned: Vec<Arc<str>> = symbols
+            .into_iter()
+            .filter_map(super::listed_symbol)
+            .collect();
+        let to_remove: HashSet<&str> = owned.iter().map(|s| &**s).collect();
 
         self.symbols.retain(|s| !to_remove.contains(&**s));
 

@@ -531,8 +531,10 @@ impl Tickers {
         session_of(&self.providers).map(ClientHandle)
     }
 
-    /// The handle's own spelling of `symbol`, matched case-insensitively, or `symbol` itself.
+    /// The handle's own spelling of `symbol`, trimmed and matched case-insensitively, or
+    /// `symbol` trimmed.
     fn resolve_symbol<'a>(&'a self, symbol: &'a str) -> &'a str {
+        let symbol = symbol.trim();
         self.symbols
             .iter()
             .find(|own| own.eq_ignore_ascii_case(symbol))
@@ -760,6 +762,28 @@ mod tests {
 
         tickers.add_symbols([" MSFT", "\t", "AAPL "]);
         assert_eq!(tickers.symbols(), ["AAPL", "MSFT"]);
+    }
+
+    #[tokio::test]
+    async fn untrimmed_symbols_reach_the_trimmed_entries() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let mut tickers = Tickers::builder([" AAPL", "MSFT"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        tickers.quote::<crate::format::Raw>(" AAPL").await.unwrap();
+        tickers
+            .chart("AAPL ", Interval::OneDay, TimeRange::OneMonth)
+            .await
+            .unwrap();
+
+        tickers.remove_symbols([" AAPL "]);
+        assert_eq!(tickers.symbols(), ["MSFT"]);
+        assert!(!tickers.quote_cache.read().await.contains_key("AAPL"));
     }
 
     async fn empty_tickers(
