@@ -32,8 +32,10 @@ use subscription::SubscriptionRoot;
 /// Alias for the fully-typed schema.
 pub type FinanceSchema = Schema<QueryRoot, EmptyMutation, SubscriptionRoot>;
 
-/// Build the GraphQL schema and attach `AppState` as shared data.
+/// Build the GraphQL schema, attach `AppState` as shared data, and render
+/// batch symbol errors with [`error::client_message`].
 pub fn build_schema(state: AppState) -> FinanceSchema {
+    finance_query::render_symbol_errors_with(error::client_message);
     Schema::build(QueryRoot::default(), EmptyMutation, SubscriptionRoot)
         .data(state)
         .limit_depth(20)

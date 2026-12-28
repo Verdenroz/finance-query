@@ -3,6 +3,7 @@
 use crate::error::{ErrorCategory, FinanceError};
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::sync::OnceLock;
 
 /// Why one symbol failed within a batch response.
 ///
@@ -31,9 +32,22 @@ impl SymbolError {
     }
 }
 
+static RENDER_MESSAGE: OnceLock<fn(&FinanceError) -> String> = OnceLock::new();
+
+/// Builds every later [`SymbolError`] message with `render` instead of the
+/// error's `Display`, for a server that shows batch errors to its clients.
+/// The first call wins.
+#[doc(hidden)]
+pub fn render_symbol_errors_with(render: fn(&FinanceError) -> String) {
+    let _ = RENDER_MESSAGE.set(render);
+}
+
 impl From<&FinanceError> for SymbolError {
     fn from(error: &FinanceError) -> Self {
-        Self::new(error.category(), error.to_string())
+        let message = RENDER_MESSAGE
+            .get()
+            .map_or_else(|| error.to_string(), |render| render(error));
+        Self::new(error.category(), message)
     }
 }
 

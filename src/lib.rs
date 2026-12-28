@@ -311,6 +311,8 @@ pub use domains::Market;
 /// Created via [`Providers::calendar`].
 pub use domains::MarketCalendar;
 
+#[doc(hidden)]
+pub use tickers::render_symbol_errors_with;
 pub use tickers::{
     BatchCalendarResponse, BatchCapitalGainsResponse, BatchChartsResponse, BatchDividendsResponse,
     BatchFinancialsResponse, BatchNewsResponse, BatchOptionsResponse, BatchQuotesAs,
