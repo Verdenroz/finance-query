@@ -113,10 +113,21 @@ impl Filings {
     /// filing in which this company is the reporting owner of another
     /// issuer's stock counts against `limit` but yields no rows. Each EDGAR
     /// filing costs two extra requests, so keep it modest. Not cached.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`](crate::error::FinanceError::InvalidParameter)
+    /// when `limit` is zero.
     pub async fn insider_trades(
         &self,
         limit: u32,
     ) -> Result<Vec<crate::models::filings::InsiderTrade>> {
+        if limit == 0 {
+            return Err(crate::error::FinanceError::invalid_parameter(
+                "limit",
+                "must be at least 1",
+            ));
+        }
         let symbol: String = self.symbol().to_string();
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
@@ -217,5 +228,23 @@ impl Filings {
                 }
             })
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::FinanceError;
+    use crate::providers::{Fetch, ProviderSet, Routes};
+
+    #[tokio::test]
+    async fn zero_insider_trades_are_rejected() {
+        let providers = ProviderSet::new(Vec::new(), Routes::new(Fetch::Sequential));
+        let filings = Filings::with_providers("AAPL".into(), std::sync::Arc::new(providers));
+        let err = filings.insider_trades(0).await.unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::InvalidParameter { param, .. } if param == "limit"),
+            "{err}"
+        );
     }
 }

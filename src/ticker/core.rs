@@ -954,10 +954,20 @@ impl Ticker {
     ///
     /// On EDGAR, `limit` caps how many 8-K filings are read. A missing or
     /// unreadable filing is skipped; the call fails if every filing does.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] when `limit` is zero.
     pub async fn press_releases(
         &self,
         limit: u32,
     ) -> Result<Vec<crate::models::corporate::press_release::PressRelease>> {
+        if limit == 0 {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                "must be at least 1",
+            ));
+        }
         ticker_fetch!(
             self,
             CORPORATE,
@@ -1764,6 +1774,20 @@ mod tests {
             );
             assert_eq!(provider.quotes(), 0, "{symbol:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn zero_press_releases_are_rejected() {
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        let err = ticker.press_releases(0).await.unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::InvalidParameter { param, .. } if param == "limit"),
+            "{err}"
+        );
     }
 
     #[tokio::test]
