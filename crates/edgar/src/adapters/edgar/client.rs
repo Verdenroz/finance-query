@@ -394,7 +394,8 @@ impl EdgarClient {
     /// `limit` costs one request per page. EDGAR serves only the first 10,000
     /// hits, so a `limit` above 10,000 or an `offset` of 10,000 or more is an
     /// [`FinanceError::InvalidParameter`], as are a blank `query` and a `to`
-    /// date before `from`; a failed page fails the call.
+    /// date before `from` (`to` defaults to today); a failed page fails the
+    /// call.
     ///
     /// # Example
     ///
@@ -447,28 +448,28 @@ impl EdgarClient {
                 format!("must be below {SEARCH_WINDOW}"),
             ));
         }
-        if let (Some(start), Some(end)) = (filters.start_date, filters.end_date)
+        // EFTS drops a custom range that is missing either bound.
+        let range = (filters.start_date.is_some() || filters.end_date.is_some()).then(|| {
+            let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
+            (
+                filters.start_date.unwrap_or(FULL_TEXT_SEARCH_START),
+                filters.end_date.unwrap_or(today),
+            )
+        });
+        if let Some((start, end)) = range
             && start > end
         {
-            return Err(FinanceError::invalid_parameter(
-                "to",
-                "must not be before `from`",
-            ));
+            return Err(match filters.end_date {
+                Some(_) => FinanceError::invalid_parameter("to", "must not be before `from`"),
+                None => FinanceError::invalid_parameter("from", "must not be after today"),
+            });
         }
         let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
-        // EFTS drops a custom range that is missing either bound.
-        let dates = (filters.start_date.is_some() || filters.end_date.is_some()).then(|| {
-            let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
+        let dates = range.map(|(start, end)| {
             [
                 ("dateRange", "custom".to_string()),
-                (
-                    "startdt",
-                    filters
-                        .start_date
-                        .unwrap_or(FULL_TEXT_SEARCH_START)
-                        .to_string(),
-                ),
-                ("enddt", filters.end_date.unwrap_or(today).to_string()),
+                ("startdt", start.to_string()),
+                ("enddt", end.to_string()),
             ]
         });
         params.extend(filters.forms.as_ref().map(|f| ("forms", f.join(","))));
@@ -793,6 +794,26 @@ mod tests {
 
         assert!(
             matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "to"),
+            "{result:?}"
+        );
+        any.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn search_rejects_a_future_start_without_an_end_and_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let next_year = chrono::Utc::now().date_naive() + chrono::Days::new(365);
+        let filters = FilingSearchFilters::default().from(next_year);
+
+        let result = client_for(&server).search("iphone", &filters).await;
+
+        assert!(
+            matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "from"),
             "{result:?}"
         );
         any.assert_async().await;
