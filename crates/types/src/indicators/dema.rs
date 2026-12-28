@@ -26,7 +26,7 @@ use super::{IndicatorError, Result, ema::ema_raw, ensure_period};
 /// ```
 pub fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    let need = 2 * period - 1;
+    let need = period.saturating_mul(2) - 1;
     if data.len() < need {
         return Err(IndicatorError::InsufficientData {
             need,
@@ -80,5 +80,14 @@ mod tests {
             ));
         }
         assert!(dema(&prices, 20).unwrap()[38].is_some());
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            dema(&BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData { need, got: 30 }) if need == usize::MAX - 1
+        ));
     }
 }

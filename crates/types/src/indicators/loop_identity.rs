@@ -175,7 +175,7 @@ fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 
 fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    let need = 2 * period - 1;
+    let need = period.saturating_mul(2) - 1;
     if data.len() < need {
         return Err(IndicatorError::InsufficientData {
             need,
@@ -199,7 +199,7 @@ fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 
 fn tema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    let need = 3 * period - 2;
+    let need = period.saturating_mul(3) - 2;
     if data.len() < need {
         return Err(IndicatorError::InsufficientData {
             need,
