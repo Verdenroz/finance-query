@@ -713,8 +713,8 @@ mod tests {
         assert!(!merger.snapshots.contains_key("NVDA"));
     }
 
-    /// One documented subscription and event per class, as Massive's
-    /// WebSocket docs write them.
+    /// One subscription and event per class, shaped as Massive's WebSocket
+    /// docs describe them.
     fn documented() -> [(AssetClass, &'static str, &'static str); 7] {
         [
             (
@@ -777,6 +777,15 @@ mod tests {
             AssetClass::Crypto,
             "BTC/USD",
             r#"[{"ev":"XT","pair":"BTC-USD","p":65000.5,"s":0.25,"t":1}]"#
+        ));
+    }
+
+    #[test]
+    fn a_forex_quote_with_a_string_exchange_id_is_kept() {
+        assert!(passes(
+            AssetClass::Forex,
+            "USD-CNH",
+            r#"[{"ev":"C","p":"USD/CNH","x":"44","a":6.83366,"b":6.83363,"t":1536036818784}]"#
         ));
     }
 
