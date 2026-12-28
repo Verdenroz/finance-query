@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0-rc.3] - 2026-12-27
+## [4.0.0-rc.3] - 2026-12-28
 
 Two tools return objects that list the symbols that failed, and the batch
 tools keep their data for any field selection. No tool is added, renamed

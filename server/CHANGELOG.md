@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [4.0.0-rc.3] - 2026-12-27
+## [4.0.0-rc.3] - 2026-12-28
 
 Calendar and indices report the symbols that failed, upstream failures
 answer 502, missing data answers 404, and the API follows the library's
