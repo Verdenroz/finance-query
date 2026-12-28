@@ -117,6 +117,7 @@ impl RootCommodityQuery {
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
     ) -> Result<crate::graphql::pagination::Page<GqlIndexConstituentChange>> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::market::get_index_constituent_changes(
             &state.cache,
