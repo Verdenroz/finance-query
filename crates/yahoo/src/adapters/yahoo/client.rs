@@ -146,7 +146,10 @@ impl YahooClient {
 
     /// Map reqwest errors to FinanceError, using configured timeout for error messages.
     /// The URL is dropped because it carries the crumb.
-    fn map_request_error(timeout: std::time::Duration, e: reqwest::Error) -> FinanceError {
+    pub(super) fn map_request_error(
+        timeout: std::time::Duration,
+        e: reqwest::Error,
+    ) -> FinanceError {
         if e.is_timeout() {
             FinanceError::timeout(timeout).with_provider(Provider::Yahoo)
         } else {

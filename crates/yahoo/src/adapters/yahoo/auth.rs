@@ -1,3 +1,4 @@
+use crate::adapters::yahoo::client::YahooClient;
 use crate::adapters::yahoo::endpoints::{api, base, resolve};
 use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
@@ -28,6 +29,8 @@ pub struct YahooAuth {
     /// HTTP client with cookies
     pub(crate) http_client: reqwest::Client,
     origin: Option<Arc<str>>,
+    /// The request timeout `http_client` was built with.
+    timeout: Duration,
 }
 
 impl std::fmt::Debug for YahooAuth {
@@ -86,7 +89,7 @@ impl YahooAuth {
                     format!("Failed to establish session: {}", e),
                 )
             })?;
-        let crumb = get_crumb(&self.http_client, &crumb_url)
+        let crumb = get_crumb(&self.http_client, &crumb_url, self.timeout)
             .await
             .map_err(|e| crumb_failure("Failed to refresh crumb", e))?;
 
@@ -128,10 +131,12 @@ impl YahooAuth {
 
         // Try to get crumb from query1
         debug!(target: log_target!(), "Attempting to fetch crumb from query1");
-        let crumb = get_crumb(&client, &crumb_url).await.map_err(|e| {
-            warn!(target: log_target!(), "Failed to fetch crumb: {}", e);
-            crumb_failure("Failed to fetch crumb", e)
-        })?;
+        let crumb = get_crumb(&client, &crumb_url, config.timeout)
+            .await
+            .map_err(|e| {
+                warn!(target: log_target!(), "Failed to fetch crumb: {}", e);
+                crumb_failure("Failed to fetch crumb", e)
+            })?;
 
         info!(target: log_target!(), "Successfully authenticated with Yahoo Finance");
         Ok(Self {
@@ -139,33 +144,34 @@ impl YahooAuth {
             refresh_guard: tokio::sync::Mutex::new(()),
             http_client: client,
             origin: config.origin.clone(),
+            timeout: config.timeout,
         })
     }
 }
 
-/// A rate limit passes through; any other crumb failure means the session
-/// handshake was refused.
+/// A retriable failure (rate limit, 5xx, timeout, transport) passes through;
+/// any other crumb failure means the session handshake was refused.
 fn crumb_failure(context: &str, e: FinanceError) -> FinanceError {
-    if matches!(e, FinanceError::RateLimited { .. }) {
+    if e.is_retriable() {
         return e;
     }
     FinanceError::authentication_failed(format!("{context}: {e}")).with_provider(Provider::Yahoo)
 }
 
 /// Fetch crumb token from Yahoo Finance
-async fn get_crumb(client: &reqwest::Client, crumb_url: &str) -> Result<String> {
-    let response = client.get(crumb_url).send().await.map_err(|e| {
-        FinanceError::provider_error(Provider::Yahoo, format!("Crumb request failed: {}", e))
-    })?;
+async fn get_crumb(client: &reqwest::Client, crumb_url: &str, timeout: Duration) -> Result<String> {
+    let response = client
+        .get(crumb_url)
+        .send()
+        .await
+        .map_err(|e| YahooClient::map_request_error(timeout, e))?;
 
     check_status(Provider::Yahoo, response.status())?;
 
-    let crumb = response.text().await.map_err(|e| {
-        FinanceError::provider_error(
-            Provider::Yahoo,
-            format!("Failed to read crumb response: {}", e),
-        )
-    })?;
+    let crumb = response
+        .text()
+        .await
+        .map_err(|e| YahooClient::map_request_error(timeout, e))?;
 
     // Validate crumb (should not contain HTML)
     if crumb.contains("<html") || crumb.contains("<!DOCTYPE") {
@@ -190,6 +196,7 @@ mod tests {
             refresh_guard: tokio::sync::Mutex::new(()),
             http_client: reqwest::Client::new(),
             origin: None,
+            timeout: Duration::from_secs(5),
         };
         assert!(!format!("{auth:?}").contains("crumb-secret"));
     }
@@ -208,9 +215,13 @@ mod tests {
             .with_body("aéééééé")
             .create_async()
             .await;
-        let crumb = get_crumb(&reqwest::Client::new(), &format!("{}/crumb", server.url()))
-            .await
-            .unwrap();
+        let crumb = get_crumb(
+            &reqwest::Client::new(),
+            &format!("{}/crumb", server.url()),
+            Duration::from_secs(5),
+        )
+        .await
+        .unwrap();
         assert_eq!(crumb, "aéééééé");
     }
 
@@ -249,12 +260,70 @@ mod tests {
             refresh_guard: tokio::sync::Mutex::new(()),
             http_client: reqwest::Client::new(),
             origin: Some(Arc::from(server.url())),
+            timeout: Duration::from_secs(5),
         };
         let err = auth.refresh().await.unwrap_err();
         assert!(
             matches!(err, FinanceError::RateLimited { .. }),
             "got {err:?}"
         );
+    }
+
+    async fn crumb_status_error(status: usize) -> FinanceError {
+        let mut server = mockito::Server::new_async().await;
+        server.mock("GET", "/").create_async().await;
+        server
+            .mock("GET", "/v1/test/getcrumb")
+            .with_status(status)
+            .create_async()
+            .await;
+        let config = ClientConfig {
+            origin: Some(Arc::from(server.url())),
+            ..ClientConfig::default()
+        };
+        YahooAuth::authenticate_with_config(&config)
+            .await
+            .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn a_crumb_server_error_stays_a_retriable_server_error() {
+        let err = crumb_status_error(503).await;
+        assert!(
+            matches!(err, FinanceError::ExternalApi { status: 503, .. }) && err.is_retriable(),
+            "got {err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refused_crumb_is_an_authentication_failure() {
+        for status in [401, 403] {
+            let err = crumb_status_error(status).await;
+            assert!(
+                matches!(err, FinanceError::AuthenticationFailed { .. }),
+                "{status}: got {err:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_crumb_timeout_is_a_timeout() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/crumb", listener.local_addr().unwrap());
+        let _held = tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            tokio::time::sleep(Duration::from_secs(5)).await;
+            drop(socket);
+        });
+        let timeout = Duration::from_millis(100);
+        let client = reqwest::Client::builder().timeout(timeout).build().unwrap();
+
+        let err = crumb_failure(
+            "Failed to fetch crumb",
+            get_crumb(&client, &url, timeout).await.unwrap_err(),
+        );
+
+        assert!(matches!(err, FinanceError::Timeout { .. }), "got {err:?}");
     }
 
     #[tokio::test]
