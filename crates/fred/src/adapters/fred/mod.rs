@@ -101,10 +101,22 @@ pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()>
 ///
 /// # Errors
 ///
-/// Returns [`FinanceError::ProviderNotConfigured`] if neither [`init`] nor
+/// Returns [`FinanceError::InvalidParameter`] for a blank `series_id`, and
+/// [`FinanceError::ProviderNotConfigured`] if neither [`init`] nor
 /// `FRED_API_KEY` is set.
 pub async fn series(series_id: &str) -> Result<MacroSeries> {
+    check_series_id(series_id)?;
     build_client()?.series(series_id).await
+}
+
+pub(crate) fn check_series_id(series_id: &str) -> Result<()> {
+    if series_id.trim().is_empty() {
+        return Err(FinanceError::invalid_parameter(
+            "series_id",
+            "must not be blank",
+        ));
+    }
+    Ok(())
 }
 
 fn not_configured() -> FinanceError {
