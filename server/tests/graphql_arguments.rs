@@ -311,3 +311,9 @@ async fn a_batch_symbol_with_a_comma_is_a_bad_request() {
         assert_eq!(status_of(query).await, Some(400), "{query}");
     }
 }
+
+#[tokio::test]
+async fn a_crypto_coin_id_with_a_comma_is_a_bad_request() {
+    let query = r#"{ cryptoCoin(id: "bitcoin,ethereum") { __typename } }"#;
+    assert_eq!(status_of(query).await, Some(400), "{query}");
+}

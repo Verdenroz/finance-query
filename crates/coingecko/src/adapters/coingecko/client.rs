@@ -70,12 +70,21 @@ impl CoinGeckoClient {
     }
 
     /// Fetch a single coin by its CoinGecko ID (e.g., `"bitcoin"`, `"ethereum"`).
+    ///
+    /// A blank or comma-separated `id` is a [`FinanceError::InvalidParameter`],
+    /// returned before any request.
     pub async fn coin(&self, id: &str, vs_currency: &str) -> Result<CoinQuote> {
         self.coin_market(id, vs_currency).await.map(CoinQuote::from)
     }
 
     /// The `/coins/markets` row for one coin, with the fields `CoinQuote` drops.
     pub(crate) async fn coin_market(&self, id: &str, vs_currency: &str) -> Result<CoinQuoteDTO> {
+        if id.trim().is_empty() || id.contains(',') {
+            return Err(FinanceError::invalid_parameter(
+                "id",
+                "must be one coin id, not blank or comma-separated",
+            ));
+        }
         self.limiter.acquire().await;
 
         debug!(target: log_target!(), "CoinGecko request: coin(id={id})");
@@ -267,6 +276,29 @@ mod tests {
             assert!(
                 matches!(err, FinanceError::InvalidParameter { .. }),
                 "{limit}: {err:?}"
+            );
+        }
+        never.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn coin_rejects_a_blank_or_comma_id_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let never = server
+            .mock("GET", "/api/v3/coins/markets")
+            .match_query(mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        for id in ["", "  ", "bitcoin,ethereum"] {
+            let err = test_client(&server.url())
+                .coin(id, "usd")
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(&err, FinanceError::InvalidParameter { param, .. } if param == "id"),
+                "{id:?}: {err:?}"
             );
         }
         never.assert_async().await;
