@@ -23,6 +23,7 @@ pub struct CountingProvider {
     failing_events: Option<&'static str>,
     failing_quote: Option<&'static str>,
     failing_options: Option<&'static str>,
+    failing_dated_options: Option<&'static str>,
     option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
     failing_chart: Option<&'static str>,
@@ -63,6 +64,16 @@ impl CountingProvider {
     ) -> Arc<Self> {
         Arc::new(Self {
             failing_quote: Some(symbol),
+            option_expiration: Some(expiration),
+            ..Self::bare()
+        })
+    }
+
+    /// A provider whose option chains all list `expiration` and whose chain
+    /// for a given expiration fails for `symbol` alone.
+    pub fn failing_dated_options(symbol: &'static str, expiration: chrono::NaiveDate) -> Arc<Self> {
+        Arc::new(Self {
+            failing_dated_options: Some(symbol),
             option_expiration: Some(expiration),
             ..Self::bare()
         })
@@ -114,6 +125,7 @@ impl CountingProvider {
             failing_events: None,
             failing_quote: None,
             failing_options: None,
+            failing_dated_options: None,
             option_expiration: None,
             slow_chart: None,
             failing_chart: None,
@@ -251,12 +263,22 @@ impl CorporateProvider for CountingProvider {
 
 #[async_trait::async_trait]
 impl OptionsProvider for CountingProvider {
-    async fn fetch_options(&self, symbol: &str, _: Option<chrono::NaiveDate>) -> Result<Options> {
+    async fn fetch_options(
+        &self,
+        symbol: &str,
+        date: Option<chrono::NaiveDate>,
+    ) -> Result<Options> {
         self.options_calls.fetch_add(1, Ordering::SeqCst);
         if self.failing_options == Some(symbol) {
             return Err(crate::error::FinanceError::server(
                 502,
                 "options upstream failed",
+            ));
+        }
+        if date.is_some() && self.failing_dated_options == Some(symbol) {
+            return Err(crate::error::FinanceError::server(
+                502,
+                "dated options upstream failed",
             ));
         }
         Ok(Options {

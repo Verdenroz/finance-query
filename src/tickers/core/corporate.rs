@@ -1,6 +1,6 @@
 use super::{BatchCapitalGainsResponse, BatchDividendsResponse, BatchSplitsResponse, Tickers};
 use crate::constants::TimeRange;
-use crate::error::Result;
+use crate::error::{ErrorCategory, Result};
 use crate::models::calendar::CalendarEvent;
 use crate::models::chart::events::ChartEvents;
 use crate::providers::Capability;
@@ -17,6 +17,17 @@ fn events_error(failures: &HashMap<Arc<str>, SymbolError>, symbol: &Arc<str>) ->
         .get(symbol)
         .cloned()
         .unwrap_or_else(|| SymbolError::not_found("No events data available"))
+}
+
+/// A failure that a later fetch may not repeat.
+fn retriable(category: ErrorCategory) -> bool {
+    matches!(
+        category,
+        ErrorCategory::RateLimit
+            | ErrorCategory::Timeout
+            | ErrorCategory::Server
+            | ErrorCategory::Network
+    )
 }
 
 /// Upcoming calendar events for multiple symbols.
@@ -211,7 +222,9 @@ impl Tickers {
     ///
     /// A symbol whose quote or options fetch fails is reported in
     /// [`errors`](BatchCalendarResponse::errors) and keeps the events that did
-    /// load. A symbol with no listed options contributes no expiration events.
+    /// load, as is one whose chain for a further monthly expiration fails with
+    /// a retriable error. A symbol with no listed options contributes no
+    /// expiration events.
     ///
     /// # Errors
     ///
@@ -294,11 +307,15 @@ impl Tickers {
         extra_dates.dedup();
         let mut extra_chains: HashMap<String, Vec<crate::models::options::Options>> =
             HashMap::new();
+        let mut extra_errors: HashMap<String, SymbolError> = HashMap::new();
         for day in extra_dates {
             match self.options(Some(day)).await {
                 Ok(resp) => {
-                    for (sym, error) in &resp.errors {
+                    for (sym, error) in resp.errors {
                         tracing::warn!(target: module_path!(), "{sym} options chain for {day} failed: {error}");
+                        if retriable(error.category) {
+                            extra_errors.entry(sym).or_insert(error);
+                        }
                     }
                     for (sym, opts) in resp.options {
                         extra_chains.entry(sym).or_default().push(opts);
@@ -325,6 +342,11 @@ impl Tickers {
                 && !response.errors.contains_key(&sym)
             {
                 response.errors.push(sym.clone(), error.clone());
+            }
+            if let Some(error) = extra_errors.remove(&sym)
+                && !response.errors.contains_key(&sym)
+            {
+                response.errors.push(sym.clone(), error);
             }
             let mut events = crate::models::calendar::build_symbol_events(
                 &sym,
@@ -605,6 +627,35 @@ mod tests {
             e.event,
             crate::models::calendar::EventKind::OptionsExpiration { .. }
         )));
+    }
+
+    #[tokio::test]
+    async fn a_failed_extra_options_chain_is_reported_per_symbol() {
+        use chrono::Datelike;
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let today = chrono::Utc::now().date_naive();
+        let third_friday = today
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap();
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(CountingProvider::failing_dated_options(
+                "AAPL",
+                third_friday,
+            )))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = tickers.calendar(third_friday).await.unwrap();
+
+        let error = &calendar.errors["AAPL"];
+        assert!(
+            error.message.contains("dated options upstream failed"),
+            "{error}"
+        );
+        assert!(!calendar.errors.contains_key("MSFT"));
     }
 
     #[tokio::test]
