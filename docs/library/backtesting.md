@@ -541,7 +541,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - `calmar_ratio` divides the run's annualised return by its maximum drawdown over the whole run, the MAR form, not over a trailing 36 months.
 - The equity curve starts at the first candle, so warmup bars count toward `annualized_return`, volatility, Sharpe and Sortino as flat bars.
 - Idle cash and short-sale proceeds earn no interest, while `risk_free_rate` is still subtracted from every bar's return in Sharpe, Sortino, Martin and Jensen's alpha. A strategy that is often out of the market scores lower as the rate rises.
-- On the bar a limit or stop entry fills, the stop-loss and take-profit are tested over the part of the bar that can follow the fill, as in the table below. Where the bar cannot say whether the stop-loss traded before or after the fill, it is assumed to come after, matching the stop-before-target rule on any other bar. On that bar the trailing stop trails from the entry price, not the bar's high or low; from the next bar on, the fill bar's high (low for shorts) counts only where it traded after the fill. Portfolio runs fill every entry at the open. A take-profit fills as a limit order: slippage and the spread never push it past its level.
+- On the bar a limit or stop entry fills, the stop-loss and take-profit are tested over the part of the bar that can follow the fill, as in the table below. Where the bar cannot say whether the stop-loss traded before or after the fill, it is assumed to come after, matching the stop-before-target rule on any other bar. On that bar the trailing stop trails from the entry price, not the bar's high or low; from the next bar on, it counts the fill bar's close, and its high (low for shorts) only where it traded after the fill. Portfolio runs fill every entry at the open. A take-profit fills as a limit order: slippage and the spread never push it past its level.
 - Position sizes are fractional shares.
 - A single-symbol run stops when equity reaches zero at a finite, positive close (a bar with a zero or invalid close does not end it): the open position closes at that bar's close, equity is floored at zero, the equity curve continues at zero through the last bar so bar counts and annualisation cover the whole input, and `diagnostics` records when.
 - With `close_at_end` (the default), every walk-forward out-of-sample window closes its open position on its last bar, so a trade that would span two windows is two trades, each paying exit costs.
@@ -553,7 +553,7 @@ Levels tested on the bar a pending entry fills (shorts mirror):
 | Entry fill | Stop-loss | Take-profit |
 |---|---|---|
 | At the bar's open | Tested over the whole bar, before the take-profit | Tested over the whole bar |
-| Limit, inside the bar | Tested: the bar can reach it only after the fill | Not tested |
+| Limit, inside the bar | Tested: the bar can reach it only after the fill | Tested against the close only: the high may predate the fill, the close does not |
 | Stop entry, inside the bar | Tested: if reached, assumed to come after the fill | Tested only if the bar does not reach the stop-loss |
 
 ## Advanced result analysis

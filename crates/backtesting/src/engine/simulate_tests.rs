@@ -1058,16 +1058,129 @@ fn a_sell_limit_filled_inside_the_bar_is_stopped_when_the_stop_lies_above_the_li
 }
 
 #[test]
-fn a_limit_filled_inside_the_bar_does_not_test_its_target_on_that_bar() {
+fn a_limit_filled_inside_the_bar_takes_a_target_its_close_reaches() {
     let bar = make_candle_ohlc(1, 105.0, 112.0, 99.0, 108.0);
-    let (exit_bar, _) = entry_bar_exit(
+    let (exit_bar, exit_price) = entry_bar_exit(
         Signal::buy_limit(0, 100.0, 100.0),
         bar,
         Some(0.05),
         Some(0.05),
     )
-    .expect("the target fills at bar 2's open");
-    assert_eq!(exit_bar, 2);
+    .expect("the close of 108 follows the fill at 100, so the target at 105 traded");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 105.0).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_limit_filled_inside_the_bar_waits_on_a_target_only_its_high_reaches() {
+    let bar = make_candle_ohlc(1, 105.0, 112.0, 99.0, 104.0);
+    let exit = entry_bar_exit(
+        Signal::buy_limit(0, 100.0, 100.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    );
+    assert_eq!(exit, None, "the high of 112 may predate the fill at 100");
+}
+
+#[test]
+fn a_limit_filled_inside_the_bar_reaching_its_stop_and_closing_past_its_target_fills_the_stop() {
+    let bar = make_candle_ohlc(1, 105.0, 112.0, 90.0, 108.0);
+    let (exit_bar, exit_price) = entry_bar_exit(
+        Signal::buy_limit(0, 100.0, 100.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    )
+    .expect("the stop at 95 and the target at 105 both trade after the fill");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 95.0).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_sell_limit_filled_inside_the_bar_takes_a_target_its_close_reaches() {
+    let bar = make_candle_ohlc(1, 95.0, 101.0, 88.0, 94.0);
+    let (exit_bar, exit_price) = entry_bar_exit(
+        Signal::sell_limit(0, 100.0, 100.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    )
+    .expect("the close of 94 follows the fill at 100, so the target at 95 traded");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 95.0).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_limit_entrys_trailing_stop_counts_its_fill_bar_close_from_the_next_bar() {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 105.0, 112.0, 95.0, 108.0),
+        make_candle_ohlc(2, 100.0, 100.0, 97.0, 98.0),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .trailing_stop_rate(0.10)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run(
+            "TEST",
+            &candles,
+            EmitOnce(Signal::buy_limit(0, 100.0, 100.0)),
+        )
+        .unwrap();
+
+    let trade = result
+        .trades
+        .first()
+        .expect("the trail from 108 sits at 97.2");
+    assert_eq!(
+        trade.exit_timestamp, 2,
+        "on bar 1 the trail sits at 90 from the entry, above the low of 95"
+    );
+    assert!(
+        (trade.exit_price - 97.2).abs() < 1e-9,
+        "got {}",
+        trade.exit_price
+    );
+}
+
+#[test]
+fn a_sell_limit_trailing_stop_counts_its_fill_bar_close_from_the_next_bar() {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 95.0, 105.0, 88.0, 90.0),
+        make_candle_ohlc(2, 97.0, 99.5, 97.0, 98.0),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .allow_short(true)
+        .trailing_stop_rate(0.10)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run(
+            "TEST",
+            &candles,
+            EmitOnce(Signal::sell_limit(0, 100.0, 100.0)),
+        )
+        .unwrap();
+
+    let trade = result.trades.first().expect("the trail from 90 sits at 99");
+    assert_eq!(
+        trade.exit_timestamp, 2,
+        "on bar 1 the trail sits at 110 from the entry, above the high of 105"
+    );
+    assert!(
+        (trade.exit_price - 99.0).abs() < 1e-9,
+        "got {}",
+        trade.exit_price
+    );
 }
 
 #[test]

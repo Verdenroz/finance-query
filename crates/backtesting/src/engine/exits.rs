@@ -155,7 +155,8 @@ pub(crate) fn check_sl_tp(
 ///
 /// A fill at the open leaves the whole bar after it. A limit fills on the way
 /// against the position, so the bar's favourable extreme may come before the
-/// fill and is cut to the fill price: the target is not tested. A stop entry
+/// fill and is cut to the fill price or the close, which always follows the
+/// fill: the target is tested only against the close. A stop entry
 /// fills on the way toward the target, so a target the bar reaches trades
 /// after the fill, while the adverse extreme may come either side of it and is
 /// assumed to follow: the stop-loss fills first.
@@ -166,8 +167,8 @@ pub(crate) fn post_fill_bar(order_type: &OrderType, fill_price: f64, candle: &Ca
         return bar;
     }
     match order_type {
-        OrderType::BuyLimit { .. } => bar.high = fill_price,
-        OrderType::SellLimit { .. } => bar.low = fill_price,
+        OrderType::BuyLimit { .. } => bar.high = fill_price.max(candle.close),
+        OrderType::SellLimit { .. } => bar.low = fill_price.min(candle.close),
         // Cutting the adverse extreme to the fill price here skips the stop-loss
         // a stop entry's fill bar may have reached before the fill.
         OrderType::BuyStop { .. }
@@ -179,8 +180,7 @@ pub(crate) fn post_fill_bar(order_type: &OrderType, fill_price: f64, candle: &Ca
 }
 
 /// The part of `pos`'s entry bar `candle` that trades after the fill, as
-/// [`post_fill_bar`] cuts it, widened to the close, which always follows the
-/// fill.
+/// [`post_fill_bar`] cuts it.
 pub(crate) fn post_entry_bar(pos: &Position, candle: &Candle) -> Candle {
     let order = match &pos.entry_signal.order_type {
         // A stop-limit that cannot fill on its entry bar was resting as its limit.
@@ -196,10 +196,7 @@ pub(crate) fn post_entry_bar(pos: &Position, candle: &Candle) -> Candle {
     let Some(fill_price) = order.try_fill(candle) else {
         return candle.clone();
     };
-    let mut bar = post_fill_bar(&order, fill_price, candle);
-    bar.high = bar.high.max(bar.close);
-    bar.low = bar.low.min(bar.close);
-    bar
+    post_fill_bar(&order, fill_price, candle)
 }
 
 /// Exit at `fill_price` for a trailing stop whose water mark is `extreme`.

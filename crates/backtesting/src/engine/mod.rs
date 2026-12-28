@@ -75,8 +75,10 @@ pub(crate) fn validate_series_order(candles: &[Candle], dividends: &[Dividend]) 
 /// mark at the entry price:
 ///
 /// - Filled at the open: the whole bar, as for a market entry.
-/// - A limit filled inside the bar: the stop-loss and trailing stop; the
-///   target is not tested, since the bar may have reached it before the fill.
+/// - A limit filled inside the bar: the stop-loss and trailing stop, and the
+///   target against the close only, since the bar's high (low for a short)
+///   may predate the fill and the close does not. The trailing stop counts the
+///   close from the next bar on.
 /// - A stop entry filled inside the bar: a target the bar reaches fills unless
 ///   the bar also reaches the stop-loss, which then fills, since the bar may
 ///   have reached it on either side of the fill and the adverse order is
