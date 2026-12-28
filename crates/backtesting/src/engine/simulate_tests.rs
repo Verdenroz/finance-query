@@ -189,29 +189,15 @@ impl Strategy for LimitEntryTrailing {
     }
 }
 
-#[test]
-fn a_limit_entry_counts_its_own_fill_bar_in_the_peak() {
-    // Pending orders fill partway through a bar, after the engine has
-    // already folded that bar's extremes for a still-empty position. The
-    // fill bar carries the highest high here, so skipping it lowers the
-    // peak and moves the trailing-stop exit.
-    let candles = vec![
-        // bar 0: signal bar, queues the limit order
-        Candle::__new(0, 100.0, 100.0, 100.0, 100.0, 1000.0, None, None),
-        // bar 1: dips to 95 (fills), then spikes to 130, the peak
-        Candle::__new(1, 99.0, 130.0, 94.0, 120.0, 1000.0, None, None),
-        Candle::__new(2, 119.0, 121.0, 115.0, 116.0, 1000.0, None, None),
-        Candle::__new(3, 115.0, 116.0, 110.0, 111.0, 1000.0, None, None),
-        Candle::__new(4, 110.0, 111.0, 104.0, 105.0, 1000.0, None, None),
-        Candle::__new(5, 104.0, 105.0, 100.0, 101.0, 1000.0, None, None),
-    ];
-
-    let config = BacktestConfig {
-        initial_capital: 10_000.0,
-        ..Default::default()
-    };
+/// The exit bar of a limit entry at 95 queued on a flat bar 0, with
+/// `candles` following it and a 10% trailing-stop exit condition, run with the
+/// engine's extremes and with the condition's own scan.
+fn limit_entry_trailing_exit_bar(candles: &[Candle]) -> Option<i64> {
+    let candles: Vec<Candle> = std::iter::once(make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0))
+        .chain(candles.iter().cloned())
+        .collect();
     let run = |track: bool| {
-        BacktestEngine::new(config.clone())
+        BacktestEngine::new(BacktestConfig::default())
             .run(
                 "TEST",
                 &candles,
@@ -222,28 +208,48 @@ fn a_limit_entry_counts_its_own_fill_bar_in_the_peak() {
                 },
             )
             .unwrap()
+            .trades
+            .first()
+            .map(|t| t.exit_timestamp)
     };
-
     let engine_path = run(true);
-    let scan_path = run(false);
-
     assert_eq!(
-        engine_path.trades.len(),
-        1,
-        "the limit order should fill and the trailing stop should close it"
-    );
-    assert_eq!(
-        engine_path.trades.len(),
-        scan_path.trades.len(),
-        "the two peak sources disagreed on whether a trade closed"
-    );
-    assert_eq!(
-        engine_path.trades[0].exit_timestamp, scan_path.trades[0].exit_timestamp,
+        engine_path,
+        run(false),
         "engine-tracked extremes and the entry-bar scan chose different exits"
     );
+    engine_path
+}
+
+#[test]
+fn a_limit_entry_skips_a_fill_bar_high_that_may_predate_the_fill_in_the_peak() {
+    let exit_bar = limit_entry_trailing_exit_bar(&[
+        make_candle_ohlc(1, 99.0, 130.0, 94.0, 120.0),
+        make_candle_ohlc(2, 119.0, 121.0, 115.0, 116.0),
+        make_candle_ohlc(3, 115.0, 116.0, 110.0, 111.0),
+        make_candle_ohlc(4, 110.0, 111.0, 104.0, 105.0),
+        make_candle_ohlc(5, 104.0, 105.0, 100.0, 101.0),
+        make_candle_ohlc(6, 101.0, 101.0, 101.0, 101.0),
+    ]);
     assert_eq!(
-        engine_path.trades[0].pnl, scan_path.trades[0].pnl,
-        "same exit bar should mean same P&L"
+        exit_bar,
+        Some(5),
+        "the peak is 121, so bar 4 closes through 108.9; a peak of 130 exits at bar 3"
+    );
+}
+
+#[test]
+fn a_limit_entrys_fill_bar_close_bounds_the_peak() {
+    let exit_bar = limit_entry_trailing_exit_bar(&[
+        make_candle_ohlc(1, 99.0, 130.0, 94.0, 120.0),
+        make_candle_ohlc(2, 110.0, 110.0, 106.0, 107.0),
+        make_candle_ohlc(3, 107.0, 107.0, 107.0, 107.0),
+        make_candle_ohlc(4, 107.0, 107.0, 107.0, 107.0),
+    ]);
+    assert_eq!(
+        exit_bar,
+        Some(3),
+        "the close of 120 follows the fill, so bar 2 closes through 108"
     );
 }
 
@@ -422,7 +428,7 @@ fn a_limit_fill_on_the_final_bar_counts_toward_max_leverage_used() {
 }
 
 #[test]
-fn config_trailing_stop_counts_a_limit_entrys_fill_bar_in_the_peak() {
+fn a_limit_entrys_trailing_stop_skips_a_fill_bar_high_that_may_predate_the_fill() {
     let candles = vec![
         make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
         make_candle_ohlc(1, 99.0, 130.0, 94.0, 120.0),
@@ -452,9 +458,11 @@ fn config_trailing_stop_counts_a_limit_entrys_fill_bar_in_the_peak() {
         )
         .unwrap();
 
-    assert_eq!(result.trades.len(), 1);
-    assert_eq!(result.trades[0].exit_timestamp, 2);
-    assert!((result.trades[0].exit_price - 117.0).abs() < 1e-9);
+    assert!(
+        result.trades.is_empty(),
+        "the peak is 121, so the trail sits at 108.9"
+    );
+    assert!(result.open_position.is_some());
 }
 
 #[test]
@@ -961,4 +969,373 @@ fn max_idle_counts_the_gap_before_a_position_left_open() {
     assert!(result.open_position.is_some());
     // Closed at bar 3's open, re-entered at bar 7's open.
     assert_eq!(result.metrics.max_idle_secs, 4);
+}
+
+/// The first trade's exit bar and price after `entry` is emitted on a flat
+/// bar 0 and `fill_bar` follows, then a flat bar at `fill_bar`'s close.
+fn entry_bar_exit(
+    entry: Signal,
+    fill_bar: Candle,
+    stop_loss: Option<f64>,
+    take_profit: Option<f64>,
+) -> Option<(i64, f64)> {
+    let close = fill_bar.close;
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        fill_bar,
+        make_candle_ohlc(2, close, close, close, close),
+    ];
+    let mut config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .allow_short(true)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    config.stop_loss_rate = stop_loss;
+    config.take_profit_rate = take_profit;
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EmitOnce(entry))
+        .unwrap();
+    result
+        .trades
+        .first()
+        .map(|t| (t.exit_timestamp, t.exit_price))
+}
+
+#[test]
+fn a_limit_entry_filled_at_a_gapped_open_is_stopped_on_its_fill_bar() {
+    let bar = make_candle_ohlc(1, 98.0, 99.0, 90.0, 95.0);
+    let limit = entry_bar_exit(
+        Signal::buy_limit(0, 100.0, 100.0),
+        bar.clone(),
+        Some(0.05),
+        None,
+    );
+    let market = entry_bar_exit(Signal::long(0, 100.0), bar, Some(0.05), None);
+
+    let (exit_bar, exit_price) = limit.expect("the stop at 93.1 trades after the fill at 98");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 98.0 * 0.95).abs() < 1e-9, "got {exit_price}");
+    assert_eq!(limit, market);
+}
+
+#[test]
+fn a_stop_entry_filled_at_a_gapped_open_tests_its_target_like_a_market_entry() {
+    let bar = make_candle_ohlc(1, 103.0, 110.0, 101.0, 105.0);
+    let stop_entry = entry_bar_exit(
+        Signal::buy_stop(0, 100.0, 100.0),
+        bar.clone(),
+        None,
+        Some(0.05),
+    );
+    let market = entry_bar_exit(Signal::long(0, 100.0), bar, None, Some(0.05));
+
+    let (exit_bar, exit_price) = stop_entry.expect("the target at 108.15 trades after the fill");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 103.0 * 1.05).abs() < 1e-9, "got {exit_price}");
+    assert_eq!(stop_entry, market);
+}
+
+#[test]
+fn a_buy_limit_filled_inside_the_bar_is_stopped_when_the_stop_lies_below_the_limit() {
+    let bar = make_candle_ohlc(1, 105.0, 106.0, 90.0, 95.0);
+    let (exit_bar, exit_price) =
+        entry_bar_exit(Signal::buy_limit(0, 100.0, 100.0), bar, Some(0.05), None)
+            .expect("the low at 90 comes after the fill at 100, so the stop at 95 trades");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 95.0).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_sell_limit_filled_inside_the_bar_is_stopped_when_the_stop_lies_above_the_limit() {
+    let bar = make_candle_ohlc(1, 95.0, 110.0, 94.0, 105.0);
+    let (exit_bar, exit_price) =
+        entry_bar_exit(Signal::sell_limit(0, 100.0, 100.0), bar, Some(0.05), None)
+            .expect("the high at 110 comes after the fill at 100, so the stop at 105 trades");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 105.0).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_limit_filled_inside_the_bar_takes_a_target_its_close_reaches() {
+    let bar = make_candle_ohlc(1, 105.0, 112.0, 99.0, 108.0);
+    let (exit_bar, exit_price) = entry_bar_exit(
+        Signal::buy_limit(0, 100.0, 100.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    )
+    .expect("the close of 108 follows the fill at 100, so the target at 105 traded");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 105.0).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_limit_filled_inside_the_bar_waits_on_a_target_only_its_high_reaches() {
+    let bar = make_candle_ohlc(1, 105.0, 112.0, 99.0, 104.0);
+    let exit = entry_bar_exit(
+        Signal::buy_limit(0, 100.0, 100.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    );
+    assert_eq!(exit, None, "the high of 112 may predate the fill at 100");
+}
+
+#[test]
+fn a_limit_filled_inside_the_bar_reaching_its_stop_and_closing_past_its_target_fills_the_stop() {
+    let bar = make_candle_ohlc(1, 105.0, 112.0, 90.0, 108.0);
+    let (exit_bar, exit_price) = entry_bar_exit(
+        Signal::buy_limit(0, 100.0, 100.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    )
+    .expect("the stop at 95 and the target at 105 both trade after the fill");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 95.0).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_sell_limit_filled_inside_the_bar_takes_a_target_its_close_reaches() {
+    let bar = make_candle_ohlc(1, 95.0, 101.0, 88.0, 94.0);
+    let (exit_bar, exit_price) = entry_bar_exit(
+        Signal::sell_limit(0, 100.0, 100.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    )
+    .expect("the close of 94 follows the fill at 100, so the target at 95 traded");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 95.0).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_limit_entrys_trailing_stop_counts_its_fill_bar_close_from_the_next_bar() {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 105.0, 112.0, 95.0, 108.0),
+        make_candle_ohlc(2, 100.0, 100.0, 97.0, 98.0),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .trailing_stop_rate(0.10)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run(
+            "TEST",
+            &candles,
+            EmitOnce(Signal::buy_limit(0, 100.0, 100.0)),
+        )
+        .unwrap();
+
+    let trade = result
+        .trades
+        .first()
+        .expect("the trail from 108 sits at 97.2");
+    assert_eq!(
+        trade.exit_timestamp, 2,
+        "on bar 1 the trail sits at 90 from the entry, above the low of 95"
+    );
+    assert!(
+        (trade.exit_price - 97.2).abs() < 1e-9,
+        "got {}",
+        trade.exit_price
+    );
+}
+
+#[test]
+fn a_sell_limit_trailing_stop_counts_its_fill_bar_close_from_the_next_bar() {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 95.0, 105.0, 88.0, 90.0),
+        make_candle_ohlc(2, 97.0, 99.5, 97.0, 98.0),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .allow_short(true)
+        .trailing_stop_rate(0.10)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run(
+            "TEST",
+            &candles,
+            EmitOnce(Signal::sell_limit(0, 100.0, 100.0)),
+        )
+        .unwrap();
+
+    let trade = result.trades.first().expect("the trail from 90 sits at 99");
+    assert_eq!(
+        trade.exit_timestamp, 2,
+        "on bar 1 the trail sits at 110 from the entry, above the high of 105"
+    );
+    assert!(
+        (trade.exit_price - 99.0).abs() < 1e-9,
+        "got {}",
+        trade.exit_price
+    );
+}
+
+#[test]
+fn a_stop_entry_filled_inside_the_bar_is_stopped_when_the_bar_reaches_its_stop() {
+    let bar = make_candle_ohlc(1, 100.0, 110.0, 90.0, 100.0);
+    let (exit_bar, exit_price) =
+        entry_bar_exit(Signal::buy_stop(0, 100.0, 105.0), bar, Some(0.05), None).expect(
+            "the bar cannot order the low at 90 and the fill at 105, so the stop is assumed hit",
+        );
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 105.0 * 0.95).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_stop_entry_filled_inside_the_bar_takes_a_target_the_bar_reaches_without_its_stop() {
+    let bar = make_candle_ohlc(1, 100.0, 115.0, 100.0, 110.0);
+    let (exit_bar, exit_price) = entry_bar_exit(
+        Signal::buy_stop(0, 100.0, 105.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    )
+    .expect("the high at 115 comes after the fill at 105");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 105.0 * 1.05).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn a_stop_entry_filled_inside_the_bar_reaching_both_levels_fills_the_stop() {
+    let bar = make_candle_ohlc(1, 100.0, 115.0, 90.0, 110.0);
+    let (exit_bar, exit_price) = entry_bar_exit(
+        Signal::buy_stop(0, 100.0, 105.0),
+        bar,
+        Some(0.05),
+        Some(0.05),
+    )
+    .expect("the adverse order is assumed");
+    assert_eq!(exit_bar, 1);
+    assert!((exit_price - 105.0 * 0.95).abs() < 1e-9, "got {exit_price}");
+}
+
+#[test]
+fn the_entry_bar_trailing_stop_trails_from_the_fill_price_only() {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 95.0, 120.0, 96.0, 110.0),
+        make_candle_ohlc(2, 110.0, 111.0, 107.0, 108.0),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .trailing_stop_rate(0.10)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, BuyStopAt(0, 100.0))
+        .unwrap();
+
+    assert_eq!(
+        result.trades.len(),
+        1,
+        "a trail from the bar's high of 120 would fire at 108 on bar 1"
+    );
+    assert_eq!(result.trades[0].exit_timestamp, 2);
+    assert!((result.trades[0].exit_price - 108.0).abs() < 1e-9);
+}
+
+fn short_limit_filled_into(close: f64) -> BacktestResult {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 95.0, close, 94.0, close),
+        make_candle_ohlc(2, close, close, close, close),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .allow_short(true)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    BacktestEngine::new(config)
+        .run(
+            "TEST",
+            &candles,
+            EmitOnce(Signal::sell_limit(0, 100.0, 100.0)),
+        )
+        .unwrap()
+}
+
+#[test]
+fn a_short_limit_is_margin_called_on_its_fill_bar() {
+    let result = short_limit_filled_into(170.0);
+
+    let trade = result
+        .trades
+        .first()
+        .expect("equity 3000 is below 25% of 17000");
+    assert_eq!(trade.exit_timestamp, 1);
+    assert!((trade.exit_price - 170.0).abs() < 1e-9);
+    assert!(
+        trade
+            .exit_signal
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("Margin call"))
+    );
+}
+
+#[test]
+fn a_short_limit_liquidated_below_zero_on_its_fill_bar_ruins_the_run_there() {
+    let result = short_limit_filled_into(250.0);
+
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.starts_with("Equity reached zero at 1:")),
+        "{:?}",
+        result.diagnostics
+    );
+    assert_eq!(result.equity_curve[1].equity, 0.0);
+}
+
+fn entry_financing_cost(entry: Signal) -> f64 {
+    let candles = make_candles(&[100.0; 4]);
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .allow_short(true)
+        .max_leverage(2.0)
+        .short_borrow_rate(0.252)
+        .margin_interest_rate(0.252)
+        .bars_per_year(252.0)
+        .build()
+        .unwrap();
+    let result = BacktestEngine::new(config)
+        .run("TEST", &candles, EmitOnce(entry))
+        .unwrap();
+    result.trades[0].financing_cost
+}
+
+#[test]
+fn a_pending_entry_pays_financing_on_its_fill_bar_like_a_market_entry() {
+    let market_short = entry_financing_cost(Signal::short(0, 100.0));
+    assert!(market_short > 0.0);
+    assert_eq!(
+        entry_financing_cost(Signal::sell_limit(0, 100.0, 100.0)),
+        market_short
+    );
+
+    let market_long = entry_financing_cost(Signal::long(0, 100.0));
+    assert!(market_long > 0.0);
+    assert_eq!(
+        entry_financing_cost(Signal::buy_limit(0, 100.0, 100.0)),
+        market_long
+    );
 }

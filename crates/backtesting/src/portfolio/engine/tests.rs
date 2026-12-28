@@ -1079,6 +1079,41 @@ fn max_idle_counts_the_gap_before_a_position_left_open() {
     assert_eq!(portfolio.portfolio_metrics.max_idle_secs, 4 * 86400);
 }
 
+fn fill_bar_exit(fill_bar: (f64, f64, f64)) -> Option<(i64, f64)> {
+    let mut candles = make_candles(&[100.0, 100.0, 100.0]);
+    (candles[1].open, candles[1].high, candles[1].low) = fill_bar;
+    let base = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .stop_loss_rate(0.05)
+        .take_profit_rate(0.05)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = PortfolioEngine::new(PortfolioConfig::new(base))
+        .run(&[SymbolData::new("X", candles)], |_| FirstBarLongElseHold {
+            enabled: true,
+        })
+        .unwrap();
+    result.symbols["X"]
+        .trades
+        .first()
+        .map(|t| (t.exit_timestamp, t.exit_price))
+}
+
+#[test]
+fn an_entry_filled_at_the_open_tests_both_levels_on_its_fill_bar() {
+    assert_eq!(
+        fill_bar_exit((98.0, 99.0, 90.0)),
+        Some((86_400, 98.0 * 0.95))
+    );
+    assert_eq!(
+        fill_bar_exit((103.0, 110.0, 101.0)),
+        Some((86_400, 103.0 * 1.05))
+    );
+    assert_eq!(fill_bar_exit((100.0, 110.0, 90.0)), Some((86_400, 95.0)));
+}
+
 #[derive(Clone)]
 enum SignalLogCase {
     AlwaysLong,
