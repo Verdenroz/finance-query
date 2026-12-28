@@ -201,7 +201,18 @@ impl Filings {
 
     /// SEC fails-to-deliver data for this symbol, via the FILINGS route
     /// (FMP, or keyless EDGAR when FMP isn't routed). Not cached.
+    ///
+    /// A symbol that is blank, `.` or `..` once trimmed is an
+    /// [`InvalidParameter`](crate::error::FinanceError::InvalidParameter) error,
+    /// returned before any request.
     pub async fn fails_to_deliver(&self) -> Result<Vec<crate::models::filings::FailToDeliver>> {
+        let trimmed = self.symbol().trim();
+        if trimmed.is_empty() || matches!(trimmed, "." | "..") {
+            return Err(crate::error::FinanceError::invalid_parameter(
+                "symbol",
+                format!("`{trimmed}` is not a symbol"),
+            ));
+        }
         let symbol: String = self.symbol().to_string();
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
@@ -217,5 +228,25 @@ impl Filings {
                 }
             })
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn fails_to_deliver_refuses_a_blank_symbol() {
+        use crate::providers::mock::{CountingProvider, provider_set};
+
+        for symbol in ["", "  ", ".", ".."] {
+            let filings =
+                Filings::with_providers(symbol.into(), provider_set(CountingProvider::new()));
+            let err = filings.fails_to_deliver().await.unwrap_err();
+            assert!(
+                matches!(&err, crate::error::FinanceError::InvalidParameter { param, .. } if param == "symbol"),
+                "{symbol:?}: {err:?}"
+            );
+        }
     }
 }
