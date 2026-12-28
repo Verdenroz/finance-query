@@ -128,7 +128,7 @@ pub struct CommodityParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct FuturesParams {
-    /// Futures contract symbol (e.g. "ESM26" for E-mini S&P June 2026)
+    /// Futures contract symbol (e.g. "ES=F" from Yahoo, "ESZ6" from Massive)
     pub symbol: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,

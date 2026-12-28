@@ -6,11 +6,11 @@ pub fn main() {
     // `FuturesQuote` is #[non_exhaustive] outside the crate, so build it with `init!`.
     // With live data: `providers.futures("ES=F").quote().await?`.
     let quote = init!(FuturesQuote {
-        symbol: "ESM26".to_string(),
-        name: Some("E-mini S&P 500 Jun 2026".to_string()),
-        underlying: Some("ES".to_string()),
+        symbol: "ES=F".to_string(),
+        name: Some("E-Mini S&P 500 Dec 26".to_string()),
+        underlying: None,
         exchange: Some("CME".to_string()),
-        expiration_date: NaiveDate::from_ymd_opt(2026, 6, 19),
+        expiration_date: None,
         price: Some(5432.25),
         change: Some(12.50),
         change_percent: Some(0.23),

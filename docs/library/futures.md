@@ -54,7 +54,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `symbol` | `String` | Contract ticker symbol (e.g., `"ESM26"`) |
+| `symbol` | `String` | Contract ticker symbol as requested (e.g., `"ES=F"` from Yahoo, `"ESZ6"` from Massive) |
 | `name` | `Option<String>` | Human-readable contract name |
 | `underlying` | `Option<String>` | Product code of the underlying (e.g., `"ES"`) from Massive; `None` from Yahoo |
 | `exchange` | `Option<String>` | Exchange where the contract trades |
@@ -77,11 +77,11 @@ use finance_query::{FuturesQuote, NaiveDate, init};
 // `FuturesQuote` is #[non_exhaustive] outside the crate, so build it with `init!`.
 // With live data: `providers.futures("ES=F").quote().await?`.
 let quote = init!(FuturesQuote {
-    symbol: "ESM26".to_string(),
-    name: Some("E-mini S&P 500 Jun 2026".to_string()),
-    underlying: Some("ES".to_string()),
+    symbol: "ES=F".to_string(),
+    name: Some("E-Mini S&P 500 Dec 26".to_string()),
+    underlying: None,
     exchange: Some("CME".to_string()),
-    expiration_date: NaiveDate::from_ymd_opt(2026, 6, 19),
+    expiration_date: None,
     price: Some(5432.25),
     change: Some(12.50),
     change_percent: Some(0.23),
@@ -111,7 +111,7 @@ println!("open_interest = {:?}", quote.open_interest);
 ```
 
 ```text soothfast-output
-symbol = ESM26
+symbol = ES=F
 price = Some(5432.25)
 open_interest = Some(1850000.0)
 ```

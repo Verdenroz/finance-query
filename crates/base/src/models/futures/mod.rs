@@ -19,7 +19,8 @@ pub mod cot;
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct FuturesQuote {
-    /// Contract ticker symbol (e.g., `"ESM26"` for E-mini S&P June 2026)
+    /// Contract ticker symbol as requested (e.g., `"ES=F"` from Yahoo,
+    /// `"ESZ6"` from Massive)
     pub symbol: String,
     /// Human-readable contract name
     pub name: Option<String>,
