@@ -179,7 +179,24 @@ impl Discovery {
     /// Search the configured providers' symbol universe.
     ///
     /// Results are cached per `(query, limit)` pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`](crate::error::FinanceError::InvalidParameter)
+    /// for a blank `query` or a zero `limit`, before the cache or any request.
     pub async fn search(&self, query: &str, limit: u32) -> Result<Vec<SymbolMatch>> {
+        if query.trim().is_empty() {
+            return Err(crate::error::FinanceError::invalid_parameter(
+                "query",
+                "must not be blank",
+            ));
+        }
+        if limit == 0 {
+            return Err(crate::error::FinanceError::invalid_parameter(
+                "limit",
+                "must be at least 1",
+            ));
+        }
         let key = format!("{query}\u{1f}{limit}");
         let providers = Arc::clone(&self.providers);
         let query = query.to_string();
@@ -293,5 +310,25 @@ impl Discovery {
             [filters],
             &filters
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::FinanceError;
+    use crate::providers::{Fetch, ProviderSet, Routes};
+
+    #[tokio::test]
+    async fn search_rejects_a_zero_limit_and_a_blank_query() {
+        let providers = ProviderSet::new(Vec::new(), Routes::new(Fetch::Sequential));
+        let discovery = Discovery::with_providers(Arc::new(providers));
+        for (query, limit, param) in [("apple", 0, "limit"), ("  ", 5, "query")] {
+            let err = discovery.search(query, limit).await.unwrap_err();
+            assert!(
+                matches!(&err, FinanceError::InvalidParameter { param: p, .. } if p == param),
+                "{query:?} {limit}: {err}"
+            );
+        }
     }
 }
