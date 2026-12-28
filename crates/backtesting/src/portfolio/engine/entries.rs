@@ -11,7 +11,7 @@ use crate::signal::SignalDirection;
 use crate::strategy::Strategy;
 
 use super::super::config::PortfolioConfig;
-use super::signals::QueuedOrder;
+use super::signals::{QueuedOrder, record};
 use super::state::{SymbolState, compute_buying_power, symbol_state, symbol_state_mut};
 
 /// Open entries due on the current bar strongest-first against the shared
@@ -68,6 +68,10 @@ pub(super) fn open_pending_entries<S: Strategy>(
         }; // immutable borrow on `states` ends here
 
         if has_position {
+            let price = signal.price;
+            symbol_state_mut(states, sym)?
+                .signals
+                .push(record(signal, price, false));
             continue;
         }
 
