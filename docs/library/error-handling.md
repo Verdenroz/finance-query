@@ -27,7 +27,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `Io` | I/O error | ✗ |
 | `Indicator` | Indicator calculation failure (`indicators` feature) | ✗ |
 | `ExternalApi` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |
-| `Provider` | A provider failed in a way no other variant describes, such as a BLS quota rejection or a FiscalData query error | ✗ |
+| `Provider` | A provider failed in a way no other variant describes, such as a malformed BLS request or a FiscalData query error | ✗ |
 | `FeedParse` | RSS/Atom feed parse failure | ✗ |
 | `Translation` | Translation backend failure (`translation` feature) | ✗ |
 | `Stream` | A streaming connection failed or ended, or the consumer fell behind. `kind` is `Connect`, `Protocol`, `Closed` or `Lagged` | ✗ |
