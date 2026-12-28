@@ -5,11 +5,15 @@ use std::time::Duration;
 use async_graphql::{CustomValidator, InputType, InputValueError};
 use axum::{
     Json,
-    extract::{WebSocketUpgrade, ws::Message},
+    extract::{
+        WebSocketUpgrade,
+        ws::{Message, WebSocket},
+    },
     http::StatusCode,
     response::{IntoResponse, Response},
 };
 use futures_util::{Stream, StreamExt};
+use prometheus::Gauge;
 use tokio::time::{Instant, Interval};
 
 use crate::rate_limit::{ClientQuota, SocketPermit};
@@ -21,6 +25,35 @@ pub const MAX_WS_MESSAGE: usize = 64 * 1024;
 pub fn limit_messages(ws: WebSocketUpgrade) -> WebSocketUpgrade {
     ws.max_message_size(MAX_WS_MESSAGE)
         .max_frame_size(MAX_WS_MESSAGE)
+}
+
+/// Upgrade `ws` under [`limit_messages`] and run `handle` on the socket,
+/// counted in `connections` while it is open. A failed upgrade counts nothing.
+pub fn upgrade_counted<F, Fut>(ws: WebSocketUpgrade, connections: Gauge, handle: F) -> Response
+where
+    F: FnOnce(WebSocket) -> Fut + Send + 'static,
+    Fut: Future<Output = ()> + Send + 'static,
+{
+    limit_messages(ws).on_upgrade(move |socket| async move {
+        let _open = OpenSocket::count(connections);
+        handle(socket).await;
+    })
+}
+
+/// One socket in a connection gauge, released on drop.
+struct OpenSocket(Gauge);
+
+impl OpenSocket {
+    fn count(connections: Gauge) -> Self {
+        connections.inc();
+        Self(connections)
+    }
+}
+
+impl Drop for OpenSocket {
+    fn drop(&mut self) {
+        self.0.dec();
+    }
 }
 
 /// How often a server socket pings its client.
@@ -181,6 +214,29 @@ impl CustomValidator<u32> for AtMost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_failed_upgrade_counts_no_connection() {
+        use axum::extract::FromRequest;
+        let mut request = axum::http::Request::builder()
+            .uri("/")
+            .header("connection", "upgrade")
+            .header("upgrade", "websocket")
+            .header("sec-websocket-version", "13")
+            .header("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let never_upgrades = hyper::upgrade::on(axum::http::Request::new(()));
+        request.extensions_mut().insert(never_upgrades);
+        let ws = WebSocketUpgrade::from_request(request, &()).await.unwrap();
+        let connections = Gauge::new("connections", "test").unwrap();
+
+        let response = upgrade_counted(ws, connections.clone(), |_| async {});
+        tokio::task::yield_now().await;
+
+        assert_eq!(response.status(), StatusCode::SWITCHING_PROTOCOLS);
+        assert_eq!(connections.get(), 0.0);
+    }
 
     #[test]
     fn free_text_is_capped_in_characters() {

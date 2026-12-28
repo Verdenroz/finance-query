@@ -294,15 +294,6 @@ impl Drop for ClientState {
     }
 }
 
-/// RAII guard to decrement WebSocket connection count on drop
-struct ConnectionGuard;
-
-impl Drop for ConnectionGuard {
-    fn drop(&mut self) {
-        metrics::WEBSOCKET_CONNECTIONS.dec();
-    }
-}
-
 /// WebSocket /v2/stream
 pub(crate) async fn ws_stream_handler(
     Extension(state): Extension<AppState>,
@@ -314,9 +305,8 @@ pub(crate) async fn ws_stream_handler(
         Ok(permit) => permit,
         Err(refused) => return refused.into_response(),
     };
-    // Track new WebSocket connection
-    metrics::WEBSOCKET_CONNECTIONS.inc();
-    limits::limit_messages(ws).on_upgrade(move |socket| async move {
+    let connections = metrics::WEBSOCKET_CONNECTIONS.clone();
+    limits::upgrade_counted(ws, connections, move |socket| async move {
         let _permit = permit;
         handle_stream_socket(state, quota, socket).await;
     })
@@ -324,7 +314,6 @@ pub(crate) async fn ws_stream_handler(
 
 /// Handle the WebSocket connection for streaming
 async fn handle_stream_socket(state: AppState, quota: Option<ClientQuota>, mut socket: WebSocket) {
-    let _guard = ConnectionGuard; // Ensures connection count is decremented on exit
     info!("New streaming WebSocket connection");
 
     let Some((symbols, initial_rules)) = wait_for_subscription(&mut socket, quota.as_ref()).await
