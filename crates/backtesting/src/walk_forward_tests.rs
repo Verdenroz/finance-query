@@ -719,3 +719,24 @@ fn aggregate_annualises_over_the_out_of_sample_spans_only() {
         metrics.max_idle_secs
     );
 }
+
+#[test]
+fn default_step_aggregate_keeps_the_time_between_touching_windows() {
+    // Expected values are the unshifted stitch: touching windows skip no bars.
+    let candles = rising_weekday_candles(80);
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+    let config = BacktestConfig::builder().build().unwrap();
+    let report = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(20)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |_| ExitThenReenter)
+        .unwrap();
+
+    assert_eq!(report.windows.len(), 6);
+    let metrics = &report.aggregate_metrics;
+    assert_eq!(metrics.annualized_return, Some(0.06693363371728189));
+    assert_eq!(metrics.time_in_market, 0.2891566265060241);
+    assert_eq!(metrics.max_idle_secs, 518_400);
+}

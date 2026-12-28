@@ -98,7 +98,8 @@ pub struct WalkForwardReport {
     pub windows: Vec<WindowResult>,
     /// Aggregate performance metrics computed from the concatenated OOS equity
     /// curves. Annualised return, time in market and the longest idle stretch
-    /// count only the time inside OOS windows, not the bars between them.
+    /// leave out the bars skipped between OOS windows when `step_bars` exceeds
+    /// `out_of_sample_bars`.
     pub aggregate_metrics: PerformanceMetrics,
     /// Fraction of OOS windows that were profitable (0.0 to 1.0)
     pub consistency_ratio: f64,
@@ -230,6 +231,7 @@ impl WalkForwardConfig {
         let consistency_ratio = calculate_consistency_ratio(&windows);
         let aggregate_metrics = aggregate_oos_metrics(
             &windows,
+            candles,
             self.config.risk_free_rate,
             self.config.bars_per_year,
         );
@@ -404,11 +406,13 @@ fn calculate_consistency_ratio(windows: &[WindowResult]) -> f64 {
 ///
 /// Concatenates trades and stitches OOS equity curves so each window starts
 /// from the previous window's ending equity. Each window is shifted back by
-/// the time between it and the window before, so the time-based metrics
-/// (annualised return, time in market, longest idle stretch) measure the
-/// out-of-sample spans only, not the untested bars between them.
+/// the time from the bar after the previous window's last to its own first
+/// bar, so the time-based metrics (annualised return, time in market, longest
+/// idle stretch) leave out bars skipped between windows. Touching windows are
+/// not shifted.
 fn aggregate_oos_metrics(
     windows: &[WindowResult],
+    candles: &[Candle],
     risk_free_rate: f64,
     bars_per_year: f64,
 ) -> PerformanceMetrics {
@@ -420,7 +424,9 @@ fn aggregate_oos_metrics(
         .scan((0_i64, None::<i64>), |(offset, prev_last), w| {
             let curve = &w.out_of_sample.equity_curve;
             if let (Some(prev), Some(first)) = (*prev_last, curve.first()) {
-                *offset += first.timestamp - prev;
+                let next = candles.partition_point(|c| c.timestamp <= prev);
+                let resumes = candles.get(next).map_or(first.timestamp, |c| c.timestamp);
+                *offset += first.timestamp - resumes;
             }
             if let Some(last) = curve.last() {
                 *prev_last = Some(last.timestamp);
