@@ -184,13 +184,13 @@ pub async fn fetch_chart_range_response(
     Ok(chart(symbol, interval, None, candles))
 }
 
-/// Midnight in New York of the New York date holding `seconds`.
+/// Midnight in New York of the UTC date holding `seconds`, the stamp of that
+/// date's daily bar. Callers encode a date-only start as UTC midnight.
 fn new_york_midnight(seconds: i64) -> i64 {
-    let zone = chrono_tz::America::New_York;
     chrono::DateTime::from_timestamp(seconds, 0)
         .and_then(|utc| {
-            let day = utc.with_timezone(&zone).date_naive();
-            zone.from_local_datetime(&day.and_time(chrono::NaiveTime::MIN))
+            chrono_tz::America::New_York
+                .from_local_datetime(&utc.date_naive().and_time(chrono::NaiveTime::MIN))
                 .earliest()
         })
         .map_or(seconds, |midnight| midnight.timestamp())
@@ -459,6 +459,34 @@ mod tests {
 
         let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
         assert_eq!(days, vec![1_796_965_200, 1_797_224_400]);
+    }
+
+    #[tokio::test]
+    async fn a_utc_midnight_start_excludes_the_session_before_it() {
+        let bar = serde_json::json!({"1. open": "1", "2. high": "1",
+            "3. low": "1", "4. close": "1", "5. volume": "1"});
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_body(
+                serde_json::json!({"Time Series (Daily)": {"2026-12-10": bar, "2026-12-11": bar}})
+                    .to_string(),
+            )
+            .create_async()
+            .await;
+
+        // 2026-12-11T00:00:00Z to 2026-12-11T23:59:59Z.
+        let chart = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_796_947_200, 1_797_033_599),
+        )
+        .await
+        .unwrap();
+
+        let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
+        assert_eq!(days, vec![1_796_965_200]);
     }
 
     #[tokio::test]
