@@ -182,7 +182,7 @@ impl AlphaVantageClient {
 
             let payload = serde_json::from_slice::<Value>(&bytes).ok();
             if let Some(payload) = &payload {
-                Self::check_error_payload(payload, &self.api_key, symbol_param(params))?;
+                Self::check_error_payload(payload, &self.api_key, symbol_param(params).as_deref())?;
             }
 
             let json = payload.ok_or_else(|| {
@@ -223,7 +223,12 @@ impl AlphaVantageClient {
                 .map_err(|error| self.map_transport_error(&error))?;
 
             Self::check_status(status)?;
-            Self::check_csv(&body, header, &self.api_key, symbol_param(params))?;
+            Self::check_csv(
+                &body,
+                header,
+                &self.api_key,
+                symbol_param(params).as_deref(),
+            )?;
             Ok(body)
         }
         .await
@@ -256,10 +261,18 @@ impl AlphaVantageClient {
     }
 }
 
-fn symbol_param<'a>(params: &[(&str, &'a str)]) -> Option<&'a str> {
-    params
-        .iter()
-        .find_map(|&(key, value)| (key == "symbol").then_some(value))
+/// The symbol a request names: its `symbol`, or the `from_currency` and
+/// `to_currency` pair spelled `ABCUSD`.
+fn symbol_param(params: &[(&str, &str)]) -> Option<String> {
+    let param = |name: &str| {
+        params
+            .iter()
+            .find_map(|&(key, value)| (key == name).then_some(value))
+    };
+    param("symbol").map(str::to_string).or_else(|| {
+        let (from, to) = (param("from_currency")?, param("to_currency")?);
+        Some(format!("{from}{to}"))
+    })
 }
 
 /// Throttled CSV endpoints answer with the header and then the first letters of
