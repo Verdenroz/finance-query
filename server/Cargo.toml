@@ -68,6 +68,7 @@ lazy_static = "1.5"
 
 [dev-dependencies]
 # Testing
+async-trait = "0.1"
 tower = "0.5"
 mockito.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
