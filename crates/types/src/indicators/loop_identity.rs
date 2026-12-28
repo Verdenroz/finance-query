@@ -175,20 +175,15 @@ fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 
 fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    if data.len() < period {
+    let need = 2 * period - 1;
+    if data.len() < need {
         return Err(IndicatorError::InsufficientData {
-            need: period,
+            need,
             got: data.len(),
         });
     }
 
     let ema1 = ema_raw(data, period);
-    if ema1.len() < period {
-        return Err(IndicatorError::InsufficientData {
-            need: 2 * period - 1,
-            got: data.len(),
-        });
-    }
     let ema2 = ema_raw(&ema1, period);
 
     let mut result = vec![None; data.len()];
@@ -204,27 +199,16 @@ fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
 
 fn tema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    if data.len() < period {
+    let need = 3 * period - 2;
+    if data.len() < need {
         return Err(IndicatorError::InsufficientData {
-            need: period,
+            need,
             got: data.len(),
         });
     }
 
     let ema1 = ema_raw(data, period);
-    if ema1.len() < period {
-        return Err(IndicatorError::InsufficientData {
-            need: 2 * period - 1,
-            got: data.len(),
-        });
-    }
     let ema2 = ema_raw(&ema1, period);
-    if ema2.len() < period {
-        return Err(IndicatorError::InsufficientData {
-            need: 3 * period - 2,
-            got: data.len(),
-        });
-    }
     let ema3 = ema_raw(&ema2, period);
 
     let mut result = vec![None; data.len()];
