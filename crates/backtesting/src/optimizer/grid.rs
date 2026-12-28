@@ -99,10 +99,12 @@ impl GridSearch {
     /// `symbol` is used only for labelling in the returned results.
     ///
     /// `factory` receives the current parameter map and returns a strategy
-    /// instance. Combinations that exceed the strategy's warmup period are
-    /// silently skipped.
+    /// instance. Combinations whose backtest fails, such as a warmup longer
+    /// than the candle series, are skipped and counted in the report.
     ///
-    /// Returns an error when the grid is empty or all combinations were skipped.
+    /// Returns an error when no parameters are defined, a range expands to no
+    /// values, the config or candle order fails validation, every combination
+    /// was skipped, or every combination scored NaN on the target metric.
     pub fn run<S, F>(
         &self,
         symbol: &str,
@@ -183,8 +185,8 @@ impl GridSearch {
         if total_combinations == 0 {
             return Err(BacktestError::invalid_param(
                 "params",
-                "all parameter ranges produced empty value sets \
-                 (hint: float_bounds is not compatible with GridSearch — use BayesianSearch)",
+                "a parameter range produced an empty value set \
+                 (hint: float_bounds is not compatible with GridSearch; use BayesianSearch)",
             ));
         }
 
@@ -227,7 +229,10 @@ impl GridSearch {
         if results.is_empty() {
             return Err(BacktestError::invalid_param(
                 "candles",
-                "no parameter combination had enough data to run",
+                format!(
+                    "no parameter combination ran: {insufficient_data} had too little data, \
+                     {skipped_errors} failed with another error"
+                ),
             ));
         }
 
