@@ -37,7 +37,9 @@ use ticker_fundamentals_extra::TickerFundamentalsExtraQuery;
 use ticker_fundamentals_ttm::TickerFundamentalsTtmQuery;
 use ticker_holders::TickerHoldersQuery;
 
+use super::error::bad_request;
 use super::types::{batch::GqlBatchError, options::GqlOptions};
+use crate::limits::NO_SYMBOLS;
 
 /// Normalize a GraphQL `lang` argument to a canonical translation target.
 fn resolve_gql_lang(lang: Option<&str>) -> Option<String> {
@@ -64,6 +66,14 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
                 .to_string(),
         })
         .collect()
+}
+
+/// Refuse a symbol list holding only blanks before anything is fetched or cached.
+fn require_symbols(symbols: &[String]) -> async_graphql::Result<()> {
+    if symbols.iter().all(|s| s.trim().is_empty()) {
+        return Err(bad_request(NO_SYMBOLS));
+    }
+    Ok(())
 }
 
 /// REST JSON objects are unordered and a cached map keeps the spelling of the

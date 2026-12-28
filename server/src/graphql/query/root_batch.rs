@@ -2,7 +2,10 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{GqlTicker, build_gql_options, extract_batch_errors, order_by_input, resolve_gql_lang};
+use super::{
+    GqlTicker, build_gql_options, extract_batch_errors, order_by_input, require_symbols,
+    resolve_gql_lang,
+};
 use crate::AppState;
 use crate::graphql::error::{date_or_epoch, from_gql_json, to_gql_error};
 use crate::graphql::types::{
@@ -46,6 +49,7 @@ impl RootBatchQuery {
             String,
         >,
     ) -> Result<GqlQuotesBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
@@ -81,6 +85,7 @@ impl RootBatchQuery {
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
         #[graphql(default)] patterns: bool,
     ) -> Result<GqlChartsBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let json = crate::services::chart::get_batch_charts(
@@ -119,6 +124,7 @@ impl RootBatchQuery {
         #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
     ) -> Result<GqlSparkBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let json =
@@ -152,6 +158,7 @@ impl RootBatchQuery {
         )]
         date: Option<String>,
     ) -> Result<GqlOptionsBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let date = date.map(|d| date_or_epoch("date", &d)).transpose()?;
@@ -185,6 +192,7 @@ impl RootBatchQuery {
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::Max")] range: GqlTimeRange,
     ) -> Result<GqlSplitsBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let json = crate::services::events::get_batch_splits(
@@ -222,6 +230,7 @@ impl RootBatchQuery {
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::Max")] range: GqlTimeRange,
     ) -> Result<GqlCapitalGainsBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let json = crate::services::events::get_batch_capital_gains(
@@ -262,6 +271,7 @@ impl RootBatchQuery {
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::Max")] range: GqlTimeRange,
     ) -> Result<GqlDividendsBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let json = crate::services::events::get_batch_dividends(
@@ -300,6 +310,7 @@ impl RootBatchQuery {
         #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
         #[graphql(default_with = "GqlTimeRange::OneYear")] range: GqlTimeRange,
     ) -> Result<GqlIndicatorsBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let json = crate::services::indicators::get_batch_indicators(
@@ -339,6 +350,7 @@ impl RootBatchQuery {
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default = 5)] limit: u32,
     ) -> Result<GqlRecommendationsBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let json = crate::services::analysis::get_batch_recommendations(&state.cache, refs, limit)
@@ -377,6 +389,7 @@ impl RootBatchQuery {
         )]
         metrics: Option<Vec<String>>,
     ) -> Result<GqlFinancialsBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let json = crate::services::financials::get_batch_financials(

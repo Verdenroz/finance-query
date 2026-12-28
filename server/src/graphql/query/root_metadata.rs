@@ -3,7 +3,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::extract_batch_errors;
+use super::{extract_batch_errors, require_symbols};
 use crate::AppState;
 use crate::graphql::error::{
     bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
@@ -334,6 +334,7 @@ impl RootMetadataQuery {
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
     ) -> Result<GqlCalendarBatch> {
+        require_symbols(&symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let mut json = crate::services::calendar::get_calendar(

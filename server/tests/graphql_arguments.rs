@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use finance_query::{Interval, Providers, TimeRange};
+use finance_query_server::limits::NO_SYMBOLS;
 use finance_query_server::params::RiskQuery;
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
 
@@ -91,4 +92,34 @@ async fn risk_defaults_to_one_day_over_one_year_as_on_rest() {
 async fn a_negative_treasury_year_is_a_bad_request() {
     let query = r#"{ treasuryYields(year: -1) { pageInfo { hasNextPage } } }"#;
     assert_eq!(status_of(query).await, Some(400));
+}
+
+#[tokio::test]
+async fn an_empty_symbol_list_is_a_bad_request() {
+    let roots = [
+        "quotes(symbols: LIST) { __typename }",
+        "charts(symbols: LIST) { __typename }",
+        "spark(symbols: LIST) { __typename }",
+        "optionsBatch(symbols: LIST) { __typename }",
+        "splitsBatch(symbols: LIST) { __typename }",
+        "capitalGainsBatch(symbols: LIST) { __typename }",
+        "dividendsBatch(symbols: LIST) { __typename }",
+        "indicatorsBatch(symbols: LIST) { __typename }",
+        "recommendationsBatch(symbols: LIST) { __typename }",
+        "financialsBatch(symbols: LIST, statement: INCOME) { __typename }",
+        "calendar(symbols: LIST) { __typename }",
+    ];
+    for root in roots {
+        for list in ["[]", r#"[" ", ""]"#] {
+            let query = format!("{{ {} }}", root.replace("LIST", list));
+            let response = execute(&query).await;
+            let error = response.errors.first().expect(&query);
+            assert!(
+                error.message.contains(NO_SYMBOLS),
+                "{query}: {}",
+                error.message
+            );
+            assert_eq!(status_of(&query).await, Some(400), "{query}");
+        }
+    }
 }
