@@ -186,8 +186,9 @@ impl ParamRange {
 
     /// Expand the range into a flat `Vec<ParamValue>` for grid enumeration.
     ///
-    /// Returns an empty `Vec` when the step is `≤ 0`, which causes [`GridSearch`]
-    /// to return an error. This is intentional for [`float_bounds`] ranges.
+    /// Returns an empty `Vec` when the step is `≤ 0` or `end < start`, which
+    /// causes [`GridSearch`] to return an error. This is intentional for
+    /// [`float_bounds`] ranges.
     ///
     /// [`float_bounds`]: ParamRange::float_bounds
     pub(crate) fn expand(&self) -> Vec<ParamValue> {
@@ -205,7 +206,7 @@ impl ParamRange {
                 v
             }
             ParamRange::FloatRange { start, end, step } => {
-                if *step <= 0.0 {
+                if *step <= 0.0 || end < start {
                     return vec![];
                 }
                 // Round the step count to avoid accumulated floating-point error.

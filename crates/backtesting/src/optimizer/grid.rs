@@ -351,6 +351,12 @@ mod tests {
     }
 
     #[test]
+    fn test_reversed_ranges_expand_to_nothing() {
+        assert!(ParamRange::float_range(0.5, 0.1, 0.1).expand().is_empty());
+        assert!(ParamRange::int_range(5, 1, 1).expand().is_empty());
+    }
+
+    #[test]
     fn test_float_bounds_expand_returns_empty() {
         // float_bounds has step=0.0, which is intentionally invalid for GridSearch.
         let r = ParamRange::float_bounds(0.1, 0.9);
