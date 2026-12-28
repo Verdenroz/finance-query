@@ -687,7 +687,8 @@ pub struct IpoCalendarEntryDTO {
     pub name: Option<String>,
     /// IPO date
     pub ipo_date: Option<String>,
-    /// Price range (e.g., `"$15-$17"`)
+    /// Price range as `low-high` (e.g., `"15.00-17.00"`), or one price when
+    /// both bounds are equal
     pub price_range: Option<String>,
     /// Exchange
     pub exchange: Option<String>,
