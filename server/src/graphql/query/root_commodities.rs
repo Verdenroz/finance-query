@@ -98,9 +98,6 @@ impl RootCommodityQuery {
         from_gql_json(json)
     }
 
-    /// Aggregate performance for every sector, provider-routed via
-    /// `Providers::market()` (Yahoo screener fan-out, keyless). Distinct from
-    /// `sector`, a per-sector Yahoo-only shortcut.
     /// Additions and removals from an index's constituent list.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn index_constituent_changes(
@@ -143,6 +140,9 @@ impl RootCommodityQuery {
         from_gql_json(json)
     }
 
+    /// Aggregate performance for every sector, provider-routed via
+    /// `Providers::market()` (Yahoo per-sector overview pages, keyless). Distinct
+    /// from `sector`, a per-sector Yahoo-only shortcut.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn sector_performance(
         &self,

@@ -4723,9 +4723,6 @@ type QueryRoot {
 	"""
 	indexConstituents(symbol: String!): [GqlIndexConstituent!]!
 	"""
-	Aggregate performance for every sector, provider-routed via
-	`Providers::market()` (Yahoo screener fan-out, keyless). Distinct from
-	`sector`, a per-sector Yahoo-only shortcut.
 	Additions and removals from an index's constituent list.
 	"""
 	indexConstituentChanges(		symbol: String!,
@@ -4747,6 +4744,11 @@ type QueryRoot {
 		"""
 		limit: Int! = 30
 	): [GqlSectorPerformanceHistory!]!
+	"""
+	Aggregate performance for every sector, provider-routed via
+	`Providers::market()` (Yahoo per-sector overview pages, keyless). Distinct
+	from `sector`, a per-sector Yahoo-only shortcut.
+	"""
 	sectorPerformance: [GqlMarketSectorPerformance!]!
 	"""
 	Price/earnings ratios by sector, provider-routed via
