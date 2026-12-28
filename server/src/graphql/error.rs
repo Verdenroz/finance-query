@@ -211,6 +211,9 @@ pub fn client_message(err: &FinanceError) -> String {
     }
     let text = err.to_string();
     match text.find(LIBRARY_ROUTING_HINT) {
+        Some(at) if text[..at].matches('(').count() > text[..at].matches(')').count() => {
+            format!("{})", &text[..at])
+        }
         Some(at) => text[..at].to_string(),
         None => text,
     }
@@ -219,7 +222,7 @@ pub fn client_message(err: &FinanceError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query::{Operation, Provider};
+    use finance_query::{Capability, Operation, Provider};
 
     fn gql_status(err: &Error) -> Option<async_graphql::Value> {
         err.extensions
@@ -468,5 +471,14 @@ mod tests {
             assert!(!msg.contains("Providers::builder"), "{msg}");
             assert!(!msg.contains("route it"), "{msg}");
         }
+    }
+
+    #[test]
+    fn dropping_the_routing_hint_keeps_the_candidate_list_closed() {
+        let err = FinanceError::no_provider_available(Capability::QUOTE, vec![Provider::Yahoo]);
+        assert_eq!(
+            client_message(&err),
+            "no provider available for quote (supported by: yahoo)"
+        );
     }
 }
