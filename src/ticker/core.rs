@@ -177,10 +177,12 @@ impl TickerBuilder {
     ///
     /// # Errors
     ///
-    /// Returns [`FinanceError::InvalidParameter`] when a connection setter is
-    /// combined with a provider set from `Providers::ticker` or a shared
-    /// [`client`](Self::client), or when both of those are given.
+    /// Returns [`FinanceError::InvalidParameter`] when the symbol is blank or a
+    /// bare `.` or `..`, when a connection setter is combined with a provider
+    /// set from `Providers::ticker` or a shared [`client`](Self::client), or
+    /// when both of those are given.
     pub async fn build(self) -> Result<Ticker> {
+        let symbol = finance_query_yahoo::adapters::yahoo::validate_symbol(&self.symbol)?.into();
         check_connection_setters(
             self.config_setter,
             self.injected_providers.is_some(),
@@ -203,7 +205,7 @@ impl TickerBuilder {
             )
         };
         Ok(Ticker {
-            symbol: self.symbol,
+            symbol,
             providers,
             cache_mode: self.cache_mode,
             include_logo: self.include_logo,
@@ -364,6 +366,9 @@ fn note_dividend_failure(result: &mut backtesting::BacktestResult, error: Option
 
 impl Ticker {
     /// Creates a new ticker with default configuration.
+    ///
+    /// The symbol is trimmed. A blank symbol, or a bare `.` or `..`, fails
+    /// with [`FinanceError::InvalidParameter`] before any request.
     pub async fn new(symbol: impl Into<String>) -> Result<Self> {
         Self::builder(symbol).build().await
     }
@@ -1739,6 +1744,36 @@ mod tests {
     async fn lang_is_not_validated_at_build() {
         let ticker = Ticker::builder("AAPL").lang("!").build().await;
         assert!(ticker.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_blank_symbol_is_rejected_before_any_request() {
+        for symbol in ["", "  ", ".", " .. "] {
+            let provider = CountingProvider::new();
+            let built = Ticker::builder(symbol)
+                .with_provider_set(provider_set(Arc::clone(&provider)))
+                .build()
+                .await;
+            let result = match built {
+                Ok(ticker) => ticker.quote::<Both>().await.map(|_| ()),
+                Err(error) => Err(error),
+            };
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "symbol"),
+                "{symbol:?}: {result:?}"
+            );
+            assert_eq!(provider.quotes(), 0, "{symbol:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_symbol_is_trimmed() {
+        let ticker = Ticker::builder(" AAPL ")
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        assert_eq!(ticker.symbol(), "AAPL");
     }
 
     async fn rejected_setter(builder: TickerBuilder) -> String {
