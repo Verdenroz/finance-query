@@ -3,7 +3,7 @@
 use async_graphql::{Context, Object, Result};
 
 use super::{
-    GqlTicker, build_gql_options, extract_batch_errors, order_by_input, require_symbols,
+    GqlTicker, build_gql_options, extract_batch_errors, non_blank, order_by_input, require_symbols,
     resolve_gql_lang,
 };
 use crate::AppState;
@@ -404,6 +404,7 @@ impl RootBatchQuery {
         .map_err(to_gql_error)?;
 
         let errors = extract_batch_errors(&json, &symbols);
+        let metrics = non_blank(metrics);
         let metric_set: Option<std::collections::HashSet<&str>> = metrics
             .as_ref()
             .map(|m| m.iter().map(|s| s.as_str()).collect());

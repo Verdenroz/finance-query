@@ -76,6 +76,17 @@ fn require_symbols(symbols: &[String]) -> async_graphql::Result<()> {
     Ok(())
 }
 
+/// A list argument holding only blanks counts as omitted, as on REST.
+fn non_blank(list: Option<Vec<String>>) -> Option<Vec<String>> {
+    let list: Vec<String> = list?
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect();
+    (!list.is_empty()).then_some(list)
+}
+
 /// REST JSON objects are unordered and a cached map keeps the spelling of the
 /// request that filled it, so batch resolvers restore the caller's symbol order
 /// and spelling here. Symbols the caller did not send sort last.
@@ -190,6 +201,15 @@ impl GqlTicker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_blank_list_argument_counts_as_omitted() {
+        let list = |items: &[&str]| Some(items.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(non_blank(list(&[])), None);
+        assert_eq!(non_blank(list(&[" ", ""])), None);
+        assert_eq!(non_blank(list(&[" a ", ""])), list(&["a"]));
+        assert_eq!(non_blank(None), None);
+    }
 
     #[test]
     fn order_by_input_follows_symbols_and_sorts_unknown_last() {

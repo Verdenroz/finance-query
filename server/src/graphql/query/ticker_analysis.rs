@@ -4,7 +4,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::resolve_gql_lang;
+use super::{non_blank, resolve_gql_lang};
 use crate::AppState;
 use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::types::{
@@ -152,6 +152,7 @@ impl TickerAnalysisQuery {
             "NetCashProvidedByUsedInInvestingActivities",
             "NetCashProvidedByUsedInFinancingActivities",
         ];
+        let concepts = non_blank(concepts);
         let concept_set: Vec<&str> = match &concepts {
             Some(c) => c.iter().map(|s| s.as_str()).collect(),
             None => default_concepts.to_vec(),
