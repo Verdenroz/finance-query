@@ -97,7 +97,7 @@ Kraken serves 1, 5, 15 and 30 minute, 1 hour, 1 day and 1 week candles. `TwoMinu
 
 ## Errors
 
-Kraken answers a rejected request with HTTP 200 and a populated `error` array, so the status code alone never means success. An unknown pair surfaces as `FinanceError::SymbolNotFound`; anything else carries Kraken's own error text.
+Kraken answers a rejected request with HTTP 200 and a populated `error` array, so the status code alone never means success. An unknown pair surfaces as `FinanceError::SymbolNotFound` and a `Rate limit` error as `FinanceError::RateLimited`; other errors carry Kraken's own error text.
 
 ## Rate limits
 
