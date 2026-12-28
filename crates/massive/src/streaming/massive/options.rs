@@ -21,7 +21,7 @@ use finance_query_base::support::streaming::source::{Ready, StreamCommand, Strea
 use finance_query_base::support::streaming::update::OptionType;
 
 use super::{
-    AssetClass, AssetClassExt, BuilderKey, SessionHandler, covers, prune_symbols, quote_side,
+    AssetClass, AssetClassExt, BuilderKey, Patterns, SessionHandler, prune_symbols, quote_side,
     run_massive_session, subscribed_to, wire_price,
 };
 
@@ -101,7 +101,7 @@ impl StreamSource<OptionContractUpdate> for MassiveOptionsSource {
     }
 
     fn subscription_key(&self, symbol: &str) -> String {
-        super::subscription_key(symbol)
+        super::subscription_key(AssetClass::Options, symbol)
     }
 
     async fn run_session(
@@ -150,7 +150,7 @@ pub(crate) struct ContractMerger {
     contracts: HashMap<String, Contract>,
     /// Wire symbols the session subscribes; live events and refreshed
     /// snapshots for any other contract must not recreate state.
-    subscribed: Vec<String>,
+    subscribed: Patterns,
 }
 
 struct Contract {
@@ -189,7 +189,7 @@ impl SessionHandler<OptionContractUpdate> for ContractMerger {
     }
 
     fn on_subscriptions(&mut self, subscribed: &[String]) {
-        self.subscribed = subscribed.to_vec();
+        self.subscribed = Patterns::new(subscribed);
     }
 
     /// A wildcard subscription accumulates one entry per contract in the
@@ -291,7 +291,7 @@ impl ContractMerger {
         snapshot: &OptionsSnapshotDTO,
     ) -> Option<OptionContractUpdate> {
         let ticker = snapshot.details.as_ref()?.ticker.as_deref()?;
-        if !self.subscribed.iter().any(|p| covers(p, ticker)) {
+        if !self.subscribed.covers(ticker) {
             return None;
         }
         let update = snapshot_to_update(snapshot)?;

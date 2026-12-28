@@ -36,7 +36,7 @@ impl StreamSource<OrderBookUpdate> for MassiveBookSource {
     }
 
     fn subscription_key(&self, symbol: &str) -> String {
-        super::subscription_key(symbol)
+        super::subscription_key(AssetClass::Crypto, symbol)
     }
 
     async fn run_session(
