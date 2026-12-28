@@ -28,4 +28,4 @@ export {
 } from "./server.js";
 
 /** The version this client was generated for. */
-export const VERSION = "4.0.0-rc.2";
+export const VERSION = "4.0.0-rc.3";
