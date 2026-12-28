@@ -296,7 +296,7 @@ mod tests {
             .match_query(mockito::Matcher::Any)
             .with_status(200)
             .with_header("content-type", "application/json")
-            .with_body(serde_json::json!({ "error": ["EService:Unavailable"] }).to_string())
+            .with_body(serde_json::json!({ "error": ["EGeneral:Invalid arguments"] }).to_string())
             .create_async()
             .await;
 
@@ -306,9 +306,49 @@ mod tests {
             .unwrap_err();
         match err {
             FinanceError::Provider { context: msg, .. } => {
-                assert!(msg.contains("EService"), "got {msg}")
+                assert!(msg.contains("EGeneral:Invalid arguments"), "got {msg}")
             }
             other => panic!("expected Provider, got {other:?}"),
+        }
+    }
+
+    async fn error_for(kraken_error: &str) -> FinanceError {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/Ticker")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(serde_json::json!({ "error": [kraken_error] }).to_string())
+            .create_async()
+            .await;
+        test_client(&server.url())
+            .ticker("XBTUSD")
+            .await
+            .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn throttling_errors_are_rate_limited() {
+        for text in ["EService:Throttled", "EGeneral:Too many requests"] {
+            let err = error_for(text).await;
+            assert!(
+                matches!(err, FinanceError::RateLimited { .. }),
+                "{text}: {err:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unavailable_or_busy_service_is_a_retriable_server_error() {
+        for text in ["EService:Unavailable", "EService:Busy"] {
+            let err = error_for(text).await;
+            assert!(
+                matches!(err, FinanceError::Server { .. }),
+                "{text}: {err:?}"
+            );
+            assert!(err.is_retriable(), "{text}");
+            assert!(err.to_string().contains(text), "{err}");
         }
     }
 
