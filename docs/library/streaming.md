@@ -190,7 +190,7 @@ Every stream yields `Result` items. Problems the stream recovers from by itself 
 
 | Stream | Ends with |
 |--------|-----------|
-| `PriceStream`, `TradeStream`, `DepthStream`, `OptionsChainStream` | `FinanceError::Stream` of kind `Connect` once `max_reconnect_attempts` reconnects have failed, or `FinanceError::AuthenticationFailed` when Massive rejects the key on a reconnect. A connection the server closes is reconnected like a dropped one |
+| `PriceStream`, `TradeStream`, `DepthStream`, `OptionsChainStream` | `FinanceError::Stream` of kind `Connect` once `max_reconnect_attempts` reconnects have failed, or `FinanceError::AuthenticationFailed` when Massive rejects the key on a reconnect. A Massive stream also ends with `FinanceError::NotEntitled` once Massive refuses its last subscribed channel, and with `FinanceError::Stream` of kind `Protocol` when Massive reports `max_connections`. A connection the server closes is reconnected like a dropped one |
 | `NewsStream` | `FinanceError::Stream` of kind `Connect` when no HTTP client can be built for polling. A source that fails to load is skipped for that poll |
 | `EconomicStream` | The error of a poll FRED rejects for credentials or plan (`AuthenticationFailed`, `NotEntitled`, `ProviderNotConfigured`). Other failed polls are retried on the next interval |
 
@@ -213,7 +213,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 ```
 
 !!! info "Notes"
-    - The stream automatically reconnects with a 3-second backoff on connection loss.
+    - The stream reconnects automatically on connection loss. The first retry waits 3 seconds, and each later one doubles the wait, up to 60 seconds, with jitter.
     - Subscriptions are refreshed every 15 seconds to keep the connection alive.
     - Updates are sent during pre-market, regular, and post-market sessions.
     - Not all fields are populated for every update, because Yahoo only sends changed values.
