@@ -30,7 +30,8 @@ pub struct EtfProfile {
     pub net_expense_ratio: Option<f64>,
     /// Annual portfolio turnover, as a fraction.
     pub portfolio_turnover: Option<f64>,
-    /// Trailing dividend yield, as a fraction.
+    /// Dividend yield as the provider reports it, as a fraction. Yahoo's is the
+    /// forward yield.
     pub dividend_yield: Option<f64>,
     /// Inception date (`YYYY-MM-DD`).
     #[cfg_attr(feature = "dataframe", dataframe(date))]
