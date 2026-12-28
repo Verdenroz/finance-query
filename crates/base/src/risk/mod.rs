@@ -89,8 +89,8 @@ pub struct RiskSummary {
     pub omega_ratio: Option<f64>,
     /// Kelly Criterion: optimal fraction of capital to risk, treating each
     /// positive-return period as a "win" and each negative-return period as a
-    /// "loss". `None` when there are no returns, or when unbounded: no losing
-    /// periods and positive wins.
+    /// "loss"; flat periods count as neither. `None` when there are no
+    /// returns, or when unbounded: no losing periods and positive wins.
     pub kelly_criterion: Option<f64>,
     /// Annualised Sharpe Ratio with a risk-free rate of 0. `None` when fewer
     /// than 2 periods or zero volatility.
@@ -213,8 +213,12 @@ pub(crate) fn compute_risk_summary_with_periods(
         cvar_99: cvar::historical_cvar_sorted(&sorted, 0.99),
         parametric_cvar_95: stats.map(|(m, s)| cvar::parametric_cvar_with_stats(m, s, 0.95)),
         omega_ratio: omega_ratio(&returns).filter(|_| has_returns),
-        kelly_criterion: kelly_criterion(wl.win_rate, wl.avg_win_percent, wl.avg_loss_percent)
-            .filter(|_| has_returns),
+        kelly_criterion: kelly_criterion(
+            wl.decisive_win_rate,
+            wl.avg_win_percent,
+            wl.avg_loss_percent,
+        )
+        .filter(|_| has_returns),
         sharpe_ratio: stats
             .and_then(|(m, s)| ratios::sharpe_with_stats(m, s, 0.0, periods_per_year)),
         sortino_ratio: sortino_ratio(&returns, 0.0, periods_per_year),
@@ -252,6 +256,18 @@ mod tests {
         assert_eq!(summary.ulcer_index_percent, 0.0);
         assert!(summary.information_ratio.is_none());
         assert!(summary.tracking_error.is_none());
+    }
+
+    #[test]
+    fn kelly_ignores_flat_periods() {
+        let candles: Vec<Candle> = [100.0, 101.0, 101.0, 101.0, 99.99]
+            .into_iter()
+            .map(make_candle)
+            .collect();
+        let kelly = compute_risk_summary(&candles, None)
+            .kelly_criterion
+            .unwrap();
+        assert!(kelly.abs() < 1e-3, "kelly = {kelly}");
     }
 
     #[test]
