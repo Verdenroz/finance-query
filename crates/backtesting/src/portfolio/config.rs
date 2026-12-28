@@ -14,15 +14,20 @@ use crate::error::{BacktestError, Result};
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(tag = "type", content = "weights", rename_all = "snake_case")]
 pub enum AllocationMode {
-    /// Use the base config's `position_size_fraction` of current available cash for each trade.
+    /// Size each trade as the active sizing scheme's fraction of current buying
+    /// power (equity times `max_leverage` minus gross exposure), divided by
+    /// `max_leverage`.
     ///
-    /// Natural "greedy" allocation: new positions are funded from whatever cash is on hand.
+    /// With the default fixed-fraction sizing this is `position_size_fraction`
+    /// of buying power. New positions are funded from whatever buying power is
+    /// left, so profits compound into later entries.
     #[default]
     AvailableCapital,
 
     /// Divide the initial capital equally among all available position slots.
     ///
-    /// Slot count = `max_total_positions` if set, else the number of symbols.
+    /// Slot count is the smaller of `max_total_positions` and the number of
+    /// symbols, or the number of symbols when `max_total_positions` is unset.
     /// The per-slot target is `initial_capital / slots`, capped by available cash.
     ///
     /// # Important: Anchored to Initial Capital
