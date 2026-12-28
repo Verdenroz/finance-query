@@ -1,4 +1,5 @@
 use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 
 use rustls::crypto::aws_lc_rs;
 use rustls::{ClientConfig, RootCertStore};
@@ -42,10 +43,28 @@ pub fn is_permanent(error: &tungstenite::Error) -> bool {
     }
 }
 
-/// Open a WebSocket to `url` over TLS using [`client_config`].
+/// Longest wait for the TCP, TLS and WebSocket handshakes together.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Open a WebSocket to `url` over TLS using [`client_config`], failing with a
+/// [`std::io::ErrorKind::TimedOut`] I/O error when the handshakes take longer than 10 seconds.
 pub async fn connect(url: &str) -> Result<(WsStream, Response), tungstenite::Error> {
+    connect_within(url, CONNECT_TIMEOUT).await
+}
+
+async fn connect_within(
+    url: &str,
+    limit: Duration,
+) -> Result<(WsStream, Response), tungstenite::Error> {
     let connector = Connector::Rustls(client_config()?);
-    tokio_tungstenite::connect_async_tls_with_config(url, None, false, Some(connector)).await
+    let handshake =
+        tokio_tungstenite::connect_async_tls_with_config(url, None, false, Some(connector));
+    tokio::time::timeout(limit, handshake).await.map_err(|_| {
+        tungstenite::Error::Io(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            format!("WebSocket handshake took longer than {limit:?}"),
+        ))
+    })?
 }
 
 #[cfg(test)]
@@ -67,6 +86,30 @@ mod tests {
         assert!(is_permanent(&url));
         assert!(is_permanent(&cert));
         assert!(!is_permanent(&tungstenite::Error::ConnectionClosed));
+    }
+
+    #[tokio::test]
+    async fn a_host_that_never_upgrades_times_out() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (_socket, _) = listener.accept().await.unwrap();
+            std::future::pending::<()>().await;
+        });
+
+        let result = tokio::time::timeout(
+            Duration::from_secs(5),
+            connect_within(&format!("ws://{addr}"), Duration::from_millis(200)),
+        )
+        .await
+        .expect("connect gives up within its limit");
+
+        let error = result.unwrap_err();
+        assert!(
+            matches!(&error, tungstenite::Error::Io(io) if io.kind() == std::io::ErrorKind::TimedOut),
+            "{error}"
+        );
+        assert!(!is_permanent(&error));
     }
 
     #[tokio::test]

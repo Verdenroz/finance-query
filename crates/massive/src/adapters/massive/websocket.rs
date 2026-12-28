@@ -34,6 +34,9 @@ use finance_query_base::support::common::ws_tls;
 
 const MASSIVE_WEBSOCKET_BASE: &str = "wss://socket.massive.com";
 const AUTH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const PING_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+/// A pong answers every ping, so this long without any frame means the path is dead.
+const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
 
 /// WebSocket cluster (asset class).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -275,6 +278,9 @@ pub struct MassiveStreamBuilder {
     api_key: String,
     cluster: ClusterDTO,
     subscriptions: Vec<String>,
+    base_url: String,
+    ping_interval: std::time::Duration,
+    read_timeout: std::time::Duration,
 }
 
 impl MassiveStreamBuilder {
@@ -300,7 +306,7 @@ impl MassiveStreamBuilder {
 
     /// Connect and return a `MassiveStream`.
     pub async fn build(self) -> Result<MassiveStream> {
-        let url = format!("{MASSIVE_WEBSOCKET_BASE}/{}", self.cluster.as_str());
+        let url = format!("{}/{}", self.base_url, self.cluster.as_str());
 
         let (ws_stream, _) = ws_tls::connect(&url).await.map_err(|e| {
             if ws_tls::is_permanent(&e) {
@@ -360,10 +366,17 @@ impl MassiveStreamBuilder {
                 })?;
         }
 
+        let pinger = tokio::spawn(ping_every(
+            std::sync::Arc::clone(&write),
+            self.ping_interval,
+        ));
         Ok(MassiveStream {
             read: Box::pin(read),
             write,
             pending: std::collections::VecDeque::new(),
+            read_timeout: self.read_timeout,
+            read_deadline: Box::pin(tokio::time::sleep(self.read_timeout)),
+            pinger: pinger.abort_handle(),
         })
     }
 }
@@ -381,6 +394,34 @@ pub struct MassiveStream {
     write: SharedSink,
     // One frame carries many events; hold the tail so none are dropped.
     pending: std::collections::VecDeque<MassiveMessage>,
+    read_timeout: std::time::Duration,
+    read_deadline: Pin<Box<tokio::time::Sleep>>,
+    pinger: tokio::task::AbortHandle,
+}
+
+impl Drop for MassiveStream {
+    fn drop(&mut self) {
+        self.pinger.abort();
+    }
+}
+
+/// Ping every `period` so a quiet but healthy connection still sends pongs.
+async fn ping_every(write: SharedSink, period: std::time::Duration) {
+    use futures::SinkExt;
+
+    let mut ticks = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+    loop {
+        ticks.tick().await;
+        if write
+            .lock()
+            .await
+            .send(Message::Ping(Vec::new().into()))
+            .await
+            .is_err()
+        {
+            return;
+        }
+    }
 }
 
 type SharedSink = std::sync::Arc<
@@ -447,6 +488,9 @@ impl MassiveStream {
             api_key,
             cluster: ClusterDTO::Stocks,
             subscriptions: Vec::new(),
+            base_url: MASSIVE_WEBSOCKET_BASE.to_string(),
+            ping_interval: PING_INTERVAL,
+            read_timeout: READ_TIMEOUT,
         })
     }
 
@@ -534,16 +578,27 @@ impl Stream for MassiveStream {
             if let Some(msg) = self.pending.pop_front() {
                 return Poll::Ready(Some(msg));
             }
-            match self.read.as_mut().poll_next(cx) {
-                Poll::Ready(Some(Ok(Message::Text(text)))) => {
-                    self.pending.extend(parse_messages(&text));
+            let frame = match self.read.as_mut().poll_next(cx) {
+                Poll::Ready(Some(Ok(frame))) => frame,
+                Poll::Ready(Some(Err(_))) | Poll::Ready(None) => return Poll::Ready(None),
+                Poll::Pending => {
+                    if self.read_deadline.as_mut().poll(cx).is_ready() {
+                        tracing::warn!(
+                            target: log_target!(),
+                            "No Massive frame or pong in {}s, closing the stream",
+                            self.read_timeout.as_secs_f32()
+                        );
+                        return Poll::Ready(None);
+                    }
+                    return Poll::Pending;
                 }
-                Poll::Ready(Some(Ok(Message::Close(_)))) | Poll::Ready(None) => {
-                    return Poll::Ready(None);
-                }
-                Poll::Ready(Some(Ok(_))) => continue, // skip ping/pong/binary
-                Poll::Ready(Some(Err(_))) => return Poll::Ready(None),
-                Poll::Pending => return Poll::Pending,
+            };
+            let next_deadline = tokio::time::Instant::now() + self.read_timeout;
+            self.read_deadline.as_mut().reset(next_deadline);
+            match frame {
+                Message::Text(text) => self.pending.extend(parse_messages(&text)),
+                Message::Close(_) => return Poll::Ready(None),
+                _ => continue,
             }
         }
     }
@@ -760,5 +815,74 @@ mod tests {
         let mut stream = futures::stream::iter(frames);
         let err = wait_for_authentication(&mut stream, KEY).await.unwrap_err();
         assert!(!format!("{err}").contains(KEY), "{err}");
+    }
+
+    /// A local Massive stand-in that authenticates, then hands the socket to `after_auth`.
+    async fn local_massive<F, Fut>(after_auth: F) -> String
+    where
+        F: FnOnce(tokio_tungstenite::WebSocketStream<tokio::net::TcpStream>) -> Fut
+            + Send
+            + 'static,
+        Fut: std::future::Future<Output = ()> + Send,
+    {
+        use futures::{SinkExt, StreamExt};
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut ws = tokio_tungstenite::accept_async(socket).await.unwrap();
+            ws.next().await.unwrap().unwrap();
+            ws.send(Message::Text(
+                r#"[{"ev":"status","status":"auth_success"}]"#.into(),
+            ))
+            .await
+            .unwrap();
+            after_auth(ws).await;
+        });
+        format!("ws://{addr}")
+    }
+
+    fn local_builder(base_url: String) -> MassiveStreamBuilder {
+        MassiveStreamBuilder {
+            base_url,
+            ping_interval: std::time::Duration::from_millis(100),
+            read_timeout: std::time::Duration::from_millis(400),
+            ..MassiveStream::builder("test-key").unwrap()
+        }
+    }
+
+    #[tokio::test]
+    async fn a_server_that_stops_answering_pings_ends_the_stream() {
+        let url = local_massive(|ws| async move {
+            let _held_open_unread = ws;
+            std::future::pending::<()>().await
+        })
+        .await;
+        let mut stream = local_builder(url).build().await.unwrap();
+
+        let next = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            futures::StreamExt::next(&mut stream),
+        )
+        .await
+        .expect("a dead connection ends the stream");
+        assert!(next.is_none(), "{next:?}");
+    }
+
+    #[tokio::test]
+    async fn a_quiet_server_that_answers_pings_stays_connected() {
+        let url = local_massive(|mut ws| async move {
+            while let Some(Ok(_)) = futures::StreamExt::next(&mut ws).await {}
+        })
+        .await;
+        let mut stream = local_builder(url).build().await.unwrap();
+
+        let next = tokio::time::timeout(
+            std::time::Duration::from_millis(1500),
+            futures::StreamExt::next(&mut stream),
+        )
+        .await;
+        assert!(next.is_err(), "stream ended on a live connection: {next:?}");
     }
 }
