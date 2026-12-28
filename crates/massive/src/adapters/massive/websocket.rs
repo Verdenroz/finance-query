@@ -565,6 +565,7 @@ impl Stream for MassiveStream {
                 Poll::Pending => {
                     if self.read_deadline.as_mut().poll(cx).is_ready() {
                         tracing::warn!(
+                            target: log_target!(),
                             "No Massive frame or pong in {}s, closing the stream",
                             self.read_timeout.as_secs_f32()
                         );
