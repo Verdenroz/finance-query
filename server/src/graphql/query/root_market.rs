@@ -125,7 +125,7 @@ impl RootMarketQuery {
         let state = ctx.data::<AppState>()?;
         let parsed =
             crate::services::feeds::parse_sources(sources.as_deref(), form_type.as_deref())
-                .map_err(async_graphql::Error::new)?;
+                .map_err(bad_request)?;
         let json = crate::services::feeds::get_feeds(&state.cache, &parsed)
             .await
             .map_err(to_gql_error)?;

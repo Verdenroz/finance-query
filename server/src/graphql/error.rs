@@ -123,7 +123,8 @@ pub fn to_gql_error(err: Box<dyn std::error::Error + Send + Sync>) -> Error {
     internal_error(err.to_string())
 }
 
-fn finance_error_to_gql(err: &FinanceError) -> Error {
+/// A library error as a GraphQL error carrying its `code` and HTTP `status`.
+pub fn finance_error_to_gql(err: &FinanceError) -> Error {
     let (code, status) = match err {
         FinanceError::SymbolNotFound { .. } => ("NOT_FOUND", 404),
         FinanceError::InvalidParameter { .. } | FinanceError::Indicator(_) => ("BAD_REQUEST", 400),

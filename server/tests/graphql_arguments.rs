@@ -182,3 +182,34 @@ async fn a_search_asking_for_nothing_is_a_bad_request() {
     assert!(error.message.contains("quotes"), "{}", error.message);
     assert_eq!(status_of(query).await, Some(400));
 }
+
+async fn first_stream_error(query: &str) -> async_graphql::ServerError {
+    use futures_util::StreamExt;
+    let schema = schema().await;
+    let mut stream = schema.execute_stream(query);
+    let response = stream.next().await.expect(query);
+    response.errors.into_iter().next().expect(query)
+}
+
+fn status(error: &async_graphql::ServerError) -> Option<i64> {
+    error
+        .extensions
+        .as_ref()
+        .and_then(|ext| ext.get("status"))
+        .and_then(|v| serde_json::to_value(v).ok())
+        .and_then(|v| v.as_i64())
+}
+
+#[tokio::test]
+async fn input_errors_carry_a_bad_request_status() {
+    let query = r#"{ feeds(sources: ["nope"]) { __typename } }"#;
+    assert_eq!(status_of(query).await, Some(400), "{query}");
+    for query in [
+        r#"subscription { feedStream(sources: ["nope"]) { title } }"#,
+        "subscription { feedStream(sources: []) { title } }",
+        "subscription { priceAlerts(rules: []) { threshold } }",
+    ] {
+        let error = first_stream_error(query).await;
+        assert_eq!(status(&error), Some(400), "{query}: {}", error.message);
+    }
+}
