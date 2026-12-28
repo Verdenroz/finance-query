@@ -241,7 +241,7 @@ impl Patterns {
         }
         let mut buf = [0u8; 32];
         let Some(slot) = buf.get_mut(..key.len()) else {
-            return false;
+            return self.exact.contains(&key.replace('/', "-"));
         };
         for (out, c) in slot.iter_mut().zip(key.bytes()) {
             *out = if c == b'/' { b'-' } else { c };
@@ -780,6 +780,15 @@ mod tests {
             channels_for(AssetClass::Forex, &["C"], subscribed),
             ["C.EUR-USD"]
         );
+    }
+
+    #[test]
+    fn a_long_slashed_key_matches_its_dashed_pattern() {
+        let dashed = format!("{}-USD", "X".repeat(36));
+        assert_eq!(dashed.len(), 40);
+        let patterns = Patterns::new(std::slice::from_ref(&dashed));
+
+        assert!(patterns.covers(&dashed.replace('-', "/")));
     }
 
     #[test]
