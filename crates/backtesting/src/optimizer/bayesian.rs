@@ -322,7 +322,11 @@ impl BayesianSearch {
 
         if all_results.is_empty() {
             return Err(BacktestError::invalid_param(
-                "candles",
+                if insufficient_data == 0 {
+                    "params"
+                } else {
+                    "candles"
+                },
                 format!(
                     "no parameter set ran: {insufficient_data} had too little data, \
                      {skipped_errors} failed with another error"
@@ -856,6 +860,27 @@ mod tests {
         let best = OptimizeMetric::SharpeRatio.score(&report.best.result);
         let first = OptimizeMetric::SharpeRatio.score(&report.results[0].result);
         assert_eq!(best, first);
+    }
+
+    #[test]
+    fn all_failed_evaluations_blame_params_or_candles_by_cause() {
+        let candles = make_candles(&trending_prices(100));
+        let config = BacktestConfig::default();
+        let run = |fast: (i64, i64), slow: (i64, i64)| {
+            BayesianSearch::new()
+                .param("fast", ParamRange::int_bounds(fast.0, fast.1))
+                .param("slow", ParamRange::int_bounds(slow.0, slow.1))
+                .max_evaluations(6)
+                .run("TEST", &candles, &config, |p| {
+                    SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
+                })
+        };
+        let param = |result: Result<OptimizationReport>| match result {
+            Err(BacktestError::InvalidParameter { param, .. }) => param,
+            other => panic!("expected InvalidParameter, got {other:?}"),
+        };
+        assert_eq!(param(run((50, 60), (10, 20))), "params");
+        assert_eq!(param(run((150, 160), (300, 400))), "candles");
     }
 
     #[test]

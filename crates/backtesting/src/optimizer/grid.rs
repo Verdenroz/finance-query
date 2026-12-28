@@ -228,7 +228,11 @@ impl GridSearch {
 
         if results.is_empty() {
             return Err(BacktestError::invalid_param(
-                "candles",
+                if insufficient_data == 0 {
+                    "params"
+                } else {
+                    "candles"
+                },
                 format!(
                     "no parameter combination ran: {insufficient_data} had too little data, \
                      {skipped_errors} failed with another error"
@@ -473,6 +477,29 @@ mod tests {
             let second = OptimizeMetric::TotalReturn.score(&report.results[1].result);
             assert!(first >= second);
         }
+    }
+
+    fn failed_param(result: Result<OptimizationReport>) -> String {
+        match result {
+            Err(BacktestError::InvalidParameter { param, .. }) => param,
+            other => panic!("expected InvalidParameter, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn all_failed_combinations_blame_params_or_candles_by_cause() {
+        let candles = make_candles(&trending_prices(100));
+        let config = BacktestConfig::default();
+        let run = |fast: i64, slow: i64| {
+            GridSearch::new()
+                .param("fast", ParamRange::int_range(fast, fast, 1))
+                .param("slow", ParamRange::int_range(slow, slow, 1))
+                .run("TEST", &candles, &config, |p| {
+                    SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
+                })
+        };
+        assert_eq!(failed_param(run(50, 10)), "params");
+        assert_eq!(failed_param(run(150, 300)), "candles");
     }
 
     #[test]
