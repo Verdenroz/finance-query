@@ -70,6 +70,31 @@ async fn mocked(server: &mockito::ServerGuard) -> (Arc<Providers>, graphql::Fina
 }
 
 #[tokio::test]
+async fn edgar_search_drops_a_blank_forms_value() {
+    let mut server = mockito::Server::new_async().await;
+    let search = server
+        .mock("GET", "/LATEST/search-index")
+        .match_query(mockito::Matcher::Regex("^q=iphone&from=0$".into()))
+        .with_body(r#"{"hits": {"total": {"value": 0}, "hits": []}}"#)
+        .expect_at_least(1)
+        .create_async()
+        .await;
+    let (providers, schema) = mocked(&server).await;
+
+    for forms in ["", " "] {
+        let query =
+            format!(r#"{{ edgarSearch(query: "iphone", forms: "{forms}") {{ totalHits }} }}"#);
+        let response = providers.scope(schema.execute(query)).await;
+        assert!(
+            response.errors.is_empty(),
+            "{forms:?}: {:?}",
+            response.errors
+        );
+    }
+    search.assert_async().await;
+}
+
+#[tokio::test]
 async fn edgar_facts_reads_us_gaap_for_a_blank_taxonomy() {
     let mut server = mockito::Server::new_async().await;
     server

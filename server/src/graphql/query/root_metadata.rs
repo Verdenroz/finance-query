@@ -524,7 +524,7 @@ impl RootMetadataQuery {
         let json = crate::services::edgar::search_edgar(
             &state.cache,
             &query,
-            forms.as_deref(),
+            forms.as_deref().filter(|f| !f.trim().is_empty()),
             start_date,
             end_date,
             from.map(|v| v.max(0) as usize),
