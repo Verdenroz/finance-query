@@ -92,7 +92,7 @@ fn swings(
     if highs.len() != lows.len() {
         return Err(IndicatorError::LengthMismatch);
     }
-    if highs.is_empty() {
+    if highs.len() < 2 {
         return Err(IndicatorError::InsufficientData {
             need: 2,
             got: highs.len(),
@@ -244,6 +244,15 @@ mod tests {
     #[test]
     fn test_zigzag_empty() {
         assert!(zigzag(&[], &[], 0.05).is_err());
+    }
+
+    #[test]
+    fn zigzag_needs_two_bars() {
+        assert!(matches!(
+            zigzag(&[100.0], &[100.0], 0.05),
+            Err(IndicatorError::InsufficientData { need: 2, got: 1 })
+        ));
+        assert!(zigzag(&[100.0, 110.0], &[100.0, 110.0], 0.05).is_ok());
     }
 
     #[test]

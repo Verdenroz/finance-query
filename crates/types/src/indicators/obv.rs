@@ -28,11 +28,8 @@ use super::{IndicatorError, Result};
 /// assert_eq!(result.len(), 5);
 /// ```
 pub fn obv(closes: &[f64], volumes: &[f64]) -> Result<Vec<Option<f64>>> {
-    if closes.len() < 2 {
-        return Err(IndicatorError::InsufficientData {
-            need: 2,
-            got: closes.len(),
-        });
+    if closes.is_empty() {
+        return Err(IndicatorError::InsufficientData { need: 1, got: 0 });
     }
 
     if closes.len() != volumes.len() {
@@ -78,11 +75,11 @@ mod tests {
 
     #[test]
     fn test_obv_insufficient_data() {
-        let closes = vec![100.0];
-        let volumes = vec![1000.0];
-
-        let result = obv(&closes, &volumes);
-        assert!(result.is_err());
+        assert!(matches!(
+            obv(&[], &[]),
+            Err(IndicatorError::InsufficientData { need: 1, got: 0 })
+        ));
+        assert_eq!(obv(&[100.0], &[1000.0]).unwrap(), vec![Some(0.0)]);
     }
 
     #[test]
