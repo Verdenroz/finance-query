@@ -293,3 +293,21 @@ async fn a_blank_risk_benchmark_means_no_benchmark() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_batch_symbol_with_a_comma_is_a_bad_request() {
+    for query in [
+        r#"{ quotes(symbols: ["AAPL,MSFT"]) { __typename } }"#,
+        r#"{ spark(symbols: ["AAPL", "MSFT,GOOG"]) { __typename } }"#,
+        r#"{ calendar(symbols: ["AAPL,MSFT"]) { __typename } }"#,
+    ] {
+        let response = execute(query).await;
+        let error = response.errors.first().expect(query);
+        assert!(
+            error.message.contains("comma"),
+            "{query}: {}",
+            error.message
+        );
+        assert_eq!(status_of(query).await, Some(400), "{query}");
+    }
+}

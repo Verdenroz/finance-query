@@ -69,9 +69,15 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
 }
 
 /// Trim each symbol and drop blanks, as REST does, refusing a list left empty
-/// before anything is fetched or cached.
+/// or an entry holding a comma before anything is fetched or cached.
 fn require_symbols(symbols: Vec<String>) -> async_graphql::Result<Vec<String>> {
-    non_blank(Some(symbols)).ok_or_else(|| bad_request(NO_SYMBOLS))
+    let symbols = non_blank(Some(symbols)).ok_or_else(|| bad_request(NO_SYMBOLS))?;
+    match symbols.iter().find(|s| s.contains(',')) {
+        Some(symbol) => Err(bad_request(format!(
+            "symbol `{symbol}` must not contain a comma"
+        ))),
+        None => Ok(symbols),
+    }
 }
 
 /// Trim a symbol argument, refusing a blank one before anything is fetched or
