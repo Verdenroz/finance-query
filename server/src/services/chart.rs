@@ -108,7 +108,7 @@ pub async fn get_chart(
         .get_or_fetch_complete(
             &cache_key,
             cache::ttl::CHART,
-            cache::is_market_open(),
+            cache::is_market_open_for(&[symbol.as_str()]),
             |chart| has_requested_events(chart, events),
             || async move {
                 let ticker = Ticker::new(&symbol).await?;
@@ -161,6 +161,7 @@ pub async fn get_batch_charts(
     symbols.sort();
     let patterns_str = if patterns { "1" } else { "0" };
     let symbols_key = Cache::symbols_key(&symbols);
+    let market_open = cache::is_market_open_for(&symbols);
     let cache_key = Cache::key(
         "charts",
         &[
@@ -172,43 +173,38 @@ pub async fn get_batch_charts(
     );
 
     cache
-        .get_or_fetch(
-            &cache_key,
-            cache::ttl::CHART,
-            cache::is_market_open(),
-            || async move {
-                let tickers = Tickers::new(symbols).await?;
-                let batch_response = tickers.charts(interval, range).await?;
-                info!(
-                    "Charts fetch complete: {} success, {} errors",
-                    batch_response.success_count(),
-                    batch_response.error_count()
-                );
+        .get_or_fetch(&cache_key, cache::ttl::CHART, market_open, || async move {
+            let tickers = Tickers::new(symbols).await?;
+            let batch_response = tickers.charts(interval, range).await?;
+            info!(
+                "Charts fetch complete: {} success, {} errors",
+                batch_response.success_count(),
+                batch_response.error_count()
+            );
 
-                let mut json = serde_json::to_value(&batch_response)
-                    .map_err(|e| Box::new(e) as ServiceError)?;
+            let mut json =
+                serde_json::to_value(&batch_response).map_err(|e| Box::new(e) as ServiceError)?;
 
-                if patterns
-                    && let serde_json::Value::Object(ref mut top) = json
-                    && let Some(charts_val) = top.get_mut("charts")
-                    && let serde_json::Value::Object(charts_map) = charts_val
-                {
-                    for (symbol, chart) in &batch_response.charts {
-                        if let Some(chart_val) = charts_map.get_mut(symbol)
-                            && let serde_json::Value::Object(m) = chart_val
-                        {
-                            let signals = finance_query::indicators::patterns(&chart.candles);
-                            m.insert(
-                                "patterns".to_string(),
-                                serde_json::to_value(signals).unwrap_or_default(),
-                            );
-                        }
+            if patterns
+                && let serde_json::Value::Object(ref mut top) = json
+                && let Some(charts_val) = top.get_mut("charts")
+                && let serde_json::Value::Object(charts_map) = charts_val
+            {
+                for (symbol, chart) in &batch_response.charts {
+                    if let Some(chart_val) = charts_map.get_mut(symbol)
+                        && let serde_json::Value::Object(m) = chart_val
+                    {
+                        let signals = finance_query::indicators::patterns(&chart.candles);
+                        m.insert(
+                            "patterns".to_string(),
+                            serde_json::to_value(signals).unwrap_or_default(),
+                        );
                     }
                 }
+            }
 
-                Ok(json)
-            },
-        )
+            Ok(json)
+        })
         .await
 }
 
@@ -222,23 +218,19 @@ pub async fn get_spark(
     symbols.sort();
     let symbols_key = Cache::symbols_key(&symbols);
     let cache_key = Cache::key("spark", &[&symbols_key, interval.as_str(), range.as_str()]);
+    let market_open = cache::is_market_open_for(&symbols);
 
     cache
-        .get_or_fetch(
-            &cache_key,
-            cache::ttl::SPARK,
-            cache::is_market_open(),
-            || async move {
-                let tickers = Tickers::new(symbols).await?;
-                let batch_response = tickers.sparks(interval, range).await?;
-                info!(
-                    "Spark fetch complete: {} success, {} errors",
-                    batch_response.success_count(),
-                    batch_response.error_count()
-                );
-                serde_json::to_value(&batch_response).map_err(|e| Box::new(e) as ServiceError)
-            },
-        )
+        .get_or_fetch(&cache_key, cache::ttl::SPARK, market_open, || async move {
+            let tickers = Tickers::new(symbols).await?;
+            let batch_response = tickers.sparks(interval, range).await?;
+            info!(
+                "Spark fetch complete: {} success, {} errors",
+                batch_response.success_count(),
+                batch_response.error_count()
+            );
+            serde_json::to_value(&batch_response).map_err(|e| Box::new(e) as ServiceError)
+        })
         .await
 }
 
