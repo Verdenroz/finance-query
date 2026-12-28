@@ -5,7 +5,7 @@
 
 pub(crate) mod auth;
 pub mod client;
-pub(crate) mod common;
+pub mod common;
 pub(crate) mod endpoints;
 pub mod session;
 pub mod wire;
