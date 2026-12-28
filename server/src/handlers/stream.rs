@@ -640,14 +640,8 @@ async fn wait_for_subscription(
         };
 
         let subscribe = cmd.subscribe.unwrap_or_default();
-        let mut symbols = subscribe.clone();
-        if let Some(rules) = rules.as_ref() {
-            for rule in rules {
-                if !symbols.contains(&rule.symbol) {
-                    symbols.push(rule.symbol.clone());
-                }
-            }
-        }
+        let alerted = rules.iter().flatten().map(|r| &r.symbol);
+        let symbols: HashSet<String> = normalized(subscribe.iter().chain(alerted)).collect();
 
         if symbols.len() > MAX_BATCH {
             let _ = socket.send(error_msg(limits::batch_too_large())).await;
@@ -903,6 +897,25 @@ mod tests {
         assert_eq!(client.set_rules(vec![]), ["AAPL"]);
         assert!(!client.wants("AAPL"));
         assert_eq!(gauge.get(), 0.0);
+    }
+
+    #[tokio::test]
+    async fn the_first_message_limit_counts_distinct_symbols() {
+        let mut socket = stream_socket().await;
+        let symbols: Vec<String> = (0..MAX_BATCH).map(|i| format!("s{i}")).collect();
+        let command = serde_json::json!({
+            "subscribe": symbols,
+            "alerts": [{"symbol": "S0", "condition": "priceAbove", "value": 1.0}],
+        })
+        .to_string();
+        socket
+            .send(TungsteniteMessage::text(command))
+            .await
+            .unwrap();
+        let reply = test_support::round_trip(&mut socket, "not json".to_string())
+            .await
+            .unwrap();
+        assert!(reply.contains("Invalid command"), "{reply}");
     }
 
     #[test]
