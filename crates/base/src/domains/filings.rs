@@ -58,6 +58,9 @@ impl Filings {
     /// The handle's symbol scopes the search unless `filters` already names a
     /// filer identifier; the routed provider resolves it however its own index
     /// requires. Use [`search_all`](Self::search_all) to search every filer.
+    /// A blank `query` fails with
+    /// [`InvalidParameter`](crate::error::FinanceError::InvalidParameter)
+    /// before any request, here and in `search_all`.
     pub async fn search(
         &self,
         query: &str,
@@ -87,6 +90,12 @@ impl Filings {
         query: &str,
         filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
+        if query.trim().is_empty() {
+            return Err(crate::error::FinanceError::invalid_parameter(
+                "query",
+                "must not be blank",
+            ));
+        }
         let query = query.to_string();
         let filters = std::sync::Arc::new(filters.clone());
         self.providers
@@ -275,6 +284,22 @@ mod tests {
                     "{symbol:?}: {result:?}"
                 );
             }
+        }
+    }
+
+    #[tokio::test]
+    async fn search_refuses_a_blank_query() {
+        let providers = ProviderSet::new(Vec::new(), Routes::new(Fetch::Sequential));
+        let filings = Filings::with_providers("AAPL".into(), std::sync::Arc::new(providers));
+        let filters = crate::models::filings::FilingSearchFilters::default();
+        for result in [
+            filings.search("  ", &filters).await,
+            filings.search_all("", &filters).await,
+        ] {
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "query"),
+                "{result:?}"
+            );
         }
     }
 }

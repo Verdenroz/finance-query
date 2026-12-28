@@ -393,8 +393,8 @@ impl EdgarClient {
     /// 100) and `offset`. EDGAR serves fixed pages of 100 hits, so a larger
     /// `limit` costs one request per page. EDGAR serves only the first 10,000
     /// hits, so a `limit` above 10,000 or an `offset` of 10,000 or more is an
-    /// [`FinanceError::InvalidParameter`], as is a `to` date before `from`; a
-    /// failed page fails the call.
+    /// [`FinanceError::InvalidParameter`], as are a blank `query` and a `to`
+    /// date before `from`; a failed page fails the call.
     ///
     /// # Example
     ///
@@ -418,6 +418,12 @@ impl EdgarClient {
         query: &str,
         filters: &FilingSearchFilters,
     ) -> Result<FilingSearchResults> {
+        if query.trim().is_empty() {
+            return Err(FinanceError::invalid_parameter(
+                "query",
+                "must not be blank",
+            ));
+        }
         let limit = match filters.limit {
             Some(0) => {
                 return Err(FinanceError::invalid_parameter(
@@ -787,6 +793,26 @@ mod tests {
 
         assert!(
             matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "to"),
+            "{result:?}"
+        );
+        any.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn search_rejects_a_blank_query_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        let result = client_for(&server)
+            .search("  ", &FilingSearchFilters::default())
+            .await;
+
+        assert!(
+            matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "query"),
             "{result:?}"
         );
         any.assert_async().await;
