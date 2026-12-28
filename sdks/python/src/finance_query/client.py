@@ -1689,7 +1689,6 @@ class Client:
     def get_sector_performance_history(
         self,
         *,
-        cursor: str | None = None,
         fields: str | None = None,
         limit: int | None = None,
     ) -> list[models.GqlSectorPerformanceHistory]:
@@ -1697,7 +1696,7 @@ class Client:
         return self._transport.request(
             "GET",
             "/v2/sector-performance/history",
-            query=query_of({"cursor": cursor, "fields": fields, "limit": limit}),
+            query=query_of({"fields": fields, "limit": limit}),
             into=list[models.GqlSectorPerformanceHistory],
         )
 
@@ -3525,7 +3524,6 @@ class AsyncClient:
     async def get_sector_performance_history(
         self,
         *,
-        cursor: str | None = None,
         fields: str | None = None,
         limit: int | None = None,
     ) -> list[models.GqlSectorPerformanceHistory]:
@@ -3533,7 +3531,7 @@ class AsyncClient:
         return await self._transport.request(
             "GET",
             "/v2/sector-performance/history",
-            query=query_of({"cursor": cursor, "fields": fields, "limit": limit}),
+            query=query_of({"fields": fields, "limit": limit}),
             into=list[models.GqlSectorPerformanceHistory],
         )
 
