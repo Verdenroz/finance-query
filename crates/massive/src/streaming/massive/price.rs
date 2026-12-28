@@ -10,13 +10,12 @@ use std::sync::Arc;
 
 use tokio::sync::{RwLock, broadcast, mpsc};
 
-use crate::adapters::massive::chart::exchange_today;
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
-use super::options::drop_expired;
+use super::options::{ExpiryCheck, drop_expired};
 use super::{
     AssetClass, AssetClassExt, BuilderKey, Patterns, SessionHandler, prune_symbols, quote_side,
     run_massive_session, subscribed_to, wire_price,
@@ -78,9 +77,7 @@ pub(crate) struct PriceMerger {
     /// Wire symbols the session subscribes; events for any other symbol are
     /// late arrivals from an unsubscribe and must not recreate state.
     subscribed: Patterns,
-    today: fn() -> chrono::NaiveDate,
-    /// The exchange date expired contracts were last dropped on.
-    expiry_checked: Option<chrono::NaiveDate>,
+    expiry: ExpiryCheck,
 }
 
 impl SessionHandler<PriceUpdate> for PriceMerger {
@@ -121,19 +118,16 @@ impl PriceMerger {
             snapshots: HashMap::new(),
             traded: HashSet::new(),
             subscribed: Patterns::default(),
-            today: exchange_today,
-            expiry_checked: None,
+            expiry: ExpiryCheck::default(),
         }
     }
 
     /// Once per exchange date, forget contracts that have expired: a wildcard
     /// chain otherwise keeps every contract it ever saw.
     fn drop_expired(&mut self) {
-        let today = (self.today)();
-        if self.expiry_checked == Some(today) {
+        let Some(today) = self.expiry.due() else {
             return;
-        }
-        self.expiry_checked = Some(today);
+        };
         drop_expired(&mut self.snapshots, today);
         let snapshots = &self.snapshots;
         self.traded.retain(|symbol| snapshots.contains_key(symbol));
@@ -818,7 +812,7 @@ mod tests {
     fn contracts_that_expire_are_dropped_on_the_next_exchange_date() {
         let mut merger = PriceMerger::new(AssetClass::Options);
         merger.on_subscriptions(&["O:SPY*".to_string()]);
-        merger.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
         let trade = |symbol: &str| {
             events(&format!(r#"[{{"ev":"T","sym":"{symbol}","p":1.0,"t":1}}]"#)).remove(0)
         };
@@ -826,7 +820,7 @@ mod tests {
         merger.on_event(trade("O:SPY270115C00500000"));
         assert_eq!(merger.snapshots.len(), 2);
 
-        merger.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
         merger.on_event(trade("O:SPY270115C00500000"));
 
         assert_eq!(

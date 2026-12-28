@@ -88,6 +88,33 @@ pub(crate) fn drop_expired<V>(state: &mut HashMap<String, V>, today: chrono::Nai
     });
 }
 
+/// Hands out the exchange date once per date, so state built from a wildcard
+/// chain drops its expired contracts as the date rolls over.
+pub(crate) struct ExpiryCheck {
+    pub(crate) today: fn() -> chrono::NaiveDate,
+    checked: Option<chrono::NaiveDate>,
+}
+
+impl Default for ExpiryCheck {
+    fn default() -> Self {
+        Self {
+            today: exchange_today,
+            checked: None,
+        }
+    }
+}
+
+impl ExpiryCheck {
+    /// Today's exchange date, the first time it is asked on that date.
+    pub(crate) fn due(&mut self) -> Option<chrono::NaiveDate> {
+        let today = (self.today)();
+        (self.checked != Some(today)).then(|| {
+            self.checked = Some(today);
+            today
+        })
+    }
+}
+
 /// Live options-chain source backed by Massive's options cluster.
 pub(crate) struct MassiveOptionsSource {
     greeks_refresh: Option<Duration>,
@@ -160,6 +187,7 @@ pub(crate) struct ContractMerger {
     /// Wire symbols the session subscribes; live events and refreshed
     /// snapshots for any other contract must not recreate state.
     subscribed: Patterns,
+    expiry: ExpiryCheck,
 }
 
 struct Contract {
@@ -194,6 +222,7 @@ impl SessionHandler<OptionContractUpdate> for ContractMerger {
         if !subscribed_to(&self.subscribed, &msg) {
             return Vec::new();
         }
+        self.drop_expired();
         self.apply(msg).into_iter().collect()
     }
 
@@ -246,9 +275,11 @@ impl ContractMerger {
         self.contracts.get_mut(symbol)
     }
 
-    /// Forget contracts that expired before `today`.
-    pub(crate) fn drop_expired(&mut self, today: chrono::NaiveDate) {
-        drop_expired(&mut self.contracts, today);
+    /// Once per exchange date, forget contracts that have expired.
+    pub(crate) fn drop_expired(&mut self) {
+        if let Some(today) = self.expiry.due() {
+            drop_expired(&mut self.contracts, today);
+        }
     }
 
     /// Merge one wire event into the contract's snapshot.
@@ -407,7 +438,7 @@ async fn refresh_snapshots(
 
     loop {
         ticker.tick().await;
-        lock(&merger).drop_expired(exchange_today());
+        lock(&merger).drop_expired();
         // Snapshot the set first: never hold the lock across the HTTP call.
         let subscribed: Vec<String> = subscriptions.read().await.iter().cloned().collect();
 
@@ -514,7 +545,10 @@ mod tests {
 
     fn merger_for(patterns: &[&str]) -> SharedMerger {
         let merger = SharedMerger::default();
-        lock(&merger).on_subscriptions(&patterns.iter().map(|p| p.to_string()).collect::<Vec<_>>());
+        let mut contracts = lock(&merger);
+        contracts.on_subscriptions(&patterns.iter().map(|p| p.to_string()).collect::<Vec<_>>());
+        contracts.expiry.today = || chrono::NaiveDate::from_ymd_opt(2025, 1, 2).unwrap();
+        drop(contracts);
         merger
     }
 
@@ -784,10 +818,6 @@ mod tests {
         assert!(merger.contracts.is_empty());
     }
 
-    fn date(y: i32, m: u32, d: u32) -> chrono::NaiveDate {
-        chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap()
-    }
-
     #[test]
     fn expired_contracts_are_dropped_and_live_ones_kept() {
         let mut merger = ContractMerger::default();
@@ -801,11 +831,32 @@ mod tests {
             )));
         }
 
-        merger.drop_expired(date(2026, 12, 27));
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 27).unwrap();
+        merger.drop_expired();
 
         let mut kept: Vec<&String> = merger.contracts.keys().collect();
         kept.sort();
         assert_eq!(kept, ["O:SPY261227C00500000", "O:SPY270115C00500000"]);
+    }
+
+    #[test]
+    fn a_chain_without_a_refresh_drops_contracts_once_they_expire() {
+        let mut merger = ContractMerger::default();
+        merger.on_subscriptions(&["O:SPY*".to_string()]);
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+        let trade =
+            |symbol: &str| event(&format!(r#"[{{"ev":"T","sym":"{symbol}","p":1.0,"t":1}}]"#));
+        merger.on_event(trade("O:SPY261224C00500000"));
+        merger.on_event(trade("O:SPY270115C00500000"));
+        assert_eq!(merger.contracts.len(), 2);
+
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
+        merger.on_event(trade("O:SPY270115C00500000"));
+
+        assert_eq!(
+            merger.contracts.keys().collect::<Vec<_>>(),
+            ["O:SPY270115C00500000"]
+        );
     }
 
     fn chain() -> Vec<OptionsSnapshotDTO> {
