@@ -58,8 +58,12 @@ impl Filings {
         query: &str,
         filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
-        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
-        self.dispatch_search(Some(symbol), query, filters).await
+        let symbol = match filters.cik {
+            Some(_) => self.symbol().trim(),
+            None => crate::kit::common::validate_symbol(&self.symbol)?,
+        };
+        self.dispatch_search(Some(symbol.to_string()), query, filters)
+            .await
     }
 
     /// Full-text search across every filer via the FILINGS route (currently
@@ -293,5 +297,19 @@ mod tests {
                 "{result:?}"
             );
         }
+    }
+
+    #[tokio::test]
+    async fn search_by_cik_needs_no_handle_symbol() {
+        let providers = ProviderSet::new(Vec::new(), Routes::new(Fetch::Sequential));
+        let filings = Filings::with_providers(" ".into(), std::sync::Arc::new(providers));
+        let filters = crate::models::filings::FilingSearchFilters::default().cik(320193);
+
+        let result = filings.search("revenue", &filters).await;
+
+        assert!(
+            matches!(&result, Err(FinanceError::NoProviderAvailable { .. })),
+            "{result:?}"
+        );
     }
 }
