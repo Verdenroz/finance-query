@@ -385,8 +385,8 @@ async fn refresh_snapshots(
         // tick take as long as the sum of every underlying's round-trip.
         let sender = &broadcast_tx;
         let merger = &merger;
-        let subscribed = &subscribed;
-        futures::stream::iter(underlyings(subscribed.iter().cloned()))
+        let subscriptions = &subscriptions;
+        futures::stream::iter(underlyings(subscribed))
             .map(|underlying| async move {
                 let chain = full_chain_snapshots(&underlying).await;
                 (underlying, chain)
@@ -395,7 +395,10 @@ async fn refresh_snapshots(
             .for_each(|(underlying, chain)| async move {
                 match chain {
                     Ok(snapshots) => {
-                        for update in refresh_updates(merger, subscribed, &snapshots) {
+                        // Re-read: an unsubscribe during the fetch must not bring the chain back.
+                        let current: Vec<String> =
+                            subscriptions.read().await.iter().cloned().collect();
+                        for update in refresh_updates(merger, &current, &snapshots) {
                             let _ = sender.send(update);
                         }
                     }
@@ -790,6 +793,54 @@ mod tests {
             "O:SPY*".to_string(),
         ]);
         assert_eq!(roots, vec!["AAPL", "SPY"]);
+    }
+
+    #[tokio::test]
+    async fn a_refresh_drops_an_underlying_unsubscribed_during_the_fetch() {
+        let subscriptions = Arc::new(RwLock::new(HashSet::from(["O:AAPL*".to_string()])));
+        let mut server = mockito::Server::new_async().await;
+        let during_fetch = Arc::clone(&subscriptions);
+        server
+            .mock("GET", "/v3/snapshot/options/AAPL")
+            .match_query(mockito::Matcher::Any)
+            .with_body_from_request(move |_| {
+                during_fetch.try_write().unwrap().clear();
+                serde_json::json!({
+                    "status": "OK",
+                    "results": [{
+                        "details": {"ticker": "O:AAPL250117C00150000"},
+                        "greeks": {"delta": 0.55}
+                    }]
+                })
+                .to_string()
+                .into()
+            })
+            .create_async()
+            .await;
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            "test-key".into(),
+            Duration::from_secs(5),
+        );
+        key.base_url = Some(server.url());
+        let keys = Arc::new(finance_query_base::support::keys::KeyMap::from([(
+            "massive", key,
+        )]));
+        let (tx, mut rx) = broadcast::channel(16);
+
+        let refresh = tokio::spawn(finance_query_base::support::keys::scope(
+            keys,
+            refresh_snapshots(
+                Duration::from_secs(3600),
+                Arc::clone(&subscriptions),
+                tx,
+                SharedMerger::default(),
+            ),
+        ));
+        let received = tokio::time::timeout(Duration::from_millis(500), rx.recv()).await;
+        refresh.abort();
+
+        assert!(received.is_err(), "{received:?}");
+        assert!(subscriptions.read().await.is_empty());
     }
 
     #[tokio::test]
