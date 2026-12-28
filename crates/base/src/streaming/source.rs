@@ -71,6 +71,12 @@ where
     /// Short identifier for logging (e.g. `"yahoo"`).
     fn id(&self) -> &'static str;
 
+    /// The subscription-set key for `symbol`. A source whose symbols are
+    /// case-insensitive folds spellings here; the default keeps it as given.
+    fn subscription_key(&self, symbol: &str) -> String {
+        symbol.to_string()
+    }
+
     /// Run one connected session until it ends.
     ///
     /// Returns `Ok(())` for a graceful shutdown (a [`StreamCommand::Close`]) and
@@ -280,7 +286,8 @@ where
                     delay.as_secs_f32(),
                     attempt + 1
                 );
-                if !wait_out_backoff(delay, &mut command_rx, &subscriptions).await {
+                if !wait_out_backoff(delay, &mut command_rx, &subscriptions, source.as_ref()).await
+                {
                     info!(target: log_target!(), "{} stream closed during backoff", source.id());
                     break;
                 }
@@ -297,13 +304,17 @@ where
 /// A session that cannot connect never reads its command channel, so a
 /// [`StreamCommand::Close`] sent between attempts would wait for the next
 /// successful connect. Subscribes and unsubscribes are applied to the shared
-/// set so the next session starts with them. Returns `false` when the stream
-/// was closed, or every handle dropped, during the wait.
-async fn wait_out_backoff(
+/// set, keyed by the source, so the next session starts with them. Returns
+/// `false` when the stream was closed, or every handle dropped, during the wait.
+async fn wait_out_backoff<T>(
     delay: Duration,
     command_rx: &mut mpsc::Receiver<StreamCommand>,
     subscriptions: &Arc<RwLock<HashSet<String>>>,
-) -> bool {
+    source: &dyn StreamSource<T>,
+) -> bool
+where
+    T: Clone + Send + 'static,
+{
     let sleep = tokio::time::sleep(delay);
     tokio::pin!(sleep);
     loop {
@@ -312,10 +323,22 @@ async fn wait_out_backoff(
             command = command_rx.recv() => match command {
                 Some(StreamCommand::Close) | None => return false,
                 Some(command) => {
-                    apply_command(&command, subscriptions).await;
+                    apply_command(&keyed(source, command), subscriptions).await;
                 }
             },
         }
+    }
+}
+
+fn keyed<T>(source: &dyn StreamSource<T>, command: StreamCommand) -> StreamCommand
+where
+    T: Clone + Send + 'static,
+{
+    let keys = |symbols: Vec<String>| symbols.iter().map(|s| source.subscription_key(s)).collect();
+    match command {
+        StreamCommand::Subscribe(symbols) => StreamCommand::Subscribe(keys(symbols)),
+        StreamCommand::Unsubscribe(symbols) => StreamCommand::Unsubscribe(keys(symbols)),
+        other => other,
     }
 }
 
@@ -798,6 +821,75 @@ mod tests {
             .await
             .expect("close during backoff did not end the stream");
         assert!(items.iter().all(Result::is_ok), "{items:?}");
+    }
+
+    /// Folds its subscription set and keys to upper case, like a source with
+    /// case-insensitive symbols, and records each session's set. The first
+    /// session drops after ~20ms.
+    #[derive(Default)]
+    struct CaseFoldingSource {
+        sessions: std::sync::Mutex<Vec<HashSet<String>>>,
+    }
+
+    #[async_trait::async_trait]
+    impl StreamSource<PriceUpdate> for CaseFoldingSource {
+        fn id(&self) -> &'static str {
+            "case-folding"
+        }
+
+        fn subscription_key(&self, symbol: &str) -> String {
+            symbol.to_uppercase()
+        }
+
+        async fn run_session(
+            &self,
+            subscriptions: &Arc<RwLock<HashSet<String>>>,
+            _broadcast_tx: &broadcast::Sender<PriceUpdate>,
+            command_rx: &mut mpsc::Receiver<StreamCommand>,
+            ready: &mut Ready,
+        ) -> Result<()> {
+            let set: HashSet<String> = {
+                let mut subs = subscriptions.write().await;
+                *subs = subs.drain().map(|s| s.to_uppercase()).collect();
+                subs.clone()
+            };
+            let first = {
+                let mut sessions = self.sessions.lock().unwrap();
+                sessions.push(set);
+                sessions.len() == 1
+            };
+            ready.signal();
+            if first {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                return Err(FinanceError::stream(StreamErrorKind::Connect, "dropped"));
+            }
+            while let Some(cmd) = command_rx.recv().await {
+                if matches!(cmd, StreamCommand::Close) {
+                    break;
+                }
+            }
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unsubscribe_during_backoff_uses_the_sources_key() {
+        let source = Arc::new(CaseFoldingSource::default());
+        let stream = subscribe(
+            Arc::clone(&source) as Arc<dyn StreamSource<PriceUpdate>>,
+            ["AAPL", "MSFT"],
+            ReconnectConfig::new(Duration::from_millis(300)),
+        )
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        stream.remove(["aapl"]).await;
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        stream.close().await;
+
+        let sessions = source.sessions.lock().unwrap();
+        assert_eq!(sessions.len(), 2, "{sessions:?}");
+        assert_eq!(sessions[1], HashSet::from(["MSFT".to_string()]));
     }
 
     #[test]

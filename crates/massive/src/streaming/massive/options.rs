@@ -100,6 +100,10 @@ impl StreamSource<OptionContractUpdate> for MassiveOptionsSource {
         "massive-options"
     }
 
+    fn subscription_key(&self, symbol: &str) -> String {
+        super::subscription_key(symbol)
+    }
+
     async fn run_session(
         &self,
         subscriptions: &Arc<RwLock<HashSet<String>>>,
@@ -793,6 +797,12 @@ mod tests {
             "O:SPY*".to_string(),
         ]);
         assert_eq!(roots, vec!["AAPL", "SPY"]);
+    }
+
+    #[test]
+    fn subscription_keys_fold_case_like_the_connected_session() {
+        let source = MassiveOptionsSource::new(None);
+        assert_eq!(source.subscription_key(" o:aapl*"), "O:AAPL*");
     }
 
     #[tokio::test]

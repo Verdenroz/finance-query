@@ -41,6 +41,10 @@ impl StreamSource<PriceUpdate> for MassivePriceSource {
         self.class.label()
     }
 
+    fn subscription_key(&self, symbol: &str) -> String {
+        super::subscription_key(symbol)
+    }
+
     async fn run_session(
         &self,
         subscriptions: &Arc<RwLock<HashSet<String>>>,
