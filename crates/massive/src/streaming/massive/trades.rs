@@ -45,7 +45,7 @@ impl StreamSource<TradeTick> for MassiveTradeSource {
     }
 
     fn subscription_key(&self, symbol: &str) -> String {
-        super::subscription_key(symbol)
+        super::subscription_key(self.class, symbol)
     }
 
     async fn run_session(

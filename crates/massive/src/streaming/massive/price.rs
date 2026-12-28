@@ -16,7 +16,7 @@ use finance_query_base::support::streaming::source::{Ready, StreamCommand, Strea
 use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
 use super::{
-    AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, quote_side,
+    AssetClass, AssetClassExt, BuilderKey, Patterns, SessionHandler, prune_symbols, quote_side,
     run_massive_session, subscribed_to, wire_price,
 };
 
@@ -42,7 +42,7 @@ impl StreamSource<PriceUpdate> for MassivePriceSource {
     }
 
     fn subscription_key(&self, symbol: &str) -> String {
-        super::subscription_key(symbol)
+        super::subscription_key(self.class, symbol)
     }
 
     async fn run_session(
@@ -75,7 +75,7 @@ pub(crate) struct PriceMerger {
     traded: HashSet<String>,
     /// Wire symbols the session subscribes; events for any other symbol are
     /// late arrivals from an unsubscribe and must not recreate state.
-    subscribed: Vec<String>,
+    subscribed: Patterns,
 }
 
 impl SessionHandler<PriceUpdate> for PriceMerger {
@@ -87,7 +87,7 @@ impl SessionHandler<PriceUpdate> for PriceMerger {
     }
 
     fn on_subscriptions(&mut self, subscribed: &[String]) {
-        self.subscribed = subscribed.to_vec();
+        self.subscribed = Patterns::new(subscribed);
     }
 
     fn on_unsubscribe(&mut self, removed: &[String], remaining: &HashSet<String>) {
@@ -112,7 +112,7 @@ impl PriceMerger {
             },
             snapshots: HashMap::new(),
             traded: HashSet::new(),
-            subscribed: Vec::new(),
+            subscribed: Patterns::default(),
         }
     }
 
@@ -711,6 +711,84 @@ mod tests {
 
         assert!(emitted.is_empty());
         assert!(!merger.snapshots.contains_key("NVDA"));
+    }
+
+    /// One documented subscription and event per class, as Massive's
+    /// WebSocket docs write them.
+    fn documented() -> [(AssetClass, &'static str, &'static str); 7] {
+        [
+            (
+                AssetClass::Stocks,
+                "AAPL",
+                r#"[{"ev":"T","sym":"AAPL","p":186.19,"s":100,"t":1}]"#,
+            ),
+            (
+                AssetClass::Options,
+                "O:SPY251219C00650000",
+                r#"[{"ev":"T","sym":"O:SPY251219C00650000","p":2.5,"s":1,"t":1}]"#,
+            ),
+            (
+                AssetClass::Forex,
+                "USD-CNH",
+                r#"[{"ev":"C","p":"USD/CNH","a":7.25,"b":7.24,"x":48,"t":1}]"#,
+            ),
+            (
+                AssetClass::Forex,
+                "USD-EUR",
+                r#"[{"ev":"CA","pair":"USD/EUR","o":0.8687,"c":0.86889,"h":0.86889,"l":0.8686,"v":20,"s":1}]"#,
+            ),
+            (
+                AssetClass::Crypto,
+                "BTC-USD",
+                r#"[{"ev":"XT","pair":"BTC-USD","p":65000.5,"s":0.25,"t":1}]"#,
+            ),
+            (
+                AssetClass::Futures,
+                "ESZ5",
+                r#"[{"ev":"T","sym":"ESZ5","p":6000.25,"s":1,"t":1}]"#,
+            ),
+            (
+                AssetClass::Indices,
+                "I:SPX",
+                r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1}]"#,
+            ),
+        ]
+    }
+
+    fn passes(class: AssetClass, subscription: &str, frame: &str) -> bool {
+        let mut merger = PriceMerger::new(class);
+        merger.on_subscriptions(&[class.wire_symbol(subscription)]);
+        !merger.on_event(events(frame).remove(0)).is_empty()
+    }
+
+    #[test]
+    fn a_documented_subscription_lets_its_documented_event_through() {
+        for (class, subscription, frame) in documented() {
+            assert!(
+                passes(class, subscription, frame),
+                "{class:?} {subscription}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_all_symbols_wildcard_covers_every_class() {
+        for (class, _, frame) in documented() {
+            assert!(passes(class, "*", frame), "{class:?}");
+        }
+    }
+
+    #[test]
+    fn unsubscribing_a_dashed_forex_pair_drops_its_slashed_state() {
+        let mut merger = PriceMerger::new(AssetClass::Forex);
+        let pair = AssetClass::Forex.wire_symbol("EUR-USD");
+        merger.on_subscriptions(&[pair]);
+        merger.on_event(events(r#"[{"ev":"C","p":"EUR/USD","a":1.09,"b":1.08,"t":1}]"#).remove(0));
+        assert!(merger.snapshots.contains_key("EUR/USD"));
+        merger.on_subscriptions(&[]);
+        merger.on_unsubscribe(&["EUR-USD".to_string()], &HashSet::new());
+
+        assert!(merger.snapshots.is_empty());
     }
 
     #[test]
