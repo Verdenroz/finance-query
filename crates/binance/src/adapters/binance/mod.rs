@@ -304,6 +304,30 @@ mod tests {
         assert!(matches!(err, FinanceError::RateLimited { .. }), "{err:?}");
     }
 
+    #[tokio::test]
+    async fn ban_and_throttle_statuses_carry_retry_after() {
+        for (status, secs) in [(418, 120), (429, 7)] {
+            let mut server = mockito::Server::new_async().await;
+            let _m = server
+                .mock("GET", "/api/v3/ticker/24hr")
+                .match_query(mockito::Matcher::Any)
+                .with_status(status)
+                .with_header("retry-after", &secs.to_string())
+                .create_async()
+                .await;
+
+            let err = test_client(&server.url())
+                .ticker_24hr("BTCUSDT")
+                .await
+                .unwrap_err();
+            assert_eq!(
+                err.retry_after(),
+                Some(std::time::Duration::from_secs(secs)),
+                "{status}: {err:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_window_within_the_cap_keeps_its_start() {
         let day = 86_400_000;
