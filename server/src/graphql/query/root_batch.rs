@@ -102,7 +102,8 @@ impl RootBatchQuery {
 
         let mut charts = Vec::with_capacity(charts_map.len());
         for (symbol, v) in order_by_input(charts_map, &symbols) {
-            let chart: GqlChart = from_gql_json(v)?;
+            let mut chart: GqlChart = from_gql_json(v)?;
+            chart.symbol.clone_from(&symbol);
             charts.push(GqlSymbolChart { symbol, chart });
         }
         Ok(GqlChartsBatch { charts, errors })
@@ -352,8 +353,9 @@ impl RootBatchQuery {
             .unwrap_or_default();
 
         let mut recommendations = Vec::with_capacity(recs_map.len());
-        for (_, v) in order_by_input(recs_map, &symbols) {
-            let rec: GqlRecommendation = from_gql_json(v)?;
+        for (symbol, v) in order_by_input(recs_map, &symbols) {
+            let mut rec: GqlRecommendation = from_gql_json(v)?;
+            rec.symbol = symbol;
             recommendations.push(rec);
         }
         Ok(GqlRecommendationsBatch {

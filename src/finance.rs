@@ -2,7 +2,7 @@ use crate::constants::Region;
 use crate::constants::industries::Industry;
 use crate::constants::screeners::Screener;
 use crate::constants::sectors::Sector;
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::models::corporate::earnings_transcript::EarningsTranscript;
 use crate::models::discovery::screeners::{ScreenerOptions, ScreenerResults};
 use crate::models::discovery::search::SearchResults;
@@ -555,6 +555,10 @@ pub async fn fear_and_greed() -> Result<crate::models::sentiment::FearAndGreed> 
 /// * `limit` - Number of readings to return, newest first (`1` for just the
 ///   current value; e.g. `30` for the trailing month).
 ///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] if `limit` is zero.
+///
 /// # Examples
 ///
 /// ```no_run
@@ -570,6 +574,12 @@ pub async fn fear_and_greed() -> Result<crate::models::sentiment::FearAndGreed> 
 pub async fn fear_and_greed_crypto(
     limit: u32,
 ) -> Result<Vec<crate::models::sentiment::FearAndGreed>> {
+    if limit == 0 {
+        return Err(FinanceError::invalid_parameter(
+            "limit",
+            "must be at least 1",
+        ));
+    }
     yahoo::market::fear_and_greed::fetch_history(limit).await
 }
 
@@ -627,5 +637,15 @@ mod tests {
 
         let after = yahoo::session::get_or_auth(&config).await.unwrap();
         assert!(std::sync::Arc::ptr_eq(&first, &after));
+    }
+
+    #[tokio::test]
+    async fn a_zero_fear_and_greed_limit_is_rejected_before_any_request() {
+        let err = fear_and_greed_crypto(0).await.unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
     }
 }

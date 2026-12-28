@@ -66,20 +66,31 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
         .collect()
 }
 
-/// REST JSON objects are unordered, so batch resolvers restore the caller's
-/// symbol order here. Symbols the caller did not send sort last.
+/// REST JSON objects are unordered and a cached map keeps the spelling of the
+/// request that filled it, so batch resolvers restore the caller's symbol order
+/// and spelling here. Symbols the caller did not send sort last.
 fn order_by_input(
     map: serde_json::Map<String, serde_json::Value>,
     symbols: &[String],
 ) -> Vec<(String, serde_json::Value)> {
-    let mut entries: Vec<_> = map.into_iter().collect();
-    entries.sort_by_key(|(symbol, _)| {
-        symbols
-            .iter()
-            .position(|s| s.eq_ignore_ascii_case(symbol))
-            .unwrap_or(usize::MAX)
-    });
+    let mut entries: Vec<_> = map
+        .into_iter()
+        .map(|(key, value)| {
+            let position = symbols
+                .iter()
+                .position(|s| *s == key)
+                .or_else(|| symbols.iter().position(|s| s.eq_ignore_ascii_case(&key)));
+            match position {
+                Some(i) => (i, symbols[i].clone(), value),
+                None => (usize::MAX, key, value),
+            }
+        })
+        .collect();
+    entries.sort_by_key(|(position, ..)| *position);
     entries
+        .into_iter()
+        .map(|(_, symbol, value)| (symbol, value))
+        .collect()
 }
 
 /// Convert a library `Options` chain into its GraphQL representation,
@@ -183,6 +194,45 @@ mod tests {
             .map(|(symbol, _)| symbol)
             .collect();
 
-        assert_eq!(ordered, ["MSFT", "AAPL", "GOOG", "ZZZ"]);
+        assert_eq!(ordered, ["msft", "AAPL", "GOOG", "ZZZ"]);
+    }
+
+    #[test]
+    fn order_by_input_labels_entries_with_the_callers_spelling() {
+        let map: serde_json::Map<_, _> = ["aapl", "msft"]
+            .into_iter()
+            .map(|s| (s.to_string(), serde_json::Value::Null))
+            .collect();
+        let symbols = ["AAPL".to_string(), "MSFT".to_string()];
+
+        let ordered: Vec<_> = order_by_input(map, &symbols)
+            .into_iter()
+            .map(|(symbol, _)| symbol)
+            .collect();
+
+        assert_eq!(ordered, ["AAPL", "MSFT"]);
+    }
+
+    #[test]
+    fn order_by_input_keeps_both_spellings_a_caller_sent() {
+        let map: serde_json::Map<_, _> = ["AAPL", "aapl"]
+            .into_iter()
+            .map(|s| (s.to_string(), serde_json::Value::Null))
+            .collect();
+        let symbols = ["aapl".to_string(), "AAPL".to_string()];
+
+        let ordered: Vec<_> = order_by_input(map, &symbols)
+            .into_iter()
+            .map(|(symbol, _)| symbol)
+            .collect();
+
+        assert_eq!(ordered, ["aapl", "AAPL"]);
+    }
+
+    #[test]
+    fn batch_errors_carry_the_callers_spelling() {
+        let json = serde_json::json!({ "errors": { "nope": { "message": "not found" } } });
+        let errors = extract_batch_errors(&json, &["NOPE".to_string()]);
+        assert_eq!(errors[0].symbol, "NOPE");
     }
 }

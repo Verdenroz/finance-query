@@ -15,7 +15,19 @@
 /// Escape a string for safe use as a GraphQL string literal's contents
 /// (caller still wraps the result in `"..."`).
 pub fn escape_gql_string(s: &str) -> String {
-    s.replace('\\', "\\\\").replace('"', "\\\"")
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c < ' ' => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 /// The symbols in a comma-separated list, trimmed, with blank entries dropped.
@@ -1451,5 +1463,35 @@ mod valid_field_tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod escape_tests {
+    use async_graphql::Value;
+    use async_graphql::parser::{parse_query, types::Selection};
+
+    fn parsed_back(raw: &str) -> Value {
+        let query = format!("{{ f(a: \"{}\") }}", super::escape_gql_string(raw));
+        let doc = parse_query(query).unwrap();
+        let (_, operation) = doc.operations.iter().next().unwrap();
+        let Selection::Field(field) = &operation.node.selection_set.node.items[0].node else {
+            panic!("expected a field");
+        };
+        field.node.arguments[0].1.node.clone().into_const().unwrap()
+    }
+
+    #[test]
+    fn line_breaks_round_trip() {
+        for raw in ["a\nb", "a\r\nb"] {
+            assert_eq!(parsed_back(raw), Value::from(raw), "{raw:?}");
+        }
+    }
+
+    #[test]
+    fn control_characters_quotes_and_backslashes_round_trip() {
+        let raw = "a\tb\u{0}\u{8}\u{1f}\"\\n";
+        assert!(!super::escape_gql_string(raw).contains(char::is_control));
+        assert_eq!(parsed_back(raw), Value::from(raw));
     }
 }

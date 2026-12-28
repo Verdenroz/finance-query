@@ -12,6 +12,53 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0-rc.3] - 2026-12-28
+
+Two tools return objects that list the symbols that failed, and the batch
+tools keep their data for any field selection. No tool is added, renamed
+or removed.
+
+### Changed
+
+- **`get_calendar` and `get_indices` return `{events, errors}` and
+  `{quotes, errors}`** where they returned a bare list (#1293).
+- **`get_earnings_surprises` returns `periodEnd` and `reportDate`** in
+  place of `date` (#1227).
+- **`get_treasury_auctions` reads TreasuryDirect** and drops `recordDate`
+  (#1305).
+- **`run_backtest` rejects `"1M"`**, naming `"1m"` and `"1mo"`, where it
+  ran one-minute bars (#1301), and **rejects an `equity_limit` or
+  `trades_limit` of 0**, whose cursor pointed back at the same page
+  (#1318).
+- **`get_calendar` returns events through the end of the last day** and
+  opens on today's New York date, so today's dividends and expirations
+  stay in all day (#1307).
+- **`get_chart` and `get_dividends` with several symbols return at most
+  25 rows per symbol** unless `limit` says otherwise, with `pageInfo`.
+  Multi-symbol `get_dividends` entries are `{items, pageInfo}`, and
+  multi-symbol `get_chart` with `start` or `end` returns invalid params
+  (#1345).
+- EDGAR facts data points carry `start`, `null` for instant facts (#1294),
+  a transcript paragraph's `start` and `end` can be `null` (#1289), and
+  crypto quotes report the base ticker as `symbol` (#1287).
+- The `get_crypto_news` and `get_forex_news` descriptions say they fall
+  back to GDELT without an FMP key (#1317).
+- An unknown symbol returns invalid params, and a tool that needs an
+  unconfigured EDGAR or FRED returns an internal error (-32603) where it
+  returned invalid params (#1338, #1346).
+
+### Fixed
+
+- `get_chart`, `get_indicators` and `get_dividends` with several symbols
+  keep each symbol's data when `fields` names a field inside it, such as
+  `candles` or `amount` (#1311).
+- `search` returns news and pages through every quote, where news was
+  always empty and quotes stopped at 10 (#1265).
+- A `search` or `lookup` query with a line break works (#1361).
+- Missing provider data, an unknown CoinGecko coin and an unknown World
+  Bank indicator return invalid params where they returned an internal
+  error (#1350, #1331, #1352).
+
 ## [4.0.0-rc.2] - 2026-12-21
 
 Tool results follow the library's rc.2 names, and two tools that failed on

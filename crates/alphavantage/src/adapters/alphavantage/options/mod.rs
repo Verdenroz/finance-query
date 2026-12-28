@@ -93,38 +93,47 @@ pub async fn historical_options(symbol: &str, date: Option<&str>) -> Result<Opti
 // Canonical model conversion functions
 // ============================================================================
 
-/// Fetch the canonical options chain of one expiration, the nearest when `expiration` is `None`.
+/// Fetch the canonical options chain of one expiration, the nearest unexpired
+/// one when `expiration` is `None`.
 ///
 /// `HISTORICAL_OPTIONS` without a date returns every contract of the latest
 /// session; `REALTIME_OPTIONS` needs a premium plan. `expiration_dates` lists
-/// every expiration in that session. An expiration the session does not list
-/// is `NotSupported`.
+/// the expirations in that session dated today (New York) or later, and the
+/// response holds no contracts when all of them have passed. An expiration the
+/// session does not list is `NotSupported`.
 pub async fn fetch_options_response(
     symbol: &str,
     expiration: Option<chrono::NaiveDate>,
 ) -> Result<finance_query_base::models::options::Options> {
     let chain = historical_options(symbol, None).await?;
-    chain_to_canonical(chain, expiration)
+    let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
+    chain_to_canonical(chain, expiration, today)
 }
 
 fn chain_to_canonical(
     chain: OptionsChainDTO,
     wanted: Option<chrono::NaiveDate>,
+    today: chrono::NaiveDate,
 ) -> Result<finance_query_base::models::options::Options> {
-    let mut expiration_dates: Vec<chrono::NaiveDate> = chain
+    let mut listed: Vec<chrono::NaiveDate> = chain
         .contracts
         .iter()
         .filter_map(|contract| parse_date(&contract.expiration))
         .collect();
-    expiration_dates.sort_unstable();
-    expiration_dates.dedup();
+    listed.sort_unstable();
+    listed.dedup();
+    let upcoming: Vec<chrono::NaiveDate> = listed
+        .iter()
+        .copied()
+        .filter(|date| *date >= today)
+        .collect();
 
     let selected = match wanted {
-        Some(date) if !expiration_dates.contains(&date) => {
+        Some(date) if !listed.contains(&date) => {
             return Err(Operation::Options.not_supported(Provider::AlphaVantage));
         }
         Some(date) => Some(date),
-        None => expiration_dates.first().copied(),
+        None => upcoming.first().copied(),
     };
 
     let mut calls = Vec::new();
@@ -162,7 +171,7 @@ fn chain_to_canonical(
     Ok(finance_query_base::providers::build_options(
         chain.symbol,
         Provider::AlphaVantage,
-        expiration_dates,
+        upcoming,
         calls,
         puts,
     ))
@@ -202,9 +211,9 @@ mod tests {
             "endpoint": "Historical Options",
             "message": "success",
             "data": [
-                contract("IBM261218C00115000", "2026-12-18", "115.00", "call"),
-                contract("IBM261218P00115000", "2026-12-18", "115.00", "put"),
-                contract("IBM270115C00300000", "2027-01-15", "300.00", "call"),
+                contract("IBM981218C00115000", "2098-12-18", "115.00", "call"),
+                contract("IBM981218P00115000", "2098-12-18", "115.00", "put"),
+                contract("IBM990115C00300000", "2099-01-15", "300.00", "call"),
             ]
         });
         server
@@ -221,11 +230,32 @@ mod tests {
             .await
     }
 
+    #[test]
+    fn expirations_before_today_are_neither_defaulted_nor_listed() {
+        let session = serde_json::json!({
+            "data": [
+                contract("IBM261224C00115000", "2026-12-24", "115.00", "call"),
+                contract("IBM270115C00300000", "2027-01-15", "300.00", "call"),
+            ]
+        });
+        let chain = OptionsChainDTO {
+            symbol: "IBM".to_string(),
+            contracts: parse_contracts(&session).unwrap(),
+        };
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 27).unwrap();
+        let later = chrono::NaiveDate::from_ymd_opt(2027, 1, 15).unwrap();
+
+        let options = chain_to_canonical(chain, None, today).unwrap();
+
+        assert_eq!(options.chains[0].expiration_date, Some(later));
+        assert_eq!(options.expiration_dates(), [later]);
+    }
+
     #[tokio::test]
     async fn an_expiration_narrows_the_latest_chain() {
         let mut server = mockito::Server::new_async().await;
         let mock = historical_mock(&mut server).await;
-        let wanted = chrono::NaiveDate::from_ymd_opt(2027, 1, 15);
+        let wanted = chrono::NaiveDate::from_ymd_opt(2099, 1, 15);
 
         let options =
             super::super::with_mock_server(&server.url(), fetch_options_response("IBM", wanted))
@@ -234,7 +264,7 @@ mod tests {
 
         let calls = options.calls();
         assert_eq!(calls.len(), 1);
-        assert_eq!(calls[0].contract_symbol, "IBM270115C00300000");
+        assert_eq!(calls[0].contract_symbol, "IBM990115C00300000");
         assert!(options.puts().is_empty());
         assert_eq!(options.expiration_dates().len(), 2);
         mock.assert_async().await;
@@ -253,7 +283,7 @@ mod tests {
         assert_eq!(options.chains.len(), 1);
         assert_eq!(
             options.chains[0].expiration_date,
-            chrono::NaiveDate::from_ymd_opt(2026, 12, 18)
+            chrono::NaiveDate::from_ymd_opt(2098, 12, 18)
         );
         assert_eq!(options.calls().len(), 1);
         assert_eq!(options.puts().len(), 1);
@@ -265,7 +295,7 @@ mod tests {
     async fn an_expiration_the_session_lacks_is_not_supported() {
         let mut server = mockito::Server::new_async().await;
         let mock = historical_mock(&mut server).await;
-        let wanted = chrono::NaiveDate::from_ymd_opt(2027, 2, 19);
+        let wanted = chrono::NaiveDate::from_ymd_opt(2099, 2, 19);
 
         let err =
             super::super::with_mock_server(&server.url(), fetch_options_response("IBM", wanted))

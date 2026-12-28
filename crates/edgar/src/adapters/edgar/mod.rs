@@ -698,7 +698,7 @@ mod tests {
         assert!(!is_archive_url("https://example.com/Archives/", None));
     }
 
-    async fn scoped<F: std::future::Future>(origin: &str, f: F) -> F::Output {
+    pub(super) async fn scoped<F: std::future::Future>(origin: &str, f: F) -> F::Output {
         use finance_query_base::support::keys::{KeyMap, ScopedKey, scope};
         let mut key = ScopedKey::new(String::new(), Duration::from_secs(5));
         key.base_url = Some(origin.to_string());

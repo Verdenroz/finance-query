@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 /// Frequency for financial data (annual or quarterly)
 ///
-/// The `alias`es mirror the shorthands [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
+/// Deserializing (axum query extraction, JSON) takes the exact lowercase names and
+/// listed `alias`es. [`FromStr`](std::str::FromStr) also accepts other casing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]

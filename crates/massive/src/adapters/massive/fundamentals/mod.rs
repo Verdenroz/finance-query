@@ -497,17 +497,23 @@ async fn short_volume(
 pub async fn fetch_share_float_response(
     symbol: &str,
 ) -> Result<finance_query_base::models::fundamentals::ShareFloat> {
-    let paginated = stock_float(symbol).await?;
+    share_float(&build_client()?, symbol).await
+}
+
+async fn share_float(
+    client: &MassiveClient,
+    symbol: &str,
+) -> Result<finance_query_base::models::fundamentals::ShareFloat> {
+    let paginated: PaginatedResponseDTO<FloatDataDTO> = client
+        .get("/stocks/vX/float", &[("ticker", symbol)])
+        .await?;
     let d = paginated
         .results
         .unwrap_or_default()
         .into_iter()
         .next()
         .ok_or_else(|| {
-            finance_query_base::error::FinanceError::response_structure(
-                "results",
-                format!("no float data returned for {symbol}"),
-            )
+            finance_query_base::error::FinanceError::symbol_not_found(symbol, "no float data")
         })?;
     Ok(init!(
         finance_query_base::models::fundamentals::ShareFloat {
@@ -724,5 +730,28 @@ mod tests {
         });
         assert_eq!(share_float.float_percent, Some(98.5));
         assert!(share_float.shares_outstanding.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_ticker_without_float_data_is_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/stocks/vX/float")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_body(r#"{"status":"OK","results":[]}"#)
+            .create_async()
+            .await;
+        let client = super::super::build_test_client(&server.url()).unwrap();
+
+        let err = share_float(&client, "ZZZZ").await.unwrap_err();
+
+        assert!(
+            matches!(
+                err,
+                finance_query_base::error::FinanceError::SymbolNotFound { .. }
+            ),
+            "{err:?}"
+        );
     }
 }

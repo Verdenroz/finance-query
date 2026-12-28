@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 /// Controls how `FormattedValue<T>` fields are serialized in responses.
 /// This allows API consumers to choose between raw numeric values,
 /// human-readable formatted strings, or both.
-/// The `alias`es mirror the shorthands [`FromStr`](std::str::FromStr) accepts, so
-/// deserializing (axum query extraction, JSON) takes the same spellings parsing does.
+/// Deserializing (axum query extraction, JSON) takes the exact lowercase names and
+/// listed `alias`es. [`FromStr`](std::str::FromStr) also accepts other casing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
