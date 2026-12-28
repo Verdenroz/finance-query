@@ -13,6 +13,7 @@ use futures::StreamExt;
 use tokio::sync::{RwLock, broadcast, mpsc};
 use tracing::warn;
 
+use crate::adapters::massive::chart::exchange_today;
 use crate::adapters::massive::options::snapshots::{OptionsSnapshotDTO, full_chain_snapshots};
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
@@ -77,6 +78,14 @@ fn parse_contract_symbol(symbol: &str) -> Option<ContractParts> {
         option_type,
         strike: strike.parse::<f64>().ok()? / 1000.0,
     })
+}
+
+/// Drop contracts that expired before `today`; keys that are not contract
+/// symbols stay.
+pub(crate) fn drop_expired<V>(state: &mut HashMap<String, V>, today: chrono::NaiveDate) {
+    state.retain(|symbol, _| {
+        parse_contract_symbol(symbol).is_none_or(|parts| parts.expiration >= today)
+    });
 }
 
 /// Live options-chain source backed by Massive's options cluster.
@@ -237,6 +246,11 @@ impl ContractMerger {
         self.contracts.get_mut(symbol)
     }
 
+    /// Forget contracts that expired before `today`.
+    pub(crate) fn drop_expired(&mut self, today: chrono::NaiveDate) {
+        drop_expired(&mut self.contracts, today);
+    }
+
     /// Merge one wire event into the contract's snapshot.
     pub(crate) fn apply(&mut self, msg: MassiveMessage) -> Option<OptionContractUpdate> {
         match msg {
@@ -393,6 +407,7 @@ async fn refresh_snapshots(
 
     loop {
         ticker.tick().await;
+        lock(&merger).drop_expired(exchange_today());
         // Snapshot the set first: never hold the lock across the HTTP call.
         let subscribed: Vec<String> = subscriptions.read().await.iter().cloned().collect();
 
@@ -767,6 +782,30 @@ mod tests {
 
         assert!(merger.on_event(event(quote)).is_empty());
         assert!(merger.contracts.is_empty());
+    }
+
+    fn date(y: i32, m: u32, d: u32) -> chrono::NaiveDate {
+        chrono::NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    }
+
+    #[test]
+    fn expired_contracts_are_dropped_and_live_ones_kept() {
+        let mut merger = ContractMerger::default();
+        for symbol in [
+            "O:SPY261224C00500000",
+            "O:SPY261227C00500000",
+            "O:SPY270115C00500000",
+        ] {
+            merger.apply(event(&format!(
+                r#"[{{"ev":"T","sym":"{symbol}","p":1.0,"t":1}}]"#
+            )));
+        }
+
+        merger.drop_expired(date(2026, 12, 27));
+
+        let mut kept: Vec<&String> = merger.contracts.keys().collect();
+        kept.sort();
+        assert_eq!(kept, ["O:SPY261227C00500000", "O:SPY270115C00500000"]);
     }
 
     fn chain() -> Vec<OptionsSnapshotDTO> {

@@ -10,11 +10,13 @@ use std::sync::Arc;
 
 use tokio::sync::{RwLock, broadcast, mpsc};
 
+use crate::adapters::massive::chart::exchange_today;
 use crate::adapters::massive::websocket::MassiveMessage;
 use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
+use super::options::drop_expired;
 use super::{
     AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, quote_side,
     run_massive_session, subscribed_to, wire_price,
@@ -76,12 +78,18 @@ pub(crate) struct PriceMerger {
     /// Wire symbols the session subscribes; events for any other symbol are
     /// late arrivals from an unsubscribe and must not recreate state.
     subscribed: Vec<String>,
+    today: fn() -> chrono::NaiveDate,
+    /// The exchange date expired contracts were last dropped on.
+    expiry_checked: Option<chrono::NaiveDate>,
 }
 
 impl SessionHandler<PriceUpdate> for PriceMerger {
     fn on_event(&mut self, msg: MassiveMessage) -> Vec<PriceUpdate> {
         if !subscribed_to(&self.subscribed, &msg) {
             return Vec::new();
+        }
+        if self.class == AssetClass::Options {
+            self.drop_expired();
         }
         self.apply(msg).into_iter().collect()
     }
@@ -113,7 +121,22 @@ impl PriceMerger {
             snapshots: HashMap::new(),
             traded: HashSet::new(),
             subscribed: Vec::new(),
+            today: exchange_today,
+            expiry_checked: None,
         }
+    }
+
+    /// Once per exchange date, forget contracts that have expired: a wildcard
+    /// chain otherwise keeps every contract it ever saw.
+    fn drop_expired(&mut self) {
+        let today = (self.today)();
+        if self.expiry_checked == Some(today) {
+            return;
+        }
+        self.expiry_checked = Some(today);
+        drop_expired(&mut self.snapshots, today);
+        let snapshots = &self.snapshots;
+        self.traded.retain(|symbol| snapshots.contains_key(symbol));
     }
 
     /// Snapshot for `symbol`, created on first sight.
@@ -711,6 +734,31 @@ mod tests {
 
         assert!(emitted.is_empty());
         assert!(!merger.snapshots.contains_key("NVDA"));
+    }
+
+    #[test]
+    fn contracts_that_expire_are_dropped_on_the_next_exchange_date() {
+        let mut merger = PriceMerger::new(AssetClass::Options);
+        merger.on_subscriptions(&["O:SPY*".to_string()]);
+        merger.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+        let trade = |symbol: &str| {
+            events(&format!(r#"[{{"ev":"T","sym":"{symbol}","p":1.0,"t":1}}]"#)).remove(0)
+        };
+        merger.on_event(trade("O:SPY261224C00500000"));
+        merger.on_event(trade("O:SPY270115C00500000"));
+        assert_eq!(merger.snapshots.len(), 2);
+
+        merger.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
+        merger.on_event(trade("O:SPY270115C00500000"));
+
+        assert_eq!(
+            merger.snapshots.keys().collect::<Vec<_>>(),
+            ["O:SPY270115C00500000"]
+        );
+        assert_eq!(
+            merger.traded.iter().collect::<Vec<_>>(),
+            ["O:SPY270115C00500000"]
+        );
     }
 
     #[test]
