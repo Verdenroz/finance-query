@@ -123,3 +123,18 @@ async fn an_empty_symbol_list_is_a_bad_request() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_present_but_empty_source_list_is_a_bad_request() {
+    for list in ["[]", r#"[" "]"#] {
+        let query = format!("{{ feeds(sources: {list}) {{ __typename }} }}");
+        let response = execute(&query).await;
+        let error = response.errors.first().expect(&query);
+        assert!(
+            error.message.contains("at least one source is required"),
+            "{query}: {}",
+            error.message
+        );
+        assert_eq!(status_of(&query).await, Some(400), "{query}");
+    }
+}
