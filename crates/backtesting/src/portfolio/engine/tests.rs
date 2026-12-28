@@ -213,6 +213,52 @@ fn test_trailing_stop_does_not_arm_and_fire_on_the_same_bar() {
     );
 }
 
+#[test]
+fn test_trail_tighter_than_the_stop_loss_fills_first() {
+    let bar = |day: i64, open: f64, high: f64, low: f64, close: f64| {
+        Candle::__new(
+            day * 86_400,
+            open,
+            high,
+            low,
+            close,
+            1_000.0,
+            Some(close),
+            None,
+        )
+    };
+    let data = vec![SymbolData::new(
+        "A",
+        vec![
+            bar(0, 100.0, 100.0, 100.0, 100.0),
+            bar(1, 100.0, 100.0, 100.0, 100.0),
+            bar(2, 100.0, 120.0, 100.0, 118.0),
+            bar(3, 116.0, 117.0, 90.0, 92.0),
+        ],
+    )];
+
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .stop_loss_rate(0.05)
+            .trailing_stop_rate(0.05)
+            .close_at_end(false)
+            .build()
+            .unwrap(),
+    );
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| FirstBarLongElseHold { enabled: true })
+        .unwrap();
+
+    assert_eq!(
+        result.symbols["A"].trades[0].exit_price,
+        120.0 * (1.0 - 0.05)
+    );
+}
+
 pub(super) fn make_candles(prices: &[f64]) -> Vec<Candle> {
     prices
         .iter()

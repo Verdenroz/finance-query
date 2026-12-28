@@ -60,15 +60,17 @@ pub(crate) fn validate_series_order(candles: &[Candle], dividends: &[Dividend]) 
 /// # Bracket exits
 ///
 /// Stop-loss, take-profit and trailing-stop levels are checked against each
-/// bar's open, high and low before the strategy runs. A level the bar opens
-/// through fills at the open. Otherwise a touched level fills at the level
-/// itself. When the open lies between a stop and a target and the bar's range
-/// reaches both, OHLC data cannot say which came first, so the stop fills: the
-/// order is stop-loss, then take-profit, then trailing stop. A take-profit is a
-/// limit order: slippage and the spread never fill it below its level for a
-/// long or above it for a short. A stop is not tested on the bar a pending
-/// entry fills, since OHLC data cannot say whether the stop level traded
-/// before or after the fill.
+/// bar's open, high and low before the strategy runs. A trailing stop is a
+/// stop: the tighter of it and the stop-loss is the one stop in force, and the
+/// exit reason names the level that set it. The trail level comes from the
+/// high (long) or low (short) reached on earlier bars. A level the bar opens
+/// through fills at the open, and otherwise a touched level fills at the level
+/// itself. When the open lies between the stop and the target and the bar's
+/// range reaches both, OHLC data cannot say which came first, so the stop
+/// fills. A take-profit is a limit order: slippage and the spread never fill it
+/// below its level for a long or above it for a short. A stop is not tested on
+/// the bar a pending entry fills, since OHLC data cannot say whether the stop
+/// level traded before or after the fill.
 pub struct BacktestEngine {
     config: BacktestConfig,
 }
