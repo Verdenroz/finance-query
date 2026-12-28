@@ -339,8 +339,30 @@ mod tests {
 
         // step that doesn't evenly divide the range
         let vals2 = ParamRange::float_range(0.1, 0.5, 0.15).expand();
-        assert_eq!(vals2.len(), 4);
-        assert!((vals2[3].as_float() - 0.5).abs() < 1e-12);
+        assert_eq!(vals2.len(), 3);
+        assert!((vals2[2].as_float() - 0.4).abs() < 1e-12);
+    }
+
+    #[test]
+    fn float_range_stops_at_the_last_step_not_past_end() {
+        let floats = |r: ParamRange| r.expand().iter().map(|v| v.as_float()).collect::<Vec<_>>();
+        assert_eq!(
+            floats(ParamRange::float_range(1.0, 2.4, 1.0)),
+            vec![1.0, 2.0]
+        );
+        assert_eq!(floats(ParamRange::float_range(0.0, 0.6, 1.0)), vec![0.0]);
+        assert_eq!(floats(ParamRange::float_range(0.0, 0.4, 1.0)), vec![0.0]);
+        assert_eq!(floats(ParamRange::float_range(0.5, 0.5, 0.1)), vec![0.5]);
+    }
+
+    #[test]
+    fn float_range_samples_stop_at_the_last_step() {
+        let r = ParamRange::float_range(1.0, 2.4, 1.0);
+        assert_eq!(r.sample_at(1.0), ParamValue::Float(2.0));
+        assert_eq!(
+            ParamRange::float_range(0.0, 0.6, 1.0).sample_at(1.0),
+            ParamValue::Float(0.0)
+        );
     }
 
     #[test]
