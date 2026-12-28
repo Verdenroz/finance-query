@@ -66,7 +66,8 @@ pub(crate) trait AssetClassExt: Copy {
     ///
     /// A bare options underlying (no digits) becomes an `O:AAPL*` wildcard so
     /// the whole chain is followed; a full OCC symbol stays exact. Forex pairs
-    /// are subscribed with a dash (`EUR-USD`), and `*` on indices stays `*`.
+    /// are subscribed with a dash (`EUR-USD`), and `*` on options and indices
+    /// stays `*`.
     fn wire_symbol(self, symbol: &str) -> String;
 }
 
@@ -125,7 +126,9 @@ impl AssetClassExt for AssetClass {
             Self::Forex => symbol.replace('/', "-"),
             Self::Options => {
                 let body = symbol.strip_prefix("O:").unwrap_or(&symbol);
-                if body.chars().any(|c| c.is_ascii_digit()) {
+                if body == "*" {
+                    body.to_string()
+                } else if body.chars().any(|c| c.is_ascii_digit()) {
                     format!("O:{body}")
                 } else {
                     format!("O:{}*", body.trim_end_matches('*'))
@@ -150,6 +153,8 @@ pub(crate) fn channels_for(
     prefixes
         .iter()
         .flat_map(|p| symbols.iter().map(move |s| format!("{p}.{s}")))
+        // Massive documents no all-contracts quote channel, only `T.*`.
+        .filter(|channel| !(class == AssetClass::Options && channel == "Q.*"))
         .collect()
 }
 
@@ -706,9 +711,18 @@ mod tests {
 
     #[test]
     fn the_all_options_wildcard_covers_every_contract() {
-        assert_eq!(AssetClass::Options.wire_symbol("O:*"), "O:*");
-        assert!(covers("O:*", "O:FDX261218C00250000"));
-        assert!(covers("T.O:*", "T.O:F261218C00012000"));
+        assert_eq!(AssetClass::Options.wire_symbol("O:*"), "*");
+        assert_eq!(AssetClass::Options.wire_symbol("*"), "*");
+        assert!(covers("*", "O:FDX261218C00250000"));
+        assert!(covers("T.*", "T.O:F261218C00012000"));
+    }
+
+    #[test]
+    fn the_all_options_wildcard_subscribes_trades_only() {
+        assert_eq!(
+            channels_for(AssetClass::Options, &["T", "Q"], ["*".to_string()]),
+            ["T.*"]
+        );
     }
 
     #[test]
