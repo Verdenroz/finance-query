@@ -1097,3 +1097,50 @@ fn portfolio_logs_the_same_signals_as_the_single_symbol_engine() {
         assert_eq!(log(&portfolio.symbols["X"].signals), log(&single.signals));
     }
 }
+
+#[derive(Clone)]
+struct LongAtQuotedPrice;
+
+impl Strategy for LongAtQuotedPrice {
+    fn name(&self) -> &str {
+        "Long At Quoted Price"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 {
+            Signal::long(ctx.timestamp(), 105.0)
+        } else {
+            Signal::hold()
+        })
+    }
+}
+
+#[test]
+fn an_executed_portfolio_entry_logs_the_signal_price() {
+    let candles = make_candles(&[100.0; 3]);
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .build()
+        .unwrap();
+    let single = BacktestEngine::new(config.clone())
+        .run("X", &candles, LongAtQuotedPrice)
+        .unwrap();
+    let portfolio = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(&[SymbolData::new("X", candles)], |_| LongAtQuotedPrice)
+        .unwrap();
+
+    let entry = |signals: &[crate::SignalRecord]| -> (bool, f64) {
+        let record = signals
+            .iter()
+            .find(|s| s.direction == SignalDirection::Long)
+            .expect("entry signal is logged");
+        (record.executed, record.price)
+    };
+    assert_eq!(entry(&single.signals), (true, 105.0));
+    assert_eq!(entry(&portfolio.symbols["X"].signals), (true, 105.0));
+}

@@ -54,14 +54,12 @@ pub(super) fn open_pending_entries<S: Strategy>(
         //
         // Capture next bar's open to fill at next-bar open, avoiding
         // same-bar close-fill bias (mirrors single-symbol engine).
-        let (has_position, signal_price, fill_open, fill_ts) = {
+        let (has_position, fill_open, fill_ts) = {
             let state = symbol_state(states, sym)?;
             let idx = state.ts_index[&signal_ts];
-            let signal_price = state.candles[idx].close;
             let next = state.candles.get(idx + 1).map(|c| (c.open, c.timestamp));
             (
                 state.position.is_some(),
-                signal_price,
                 next.map(|(o, _)| o),
                 next.map(|(_, t)| t),
             )
@@ -226,7 +224,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         state.extremes = None;
         state.signals.push(SignalRecord {
             timestamp: signal.timestamp,
-            price: signal_price,
+            price: signal.price,
             direction: signal.direction,
             strength: signal.strength.value(),
             reason: signal.reason,
