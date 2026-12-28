@@ -19,11 +19,13 @@ fn events_error(failures: &HashMap<Arc<str>, SymbolError>, symbol: &Arc<str>) ->
         .unwrap_or_else(|| SymbolError::not_found("No events data available"))
 }
 
-/// A failure that a later fetch may not repeat.
+/// A failure that a later fetch may not repeat. `Auth` covers Yahoo's
+/// retriable expired-session error, which a `SymbolError` cannot tell apart.
 fn retriable(category: ErrorCategory) -> bool {
     matches!(
         category,
-        ErrorCategory::RateLimit
+        ErrorCategory::Auth
+            | ErrorCategory::RateLimit
             | ErrorCategory::Timeout
             | ErrorCategory::Server
             | ErrorCategory::Network
@@ -223,7 +225,7 @@ impl Tickers {
     /// A symbol whose quote or options fetch fails is reported in
     /// [`errors`](BatchCalendarResponse::errors) and keeps the events that did
     /// load, as is one whose chain for a further monthly expiration fails with
-    /// a retriable error. A symbol with no listed options contributes no
+    /// a retriable or authentication error. A symbol with no listed options contributes no
     /// expiration events.
     ///
     /// # Errors
@@ -656,6 +658,31 @@ mod tests {
             "{error}"
         );
         assert!(!calendar.errors.contains_key("MSFT"));
+    }
+
+    #[tokio::test]
+    async fn a_retriable_auth_failure_on_an_extra_chain_is_reported() {
+        use chrono::Datelike;
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let today = chrono::Utc::now().date_naive();
+        let third_friday = today
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap();
+        let provider = CountingProvider::failing_dated_options_with("AAPL", third_friday, || {
+            crate::FinanceError::authentication_failed("crumb expired")
+                .with_provider(crate::Provider::Yahoo)
+        });
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(provider))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = tickers.calendar(third_friday).await.unwrap();
+
+        assert_eq!(calendar.errors["AAPL"].category, ErrorCategory::Auth);
     }
 
     #[tokio::test]

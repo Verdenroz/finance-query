@@ -14,6 +14,8 @@ use crate::models::quote::QuoteSummaryResponse;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+type MakeError = fn() -> FinanceError;
+
 pub struct CountingProvider {
     quote_calls: AtomicUsize,
     chart_calls: AtomicUsize,
@@ -23,7 +25,7 @@ pub struct CountingProvider {
     failing_events: Option<&'static str>,
     failing_quote: Option<&'static str>,
     failing_options: Option<&'static str>,
-    failing_dated_options: Option<&'static str>,
+    failing_dated_options: Option<(&'static str, MakeError)>,
     option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
     failing_chart: Option<&'static str>,
@@ -72,8 +74,19 @@ impl CountingProvider {
     /// A provider whose option chains all list `expiration` and whose chain
     /// for a given expiration fails for `symbol` alone.
     pub fn failing_dated_options(symbol: &'static str, expiration: chrono::NaiveDate) -> Arc<Self> {
+        Self::failing_dated_options_with(symbol, expiration, || {
+            FinanceError::server(502, "dated options upstream failed")
+        })
+    }
+
+    /// [`failing_dated_options`](Self::failing_dated_options) failing with `error`.
+    pub fn failing_dated_options_with(
+        symbol: &'static str,
+        expiration: chrono::NaiveDate,
+        error: MakeError,
+    ) -> Arc<Self> {
         Arc::new(Self {
-            failing_dated_options: Some(symbol),
+            failing_dated_options: Some((symbol, error)),
             option_expiration: Some(expiration),
             ..Self::bare()
         })
@@ -275,11 +288,11 @@ impl OptionsProvider for CountingProvider {
                 "options upstream failed",
             ));
         }
-        if date.is_some() && self.failing_dated_options == Some(symbol) {
-            return Err(crate::error::FinanceError::server(
-                502,
-                "dated options upstream failed",
-            ));
+        if let Some((failing, error)) = self.failing_dated_options
+            && date.is_some()
+            && failing == symbol
+        {
+            return Err(error());
         }
         Ok(Options {
             underlying_symbol: None,
