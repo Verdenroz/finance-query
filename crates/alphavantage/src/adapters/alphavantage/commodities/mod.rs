@@ -212,6 +212,31 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn an_invalid_key_on_a_commodity_is_an_authentication_failure() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "WTI".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"Error Message": "the parameter apikey is invalid or missing. Please claim your free API key on (https://www.alphavantage.co/support/#api-key). It should take less than 20 seconds."}"#)
+            .create_async()
+            .await;
+
+        let err =
+            super::super::with_mock_server(&server.url(), fetch_commodities_quote_response("WTI"))
+                .await
+                .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::AuthenticationFailed { .. }),
+            "{err:?}"
+        );
+    }
+
     fn wti_series(data: serde_json::Value) -> CommoditySeriesDTO {
         serde_json::from_value(serde_json::json!({
             "name": "WTI",
