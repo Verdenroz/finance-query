@@ -31,7 +31,9 @@ pub struct ZigZagPoint {
 ///
 /// Starting from the first bar, price must move by at least `deviation_rate`
 /// (e.g. `0.05` for 5%) away from the running extreme before a reversal is
-/// confirmed and a pivot recorded. Consecutive pivots always alternate
+/// confirmed and a pivot recorded. The first trend starts once a high clears
+/// the lowest low so far, or a low clears the highest high so far, by that
+/// margin; the opening extreme it moved away from is not a pivot. Consecutive pivots always alternate
 /// between highs and lows. The final unconfirmed extreme (the most recent
 /// swing-in-progress) is included as the last point.
 ///
@@ -101,22 +103,26 @@ fn swings(
 
     let threshold = deviation_rate;
 
-    let start_price = (highs[0] + lows[0]) / 2.0;
     let mut trend: Option<bool> = None; // Some(true) = uptrend (tracking a high), Some(false) = downtrend
     let mut extreme_idx = 0usize;
-    let mut extreme_price = start_price;
+    let mut extreme_price = highs[0];
+    let mut run_high = highs[0];
+    let mut run_low = lows[0];
 
     for i in 1..highs.len() {
         match trend {
             None => {
-                if highs[i] >= start_price * (1.0 + threshold) {
+                if highs[i] >= run_low * (1.0 + threshold) {
                     trend = Some(true);
                     extreme_idx = i;
                     extreme_price = highs[i];
-                } else if lows[i] <= start_price * (1.0 - threshold) {
+                } else if lows[i] <= run_high * (1.0 - threshold) {
                     trend = Some(false);
                     extreme_idx = i;
                     extreme_price = lows[i];
+                } else {
+                    run_high = run_high.max(highs[i]);
+                    run_low = run_low.min(lows[i]);
                 }
             }
             Some(true) => {
@@ -228,6 +234,31 @@ mod tests {
         let pivots = zigzag(&highs, &lows, 0.10).unwrap();
         // Only the final large move to 130 should register (plus possibly the trend start).
         assert!(pivots.len() <= 2);
+    }
+
+    #[test]
+    fn swings_before_the_first_trend_measure_from_the_running_extremes() {
+        let prices = vec![100.0, 96.0, 104.0, 96.0, 104.0, 96.0, 104.0];
+        let pivots = zigzag(&prices, &prices, 0.05).unwrap();
+        let points: Vec<(usize, bool)> = pivots.iter().map(|p| (p.index, p.is_high)).collect();
+        assert_eq!(
+            points,
+            vec![(2, true), (3, false), (4, true), (5, false), (6, true)]
+        );
+    }
+
+    #[test]
+    fn a_falling_open_starts_a_downtrend_from_the_running_high() {
+        let highs = vec![100.0, 103.0, 97.0];
+        let pivots = zigzag(&highs, &highs, 0.05).unwrap();
+        assert_eq!(
+            pivots,
+            vec![ZigZagPoint {
+                index: 2,
+                price: 97.0,
+                is_high: false
+            }]
+        );
     }
 
     #[test]
