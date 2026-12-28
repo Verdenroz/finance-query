@@ -278,6 +278,58 @@ mod tests {
         assert!(body["errors"][0]["message"].is_string(), "{body}");
     }
 
+    #[tokio::test]
+    async fn an_upstream_rate_limit_answers_with_its_retry_delay() {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", Matcher::Any)
+            .match_query(Matcher::Any)
+            .with_body(r#"{"Error Message":"Limit Reach . Please upgrade your plan or visit our documentation for more details at https://site.financialmodelingprep.com/"}"#)
+            .create_async()
+            .await;
+        let providers = finance_query::Providers::builder()
+            .providers([finance_query::Provider::Fmp])
+            .api_key(finance_query::Provider::Fmp, "rest-fixture")
+            .endpoint(finance_query::Provider::Fmp, server.url())
+            .requests_per_minute(finance_query::Provider::Fmp, 600_000)
+            .route(
+                finance_query::Capability::MARKET,
+                [finance_query::Provider::Fmp],
+            )
+            .build()
+            .await
+            .unwrap();
+        let providers = std::sync::Arc::new(providers);
+        let schema = graphql::build_schema(finance_query_server::AppState {
+            providers: providers.clone(),
+            ..test_support::empty_state().await
+        });
+        let app = Router::new()
+            .route("/v2/sector-performance", get(get_sector_performance))
+            .layer(Extension(schema));
+        let request = Request::get("/v2/sector-performance")
+            .body(Body::empty())
+            .unwrap();
+
+        let response = providers.scope(app.oneshot(request)).await.unwrap();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            response
+                .headers()
+                .get("retry-after")
+                .map(|v| v.to_str().unwrap()),
+            Some("86400")
+        );
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"], "Rate limit exceeded", "{body}");
+        assert_eq!(body["status"], 429, "{body}");
+        assert_eq!(body["retryAfterSeconds"], 86400, "{body}");
+        assert!(body["message"].is_string(), "{body}");
+    }
+
     #[test]
     fn market_calendar_selection_keeps_time_beside_detail() {
         assert!(build_rest_market_calendar_selection(None).contains("time detail"));

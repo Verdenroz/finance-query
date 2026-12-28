@@ -152,9 +152,19 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         _ => ("INTERNAL_ERROR", 500),
     };
 
+    let retry_after = match err {
+        FinanceError::RateLimited {
+            retry_after: Some(wait),
+            ..
+        } => Some(crate::rate_limit::retry_after_seconds(*wait)),
+        _ => None,
+    };
     Error::new(client_message(err)).extend_with(|_, e| {
         e.set("code", code);
         e.set("status", status);
+        if let Some(seconds) = retry_after {
+            e.set("retryAfter", seconds);
+        }
     })
 }
 
@@ -225,6 +235,19 @@ mod tests {
         err.extensions
             .as_ref()
             .and_then(|ext| ext.get("status").cloned())
+    }
+
+    fn gql_retry_after(err: &FinanceError) -> Option<async_graphql::Value> {
+        finance_error_to_gql(err)
+            .extensions
+            .and_then(|ext| ext.get("retryAfter").cloned())
+    }
+
+    #[test]
+    fn a_rate_limit_carries_its_retry_delay_only_when_known() {
+        let known = FinanceError::rate_limited(Some(std::time::Duration::from_millis(1200)));
+        assert_eq!(gql_retry_after(&known), Some(async_graphql::Value::from(2)));
+        assert_eq!(gql_retry_after(&FinanceError::rate_limited(None)), None);
     }
 
     #[test]
