@@ -17,7 +17,7 @@ use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
 use super::{
     AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, quote_side,
-    run_massive_session, wire_price,
+    run_massive_session, subscribed_to, wire_price,
 };
 
 /// Real-time price source backed by one Massive cluster.
@@ -73,11 +73,21 @@ pub(crate) struct PriceMerger {
     snapshots: HashMap<String, PriceUpdate>,
     /// Symbols that have printed a trade; until then quotes set the price.
     traded: HashSet<String>,
+    /// Wire symbols the session subscribes; events for any other symbol are
+    /// late arrivals from an unsubscribe and must not recreate state.
+    subscribed: Vec<String>,
 }
 
 impl SessionHandler<PriceUpdate> for PriceMerger {
     fn on_event(&mut self, msg: MassiveMessage) -> Vec<PriceUpdate> {
+        if !subscribed_to(&self.subscribed, &msg) {
+            return Vec::new();
+        }
         self.apply(msg).into_iter().collect()
+    }
+
+    fn on_subscriptions(&mut self, subscribed: &[String]) {
+        self.subscribed = subscribed.to_vec();
     }
 
     fn on_unsubscribe(&mut self, removed: &[String], remaining: &HashSet<String>) {
@@ -102,6 +112,7 @@ impl PriceMerger {
             },
             snapshots: HashMap::new(),
             traded: HashSet::new(),
+            subscribed: Vec::new(),
         }
     }
 
@@ -684,6 +695,22 @@ mod tests {
         merger.on_unsubscribe(&["aapl".to_string()], &HashSet::new());
         assert_eq!(merger.snapshots.keys().collect::<Vec<_>>(), vec!["NVDA"]);
         assert_eq!(merger.traded.iter().collect::<Vec<_>>(), vec!["NVDA"]);
+    }
+
+    #[test]
+    fn a_late_event_for_an_unsubscribed_symbol_is_dropped() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        merger.on_subscriptions(&["AAPL".to_string(), "NVDA".to_string()]);
+        merger.on_event(events(r#"[{"ev":"T","sym":"NVDA","p":95.0,"t":1}]"#).remove(0));
+        assert!(merger.snapshots.contains_key("NVDA"));
+        merger.on_subscriptions(&["AAPL".to_string()]);
+        merger.on_unsubscribe(&["NVDA".to_string()], &HashSet::from(["AAPL".to_string()]));
+
+        let emitted = merger
+            .on_event(events(r#"[{"ev":"Q","sym":"NVDA","bp":94.9,"ap":95.1,"t":2}]"#).remove(0));
+
+        assert!(emitted.is_empty());
+        assert!(!merger.snapshots.contains_key("NVDA"));
     }
 
     #[test]

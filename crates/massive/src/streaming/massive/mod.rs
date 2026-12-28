@@ -159,6 +159,10 @@ pub(crate) trait SessionHandler<T>: Send {
     /// Decode one wire event.
     fn on_event(&mut self, msg: MassiveMessage) -> Vec<T>;
 
+    /// The subscription set changed; `subscribed` holds the wire symbols it
+    /// now covers.
+    fn on_subscriptions(&mut self, _subscribed: &[String]) {}
+
     /// Forget state for symbols that just left the subscription set and that
     /// no `remaining` subscription still covers.
     fn on_unsubscribe(&mut self, _removed: &[String], _remaining: &HashSet<String>) {}
@@ -192,6 +196,19 @@ pub(crate) fn covers(pattern: &str, key: &str) -> bool {
         || key
             .strip_prefix(prefix)
             .is_some_and(|rest| !root_is_named || rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// `true` when one of the wire `patterns` covers the symbol `msg` is about.
+pub(crate) fn subscribed_to(patterns: &[String], msg: &MassiveMessage) -> bool {
+    let symbol = match msg {
+        MassiveMessage::Trade(trade) => trade.symbol(),
+        MassiveMessage::Quote(quote) => quote.symbol(),
+        MassiveMessage::Aggregate(agg) => agg.symbol(),
+        MassiveMessage::ForexQuote(quote) => quote.p.as_deref(),
+        MassiveMessage::IndexValue(index) => index.ticker.as_deref(),
+        _ => None,
+    };
+    symbol.is_some_and(|symbol| patterns.iter().any(|p| covers(p, symbol)))
 }
 
 /// Drop per-symbol state for symbols that just left the subscription set.
@@ -317,6 +334,10 @@ impl Subscribed {
     }
 }
 
+fn wire_symbols<'a>(class: AssetClass, keys: impl IntoIterator<Item = &'a String>) -> Vec<String> {
+    keys.into_iter().map(|s| class.wire_symbol(s)).collect()
+}
+
 /// The removed keys whose wire channel no remaining subscription still uses:
 /// `SPX` and `I:SPX` share one channel.
 fn released(class: AssetClass, removed: Vec<String>, remaining: &HashSet<String>) -> Vec<String> {
@@ -351,6 +372,7 @@ where
             .collect();
         subs.iter().cloned().collect()
     };
+    handler.on_subscriptions(&wire_symbols(class, &initial));
     let channels = channels_for(class, prefixes, initial);
     let channel_refs: Vec<&str> = channels.iter().map(String::as_str).collect();
     let mut subscribed = Subscribed::default();
@@ -415,16 +437,18 @@ where
                     return Ok(());
                 };
                 let subscribing = matches!(cmd, StreamCommand::Subscribe(_));
+                let remaining = subscriptions.read().await;
+                handler.on_subscriptions(&wire_symbols(class, remaining.iter()));
                 let changed = if subscribing {
                     changed
                 } else {
-                    let remaining = subscriptions.read().await;
                     let released = released(class, changed, &remaining);
                     if !released.is_empty() {
                         handler.on_unsubscribe(&released, &remaining);
                     }
                     released
                 };
+                drop(remaining);
                 if changed.is_empty() {
                     continue;
                 }
