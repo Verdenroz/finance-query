@@ -867,3 +867,26 @@ fn same_bar_scale_ins_share_one_buying_power() {
         );
     }
 }
+
+#[test]
+fn a_scale_in_keeps_the_symbol_within_max_symbol_fraction() {
+    let data = vec![SymbolData::new("A", make_candles(&[100.0; 6]))];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .build()
+            .unwrap(),
+    )
+    .max_symbol_fraction(0.1);
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| LongThenScaleIn)
+        .unwrap();
+
+    let trades = &result.symbols["A"].trades;
+    assert_eq!(trades.len(), 1);
+    let value = trades[0].quantity * trades[0].entry_price;
+    assert!(value <= 1_000.0 + 1e-9, "position value {value}");
+}
