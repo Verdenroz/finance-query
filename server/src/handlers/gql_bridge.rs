@@ -12,6 +12,7 @@ use tracing::error;
 use finance_query_server::graphql;
 use finance_query_server::graphql::literals::UnmappedVariant;
 use finance_query_server::graphql::pagination::{connection_nodes, connection_page_info};
+use finance_query_server::rate_limit::{RATE_LIMITED, RateLimitError};
 
 /// (REST path key, GraphQL field name, VALID fields, composite sub-field map).
 pub(crate) type RestTypeSpec = (
@@ -131,14 +132,16 @@ pub(crate) async fn execute_gql_rest(
     timer.observe(response.errors.is_empty());
 
     if !response.errors.is_empty() {
-        let status = response.errors.iter().find_map(|e| {
-            e.extensions
-                .as_ref()
-                .and_then(|ext| ext.get("status"))
-                .and_then(|v| serde_json::to_value(v).ok())
-                .and_then(|v| v.as_i64())
-                .map(|s| s as u16)
-        });
+        let extension = |name: &str| {
+            response.errors.iter().find_map(|e| {
+                e.extensions
+                    .as_ref()
+                    .and_then(|ext| ext.get(name))
+                    .and_then(|v| serde_json::to_value(v).ok())
+                    .and_then(|v| v.as_u64())
+            })
+        };
+        let status = extension("status").map(|s| s as u16);
         let msg: String = response
             .errors
             .iter()
@@ -150,11 +153,33 @@ pub(crate) async fn execute_gql_rest(
             None => StatusCode::BAD_REQUEST,
         };
         error!("GraphQL query failed: {}", msg);
+        if http_status == StatusCode::TOO_MANY_REQUESTS {
+            return Err(Box::new(rate_limited_response(
+                msg,
+                extension("retryAfter"),
+            )));
+        }
         let error_body = serde_json::json!({ "error": msg, "status": http_status.as_u16() });
         return Err(Box::new((http_status, Json(error_body)).into_response()));
     }
 
     Ok(response.data.into_json().unwrap_or(serde_json::Value::Null))
+}
+
+/// 429 in the rate limiter's [`RateLimitError`] shape, with `Retry-After` only
+/// when the wait is known.
+fn rate_limited_response(message: String, retry_after: Option<u64>) -> axum::response::Response {
+    let status = StatusCode::TOO_MANY_REQUESTS;
+    let body = Json(RateLimitError {
+        error: RATE_LIMITED.to_string(),
+        status: status.as_u16(),
+        message,
+        retry_after_seconds: retry_after,
+    });
+    match retry_after {
+        Some(seconds) => (status, [("Retry-After", seconds.to_string())], body).into_response(),
+        None => (status, body).into_response(),
+    }
 }
 
 /// Deserialize a request body by hand so a bad field answers 400, not the 422
@@ -227,6 +252,26 @@ mod tests {
 
     const VALID: &[&str] = &["symbol", "shortName", "regularMarketPrice"];
     const COMPOSITE: &[(&str, &str)] = &[("meta", "{ currency }")];
+
+    #[tokio::test]
+    async fn a_rate_limit_without_a_known_wait_sends_no_retry_delay() {
+        let response = rate_limited_response("Rate limited".to_string(), None);
+
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert!(response.headers().get("retry-after").is_none());
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "error": "Rate limit exceeded",
+                "status": 429,
+                "message": "Rate limited",
+            })
+        );
+    }
 
     #[test]
     fn build_rest_selection_uses_requested_valid_fields() {

@@ -374,7 +374,7 @@ fn bucket_key(ip: IpAddr) -> IpAddr {
 }
 
 /// Whole seconds until `wait` has passed, never less than one.
-fn retry_after_seconds(wait: Duration) -> u64 {
+pub(crate) fn retry_after_seconds(wait: Duration) -> u64 {
     (wait.as_secs() + u64::from(wait.subsec_nanos() > 0)).max(1)
 }
 
@@ -392,7 +392,8 @@ fn rightmost_forwarded_for(headers: &HeaderMap) -> Option<IpAddr> {
         .ok()
 }
 
-/// Rate limit error body, returned with HTTP 429 and a `Retry-After` header.
+/// Rate limit error body, returned with HTTP 429. The `Retry-After` header
+/// and `retryAfterSeconds` are present when the wait is known.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RateLimitError {
@@ -400,10 +401,11 @@ pub struct RateLimitError {
     pub error: String,
     /// HTTP status code, duplicated in the body (always 429).
     pub status: u16,
-    /// Human-readable message including the retry delay.
+    /// Human-readable message.
     pub message: String,
-    /// Seconds until the next request would be admitted.
-    pub retry_after_seconds: u64,
+    /// Seconds until the next request would be admitted, when known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry_after_seconds: Option<u64>,
 }
 
 /// Rate limiting middleware
@@ -439,7 +441,7 @@ pub async fn rate_limit_middleware(
                     "Too many requests. Please retry after {} seconds.",
                     retry_after
                 ),
-                retry_after_seconds: retry_after,
+                retry_after_seconds: Some(retry_after),
             };
 
             (
