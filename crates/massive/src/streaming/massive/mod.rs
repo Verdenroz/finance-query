@@ -65,7 +65,8 @@ pub(crate) trait AssetClassExt: Copy {
     /// Put a user-supplied symbol into the cluster's wire format.
     ///
     /// A bare options underlying (no digits) becomes an `O:AAPL*` wildcard so
-    /// the whole chain is followed; a full OCC symbol stays exact.
+    /// the whole chain is followed; a full OCC symbol stays exact. Forex pairs
+    /// are subscribed with a dash (`EUR-USD`), and `*` on indices stays `*`.
     fn wire_symbol(self, symbol: &str) -> String;
 }
 
@@ -120,7 +121,8 @@ impl AssetClassExt for AssetClass {
     fn wire_symbol(self, symbol: &str) -> String {
         let symbol = symbol.trim().to_uppercase();
         match self {
-            Self::Indices if !symbol.starts_with("I:") => format!("I:{symbol}"),
+            Self::Indices if symbol != "*" && !symbol.starts_with("I:") => format!("I:{symbol}"),
+            Self::Forex => symbol.replace('/', "-"),
             Self::Options => {
                 let body = symbol.strip_prefix("O:").unwrap_or(&symbol);
                 if body.chars().any(|c| c.is_ascii_digit()) {
@@ -187,19 +189,69 @@ where
 /// `O:FDX…`. `O:*` covers every contract.
 pub(crate) fn covers(pattern: &str, key: &str) -> bool {
     let Some(prefix) = pattern.strip_suffix('*') else {
-        return key == pattern;
+        return same_symbol(key, pattern);
     };
     let root_is_named = prefix
         .split_once("O:")
         .is_some_and(|(_, root)| !root.is_empty());
-    key == pattern
+    same_symbol(key, pattern)
         || key
-            .strip_prefix(prefix)
+            .get(..prefix.len())
+            .filter(|head| same_symbol(head, prefix))
+            .map(|_| &key[prefix.len()..])
             .is_some_and(|rest| !root_is_named || rest.starts_with(|c: char| c.is_ascii_digit()))
 }
 
+/// Massive subscribes forex pairs with a dash and reports them with a slash,
+/// so the two separators compare equal.
+fn same_symbol(a: &str, b: &str) -> bool {
+    let canonical = |c: u8| if c == b'/' { b'-' } else { c };
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .all(|(a, b)| canonical(a) == canonical(b))
+}
+
+/// Wire subscription patterns, split so a per-event check hashes exact
+/// symbols and scans only the wildcards.
+#[derive(Default)]
+pub(crate) struct Patterns {
+    exact: HashSet<String>,
+    wildcards: Vec<String>,
+}
+
+impl Patterns {
+    pub(crate) fn new(wire_symbols: &[String]) -> Self {
+        let (wildcards, exact): (Vec<String>, Vec<String>) =
+            wire_symbols.iter().cloned().partition(|s| s.ends_with('*'));
+        Self {
+            exact: exact.into_iter().collect(),
+            wildcards,
+        }
+    }
+
+    /// `true` when a pattern covers `key`, by the rule of [`covers`].
+    pub(crate) fn covers(&self, key: &str) -> bool {
+        self.contains_exact(key) || self.wildcards.iter().any(|p| covers(p, key))
+    }
+
+    fn contains_exact(&self, key: &str) -> bool {
+        if !key.contains('/') {
+            return self.exact.contains(key);
+        }
+        let mut buf = [0u8; 32];
+        let Some(slot) = buf.get_mut(..key.len()) else {
+            return false;
+        };
+        for (out, c) in slot.iter_mut().zip(key.bytes()) {
+            *out = if c == b'/' { b'-' } else { c };
+        }
+        std::str::from_utf8(slot).is_ok_and(|key| self.exact.contains(key))
+    }
+}
+
 /// `true` when one of the wire `patterns` covers the symbol `msg` is about.
-pub(crate) fn subscribed_to(patterns: &[String], msg: &MassiveMessage) -> bool {
+pub(crate) fn subscribed_to(patterns: &Patterns, msg: &MassiveMessage) -> bool {
     let symbol = match msg {
         MassiveMessage::Trade(trade) => trade.symbol(),
         MassiveMessage::Quote(quote) => quote.symbol(),
@@ -208,7 +260,7 @@ pub(crate) fn subscribed_to(patterns: &[String], msg: &MassiveMessage) -> bool {
         MassiveMessage::IndexValue(index) => index.ticker.as_deref(),
         _ => None,
     };
-    symbol.is_some_and(|symbol| patterns.iter().any(|p| covers(p, symbol)))
+    symbol.is_some_and(|symbol| patterns.covers(symbol))
 }
 
 /// Drop per-symbol state for symbols that just left the subscription set.
@@ -253,16 +305,20 @@ pub(crate) fn quote_side(
 }
 
 /// Massive symbols are case-insensitive, so `aapl` and `AAPL` share one entry
-/// in the subscription set.
-fn subscription_key(symbol: &str) -> String {
-    symbol.trim().to_uppercase()
+/// in the subscription set, as do the forex spellings `EUR/USD` and `EUR-USD`.
+fn subscription_key(class: AssetClass, symbol: &str) -> String {
+    let key = symbol.trim().to_uppercase();
+    match class {
+        AssetClass::Forex => key.replace('/', "-"),
+        _ => key,
+    }
 }
 
-fn normalize_command(command: StreamCommand) -> StreamCommand {
+fn normalize_command(class: AssetClass, command: StreamCommand) -> StreamCommand {
     let keys = |symbols: Vec<String>| {
         symbols
             .iter()
-            .map(|s| subscription_key(s))
+            .map(|s| subscription_key(class, s))
             .filter(|s| !s.is_empty())
             .collect()
     };
@@ -367,7 +423,7 @@ where
         let mut subs = subscriptions.write().await;
         *subs = subs
             .drain()
-            .map(|s| subscription_key(&s))
+            .map(|s| subscription_key(class, &s))
             .filter(|s| !s.is_empty())
             .collect();
         subs.iter().cloned().collect()
@@ -432,7 +488,7 @@ where
 
             cmd = command_rx.recv() => {
                 let Some(cmd) = cmd else { return Ok(()) };
-                let cmd = normalize_command(cmd);
+                let cmd = normalize_command(class, cmd);
                 let Some(changed) = apply_command(&cmd, subscriptions).await else {
                     return Ok(());
                 };
@@ -553,15 +609,24 @@ mod tests {
     #[tokio::test]
     async fn symbols_differing_in_case_share_one_subscription() {
         let subscriptions = Arc::new(RwLock::new(HashSet::new()));
-        let subscribe = normalize_command(StreamCommand::Subscribe(vec!["AAPL".to_string()]));
+        let subscribe = normalize_command(
+            AssetClass::Stocks,
+            StreamCommand::Subscribe(vec!["AAPL".to_string()]),
+        );
         apply_command(&subscribe, &subscriptions).await;
-        let again = normalize_command(StreamCommand::Subscribe(vec![" aapl".to_string()]));
+        let again = normalize_command(
+            AssetClass::Stocks,
+            StreamCommand::Subscribe(vec![" aapl".to_string()]),
+        );
         assert_eq!(
             apply_command(&again, &subscriptions).await,
             Some(Vec::new())
         );
 
-        let unsubscribe = normalize_command(StreamCommand::Unsubscribe(vec!["aapl".to_string()]));
+        let unsubscribe = normalize_command(
+            AssetClass::Stocks,
+            StreamCommand::Unsubscribe(vec!["aapl".to_string()]),
+        );
         assert_eq!(
             apply_command(&unsubscribe, &subscriptions).await,
             Some(vec!["AAPL".to_string()])
@@ -676,12 +741,53 @@ mod tests {
     #[tokio::test]
     async fn a_blank_symbol_never_enters_the_subscription_set() {
         let subscriptions = Arc::new(RwLock::new(HashSet::new()));
-        let subscribe = normalize_command(StreamCommand::Subscribe(vec![" ".to_string()]));
+        let subscribe = normalize_command(
+            AssetClass::Stocks,
+            StreamCommand::Subscribe(vec![" ".to_string()]),
+        );
         assert_eq!(
             apply_command(&subscribe, &subscriptions).await,
             Some(Vec::new())
         );
         assert!(subscriptions.read().await.is_empty());
+    }
+
+    #[test]
+    fn a_forex_pair_is_sent_with_a_dash() {
+        assert_eq!(
+            channels_for(AssetClass::Forex, &["C"], ["eur/usd".to_string()]),
+            ["C.EUR-USD"]
+        );
+    }
+
+    #[tokio::test]
+    async fn dash_and_slash_spellings_of_a_pair_share_one_subscription() {
+        let subscriptions = Arc::new(RwLock::new(HashSet::new()));
+        let subscribe = |pair: &str| {
+            normalize_command(
+                AssetClass::Forex,
+                StreamCommand::Subscribe(vec![pair.to_string()]),
+            )
+        };
+        apply_command(&subscribe("EUR/USD"), &subscriptions).await;
+        assert_eq!(
+            apply_command(&subscribe("eur-usd"), &subscriptions).await,
+            Some(Vec::new())
+        );
+
+        let subscribed: Vec<String> = subscriptions.read().await.iter().cloned().collect();
+        assert_eq!(
+            channels_for(AssetClass::Forex, &["C"], subscribed),
+            ["C.EUR-USD"]
+        );
+    }
+
+    #[test]
+    fn the_index_wildcard_subscribes_every_index() {
+        assert_eq!(
+            channels_for(AssetClass::Indices, &["V"], ["*".to_string()]),
+            ["V.*"]
+        );
     }
 
     #[test]
