@@ -19,6 +19,8 @@ use finance_query_base::support::rate_limiter::RateLimiter;
 const FRED_BASE: &str = "https://api.stlouisfed.org/fred";
 pub(super) const FRED_PATH: &str = "/fred";
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
+/// Text of the 400 FRED sends for a `series_id` it does not know.
+const UNKNOWN_SERIES: &str = "The series does not exist";
 
 pub(crate) struct FredClientBuilder {
     api_key: String,
@@ -74,7 +76,12 @@ impl FredClient {
         transport_error(Provider::Fred, self.timeout, error)
     }
 
-    fn response_error(status: StatusCode, body: &[u8], api_key: &str) -> FinanceError {
+    fn response_error(
+        status: StatusCode,
+        body: &[u8],
+        api_key: &str,
+        series_id: Option<&str>,
+    ) -> FinanceError {
         let message = serde_json::from_slice::<FredErrorEnvelope>(body)
             .ok()
             .and_then(|error| error.error_message)
@@ -84,7 +91,12 @@ impl FredClient {
             return FinanceError::authentication_failed(message).with_provider(Provider::Fred);
         }
         match status {
-            StatusCode::BAD_REQUEST => FinanceError::invalid_parameter("request", message),
+            StatusCode::BAD_REQUEST => match series_id {
+                Some(id) if message.contains(UNKNOWN_SERIES) => {
+                    FinanceError::symbol_not_found(id, message)
+                }
+                _ => FinanceError::invalid_parameter("request", message),
+            },
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
                 FinanceError::authentication_failed(message).with_provider(Provider::Fred)
             }
@@ -103,6 +115,7 @@ impl FredClient {
         &self,
         response: reqwest::Response,
         field: &str,
+        series_id: Option<&str>,
     ) -> Result<T> {
         async {
             let status = response.status();
@@ -111,7 +124,12 @@ impl FredClient {
                 .await
                 .map_err(|error| self.map_transport_error(&error))?;
             if !status.is_success() {
-                return Err(Self::response_error(status, &bytes, &self.api_key));
+                return Err(Self::response_error(
+                    status,
+                    &bytes,
+                    &self.api_key,
+                    series_id,
+                ));
             }
             serde_json::from_slice(&bytes).map_err(|error| {
                 FinanceError::response_structure(
@@ -147,7 +165,11 @@ impl FredClient {
             .send()
             .await
             .map_err(|error| self.map_transport_error(&error))?;
-        self.decode_json(response, path).await
+        let series_id = params
+            .iter()
+            .find(|(name, _)| *name == "series_id")
+            .map(|(_, id)| *id);
+        self.decode_json(response, path, series_id).await
     }
 
     /// Fetch all observations for a FRED series by ID (e.g., `"FEDFUNDS"`, `"CPIAUCSL"`).
@@ -328,6 +350,56 @@ mod tests {
             assert!(!format!("{err}").contains(KEY), "{err}");
             assert!(!format!("{err:?}").contains(KEY), "{err:?}");
         }
+    }
+
+    async fn bad_request(server: &mut mockito::Server, message: &str) -> mockito::Mock {
+        server
+            .mock("GET", "/series/observations")
+            .match_query(mockito::Matcher::Any)
+            .with_status(400)
+            .with_header("content-type", "application/json")
+            .with_body(serde_json::json!({"error_code": 400, "error_message": message}).to_string())
+            .create_async()
+            .await
+    }
+
+    #[tokio::test]
+    async fn an_unknown_series_is_symbol_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = bad_request(&mut server, "Bad Request.  The series does not exist.").await;
+
+        let error = client("test-key", &server.url())
+            .series("NOSUCHSERIES")
+            .await
+            .unwrap_err();
+        match error {
+            FinanceError::SymbolNotFound {
+                symbol, provider, ..
+            } => {
+                assert_eq!(symbol.as_deref(), Some("NOSUCHSERIES"));
+                assert_eq!(provider, Some(Provider::Fred));
+            }
+            other => panic!("expected SymbolNotFound, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn other_bad_requests_stay_invalid_parameter() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = bad_request(
+            &mut server,
+            "Bad Request.  Variable sort_order can only be 'asc' or 'desc'.",
+        )
+        .await;
+
+        let error = client("test-key", &server.url())
+            .series("GDP")
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(error, FinanceError::InvalidParameter { .. }),
+            "{error:?}"
+        );
     }
 
     #[tokio::test]
