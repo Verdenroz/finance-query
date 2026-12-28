@@ -65,8 +65,9 @@ pub(crate) trait AssetClassExt: Copy {
     /// Put a user-supplied symbol into the cluster's wire format.
     ///
     /// A bare options underlying (no digits) becomes an `O:AAPL*` wildcard so
-    /// the whole chain is followed; a full OCC symbol stays exact. Forex pairs
-    /// are subscribed with a dash (`EUR-USD`), and `*` on indices stays `*`.
+    /// the whole chain is followed; a full OCC symbol stays exact. Forex and
+    /// crypto pairs are subscribed with a dash (`EUR-USD`), and `*` on options and indices
+    /// stays `*`.
     fn wire_symbol(self, symbol: &str) -> String;
 }
 
@@ -122,10 +123,12 @@ impl AssetClassExt for AssetClass {
         let symbol = symbol.trim().to_uppercase();
         match self {
             Self::Indices if symbol != "*" && !symbol.starts_with("I:") => format!("I:{symbol}"),
-            Self::Forex => symbol.replace('/', "-"),
+            Self::Forex | Self::Crypto => symbol.replace('/', "-"),
             Self::Options => {
                 let body = symbol.strip_prefix("O:").unwrap_or(&symbol);
-                if body.chars().any(|c| c.is_ascii_digit()) {
+                if body == "*" {
+                    body.to_string()
+                } else if body.chars().any(|c| c.is_ascii_digit()) {
                     format!("O:{body}")
                 } else {
                     format!("O:{}*", body.trim_end_matches('*'))
@@ -150,6 +153,8 @@ pub(crate) fn channels_for(
     prefixes
         .iter()
         .flat_map(|p| symbols.iter().map(move |s| format!("{p}.{s}")))
+        // Massive documents no all-contracts quote channel, only `T.*`.
+        .filter(|channel| !(class == AssetClass::Options && channel == "Q.*"))
         .collect()
 }
 
@@ -305,11 +310,11 @@ pub(crate) fn quote_side(
 }
 
 /// Massive symbols are case-insensitive, so `aapl` and `AAPL` share one entry
-/// in the subscription set, as do the forex spellings `EUR/USD` and `EUR-USD`.
+/// in the subscription set, as do the pair spellings `EUR/USD` and `EUR-USD`.
 fn subscription_key(class: AssetClass, symbol: &str) -> String {
     let key = symbol.trim().to_uppercase();
     match class {
-        AssetClass::Forex => key.replace('/', "-"),
+        AssetClass::Forex | AssetClass::Crypto => key.replace('/', "-"),
         _ => key,
     }
 }
@@ -706,9 +711,26 @@ mod tests {
 
     #[test]
     fn the_all_options_wildcard_covers_every_contract() {
-        assert_eq!(AssetClass::Options.wire_symbol("O:*"), "O:*");
-        assert!(covers("O:*", "O:FDX261218C00250000"));
-        assert!(covers("T.O:*", "T.O:F261218C00012000"));
+        assert_eq!(AssetClass::Options.wire_symbol("O:*"), "*");
+        assert_eq!(AssetClass::Options.wire_symbol("*"), "*");
+        assert!(covers("*", "O:FDX261218C00250000"));
+        assert!(covers("T.*", "T.O:F261218C00012000"));
+    }
+
+    #[test]
+    fn the_all_options_wildcard_subscribes_trades_only() {
+        assert_eq!(
+            channels_for(AssetClass::Options, &["T", "Q"], ["*".to_string()]),
+            ["T.*"]
+        );
+    }
+
+    #[test]
+    fn a_slashed_crypto_pair_is_sent_with_a_dash() {
+        assert_eq!(
+            channels_for(AssetClass::Crypto, &["XT"], ["btc/usd".to_string()]),
+            ["XT.BTC-USD"]
+        );
     }
 
     #[test]
