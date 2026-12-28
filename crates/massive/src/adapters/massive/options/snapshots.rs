@@ -182,7 +182,9 @@ fn map_snapshot_to_contract(s: &OptionsSnapshotDTO) -> Option<OptionContract> {
     let last_trade = s.last_trade.as_ref();
     let last_quote = s.last_quote.as_ref();
     Some(init!(OptionContract {
-        contract_symbol: details.and_then(|d| d.ticker.clone())?,
+        contract_symbol: details
+            .and_then(|d| d.ticker.as_deref())
+            .map(|t| t.strip_prefix("O:").unwrap_or(t).to_string())?,
         strike: details.and_then(|d| d.strike_price)?,
         currency: None,
         last_price: last_trade
@@ -318,7 +320,7 @@ mod tests {
             .filter_map(map_snapshot_to_contract)
             .collect();
         assert_eq!(contracts.len(), 1);
-        assert_eq!(contracts[0].contract_symbol, "O:AAPL250117C00150000");
+        assert_eq!(contracts[0].contract_symbol, "AAPL250117C00150000");
         assert_eq!(contracts[0].strike, 150.0);
     }
 
