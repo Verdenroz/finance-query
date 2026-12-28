@@ -392,7 +392,8 @@ impl EdgarClient {
     /// 100) and `offset`. EDGAR serves fixed pages of 100 hits, so a larger
     /// `limit` costs one request per page. EDGAR serves only the first 10,000
     /// hits, so a `limit` above 10,000 or an `offset` of 10,000 or more is an
-    /// [`FinanceError::InvalidParameter`]; a failed page fails the call.
+    /// [`FinanceError::InvalidParameter`], as is a `to` date before `from`; a
+    /// failed page fails the call.
     ///
     /// # Example
     ///
@@ -437,6 +438,14 @@ impl EdgarClient {
             return Err(FinanceError::invalid_parameter(
                 "offset",
                 format!("must be below {SEARCH_WINDOW}"),
+            ));
+        }
+        if let (Some(start), Some(end)) = (filters.start_date, filters.end_date)
+            && start > end
+        {
+            return Err(FinanceError::invalid_parameter(
+                "to",
+                "must not be before `from`",
             ));
         }
         let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
@@ -760,6 +769,26 @@ mod tests {
             .search("iphone", &FilingSearchFilters::default().limit(0))
             .await;
         assert!(matches!(result, Err(FinanceError::InvalidParameter { .. })));
+    }
+
+    #[tokio::test]
+    async fn search_rejects_a_reversed_range_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let day = |d| NaiveDate::from_ymd_opt(2024, 1, d).unwrap();
+        let filters = FilingSearchFilters::default().from(day(31)).to(day(1));
+
+        let result = client_for(&server).search("iphone", &filters).await;
+
+        assert!(
+            matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "to"),
+            "{result:?}"
+        );
+        any.assert_async().await;
     }
 
     #[tokio::test]
