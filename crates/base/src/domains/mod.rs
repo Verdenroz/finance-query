@@ -794,4 +794,41 @@ mod tests {
             start.elapsed()
         );
     }
+
+    #[tokio::test]
+    async fn symbol_handles_refuse_a_blank_symbol() {
+        use crate::constants::{Interval, TimeRange};
+        use crate::providers::mock::{CountingProvider, provider_set};
+
+        for symbol in ["", "  ", ".", ".."] {
+            let provider = CountingProvider::new();
+            let providers = provider_set(Arc::clone(&provider));
+            let commodity = super::commodities::Commodity::with_providers(
+                symbol.into(),
+                Arc::clone(&providers),
+            );
+            let futures = super::futures::FuturesContract::with_providers(
+                symbol.into(),
+                Arc::clone(&providers),
+            );
+            let index = super::indices::Index::with_providers(symbol.into(), providers);
+            let (interval, range) = (Interval::OneDay, TimeRange::OneMonth);
+            let results = [
+                commodity.quote().await.map(|_| ()),
+                commodity.chart(interval, range).await.map(|_| ()),
+                futures.quote().await.map(|_| ()),
+                futures.chart(interval, range).await.map(|_| ()),
+                futures.commitments_of_traders(None).await.map(|_| ()),
+                index.quote().await.map(|_| ()),
+                index.chart(interval, range).await.map(|_| ()),
+            ];
+            for result in results {
+                assert!(
+                    matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "symbol"),
+                    "{symbol:?}: {result:?}"
+                );
+            }
+            assert_eq!(provider.charts(), 0, "{symbol:?}");
+        }
+    }
 }

@@ -288,6 +288,7 @@ fn is_dashed_accession(s: &str) -> bool {
 ///
 /// Returns an error if:
 /// - EDGAR has not been initialized (call `init()` first)
+/// - `symbol` is blank or a bare `.` or `..`
 /// - Symbol not found in SEC database
 /// - Network request fails
 pub async fn resolve_cik(symbol: &str) -> Result<u64> {

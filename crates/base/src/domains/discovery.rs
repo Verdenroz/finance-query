@@ -127,6 +127,7 @@ impl Discovery {
 
     /// Fetch details as of `date`, independently of undated detail cache entries.
     pub async fn details_at(&self, symbol: &str, date: NaiveDate) -> Result<SymbolDetails> {
+        let symbol = crate::kit::common::validate_symbol(symbol)?;
         let key = serde_json::to_string(&("details_at", symbol, date))?;
         self.details_cache
             .get_or_try(key, || async {
@@ -149,6 +150,7 @@ impl Discovery {
     /// or a composite FIGI; a FIGI follows the security through renames, such
     /// as FB (from 2012-05-18) becoming META (from 2022-06-09).
     pub async fn ticker_changes(&self, id: &str) -> Result<Vec<crate::TickerChange>> {
+        let id = crate::kit::common::validate_symbol(id)?;
         self.providers
             .fetch(Capability::DISCOVERY, |p| {
                 let p = Arc::clone(p);
@@ -222,8 +224,8 @@ impl Discovery {
 
     /// Fetch detailed reference data for one symbol.
     pub async fn details(&self, symbol: &str) -> Result<SymbolDetails> {
+        let symbol = crate::kit::common::validate_symbol(symbol)?.to_string();
         let providers = Arc::clone(&self.providers);
-        let symbol = symbol.to_string();
         let key = symbol.clone();
         self.details_cache
             .get_or_try(key, move || async move {
@@ -329,6 +331,26 @@ mod tests {
                 matches!(&err, FinanceError::InvalidParameter { param: p, .. } if p == param),
                 "{query:?} {limit}: {err}"
             );
+        }
+    }
+
+    #[tokio::test]
+    async fn symbol_lookups_refuse_a_blank_symbol() {
+        let providers = ProviderSet::new(Vec::new(), Routes::new(Fetch::Sequential));
+        let discovery = Discovery::with_providers(Arc::new(providers));
+        let date = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
+        for symbol in ["", "  ", ".", ".."] {
+            let results = [
+                discovery.details(symbol).await.map(|_| ()),
+                discovery.details_at(symbol, date).await.map(|_| ()),
+                discovery.ticker_changes(symbol).await.map(|_| ()),
+            ];
+            for result in results {
+                assert!(
+                    matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "symbol"),
+                    "{symbol:?}: {result:?}"
+                );
+            }
         }
     }
 }

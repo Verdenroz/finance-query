@@ -262,6 +262,7 @@ impl EdgarClient {
     /// # }
     /// ```
     pub async fn resolve_cik(&self, symbol: &str) -> Result<u64> {
+        let symbol = finance_query_base::support::common::validate_symbol(symbol)?;
         let cached = self
             .cik_cache
             .read()
@@ -788,6 +789,26 @@ mod tests {
             matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "to"),
             "{result:?}"
         );
+        any.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn resolve_cik_rejects_a_blank_symbol_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let client = client_for(&server);
+
+        for symbol in ["", "  ", ".", ".."] {
+            let result = client.resolve_cik(symbol).await;
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "symbol"),
+                "{symbol:?}: {result:?}"
+            );
+        }
         any.assert_async().await;
     }
 

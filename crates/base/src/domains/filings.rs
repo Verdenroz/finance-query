@@ -14,6 +14,7 @@ domain_handle! {
 impl Filings {
     /// Fetch SEC filings for this symbol.
     pub async fn get(&self) -> Result<crate::models::filings::ProviderFilings> {
+        crate::kit::common::validate_symbol(&self.symbol)?;
         fetch_via!(
             self,
             symbol,
@@ -32,7 +33,7 @@ impl Filings {
         accession_number: &str,
         form: crate::models::filings::FilingSectionForm,
     ) -> Result<Vec<crate::models::filings::FilingSection>> {
-        let symbol = self.symbol().to_string();
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
         let accession = accession_number.to_string();
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
@@ -62,7 +63,7 @@ impl Filings {
         query: &str,
         filters: &crate::models::filings::FilingSearchFilters,
     ) -> Result<Vec<crate::models::filings::FilingSearchHit>> {
-        let symbol: String = self.symbol().to_string();
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
         self.dispatch_search(Some(symbol), query, filters).await
     }
 
@@ -128,7 +129,7 @@ impl Filings {
                 "must be at least 1",
             ));
         }
-        let symbol: String = self.symbol().to_string();
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
                 let symbol = symbol.clone();
@@ -152,7 +153,7 @@ impl Filings {
     pub async fn institutional_holdings(
         &self,
     ) -> Result<Vec<crate::models::filings::InstitutionalHolding>> {
-        let symbol: String = self.symbol().to_string();
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
                 let symbol = symbol.clone();
@@ -172,7 +173,7 @@ impl Filings {
     /// Fetch risk factors extracted from this symbol's SEC filings via the
     /// FILINGS route. Not cached.
     pub async fn risk_factors(&self) -> Result<Vec<crate::models::filings::RiskFactor>> {
-        let symbol: String = self.symbol().to_string();
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
                 let symbol = symbol.clone();
@@ -193,7 +194,7 @@ impl Filings {
     pub async fn congressional_trades(
         &self,
     ) -> Result<Vec<crate::models::filings::CongressionalTrade>> {
-        let symbol: String = self.symbol().to_string();
+        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
                 let symbol = symbol.clone();
@@ -246,5 +247,34 @@ mod tests {
             matches!(&err, FinanceError::InvalidParameter { param, .. } if param == "limit"),
             "{err}"
         );
+    }
+
+    #[tokio::test]
+    async fn symbol_lookups_refuse_a_blank_symbol() {
+        use crate::models::filings::{FilingSearchFilters, FilingSectionForm};
+
+        for symbol in ["", "  ", ".", ".."] {
+            let providers = ProviderSet::new(Vec::new(), Routes::new(Fetch::Sequential));
+            let filings = Filings::with_providers(symbol.into(), std::sync::Arc::new(providers));
+            let filters = FilingSearchFilters::default();
+            let errors = [
+                filings.get().await.map(|_| ()),
+                filings.search("revenue", &filters).await.map(|_| ()),
+                filings.congressional_trades().await.map(|_| ()),
+                filings.risk_factors().await.map(|_| ()),
+                filings.institutional_holdings().await.map(|_| ()),
+                filings.insider_trades(5).await.map(|_| ()),
+                filings
+                    .sections("0000320193-24-000123", FilingSectionForm::TenK)
+                    .await
+                    .map(|_| ()),
+            ];
+            for result in errors {
+                assert!(
+                    matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "symbol"),
+                    "{symbol:?}: {result:?}"
+                );
+            }
+        }
     }
 }

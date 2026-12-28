@@ -294,6 +294,7 @@ pub async fn yahoo_transcript(
     quarter: Option<crate::FiscalQuarter>,
     year: Option<i32>,
 ) -> Result<EarningsTranscript> {
+    let symbol = yahoo::validate_symbol(symbol)?;
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let transcript =
         yahoo::corporate::transcripts::fetch_for_symbol(&client, symbol, quarter, year).await;
@@ -338,6 +339,7 @@ pub async fn yahoo_transcripts(
     symbol: &str,
     limit: Option<u32>,
 ) -> Result<Vec<EarningsTranscript>> {
+    let symbol = yahoo::validate_symbol(symbol)?;
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let transcripts = yahoo::corporate::transcripts::fetch_all_for_symbol(
         &client,
@@ -688,5 +690,16 @@ mod tests {
             matches!(err, FinanceError::InvalidParameter { .. }),
             "{err:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_blank_transcript_symbol_is_rejected() {
+        for symbol in ["", "  ", ".", ".."] {
+            assert!(rejects(
+                yahoo_transcript(symbol, None, None).await,
+                "symbol"
+            ));
+            assert!(rejects(yahoo_transcripts(symbol, Some(1)).await, "symbol"));
+        }
     }
 }

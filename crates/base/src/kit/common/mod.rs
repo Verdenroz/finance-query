@@ -92,6 +92,25 @@ pub fn encode_path_segment(segment: &str) -> Cow<'_, str> {
     }
 }
 
+/// Trim a symbol, rejecting one that is blank or a bare `.` or `..` with
+/// [`FinanceError::InvalidParameter`] on `symbol`.
+pub fn validate_symbol(symbol: &str) -> Result<&str> {
+    let symbol = symbol.trim();
+    if symbol.is_empty() {
+        return Err(FinanceError::invalid_parameter(
+            "symbol",
+            "Empty symbol provided",
+        ));
+    }
+    if matches!(symbol, "." | "..") {
+        return Err(FinanceError::invalid_parameter(
+            "symbol",
+            format!("`{symbol}` is not a symbol"),
+        ));
+    }
+    Ok(symbol)
+}
+
 /// The `User-Agent` every adapter identifies itself with. Several keyless
 /// public APIs (World Bank, FiscalData, Stooq, …) throttle or reject clients
 /// that send no identifiable agent.

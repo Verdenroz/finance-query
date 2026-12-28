@@ -15,6 +15,7 @@ domain_handle! {
 impl Index {
     /// Fetch the current quote for this index.
     pub async fn quote(&self) -> Result<crate::models::indices::IndexQuote> {
+        crate::kit::common::validate_symbol(&self.symbol)?;
         fetch_via!(
             self,
             symbol,
@@ -31,6 +32,7 @@ impl Index {
     /// The symbol is passed to the `CHART` route as-is, so it should be in the
     /// form the route expects (e.g. Yahoo index symbols like `^GSPC`).
     pub async fn chart(&self, interval: Interval, range: TimeRange) -> Result<Chart> {
+        crate::kit::common::validate_symbol(&self.symbol)?;
         fetch_chart_via!(self, self.symbol.to_string(), interval, range)
     }
 
