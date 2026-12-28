@@ -367,6 +367,49 @@ pub fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> {
     ))
 }
 
+/// An economic provider whose release-dates fetch fails with `error()`.
+pub struct FailingReleaseDates(pub MakeError);
+
+impl ProviderCore for FailingReleaseDates {
+    fn id(&self) -> Provider {
+        Provider::custom("failing-releases")
+    }
+}
+
+#[async_trait::async_trait]
+impl super::EconomicProvider for FailingReleaseDates {
+    async fn fetch_economic_series(
+        &self,
+        _: &str,
+    ) -> Result<crate::models::economic::EconomicSeries> {
+        Err(self.not_supported(super::Operation::EconomicSeries))
+    }
+
+    async fn fetch_economic_release_dates(
+        &self,
+    ) -> Result<Vec<crate::models::economic::ReleaseDate>> {
+        Err((self.0)())
+    }
+}
+
+impl ProviderAdapter for FailingReleaseDates {
+    fn as_economic(&self) -> Option<&dyn super::EconomicProvider> {
+        Some(self)
+    }
+}
+
+/// [`provider_set`] with `ECONOMIC` routed to `economic`.
+pub fn provider_set_with_economic(
+    provider: Arc<CountingProvider>,
+    economic: Arc<dyn ProviderAdapter>,
+) -> Arc<ProviderSet> {
+    let route = [economic.id()];
+    Arc::new(ProviderSet::new(
+        vec![provider as Arc<dyn ProviderAdapter>, economic],
+        Routes::new(Fetch::Sequential).route(super::Capability::ECONOMIC, route),
+    ))
+}
+
 /// A FRED stand-in that schedules one CPI release tomorrow.
 #[cfg(feature = "fred")]
 pub struct ScheduledFred;

@@ -1361,6 +1361,7 @@ impl Ticker {
     /// caller whose local date trails New York is not rejected. Returns the
     /// options error when the options fetch fails, or when an extra monthly
     /// chain fails with a rate limit, timeout, server, network or auth error.
+    /// Returns the economic release-dates error when a retry may succeed.
     pub async fn calendar(
         &self,
         until: NaiveDate,
@@ -1416,10 +1417,12 @@ impl Ticker {
             window,
         );
 
-        if let Ok(releases) = releases {
-            events.extend(
+        match releases {
+            Ok(releases) => events.extend(
                 finance_query_base::support::calendar::build_economic_events(releases, window),
-            );
+            ),
+            Err(e) if e.is_retriable() => return Err(e),
+            Err(_) => {}
         }
 
         crate::models::calendar::sort_events(&mut events);
@@ -1608,6 +1611,43 @@ mod tests {
             .unwrap();
 
         assert!(ticker.calendar(third_friday).await.is_ok());
+    }
+
+    async fn calendar_with_release_dates_failing(
+        error: fn() -> FinanceError,
+    ) -> Result<Vec<crate::models::calendar::CalendarEvent>> {
+        use finance_query_base::support::mock::{FailingReleaseDates, provider_set_with_economic};
+
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set_with_economic(
+                CountingProvider::new(),
+                Arc::new(FailingReleaseDates(error)),
+            ))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+        ticker.calendar(until).await
+    }
+
+    #[tokio::test]
+    async fn a_transient_economic_failure_fails_the_calendar() {
+        let err = calendar_with_release_dates_failing(|| {
+            FinanceError::timeout(std::time::Duration::from_secs(1))
+        })
+        .await
+        .unwrap_err();
+
+        assert!(matches!(err, FinanceError::Timeout { .. }), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn a_permanent_economic_failure_is_skipped() {
+        let calendar =
+            calendar_with_release_dates_failing(|| FinanceError::authentication_failed("bad key"))
+                .await;
+
+        assert!(calendar.is_ok(), "{calendar:?}");
     }
 
     #[tokio::test]

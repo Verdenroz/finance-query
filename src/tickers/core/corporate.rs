@@ -31,6 +31,11 @@ pub struct BatchCalendarResponse {
     /// Symbols whose quote or options fetch failed, with the failure. Such a
     /// symbol keeps whichever events did load in `events`.
     pub errors: SymbolMap<SymbolError>,
+    /// The economic release-dates failure when a retry may succeed (rate
+    /// limit, timeout, server or network error). `economic` is then empty.
+    /// `None` when no provider serves release dates or one refuses for good.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economic_error: Option<SymbolError>,
 }
 
 impl BatchCalendarResponse {
@@ -39,6 +44,7 @@ impl BatchCalendarResponse {
             events: SymbolMap::with_capacity(capacity),
             economic: Vec::new(),
             errors: SymbolMap::new(),
+            economic_error: None,
         }
     }
 
@@ -360,6 +366,9 @@ impl Tickers {
             }
             Err(e) if !e.is_not_served() => {
                 tracing::warn!(target: module_path!(), "economic release dates failed: {e}");
+                if e.is_retriable() {
+                    response.economic_error = Some(SymbolError::from(&e));
+                }
             }
             Err(_) => {}
         }
@@ -671,6 +680,64 @@ mod tests {
         let calendar = tickers.calendar(third_friday).await.unwrap();
 
         assert_eq!(calendar.errors["AAPL"].category, ErrorCategory::Auth);
+    }
+
+    async fn calendar_with_release_dates_failing(
+        error: fn() -> crate::FinanceError,
+    ) -> BatchCalendarResponse {
+        use finance_query_base::support::mock::{
+            CountingProvider, FailingReleaseDates, provider_set_with_economic,
+        };
+
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set_with_economic(
+                CountingProvider::new(),
+                Arc::new(FailingReleaseDates(error)),
+            ))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+        tickers.calendar(until).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_transient_economic_failure_is_reported() {
+        let calendar = calendar_with_release_dates_failing(|| {
+            crate::FinanceError::timeout(std::time::Duration::from_secs(1))
+        })
+        .await;
+
+        let error = calendar.economic_error.expect("economic error");
+        assert_eq!(error.category, ErrorCategory::Timeout);
+        assert!(calendar.economic.is_empty());
+        assert!(calendar.events.contains_key("AAPL"));
+    }
+
+    #[tokio::test]
+    async fn a_permanent_economic_failure_is_not_reported() {
+        let calendar = calendar_with_release_dates_failing(|| {
+            crate::FinanceError::authentication_failed("bad key")
+        })
+        .await;
+
+        assert!(calendar.economic_error.is_none());
+    }
+
+    #[tokio::test]
+    async fn an_unserved_economic_calendar_reports_no_error() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+
+        let calendar = tickers.calendar(until).await.unwrap();
+
+        assert!(calendar.economic_error.is_none());
     }
 
     #[tokio::test]
