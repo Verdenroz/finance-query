@@ -17,7 +17,7 @@ use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
 use super::{
     AssetClass, AssetClassExt, BuilderKey, Patterns, SessionHandler, prune_symbols, quote_side,
-    run_massive_session, subscribed_to, wire_price,
+    run_massive_session, subscribed_to, wire_price, with_dashes,
 };
 
 /// Real-time price source backed by one Massive cluster.
@@ -76,6 +76,9 @@ pub(crate) struct PriceMerger {
     /// Wire symbols the session subscribes; events for any other symbol are
     /// late arrivals from an unsubscribe and must not recreate state.
     subscribed: Patterns,
+    /// Exact wire symbol to the subscription keys that asked for it, so an
+    /// update carries the caller's spelling (`SPX` for `I:SPX`).
+    spellings: HashMap<String, Vec<String>>,
 }
 
 impl SessionHandler<PriceUpdate> for PriceMerger {
@@ -83,11 +86,35 @@ impl SessionHandler<PriceUpdate> for PriceMerger {
         if !subscribed_to(&self.subscribed, &msg) {
             return Vec::new();
         }
-        self.apply(msg).into_iter().collect()
+        let Some(update) = self.apply(msg) else {
+            return Vec::new();
+        };
+        match with_dashes(&update.symbol, |wire| self.spellings.get(wire)) {
+            Some(keys) if !(keys.len() == 1 && keys[0] == update.symbol) => keys
+                .iter()
+                .map(|key| {
+                    let mut spelled = update.clone();
+                    spelled.symbol.clone_from(key);
+                    spelled
+                })
+                .collect(),
+            _ => vec![update],
+        }
     }
 
     fn on_subscriptions(&mut self, subscribed: &[String]) {
         self.subscribed = Patterns::new(subscribed);
+    }
+
+    fn on_subscription_keys(&mut self, keys: &[String]) {
+        let mut spellings: HashMap<String, Vec<String>> = HashMap::new();
+        for key in keys {
+            let wire = self.class.wire_symbol(key);
+            if !wire.ends_with('*') {
+                spellings.entry(wire).or_default().push(key.clone());
+            }
+        }
+        self.spellings = spellings;
     }
 
     fn on_unsubscribe(&mut self, removed: &[String], remaining: &HashSet<String>) {
@@ -113,6 +140,7 @@ impl PriceMerger {
             snapshots: HashMap::new(),
             traded: HashSet::new(),
             subscribed: Patterns::default(),
+            spellings: HashMap::new(),
         }
     }
 
@@ -818,6 +846,80 @@ mod tests {
         merger.on_unsubscribe(&["EUR-USD".to_string()], &HashSet::new());
 
         assert!(merger.snapshots.is_empty());
+    }
+
+    fn subscribed(class: AssetClass, keys: &[&str]) -> PriceMerger {
+        let keys: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
+        let mut merger = PriceMerger::new(class);
+        merger.on_subscriptions(
+            &keys
+                .iter()
+                .map(|k| class.wire_symbol(k))
+                .collect::<Vec<_>>(),
+        );
+        merger.on_subscription_keys(&keys);
+        merger
+    }
+
+    fn symbols(merger: &mut PriceMerger, frame: &str) -> Vec<String> {
+        merger
+            .on_event(events(frame).remove(0))
+            .into_iter()
+            .map(|update| update.symbol)
+            .collect()
+    }
+
+    #[test]
+    fn updates_carry_the_spelling_the_caller_subscribed_with() {
+        let index = r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1}]"#;
+        let pair = r#"[{"ev":"C","p":"EUR/USD","a":1.09,"b":1.08,"t":1}]"#;
+        let contract = r#"[{"ev":"T","sym":"O:AAPL250117C00150000","p":2.5,"s":1,"t":1}]"#;
+
+        assert_eq!(
+            symbols(&mut subscribed(AssetClass::Indices, &["SPX"]), index),
+            ["SPX"]
+        );
+        assert_eq!(
+            symbols(&mut subscribed(AssetClass::Indices, &["I:SPX"]), index),
+            ["I:SPX"]
+        );
+        assert_eq!(
+            symbols(&mut subscribed(AssetClass::Forex, &["EUR-USD"]), pair),
+            ["EUR-USD"]
+        );
+        assert_eq!(
+            symbols(&mut subscribed(AssetClass::Options, &["AAPL"]), contract),
+            ["O:AAPL250117C00150000"]
+        );
+        assert_eq!(
+            symbols(
+                &mut subscribed(AssetClass::Options, &["AAPL250117C00150000"]),
+                contract
+            ),
+            ["AAPL250117C00150000"]
+        );
+        let mut both = symbols(
+            &mut subscribed(AssetClass::Indices, &["SPX", "I:SPX"]),
+            index,
+        );
+        both.sort();
+        assert_eq!(both, ["I:SPX", "SPX"]);
+    }
+
+    #[test]
+    fn an_alert_on_the_subscribed_spelling_fires() {
+        use finance_query_base::streaming::{AlertCondition, AlertEvaluator, AlertRule};
+
+        let mut merger = subscribed(AssetClass::Indices, &["SPX"]);
+        let mut evaluator =
+            AlertEvaluator::new([AlertRule::new("SPX", AlertCondition::PriceAbove(3000.0))]);
+        let fired: Vec<_> = merger
+            .on_event(events(r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1}]"#).remove(0))
+            .iter()
+            .flat_map(|update| evaluator.evaluate(update))
+            .collect();
+
+        assert_eq!(fired.len(), 1);
     }
 
     #[test]

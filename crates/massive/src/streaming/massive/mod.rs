@@ -170,6 +170,10 @@ pub(crate) trait SessionHandler<T>: Send {
     /// now covers.
     fn on_subscriptions(&mut self, _subscribed: &[String]) {}
 
+    /// The subscription set changed; `keys` holds it in the spelling callers
+    /// subscribed with, before the cluster's wire prefixes and separators.
+    fn on_subscription_keys(&mut self, _keys: &[String]) {}
+
     /// Forget state for symbols that just left the subscription set and that
     /// no `remaining` subscription still covers.
     fn on_unsubscribe(&mut self, _removed: &[String], _remaining: &HashSet<String>) {}
@@ -262,17 +266,26 @@ impl Patterns {
     }
 
     fn contains_exact(&self, key: &str) -> bool {
-        if !key.contains('/') {
-            return self.exact.contains(key);
-        }
-        let mut buf = [0u8; 32];
-        let Some(slot) = buf.get_mut(..key.len()) else {
-            return self.exact.contains(&key.replace('/', "-"));
-        };
-        for (out, c) in slot.iter_mut().zip(key.bytes()) {
-            *out = if c == b'/' { b'-' } else { c };
-        }
-        std::str::from_utf8(slot).is_ok_and(|key| self.exact.contains(key))
+        with_dashes(key, |key| self.exact.contains(key))
+    }
+}
+
+/// Run `f` on `symbol` with each `/` read as `-`, the separator exact wire
+/// symbols use, by the rule of [`same_symbol`].
+pub(crate) fn with_dashes<R>(symbol: &str, f: impl FnOnce(&str) -> R) -> R {
+    if !symbol.contains('/') {
+        return f(symbol);
+    }
+    let mut buf = [0u8; 32];
+    let Some(slot) = buf.get_mut(..symbol.len()) else {
+        return f(&symbol.replace('/', "-"));
+    };
+    for (out, c) in slot.iter_mut().zip(symbol.bytes()) {
+        *out = if c == b'/' { b'-' } else { c };
+    }
+    match std::str::from_utf8(slot) {
+        Ok(dashed) => f(dashed),
+        Err(_) => f(&symbol.replace('/', "-")),
     }
 }
 
@@ -456,6 +469,7 @@ where
         subs.iter().cloned().collect()
     };
     handler.on_subscriptions(&wire_symbols(class, &initial));
+    handler.on_subscription_keys(&initial);
     let channels = channels_for(class, prefixes, initial);
     let channel_refs: Vec<&str> = channels.iter().map(String::as_str).collect();
     let mut subscribed = Subscribed::default();
@@ -522,6 +536,7 @@ where
                 let subscribing = matches!(cmd, StreamCommand::Subscribe(_));
                 let remaining = subscriptions.read().await;
                 handler.on_subscriptions(&wire_symbols(class, remaining.iter()));
+                handler.on_subscription_keys(&remaining.iter().cloned().collect::<Vec<_>>());
                 let changed = if subscribing {
                     changed
                 } else {
