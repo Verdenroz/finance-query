@@ -83,7 +83,8 @@ impl LookupOptions {
         self
     }
 
-    /// Set maximum number of results
+    /// Set maximum number of results. Zero makes `finance::lookup` fail with
+    /// [`FinanceError::InvalidParameter`](crate::error::FinanceError::InvalidParameter).
     pub fn count(mut self, count: u32) -> Self {
         self.count = count;
         self

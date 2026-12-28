@@ -42,7 +42,22 @@ use crate::models::discovery::search::SearchOptions;
 /// # Ok(())
 /// # }
 /// ```
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] when the quote and news counts
+/// are both zero and research reports are off, a search that can only
+/// return nothing.
 pub async fn search(query: &str, options: &SearchOptions) -> Result<SearchResults> {
+    if options.get_quotes_count() == 0
+        && options.get_news_count() == 0
+        && !options.get_enable_research_reports()
+    {
+        return Err(FinanceError::invalid_parameter(
+            "quotes_count",
+            "quotes_count and news_count are both 0 with research reports off",
+        ));
+    }
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let results = client.search(query, options).await;
     #[cfg(feature = "sentiment")]
@@ -89,10 +104,20 @@ pub async fn search(query: &str, options: &SearchOptions) -> Result<SearchResult
 /// # Ok(())
 /// # }
 /// ```
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] when the options' count is zero.
 pub async fn lookup(
     query: &str,
     options: &LookupOptions,
 ) -> Result<crate::models::discovery::lookup::LookupResults> {
+    if options.get_count() == 0 {
+        return Err(FinanceError::invalid_parameter(
+            "count",
+            "must be at least 1",
+        ));
+    }
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     client.lookup(query, options).await
 }
@@ -625,6 +650,22 @@ pub async fn indices(
 mod tests {
     use super::*;
     use finance_query_base::support::config::ClientConfig;
+
+    fn rejects(result: Result<impl std::fmt::Debug>, param: &str) -> bool {
+        matches!(result, Err(crate::FinanceError::InvalidParameter { param: p, .. }) if p == param)
+    }
+
+    #[tokio::test]
+    async fn a_search_asking_for_nothing_is_rejected() {
+        let nothing = SearchOptions::new().quotes_count(0).news_count(0);
+        assert!(rejects(search("apple", &nothing).await, "quotes_count"));
+    }
+
+    #[tokio::test]
+    async fn a_zero_count_lookup_is_rejected() {
+        let options = LookupOptions::new().count(0);
+        assert!(rejects(lookup("apple", &options).await, "count"));
+    }
 
     #[tokio::test]
     #[ignore = "requires network access"]
