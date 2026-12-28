@@ -212,7 +212,8 @@ pub async fn run_stream_loop<T>(
 where
     T: Clone + Send + 'static,
 {
-    let subscriptions = Arc::new(RwLock::new(HashSet::<String>::from_iter(initial_symbols)));
+    let initial = initial_symbols.iter().map(|s| source.subscription_key(s));
+    let subscriptions = Arc::new(RwLock::new(HashSet::<String>::from_iter(initial)));
     let mut attempt: u32 = 0;
     let mut seed = crate::backoff::seed_from_time();
     let mut ready = Ready {
@@ -330,7 +331,9 @@ where
     }
 }
 
-fn keyed<T>(source: &dyn StreamSource<T>, command: StreamCommand) -> StreamCommand
+/// `command` with its symbols mapped to the source's subscription keys.
+#[doc(hidden)]
+pub fn keyed<T>(source: &dyn StreamSource<T>, command: StreamCommand) -> StreamCommand
 where
     T: Clone + Send + 'static,
 {
