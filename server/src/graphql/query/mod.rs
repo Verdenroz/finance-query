@@ -21,7 +21,7 @@ mod ticker_fundamentals_extra;
 mod ticker_fundamentals_ttm;
 mod ticker_holders;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 
 use async_graphql::MergedObject;
@@ -76,7 +76,8 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
 /// REST JSON objects are unordered and a cached map keeps the spelling of the
 /// request that filled it, so batch resolvers restore the caller's symbol order
 /// and spelling here: one entry per distinct spelling, matched exactly first,
-/// else by [`same_ticker`]. Keys no spelling matches sort last.
+/// else by [`same_ticker`], else ignoring ASCII case to a key no other spelling
+/// matched, as Yahoo echoes `AApL` as `AAPL`. Keys no spelling matches sort last.
 fn order_by_input(
     mut map: serde_json::Map<String, serde_json::Value>,
     symbols: &[String],
@@ -94,6 +95,18 @@ fn order_by_input(
                 .contains_key(spelling.as_str())
                 .then(|| spelling.clone())
                 .or_else(|| map.keys().find(|k| same_ticker(k, spelling)).cloned());
+            (spelling, key)
+        })
+        .collect();
+    let claimed: HashSet<String> = matched.iter().filter_map(|(_, key)| key.clone()).collect();
+    let matched: Vec<(&String, Option<String>)> = matched
+        .into_iter()
+        .map(|(spelling, key)| {
+            let key = key.or_else(|| {
+                map.keys()
+                    .find(|k| !claimed.contains(*k) && k.eq_ignore_ascii_case(spelling))
+                    .cloned()
+            });
             (spelling, key)
         })
         .collect();
@@ -143,11 +156,12 @@ fn relabel_by_input(
 }
 
 /// A cached payload keeps the spelling of the request that filled it, so
-/// resolvers relabel its `field` with the caller's.
+/// resolvers relabel its `field` with the caller's. The payload already answers
+/// `value`, so any ASCII casing of it is relabelled, a preferred share's included.
 fn relabel_field(json: serde_json::Value, field: &str, value: &str) -> serde_json::Value {
     let relabel = |mut item: serde_json::Value| {
         if let Some(serde_json::Value::String(label)) = item.get_mut(field)
-            && same_ticker(label, value)
+            && label.eq_ignore_ascii_case(value)
         {
             *label = value.to_string();
         }
@@ -343,15 +357,21 @@ mod tests {
     #[test]
     fn a_preferred_share_never_takes_its_uppercase_tickers_entry() {
         assert_eq!(labels(&["TPC"], &["TpC", "TPC"]), ["TPC"]);
-        assert_eq!(labels(&["TPC"], &["TpC"]), ["TPC"]);
-        assert_eq!(labels(&["TpC"], &["TPC"]), ["TpC"]);
         assert_eq!(labels(&["AAPL"], &["aapl", "AAPL"]), ["aapl", "AAPL"]);
-
-        let json = serde_json::json!({ "symbol": "TPC" });
-        assert_eq!(relabel_symbol(json.clone(), "TpC"), json);
         assert_eq!(
             relabel_symbol(serde_json::json!({ "symbol": "aapl" }), "AAPL"),
             serde_json::json!({ "symbol": "AAPL" })
+        );
+    }
+
+    #[test]
+    fn a_case_folded_entry_answers_a_spelling_nothing_else_matched() {
+        assert_eq!(labels(&["AAPL"], &["AApL"]), ["AApL"]);
+        assert_eq!(labels(&["TPC"], &["TpC"]), ["TpC"]);
+        assert_eq!(labels(&["AAPL", "TPC"], &["TpC", "AApL"]), ["TpC", "AApL"]);
+        assert_eq!(
+            relabel_symbol(serde_json::json!({ "symbol": "AAPL" }), "AApL"),
+            serde_json::json!({ "symbol": "AApL" })
         );
     }
 

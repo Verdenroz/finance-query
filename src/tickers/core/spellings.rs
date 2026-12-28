@@ -35,6 +35,20 @@ pub(super) fn own_spelling<'a, S: AsRef<str>>(own: &'a [S], requested: &str) -> 
         .or_else(|| own().find(|own| SameTicker(own) == SameTicker(requested)))
 }
 
+/// [`own_spelling`], else [`caseless_spelling`]: the entry of `own` an upstream
+/// echo answers.
+pub(super) fn echoed_spelling<'a, S: AsRef<str>>(own: &'a [S], echo: &str) -> Option<&'a str> {
+    own_spelling(own, echo).or_else(|| caseless_spelling(own, echo))
+}
+
+/// The first entry of `own` equal to `echo` ignoring ASCII case. Yahoo echoes
+/// a preferred-shaped spelling such as `AApL` case-folded, as `AAPL`.
+pub(super) fn caseless_spelling<'a, S: AsRef<str>>(own: &'a [S], echo: &str) -> Option<&'a str> {
+    own.iter()
+        .map(AsRef::as_ref)
+        .find(|own| own.eq_ignore_ascii_case(echo))
+}
+
 /// The spelling requested upstream for each symbol.
 pub(super) type Spellings<'a> = HashMap<SameTicker<'a>, &'a str>;
 

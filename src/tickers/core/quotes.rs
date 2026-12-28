@@ -1,5 +1,7 @@
 use super::Tickers;
-use super::spellings::{SameTicker, answer_other_spellings, distinct, spellings};
+use super::spellings::{
+    SameTicker, answer_other_spellings, caseless_spelling, distinct, spellings,
+};
 use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
@@ -175,8 +177,12 @@ impl Tickers {
                 .cloned()
                 .unwrap_or_default();
             let quote = Quote::from_response(&summary, logo_url, company_logo_url);
-            let key = match requested.get(&SameTicker(&symbol)) {
-                Some(&requested) if requested != symbol => requested.to_string(),
+            let key = match requested
+                .get(&SameTicker(&symbol))
+                .copied()
+                .or_else(|| caseless_spelling(&symbol_strings, &symbol))
+            {
+                Some(requested) if requested != symbol => requested.to_string(),
                 _ => symbol,
             };
             response.quotes.push(key, quote);
