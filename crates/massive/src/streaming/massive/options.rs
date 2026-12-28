@@ -834,11 +834,19 @@ mod tests {
         let subscriptions = Arc::new(RwLock::new(HashSet::from(["O:AAPL*".to_string()])));
         let mut server = mockito::Server::new_async().await;
         let during_fetch = Arc::clone(&subscriptions);
+        let (cleared_tx, cleared_rx) = std::sync::mpsc::channel();
         server
             .mock("GET", "/v3/snapshot/options/AAPL")
             .match_query(mockito::Matcher::Any)
             .with_body_from_request(move |_| {
-                during_fetch.try_write().unwrap().clear();
+                loop {
+                    if let Ok(mut subscribed) = during_fetch.try_write() {
+                        subscribed.clear();
+                        break;
+                    }
+                    std::thread::yield_now();
+                }
+                cleared_tx.send(()).unwrap();
                 serde_json::json!({
                     "status": "OK",
                     "results": [{
@@ -870,6 +878,10 @@ mod tests {
                 SharedMerger::default(),
             ),
         ));
+        tokio::task::spawn_blocking(move || cleared_rx.recv_timeout(Duration::from_secs(30)))
+            .await
+            .unwrap()
+            .unwrap();
         let received = tokio::time::timeout(Duration::from_millis(500), rx.recv()).await;
         refresh.abort();
 
