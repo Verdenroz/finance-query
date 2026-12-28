@@ -10,6 +10,7 @@ use futures_util::{Stream, StreamExt};
 
 use finance_query::streaming::{AlertEvaluator, AlertRule};
 
+use super::error::bad_request;
 use super::types::feeds::GqlFeedEntry;
 use super::types::streaming::{GqlAlertEvent, GqlAlertRuleInput, GqlPriceUpdate};
 use crate::limits::{MaxBatch, NO_SYMBOLS};
@@ -34,7 +35,7 @@ impl SubscriptionRoot {
 
         let subscribed: HashSet<String> = symbols.iter().filter_map(|s| stream_symbol(s)).collect();
         if subscribed.is_empty() {
-            return Err(Error::new(NO_SYMBOLS));
+            return Err(bad_request(NO_SYMBOLS));
         }
         hub.subscribe_symbols(&symbols)
             .await
@@ -90,7 +91,7 @@ impl SubscriptionRoot {
         let mut evaluator = AlertEvaluator::new(rules);
         let symbols = evaluator.symbols();
         if symbols.iter().all(|s| stream_symbol(s).is_none()) {
-            return Err(Error::new(NO_SYMBOLS));
+            return Err(bad_request(NO_SYMBOLS));
         }
 
         hub.subscribe_symbols(&symbols)
@@ -271,8 +272,15 @@ mod tests {
             r#"subscription { priceAlerts(rules: [{symbol: " ", condition: PRICE_ABOVE, value: 1.0}]) { threshold } }"#,
         ] {
             let response = schema.execute_stream(subscription).next().await.unwrap();
+            let error = &response.errors[0];
             assert_eq!(
-                response.errors[0].message, "at least one symbol is required",
+                error.message, "at least one symbol is required",
+                "{subscription}"
+            );
+            let status = error.extensions.as_ref().and_then(|ext| ext.get("status"));
+            assert_eq!(
+                status.and_then(|v| serde_json::to_value(v).ok()),
+                Some(serde_json::json!(400)),
                 "{subscription}"
             );
         }
