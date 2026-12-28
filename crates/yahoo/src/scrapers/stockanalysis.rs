@@ -67,12 +67,12 @@ static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLoc
         ("PR", "PRA"), // Prague Stock Exchange
         ("WA", "WSE"), // Warsaw Stock Exchange
         // Middle East & Africa
-        ("TA", "TLV"),      // Tel Aviv Stock Exchange
-        ("KW", "KWSE"),     // Kuwait Stock Exchange
-        ("QA", "QSE"),      // Qatar Stock Exchange
-        ("SAU", "TADAWUL"), // Saudi Stock Exchange
-        ("JO", "JSE"),      // Johannesburg Stock Exchange
-        ("CA", "EGX"),      // Egyptian Exchange
+        ("TA", "TLV"),     // Tel Aviv Stock Exchange
+        ("KW", "KWSE"),    // Kuwait Stock Exchange
+        ("QA", "QSE"),     // Qatar Stock Exchange
+        ("SR", "TADAWUL"), // Saudi Stock Exchange
+        ("JO", "JSE"),     // Johannesburg Stock Exchange
+        ("CA", "EGX"),     // Egyptian Exchange
     ])
 });
 
@@ -270,7 +270,7 @@ mod tests {
             ("ECOPETROL", Some("BVC"))
         );
         assert_eq!(parse_symbol_exchange("BVCC.CR"), ("BVCC", Some("CCSE")));
-        assert_eq!(parse_symbol_exchange("2222.SAU"), ("2222", Some("TADAWUL")));
+        assert_eq!(parse_symbol_exchange("2222.SR"), ("2222", Some("TADAWUL")));
         assert_eq!(parse_symbol_exchange("BMW.BE"), ("BMW", None));
         assert_eq!(parse_symbol_exchange("NPN.J"), ("NPN", None));
     }
