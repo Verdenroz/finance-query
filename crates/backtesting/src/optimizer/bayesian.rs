@@ -143,7 +143,8 @@ impl BayesianSearch {
 
     /// Number of initial random (LHS) samples before the surrogate is fitted (default: 10).
     ///
-    /// Clamped to `[2, max_evaluations]`. More initial points improve surrogate
+    /// Raised to at least 2, then lowered to `max_evaluations` when that is
+    /// smaller. More initial points improve surrogate
     /// quality at the cost of fewer sequential refinement steps.
     pub fn initial_points(mut self, n: usize) -> Self {
         self.initial_points = Some(n);

@@ -36,7 +36,9 @@ pub struct PortfolioResult {
     ///
     /// Each value is the standalone result for that symbol's trades as if the
     /// strategy had been run in isolation (same trades, same P&L, same metrics).
-    /// Entries follow the input symbol order.
+    /// Entries follow the input symbol order. Each result's `initial_capital`
+    /// is the symbol's expected allocation, while its `config.initial_capital`
+    /// stays the portfolio's starting capital.
     pub symbols: IndexMap<String, BacktestResult>,
 
     /// Combined portfolio equity curve over the entire backtest period.

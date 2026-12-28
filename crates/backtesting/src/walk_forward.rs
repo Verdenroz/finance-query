@@ -96,7 +96,12 @@ pub struct WalkForwardReport {
     pub strategy_name: String,
     /// Per-window results
     pub windows: Vec<WindowResult>,
-    /// Aggregate performance metrics computed from the concatenated OOS equity curves
+    /// Aggregate performance metrics computed from the concatenated OOS equity curves.
+    ///
+    /// Return and drawdown fields follow the OOS curves chained into one
+    /// compounded curve. Dollar fields (P&L totals, averages and extremes) sum
+    /// each window's trades as executed, each window starting from the
+    /// configured initial capital, so they do not compound across windows.
     pub aggregate_metrics: PerformanceMetrics,
     /// Fraction of OOS windows that were profitable (0.0 to 1.0)
     pub consistency_ratio: f64,

@@ -22,8 +22,10 @@ pub enum AllocationMode {
 
     /// Divide the initial capital equally among all available position slots.
     ///
-    /// Slot count = `max_total_positions` if set, else the number of symbols.
-    /// The per-slot target is `initial_capital / slots`, capped by available cash.
+    /// Slot count = `max_total_positions` if set, else the number of symbols, and
+    /// never more than the number of symbols. The per-slot target is
+    /// `initial_capital / slots`, capped by the remaining buying power (equity
+    /// times `max_leverage`, minus gross exposure).
     ///
     /// # Important: Anchored to Initial Capital
     ///
