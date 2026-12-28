@@ -89,6 +89,9 @@ impl RootMarketQuery {
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
     ) -> Result<Page<GqlNews>> {
+        if count == 0 {
+            return Err(bad_request("`count` must be at least 1"));
+        }
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         let json =

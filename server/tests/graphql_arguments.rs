@@ -138,3 +138,20 @@ async fn a_present_but_empty_source_list_is_a_bad_request() {
         assert_eq!(status_of(&query).await, Some(400), "{query}");
     }
 }
+
+#[tokio::test]
+async fn a_zero_news_count_is_a_bad_request() {
+    for query in [
+        "{ news(count: 0) { __typename } }",
+        r#"{ ticker(symbol: "AAPL") { news(count: 0) { __typename } } }"#,
+    ] {
+        let response = execute(query).await;
+        let error = response.errors.first().expect(query);
+        assert!(
+            error.message.contains("count"),
+            "{query}: {}",
+            error.message
+        );
+        assert_eq!(status_of(query).await, Some(400), "{query}");
+    }
+}
