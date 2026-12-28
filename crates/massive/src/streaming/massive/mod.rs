@@ -65,8 +65,8 @@ pub(crate) trait AssetClassExt: Copy {
     /// Put a user-supplied symbol into the cluster's wire format.
     ///
     /// A bare options underlying (no digits) becomes an `O:AAPL*` wildcard so
-    /// the whole chain is followed; a full OCC symbol stays exact. Forex pairs
-    /// are subscribed with a dash (`EUR-USD`), and `*` on options and indices
+    /// the whole chain is followed; a full OCC symbol stays exact. Forex and
+    /// crypto pairs are subscribed with a dash (`EUR-USD`), and `*` on options and indices
     /// stays `*`.
     fn wire_symbol(self, symbol: &str) -> String;
 }
@@ -123,7 +123,7 @@ impl AssetClassExt for AssetClass {
         let symbol = symbol.trim().to_uppercase();
         match self {
             Self::Indices if symbol != "*" && !symbol.starts_with("I:") => format!("I:{symbol}"),
-            Self::Forex => symbol.replace('/', "-"),
+            Self::Forex | Self::Crypto => symbol.replace('/', "-"),
             Self::Options => {
                 let body = symbol.strip_prefix("O:").unwrap_or(&symbol);
                 if body == "*" {
@@ -310,11 +310,11 @@ pub(crate) fn quote_side(
 }
 
 /// Massive symbols are case-insensitive, so `aapl` and `AAPL` share one entry
-/// in the subscription set, as do the forex spellings `EUR/USD` and `EUR-USD`.
+/// in the subscription set, as do the pair spellings `EUR/USD` and `EUR-USD`.
 fn subscription_key(class: AssetClass, symbol: &str) -> String {
     let key = symbol.trim().to_uppercase();
     match class {
-        AssetClass::Forex => key.replace('/', "-"),
+        AssetClass::Forex | AssetClass::Crypto => key.replace('/', "-"),
         _ => key,
     }
 }
@@ -722,6 +722,14 @@ mod tests {
         assert_eq!(
             channels_for(AssetClass::Options, &["T", "Q"], ["*".to_string()]),
             ["T.*"]
+        );
+    }
+
+    #[test]
+    fn a_slashed_crypto_pair_is_sent_with_a_dash() {
+        assert_eq!(
+            channels_for(AssetClass::Crypto, &["XT"], ["btc/usd".to_string()]),
+            ["XT.BTC-USD"]
         );
     }
 

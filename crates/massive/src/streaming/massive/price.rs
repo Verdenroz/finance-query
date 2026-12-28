@@ -772,6 +772,15 @@ mod tests {
     }
 
     #[test]
+    fn a_slashed_crypto_subscription_lets_dashed_events_through() {
+        assert!(passes(
+            AssetClass::Crypto,
+            "BTC/USD",
+            r#"[{"ev":"XT","pair":"BTC-USD","p":65000.5,"s":0.25,"t":1}]"#
+        ));
+    }
+
+    #[test]
     fn the_all_symbols_wildcard_covers_every_class() {
         for (class, _, frame) in documented() {
             assert!(passes(class, "*", frame), "{class:?}");
