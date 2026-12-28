@@ -26,7 +26,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Alternative: Massive
 
-Route `Capability::FUTURES` to `Provider::Massive` for an alternate quote source, or as a fallback behind Yahoo. Massive uses its own contract-ticker format (e.g. `"ES"` rather than `"ES=F"`). Set `MASSIVE_API_KEY` in your environment before calling `build()`:
+Route `Capability::FUTURES` to `Provider::Massive` for an alternate quote source. Massive takes a specific contract ticker: the product code, a month code and the last digit of the year (e.g. `"ESZ6"` for the December 2026 E-mini S&P 500). A bare product code such as `"ES"` is not found. Every provider on the route receives the same symbol, and Yahoo names futures with `=F` (`"ES=F"`), so a Yahoo fallback behind Massive would receive `"ESZ6"` rather than a Yahoo futures symbol. Fetch `"ES=F"` through a separate handle on a Yahoo route instead. Set `MASSIVE_API_KEY` in your environment before calling `build()`:
 
 ```rust no_run feature=massive
 use finance_query::{Capability, Provider, Providers};
@@ -34,10 +34,10 @@ use finance_query::{Capability, Provider, Providers};
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let providers = Providers::builder()
-        .route(Capability::FUTURES, [Provider::Massive, Provider::Yahoo])
+        .route(Capability::FUTURES, [Provider::Massive])
         .build()
         .await?;
-    let contract = providers.futures("ES");
+    let contract = providers.futures("ESZ6");
     let quote = contract.quote().await?;
     println!("{}: {:?}", quote.symbol, quote.price);
     Ok(())
@@ -56,7 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 |-------|------|-------------|
 | `symbol` | `String` | Contract ticker symbol (e.g., `"ESM26"`) |
 | `name` | `Option<String>` | Human-readable contract name |
-| `underlying` | `Option<String>` | Underlying asset (e.g., `"S&P 500"`) |
+| `underlying` | `Option<String>` | Product code of the underlying (e.g., `"ES"`) from Massive; `None` from Yahoo |
 | `exchange` | `Option<String>` | Exchange where the contract trades |
 | `expiration_date` | `Option<NaiveDate>` | Contract expiry date |
 | `price` | `Option<f64>` | Current contract price |
@@ -79,7 +79,7 @@ use finance_query::{FuturesQuote, NaiveDate, init};
 let quote = init!(FuturesQuote {
     symbol: "ESM26".to_string(),
     name: Some("E-mini S&P 500 Jun 2026".to_string()),
-    underlying: Some("S&P 500".to_string()),
+    underlying: Some("ES".to_string()),
     exchange: Some("CME".to_string()),
     expiration_date: NaiveDate::from_ymd_opt(2026, 6, 19),
     price: Some(5432.25),

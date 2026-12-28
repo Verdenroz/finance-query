@@ -30,10 +30,10 @@ fn doc_block_line_31() {
     #[tokio::main]
     async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let providers = Providers::builder()
-            .route(Capability::FUTURES, [Provider::Massive, Provider::Yahoo])
+            .route(Capability::FUTURES, [Provider::Massive])
             .build()
             .await?;
-        let contract = providers.futures("ES");
+        let contract = providers.futures("ESZ6");
         let quote = contract.quote().await?;
         println!("{}: {:?}", quote.symbol, quote.price);
         Ok(())

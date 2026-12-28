@@ -8,7 +8,7 @@ pub fn main() {
     let quote = init!(FuturesQuote {
         symbol: "ESM26".to_string(),
         name: Some("E-mini S&P 500 Jun 2026".to_string()),
-        underlying: Some("S&P 500".to_string()),
+        underlying: Some("ES".to_string()),
         exchange: Some("CME".to_string()),
         expiration_date: NaiveDate::from_ymd_opt(2026, 6, 19),
         price: Some(5432.25),
