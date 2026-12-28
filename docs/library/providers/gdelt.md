@@ -37,7 +37,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 GDELT has no ticker vocabulary of its own, so `Ticker::news()` searches GDELT for the ticker symbol itself, quoted for an exact phrase match (e.g. `"GOOGL"`). This favors precision over recall. It finds articles that print the ticker verbatim, which is common in financial press (e.g. `"(NASDAQ: GOOGL)"`), and misses articles that only name the company; matching those would need a symbol-to-company-name lookup this adapter doesn't perform.
 
 !!! warning "Short tickers are rejected"
-    GDELT rejects phrase queries under 5 characters, so symbols shorter than that (`AAPL`, `TSLA`, `AMD`, `F`, and so on) fail with `InvalidParameter` and dispatch falls through to the next `CORPORATE` provider. GDELT serves longer tickers and non-US symbols well in practice; route a keyed or scraped provider ahead of it if you need coverage for short US tickers.
+    GDELT rejects phrase queries under 5 characters, so symbols shorter than that (`AAPL`, `TSLA`, `AMD`, `F`, and so on) return `NotSupported` and dispatch falls through to the next `CORPORATE` provider. GDELT serves longer tickers and non-US symbols well in practice; route a keyed or scraped provider ahead of it if you need coverage for short US tickers.
 
 ## What the fields mean
 
