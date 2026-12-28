@@ -245,13 +245,12 @@ fn extreme(current: Option<f64>, next: Option<f64>, pick: fn(f64, f64) -> f64) -
     }
 }
 
-/// Quote currency for pair-shaped symbols (`BTC-USD`, `EUR/USD`).
+/// Quote currency for pair-shaped symbols (`BTC-USD`, `BTC-USDT`, `EUR/USD`);
+/// USD for a bare symbol.
 fn default_currency(symbol: &str) -> &str {
     symbol
-        .rsplit(['-', '/'])
-        .next()
-        .filter(|q| q.len() == 3 && *q != symbol)
-        .unwrap_or("USD")
+        .rsplit_once(['-', '/'])
+        .map_or("USD", |(_, quote)| quote)
 }
 
 #[cfg(test)]
@@ -293,6 +292,18 @@ mod tests {
         assert_eq!(snapshot.symbol, "BTC-USD");
         assert_eq!(snapshot.quote_type, QuoteType::Cryptocurrency);
         assert_eq!(snapshot.currency.as_deref(), Some("USD"));
+    }
+
+    #[test]
+    fn a_pair_reports_its_quote_currency_whatever_its_length() {
+        let mut merger = PriceMerger::new(AssetClass::Crypto);
+        let frame = r#"[{"ev":"XT","pair":"BTC-USDT","p":65000.5,"s":0.25,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("crypto trade dropped");
+        assert_eq!(snapshot.currency.as_deref(), Some("USDT"));
+        assert_eq!(default_currency("EUR/USD"), "USD");
+        assert_eq!(default_currency("AAPL"), "USD");
     }
 
     #[test]
