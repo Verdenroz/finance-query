@@ -286,70 +286,68 @@ impl BacktestEngine {
                 true // keep unfilled order
             });
 
-            // The bar-top accrual ran before this fill, and a market entry pays
-            // for the bar it fills on.
-            if financing_enabled && fill_bar.is_some() {
-                self.accrue_financing(&mut position, &mut cash, candle);
-            }
-
-            // The bar-top snapshot ran before this fill, so a limit/stop entry
-            // would otherwise go unmeasured until the next bar (never, on the
-            // final bar). Equity is recomputed: the fill moved cash.
-            if fill_bar.is_some()
-                && let Some(pos) = position.as_ref()
-            {
-                equity = cash + pos.current_value(candle.close) + pos.unreinvested_dividends;
-                Self::resync_equity_point(
-                    &mut equity_curve,
-                    &mut peak_equity,
-                    peak_before_bar,
-                    equity,
-                );
-                let exposure = pos.quantity * candle.close;
-                if equity > 0.0 && exposure > max_leverage_used * equity {
-                    max_leverage_used = exposure / equity;
+            if let Some(bar) = fill_bar {
+                // The bar-top accrual ran before this fill, and a market entry pays
+                // for the bar it fills on.
+                if financing_enabled {
+                    self.accrue_financing(&mut position, &mut cash, candle);
                 }
-            }
 
-            let entry_price = position.as_ref().map(|p| p.entry_price);
-            if let Some(bar) = fill_bar.as_ref()
-                && self.run_protective_exits(
+                // The bar-top snapshot ran before this fill, so a limit/stop entry
+                // would otherwise go unmeasured until the next bar (never, on the
+                // final bar). Equity is recomputed: the fill moved cash.
+                if let Some(pos) = position.as_ref() {
+                    equity = cash + pos.current_value(candle.close) + pos.unreinvested_dividends;
+                    Self::resync_equity_point(
+                        &mut equity_curve,
+                        &mut peak_equity,
+                        peak_before_bar,
+                        equity,
+                    );
+                    let exposure = pos.quantity * candle.close;
+                    if equity > 0.0 && exposure > max_leverage_used * equity {
+                        max_leverage_used = exposure / equity;
+                    }
+                }
+
+                let entry_price = position.as_ref().map(|p| p.entry_price);
+                if self.run_protective_exits(
                     &mut position,
                     &mut cash,
                     &mut trades,
                     &mut signals,
-                    bar,
+                    &bar,
                     entry_price,
                     margin_enabled,
-                )
-            {
-                Self::resync_equity_point(
-                    &mut equity_curve,
-                    &mut peak_equity,
-                    peak_before_bar,
-                    cash,
-                );
-                hwm = None;
-                extremes = None;
-                if cash <= 0.0 {
-                    self.stop_ruined(
-                        (&mut position, &mut cash, &mut trades, &mut signals),
-                        (&mut equity_curve, &mut peak_equity, peak_before_bar),
-                        &candles[i..],
+                ) {
+                    Self::resync_equity_point(
+                        &mut equity_curve,
+                        &mut peak_equity,
+                        peak_before_bar,
+                        cash,
                     );
-                    ruined_at = Some(candle.timestamp);
-                    break;
+                    hwm = None;
+                    extremes = None;
+                    if cash <= 0.0 {
+                        self.stop_ruined(
+                            (&mut position, &mut cash, &mut trades, &mut signals),
+                            (&mut equity_curve, &mut peak_equity, peak_before_bar),
+                            &candles[i..],
+                        );
+                        ruined_at = Some(candle.timestamp);
+                        break;
+                    }
+                    if let Some(ex_bar) = candles.get(i + 1) {
+                        credit_dividends(
+                            &mut position,
+                            ex_bar,
+                            dividends,
+                            &mut div_idx,
+                            self.config.reinvest_dividends,
+                        );
+                    }
+                    continue;
                 }
-                if let Some(ex_bar) = candles.get(i + 1) {
-                    credit_dividends(
-                        &mut position,
-                        ex_bar,
-                        dividends,
-                        &mut div_idx,
-                        self.config.reinvest_dividends,
-                    );
-                }
-                continue;
             }
 
             // The position is now the one held through this bar's close, before
