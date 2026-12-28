@@ -308,7 +308,7 @@ impl Tickers {
                 Ok(resp) => {
                     for (sym, error) in resp.errors {
                         tracing::warn!(target: module_path!(), "{sym} options chain for {day} failed: {error}");
-                        if crate::ticker::retriable(error.category) {
+                        if error.is_retriable() {
                             extra_errors.entry(sym).or_insert(error);
                         }
                     }
@@ -738,6 +738,35 @@ mod tests {
         let calendar = tickers.calendar(until).await.unwrap();
 
         assert!(calendar.economic_error.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_refused_key_on_an_extra_chain_is_not_reported() {
+        use chrono::Datelike;
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let today = chrono::Utc::now().date_naive();
+        let third_friday = today
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap();
+        let provider = CountingProvider::failing_dated_options_with("AAPL", third_friday, || {
+            crate::FinanceError::authentication_failed("invalid key")
+                .with_provider(crate::Provider::custom("keyed"))
+        });
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(provider))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = tickers.calendar(third_friday).await.unwrap();
+
+        assert!(
+            !calendar.errors.contains_key("AAPL"),
+            "{:?}",
+            calendar.errors
+        );
     }
 
     #[tokio::test]

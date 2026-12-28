@@ -296,19 +296,6 @@ pub(crate) fn calendar_window(until: NaiveDate) -> Result<(i64, i64)> {
     finance_query_base::support::calendar::calendar_window(until, chrono::Utc::now())
 }
 
-/// A failure that a later fetch may not repeat. `Auth` covers Yahoo's
-/// retriable expired-session error, which a `SymbolError` cannot tell apart.
-pub(crate) fn retriable(category: ErrorCategory) -> bool {
-    matches!(
-        category,
-        ErrorCategory::Auth
-            | ErrorCategory::RateLimit
-            | ErrorCategory::Timeout
-            | ErrorCategory::Server
-            | ErrorCategory::Network
-    )
-}
-
 /// Whether an options error means the symbol has no chain or nothing serves
 /// options, so `calendar` methods add no expiration events instead of failing.
 pub(crate) fn lists_no_options(category: ErrorCategory) -> bool {
@@ -1360,7 +1347,7 @@ impl Ticker {
     /// day before today's New York date. The day before is read as today, so a
     /// caller whose local date trails New York is not rejected. Returns the
     /// options error when the options fetch fails, or when an extra monthly
-    /// chain fails with a rate limit, timeout, server, network or auth error.
+    /// chain fails with an error a retry may fix.
     /// Returns the economic release-dates error when a retry may succeed.
     pub async fn calendar(
         &self,
@@ -1395,7 +1382,7 @@ impl Ticker {
             for chain in chains {
                 match chain {
                     Ok(chain) => extra_chains.push(chain),
-                    Err(e) if retriable(e.category()) => return Err(e),
+                    Err(e) if e.is_retriable() => return Err(e),
                     Err(e) => {
                         tracing::warn!(target: module_path!(), "{} options chain failed: {e}", self.symbol);
                     }
@@ -1596,6 +1583,24 @@ mod tests {
             err.to_string().contains("dated options upstream failed"),
             "{err}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_refused_key_on_an_extra_options_chain_is_skipped() {
+        let third_friday = next_third_friday();
+        let provider = CountingProvider::failing_dated_options_with("AAPL", third_friday, || {
+            FinanceError::authentication_failed("invalid key")
+                .with_provider(Provider::custom("keyed"))
+        });
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(provider))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = ticker.calendar(third_friday).await;
+
+        assert!(calendar.is_ok(), "{calendar:?}");
     }
 
     #[tokio::test]

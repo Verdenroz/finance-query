@@ -8,7 +8,7 @@ use std::fmt;
 ///
 /// [`FinanceError`] is neither `Clone` nor `Serialize`, so batch responses keep
 /// this snapshot: the error's [`ErrorCategory`] plus its rendered message.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SymbolError {
@@ -16,6 +16,8 @@ pub struct SymbolError {
     pub category: ErrorCategory,
     /// The underlying error's message
     pub message: String,
+    #[serde(skip)]
+    retriable: bool,
 }
 
 impl SymbolError {
@@ -23,7 +25,14 @@ impl SymbolError {
         Self {
             category,
             message: message.into(),
+            retriable: false,
         }
+    }
+
+    /// [`FinanceError::is_retriable`] of the error this was taken from;
+    /// `false` once serialized.
+    pub(crate) fn is_retriable(&self) -> bool {
+        self.retriable
     }
 
     pub(crate) fn not_found(message: impl Into<String>) -> Self {
@@ -33,9 +42,20 @@ impl SymbolError {
 
 impl From<&FinanceError> for SymbolError {
     fn from(error: &FinanceError) -> Self {
-        Self::new(error.category(), error.to_string())
+        Self {
+            retriable: error.is_retriable(),
+            ..Self::new(error.category(), error.to_string())
+        }
     }
 }
+
+impl PartialEq for SymbolError {
+    fn eq(&self, other: &Self) -> bool {
+        self.category == other.category && self.message == other.message
+    }
+}
+
+impl Eq for SymbolError {}
 
 impl fmt::Display for SymbolError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
