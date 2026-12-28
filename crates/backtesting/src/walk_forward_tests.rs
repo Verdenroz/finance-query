@@ -679,3 +679,43 @@ fn aggregate_max_idle_counts_the_gap_before_an_open_position() {
         oos.metrics.max_idle_secs
     );
 }
+
+#[test]
+fn aggregate_annualises_over_the_out_of_sample_spans_only() {
+    let daily_growth = 1.1_f64.powf(1.0 / 365.0);
+    let candles: Vec<Candle> = (0..1_900)
+        .map(|i| {
+            let p = 100.0 * daily_growth.powi(i);
+            Candle::__new(i as i64 * 86_400, p, p, p, p, 1000.0, Some(p), None)
+        })
+        .collect();
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .build()
+        .unwrap();
+    let report = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(30)
+        .out_of_sample_bars(365)
+        .step_bars(730)
+        .run("TEST", &candles, |_| LongOnFirstBar)
+        .unwrap();
+
+    assert_eq!(report.windows.len(), 3);
+    let metrics = &report.aggregate_metrics;
+    let annualized = metrics.annualized_return.unwrap();
+    assert!((annualized - 0.10).abs() < 0.01, "annualized {annualized}");
+    assert!(
+        metrics.time_in_market > 0.95,
+        "time in market {}",
+        metrics.time_in_market
+    );
+    assert!(
+        metrics.max_idle_secs < 7 * 86_400,
+        "max idle {}",
+        metrics.max_idle_secs
+    );
+}
