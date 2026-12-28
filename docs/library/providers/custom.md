@@ -91,7 +91,7 @@ Response models are `#[non_exhaustive]`, so a struct literal does not compile ou
 
 Build `Options` with `Options::from_contracts(symbol, expiration_dates, calls, puts)`, which groups the contracts into one chain per expiration and derives the strikes.
 
-`Dividend` takes `..Dividend::default()` as its base like the other models. `ChartEvents::from_parts(dividends, splits, capital_gains)` wraps the three lists a `CorporateProvider` returns from `fetch_events`. Rows that share a timestamp become one row: dividend and capital gain amounts are summed, and split ratios are multiplied.
+`Dividend` takes `..Dividend::default()` as its base like the other models. `ChartEvents::from_parts(dividends, splits, capital_gains)` wraps the three lists a `CorporateProvider` returns from `fetch_events`. Rows that share a timestamp become one row: dividend and capital gain amounts are summed, a split repeating the same ratio counts once, and differing split ratios are multiplied.
 
 ## Reading the builder's options
 

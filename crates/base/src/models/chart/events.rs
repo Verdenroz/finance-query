@@ -154,8 +154,10 @@ impl ChartEvents {
     /// events it fetched itself.
     ///
     /// Rows sharing a timestamp become one row carrying the first row's
-    /// `provider_id`: dividend and capital gain amounts are summed, and split
-    /// numerators and denominators are multiplied.
+    /// `provider_id`. Dividend and capital gain amounts are summed. A split
+    /// whose ratio equals the row's so far (as a reduced fraction, so `2:1`
+    /// equals `4:2`) is a repeat and counts once; a differing ratio is
+    /// multiplied in, so `1:100` then `100:1` on one day gives `100:100`.
     pub fn from_parts(
         dividends: Vec<Dividend>,
         splits: Vec<Split>,
@@ -170,6 +172,9 @@ impl ChartEvents {
             splits,
             |s| s.timestamp,
             |kept, next| {
+                if kept.numerator * next.denominator == next.numerator * kept.denominator {
+                    return;
+                }
                 kept.numerator *= next.numerator;
                 kept.denominator *= next.denominator;
                 kept.ratio = format!("{}:{}", kept.numerator, kept.denominator);
@@ -331,7 +336,15 @@ mod tests {
                 dividend(100, 0.5, Some(Provider::Massive)),
                 dividend(100, 1.0, None),
             ],
-            vec![split(300, 2.0, 1.0), split(300, 3.0, 1.0)],
+            vec![
+                split(300, 2.0, 1.0),
+                split(300, 3.0, 1.0),
+                split(500, 4.0, 1.0),
+                split(500, 4.0, 1.0),
+                split(500, 8.0, 2.0),
+                split(600, 1.0, 100.0),
+                split(600, 100.0, 1.0),
+            ],
             vec![gain(400, 0.25), gain(400, 0.5)],
         );
 
@@ -345,9 +358,18 @@ mod tests {
         );
         assert_eq!(dividends[0].provider_id, Some(Provider::Massive));
         let splits = events.to_splits();
-        assert_eq!(splits.len(), 1);
-        assert_eq!((splits[0].numerator, splits[0].denominator), (6.0, 1.0));
-        assert_eq!(splits[0].ratio, "6:1");
+        let ratios: Vec<_> = splits
+            .iter()
+            .map(|s| (s.timestamp, s.numerator, s.denominator, s.ratio.as_str()))
+            .collect();
+        assert_eq!(
+            ratios,
+            [
+                (300, 6.0, 1.0, "6:1"),
+                (500, 4.0, 1.0, "4:1"),
+                (600, 100.0, 100.0, "100:100"),
+            ]
+        );
         assert_eq!(
             events
                 .to_capital_gains()
