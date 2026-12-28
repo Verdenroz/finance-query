@@ -470,8 +470,8 @@ pub struct BollingerMeanReversion {
 impl BollingerMeanReversion {
     /// Create a new Bollinger mean reversion strategy.
     ///
-    /// A run fails with [`BacktestError::InvalidParameter`] unless `std_dev`
-    /// is finite and positive.
+    /// A run fails with [`BacktestError::Indicator`] wrapping
+    /// `IndicatorError::InvalidParameter` unless `std_dev` is finite and positive.
     pub fn new(period: usize, std_dev: f64) -> Self {
         let indicator = Indicator::bollinger_bands(period, std_dev);
         Self {
@@ -625,8 +625,9 @@ pub struct SupertrendFollow {
 impl SupertrendFollow {
     /// Create a new SuperTrend following strategy.
     ///
-    /// A run fails with [`BacktestError::InvalidParameter`] unless
-    /// `multiplier` is finite and positive.
+    /// A run fails with [`BacktestError::Indicator`] wrapping
+    /// `IndicatorError::InvalidParameter` unless `multiplier` is finite and
+    /// positive.
     pub fn new(period: usize, multiplier: f64) -> Self {
         Self {
             period,
