@@ -150,6 +150,34 @@ pub(crate) fn check_sl_tp(
     None
 }
 
+/// The part of a pending entry's fill bar that trades after the fill, as the
+/// candle [`check_sl_tp`] tests on that bar with the water mark at the entry.
+///
+/// A fill at the open leaves the whole bar after it. A limit fills on the way
+/// against the position, so the bar's favourable extreme may come before the
+/// fill and is cut to the fill price: the target is not tested. A stop entry
+/// fills on the way toward the target, so a target the bar reaches trades
+/// after the fill, while the adverse extreme may come either side of it and is
+/// assumed to follow: the stop-loss fills first.
+pub(crate) fn post_fill_bar(order_type: &OrderType, fill_price: f64, candle: &Candle) -> Candle {
+    let mut bar = candle.clone();
+    bar.open = fill_price;
+    if fill_price == candle.open {
+        return bar;
+    }
+    match order_type {
+        OrderType::BuyLimit { .. } => bar.high = fill_price,
+        OrderType::SellLimit { .. } => bar.low = fill_price,
+        // Cutting the adverse extreme to the fill price here skips the stop-loss
+        // a stop entry's fill bar may have reached before the fill.
+        OrderType::BuyStop { .. }
+        | OrderType::SellStop { .. }
+        | OrderType::BuyStopLimit { .. }
+        | OrderType::Market => {}
+    }
+    bar
+}
+
 /// Exit at `fill_price` for a trailing stop whose water mark is `extreme`.
 fn trailing_exit(position: &Position, candle: &Candle, extreme: f64, fill_price: f64) -> Signal {
     let adverse_move_rate = if position.is_long() {

@@ -66,9 +66,19 @@ pub(crate) fn validate_series_order(candles: &[Candle], dividends: &[Dividend]) 
 /// reaches both, OHLC data cannot say which came first, so the stop fills: the
 /// order is stop-loss, then take-profit, then trailing stop. A take-profit is a
 /// limit order: slippage and the spread never fill it below its level for a
-/// long or above it for a short. A stop is not tested on the bar a pending
-/// entry fills, since OHLC data cannot say whether the stop level traded
-/// before or after the fill.
+/// long or above it for a short.
+///
+/// On the bar a limit or stop entry fills, levels are tested only over the
+/// part of the bar that can follow the fill, with the trailing stop's water
+/// mark at the entry price:
+///
+/// - Filled at the open: the whole bar, as for a market entry.
+/// - A limit filled inside the bar: the stop-loss and trailing stop; the
+///   target is not tested, since the bar may have reached it before the fill.
+/// - A stop entry filled inside the bar: a target the bar reaches fills unless
+///   the bar also reaches the stop-loss, which then fills, since the bar may
+///   have reached it on either side of the fill and the adverse order is
+///   assumed.
 pub struct BacktestEngine {
     config: BacktestConfig,
 }
