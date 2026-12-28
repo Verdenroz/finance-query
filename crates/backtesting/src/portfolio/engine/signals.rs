@@ -33,7 +33,7 @@ impl QueuedOrder<'_> {
     }
 }
 
-fn record(signal: Signal, price: f64, executed: bool) -> SignalRecord {
+pub(super) fn record(signal: Signal, price: f64, executed: bool) -> SignalRecord {
     SignalRecord {
         timestamp: signal.timestamp,
         price,
@@ -57,16 +57,19 @@ pub(super) fn record_unfilled<S: Strategy>(
     Ok(())
 }
 
-/// Run the symbol's strategy on one bar, seeing its open position only if
-/// `held`, and return the signal to queue.
+/// Run the symbol's strategy on one bar and return the signal to queue. A
+/// `follow` run re-evaluates the bar flat after a signal that closes the
+/// position, and like the single-symbol engine logs no signal below
+/// `min_signal_strength`.
 fn evaluate<S: Strategy>(
     config: &PortfolioConfig,
     sym: &str,
     state: &mut SymbolState<'_, S>,
     candle_idx: usize,
-    held: bool,
+    follow: bool,
     portfolio_equity: f64,
 ) -> Result<Option<Signal>> {
+    let held = !follow && state.position.is_some();
     let position = state.position.as_ref().filter(|_| held);
     let ctx = StrategyContext {
         candles: &state.candles[..=candle_idx],
@@ -93,20 +96,17 @@ fn evaluate<S: Strategy>(
         ));
     }
     if signal.strength.value() < config.base.min_signal_strength {
-        state.signals.push(SignalRecord {
-            timestamp: signal.timestamp,
-            price: signal.price,
-            direction: signal.direction,
-            strength: signal.strength.value(),
-            reason: signal.reason.clone(),
-            executed: false,
-            tags: signal.tags.clone(),
-        });
+        if !follow {
+            let price = signal.price;
+            state.signals.push(record(signal, price, false));
+        }
         return Ok(None);
     }
 
-    // An exit without a position has nothing to close.
+    // An exit without a position has nothing to close: log it unexecuted.
     if signal.direction == SignalDirection::Exit && !held {
+        let price = signal.price;
+        state.signals.push(record(signal, price, false));
         return Ok(None);
     }
     Ok(Some(signal))
@@ -152,7 +152,8 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
         let state = symbol_state_mut(states, sym)?;
 
         let held = state.position.is_some();
-        let Some(signal) = evaluate(config, sym, state, candle_idx, held, portfolio_equity)? else {
+        let Some(signal) = evaluate(config, sym, state, candle_idx, false, portfolio_equity)?
+        else {
             continue;
         };
         let closes = match signal.direction {
@@ -162,7 +163,7 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
         };
         // An exit on the last bar never fills, so there is nothing to reverse.
         let follow = if closes && held && candle_idx + 1 < state.candles.len() {
-            evaluate(config, sym, state, candle_idx, false, portfolio_equity)?
+            evaluate(config, sym, state, candle_idx, true, portfolio_equity)?
         } else {
             None
         };

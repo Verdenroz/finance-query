@@ -96,7 +96,10 @@ pub struct WalkForwardReport {
     pub strategy_name: String,
     /// Per-window results
     pub windows: Vec<WindowResult>,
-    /// Aggregate performance metrics computed from the concatenated OOS equity curves
+    /// Aggregate performance metrics computed from the concatenated OOS equity
+    /// curves. Annualised return, time in market and the longest idle stretch
+    /// leave out the bars skipped between OOS windows when `step_bars` exceeds
+    /// `out_of_sample_bars`.
     pub aggregate_metrics: PerformanceMetrics,
     /// Fraction of OOS windows that were profitable (0.0 to 1.0)
     pub consistency_ratio: f64,
@@ -228,6 +231,7 @@ impl WalkForwardConfig {
         let consistency_ratio = calculate_consistency_ratio(&windows);
         let aggregate_metrics = aggregate_oos_metrics(
             &windows,
+            candles,
             self.config.risk_free_rate,
             self.config.bars_per_year,
         );
@@ -401,17 +405,46 @@ fn calculate_consistency_ratio(windows: &[WindowResult]) -> f64 {
 /// Compute aggregate `PerformanceMetrics` over all OOS trade lists and equity curves.
 ///
 /// Concatenates trades and stitches OOS equity curves so each window starts
-/// from the previous window's ending equity.
+/// from the previous window's ending equity. Each window is shifted back by
+/// the time from the bar after the previous window's last to its own first
+/// bar, so the time-based metrics (annualised return, time in market, longest
+/// idle stretch) leave out bars skipped between windows. Touching windows are
+/// not shifted.
 fn aggregate_oos_metrics(
     windows: &[WindowResult],
+    candles: &[Candle],
     risk_free_rate: f64,
     bars_per_year: f64,
 ) -> PerformanceMetrics {
+    use crate::position::Trade;
     use crate::result::EquityPoint;
 
-    let all_trades: Vec<_> = windows
+    let offsets: Vec<i64> = windows
         .iter()
-        .flat_map(|w| w.out_of_sample.trades.iter().cloned())
+        .scan((0_i64, None::<i64>), |(offset, prev_last), w| {
+            let curve = &w.out_of_sample.equity_curve;
+            if let (Some(prev), Some(first)) = (*prev_last, curve.first()) {
+                let next = candles.partition_point(|c| c.timestamp <= prev);
+                let resumes = candles.get(next).map_or(first.timestamp, |c| c.timestamp);
+                *offset += first.timestamp - resumes;
+            }
+            if let Some(last) = curve.last() {
+                *prev_last = Some(last.timestamp);
+            }
+            Some(*offset)
+        })
+        .collect();
+
+    let all_trades: Vec<Trade> = windows
+        .iter()
+        .zip(&offsets)
+        .flat_map(|(w, &offset)| {
+            w.out_of_sample.trades.iter().map(move |t| Trade {
+                entry_timestamp: t.entry_timestamp - offset,
+                exit_timestamp: t.exit_timestamp - offset,
+                ..t.clone()
+            })
+        })
         .collect();
 
     // Stitch per-window equity into one continuous compounded series.
@@ -422,7 +455,7 @@ fn aggregate_oos_metrics(
     // `windows` is guaranteed non-empty by the validation above; index directly.
     let mut running_equity = windows[0].out_of_sample.initial_capital;
 
-    for (window_idx, window) in windows.iter().enumerate() {
+    for (window_idx, (window, &offset)) in windows.iter().zip(&offsets).enumerate() {
         let window_initial = window.out_of_sample.initial_capital;
         if window_initial <= 0.0 {
             continue;
@@ -435,7 +468,7 @@ fn aggregate_oos_metrics(
 
             let scaled_equity = running_equity * (point.equity / window_initial);
             combined_equity.push(EquityPoint {
-                timestamp: point.timestamp,
+                timestamp: point.timestamp - offset,
                 equity: scaled_equity,
                 drawdown: 0.0,
             });
@@ -489,12 +522,12 @@ fn aggregate_oos_metrics(
         _ => 0,
     };
     let mut open_spans = Vec::new();
-    for oos in windows.iter().map(|w| &w.out_of_sample) {
+    for (oos, &offset) in windows.iter().map(|w| &w.out_of_sample).zip(&offsets) {
         if let Some(pos) = &oos.open_position {
             metrics.add_open_position_totals(pos);
             if let Some(held_to) = oos.equity_curve.last() {
                 metrics.add_open_position_span(pos, &oos.trades, held_to.timestamp, run_span);
-                open_spans.push((pos.entry_timestamp, held_to.timestamp));
+                open_spans.push((pos.entry_timestamp - offset, held_to.timestamp - offset));
             }
         }
     }
