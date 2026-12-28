@@ -599,7 +599,7 @@ Most recent:     $0.2700 at timestamp 1778506200
 | `total_paid` | `f64` | Total dividends paid in the requested range |
 | `payment_count` | `usize` | Number of dividend payments |
 | `average_payment` | `f64` | Average dividend per payment |
-| `cagr` | `Option<f64>` | Compound Annual Growth Rate of the dividend; `None` if fewer than 2 payments spanning a full year |
+| `cagr` | `Option<f64>` | Compound annual growth rate between the first and last 12-month dividend totals in the range; `None` if the payments do not fill two separate 12-month windows |
 | `last_payment` | `Option<Dividend>` | Most recent dividend |
 | `first_payment` | `Option<Dividend>` | Earliest dividend in the range |
 
