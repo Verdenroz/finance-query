@@ -1,12 +1,13 @@
 //! Chart endpoints: time series bars as canonical candles.
 
-use chrono::{Datelike, TimeZone};
+use chrono::{DateTime, Datelike, TimeZone, Utc};
 use chrono_tz::Tz;
 use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::Operation;
-use finance_query_base::support::common::dates::{epoch_day_of, midnight_epoch, parse_date};
+use finance_query_base::support::calendar::new_york_date;
+use finance_query_base::support::common::dates::{midnight_epoch, parse_date};
 use finance_query_base::{Interval, TimeRange};
 
 use super::super::models::*;
@@ -88,21 +89,29 @@ async fn fetch_candles(
 }
 
 /// Earliest timestamp `range` keeps, counted back from the newest bar so a range
-/// requested outside trading hours still covers the latest session.
-fn range_cutoff(range: TimeRange, newest: i64) -> Option<i64> {
+/// requested outside trading hours still covers the latest session. Year to date
+/// starts on January 1 of the New York date of `now`.
+fn range_cutoff(range: TimeRange, newest: i64, now: DateTime<Utc>) -> Option<i64> {
     match range {
         TimeRange::Max => None,
-        TimeRange::YearToDate => epoch_day_of(newest)
-            .and_then(|day| day.with_ordinal(1))
-            .map(midnight_epoch),
+        TimeRange::YearToDate => {
+            let zone = chrono_tz::America::New_York;
+            new_york_date(now)
+                .with_ordinal(1)
+                .and_then(|jan1| {
+                    zone.from_local_datetime(&jan1.and_time(chrono::NaiveTime::MIN))
+                        .earliest()
+                })
+                .map(|midnight| midnight.timestamp())
+        }
         _ => Some(newest - range.approx_duration_secs() + 1),
     }
 }
 
-fn trim_to_range(candles: Vec<Candle>, range: TimeRange) -> Vec<Candle> {
+fn trim_to_range(candles: Vec<Candle>, range: TimeRange, now: DateTime<Utc>) -> Vec<Candle> {
     let Some(cutoff) = candles
         .last()
-        .and_then(|c| range_cutoff(range, c.timestamp))
+        .and_then(|c| range_cutoff(range, c.timestamp, now))
     else {
         return candles;
     };
@@ -173,7 +182,7 @@ pub async fn fetch_chart_response(
     let candles = match (series, range) {
         (Series::Intraday(_), TimeRange::OneDay) => trim_to_sessions(candles, 1),
         (Series::Intraday(_), TimeRange::FiveDays) => trim_to_sessions(candles, 5),
-        _ => trim_to_range(candles, range),
+        _ => trim_to_range(candles, range, Utc::now()),
     };
     Ok(chart(symbol, interval, Some(range), candles))
 }
@@ -622,14 +631,29 @@ mod tests {
         assert!(Series::Monthly.compact_spans(TimeRange::Max.approx_duration_secs()));
     }
 
+    fn utc(rfc3339: &str) -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339(rfc3339).unwrap().to_utc()
+    }
+
     #[test]
-    fn year_to_date_starts_on_january_first_of_the_newest_bar() {
-        // 2026-12-14 00:00 UTC.
+    fn year_to_date_starts_on_january_first_in_new_york() {
+        // 2026-12-14 00:00 UTC, cut at 2026-01-01 00:00 New York.
+        let now = utc("2026-12-14T15:00:00Z");
         assert_eq!(
-            range_cutoff(TimeRange::YearToDate, 1_797_206_400),
-            Some(1_767_225_600)
+            range_cutoff(TimeRange::YearToDate, 1_797_206_400, now),
+            Some(1_767_243_600)
         );
-        assert_eq!(range_cutoff(TimeRange::Max, 1_797_206_400), None);
+        assert_eq!(range_cutoff(TimeRange::Max, 1_797_206_400, now), None);
+    }
+
+    #[test]
+    fn year_to_date_before_the_first_session_of_the_year_is_empty() {
+        let candles = entries_to_candles(
+            vec![entry("2026-12-30", 1.0), entry("2026-12-31", 1.0)],
+            chrono_tz::America::New_York,
+        );
+        let kept = trim_to_range(candles, TimeRange::YearToDate, utc("2027-01-02T15:00:00Z"));
+        assert!(kept.is_empty(), "{kept:?}");
     }
 
     #[tokio::test]
