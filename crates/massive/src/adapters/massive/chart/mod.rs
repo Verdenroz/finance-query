@@ -260,9 +260,32 @@ async fn chart_at(
     .await?;
     let mut chart = aggs_to_chart(symbol, interval, Some(range), aggs);
     if let Some(sessions) = sessions {
-        chart.candles = last_sessions(chart.candles, sessions);
+        chart.candles = match chart.meta.instrument_type {
+            Some(QuoteType::Cryptocurrency | QuoteType::Currency) => {
+                last_days(chart.candles, sessions, interval, now)
+            }
+            _ => last_sessions(chart.candles, sessions),
+        };
     }
     Ok(chart)
+}
+
+/// Bars of the last `days` days for a pair that trades around the clock,
+/// counted back from the end of the newest bar (or `now`, if sooner), so a
+/// forex range asked for over a weekend still holds the last trading hours.
+fn last_days(
+    mut candles: Vec<Candle>,
+    days: usize,
+    interval: Interval,
+    now: DateTime<Utc>,
+) -> Vec<Candle> {
+    let Some(newest) = candles.last().map(|c| c.timestamp) else {
+        return candles;
+    };
+    let end = now.timestamp().min(newest + interval.duration_secs());
+    let start = end - chrono::Duration::days(days as i64).num_seconds();
+    candles.retain(|c| (start..end).contains(&c.timestamp));
+    candles
 }
 
 /// Fetch chart data (canonical) for a stock ticker by explicit date range.
@@ -514,6 +537,54 @@ mod tests {
                 "{symbol}"
             );
         }
+    }
+
+    fn hourly(from: &str, to: &str) -> Vec<String> {
+        let to: chrono::DateTime<chrono::Utc> = to.parse().unwrap();
+        std::iter::successors(
+            Some(from.parse::<chrono::DateTime<chrono::Utc>>().unwrap()),
+            |at| Some(*at + chrono::Duration::hours(1)),
+        )
+        .take_while(|at| *at <= to)
+        .map(|at| at.to_rfc3339())
+        .collect()
+    }
+
+    #[tokio::test]
+    async fn crypto_short_ranges_run_back_from_the_newest_bar() {
+        let bars = hourly("2025-05-25T00:00:00Z", "2025-06-01T04:00:00Z");
+        let now = "2025-06-01T04:30:00Z";
+        let day = bars_at("X:BTCUSD", now, Interval::OneHour, TimeRange::OneDay, &bars).await;
+        assert_eq!(day.len(), 24);
+        assert_eq!(day[0], "2025-05-31T05:00Z");
+        assert_eq!(day[23], "2025-06-01T04:00Z");
+        let week = bars_at(
+            "X:BTCUSD",
+            now,
+            Interval::OneHour,
+            TimeRange::FiveDays,
+            &bars,
+        )
+        .await;
+        assert_eq!(week.len(), 120);
+        assert_eq!(week[0], "2025-05-27T05:00Z");
+    }
+
+    #[tokio::test]
+    async fn a_forex_day_over_the_weekend_is_the_last_trading_hours() {
+        let bars = hourly("2025-05-28T00:00:00Z", "2025-05-30T20:00:00Z");
+        let sunday = "2025-06-01T16:00:00Z";
+        let day = bars_at(
+            "C:EURUSD",
+            sunday,
+            Interval::OneHour,
+            TimeRange::OneDay,
+            &bars,
+        )
+        .await;
+        assert_eq!(day.len(), 24);
+        assert_eq!(day[0], "2025-05-29T21:00Z");
+        assert_eq!(day[23], "2025-05-30T20:00Z");
     }
 
     #[tokio::test]
