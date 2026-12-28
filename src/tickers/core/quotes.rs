@@ -139,6 +139,9 @@ impl Tickers {
     /// Use [`TickersBuilder::logo()`](super::TickersBuilder::logo) to enable logo fetching
     /// for this tickers instance.
     pub async fn quotes(&self) -> Result<BatchQuotesResponse> {
+        if self.symbols.is_empty() {
+            return Ok(BatchQuotesResponse::default());
+        }
         // Fast path: check if all symbols are cached
         {
             let cache = self.quote_cache.read().await;
