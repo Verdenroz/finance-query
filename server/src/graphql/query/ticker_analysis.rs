@@ -127,6 +127,10 @@ impl TickerAnalysisQuery {
         )]
         concepts: Option<Vec<String>>,
     ) -> Result<Vec<GqlFactConcept>> {
+        let taxonomy = match taxonomy.trim() {
+            "" => "us-gaap".to_string(),
+            trimmed => trimmed.to_string(),
+        };
         let state = ctx.data::<AppState>()?;
         let json = crate::services::edgar::get_facts(&state.cache, &self.symbol)
             .await
