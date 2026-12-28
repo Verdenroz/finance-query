@@ -328,6 +328,10 @@ mod tests {
                 ),
                 "{err:?}"
             );
+            assert!(
+                err.retry_after() >= Some(std::time::Duration::from_secs(86_400)),
+                "{err:?}"
+            );
         }
     }
 

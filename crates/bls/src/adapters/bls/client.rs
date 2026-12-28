@@ -16,6 +16,9 @@ use finance_query_base::providers::Provider;
 use finance_query_base::support::common::{check_status, keyless_http_client};
 use finance_query_base::support::rate_limiter::RateLimiter;
 
+/// BLS states no reset time for its daily request threshold.
+const DAILY_THRESHOLD_RESET: Duration = Duration::from_secs(24 * 60 * 60);
+
 pub(super) const BLS_BASE: &str = "https://api.bls.gov/publicAPI";
 
 /// Years of history requested on the keyed v2 route. Its documented maximum
@@ -135,7 +138,8 @@ impl BlsClient {
             let normalized = context.to_ascii_lowercase();
             // The threshold message can name the registration key, so this goes first.
             if normalized.contains("threshold") {
-                return Err(FinanceError::rate_limited(None).with_provider(Provider::Bls));
+                return Err(FinanceError::rate_limited(Some(DAILY_THRESHOLD_RESET))
+                    .with_provider(Provider::Bls));
             }
             if [
                 "registration key",
