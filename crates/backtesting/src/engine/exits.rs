@@ -178,6 +178,30 @@ pub(crate) fn post_fill_bar(order_type: &OrderType, fill_price: f64, candle: &Ca
     bar
 }
 
+/// The part of `pos`'s entry bar `candle` that trades after the fill, as
+/// [`post_fill_bar`] cuts it, widened to the close, which always follows the
+/// fill.
+pub(crate) fn post_entry_bar(pos: &Position, candle: &Candle) -> Candle {
+    let order = match &pos.entry_signal.order_type {
+        // A stop-limit that cannot fill on its entry bar was resting as its limit.
+        OrderType::BuyStopLimit { limit_price, .. }
+            if pos.entry_signal.order_type.try_fill(candle).is_none() =>
+        {
+            OrderType::BuyLimit {
+                limit_price: *limit_price,
+            }
+        }
+        order => order.clone(),
+    };
+    let Some(fill_price) = order.try_fill(candle) else {
+        return candle.clone();
+    };
+    let mut bar = post_fill_bar(&order, fill_price, candle);
+    bar.high = bar.high.max(bar.close);
+    bar.low = bar.low.min(bar.close);
+    bar
+}
+
 /// Exit at `fill_price` for a trailing stop whose water mark is `extreme`.
 fn trailing_exit(position: &Position, candle: &Candle, extreme: f64, fill_price: f64) -> Signal {
     let adverse_move_rate = if position.is_long() {
@@ -280,6 +304,41 @@ mod tests {
     use super::super::BacktestEngine;
     use crate::config::BacktestConfig;
     use crate::engine::fixtures::*;
+
+    fn entry_bar_high(signal: crate::signal::Signal, candle: &finance_query_types::Candle) -> f64 {
+        let pos = crate::position::Position::new(
+            crate::position::PositionSide::Long,
+            candle.timestamp,
+            100.0,
+            1.0,
+            0.0,
+            signal,
+        );
+        super::post_entry_bar(&pos, candle).high
+    }
+
+    #[test]
+    fn a_stop_limit_that_cannot_fill_on_its_entry_bar_is_cut_as_the_limit_it_rested_as() {
+        let bar = make_candle_ohlc(1, 102.0, 108.0, 99.0, 104.0);
+        let high = entry_bar_high(
+            crate::signal::Signal::buy_stop_limit(0, 100.0, 105.0, 100.0),
+            &bar,
+        );
+        assert_eq!(
+            high, 104.0,
+            "filled at the limit of 100 on the way down, then closed at 104"
+        );
+    }
+
+    #[test]
+    fn a_stop_limit_filled_on_its_trigger_keeps_the_bar_high() {
+        let bar = make_candle_ohlc(1, 102.0, 112.0, 101.0, 108.0);
+        let high = entry_bar_high(
+            crate::signal::Signal::buy_stop_limit(0, 100.0, 105.0, 110.0),
+            &bar,
+        );
+        assert_eq!(high, 112.0);
+    }
 
     // ── Intrabar stop / take-profit tests ────────────────────────────────────
 

@@ -11,7 +11,9 @@ mod positions;
 mod simulate;
 mod sizing;
 
-pub(crate) use exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
+pub(crate) use exits::{
+    check_sl_tp, post_entry_bar, update_position_extremes, update_trailing_hwm,
+};
 pub(crate) use indicators::{compute_htf_map, htf_warmup, precompute};
 pub(crate) use margin::within_buying_power;
 pub(crate) use simulate::credit_dividends;

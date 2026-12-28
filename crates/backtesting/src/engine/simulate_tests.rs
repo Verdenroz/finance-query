@@ -189,29 +189,15 @@ impl Strategy for LimitEntryTrailing {
     }
 }
 
-#[test]
-fn a_limit_entry_counts_its_own_fill_bar_in_the_peak() {
-    // Pending orders fill partway through a bar, after the engine has
-    // already folded that bar's extremes for a still-empty position. The
-    // fill bar carries the highest high here, so skipping it lowers the
-    // peak and moves the trailing-stop exit.
-    let candles = vec![
-        // bar 0: signal bar, queues the limit order
-        Candle::__new(0, 100.0, 100.0, 100.0, 100.0, 1000.0, None, None),
-        // bar 1: dips to 95 (fills), then spikes to 130, the peak
-        Candle::__new(1, 99.0, 130.0, 94.0, 120.0, 1000.0, None, None),
-        Candle::__new(2, 119.0, 121.0, 115.0, 116.0, 1000.0, None, None),
-        Candle::__new(3, 115.0, 116.0, 110.0, 111.0, 1000.0, None, None),
-        Candle::__new(4, 110.0, 111.0, 104.0, 105.0, 1000.0, None, None),
-        Candle::__new(5, 104.0, 105.0, 100.0, 101.0, 1000.0, None, None),
-    ];
-
-    let config = BacktestConfig {
-        initial_capital: 10_000.0,
-        ..Default::default()
-    };
+/// The exit bar of a limit entry at 95 queued on a flat bar 0, with
+/// `candles` following it and a 10% trailing-stop exit condition, run with the
+/// engine's extremes and with the condition's own scan.
+fn limit_entry_trailing_exit_bar(candles: &[Candle]) -> Option<i64> {
+    let candles: Vec<Candle> = std::iter::once(make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0))
+        .chain(candles.iter().cloned())
+        .collect();
     let run = |track: bool| {
-        BacktestEngine::new(config.clone())
+        BacktestEngine::new(BacktestConfig::default())
             .run(
                 "TEST",
                 &candles,
@@ -222,28 +208,48 @@ fn a_limit_entry_counts_its_own_fill_bar_in_the_peak() {
                 },
             )
             .unwrap()
+            .trades
+            .first()
+            .map(|t| t.exit_timestamp)
     };
-
     let engine_path = run(true);
-    let scan_path = run(false);
-
     assert_eq!(
-        engine_path.trades.len(),
-        1,
-        "the limit order should fill and the trailing stop should close it"
-    );
-    assert_eq!(
-        engine_path.trades.len(),
-        scan_path.trades.len(),
-        "the two peak sources disagreed on whether a trade closed"
-    );
-    assert_eq!(
-        engine_path.trades[0].exit_timestamp, scan_path.trades[0].exit_timestamp,
+        engine_path,
+        run(false),
         "engine-tracked extremes and the entry-bar scan chose different exits"
     );
+    engine_path
+}
+
+#[test]
+fn a_limit_entry_skips_a_fill_bar_high_that_may_predate_the_fill_in_the_peak() {
+    let exit_bar = limit_entry_trailing_exit_bar(&[
+        make_candle_ohlc(1, 99.0, 130.0, 94.0, 120.0),
+        make_candle_ohlc(2, 119.0, 121.0, 115.0, 116.0),
+        make_candle_ohlc(3, 115.0, 116.0, 110.0, 111.0),
+        make_candle_ohlc(4, 110.0, 111.0, 104.0, 105.0),
+        make_candle_ohlc(5, 104.0, 105.0, 100.0, 101.0),
+        make_candle_ohlc(6, 101.0, 101.0, 101.0, 101.0),
+    ]);
     assert_eq!(
-        engine_path.trades[0].pnl, scan_path.trades[0].pnl,
-        "same exit bar should mean same P&L"
+        exit_bar,
+        Some(5),
+        "the peak is 121, so bar 4 closes through 108.9; a peak of 130 exits at bar 3"
+    );
+}
+
+#[test]
+fn a_limit_entrys_fill_bar_close_bounds_the_peak() {
+    let exit_bar = limit_entry_trailing_exit_bar(&[
+        make_candle_ohlc(1, 99.0, 130.0, 94.0, 120.0),
+        make_candle_ohlc(2, 110.0, 110.0, 106.0, 107.0),
+        make_candle_ohlc(3, 107.0, 107.0, 107.0, 107.0),
+        make_candle_ohlc(4, 107.0, 107.0, 107.0, 107.0),
+    ]);
+    assert_eq!(
+        exit_bar,
+        Some(3),
+        "the close of 120 follows the fill, so bar 2 closes through 108"
     );
 }
 

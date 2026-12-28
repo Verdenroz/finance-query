@@ -118,7 +118,7 @@ impl BacktestEngine {
                 {
                     let entry =
                         candles[..=i].partition_point(|c| c.timestamp < pos.entry_timestamp);
-                    extremes = PositionExtremes::from_candles(&candles[entry..=i]);
+                    extremes = PositionExtremes::since_entry(pos, &candles[entry..=i]);
                 }
                 update_position_extremes(position.as_ref(), &mut extremes, candle);
             }
