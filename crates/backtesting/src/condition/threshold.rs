@@ -371,7 +371,7 @@ fn entry_index(candles: &[finance_query_types::Candle], entry_timestamp: i64) ->
 fn position_extremes(ctx: &StrategyContext, pos: &crate::position::Position) -> PositionExtremes {
     ctx.extremes.copied().unwrap_or_else(|| {
         let entry_idx = entry_index(ctx.candles, pos.entry_timestamp);
-        PositionExtremes::from_candles(&ctx.candles[entry_idx..=ctx.index])
+        PositionExtremes::since_entry(pos, &ctx.candles[entry_idx..=ctx.index])
             .unwrap_or_else(|| PositionExtremes::new(ctx.current_candle()))
     })
 }
@@ -388,7 +388,9 @@ fn position_extremes(ctx: &StrategyContext, pos: &crate::position::Position) -> 
 ///
 /// The peak/trough is computed from bar highs/lows since entry, but the
 /// trigger test uses the bar close. The exit signal is deferred to the
-/// next bar's open (identical to all strategy-signal exits).
+/// next bar's open (identical to all strategy-signal exits). On the bar a
+/// limit entry fills inside, the high (long) or low (short) before the fill
+/// is left out: that bar counts from the fill price to its close.
 ///
 /// For intrabar enforcement, use [`BacktestConfig::trailing_stop_rate`](crate::BacktestConfig::trailing_stop_rate) instead,
 /// which fills on the same bar when the trailing level is breached intraday.
@@ -835,7 +837,8 @@ mod tests {
             crate::signal::Signal::long(candles[entry_idx].timestamp, candles[entry_idx].close),
         );
         let indicators = finance_query_types::indicators::SeriesMap::default();
-        let scanned = PositionExtremes::from_candles(&candles[entry_idx..=index]).unwrap();
+        let scanned =
+            PositionExtremes::since_entry(&position, &candles[entry_idx..=index]).unwrap();
 
         for pct in [0.001, 0.01, 0.05, 0.5] {
             let cond = TrailingStop::new(pct);

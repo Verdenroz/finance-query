@@ -150,12 +150,12 @@ pub async fn fetch_commitments_of_traders_response(
     symbol: &str,
     range: Option<(NaiveDate, NaiveDate)>,
 ) -> Result<CommitmentsOfTraders> {
-    if let Some((start, end)) = range
-        && start > end
+    if let Some((from, to)) = range
+        && from > to
     {
         return Err(FinanceError::invalid_parameter(
-            "end",
-            "must not be before `start`",
+            "to",
+            "must not be before `from`",
         ));
     }
     let code = resolve_contract_code(symbol);
@@ -260,6 +260,23 @@ mod tests {
         let err = to_canonical("999999", Vec::new(), range).unwrap_err();
         assert!(
             matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn reversed_range_names_to_and_from() {
+        let from = NaiveDate::from_ymd_opt(2026, 7, 28).unwrap();
+        let to = NaiveDate::from_ymd_opt(2026, 7, 14).unwrap();
+        let err = fetch_commitments_of_traders_response("GC=F", Some((from, to)))
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(
+                &err,
+                FinanceError::InvalidParameter { param, reason, .. }
+                    if param == "to" && reason == "must not be before `from`"
+            ),
             "{err:?}"
         );
     }

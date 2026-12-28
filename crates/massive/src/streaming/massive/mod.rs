@@ -333,7 +333,11 @@ where
     let mut stream = MassiveStream::from_singleton()
         .map_err(|e| {
             ready.permanent();
-            FinanceError::stream(StreamErrorKind::Connect, e.to_string())
+            match e {
+                FinanceError::ProviderNotConfigured { .. }
+                | FinanceError::InvalidParameter { .. } => e,
+                e => FinanceError::stream(StreamErrorKind::Connect, e.to_string()),
+            }
         })?
         .cluster(cluster)
         .subscribe(&channel_refs)

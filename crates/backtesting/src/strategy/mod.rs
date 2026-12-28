@@ -85,13 +85,15 @@ impl PositionExtremes {
         self.close_low = self.close_low.min(candle.close);
     }
 
-    /// Fold every candle in `range` into fresh extremes.
-    ///
-    /// Used when a context is built outside the engine's bar loop and no running
-    /// value is available.
-    pub(crate) fn from_candles(candles: &[Candle]) -> Option<Self> {
+    /// Fold every candle in `candles`, the bars since `pos` was entered, into
+    /// fresh extremes, counting the entry bar only from the fill on.
+    pub(crate) fn since_entry(pos: &Position, candles: &[Candle]) -> Option<Self> {
         let (first, rest) = candles.split_first()?;
-        let mut extremes = Self::new(first);
+        let mut extremes = if first.timestamp == pos.entry_timestamp {
+            Self::new(&crate::engine::post_entry_bar(pos, first))
+        } else {
+            Self::new(first)
+        };
         for c in rest {
             extremes.update(c);
         }

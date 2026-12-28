@@ -13,6 +13,7 @@ use tracing::debug;
 use super::models::{BinanceError, Kline, Ticker24hr};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::providers::Provider;
+use finance_query_base::support::common::keyed::rate_limited;
 use finance_query_base::support::common::{keyless_http_client, status_error};
 use finance_query_base::support::rate_limiter::RateLimiter;
 
@@ -107,6 +108,7 @@ impl BinanceClient {
     /// Read a response body, turning a non-2xx into the right error.
     async fn body(resp: reqwest::Response, symbol: &str) -> Result<Vec<u8>> {
         let status = resp.status();
+        let headers = resp.headers().clone();
         let bytes = resp.bytes().await?;
         if status.is_success() {
             return Ok(bytes.to_vec());
@@ -126,10 +128,9 @@ impl BinanceClient {
                 Provider::Binance,
                 msg.unwrap_or_else(|| "Binance rejected the request".to_string()),
             ),
-            // 418 is Binance's "you ignored a 429 and are now banned"; 429
-            // itself falls through to the shared mapping below.
-            StatusCode::IM_A_TEAPOT => {
-                FinanceError::rate_limited(None).with_provider(Provider::Binance)
+            // 418 is Binance's "you ignored a 429 and are now banned".
+            StatusCode::IM_A_TEAPOT | StatusCode::TOO_MANY_REQUESTS => {
+                rate_limited(&headers).with_provider(Provider::Binance)
             }
             // 451 is the geo-block: Binance restricts some regions (US retail).
             StatusCode::UNAVAILABLE_FOR_LEGAL_REASONS => FinanceError::provider_error(
