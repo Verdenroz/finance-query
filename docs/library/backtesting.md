@@ -99,7 +99,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Bollinger band mean reversion
 
-Buy at lower band, sell at upper band:
+Buy at the lower band and sell at the middle band, or at the upper band with `.exit_at_middle(false)`:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::BollingerMeanReversion;

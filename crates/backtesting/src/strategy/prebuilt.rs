@@ -720,7 +720,9 @@ impl Strategy for SupertrendFollow {
 /// Donchian Channel Breakout Strategy
 ///
 /// Goes long when price breaks above upper channel (new high).
-/// Exits when price breaks below lower channel (new low).
+/// Exits when price falls back to the middle channel. With
+/// `exit_at_middle(false)` it holds until price breaks below the lower
+/// channel (new low).
 /// Emits short signals on downward breakouts (execution gated by
 /// [`BacktestConfig::allow_short`](crate::BacktestConfig)).
 #[derive(Debug, Clone)]
