@@ -2110,6 +2110,7 @@ version = "4.0.0-rc.3"
 dependencies = [
  "async-graphql",
  "async-graphql-axum",
+ "async-trait",
  "axum",
  "chrono",
  "chrono-tz",
