@@ -305,18 +305,16 @@ impl BacktestEngine {
                 }
             }
 
-            let fill_bar_exit = fill_bar
-                .as_ref()
-                .zip(position.as_ref())
-                .and_then(|(bar, pos)| check_sl_tp(pos, bar, Some(pos.entry_price), &self.config));
-            if let Some(signal) = fill_bar_exit
-                && self.execute_exit(
+            let entry_price = position.as_ref().map(|p| p.entry_price);
+            if let Some(bar) = fill_bar.as_ref()
+                && self.run_protective_exits(
                     &mut position,
                     &mut cash,
                     &mut trades,
                     &mut signals,
-                    candle,
-                    signal,
+                    bar,
+                    entry_price,
+                    margin_enabled,
                 )
             {
                 Self::resync_equity_point(

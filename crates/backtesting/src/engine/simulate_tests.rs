@@ -1129,3 +1129,59 @@ fn the_entry_bar_trailing_stop_trails_from_the_fill_price_only() {
     assert_eq!(result.trades[0].exit_timestamp, 2);
     assert!((result.trades[0].exit_price - 108.0).abs() < 1e-9);
 }
+
+fn short_limit_filled_into(close: f64) -> BacktestResult {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 95.0, close, 94.0, close),
+        make_candle_ohlc(2, close, close, close, close),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .allow_short(true)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    BacktestEngine::new(config)
+        .run(
+            "TEST",
+            &candles,
+            EmitOnce(Signal::sell_limit(0, 100.0, 100.0)),
+        )
+        .unwrap()
+}
+
+#[test]
+fn a_short_limit_is_margin_called_on_its_fill_bar() {
+    let result = short_limit_filled_into(170.0);
+
+    let trade = result
+        .trades
+        .first()
+        .expect("equity 3000 is below 25% of 17000");
+    assert_eq!(trade.exit_timestamp, 1);
+    assert!((trade.exit_price - 170.0).abs() < 1e-9);
+    assert!(
+        trade
+            .exit_signal
+            .reason
+            .as_deref()
+            .is_some_and(|r| r.contains("Margin call"))
+    );
+}
+
+#[test]
+fn a_short_limit_liquidated_below_zero_on_its_fill_bar_ruins_the_run_there() {
+    let result = short_limit_filled_into(250.0);
+
+    assert!(
+        result
+            .diagnostics
+            .iter()
+            .any(|d| d.starts_with("Equity reached zero at 1:")),
+        "{:?}",
+        result.diagnostics
+    );
+    assert_eq!(result.equity_curve[1].equity, 0.0);
+}
