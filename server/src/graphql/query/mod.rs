@@ -55,13 +55,11 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
         .unwrap_or_default();
     order_by_input(errors, symbols)
         .into_iter()
-        .map(|(symbol, message)| GqlBatchError {
+        .map(|(symbol, error)| GqlBatchError {
             symbol,
-            message: message
-                .get("message")
-                .and_then(|m| m.as_str())
-                .unwrap_or_default()
-                .to_string(),
+            message: serde_json::from_value::<finance_query::SymbolError>(error)
+                .map(|e| super::error::client_symbol_message(&e))
+                .unwrap_or_default(),
         })
         .collect()
 }
@@ -231,7 +229,7 @@ mod tests {
 
     #[test]
     fn batch_errors_carry_the_callers_spelling() {
-        let json = serde_json::json!({ "errors": { "nope": { "message": "not found" } } });
+        let json = serde_json::json!({ "errors": { "nope": { "category": "not_found", "message": "not found" } } });
         let errors = extract_batch_errors(&json, &["NOPE".to_string()]);
         assert_eq!(errors[0].symbol, "NOPE");
     }

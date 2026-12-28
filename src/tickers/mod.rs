@@ -16,7 +16,7 @@ pub use core::{
     BatchQuotesResponse, BatchRecommendationsResponse, BatchSparksResponse, BatchSplitsResponse,
     Tickers, TickersBuilder,
 };
-pub use symbol_error::{SymbolError, render_symbol_errors_with};
+pub use symbol_error::SymbolError;
 pub use symbol_map::SymbolMap;
 
 #[cfg(feature = "backtesting")]
