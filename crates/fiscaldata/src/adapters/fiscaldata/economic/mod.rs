@@ -75,8 +75,9 @@ pub(super) const CURATED: &[CuratedSeries] = &[
     CuratedSeries {
         id: "OPERATING_CASH_BALANCE",
         dataset: "v1/accounting/dts/operating_cash_balance",
+        // The Daily Treasury Statement reports the closing balance in its "today" column.
         value_field: "open_today_bal",
-        filter: Some("account_type:eq:Treasury General Account (TGA) Opening Balance"),
+        filter: Some("account_type:eq:Treasury General Account (TGA) Closing Balance"),
         units: "Millions of US Dollars",
         frequency: SeriesFrequency::Daily,
     },
