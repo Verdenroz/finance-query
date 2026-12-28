@@ -423,6 +423,22 @@ mod tests {
     }
 
     #[test]
+    fn an_index_aggregate_without_volume_maps_to_zero_volume() {
+        // Documented index aggregate shape: no `v`, `vw` or `n`.
+        let aggs = serde_json::from_value::<AggregateResponseDTO>(serde_json::json!({
+            "ticker": "I:SPX",
+            "status": "OK",
+            "resultsCount": 1,
+            "results": [{ "c": 4783.83, "h": 4793.3, "l": 4780.98, "o": 4782.88, "t": 1704171600000_i64 }],
+        }))
+        .unwrap();
+        let candles = aggs_to_candles(aggs);
+        assert_eq!(candles.len(), 1);
+        assert_eq!(candles[0].close, 4783.83);
+        assert_eq!(candles[0].volume, 0.0);
+    }
+
+    #[test]
     fn a_chart_annualises_on_the_calendar_of_its_market_prefix() {
         let bars_per_year = |ticker: &str| {
             let aggs = serde_json::from_value::<AggregateResponseDTO>(serde_json::json!({

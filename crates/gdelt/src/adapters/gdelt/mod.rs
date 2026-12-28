@@ -14,7 +14,7 @@
 //! for the precision/recall tradeoff this implies.
 //!
 //! GDELT rejects phrases under 5 characters, so symbols shorter than that
-//! (`AAPL`, `TSLA`, `AMD`, …) error with `InvalidParameter` and dispatch
+//! (`AAPL`, `TSLA`, `AMD`, …) return `NotSupported` and dispatch
 //! falls through to another CORPORATE provider. In practice GDELT serves
 //! longer tickers and non-US symbols.
 //!
