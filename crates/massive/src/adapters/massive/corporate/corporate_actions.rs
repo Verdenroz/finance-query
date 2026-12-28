@@ -84,9 +84,9 @@ pub async fn fetch_events_response(symbol: &str) -> Result<ChartEvents> {
     ))
 }
 
-/// Dividends are keyed by ex-dividend date, the date the price adjusts on.
-/// Rows typed `LT` or `ST` are long- and short-term capital gain distributions,
-/// reported as capital gains summed per ex-date rather than as dividends.
+/// Dividends are keyed by ex-dividend date, the date the price adjusts on, and
+/// rows sharing one are summed. Rows typed `LT` or `ST` are long- and
+/// short-term capital gain distributions, reported as capital gains.
 /// `cash_amount` is the amount paid on that date, so it is divided by every
 /// later split executed by `today` to match aggregates, which are
 /// split-adjusted by default and do not reflect an announced split until it
@@ -108,37 +108,31 @@ fn chart_events(dividends: Vec<Dividend>, splits: Vec<Split>, today: NaiveDate) 
             }))
         })
         .collect();
-    let (gains, dividends): (Vec<_>, Vec<_>) = dividends
-        .into_iter()
-        .filter_map(|d| {
-            let date = parse_date(&d.ex_dividend_date)?;
-            let later_splits: f64 = splits
-                .iter()
-                .filter(|s| s.timestamp > date && s.timestamp <= today)
-                .map(|s| s.numerator / s.denominator)
-                .product();
-            let is_gain = matches!(d.dividend_type.as_deref(), Some("LT" | "ST"));
-            Some((is_gain, date, d.cash_amount? / later_splits))
-        })
-        .partition(|(is_gain, _, _)| *is_gain);
-    let dividends = dividends
-        .into_iter()
-        .map(|(_, date, amount)| events::Dividend::__new(date, amount, None))
-        .collect();
-    let mut gains_by_date: BTreeMap<i64, f64> = BTreeMap::new();
-    for (_, date, amount) in gains {
-        *gains_by_date.entry(date).or_default() += amount;
+    let mut paid: BTreeMap<(bool, i64), f64> = BTreeMap::new();
+    for d in dividends {
+        let Some((date, amount)) = parse_date(&d.ex_dividend_date).zip(d.cash_amount) else {
+            continue;
+        };
+        let later_splits: f64 = splits
+            .iter()
+            .filter(|s| s.timestamp > date && s.timestamp <= today)
+            .map(|s| s.numerator / s.denominator)
+            .product();
+        let is_gain = matches!(d.dividend_type.as_deref(), Some("LT" | "ST"));
+        *paid.entry((is_gain, date)).or_default() += amount / later_splits;
     }
-    let capital_gains = gains_by_date
-        .into_iter()
-        .map(|(timestamp, amount)| {
-            init!(events::CapitalGain {
+    let (mut dividends, mut capital_gains) = (Vec::new(), Vec::new());
+    for ((is_gain, timestamp), amount) in paid {
+        if is_gain {
+            capital_gains.push(init!(events::CapitalGain {
                 timestamp,
                 amount,
                 provider_id: None,
-            })
-        })
-        .collect();
+            }));
+        } else {
+            dividends.push(events::Dividend::__new(timestamp, amount, None));
+        }
+    }
     ChartEvents::from_parts(dividends, splits, capital_gains)
 }
 
@@ -217,6 +211,20 @@ mod tests {
         let gains = events.to_capital_gains();
         assert_eq!(gains.len(), 1);
         assert!((gains[0].amount - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn regular_and_special_dividends_on_one_date_are_summed() {
+        let dividends: Vec<Dividend> = serde_json::from_value(serde_json::json!([
+            { "ticker": "BKE", "cash_amount": 0.5, "dividend_type": "CD", "ex_dividend_date": "2024-01-11" },
+            { "ticker": "BKE", "cash_amount": 1.0, "dividend_type": "SC", "ex_dividend_date": "2024-01-11" }
+        ]))
+        .unwrap();
+
+        let dividends = chart_events(dividends, Vec::new(), AFTER_THE_EVENTS).to_dividends();
+
+        assert_eq!(dividends.len(), 1);
+        assert_eq!(dividends[0].amount, 1.5);
     }
 
     #[test]
