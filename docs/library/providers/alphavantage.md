@@ -83,6 +83,8 @@ Other chart intervals return `NotSupported`, so dispatch moves on to the next ro
 | Premium endpoint or parameter value on a free key | `NotEntitled` |
 | Requests sent too quickly | `RateLimited` with a 60 second retry hint |
 | Unknown symbol (empty `Global Quote`) | `SymbolNotFound` |
+| Unknown symbol or pair on a chart, exchange rate, crypto or commodity quote (`Error Message`) | `SymbolNotFound` |
+| Invalid or missing API key reported in `Error Message` | `AuthenticationFailed` |
 
 A `RetryPolicy` waits on a hint only up to its `max_retry_after` (5 minutes by default), so an exhausted quota falls through to the next routed provider at once.
 
