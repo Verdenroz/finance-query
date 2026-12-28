@@ -342,6 +342,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_server_error_with_a_message_stays_retriable() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/v2/accounting/od/debt_to_penny")
+            .match_query(mockito::Matcher::Any)
+            .with_status(500)
+            .with_header("content-type", "application/json")
+            .with_body(
+                serde_json::json!({
+                    "error": "Internal Server Error",
+                    "message": "Something went wrong."
+                })
+                .to_string(),
+            )
+            .create_async()
+            .await;
+
+        let resolved = resolve("v2/accounting/od/debt_to_penny:tot_pub_debt_out_amt").unwrap();
+        let err = test_client(&server.url())
+            .series(&resolved.query())
+            .await
+            .unwrap_err();
+        assert!(err.is_retriable(), "{err:?}");
+        assert!(err.to_string().contains("Something went wrong"), "{err}");
+    }
+
+    #[tokio::test]
     async fn empty_data_array_is_a_missing_symbol() {
         let mut server = mockito::Server::new_async().await;
         let _m = server
