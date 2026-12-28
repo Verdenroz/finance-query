@@ -13,7 +13,6 @@ use std::io::{Cursor, Read};
 use chrono::{Datelike, NaiveDate, Utc};
 
 use crate::adapters::edgar::build_client;
-use crate::adapters::edgar::cik_map::compact_ticker;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::filings::FailToDeliver;
 use finance_query_base::providers::Provider;
@@ -59,10 +58,8 @@ fn parse_settlement_date(raw: &str) -> Option<NaiveDate> {
 }
 
 /// Parse one period's `SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE`
-/// rows, keeping only those matching `symbol`. SEC writes share classes without
-/// a separator (`BRKB` for `BRK-B`).
-fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
-    let wanted = compact_ticker(&symbol.to_uppercase());
+/// rows, keeping only those for `wanted`, spelled as SEC writes it (`BRKB`).
+fn parse_rows(text: &str, wanted: &str) -> Vec<FailToDeliver> {
     text.lines()
         .skip(1)
         .filter_map(|line| {
@@ -70,7 +67,7 @@ fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
             let date = cols.next()?;
             let _cusip = cols.next()?;
             let sym = cols.next()?;
-            if compact_ticker(sym) != wanted {
+            if sym != wanted {
                 return None;
             }
             let quantity = cols.next()?;
@@ -89,7 +86,7 @@ fn parse_rows(text: &str, symbol: &str) -> Vec<FailToDeliver> {
         .collect()
 }
 
-fn parse_period(bytes: &[u8], symbol: &str) -> Result<Vec<FailToDeliver>> {
+fn parse_period(bytes: &[u8], wanted: &str) -> Result<Vec<FailToDeliver>> {
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| {
         FinanceError::response_structure(
             "secftd.zip",
@@ -109,7 +106,7 @@ fn parse_period(bytes: &[u8], symbol: &str) -> Result<Vec<FailToDeliver>> {
             format!("non-UTF8 fails-to-deliver data: {e}"),
         )
     })?;
-    Ok(parse_rows(&text, symbol))
+    Ok(parse_rows(&text, wanted))
 }
 
 async fn fetch_fails_to_deliver_with(
@@ -119,6 +116,7 @@ async fn fetch_fails_to_deliver_with(
     max_attempts: usize,
 ) -> Result<Vec<FailToDeliver>> {
     let client = build_client()?;
+    let wanted = client.sec_file_symbol(symbol).await;
     let mut records = Vec::new();
     let mut periods_found = 0;
 
@@ -132,7 +130,7 @@ async fn fetch_fails_to_deliver_with(
             Err(FinanceError::SymbolNotFound { .. }) => continue,
             Err(e) => return Err(e),
         };
-        records.extend(parse_period(&bytes, symbol)?);
+        records.extend(parse_period(&bytes, &wanted)?);
         periods_found += 1;
     }
     if periods_found == 0 {
@@ -155,6 +153,7 @@ pub(crate) async fn fetch_fails_to_deliver_response(symbol: &str) -> Result<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::adapters::edgar::cik_map::CikMap;
     use std::io::Write;
 
     #[test]
@@ -195,17 +194,45 @@ mod tests {
         assert!(parse_rows(text, "AAPL").is_empty());
     }
 
+    fn sec_tickers() -> CikMap {
+        CikMap::new(
+            [
+                ("BRK-B", 1067983),
+                ("NGL", 1504461),
+                ("RELL", 355948),
+                ("AAPL", 320193),
+            ]
+            .map(|(ticker, cik)| (ticker.to_string(), cik)),
+            std::time::SystemTime::now(),
+        )
+    }
+
+    fn rows_for(text: &str, symbol: &str) -> Vec<FailToDeliver> {
+        parse_rows(text, &sec_tickers().sec_file_symbol(&symbol.to_uppercase()))
+    }
+
     #[test]
     fn share_class_spellings_match_the_sec_compact_symbol() {
         let text = "SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE\n\
                      20251103|084670702|BRKB|120|BERKSHIRE HATHAWAY INC CL B|478.00\n";
 
         for symbol in ["BRK-B", "brk.b", "BRKB"] {
-            let rows = parse_rows(text, symbol);
+            let rows = rows_for(text, symbol);
             assert_eq!(rows.len(), 1, "{symbol}");
             assert_eq!(rows[0].symbol.as_deref(), Some("BRKB"));
         }
-        assert!(parse_rows(text, "BRK").is_empty());
+        assert!(rows_for(text, "BRK").is_empty());
+    }
+
+    #[test]
+    fn a_foreign_suffix_does_not_match_an_unrelated_us_symbol() {
+        let text = "SETTLEMENT DATE|CUSIP|SYMBOL|QUANTITY (FAILS)|DESCRIPTION|PRICE\n\
+                     20251103|62913M107|NGL|500|NGL ENERGY PARTNERS LP|5.00\n\
+                     20251103|759530108|RELL|300|RICHARDSON ELECTRONICS LTD|10.00\n\
+                     20251103|868459108|SUPA|200|SUPERNOVA PARTNERS|1.00\n";
+        for symbol in ["NG.L", "REL.L", "SU.PA"] {
+            assert!(rows_for(text, symbol).is_empty(), "{symbol}");
+        }
     }
 
     fn zip_bytes(inner_name: &str, contents: &str) -> Vec<u8> {

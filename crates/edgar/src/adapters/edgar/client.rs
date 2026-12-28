@@ -289,6 +289,35 @@ impl EdgarClient {
         Ok(cache.as_ref().and_then(|map| map.get(symbol)))
     }
 
+    /// `symbol` as SEC's separator-free data files spell it (`BRKB` for
+    /// `BRK.B`). Without a loadable ticker map it stays an exact match.
+    pub(crate) async fn sec_file_symbol(&self, symbol: &str) -> String {
+        let upper = symbol.trim().to_uppercase();
+        if !upper.contains(['.', '/', '-']) {
+            return upper;
+        }
+        let fresh = self
+            .cik_cache
+            .read()
+            .await
+            .as_ref()
+            .filter(|map| !map.is_stale())
+            .map(|map| map.sec_file_symbol(&upper));
+        if let Some(spelled) = fresh {
+            return spelled;
+        }
+        let mut cache = self.cik_cache.write().await;
+        if cache.as_ref().is_none_or(CikMap::is_stale) {
+            match self.fetch_cik_map().await {
+                Ok(map) => *cache = Some(map),
+                Err(e) => debug!(target: log_target!(), "Ticker map unavailable: {e}"),
+            }
+        }
+        cache
+            .as_ref()
+            .map_or(upper.clone(), |map| map.sec_file_symbol(&upper))
+    }
+
     async fn fetch_cik_map(&self) -> Result<CikMap> {
         let body = self.get(urls::COMPANY_TICKERS).await?.bytes().await?;
         let map = CikMap::new(
@@ -840,6 +869,42 @@ mod tests {
                 Arc::new(tokio::sync::RwLock::new(Some(map))),
             )
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn file_spelling_compacts_a_dashed_ticker_from_the_loaded_map() {
+        let mut server = mockito::Server::new_async().await;
+        let _tickers = server
+            .mock("GET", "/files/company_tickers.json")
+            .with_body(
+                r#"{"0":{"cik_str":1067983,"ticker":"BRK-B","title":"Berkshire"},
+                    "1":{"cik_str":1504461,"ticker":"NGL","title":"NGL Energy"}}"#,
+            )
+            .create_async()
+            .await;
+        let client = client_with_map(&server, Duration::from_secs(25 * 60 * 60));
+
+        assert_eq!(client.sec_file_symbol("brk.b").await, "BRKB");
+        assert_eq!(client.sec_file_symbol("NG.L").await, "NG.L");
+    }
+
+    #[tokio::test]
+    async fn file_spelling_without_a_ticker_map_is_exact() {
+        let mut server = mockito::Server::new_async().await;
+        let _tickers = server
+            .mock("GET", "/files/company_tickers.json")
+            .with_status(500)
+            .create_async()
+            .await;
+        let client = EdgarClientBuilder::new("test@example.com")
+            .origin(Some(server.url().into()))
+            .build_with_shared_state(
+                Arc::new(RateLimiter::new(10.0)),
+                Arc::new(tokio::sync::RwLock::new(None)),
+            )
+            .unwrap();
+
+        assert_eq!(client.sec_file_symbol("BRK.B").await, "BRK.B");
     }
 
     #[tokio::test]
