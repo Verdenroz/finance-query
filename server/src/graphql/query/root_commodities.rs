@@ -14,7 +14,7 @@ use crate::graphql::types::{
     market::{GqlMarketSectorPe, GqlMarketSectorPerformance},
     market_calendar::{GqlCalendarKind, GqlMarketCalendarEntry},
 };
-use crate::limits::SYMBOL_COMPLEXITY;
+use crate::limits::{MaxLength, SYMBOL_COMPLEXITY};
 
 #[derive(Default)]
 pub(super) struct RootCommodityQuery;
@@ -52,7 +52,11 @@ impl RootCommodityQuery {
     /// A commodity's current quote (e.g. gold, silver, crude oil),
     /// provider-routed via `Providers::commodity()` (Yahoo, keyless).
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
-    async fn commodity(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlCommodityQuote> {
+    async fn commodity(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
+    ) -> Result<GqlCommodityQuote> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_commodity_quote(
             &state.cache,
@@ -67,7 +71,11 @@ impl RootCommodityQuery {
     /// A futures contract's current quote, provider-routed via
     /// `Providers::futures()` (Yahoo, keyless).
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
-    async fn futures(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlFuturesQuote> {
+    async fn futures(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
+    ) -> Result<GqlFuturesQuote> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_futures_quote(
             &state.cache,
@@ -85,7 +93,7 @@ impl RootCommodityQuery {
     async fn index_constituents(
         &self,
         ctx: &Context<'_>,
-        symbol: String,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<Vec<GqlIndexConstituent>> {
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_index_constituents(

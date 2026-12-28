@@ -2060,6 +2060,7 @@ dependencies = [
  "finance-query",
  "finance-query-server",
  "lazy_static",
+ "mockito",
  "prometheus",
  "rmcp",
  "schemars",

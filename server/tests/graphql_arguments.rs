@@ -76,6 +76,25 @@ async fn cache_keyed_arguments_are_bounded() {
 }
 
 #[tokio::test]
+async fn symbol_arguments_are_bounded() {
+    let long = "a".repeat(129);
+    for query in [
+        format!(r#"{{ ticker(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ symbolDetails(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ commodity(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ futures(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ forex(from: "{long}", to: "USD") {{ __typename }} }}"#),
+        format!(r#"{{ forex(from: "EUR", to: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ edgarCik(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ indexConstituents(symbol: "{long}") {{ __typename }} }}"#),
+    ] {
+        let response = execute(&query).await;
+        let message = &response.errors.first().expect(&query).message;
+        assert!(message.contains("must be at most"), "{query}: {message}");
+    }
+}
+
+#[tokio::test]
 async fn risk_defaults_to_one_day_over_one_year_as_on_rest() {
     let rest: RiskQuery = serde_json::from_str("{}").unwrap();
     assert_eq!(rest.interval, Interval::OneDay);

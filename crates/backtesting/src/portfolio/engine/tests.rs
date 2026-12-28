@@ -213,6 +213,52 @@ fn test_trailing_stop_does_not_arm_and_fire_on_the_same_bar() {
     );
 }
 
+#[test]
+fn test_trail_tighter_than_the_stop_loss_fills_first() {
+    let bar = |day: i64, open: f64, high: f64, low: f64, close: f64| {
+        Candle::__new(
+            day * 86_400,
+            open,
+            high,
+            low,
+            close,
+            1_000.0,
+            Some(close),
+            None,
+        )
+    };
+    let data = vec![SymbolData::new(
+        "A",
+        vec![
+            bar(0, 100.0, 100.0, 100.0, 100.0),
+            bar(1, 100.0, 100.0, 100.0, 100.0),
+            bar(2, 100.0, 120.0, 100.0, 118.0),
+            bar(3, 116.0, 117.0, 90.0, 92.0),
+        ],
+    )];
+
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .stop_loss_rate(0.05)
+            .trailing_stop_rate(0.05)
+            .close_at_end(false)
+            .build()
+            .unwrap(),
+    );
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| FirstBarLongElseHold { enabled: true })
+        .unwrap();
+
+    assert_eq!(
+        result.symbols["A"].trades[0].exit_price,
+        120.0 * (1.0 - 0.05)
+    );
+}
+
 pub(super) fn make_candles(prices: &[f64]) -> Vec<Candle> {
     prices
         .iter()
@@ -1031,4 +1077,104 @@ fn max_idle_counts_the_gap_before_a_position_left_open() {
     assert_eq!(portfolio.symbols["X"].trades.len(), 1);
     assert_eq!(portfolio.symbols["X"].metrics.max_idle_secs, 4 * 86400);
     assert_eq!(portfolio.portfolio_metrics.max_idle_secs, 4 * 86400);
+}
+
+fn fill_bar_exit(fill_bar: (f64, f64, f64)) -> Option<(i64, f64)> {
+    let mut candles = make_candles(&[100.0, 100.0, 100.0]);
+    (candles[1].open, candles[1].high, candles[1].low) = fill_bar;
+    let base = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .stop_loss_rate(0.05)
+        .take_profit_rate(0.05)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = PortfolioEngine::new(PortfolioConfig::new(base))
+        .run(&[SymbolData::new("X", candles)], |_| FirstBarLongElseHold {
+            enabled: true,
+        })
+        .unwrap();
+    result.symbols["X"]
+        .trades
+        .first()
+        .map(|t| (t.exit_timestamp, t.exit_price))
+}
+
+#[test]
+fn an_entry_filled_at_the_open_tests_both_levels_on_its_fill_bar() {
+    assert_eq!(
+        fill_bar_exit((98.0, 99.0, 90.0)),
+        Some((86_400, 98.0 * 0.95))
+    );
+    assert_eq!(
+        fill_bar_exit((103.0, 110.0, 101.0)),
+        Some((86_400, 103.0 * 1.05))
+    );
+    assert_eq!(fill_bar_exit((100.0, 110.0, 90.0)), Some((86_400, 95.0)));
+}
+
+#[derive(Clone)]
+enum SignalLogCase {
+    AlwaysLong,
+    AlwaysExit,
+    ExitWithWeakReentry,
+}
+
+impl Strategy for SignalLogCase {
+    fn name(&self) -> &str {
+        "Signal Log Case"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        let (ts, close) = (ctx.timestamp(), ctx.close());
+        let weak = crate::signal::SignalStrength::clamped(0.1);
+        Ok(match (self, ctx.has_position()) {
+            (Self::AlwaysLong, _) => Signal::long(ts, close),
+            (Self::AlwaysExit, _) => Signal::exit(ts, close),
+            (Self::ExitWithWeakReentry, true) => Signal::exit(ts, close),
+            (Self::ExitWithWeakReentry, false) if ctx.index == 0 => Signal::long(ts, close),
+            (Self::ExitWithWeakReentry, false) => Signal::long(ts, close).with_strength(weak),
+        })
+    }
+}
+
+#[test]
+fn portfolio_logs_the_same_signals_as_the_single_symbol_engine() {
+    let candles = make_candles(&[100.0; 4]);
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .min_signal_strength(0.5)
+        .build()
+        .unwrap();
+    for case in [
+        SignalLogCase::AlwaysLong,
+        SignalLogCase::AlwaysExit,
+        SignalLogCase::ExitWithWeakReentry,
+    ] {
+        let single = BacktestEngine::new(config.clone())
+            .run("X", &candles, case.clone())
+            .unwrap();
+        let portfolio = PortfolioEngine::new(PortfolioConfig::new(config.clone()))
+            .run(&[SymbolData::new("X", candles.clone())], |_| case.clone())
+            .unwrap();
+        let log = |signals: &[crate::SignalRecord]| -> Vec<(i64, SignalDirection, bool)> {
+            let mut log: Vec<_> = signals
+                .iter()
+                .map(|s| (s.timestamp, s.direction, s.executed))
+                .collect();
+            log.sort_by_key(|&(ts, direction, _)| (ts, direction as u8));
+            log
+        };
+        assert_eq!(
+            portfolio.symbols["X"].metrics.total_signals,
+            single.metrics.total_signals
+        );
+        assert_eq!(log(&portfolio.symbols["X"].signals), log(&single.signals));
+    }
 }

@@ -5,6 +5,7 @@ use crate::models::chart::Chart;
 use crate::models::chart::spark::Spark;
 use crate::providers::{Capability, ProviderSet};
 use crate::tickers::SymbolError;
+use finance_query_yahoo::adapters::yahoo::common::validate_symbol;
 use finance_query_yahoo::adapters::yahoo::quote::spark::MAX_SYMBOLS as SPARK_CHUNK_SYMBOLS;
 use futures::stream::{self, StreamExt};
 use std::sync::Arc;
@@ -319,9 +320,22 @@ impl Tickers {
             }
         }
 
+        let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
+        let mut valid = Vec::with_capacity(self.symbols.len());
+        for symbol in &self.symbols {
+            match validate_symbol(symbol) {
+                Ok(_) => valid.push(symbol.clone()),
+                Err(e) => {
+                    response
+                        .errors
+                        .insert(symbol.to_string(), SymbolError::from(&e));
+                }
+            }
+        }
+
         // Collected first: a lazy `map` closure here is not `Send` for the server's resolvers.
         let mut chunks = Vec::new();
-        for chunk in self.symbols.chunks(SPARK_CHUNK_SYMBOLS) {
+        for chunk in valid.chunks(SPARK_CHUNK_SYMBOLS) {
             chunks.push(self.fetch_spark_chunk(chunk, interval, range));
         }
         let mut chunks = chunks.into_iter();
@@ -330,7 +344,7 @@ impl Tickers {
         if let Some(first) = chunks.next() {
             let first = first.await;
             match first.1.as_ref().err().filter(|e| super::halts_batch(e)) {
-                Some(e) => unsent = Some((&self.symbols[first.0.len()..], SymbolError::from(e))),
+                Some(e) => unsent = Some((&valid[first.0.len()..], SymbolError::from(e))),
                 None => fetched.extend(
                     stream::iter(chunks)
                         .buffer_unordered(self.max_concurrency)
@@ -341,7 +355,6 @@ impl Tickers {
             fetched.push(first);
         }
 
-        let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
         for (chunk, result) in fetched {
             match result {
                 Ok(parsed_sparks) => {

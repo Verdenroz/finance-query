@@ -266,31 +266,20 @@ async fn run_economic_loop(
     loop {
         tokio::select! {
             _ = ticker.tick() => {
-                for (id, observation) in poll_all(&source, &series).await {
-                    let (date, value) = match observation {
-                        Ok(Some(observation)) => observation,
-                        Ok(None) => continue,
-                        Err(e) if ends_stream(&e) => return Err(e),
-                        Err(e) => {
-                            warn!(target: module_path!(), "economic stream poll failed for {id}: {e}");
-                            continue;
-                        }
-                    };
-                    let release = classify(&id, date, value, seen.get(&id));
-                    seen.insert(id, LastSeen { date, value });
-                    if let Some(release) = release {
-                        let _ = broadcast_tx.send(release);
-                    }
-                }
+                record(poll_all(&source, &series).await, &mut seen, &broadcast_tx)?;
             }
             cmd = command_rx.recv() => {
                 match cmd {
                     Some(StreamCommand::Subscribe(added)) => {
+                        let mut new = Vec::new();
                         for id in added {
-                            if !series.contains(&id) {
-                                series.push(id);
+                            if !series.contains(&id) && !new.contains(&id) {
+                                new.push(id);
                             }
                         }
+                        // Seed the baseline now: a release before the next tick would otherwise be lost.
+                        record(poll_all(&source, &new).await, &mut seen, &broadcast_tx)?;
+                        series.extend(new);
                     }
                     Some(StreamCommand::Unsubscribe(removed)) => {
                         series.retain(|id| !removed.contains(id));
@@ -304,6 +293,31 @@ async fn run_economic_loop(
             }
         }
     }
+}
+
+/// Fold polled observations into `seen`, emitting the ones that changed.
+fn record(
+    polls: Vec<Polled>,
+    seen: &mut HashMap<String, LastSeen>,
+    broadcast_tx: &broadcast::Sender<SeriesUpdate>,
+) -> Result<()> {
+    for (id, observation) in polls {
+        let (date, value) = match observation {
+            Ok(Some(observation)) => observation,
+            Ok(None) => continue,
+            Err(e) if ends_stream(&e) => return Err(e),
+            Err(e) => {
+                warn!(target: module_path!(), "economic stream poll failed for {id}: {e}");
+                continue;
+            }
+        };
+        let release = classify(&id, date, value, seen.get(&id));
+        seen.insert(id, LastSeen { date, value });
+        if let Some(release) = release {
+            let _ = broadcast_tx.send(release);
+        }
+    }
+    Ok(())
 }
 
 /// A poll failure that the next poll would repeat.
@@ -483,6 +497,45 @@ mod tests {
             .unwrap();
         assert_eq!(release.date, day("2026-02-01"));
         assert_eq!(release.previous_value, Some(5.0));
+        stream.close().await;
+    }
+
+    /// Reports value 1.0 until two minutes in, then a revised 2.0.
+    struct RevisedAfterTwoMinutes {
+        start: tokio::time::Instant,
+    }
+
+    #[async_trait::async_trait]
+    impl ReleaseSource for RevisedAfterTwoMinutes {
+        async fn latest(&self, _series_id: &str) -> Result<Option<(NaiveDate, Option<f64>)>> {
+            let value = if self.start.elapsed() < Duration::from_secs(120) {
+                1.0
+            } else {
+                2.0
+            };
+            Ok(Some((day("2026-01-01"), Some(value))))
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_release_between_adding_a_series_and_the_next_poll_is_emitted() {
+        let source = Arc::new(RevisedAfterTwoMinutes {
+            start: tokio::time::Instant::now(),
+        });
+        let mut stream = EconomicStream::start(source, Vec::new(), Duration::from_secs(900));
+
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        stream.add_series(["FEDFUNDS"]).await;
+
+        let release = tokio::time::timeout(Duration::from_secs(2400), stream.next())
+            .await
+            .expect("no release emitted")
+            .expect("stream ended")
+            .unwrap();
+        assert_eq!(release.value, Some(2.0));
+        assert_eq!(release.previous_value, Some(1.0));
+        let next = tokio::time::timeout(Duration::from_secs(2400), stream.next()).await;
+        assert!(next.is_err(), "{next:?}");
         stream.close().await;
     }
 
