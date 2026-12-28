@@ -20,7 +20,6 @@ use tracing::info;
 static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
     HashMap::from([
         // Americas
-        ("OTC", "OTC"), // US OTC
         ("BA", "BCBA"), // Buenos Aires Stock Exchange
         ("MX", "BMV"),  // Mexican Stock Exchange
         ("TO", "TSX"),  // Toronto Stock Exchange
@@ -273,6 +272,7 @@ mod tests {
         assert_eq!(parse_symbol_exchange("2222.SR"), ("2222", Some("TADAWUL")));
         assert_eq!(parse_symbol_exchange("BMW.BE"), ("BMW", None));
         assert_eq!(parse_symbol_exchange("NPN.J"), ("NPN", None));
+        assert_eq!(parse_symbol_exchange("NSRGY.OTC"), ("NSRGY", None));
     }
 
     #[test]
