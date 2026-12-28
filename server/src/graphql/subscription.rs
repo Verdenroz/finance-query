@@ -6,6 +6,7 @@ use std::task;
 
 use async_graphql::{Context, Error, Result, Subscription};
 use finance_query::feeds::FeedSource;
+use finance_query::{FinanceError, StreamErrorKind};
 use futures_util::{Stream, StreamExt};
 
 use finance_query::streaming::{AlertEvaluator, AlertRule};
@@ -13,7 +14,7 @@ use finance_query::streaming::{AlertEvaluator, AlertRule};
 use super::error::{bad_request, finance_error_to_gql};
 use super::types::feeds::GqlFeedEntry;
 use super::types::streaming::{GqlAlertEvent, GqlAlertRuleInput, GqlPriceUpdate};
-use crate::limits::MaxBatch;
+use crate::limits::{MaxBatch, NO_SYMBOLS};
 use crate::{AppState, FeedHub, StreamHub, stream_symbol};
 
 pub struct SubscriptionRoot;
@@ -30,6 +31,10 @@ impl SubscriptionRoot {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
     ) -> Result<impl Stream<Item = Result<GqlPriceUpdate>>> {
+        let subscribed: HashSet<String> = symbols.iter().filter_map(|s| stream_symbol(s)).collect();
+        if subscribed.is_empty() {
+            return Err(bad_request(NO_SYMBOLS));
+        }
         let state = ctx.data::<AppState>()?;
         let hub = state.stream_hub.clone();
 
@@ -37,7 +42,6 @@ impl SubscriptionRoot {
             .await
             .map_err(|e| finance_error_to_gql(&e))?;
 
-        let subscribed: HashSet<String> = symbols.iter().filter_map(|s| stream_symbol(s)).collect();
         let guard = SubscriptionGuard {
             hub: hub.clone(),
             symbols,
@@ -46,7 +50,7 @@ impl SubscriptionRoot {
         let hub_stream = hub
             .resubscribe()
             .await
-            .ok_or_else(|| Error::new("Price stream unavailable"))?;
+            .ok_or_else(|| stream_closed("price stream unavailable"))?;
 
         let filtered = hub_stream
             .filter(move |t| {
@@ -103,7 +107,7 @@ impl SubscriptionRoot {
         let hub_stream = hub
             .resubscribe()
             .await
-            .ok_or_else(|| Error::new("Price stream unavailable"))?;
+            .ok_or_else(|| stream_closed("price stream unavailable"))?;
 
         let alerts = hub_stream
             .filter(move |t| {
@@ -164,7 +168,7 @@ impl SubscriptionRoot {
         let hub_stream = hub
             .resubscribe()
             .await
-            .ok_or_else(|| Error::new("Feed stream unavailable"))?;
+            .ok_or_else(|| stream_closed("feed stream unavailable"))?;
 
         let filtered = hub_stream
             .filter(move |entry| {
@@ -185,6 +189,10 @@ impl SubscriptionRoot {
             inner: Box::pin(filtered),
         })
     }
+}
+
+fn stream_closed(context: &str) -> Error {
+    finance_error_to_gql(&FinanceError::stream(StreamErrorKind::Closed, context))
 }
 
 /// RAII guard that unsubscribes symbols when the GraphQL subscription is dropped.

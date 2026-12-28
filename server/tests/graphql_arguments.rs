@@ -208,6 +208,8 @@ async fn input_errors_carry_a_bad_request_status() {
         r#"subscription { feedStream(sources: ["nope"]) { title } }"#,
         "subscription { feedStream(sources: []) { title } }",
         "subscription { priceAlerts(rules: []) { threshold } }",
+        "subscription { priceStream(symbols: []) { symbol } }",
+        r#"subscription { priceStream(symbols: [" "]) { symbol } }"#,
     ] {
         let error = first_stream_error(query).await;
         assert_eq!(status(&error), Some(400), "{query}: {}", error.message);
