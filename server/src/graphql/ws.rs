@@ -17,8 +17,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use super::{FinanceSchema, budget::with_budget};
-use crate::limits;
 use crate::rate_limit::{ClientQuota, RATE_LIMITED};
+use crate::{limits, metrics};
 
 /// Outbound frames buffered between the protocol task and the socket.
 const OUTBOUND_CAPACITY: usize = 32;
@@ -38,12 +38,12 @@ pub(super) async fn graphql_ws(
         Ok(permit) => permit,
         Err(refused) => return refused.into_response(),
     };
-    limits::limit_messages(upgrade)
-        .protocols(ALL_WEBSOCKET_PROTOCOLS)
-        .on_upgrade(move |socket| async move {
-            let _permit = permit;
-            serve_schema(socket, schema, protocol, quota).await;
-        })
+    let connections = metrics::WEBSOCKET_CONNECTIONS.clone();
+    let upgrade = upgrade.protocols(ALL_WEBSOCKET_PROTOCOLS);
+    limits::upgrade_counted(upgrade, connections, move |socket| async move {
+        let _permit = permit;
+        serve_schema(socket, schema, protocol, quota).await;
+    })
 }
 
 /// Serve one socket's operations against the schema, each with its own budget.
