@@ -70,8 +70,6 @@ async fn fetch_candles(
             let ts = time_series_intraday(symbol, interval, output_size, month).await?;
             entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
         }
-        // TIME_SERIES_DAILY_ADJUSTED is premium-only, and the free tier is the
-        // expected configuration here, so daily bars carry no adj_close.
         Series::Daily => {
             let ts = time_series_daily(symbol, output_size).await?;
             entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
@@ -155,6 +153,12 @@ fn chart(
 }
 
 /// Fetch canonical Chart from a symbol with interval/range.
+///
+/// `close` is Alpha Vantage's as-traded close at every interval, so a split
+/// shows as a price gap to the risk metrics, indicators and backtests that read
+/// it. Weekly and monthly bars carry Alpha Vantage's adjusted close in
+/// `adj_close`; intraday and daily bars leave it `None`, since
+/// `TIME_SERIES_DAILY_ADJUSTED` is premium-only.
 pub async fn fetch_chart_response(
     symbol: &str,
     interval: Interval,
@@ -179,6 +183,8 @@ pub async fn fetch_chart_response(
 }
 
 /// Fetch canonical Chart from a symbol with explicit date range.
+///
+/// Bars are adjusted as in [`fetch_chart_response`].
 pub async fn fetch_chart_range_response(
     symbol: &str,
     interval: Interval,
