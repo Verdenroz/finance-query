@@ -160,10 +160,10 @@ impl Gate {
                 "at most {} operations per socket",
                 limits::MAX_WS_OPERATIONS
             );
-            return Some(operation.error(&message));
+            return Some(operation.error(&message, "BAD_REQUEST", 400));
         }
         if self.quota.as_ref().is_some_and(|q| q.charge().is_err()) {
-            return Some(operation.error(RATE_LIMITED));
+            return Some(operation.error(RATE_LIMITED, "RATE_LIMITED", 429));
         }
         operations.running.insert(operation.id);
         None
@@ -268,9 +268,13 @@ impl OperationStart {
         }))
     }
 
-    /// The protocol's `error` message for this operation.
-    fn error(&self, message: &str) -> Message {
-        let error = serde_json::json!({ "message": message });
+    /// The protocol's `error` message for this operation, with the `code` and
+    /// `status` extensions every other GraphQL error carries.
+    fn error(&self, message: &str, code: &str, status: u16) -> Message {
+        let error = serde_json::json!({
+            "message": message,
+            "extensions": { "code": code, "status": status },
+        });
         let payload = if self.legacy {
             error
         } else {
@@ -310,6 +314,39 @@ mod tests {
 
         assert!(gate.admit(&frame("complete", 0)).is_none());
         assert!(gate.admit(&frame("subscribe", 99)).is_none());
+    }
+
+    fn refusal_extensions(refused: Message) -> serde_json::Value {
+        let frame: serde_json::Value = serde_json::from_str(refused.to_text().unwrap()).unwrap();
+        frame["payload"][0]["extensions"].clone()
+    }
+
+    #[test]
+    fn an_operation_over_the_cap_is_refused_as_a_bad_request() {
+        let gate = gate();
+        for id in 0..limits::MAX_WS_OPERATIONS {
+            gate.admit(&frame("subscribe", id));
+        }
+        let refused = gate.admit(&frame("subscribe", 99)).unwrap();
+
+        assert_eq!(
+            refusal_extensions(refused),
+            serde_json::json!({"code": "BAD_REQUEST", "status": 400})
+        );
+    }
+
+    #[test]
+    fn a_rate_limited_operation_carries_its_code() {
+        let gate = Gate {
+            quota: Some(ClientQuota::spent()),
+            operations: Arc::default(),
+        };
+        let refused = gate.admit(&frame("subscribe", 1)).unwrap();
+
+        assert_eq!(
+            refusal_extensions(refused),
+            serde_json::json!({"code": "RATE_LIMITED", "status": 429})
+        );
     }
 
     #[test]
