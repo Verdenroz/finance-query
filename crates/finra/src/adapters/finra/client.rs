@@ -104,11 +104,18 @@ impl FinraClient {
         if status == StatusCode::TOO_MANY_REQUESTS {
             return status_error(Provider::Finra, status);
         }
-        if let Ok(err) = serde_json::from_slice::<FinraError>(body)
-            && let Some(message) = err.message
-        {
-            return FinanceError::provider_error(Provider::Finra, format!("{symbol}: {message}"));
+        let message = serde_json::from_slice::<FinraError>(body)
+            .ok()
+            .and_then(|err| err.message);
+        match message {
+            Some(message) if status.is_server_error() => {
+                FinanceError::server(status.as_u16(), format!("{symbol}: {message}"))
+                    .with_provider(Provider::Finra)
+            }
+            Some(message) => {
+                FinanceError::provider_error(Provider::Finra, format!("{symbol}: {message}"))
+            }
+            None => status_error(Provider::Finra, status),
         }
-        status_error(Provider::Finra, status)
     }
 }

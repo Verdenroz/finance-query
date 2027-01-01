@@ -183,6 +183,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_server_error_with_a_message_stays_retriable() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("POST", "/otcMarket/name/regShoDaily")
+            .with_status(503)
+            .with_header("content-type", "application/json")
+            .with_body(
+                serde_json::json!({ "statusCode": 503, "message": "Service Unavailable" })
+                    .to_string(),
+            )
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .reg_sho_daily("AAPL", "2026-01-01".into(), "2026-07-30".into())
+            .await
+            .unwrap_err();
+        assert!(err.is_retriable(), "{err:?}");
+        assert!(err.to_string().contains("Service Unavailable"), "{err}");
+    }
+
+    #[tokio::test]
     async fn http_error_maps_to_external_api_error() {
         let mut server = mockito::Server::new_async().await;
         let _m = server

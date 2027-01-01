@@ -196,10 +196,12 @@ impl FiscalDataClient {
         if let Ok(err) = serde_json::from_slice::<FiscalError>(body)
             && let Some(detail) = err.describe()
         {
-            return FinanceError::provider_error(
-                Provider::FiscalData,
-                format!("{} [{}]: {detail}", query.dataset, query.fields),
-            );
+            let context = format!("{} [{}]: {detail}", query.dataset, query.fields);
+            if status.is_server_error() {
+                return FinanceError::server(status.as_u16(), context)
+                    .with_provider(Provider::FiscalData);
+            }
+            return FinanceError::provider_error(Provider::FiscalData, context);
         }
         if status == StatusCode::NOT_FOUND {
             return FinanceError::symbol_not_found(query.dataset, "no such FiscalData dataset");

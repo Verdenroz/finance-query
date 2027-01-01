@@ -262,6 +262,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn illegal_symbol_characters_map_to_symbol_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/api/v3/ticker/24hr")
+            .match_query(mockito::Matcher::Any)
+            .with_status(400)
+            .with_header("content-type", "application/json")
+            .with_body(
+                serde_json::json!({
+                    "code": -1100,
+                    "msg": "Illegal characters found in parameter 'symbol'; legal range is '^[A-Z0-9-_.]{1,20}$'."
+                })
+                .to_string(),
+            )
+            .create_async()
+            .await;
+
+        let err = test_client(&server.url())
+            .ticker_24hr("BTC/USDT")
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "BTC/USDT"),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn geo_block_explains_itself() {
         let mut server = mockito::Server::new_async().await;
         let _m = server
