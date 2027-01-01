@@ -48,6 +48,15 @@ pub async fn get_commitments_of_traders(
         .await
 }
 
+/// How long symbol details stay cached. A result without a CIK may lack it
+/// only because EDGAR was unreachable, so it is refetched sooner.
+fn details_ttl(details: &serde_json::Value) -> cache::CacheTtl {
+    match details.get("cik") {
+        Some(serde_json::Value::Null) | None => cache::ttl::INCOMPLETE_METADATA,
+        Some(_) => cache::ttl::METADATA,
+    }
+}
+
 /// Reference detail for one symbol, provider-routed (Capability::DISCOVERY).
 pub async fn get_symbol_details(
     cache: &Cache,
@@ -58,10 +67,15 @@ pub async fn get_symbol_details(
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache
-        .get_or_fetch(&cache_key, cache::ttl::METADATA, false, || async move {
-            let details = providers.discovery().details(&symbol).await?;
-            serde_json::to_value(&details).map_err(|e| Box::new(e) as ServiceError)
-        })
+        .get_or_fetch_with(
+            &cache_key,
+            false,
+            |details| Some(details_ttl(details)),
+            || async move {
+                let details = providers.discovery().details(&symbol).await?;
+                serde_json::to_value(&details).map_err(|e| Box::new(e) as ServiceError)
+            },
+        )
         .await
 }
 
@@ -84,4 +98,23 @@ pub async fn get_listing_status(
             serde_json::to_value(&symbols).map_err(|e| Box::new(e) as ServiceError)
         })
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn details_without_a_cik_are_cached_briefly() {
+        let without = serde_json::json!({ "symbol": "AAPL", "cik": null });
+        let with = serde_json::json!({ "symbol": "AAPL", "cik": 320193 });
+        assert_eq!(
+            details_ttl(&without).get(false),
+            cache::ttl::INCOMPLETE_METADATA.get(false)
+        );
+        assert_eq!(
+            details_ttl(&with).get(false),
+            cache::ttl::METADATA.get(false)
+        );
+    }
 }

@@ -102,6 +102,9 @@ pub mod ttl {
 
     /// Static metadata (quote type, currencies, exchanges): 24h
     pub const METADATA: CacheTtl = CacheTtl::new(86400, 86400);
+
+    /// Metadata missing a field a flaky upstream supplies: 15m
+    pub const INCOMPLETE_METADATA: CacheTtl = CacheTtl::new(900, 900);
 }
 
 /// Cache client wrapper
@@ -298,6 +301,29 @@ impl Cache {
         F: FnOnce() -> Fut,
         Fut: std::future::Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
     {
+        self.get_or_fetch_with(
+            key,
+            market_open,
+            |json| complete(json).then_some(ttl),
+            fetch,
+        )
+        .await
+    }
+
+    /// [`Self::get_or_fetch`] with the TTL chosen from the fetched value;
+    /// `None` returns the value without caching it.
+    pub async fn get_or_fetch_with<T, F, Fut>(
+        &self,
+        key: &str,
+        market_open: bool,
+        ttl: impl FnOnce(&serde_json::Value) -> Option<CacheTtl>,
+        fetch: F,
+    ) -> Result<T, Box<dyn std::error::Error + Send + Sync>>
+    where
+        T: Serialize + DeserializeOwned + Clone,
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
+    {
         // Try cache first
         if let Some(cached) = self.get::<T>(key).await {
             return Ok(cached);
@@ -308,7 +334,7 @@ impl Cache {
 
         // Cache the result
         if let Ok(json) = serde_json::to_value(&value)
-            && complete(&json)
+            && let Some(ttl) = ttl(&json)
             && let Some(ttl_seconds) = write_ttl(&json, ttl, market_open)
         {
             self.set(key, &json, ttl_seconds).await;

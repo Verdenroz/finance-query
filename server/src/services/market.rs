@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::cache::{self, Cache};
 use finance_query::{
@@ -6,7 +7,7 @@ use finance_query::{
 };
 use tracing::info;
 
-use super::{ServiceError, ServiceResult, lang_key};
+use super::{ServiceError, ServiceResult, enrichment_complete, lang_key};
 
 pub async fn get_trending(cache: &Cache, region: Option<Region>) -> ServiceResult {
     let region_str = region
@@ -14,11 +15,14 @@ pub async fn get_trending(cache: &Cache, region: Option<Region>) -> ServiceResul
         .unwrap_or_else(|| "US".to_string());
     let cache_key = Cache::key("trending", &[&region_str]);
 
+    let complete = AtomicBool::new(true);
+    let complete = &complete;
     cache
-        .get_or_fetch(
+        .get_or_fetch_complete(
             &cache_key,
             cache::ttl::MOVERS,
             cache::is_market_open(),
+            |_| complete.load(Ordering::Relaxed),
             || async move {
                 let trending = finance::trending(region).await?;
                 // Yahoo's trending endpoint only returns bare symbols: enrich
@@ -27,7 +31,9 @@ pub async fn get_trending(cache: &Cache, region: Option<Region>) -> ServiceResul
                 let quotes = if symbols.is_empty() {
                     finance_query::SymbolMap::new()
                 } else {
-                    Tickers::builder(symbols).build().await?.quotes().await?.quotes
+                    let response = Tickers::builder(symbols).build().await?.quotes().await?;
+                    complete.store(enrichment_complete(response.errors.values()), Ordering::Relaxed);
+                    response.quotes
                 };
                 let enriched: Vec<serde_json::Value> = trending
                     .into_iter()
