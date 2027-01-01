@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Backtest walk-forward, optimizer ranges and portfolio engine (#1399)
 - Chart sessions, New York dates and market calendars (#1401)
 - Send Retry-After on upstream rate limits (#1390)
 - Report a missing Massive stream key as unconfigured (#1386)
@@ -24,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Fixes
 
+- Keep caller symbol spelling and Yahoo preferred shares apart (#1407)
+- Provider error categories, rate limits and partial results (#1408)
+- Fill FMP quote name, time and 52-week range (#1409)
 - Fill dropped provider fields across FMP, Yahoo, crypto and macro (#1402)
 - MCP backtest cursor, batch fields and tool descriptions (#1406)
 - Server cache completeness and TTLs (#1404)
@@ -49,6 +53,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fill a trailing stop before looser stop-loss and target levels (#1372)
 - Log portfolio signals like the single-symbol engine (#1371)
 
+### 📝 Documentation
+
+- Provider examples, reference wording and close adjustment (#1412)
+
 ### 📦 Dependencies
 
 - Bump rust from `e7e97f5` to `47145dc` in /mcp (#1368)
@@ -69,17 +77,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🔍 API surface
 
 ```
+ADDED    finance_query::Market::sector_performance
+ADDED    finance_query::domains::market::Market::sector_performance
+CHANGED  finance_query::BatchCalendarResponse (signature)
+CHANGED  finance_query::CandlePattern (body)
 CHANGED  finance_query::CommodityQuote (body)
+CHANGED  finance_query::CryptoQuote (body)
 CHANGED  finance_query::DividendAnalytics (body)
+CHANGED  finance_query::ErrorCategory (body)
+CHANGED  finance_query::EtfProfile (body)
 CHANGED  finance_query::FilingsProvider (body)
+CHANGED  finance_query::FinanceError (body)
 CHANGED  finance_query::FuturesQuote (body)
+CHANGED  finance_query::MarketSummaryQuote (body)
+CHANGED  finance_query::OptionContract (body)
 CHANGED  finance_query::SymbolError (signature)
+CHANGED  finance_query::TreasuryAuction (body)
+CHANGED  finance_query::alphavantage::IpoCalendarEntry (body)
+CHANGED  finance_query::backtesting::BacktestConfig (body)
+CHANGED  finance_query::backtesting::MonteCarloResult (body)
+CHANGED  finance_query::backtesting::ParamRange (body)
+CHANGED  finance_query::backtesting::ParetoReport (body)
+CHANGED  finance_query::backtesting::SignalRecord (body)
 CHANGED  finance_query::backtesting::WalkForwardReport (body)
+CHANGED  finance_query::backtesting::config::BacktestConfig (body)
+CHANGED  finance_query::backtesting::monte_carlo::MonteCarloResult (body)
+CHANGED  finance_query::backtesting::optimizer::ParamRange (body)
+CHANGED  finance_query::backtesting::optimizer::ParetoReport (body)
+CHANGED  finance_query::backtesting::optimizer::pareto::ParetoReport (body)
+CHANGED  finance_query::backtesting::portfolio::AllocationMode (body)
+CHANGED  finance_query::backtesting::portfolio::PortfolioResult (body)
+CHANGED  finance_query::backtesting::portfolio::config::AllocationMode (body)
+CHANGED  finance_query::backtesting::portfolio::result::PortfolioResult (body)
+CHANGED  finance_query::backtesting::result::SignalRecord (body)
 CHANGED  finance_query::backtesting::walk_forward::WalkForwardConfig::run (body)
 CHANGED  finance_query::backtesting::walk_forward::WalkForwardReport (body)
 CHANGED  finance_query::cftc::commitments_of_traders (body)
+CHANGED  finance_query::error::ErrorCategory (body)
+CHANGED  finance_query::error::FinanceError (body)
 CHANGED  finance_query::feeds::fetch_all (body)
 CHANGED  finance_query::fred::release_dates (body)
+CHANGED  finance_query::indicators::CandlePattern (body)
 CHANGED  finance_query::indicators::accumulation_distribution (body)
 CHANGED  finance_query::indicators::accumulation_distribution::accumulation_distribution (body)
 CHANGED  finance_query::indicators::adx (body)
@@ -108,6 +146,7 @@ CHANGED  finance_query::indicators::momentum (body)
 CHANGED  finance_query::indicators::momentum::momentum (body)
 CHANGED  finance_query::indicators::obv (body)
 CHANGED  finance_query::indicators::obv::obv (body)
+CHANGED  finance_query::indicators::patterns::CandlePattern (body)
 CHANGED  finance_query::indicators::roc (body)
 CHANGED  finance_query::indicators::roc::roc (body)
 CHANGED  finance_query::indicators::stochastic (body)
@@ -118,6 +157,7 @@ CHANGED  finance_query::indicators::tema (body)
 CHANGED  finance_query::indicators::tema::tema (body)
 CHANGED  finance_query::indicators::true_range (body)
 CHANGED  finance_query::indicators::true_range::true_range (body)
+CHANGED  finance_query::openfigi::MappingFilter (body)
 CHANGED  finance_query::risk::RiskSummary (body)
 CHANGED  finance_query::risk::RiskSummary::from_candles (body)
 CHANGED  finance_query::risk::WinLossStats (signature)
@@ -125,11 +165,17 @@ CHANGED  finance_query::risk::align::from_candles_with_offsets (body)
 CHANGED  finance_query::risk::ratios::WinLossStats (signature)
 CHANGED  finance_query::risk::ratios::win_loss_stats (body)
 CHANGED  finance_query::risk::win_loss_stats (body)
+CHANGED  finance_query::streaming::EconomicStream (body)
 CHANGED  finance_query::streaming::NewsStreamBuilder (body)
+CHANGED  finance_query::streaming::PriceUpdate (body)
+CHANGED  finance_query::streaming::economic::EconomicStream (body)
 CHANGED  finance_query::streaming::news::NewsStreamBuilder (body)
 CHANGED  finance_query::streaming::news::NewsStreamBuilder::build (body)
+CHANGED  finance_query::streaming::update::PriceUpdate (body)
 CHANGED  finance_query::ticker::core::Ticker::edgar_company_facts (body)
 CHANGED  finance_query::ticker::core::Ticker::edgar_submissions (body)
+CHANGED  finance_query::tickers::core::Tickers::quotes (body)
+CHANGED  finance_query::tickers::core::corporate::BatchCalendarResponse (signature)
 CHANGED  finance_query::tickers::symbol_error::SymbolError (signature)
 ```
 
@@ -137,6 +183,8 @@ CHANGED  finance_query::tickers::symbol_error::SymbolError (signature)
 
 | item | metric | was | now | delta |
 |---|---|---:|---:|---:|
+| `finance_query::de_fmp_quote` | instructions | 19408.0 | 21466.0 | +10.6% |
+| `finance_query::de_fmp_quote` | allocs | 8.0 | 11.0 | +37.5% |
 | `finance_query::ind_macd` | instructions | 56180.0 | 51364.0 | -8.6% |
 
 
