@@ -225,7 +225,7 @@ fn doc_block_line_239() {
     let strategy = StrategyBuilder::new("SMA with Warmup")
         .entry(price().crosses_above(sma(200)))
         .exit(price().crosses_below(sma(200)))
-        .warmup(200)  // skip first 200 bars
+        .warmup(200)  // skip the first 199 bars
         .build();
 }
 
