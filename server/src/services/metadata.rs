@@ -86,7 +86,7 @@ fn next_us_session_change(now: DateTime<Utc>) -> Option<i64> {
 }
 
 pub async fn get_quote_type(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("quote-type", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("quote-type", &[&symbol.to_ascii_uppercase()]);
     let symbol = symbol.to_string();
 
     cache

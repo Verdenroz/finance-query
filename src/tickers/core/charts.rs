@@ -1,4 +1,4 @@
-use super::spellings::{answer_other_spellings, distinct, spellings};
+use super::spellings::{AsciiCaseless, answer_other_spellings, distinct, spellings};
 use super::{BatchChartsResponse, BatchSparksResponse, Tickers};
 use crate::constants::{Interval, TimeRange};
 use crate::error::{ErrorCategory, FinanceError, Result};
@@ -401,6 +401,13 @@ impl Tickers {
             &mut response.sparks,
             &mut response.errors,
         );
+        for symbol in self.symbols.iter() {
+            if let Some(spark) = response.sparks.get_mut(symbol)
+                && requested[&AsciiCaseless(symbol)] != &**symbol
+            {
+                spark.symbol = symbol.to_string();
+            }
+        }
 
         if self.cache_mode.enabled() {
             let mut cache = self.spark_cache.write().await;
@@ -484,6 +491,25 @@ mod tests {
             assert!(response.errors.is_empty());
         }
         assert_eq!(provider.spark_symbols(), 2);
+    }
+
+    #[tokio::test]
+    async fn each_spark_casing_carries_its_own_symbol() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["aapl", "AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers
+            .sparks(Interval::FiveMinutes, TimeRange::OneDay)
+            .await
+            .unwrap();
+
+        assert_eq!(response.sparks["aapl"].symbol, "aapl");
+        assert_eq!(response.sparks["AAPL"].symbol, "AAPL");
     }
 
     #[tokio::test]

@@ -10,7 +10,7 @@ pub async fn get_dividends(
     range: TimeRange,
     range_str: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("dividends", &[&symbol.to_uppercase(), range_str]);
+    let cache_key = Cache::key("dividends", &[&symbol.to_ascii_uppercase(), range_str]);
     let symbol = symbol.to_string();
 
     cache
@@ -38,7 +38,7 @@ pub async fn get_splits(
     range: TimeRange,
     range_str: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("splits", &[&symbol.to_uppercase(), range_str]);
+    let cache_key = Cache::key("splits", &[&symbol.to_ascii_uppercase(), range_str]);
     let symbol = symbol.to_string();
 
     cache
@@ -61,7 +61,7 @@ pub async fn get_capital_gains(
     range: TimeRange,
     range_str: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("capital-gains", &[&symbol.to_uppercase(), range_str]);
+    let cache_key = Cache::key("capital-gains", &[&symbol.to_ascii_uppercase(), range_str]);
     let symbol = symbol.to_string();
 
     cache

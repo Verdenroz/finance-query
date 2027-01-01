@@ -15,7 +15,7 @@ pub async fn get_risk(
     let cache_key = Cache::key(
         "risk",
         &[
-            &symbol.to_uppercase(),
+            &symbol.to_ascii_uppercase(),
             interval_str,
             range_str,
             benchmark.unwrap_or(""),

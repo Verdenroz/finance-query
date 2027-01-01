@@ -521,8 +521,12 @@ impl Tickers {
         session_of(&self.providers).map(ClientHandle)
     }
 
-    /// The handle's own spelling of `symbol`, matched case-insensitively, or `symbol` itself.
+    /// The handle's own spelling of `symbol`: an exact match, else one matched
+    /// case-insensitively, else `symbol` itself.
     fn resolve_symbol<'a>(&'a self, symbol: &'a str) -> &'a str {
+        if self.symbols.iter().any(|own| **own == *symbol) {
+            return symbol;
+        }
         self.symbols
             .iter()
             .find(|own| own.eq_ignore_ascii_case(symbol))
@@ -610,6 +614,21 @@ impl Tickers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn an_exact_spelling_resolves_to_itself() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["aapl", "AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+
+        assert_eq!(tickers.resolve_symbol("AAPL"), "AAPL");
+        assert_eq!(tickers.resolve_symbol("aapl"), "aapl");
+        assert_eq!(tickers.resolve_symbol("Aapl"), "aapl");
+    }
 
     #[tokio::test]
     async fn default_caches_quotes_across_calls() {

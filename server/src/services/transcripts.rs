@@ -27,7 +27,7 @@ pub async fn get_transcript(
     let cache_key = Cache::key(
         "transcript",
         &[
-            &symbol.to_uppercase(),
+            &symbol.to_ascii_uppercase(),
             quarter_str,
             &year_str,
             lang_key(lang),
@@ -61,7 +61,7 @@ pub async fn get_transcripts(
         .unwrap_or_else(|| "all".to_string());
     let cache_key = Cache::key(
         "transcripts",
-        &[&symbol.to_uppercase(), &limit_str, lang_key(lang)],
+        &[&symbol.to_ascii_uppercase(), &limit_str, lang_key(lang)],
     );
     let symbol = symbol.to_string();
     let lang = lang.map(str::to_string);

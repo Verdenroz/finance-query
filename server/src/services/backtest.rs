@@ -347,7 +347,7 @@ fn backtest_key(
     crate::cache::Cache::key(
         "backtest",
         &[
-            &symbol.to_uppercase(),
+            &symbol.to_ascii_uppercase(),
             &chosen.key(),
             interval,
             range,

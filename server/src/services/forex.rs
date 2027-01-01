@@ -5,6 +5,13 @@ use finance_query::Providers;
 
 use super::{ServiceError, ServiceResult};
 
+fn quote_key(from: &str, to: &str) -> String {
+    Cache::key(
+        "forex-quote",
+        &[&from.to_ascii_uppercase(), &to.to_ascii_uppercase()],
+    )
+}
+
 /// A currency pair's current exchange rate, via `Capability::FOREX`.
 pub async fn get_quote(
     cache: &Cache,
@@ -12,7 +19,7 @@ pub async fn get_quote(
     from: &str,
     to: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("forex-quote", &[&from.to_uppercase(), &to.to_uppercase()]);
+    let cache_key = quote_key(from, to);
     let providers = Arc::clone(providers);
     let from = from.to_string();
     let to = to.to_string();
@@ -47,4 +54,15 @@ pub async fn get_news(cache: &Cache, providers: &Arc<Providers>, limit: u32) -> 
             },
         )
         .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quote_keys_fold_ascii_case_only() {
+        assert_eq!(quote_key("eur", "usd"), quote_key("EUR", "USD"));
+        assert_ne!(quote_key("eur", "u\u{17f}d"), quote_key("EUR", "USD"));
+    }
 }

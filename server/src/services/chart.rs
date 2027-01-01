@@ -95,7 +95,7 @@ pub async fn get_chart(
     let cache_key = Cache::key(
         "chart",
         &[
-            &symbol.to_uppercase(),
+            &symbol.to_ascii_uppercase(),
             interval.as_str(),
             range.as_str(),
             events_str,

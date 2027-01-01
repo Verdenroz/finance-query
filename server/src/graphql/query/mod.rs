@@ -21,6 +21,7 @@ mod ticker_fundamentals_extra;
 mod ticker_fundamentals_ttm;
 mod ticker_holders;
 
+use std::collections::HashMap;
 use std::future::Future;
 
 use async_graphql::MergedObject;
@@ -75,29 +76,55 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
 
 /// REST JSON objects are unordered and a cached map keeps the spelling of the
 /// request that filled it, so batch resolvers restore the caller's symbol order
-/// and spelling here. Symbols the caller did not send sort last.
+/// and spelling here: one entry per distinct spelling, matched exactly first,
+/// else ignoring ASCII case. Keys no spelling matches sort last.
 fn order_by_input(
-    map: serde_json::Map<String, serde_json::Value>,
+    mut map: serde_json::Map<String, serde_json::Value>,
     symbols: &[String],
 ) -> Vec<(String, serde_json::Value)> {
-    let mut entries: Vec<_> = map
+    let mut spellings: Vec<&String> = Vec::with_capacity(symbols.len());
+    for symbol in symbols {
+        if !spellings.contains(&symbol) {
+            spellings.push(symbol);
+        }
+    }
+    let matched: Vec<(&String, Option<String>)> = spellings
         .into_iter()
-        .map(|(key, value)| {
-            let position = symbols
-                .iter()
-                .position(|s| *s == key)
-                .or_else(|| symbols.iter().position(|s| s.eq_ignore_ascii_case(&key)));
-            match position {
-                Some(i) => (i, symbols[i].clone(), value),
-                None => (usize::MAX, key, value),
-            }
+        .map(|spelling| {
+            let key = map
+                .contains_key(spelling.as_str())
+                .then(|| spelling.clone())
+                .or_else(|| {
+                    map.keys()
+                        .find(|k| k.eq_ignore_ascii_case(spelling))
+                        .cloned()
+                });
+            (spelling, key)
         })
         .collect();
-    entries.sort_by_key(|(position, ..)| *position);
+    let mut uses: HashMap<&str, usize> = HashMap::new();
+    for key in matched.iter().filter_map(|(_, key)| key.as_deref()) {
+        *uses.entry(key).or_default() += 1;
+    }
+    let mut entries = Vec::with_capacity(map.len().max(matched.len()));
+    for (spelling, key) in &matched {
+        let Some(key) = key else { continue };
+        let left = uses.entry(key.as_str()).or_default();
+        *left -= 1;
+        let value = if *left == 0 {
+            map.remove(key)
+        } else {
+            map.get(key).cloned()
+        };
+        if let Some(value) = value {
+            entries.push(((*spelling).clone(), value));
+        }
+    }
+    entries.extend(
+        map.into_iter()
+            .filter(|(key, _)| !symbols.iter().any(|s| s.eq_ignore_ascii_case(key))),
+    );
     entries
-        .into_iter()
-        .map(|(_, symbol, value)| (symbol, value))
-        .collect()
 }
 
 /// `order_by_input` for a map of payloads that each carry their own `symbol`.
@@ -287,6 +314,29 @@ mod tests {
             .collect();
 
         assert_eq!(ordered, ["aapl", "AAPL"]);
+    }
+
+    fn labels(map: &[&str], symbols: &[&str]) -> Vec<String> {
+        let map: serde_json::Map<_, _> = map
+            .iter()
+            .map(|s| (s.to_string(), serde_json::Value::Null))
+            .collect();
+        let symbols: Vec<String> = symbols.iter().map(|s| s.to_string()).collect();
+        order_by_input(map, &symbols)
+            .into_iter()
+            .map(|(symbol, _)| symbol)
+            .collect()
+    }
+
+    #[test]
+    fn order_by_input_gives_each_casing_an_entry_from_one_payload() {
+        assert_eq!(labels(&["AAPL"], &["aapl", "AAPL"]), ["aapl", "AAPL"]);
+    }
+
+    #[test]
+    fn order_by_input_emits_one_entry_per_distinct_spelling() {
+        assert_eq!(labels(&["AAPL", "aapl"], &["AAPL", "AAPL"]), ["AAPL"]);
+        assert_eq!(labels(&["AAPL"], &["AAPL", "AAPL"]), ["AAPL"]);
     }
 
     #[test]

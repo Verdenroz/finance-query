@@ -54,7 +54,7 @@ pub async fn get_symbol_details(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("symbol_details", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("symbol_details", &[&symbol.to_ascii_uppercase()]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache
