@@ -19,7 +19,7 @@ use finance_query_base::support::common::ws_tls;
 
 use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
 use finance_query_base::support::streaming::source::{
-    Ready, StreamCommand, StreamSource, apply_command,
+    Ready, StreamCommand, StreamSource, apply_command, keyed,
 };
 use finance_query_base::support::streaming::update::PriceUpdate;
 use pricing::{PricingData, PricingDecodeError};
@@ -39,6 +39,11 @@ pub struct YahooStreamSource;
 impl StreamSource<PriceUpdate> for YahooStreamSource {
     fn id(&self) -> &'static str {
         "yahoo"
+    }
+
+    /// Yahoo symbols are case-insensitive, so `aapl` and `AAPL` share one entry.
+    fn subscription_key(&self, symbol: &str) -> String {
+        symbol.trim().to_ascii_uppercase()
     }
 
     async fn run_session(
@@ -149,6 +154,7 @@ async fn connect_and_stream(
                     let _ = write.send(Message::Close(None)).await;
                     return Ok(());
                 };
+                let cmd = keyed(&YahooStreamSource, cmd);
                 let Some(changed) = apply_command(&cmd, subscriptions).await else {
                     info!(target: log_target!(), "Received close command");
                     let _ = write.send(Message::Close(None)).await;
@@ -304,6 +310,10 @@ mod tests {
                 "local"
             }
 
+            fn subscription_key(&self, symbol: &str) -> String {
+                YahooStreamSource.subscription_key(symbol)
+            }
+
             async fn run_session(
                 &self,
                 subscriptions: &Arc<RwLock<HashSet<String>>>,
@@ -391,6 +401,41 @@ mod tests {
                 .expect("stream did not end");
             assert!(rest.iter().all(Result::is_ok), "{rest:?}");
             assert!(server.await.unwrap().contains("AAPL"));
+        }
+
+        async fn next_text(ws: &mut WebSocketStream<TcpStream>) -> serde_json::Value {
+            let message = tokio::time::timeout(Duration::from_secs(5), ws.next())
+                .await
+                .expect("no frame from the client")
+                .unwrap()
+                .unwrap();
+            serde_json::from_str(message.to_text().unwrap()).unwrap()
+        }
+
+        #[tokio::test]
+        async fn symbols_differing_in_case_share_one_subscription() {
+            let (listener, url) = listen().await;
+            let server = tokio::spawn(async move {
+                let mut ws = accept(&listener).await;
+                let initial = next_text(&mut ws).await;
+                let removed = next_text(&mut ws).await;
+                (initial, removed)
+            });
+
+            let stream = SourceStream::start(
+                Arc::new(LocalSource(url)),
+                vec![" aapl".to_string()],
+                ReconnectConfig::new(Duration::from_millis(10)),
+                16,
+            )
+            .await
+            .unwrap();
+            stream.remove(["AAPL"]).await;
+            let (initial, removed) = server.await.unwrap();
+            stream.close().await;
+
+            assert_eq!(initial, serde_json::json!({ "subscribe": ["AAPL"] }));
+            assert_eq!(removed, serde_json::json!({ "unsubscribe": ["AAPL"] }));
         }
 
         #[tokio::test]
