@@ -23,6 +23,7 @@ pub struct CacheTtl {
     pub market_open: u64,
     /// TTL when market is closed (seconds) - data changes less frequently
     pub market_closed: u64,
+    ceiling: u64,
 }
 
 impl CacheTtl {
@@ -30,15 +31,25 @@ impl CacheTtl {
         Self {
             market_open,
             market_closed,
+            ceiling: u64::MAX,
+        }
+    }
+
+    /// This TTL, never longer than `seconds`.
+    pub const fn at_most(self, seconds: u64) -> Self {
+        Self {
+            ceiling: seconds,
+            ..self
         }
     }
 
     /// Get the appropriate TTL based on market status
     pub fn get(&self, market_open: bool) -> u64 {
-        match market_open {
+        let ttl = match market_open {
             true => self.market_open,
             false => self.market_closed,
-        }
+        };
+        ttl.min(self.ceiling)
     }
 }
 
@@ -105,6 +116,9 @@ pub mod ttl {
 
     /// Metadata missing a field a flaky upstream supplies: 15m
     pub const INCOMPLETE_METADATA: CacheTtl = CacheTtl::new(900, 900);
+
+    /// Ceiling for a per-sector list missing a sector: 2m
+    pub const INCOMPLETE_SECTORS_MAX: u64 = 120;
 }
 
 /// Cache client wrapper
