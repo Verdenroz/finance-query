@@ -6,7 +6,7 @@
 //! composes with any `Stream<Item = Result<PriceUpdate>>` rather than being
 //! welded to one transport.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::pin::Pin;
 use std::str::FromStr;
 use std::task::{Context, Poll};
@@ -271,12 +271,32 @@ impl AlertEvent {
 
 /// Per-rule firing state.
 struct RuleState {
+    /// The rule with `symbol` in the form ticks are matched under; see
+    /// [`with_alert_key`].
     rule: AlertRule,
-    /// `rule.symbol` in the form ticks are matched under; see [`with_alert_key`].
-    key: String,
+    /// The symbol as given, when folding changed it.
+    original: Option<String>,
     /// `false` after firing; a repeating rule re-arms when the condition
     /// stops holding, a one-shot rule never does.
     armed: bool,
+}
+
+impl RuleState {
+    fn new(mut rule: AlertRule) -> Self {
+        let key = with_alert_key(&rule.symbol, |key| {
+            (key != rule.symbol).then(|| key.to_string())
+        });
+        let original = key.map(|key| std::mem::replace(&mut rule.symbol, key));
+        Self {
+            rule,
+            original,
+            armed: true,
+        }
+    }
+
+    fn symbol(&self) -> &str {
+        self.original.as_deref().unwrap_or(&self.rule.symbol)
+    }
 }
 
 /// Evaluates [`AlertRule`]s against a price feed, tracking the per-symbol
@@ -286,27 +306,21 @@ struct RuleState {
 /// hub, for instance) can apply alerts without re-wrapping the stream.
 pub struct AlertEvaluator {
     rules: Vec<RuleState>,
-    /// Symbols any rule watches: a shared feed carries far more than these,
-    /// and untracked ids must not accumulate history.
-    watched: HashSet<String>,
-    last_price: HashMap<String, f64>,
+    /// Last price of each symbol a rule watches: a shared feed carries far
+    /// more than these, and untracked ids must not accumulate history.
+    last_price: HashMap<String, Option<f64>>,
 }
 
 impl AlertEvaluator {
     /// Build an evaluator from a rule set.
     pub fn new(rules: impl IntoIterator<Item = AlertRule>) -> Self {
-        let rules: Vec<RuleState> = rules
-            .into_iter()
-            .map(|rule| RuleState {
-                key: with_alert_key(&rule.symbol, str::to_string),
-                rule,
-                armed: true,
-            })
-            .collect();
+        let rules: Vec<RuleState> = rules.into_iter().map(RuleState::new).collect();
         Self {
-            watched: rules.iter().map(|s| s.key.clone()).collect(),
+            last_price: rules
+                .iter()
+                .map(|s| (s.rule.symbol.clone(), None))
+                .collect(),
             rules,
-            last_price: HashMap::new(),
         }
     }
 
@@ -314,8 +328,8 @@ impl AlertEvaluator {
     pub fn symbols(&self) -> Vec<String> {
         let mut symbols: Vec<String> = Vec::new();
         for state in &self.rules {
-            if !symbols.contains(&state.rule.symbol) {
-                symbols.push(state.rule.symbol.clone());
+            if !symbols.iter().any(|symbol| symbol == state.symbol()) {
+                symbols.push(state.symbol().to_string());
             }
         }
         symbols
@@ -338,15 +352,14 @@ impl AlertEvaluator {
     }
 
     fn evaluate_key(&mut self, key: &str, update: &PriceUpdate) -> Vec<AlertEvent> {
-        if !self.watched.contains(key) {
+        let Some(last) = self.last_price.get_mut(key) else {
             return Vec::new();
-        }
-        let last = self.last_price.get_mut(key);
-        let previous = last.as_deref().copied();
+        };
+        let previous = *last;
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
-            if state.key != key {
+            if state.rule.symbol != key {
                 continue;
             }
             let Some(holds) = state.rule.condition.holds(update, previous) else {
@@ -366,13 +379,8 @@ impl AlertEvaluator {
             }
         }
 
-        if let Some(price) = update.price {
-            match last {
-                Some(last) => *last = price,
-                None => {
-                    self.last_price.insert(key.to_string(), price);
-                }
-            }
+        if update.price.is_some() {
+            *last = update.price;
         }
         fired
     }
@@ -383,17 +391,23 @@ impl AlertEvaluator {
 /// preferred share (`TpC`: uppercase root, `p`, uppercase series) keeps its
 /// case. Folds on the stack, so a tick costs no allocation.
 fn with_alert_key<R>(symbol: &str, f: impl FnOnce(&str) -> R) -> R {
-    let body = match symbol.get(..2) {
-        Some(prefix) if prefix.eq_ignore_ascii_case("I:") && symbol.len() > 2 => &symbol[2..],
-        _ => symbol,
-    };
-    let keep_case = is_preferred_share(body);
+    const BUF: usize = 64;
+    let bytes = symbol.as_bytes();
+    let prefixed = matches!(bytes, [b'I' | b'i', b':', _, ..]);
+    if !prefixed
+        && bytes.len() <= BUF
+        && !bytes.iter().any(|&c| c.is_ascii_lowercase() || c == b'/')
+    {
+        return f(symbol);
+    }
+    let body = if prefixed { &symbol[2..] } else { symbol };
+    let keep_case = body.as_bytes().contains(&b'p') && is_preferred_share(body);
     let fold = |c: u8| match c {
         b'/' => b'-',
         c if keep_case => c,
         c => c.to_ascii_uppercase(),
     };
-    let mut buf = [0u8; 64];
+    let mut buf = [0u8; BUF];
     let folded = buf.get_mut(..body.len()).and_then(|slot| {
         for (out, c) in slot.iter_mut().zip(body.bytes()) {
             *out = fold(c);
