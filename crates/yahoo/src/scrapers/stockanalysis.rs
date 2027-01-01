@@ -10,7 +10,7 @@ use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::corporate::news::News;
-use finance_query_base::support::common::{encode_path_segment, status_error};
+use finance_query_base::support::common::{check_status, encode_path_segment, status_error};
 use finance_query_base::support::scrapers::html;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -228,12 +228,7 @@ pub async fn scrape_general_news() -> Result<Vec<News>> {
 
     let response = client.get(url).send().await?;
 
-    if !response.status().is_success() {
-        return Err(
-            FinanceError::server(response.status().as_u16(), "Failed to fetch news")
-                .with_provider(finance_query_base::Provider::Yahoo),
-        );
-    }
+    check_status(Provider::Yahoo, response.status())?;
 
     let html = response.text().await?;
 
