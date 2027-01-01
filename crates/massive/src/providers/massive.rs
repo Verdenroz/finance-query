@@ -339,17 +339,27 @@ impl FilingsProvider for MassiveProvider {
 #[async_trait::async_trait]
 impl CalendarProvider for MassiveProvider {
     /// Massive serves the holiday calendar only; other kinds fall through to
-    /// the next routed provider. Holidays are date-bounded upstream (Massive
-    /// returns the upcoming set), so the range is ignored.
+    /// the next routed provider. It lists upcoming holidays only, so a range
+    /// starting before today in New York falls through too.
     async fn fetch_market_calendar(
         &self,
         kind: finance_query_base::models::calendar::market::CalendarKind,
-        _range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
+        range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
     ) -> Result<Vec<finance_query_base::models::calendar::market::MarketCalendarEntry>> {
-        if kind != finance_query_base::models::calendar::market::CalendarKind::MarketHoliday {
+        let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
+        if kind != finance_query_base::models::calendar::market::CalendarKind::MarketHoliday
+            || range.is_some_and(|(from, _)| from < today)
+        {
             return Err(self.not_supported(Operation::from_calendar(kind)));
         }
-        massive::fetch_market_holidays_response().await
+        let entries = massive::fetch_market_holidays_response().await?;
+        let Some((from, to)) = range else {
+            return Ok(entries);
+        };
+        Ok(entries
+            .into_iter()
+            .filter(|e| e.date.is_some_and(|date| (from..=to).contains(&date)))
+            .collect())
     }
 }
 
@@ -437,9 +447,72 @@ impl ProviderAdapter for MassiveProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query_base::support::keys::{KeyMap, ScopedKey, scope};
+    use chrono::{Days, NaiveDate, Utc};
+    use finance_query_base::error::FinanceError;
+    use finance_query_base::models::calendar::market::{CalendarKind, MarketCalendarEntry};
+    use finance_query_base::support::keys::{self, KeyMap, ScopedKey, scope};
     use std::sync::Arc;
     use std::time::Duration;
+
+    fn days_from_today(days: u64) -> NaiveDate {
+        Utc::now()
+            .date_naive()
+            .checked_add_days(Days::new(days))
+            .unwrap()
+    }
+
+    async fn holidays(
+        dates: &[NaiveDate],
+        range: (NaiveDate, NaiveDate),
+    ) -> Result<Vec<MarketCalendarEntry>> {
+        let mut server = mockito::Server::new_async().await;
+        let body: Vec<_> = dates
+            .iter()
+            .map(|d| serde_json::json!({ "date": d.to_string(), "status": "closed" }))
+            .collect();
+        let _m = server
+            .mock("GET", "/v1/marketstatus/upcoming")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_body(serde_json::json!(body).to_string())
+            .create_async()
+            .await;
+        let mut key = ScopedKey::new("test-key".into(), Duration::from_secs(5));
+        key.base_url = Some(server.url());
+
+        keys::scope(
+            Arc::new([("massive", key)].into()),
+            MassiveProvider.fetch_market_calendar(CalendarKind::MarketHoliday, Some(range)),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn holidays_outside_the_range_are_dropped() {
+        let dates = [
+            days_from_today(5),
+            days_from_today(10),
+            days_from_today(20),
+            days_from_today(30),
+            days_from_today(40),
+        ];
+
+        let entries = holidays(&dates, (dates[1], dates[3])).await.unwrap();
+
+        let kept: Vec<_> = entries.iter().filter_map(|e| e.date).collect();
+        assert_eq!(kept, dates[1..4]);
+    }
+
+    #[tokio::test]
+    async fn a_range_starting_in_the_past_is_not_supported() {
+        let past = NaiveDate::from_ymd_opt(2001, 1, 1).unwrap();
+
+        let err = holidays(&[days_from_today(5)], (past, days_from_today(30)))
+            .await
+            .unwrap_err();
+
+        assert!(matches!(err, FinanceError::NotSupported { .. }), "{err:?}");
+    }
 
     async fn with_server<F: std::future::Future>(server: &mockito::Server, f: F) -> F::Output {
         let mut key = ScopedKey::new("test-key".into(), Duration::from_secs(5));
