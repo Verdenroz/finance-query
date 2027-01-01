@@ -33,3 +33,26 @@ async fn batch_charts_reject_start_and_end() {
         assert_eq!(err.code, ErrorCode::INVALID_PARAMS, "{}", err.message);
     }
 }
+
+#[tokio::test]
+async fn a_blank_symbol_is_invalid_params() {
+    use finance_query_mcp::tools::{commodity_futures, discovery_extra};
+
+    let schema = graphql::build_schema(AppState {
+        cache: Cache::new(None).await,
+        stream_hub: StreamHub::new(),
+        feed_hub: FeedHub::new(),
+        providers: Arc::new(Providers::builder().providers([]).build().await.unwrap()),
+    });
+    let blank = || " ".to_string();
+    let results = [
+        commodity_futures::get_commodity(&schema, blank(), None).await,
+        commodity_futures::get_futures(&schema, blank(), None).await,
+        commodity_futures::get_index_constituents(&schema, blank(), None).await,
+        discovery_extra::get_symbol_details(&schema, blank(), None).await,
+    ];
+    for result in results {
+        let err = result.expect_err("a blank symbol was accepted");
+        assert_eq!(err.code, ErrorCode::INVALID_PARAMS, "{}", err.message);
+    }
+}

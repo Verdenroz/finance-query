@@ -3,7 +3,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{build_gql_options, resolve_gql_lang};
+use super::{build_gql_options, non_blank, resolve_gql_lang};
 use crate::AppState;
 use crate::graphql::error::{bad_request, date_or_epoch, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
@@ -102,6 +102,9 @@ impl TickerCoreQuery {
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
     ) -> Result<Page<GqlNews>> {
+        if count == 0 {
+            return Err(bad_request("`count` must be at least 1"));
+        }
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         let json = crate::services::news::get_news(
@@ -199,6 +202,7 @@ impl TickerCoreQuery {
         .await
         .map_err(to_gql_error)?;
         let fs: finance_query::FinancialStatement = from_gql_json(json)?;
+        let metrics = non_blank(metrics);
         let metric_set: Option<std::collections::HashSet<&str>> = metrics
             .as_ref()
             .map(|m| m.iter().map(|s| s.as_str()).collect());
