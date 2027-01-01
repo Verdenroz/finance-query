@@ -1,4 +1,4 @@
-use super::spellings::{SameTicker, answer_other_spellings, distinct, echoed_spelling, spellings};
+use super::spellings::{SameTicker, answer_other_spellings, distinct, own_spelling, spellings};
 use super::{BatchChartsResponse, BatchSparksResponse, Tickers};
 use crate::constants::{Interval, TimeRange};
 use crate::error::{ErrorCategory, FinanceError, Result};
@@ -363,7 +363,7 @@ impl Tickers {
                     let parsed_sparks: Vec<(String, Spark)> = parsed_sparks
                         .into_iter()
                         .map(|(symbol, spark)| {
-                            let key = echoed_spelling(chunk, &symbol)
+                            let key = own_spelling(chunk, &symbol)
                                 .map_or(symbol, |requested| requested.to_string());
                             (key, spark)
                         })
