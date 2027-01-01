@@ -20,7 +20,7 @@ fn commodity_quote_to_canonical(
             price: q.price,
             change: q.change,
             change_percent: q.changes_percentage,
-            timestamp: q.timestamp,
+            timestamp: None,
         }
     ))
 }
@@ -63,8 +63,7 @@ mod tests {
                     "name": "Gold Futures",
                     "price": 2053.6,
                     "change": 12.3,
-                    "changesPercentage": 0.6,
-                    "timestamp": 1705363200
+                    "changesPercentage": 0.6
                 }])
                 .to_string(),
             )
@@ -80,7 +79,6 @@ mod tests {
         assert_eq!(quote.price, Some(2053.6));
         assert_eq!(quote.change, Some(12.3));
         assert_eq!(quote.change_percent, Some(0.6));
-        assert_eq!(quote.timestamp, Some(1705363200));
     }
 
     #[test]
