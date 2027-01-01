@@ -188,10 +188,13 @@ impl FiscalDataClient {
     /// Map a non-2xx response, preferring the API's own explanation of what
     /// was wrong with the query over a bare status code.
     fn map_error(status: StatusCode, body: &[u8], query: &RowQuery<'_>) -> FinanceError {
-        // Checked before the body: a throttled response carries no useful
-        // explanation of the query.
+        // Checked before the body: a throttled or unknown-dataset response
+        // carries no useful explanation of the query.
         if status == StatusCode::TOO_MANY_REQUESTS {
             return status_error(Provider::FiscalData, status);
+        }
+        if status == StatusCode::NOT_FOUND {
+            return FinanceError::symbol_not_found(query.dataset, "no such FiscalData dataset");
         }
         if let Ok(err) = serde_json::from_slice::<FiscalError>(body)
             && let Some(detail) = err.describe()
@@ -201,10 +204,10 @@ impl FiscalDataClient {
                 return FinanceError::server(status.as_u16(), context)
                     .with_provider(Provider::FiscalData);
             }
+            if status == StatusCode::BAD_REQUEST && err.blames_the_query() {
+                return FinanceError::invalid_parameter("series_id", context);
+            }
             return FinanceError::provider_error(Provider::FiscalData, context);
-        }
-        if status == StatusCode::NOT_FOUND {
-            return FinanceError::symbol_not_found(query.dataset, "no such FiscalData dataset");
         }
         status_error(Provider::FiscalData, status)
     }
