@@ -180,3 +180,67 @@ pub(crate) async fn get_batch_options(
     }
     (StatusCode::OK, Json(outer)).into_response()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::handlers::test_support;
+    use axum::{Router, body::Body, http::Request, routing::get};
+    use mockito::Matcher;
+    use serde_json::json;
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn a_zero_page_size_is_a_400() {
+        let mut server = mockito::Server::new_async().await;
+        let chain = json!({"optionChain": {"result": [{
+            "underlyingSymbol": "AAPL",
+            "expirationDates": [1_700_000_000],
+            "strikes": [1.0],
+            "options": [{
+                "expirationDate": 1_700_000_000,
+                "calls": [{"contractSymbol": "AAPL231117C1", "strike": 1.0}],
+                "puts": [],
+            }],
+        }], "error": null}});
+        server
+            .mock("GET", "/v7/finance/options/AAPL")
+            .match_query(Matcher::Any)
+            .with_body(chain.to_string())
+            .create_async()
+            .await;
+        server.mock("GET", "/").create_async().await;
+        server
+            .mock("GET", "/v1/test/getcrumb")
+            .with_body("crumb")
+            .create_async()
+            .await;
+        let state = test_support::yahoo_state(&server).await;
+        let providers = state.providers.clone();
+        let schema = graphql::build_schema(state);
+        let app = Router::new()
+            .route("/v2/options/{symbol}", get(get_options))
+            .layer(Extension(schema.clone()));
+        let request = |limit: u32| {
+            Request::get(format!("/v2/options/AAPL?limit={limit}"))
+                .body(Body::empty())
+                .unwrap()
+        };
+
+        let response = providers
+            .scope(app.clone().oneshot(request(1)))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let response = providers.scope(app.oneshot(request(0))).await.unwrap();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+
+        let query = r#"{ ticker(symbol: "AAPL") { options {
+            calls(first: 0) { pageInfo { hasNextPage } } } } }"#;
+        let response = providers.scope(schema.execute(query)).await;
+        assert_eq!(
+            response.errors.first().map(|e| e.message.as_str()),
+            Some("Invalid parameter 'limit': limit must be > 0")
+        );
+    }
+}
