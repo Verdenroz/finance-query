@@ -15,6 +15,7 @@ use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
+use super::options::{ExpiryCheck, drop_expired};
 use super::{
     AssetClass, AssetClassExt, BuilderKey, Patterns, SessionHandler, prune_symbols, quote_side,
     run_massive_session, subscribed_to, wire_price,
@@ -76,12 +77,16 @@ pub(crate) struct PriceMerger {
     /// Wire symbols the session subscribes; events for any other symbol are
     /// late arrivals from an unsubscribe and must not recreate state.
     subscribed: Patterns,
+    expiry: ExpiryCheck,
 }
 
 impl SessionHandler<PriceUpdate> for PriceMerger {
     fn on_event(&mut self, msg: MassiveMessage) -> Vec<PriceUpdate> {
         if !subscribed_to(&self.subscribed, &msg) {
             return Vec::new();
+        }
+        if self.class == AssetClass::Options {
+            self.drop_expired();
         }
         self.apply(msg).into_iter().collect()
     }
@@ -113,7 +118,19 @@ impl PriceMerger {
             snapshots: HashMap::new(),
             traded: HashSet::new(),
             subscribed: Patterns::default(),
+            expiry: ExpiryCheck::default(),
         }
+    }
+
+    /// Once per exchange date, forget contracts that have expired: a wildcard
+    /// chain otherwise keeps every contract it ever saw.
+    fn drop_expired(&mut self) {
+        let Some(today) = self.expiry.due() else {
+            return;
+        };
+        drop_expired(&mut self.snapshots, today);
+        let snapshots = &self.snapshots;
+        self.traded.retain(|symbol| snapshots.contains_key(symbol));
     }
 
     /// Snapshot for `symbol`, created on first sight.
@@ -818,6 +835,31 @@ mod tests {
         merger.on_unsubscribe(&["EUR-USD".to_string()], &HashSet::new());
 
         assert!(merger.snapshots.is_empty());
+    }
+
+    #[test]
+    fn contracts_that_expire_are_dropped_on_the_next_exchange_date() {
+        let mut merger = PriceMerger::new(AssetClass::Options);
+        merger.on_subscriptions(&["O:SPY*".to_string()]);
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+        let trade = |symbol: &str| {
+            events(&format!(r#"[{{"ev":"T","sym":"{symbol}","p":1.0,"t":1}}]"#)).remove(0)
+        };
+        merger.on_event(trade("O:SPY261224C00500000"));
+        merger.on_event(trade("O:SPY270115C00500000"));
+        assert_eq!(merger.snapshots.len(), 2);
+
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
+        merger.on_event(trade("O:SPY270115C00500000"));
+
+        assert_eq!(
+            merger.snapshots.keys().collect::<Vec<_>>(),
+            ["O:SPY270115C00500000"]
+        );
+        assert_eq!(
+            merger.traded.iter().collect::<Vec<_>>(),
+            ["O:SPY270115C00500000"]
+        );
     }
 
     #[test]
