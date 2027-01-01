@@ -604,7 +604,7 @@ pub struct EdgarSubmissionsQuery {
 pub struct EdgarFactsQuery {
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
-    /// XBRL taxonomy (default: "us-gaap"); also try "ifrs-full" or "dei"
+    /// XBRL taxonomy (default: "us-gaap"); for "ifrs-full" or "dei", also pass `concepts`
     pub taxonomy: Option<String>,
     /// Comma-separated XBRL concept names to filter to; omitted = curated defaults
     pub concepts: Option<String>,

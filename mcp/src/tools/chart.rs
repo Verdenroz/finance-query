@@ -13,6 +13,26 @@ use crate::tools::gql::{
 };
 use crate::tools::helpers::{interval_to_gql, range_to_gql, split_symbols};
 
+/// The requested fields that `valid` names, or `defaults` when that leaves
+/// none, since an empty selection set does not parse.
+fn chosen_fields<'a>(
+    fields: Option<&'a [String]>,
+    valid: &[&str],
+    defaults: &[&'a str],
+) -> Vec<&'a str> {
+    let chosen: Vec<&str> = fields
+        .unwrap_or_default()
+        .iter()
+        .map(|f| f.trim())
+        .filter(|f| valid.contains(f))
+        .collect();
+    if chosen.is_empty() {
+        defaults.to_vec()
+    } else {
+        chosen
+    }
+}
+
 fn build_chart_selection(
     fields: Option<&[String]>,
     limit: Option<u32>,
@@ -21,14 +41,7 @@ fn build_chart_selection(
     // Resolve the field list once, then read `meta`/`candles` membership
     // directly off it, which is cheaper and clearer than rebuilding a selection
     // string just to `.contains()`-scan it.
-    let chosen: Vec<&str> = match fields {
-        Some(fs) if !fs.is_empty() => fs
-            .iter()
-            .map(|f| f.trim())
-            .filter(|f| GQL_CHART_VALID_FIELDS.contains(f))
-            .collect(),
-        _ => GQL_CHART_DEFAULT_FIELDS.to_vec(),
-    };
+    let chosen = chosen_fields(fields, GQL_CHART_VALID_FIELDS, GQL_CHART_DEFAULT_FIELDS);
 
     let want_meta = chosen.contains(&"meta");
     let want_candles = chosen.contains(&"candles");
@@ -196,11 +209,9 @@ async fn get_one_chart(
 }
 
 /// Whether a batch item keeps its nested `chart`: true unless `fields` names
-/// nothing but `symbol`.
+/// `symbol` and nothing else.
 fn wants_chart_field(field_list: Option<&[String]>) -> bool {
-    field_list
-        .map(|fs| fs.iter().any(|f| f != "symbol"))
-        .unwrap_or(true)
+    field_list.is_none_or(|fs| fs.is_empty() || fs.iter().any(|f| f != "symbol"))
 }
 
 /// Build the selection for a batch charts response: `charts` is a
@@ -284,14 +295,7 @@ async fn get_many_charts(
 /// with its own nested sub-selection, every other chosen field is emitted
 /// bare.
 fn build_spark_selection(fields: Option<&[String]>) -> String {
-    let chosen: Vec<&str> = match fields {
-        Some(fs) if !fs.is_empty() => fs
-            .iter()
-            .map(|f| f.trim())
-            .filter(|f| GQL_SPARK_VALID_FIELDS.contains(f))
-            .collect(),
-        _ => GQL_SPARK_DEFAULT_FIELDS.to_vec(),
-    };
+    let chosen = chosen_fields(fields, GQL_SPARK_VALID_FIELDS, GQL_SPARK_DEFAULT_FIELDS);
     let mut selection = String::from("{ ");
     for f in &chosen {
         if *f != "meta" {
@@ -388,10 +392,44 @@ mod tests {
 
     #[test]
     fn build_chart_selection_drops_unknown_fields() {
-        let requested = fields(&["bogusField"]);
+        let requested = fields(&["symbol", "bogusField"]);
         let selection = build_chart_selection(Some(&requested), None, None);
 
-        assert_eq!(selection, "{ }");
+        assert_eq!(selection, "{ symbol }");
+    }
+
+    #[test]
+    fn build_chart_selection_falls_back_to_defaults_when_every_field_is_unknown() {
+        let requested = fields(&["bogusField"]);
+        let selection = build_chart_selection(Some(&requested), Some(10), None);
+
+        assert_eq!(selection, build_chart_selection(None, Some(10), None));
+        let query = build_chart_query(&selection, None, None, None, None).unwrap();
+        assert!(
+            async_graphql::parser::parse_query(&query).is_ok(),
+            "{query}"
+        );
+    }
+
+    #[test]
+    fn batch_chart_query_with_only_unknown_fields_uses_the_default_chart() {
+        let syms = fields(&["AAPL", "MSFT"]);
+        let query = batch_chart_query(
+            &syms,
+            None,
+            None,
+            Some("bogusField".to_string()),
+            None,
+            None,
+        )
+        .unwrap();
+
+        assert!(query.contains("meta"), "{query}");
+        assert!(query.contains("candles(first: 25)"), "{query}");
+        assert!(
+            async_graphql::parser::parse_query(&query).is_ok(),
+            "{query}"
+        );
     }
 
     #[test]
@@ -488,6 +526,15 @@ mod tests {
     }
 
     #[test]
+    fn batch_chart_query_with_empty_fields_keeps_the_chart() {
+        let syms = fields(&["AAPL", "MSFT"]);
+        let empty = Some(String::new());
+        let query = batch_chart_query(&syms, None, None, empty, None, None).unwrap();
+
+        assert!(query.contains("candles(first: 25)"), "{query}");
+    }
+
+    #[test]
     fn batch_chart_query_passes_limit_and_cursor_to_candles() {
         let syms = fields(&["AAPL", "MSFT"]);
         let query = batch_chart_query(&syms, None, None, None, Some(5), Some("cur123")).unwrap();
@@ -519,9 +566,17 @@ mod tests {
 
     #[test]
     fn build_spark_selection_drops_unknown_fields() {
+        let requested = fields(&["symbol", "bogusField"]);
+        let selection = build_spark_selection(Some(&requested));
+
+        assert_eq!(selection, "{ symbol }");
+    }
+
+    #[test]
+    fn build_spark_selection_falls_back_to_defaults_when_every_field_is_unknown() {
         let requested = fields(&["bogusField"]);
         let selection = build_spark_selection(Some(&requested));
 
-        assert_eq!(selection, "{ }");
+        assert_eq!(selection, build_spark_selection(None));
     }
 }

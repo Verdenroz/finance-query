@@ -235,7 +235,7 @@ Tools that take a symbol also accept a comma-separated list where noted, and the
 | `get_market_hours` | Market open/closed status by region |
 | `get_trending` | Trending tickers by region |
 | `get_indices` | World market indices (S&P 500, DAX, Nikkei, etc.) |
-| `get_index_constituents` | Current constituent list of an index (S&P 500 only) |
+| `get_index_constituents` | Current constituent list of an index (S&P 500; Nasdaq 100 and Dow Jones with `FMP_API_KEY`) |
 | `get_index_constituent_changes` | Additions and removals from an index |
 | `get_fear_and_greed` | CNN Fear & Greed Index (0 to 100) |
 | `get_sector` | Sector data for any of the 11 GICS sectors |

@@ -54,7 +54,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `symbol` | `String` | Contract ticker symbol (e.g., `"ESM26"`) |
+| `symbol` | `String` | Contract symbol in the serving provider's format (e.g., Yahoo `"ES=F"`, Massive `"ESM26"`) |
 | `name` | `Option<String>` | Human-readable contract name |
 | `underlying` | `Option<String>` | Underlying asset (e.g., `"S&P 500"`) |
 | `exchange` | `Option<String>` | Exchange where the contract trades |
