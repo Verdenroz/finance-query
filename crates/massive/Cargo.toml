@@ -15,6 +15,7 @@ homepage.workspace = true
 
 [dependencies]
 finance-query-base = { workspace = true, features = ["massive"] }
+finance-query-types.workspace = true
 reqwest = { workspace = true, features = ["json"] }
 tokio = { workspace = true, features = ["rt", "macros", "net", "sync", "time"] }
 tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
