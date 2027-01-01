@@ -14,7 +14,7 @@ use super::error::bad_request;
 use super::types::feeds::GqlFeedEntry;
 use super::types::streaming::{GqlAlertEvent, GqlAlertRuleInput, GqlPriceUpdate};
 use crate::limits::{MaxBatch, NO_SYMBOLS};
-use crate::{AppState, FeedHub, StreamHub, stream_symbol};
+use crate::{AppState, FeedHub, SentLinks, StreamHub, stream_symbol};
 
 pub struct SubscriptionRoot;
 
@@ -142,7 +142,7 @@ impl SubscriptionRoot {
     ///
     /// RSS/Atom has no push transport of its own, so the stream is backed by
     /// a shared poll loop (`finance_query::streaming::NewsStream`). This
-    /// field yields entries as they're first seen (deduplicated by URL), same
+    /// field yields entries as they're first seen, each URL once, same
     /// contract as `GET /v2/feeds/stream`. Sources are ref-counted across all
     /// active subscriptions, so upstream polls each source only once.
     async fn feed_stream(
@@ -172,12 +172,13 @@ impl SubscriptionRoot {
             .await
             .ok_or_else(|| Error::new("Feed stream unavailable"))?;
 
+        let mut sent = SentLinks::default();
         let filtered = hub_stream
             .filter(move |entry| {
                 std::future::ready(
                     entry
                         .as_ref()
-                        .map_or(true, |entry| subscribed.contains(&entry.source)),
+                        .map_or(true, |entry| sent.admits(&subscribed, entry)),
                 )
             })
             .map(|entry| {

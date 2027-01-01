@@ -2,9 +2,10 @@
 //!
 //! RSS/Atom itself has no push transport (see `finance_query::streaming::NewsStream`),
 //! so "streaming" here means: the server polls the configured sources on an
-//! interval and pushes newly-seen entries (deduplicated by URL) to every
-//! connected client, same as the WebSocket does for real-time prices in
-//! `stream.rs`: just with a poll-based upstream instead of a push-based one.
+//! interval and pushes newly-seen entries to every client subscribed to their
+//! source (each URL once per client), same as the WebSocket does for real-time
+//! prices in `stream.rs`: just with a poll-based upstream instead of a
+//! push-based one.
 //!
 //! # Protocol
 //!
@@ -53,7 +54,7 @@ use finance_query::feeds::FeedSource;
 use finance_query_server::params::FeedStreamCommand;
 use finance_query_server::rate_limit::{ClientQuota, charge_command};
 use finance_query_server::services::feeds::names_sec_filings;
-use finance_query_server::{AppState, limits, metrics};
+use finance_query_server::{AppState, SentLinks, limits, metrics};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -198,6 +199,7 @@ async fn handle_feeds_stream_socket(
     let names_for_send = Arc::clone(&subscribed_names);
     let mut send_task = tokio::spawn(async move {
         let mut ping = limits::ping_interval();
+        let mut sent = SentLinks::default();
         loop {
             tokio::select! {
                 _ = ping.tick() => {
@@ -222,7 +224,7 @@ async fn handle_feeds_stream_socket(
                         Some(Ok(entry)) => {
                             let should_send = {
                                 let names = names_for_send.read().await;
-                                names.contains(&entry.source)
+                                sent.admits(&names, &entry)
                             };
 
                             if should_send {
