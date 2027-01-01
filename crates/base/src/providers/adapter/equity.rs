@@ -378,7 +378,7 @@ pub trait FilingsProvider: ProviderCore {
         Err(self.not_supported(Operation::InstitutionalHoldings))
     }
 
-    /// Fetch congressional (senate) stock-trade disclosures for a symbol.
+    /// Fetch congressional (House and Senate) stock-trade disclosures for a symbol.
     async fn fetch_congressional_trades(
         &self,
         _symbol: &str,

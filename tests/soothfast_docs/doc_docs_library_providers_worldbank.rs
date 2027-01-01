@@ -35,7 +35,7 @@ fn doc_block_line_31() {
 
         let gdp = providers.economic("USA/NY.GDP.MKTP.CD").series().await?;
 
-        println!("{}", gdp.title.unwrap_or_default());   // "GDP (current US$) — United States"
+        println!("{}", gdp.title.unwrap_or_default());   // "GDP (current US$), United States"
         for obs in &gdp.observations {
             println!("{} {:?}", obs.date, obs.value);    // "1960-01-01" Some(543300000000.0)
         }

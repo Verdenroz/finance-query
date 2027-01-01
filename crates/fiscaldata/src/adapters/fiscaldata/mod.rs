@@ -284,6 +284,71 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn operating_cash_balance_reads_each_days_closing_balance() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/v1/accounting/dts/operating_cash_balance")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "filter".into(),
+                "account_type:eq:Treasury General Account (TGA) Closing Balance".into(),
+            ))
+            .with_header("content-type", "application/json")
+            .with_body(
+                serde_json::json!({
+                    "data": [{ "record_date": "2026-12-01", "open_today_bal": "942107" }],
+                    "meta": {
+                        "labels": { "open_today_bal": "Opening Balance Today" },
+                        "dataTypes": { "open_today_bal": "CURRENCY" },
+                        "total-pages": 1
+                    }
+                })
+                .to_string(),
+            )
+            .create_async()
+            .await;
+
+        let resolved = resolve("OPERATING_CASH_BALANCE").unwrap();
+        let (rows, meta) = test_client(&server.url())
+            .series(&resolved.query())
+            .await
+            .unwrap();
+        let series = to_canonical("OPERATING_CASH_BALANCE", &resolved, rows, &meta).unwrap();
+        assert_eq!(series.observations[0].value, Some(942_107.0));
+    }
+
+    #[test]
+    fn passthrough_of_a_dataset_stacking_series_per_date_is_rejected() {
+        let id = "v2/accounting/od/avg_interest_rates:avg_interest_rate_amt";
+        let rows = [
+            ("2026-06-30", "3.383"),
+            ("2026-06-30", "3.112"),
+            ("2026-05-31", "3.371"),
+        ]
+        .into_iter()
+        .map(|(date, value)| {
+            [
+                ("record_date".to_string(), date.to_string()),
+                ("avg_interest_rate_amt".to_string(), value.to_string()),
+            ]
+            .into_iter()
+            .collect()
+        })
+        .collect();
+        let resolved = resolve(id).unwrap();
+        let err = to_canonical(id, &resolved, rows, &Default::default()).unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
+        let message = err.to_string();
+        assert!(
+            message.contains("v2/accounting/od/avg_interest_rates"),
+            "{message}"
+        );
+        assert!(message.contains("several series per date"), "{message}");
+    }
+
+    #[tokio::test]
     async fn passthrough_units_fall_back_to_the_column_type() {
         let mut server = mockito::Server::new_async().await;
         let _m = server

@@ -238,6 +238,8 @@ price = Some(2387.5)
 
 Alpha Vantage has no precious-metals (gold/silver/platinum) commodity functions; route those to Yahoo or FMP instead.
 
+Alpha Vantage quotes `WTI`, `BRENT` and `NATURAL_GAS` from daily prices and its other commodity functions from monthly averages, the finest interval each serves. For the monthly series `price` is the latest monthly value and `change` and `change_percent` are `None`.
+
 ## See also
 
 - [Providers overview](providers/index.md): routing capabilities to providers
