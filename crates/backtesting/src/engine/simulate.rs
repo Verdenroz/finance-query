@@ -6,7 +6,7 @@ use crate::signal::{OrderType, PendingOrder, Signal, SignalDirection};
 use crate::strategy::{IndicatorSeries, PositionExtremes, SlotSink, Strategy, StrategyContext};
 use finance_query_types::{Candle, Dividend};
 
-use super::exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
+use super::exits::{check_sl_tp, post_fill_bar, update_position_extremes, update_trailing_hwm};
 use super::sizing::SizingSeries;
 use super::{BacktestEngine, htf_warmup, precompute};
 
@@ -118,7 +118,7 @@ impl BacktestEngine {
                 {
                     let entry =
                         candles[..=i].partition_point(|c| c.timestamp < pos.entry_timestamp);
-                    extremes = PositionExtremes::from_candles(&candles[entry..=i]);
+                    extremes = PositionExtremes::since_entry(pos, &candles[entry..=i]);
                 }
                 update_position_extremes(position.as_ref(), &mut extremes, candle);
             }
@@ -197,7 +197,7 @@ impl BacktestEngine {
             // `retain_mut` preserves FIFO queue order (critical for correct
             // order matching) while avoiding the temporary index vec and the
             // ordering-destroying `swap_remove` used previously.
-            let mut filled_this_bar = false;
+            let mut fill_bar: Option<Candle> = None;
             pending_orders.retain_mut(|order| {
                 // Expire orders past their GTC lifetime. Strict `>`: exp=n grants
                 // fill attempts on bars created_bar+1..=created_bar+n.
@@ -209,7 +209,7 @@ impl BacktestEngine {
 
                 // Cannot fill into an existing position, or if another
                 // pending order already filled on this bar.
-                if position.is_some() || filled_this_bar {
+                if position.is_some() || fill_bar.is_some() {
                     return true; // keep
                 }
 
@@ -259,13 +259,14 @@ impl BacktestEngine {
                         &sizing,
                     );
                     if executed {
+                        let bar = post_fill_bar(&order.order_type, fill_price, candle);
                         // update_trailing_hwm already ran for this bar while the
                         // position was still None, so seed the fold here too.
                         hwm = position.as_ref().map(|p| {
                             if p.is_long() {
-                                p.entry_price.max(candle.high)
+                                p.entry_price.max(bar.high)
                             } else {
-                                p.entry_price.min(candle.low)
+                                p.entry_price.min(bar.low)
                             }
                         });
                         signals.push(SignalRecord {
@@ -277,7 +278,7 @@ impl BacktestEngine {
                             executed: true,
                             tags: order.signal.tags.clone(),
                         });
-                        filled_this_bar = true;
+                        fill_bar = Some(bar);
                         return false; // drop — order filled
                     }
                 }
@@ -285,20 +286,67 @@ impl BacktestEngine {
                 true // keep unfilled order
             });
 
-            // The bar-top snapshot ran before this fill, so a limit/stop entry
-            // would otherwise go unmeasured until the next bar (never, on the
-            // final bar). Equity is recomputed: the fill moved cash.
-            if filled_this_bar && let Some(pos) = position.as_ref() {
-                equity = cash + pos.current_value(candle.close) + pos.unreinvested_dividends;
-                Self::resync_equity_point(
-                    &mut equity_curve,
-                    &mut peak_equity,
-                    peak_before_bar,
-                    equity,
-                );
-                let exposure = pos.quantity * candle.close;
-                if equity > 0.0 && exposure > max_leverage_used * equity {
-                    max_leverage_used = exposure / equity;
+            if let Some(bar) = fill_bar {
+                // The bar-top accrual ran before this fill, and a market entry pays
+                // for the bar it fills on.
+                if financing_enabled {
+                    self.accrue_financing(&mut position, &mut cash, candle);
+                }
+
+                // The bar-top snapshot ran before this fill, so a limit/stop entry
+                // would otherwise go unmeasured until the next bar (never, on the
+                // final bar). Equity is recomputed: the fill moved cash.
+                if let Some(pos) = position.as_ref() {
+                    equity = cash + pos.current_value(candle.close) + pos.unreinvested_dividends;
+                    Self::resync_equity_point(
+                        &mut equity_curve,
+                        &mut peak_equity,
+                        peak_before_bar,
+                        equity,
+                    );
+                    let exposure = pos.quantity * candle.close;
+                    if equity > 0.0 && exposure > max_leverage_used * equity {
+                        max_leverage_used = exposure / equity;
+                    }
+                }
+
+                let entry_price = position.as_ref().map(|p| p.entry_price);
+                if self.run_protective_exits(
+                    &mut position,
+                    &mut cash,
+                    &mut trades,
+                    &mut signals,
+                    &bar,
+                    entry_price,
+                    margin_enabled,
+                ) {
+                    Self::resync_equity_point(
+                        &mut equity_curve,
+                        &mut peak_equity,
+                        peak_before_bar,
+                        cash,
+                    );
+                    hwm = None;
+                    extremes = None;
+                    if cash <= 0.0 {
+                        self.stop_ruined(
+                            (&mut position, &mut cash, &mut trades, &mut signals),
+                            (&mut equity_curve, &mut peak_equity, peak_before_bar),
+                            &candles[i..],
+                        );
+                        ruined_at = Some(candle.timestamp);
+                        break;
+                    }
+                    if let Some(ex_bar) = candles.get(i + 1) {
+                        credit_dividends(
+                            &mut position,
+                            ex_bar,
+                            dividends,
+                            &mut div_idx,
+                            self.config.reinvest_dividends,
+                        );
+                    }
+                    continue;
                 }
             }
 

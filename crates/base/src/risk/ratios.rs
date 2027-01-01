@@ -102,9 +102,10 @@ pub fn omega_ratio(returns: &[f64]) -> Option<f64> {
 /// when unbounded: no losses and positive wins. `Some(0.0)` for other
 /// degenerate inputs.
 ///
-/// Use [`win_loss_stats`] to derive `win_rate`/`avg_win_percent`/`avg_loss_percent`
-/// from a plain return series (treating each positive-return period as a
-/// "win" and each negative-return period as a "loss").
+/// Use [`win_loss_stats`] to derive `decisive_win_rate`/`avg_win_percent`/
+/// `avg_loss_percent` from a plain return series (treating each
+/// positive-return period as a "win" and each negative-return period as a
+/// "loss").
 pub fn kelly_criterion(win_rate: f64, avg_win_percent: f64, avg_loss_percent: f64) -> Option<f64> {
     crate::perf_metrics::kelly_criterion(win_rate, avg_win_percent, avg_loss_percent)
 }
@@ -160,6 +161,9 @@ pub fn tracking_error(
 pub struct WinLossStats {
     /// Fraction of periods with a positive return (0.0 to 1.0).
     pub win_rate: f64,
+    /// Fraction of non-flat periods with a positive return (0.0 to 1.0): the
+    /// win rate [`kelly_criterion`] takes.
+    pub decisive_win_rate: f64,
     /// Mean return of the winning periods, in percent points (5.0 = 5%).
     pub avg_win_percent: f64,
     /// Mean return of the losing periods, in percent points (-5.0 = -5%).
@@ -183,6 +187,12 @@ pub fn win_loss_stats(returns: &[f64]) -> WinLossStats {
     let losses: Vec<f64> = returns.iter().copied().filter(|&r| r < 0.0).collect();
 
     let win_rate = wins.len() as f64 / total as f64;
+    let decisive = wins.len() + losses.len();
+    let decisive_win_rate = if decisive == 0 {
+        0.0
+    } else {
+        wins.len() as f64 / decisive as f64
+    };
     let avg_win_percent = if wins.is_empty() {
         0.0
     } else {
@@ -196,6 +206,7 @@ pub fn win_loss_stats(returns: &[f64]) -> WinLossStats {
 
     WinLossStats {
         win_rate,
+        decisive_win_rate,
         avg_win_percent,
         avg_loss_percent,
     }

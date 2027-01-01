@@ -50,6 +50,8 @@ pub struct UnifiedSnapshotDTO {
     pub last_trade: Option<UnifiedTradeDTO>,
     /// Most recent quote.
     pub last_quote: Option<UnifiedQuoteDTO>,
+    /// Current level (indices rows, which carry no last trade).
+    pub value: Option<f64>,
     /// Current trading session aggregates.
     pub session: Option<UnifiedSessionDTO>,
     /// Per-ticker error code (e.g. `"NOT_FOUND"`).
@@ -150,7 +152,7 @@ pub(crate) fn to_market_snapshot(dto: UnifiedSnapshotDTO) -> MarketSnapshot {
         name: dto.name,
         asset_class: parse_asset_class(dto.asset_type.as_deref()),
         market_state: parse_market_state(dto.market_status.as_deref()),
-        price: dto.last_trade.and_then(|t| t.price),
+        price: dto.last_trade.and_then(|t| t.price).or(dto.value),
         bid: dto.last_quote.as_ref().and_then(|q| q.bid),
         ask: dto.last_quote.and_then(|q| q.ask),
         open: session.as_ref().and_then(|s| s.open),
@@ -229,6 +231,32 @@ mod tests {
         assert_eq!(out.previous_close, Some(226.0));
         assert_eq!(out.change_percent, Some(0.66));
         assert!(out.error.is_none());
+    }
+
+    #[test]
+    fn an_index_row_takes_its_price_from_value() {
+        // Documented `/v3/snapshot` index row: the level is top-level `value`, with no last_trade.
+        let dto: UnifiedSnapshotDTO = serde_json::from_value(serde_json::json!({
+            "ticker": "I:SPX",
+            "name": "S&P 500",
+            "type": "indices",
+            "market_status": "closed",
+            "value": 4783.83,
+            "session": {
+                "open": 4782.88,
+                "high": 4793.3,
+                "low": 4780.98,
+                "close": 4783.83,
+                "previous_close": 4769.83,
+                "change": 14.0,
+                "change_percent": 0.29
+            }
+        }))
+        .unwrap();
+
+        let out = to_market_snapshot(dto);
+        assert_eq!(out.asset_class, Some(AssetClass::Indices));
+        assert_eq!(out.price, Some(4783.83));
     }
 
     /// A failed lookup must survive as a row so callers can align results with

@@ -101,8 +101,8 @@ pub struct AggBarDTO {
     /// Close price.
     #[serde(rename = "c")]
     pub close: f64,
-    /// Trading volume.
-    #[serde(rename = "v")]
+    /// Trading volume. Index aggregates carry none and read as `0`.
+    #[serde(rename = "v", default)]
     pub volume: f64,
     /// Volume-weighted average price.
     #[serde(rename = "vw")]
