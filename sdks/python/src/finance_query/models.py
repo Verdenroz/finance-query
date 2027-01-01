@@ -265,6 +265,18 @@ plus any per-symbol fetch errors."""
 
     errors: list[GqlBatchError]
     events: list[GqlCalendarEvent]
+    economic_error: GqlCalendarEconomicError | None = None
+
+    _WIRE: typing.ClassVar[dict[str, str]] = {
+        "economic_error": "economicError",
+    }
+
+
+@dataclasses.dataclass(frozen=True)
+class GqlCalendarEconomicError:
+    """The economic release-dates failure within a `calendar` result."""
+
+    message: str
 
 
 @dataclasses.dataclass(frozen=True)

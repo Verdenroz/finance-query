@@ -156,7 +156,7 @@
             "$ref": "#/$defs/TimeRange"
           },
           "start": {
-            "description": "Start date as Unix timestamp (seconds). When provided, overrides `range`. Single symbol only; rejected with several.",
+            "description": "Start date as Unix timestamp (seconds). When provided, overrides `range`, and `end` must be after it. Single symbol only; rejected with several.",
             "type": "integer",
             "format": "int64"
           },
@@ -1021,11 +1021,11 @@
             "type": "string"
           },
           "fields": {
-            "description": "Comma-separated list of GraphQL field names to include; omitted = curated default set",
+            "description": "Comma-separated list of GraphQL field names to include; omitted = every indicator field",
             "type": "string"
           },
           "interval": {
-            "description": "Candle interval: 1d|1wk|1mo (default: 1d)",
+            "description": "Candle interval: 1m|2m|5m|15m|30m|1h|90m|1d|5d|1wk|1mo|3mo (default: 1d)",
             "$ref": "#/$defs/Interval"
           },
           "limit": {
@@ -1035,7 +1035,7 @@
             "minimum": 0
           },
           "range": {
-            "description": "Time range: 1mo|3mo|6mo|1y|2y|5y (default: 1y)",
+            "description": "Time range: 1d|5d|1mo|3mo|6mo|1y|2y|5y|10y|ytd|max (default: 1y)",
             "$ref": "#/$defs/TimeRange"
           },
           "symbols": {
@@ -1901,7 +1901,7 @@
     },
     {
       "name": "get_sector_performance",
-      "description": "Get aggregate performance for every market sector, provider-routed (Yahoo screener fan-out, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut).",
+      "description": "Get aggregate performance for every market sector, provider-routed (Yahoo per-sector overview pages, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2552,7 +2552,7 @@
             "type": "string"
           },
           "limit": {
-            "description": "Maximum quotes per page and news articles returned; omitted = curated default (25)",
+            "description": "Maximum quotes per page and news articles returned (news capped at 100); omitted = curated default (25)",
             "type": "integer",
             "format": "int32",
             "minimum": 0
