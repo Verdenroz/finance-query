@@ -182,7 +182,12 @@ impl TickerBuilder {
     /// set from `Providers::ticker` or a shared [`client`](Self::client), or
     /// when both of those are given.
     pub async fn build(self) -> Result<Ticker> {
-        let symbol = finance_query_yahoo::adapters::yahoo::validate_symbol(&self.symbol)?.into();
+        let trimmed = finance_query_yahoo::adapters::yahoo::validate_symbol(&self.symbol)?;
+        let symbol: Arc<str> = if trimmed.len() == self.symbol.len() {
+            Arc::clone(&self.symbol)
+        } else {
+            trimmed.into()
+        };
         check_connection_setters(
             self.config_setter,
             self.injected_providers.is_some(),
