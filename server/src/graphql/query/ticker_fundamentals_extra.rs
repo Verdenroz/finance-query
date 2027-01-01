@@ -4,8 +4,8 @@
 
 use async_graphql::{Context, Object, Result};
 
+use super::exec_symbol_gql;
 use crate::AppState;
-use crate::graphql::error::exec_gql;
 use crate::graphql::types::fundamentals_extra::{
     GqlEtfProfile, GqlPriceTargetConsensus, GqlRatingConsensus,
 };
@@ -21,11 +21,14 @@ impl TickerFundamentalsExtraQuery {
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn rating_consensus(&self, ctx: &Context<'_>) -> Result<GqlRatingConsensus> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::analysis::get_rating_consensus(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &self.symbol,
-        ))
+            crate::services::analysis::get_rating_consensus(
+                &state.cache,
+                &state.providers,
+                &self.symbol,
+            ),
+        )
         .await
     }
 
@@ -33,11 +36,14 @@ impl TickerFundamentalsExtraQuery {
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn price_target_consensus(&self, ctx: &Context<'_>) -> Result<GqlPriceTargetConsensus> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::analysis::get_price_target_consensus(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &self.symbol,
-        ))
+            crate::services::analysis::get_price_target_consensus(
+                &state.cache,
+                &state.providers,
+                &self.symbol,
+            ),
+        )
         .await
     }
 
@@ -45,11 +51,14 @@ impl TickerFundamentalsExtraQuery {
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn etf_profile(&self, ctx: &Context<'_>) -> Result<GqlEtfProfile> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::analysis::get_etf_profile(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &self.symbol,
-        ))
+            crate::services::analysis::get_etf_profile(
+                &state.cache,
+                &state.providers,
+                &self.symbol,
+            ),
+        )
         .await
     }
 }

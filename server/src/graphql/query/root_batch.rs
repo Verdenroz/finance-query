@@ -2,7 +2,10 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{GqlTicker, build_gql_options, extract_batch_errors, order_by_input, resolve_gql_lang};
+use super::{
+    GqlTicker, build_gql_options, extract_batch_errors, order_by_input, relabel_symbol,
+    resolve_gql_lang,
+};
 use crate::AppState;
 use crate::graphql::error::{date_or_epoch, from_gql_json, to_gql_error};
 use crate::graphql::types::{
@@ -137,8 +140,8 @@ impl RootBatchQuery {
             .unwrap_or_default();
 
         let mut sparks = Vec::with_capacity(sparks_map.len());
-        for (_, v) in order_by_input(sparks_map, &symbols) {
-            let spark: GqlSpark = from_gql_json(v)?;
+        for (symbol, v) in order_by_input(sparks_map, &symbols) {
+            let spark: GqlSpark = from_gql_json(relabel_symbol(v, &symbol))?;
             sparks.push(spark);
         }
         Ok(GqlSparkBatch { sparks, errors })

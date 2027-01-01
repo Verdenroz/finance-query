@@ -5,6 +5,7 @@
 
 use async_graphql::{Context, Object, Result};
 
+use super::relabel_symbol;
 use crate::AppState;
 use crate::graphql::error::{from_gql_json, optional_date, to_gql_error};
 use crate::graphql::types::commodity_futures::GqlIndexConstituentChange;
@@ -65,7 +66,7 @@ impl RootCommodityQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        from_gql_json(json)
+        from_gql_json(relabel_symbol(json, &symbol))
     }
 
     /// A futures contract's current quote, provider-routed via
@@ -84,7 +85,7 @@ impl RootCommodityQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        from_gql_json(json)
+        from_gql_json(relabel_symbol(json, &symbol))
     }
 
     /// An index's current constituent list, provider-routed via

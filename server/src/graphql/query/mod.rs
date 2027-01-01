@@ -21,7 +21,10 @@ mod ticker_fundamentals_extra;
 mod ticker_fundamentals_ttm;
 mod ticker_holders;
 
+use std::future::Future;
+
 use async_graphql::MergedObject;
+use serde::de::DeserializeOwned;
 
 use root_backtest::RootBacktestQuery;
 use root_batch::RootBatchQuery;
@@ -37,7 +40,9 @@ use ticker_fundamentals_extra::TickerFundamentalsExtraQuery;
 use ticker_fundamentals_ttm::TickerFundamentalsTtmQuery;
 use ticker_holders::TickerHoldersQuery;
 
+use super::error::exec_gql;
 use super::types::{batch::GqlBatchError, options::GqlOptions};
+use crate::services::ServiceResult;
 
 /// Normalize a GraphQL `lang` argument to a canonical translation target.
 fn resolve_gql_lang(lang: Option<&str>) -> Option<String> {
@@ -93,6 +98,32 @@ fn order_by_input(
         .into_iter()
         .map(|(_, symbol, value)| (symbol, value))
         .collect()
+}
+
+/// A cached payload keeps the `symbol` spelling of the request that filled it,
+/// so single-symbol resolvers relabel it with the caller's.
+fn relabel_symbol(json: serde_json::Value, symbol: &str) -> serde_json::Value {
+    let relabel = |mut item: serde_json::Value| {
+        if let Some(serde_json::Value::String(label)) = item.get_mut("symbol")
+            && label.eq_ignore_ascii_case(symbol)
+        {
+            *label = symbol.to_string();
+        }
+        item
+    };
+    match json {
+        serde_json::Value::Array(items) => items.into_iter().map(relabel).collect(),
+        item => relabel(item),
+    }
+}
+
+/// `exec_gql` for a payload labelled with the caller's `symbol`.
+async fn exec_symbol_gql<T, F>(symbol: &str, fut: F) -> async_graphql::Result<T>
+where
+    T: DeserializeOwned,
+    F: Future<Output = ServiceResult>,
+{
+    exec_gql(async move { fut.await.map(|json| relabel_symbol(json, symbol)) }).await
 }
 
 /// Convert a library `Options` chain into its GraphQL representation,
@@ -243,5 +274,59 @@ mod tests {
         let json = serde_json::json!({ "errors": { "nope": { "category": "not_found", "message": "not found" } } });
         let errors = extract_batch_errors(&json, &["NOPE".to_string()]);
         assert_eq!(errors[0].symbol, "NOPE");
+    }
+
+    #[test]
+    fn relabel_symbol_uses_the_callers_spelling_on_an_object() {
+        let json = serde_json::json!({ "symbol": "aapl", "price": 1.0 });
+        assert_eq!(
+            relabel_symbol(json, "AAPL"),
+            serde_json::json!({ "symbol": "AAPL", "price": 1.0 })
+        );
+    }
+
+    #[test]
+    fn relabel_symbol_labels_every_array_element() {
+        let json = serde_json::json!([{ "symbol": "aapl" }, { "symbol": "Aapl" }]);
+        assert_eq!(
+            relabel_symbol(json, "AAPL"),
+            serde_json::json!([{ "symbol": "AAPL" }, { "symbol": "AAPL" }])
+        );
+    }
+
+    #[test]
+    fn relabel_symbol_leaves_another_symbol_alone() {
+        let json = serde_json::json!({ "symbol": "MSFT" });
+        assert_eq!(relabel_symbol(json.clone(), "AAPL"), json);
+    }
+
+    #[test]
+    fn relabel_symbol_adds_no_missing_field() {
+        for json in [
+            serde_json::json!({ "price": 1.0 }),
+            serde_json::json!({ "symbol": null }),
+            serde_json::json!([{ "price": 1.0 }]),
+            serde_json::Value::Null,
+        ] {
+            assert_eq!(relabel_symbol(json.clone(), "AAPL"), json);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_payload_cached_by_another_spelling_resolves_with_the_callers() {
+        use super::super::types::recommendation::GqlRecommendation;
+
+        let cached = serde_json::json!({
+            "symbol": "aapl",
+            "recommendations": [{ "symbol": "msft", "score": 0.5 }],
+        });
+
+        for caller in ["AAPL", "aapl"] {
+            let cached = cached.clone();
+            let rec: GqlRecommendation =
+                exec_symbol_gql(caller, async { Ok(cached) }).await.unwrap();
+            assert_eq!(rec.symbol, caller);
+            assert_eq!(rec.recommendations[0].symbol, "msft");
+        }
     }
 }
