@@ -213,7 +213,7 @@ impl Filings {
                 format!("`{trimmed}` is not a symbol"),
             ));
         }
-        let symbol: String = self.symbol().to_string();
+        let symbol = trimmed.to_string();
         self.providers
             .fetch(crate::providers::Capability::FILINGS, move |p| {
                 let symbol = symbol.clone();
