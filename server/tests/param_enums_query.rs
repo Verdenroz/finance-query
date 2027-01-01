@@ -11,12 +11,14 @@ use axum::http::StatusCode;
 use axum::routing::post;
 use axum::{Json, Router};
 use finance_query::{
-    FiscalQuarter, Frequency, IndicesRegion, Interval, StatementType, TimeRange, ValueFormat,
+    FiscalQuarter, Frequency, IndicesRegion, Interval, Region, StatementType, TimeRange,
+    ValueFormat,
 };
 use finance_query_server::params::{
     BatchFinancialsQuery, ChartQuery, CryptoCoinQuery, CryptoCoinsQuery, CustomScreenerRequest,
-    EarningsTranscriptV2Query, EdgarSearchQuery, FeedsQuery, IndicesQuery, LookupQuery,
+    EarningsTranscriptV2Query, EdgarSearchQuery, FeedsQuery, HoursQuery, IndicesQuery, LookupQuery,
     MarketSummaryQuery, QuoteQuery, QuotesQuery, ScreenersQuery, SearchQuery, SectorQuery,
+    TrendingQuery,
 };
 use finance_query_server::rejections::json_rejections;
 
@@ -196,6 +198,38 @@ async fn indices_region_shorthands_the_old_parser_took_are_still_accepted() {
             .unwrap_or_else(|e| panic!("region={spelling}: {e}"));
         assert_eq!(q.region, Some(want), "region={spelling}");
     }
+}
+
+// -- market region ---------------------------------------------------------
+
+#[tokio::test]
+async fn region_codes_parse_in_any_case() {
+    for spelling in ["us", "Us", "US"] {
+        let query = format!("region={spelling}");
+        let summary: MarketSummaryQuery = from_query(&query).await.unwrap();
+        let trending: TrendingQuery = from_query(&query).await.unwrap();
+        let hours: HoursQuery = from_query(&query).await.unwrap();
+        let search: SearchQuery = from_query(&format!("q=apple&{query}")).await.unwrap();
+        let lookup: LookupQuery = from_query(&format!("q=apple&{query}")).await.unwrap();
+        for region in [
+            summary.region,
+            trending.region,
+            hours.region,
+            search.region,
+            lookup.region,
+        ] {
+            assert_eq!(region, Some(Region::UnitedStates), "region={spelling}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_unknown_region_is_a_400() {
+    let app = query_route::<TrendingQuery>("/v2/trending")
+        .layer(axum::middleware::from_fn(json_rejections));
+    let (status, body) = get_status(app, "/v2/trending?region=zz").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.contains("region"), "{body}");
 }
 
 // -- custom screener body --------------------------------------------------
