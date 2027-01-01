@@ -360,6 +360,8 @@ pub use constants::{
     FiscalQuarter, Frequency, Interval, Region, StatementType, TimeRange, ValueFormat,
 };
 pub use finance_query_types::ParseEnumError;
+#[doc(hidden)]
+pub use finance_query_types::ticker_key;
 
 // ============================================================================
 // Response types - Top-level types returned by API methods

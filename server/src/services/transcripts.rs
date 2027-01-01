@@ -1,4 +1,5 @@
 use crate::cache::{self, Cache};
+use finance_query::ticker_key;
 use finance_query::{FiscalQuarter, finance};
 
 use super::{ServiceError, ServiceResult, lang_key};
@@ -26,12 +27,7 @@ pub async fn get_transcript(
         .unwrap_or_else(|| "latest".to_string());
     let cache_key = Cache::key(
         "transcript",
-        &[
-            &symbol.to_ascii_uppercase(),
-            quarter_str,
-            &year_str,
-            lang_key(lang),
-        ],
+        &[&*ticker_key(symbol), quarter_str, &year_str, lang_key(lang)],
     );
     let symbol = symbol.to_string();
     let lang = lang.map(str::to_string);
@@ -61,7 +57,7 @@ pub async fn get_transcripts(
         .unwrap_or_else(|| "all".to_string());
     let cache_key = Cache::key(
         "transcripts",
-        &[&symbol.to_ascii_uppercase(), &limit_str, lang_key(lang)],
+        &[&*ticker_key(symbol), &limit_str, lang_key(lang)],
     );
     let symbol = symbol.to_string();
     let lang = lang.map(str::to_string);

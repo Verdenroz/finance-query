@@ -1,38 +1,47 @@
 //! One upstream request for symbols that differ only by ASCII case.
 
 use crate::tickers::{SymbolError, SymbolMap};
+use finance_query_types::ticker_key;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// A symbol hashed and compared without regard to ASCII case.
+/// A symbol hashed and compared by its [`ticker_key`]: ASCII case aside,
+/// except that a preferred share (`TpC`) stays apart from `TPC`.
 #[derive(Clone, Copy)]
-pub(super) struct AsciiCaseless<'a>(pub(super) &'a str);
+pub(super) struct SameTicker<'a>(pub(super) &'a str);
 
-impl std::hash::Hash for AsciiCaseless<'_> {
+impl std::hash::Hash for SameTicker<'_> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        for byte in self.0.bytes() {
-            state.write_u8(byte.to_ascii_uppercase());
-        }
+        state.write(ticker_key(self.0).as_bytes());
         state.write_u8(0xff);
     }
 }
 
-impl PartialEq for AsciiCaseless<'_> {
+impl PartialEq for SameTicker<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.0.eq_ignore_ascii_case(other.0)
+        ticker_key(self.0) == ticker_key(other.0)
     }
 }
 
-impl Eq for AsciiCaseless<'_> {}
+impl Eq for SameTicker<'_> {}
+
+/// `requested` itself when it is among `own`, else the entry of `own` with the
+/// same [`ticker_key`].
+pub(super) fn own_spelling<'a, S: AsRef<str>>(own: &'a [S], requested: &str) -> Option<&'a str> {
+    let own = || own.iter().map(AsRef::as_ref);
+    own()
+        .find(|own| *own == requested)
+        .or_else(|| own().find(|own| SameTicker(own) == SameTicker(requested)))
+}
 
 /// The spelling requested upstream for each symbol.
-pub(super) type Spellings<'a> = HashMap<AsciiCaseless<'a>, &'a str>;
+pub(super) type Spellings<'a> = HashMap<SameTicker<'a>, &'a str>;
 
 pub(super) fn spellings(symbols: &[Arc<str>]) -> Spellings<'_> {
     symbols
         .iter()
-        .map(|symbol| (AsciiCaseless(symbol), &**symbol))
+        .map(|symbol| (SameTicker(symbol), &**symbol))
         .collect()
 }
 
@@ -46,7 +55,7 @@ pub(super) fn distinct<'a>(
     }
     symbols
         .iter()
-        .filter(|symbol| spellings[&AsciiCaseless(symbol)] == &***symbol)
+        .filter(|symbol| spellings[&SameTicker(symbol)] == &***symbol)
         .cloned()
         .collect()
 }
@@ -62,7 +71,7 @@ pub(super) fn answer_other_spellings<V: Clone>(
         return;
     }
     for symbol in symbols {
-        let requested = spellings[&AsciiCaseless(symbol)];
+        let requested = spellings[&SameTicker(symbol)];
         if requested == &**symbol {
             continue;
         }

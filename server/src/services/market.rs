@@ -1,3 +1,4 @@
+use finance_query::ticker_key;
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
@@ -228,7 +229,7 @@ pub async fn get_index_constituent_changes(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("index_constituent_changes", &[&symbol.to_ascii_uppercase()]);
+    let cache_key = Cache::key("index_constituent_changes", &[&*ticker_key(symbol)]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache

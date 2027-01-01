@@ -40,12 +40,11 @@ pub async fn fetch(
         ));
     }
 
-    // Validate all symbols
-    for symbol in symbols {
-        crate::adapters::yahoo::common::validate_symbol(symbol)?;
-    }
-
-    let symbols_joined = symbols.join(",");
+    let symbols_joined = symbols
+        .iter()
+        .map(|symbol| crate::adapters::yahoo::common::validate_symbol(symbol))
+        .collect::<finance_query_base::error::Result<Vec<_>>>()?
+        .join(",");
     info!(target: log_target!(),
         "Fetching spark for {} symbols ({}, {})",
         symbols.len(),

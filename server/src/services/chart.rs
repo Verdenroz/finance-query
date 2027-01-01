@@ -1,4 +1,5 @@
 use crate::cache::{self, Cache};
+use finance_query::ticker_key;
 use finance_query::{Interval, Ticker, Tickers, TimeRange};
 use tracing::info;
 
@@ -95,7 +96,7 @@ pub async fn get_chart(
     let cache_key = Cache::key(
         "chart",
         &[
-            &symbol.to_ascii_uppercase(),
+            &*ticker_key(symbol),
             interval.as_str(),
             range.as_str(),
             events_str,
