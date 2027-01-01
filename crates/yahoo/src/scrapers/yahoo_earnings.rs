@@ -7,6 +7,7 @@ use crate::adapters::yahoo::auth::with_proxy;
 use crate::adapters::yahoo::endpoints::{encode_symbol, resolve};
 use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
+use finance_query_base::support::common::check_status;
 use regex::Regex;
 use std::collections::HashSet;
 use std::sync::LazyLock;
@@ -101,13 +102,7 @@ pub(crate) async fn scrape_earnings_calls(
         ));
     }
 
-    if !response.status().is_success() {
-        return Err(FinanceError::server(
-            response.status().as_u16(),
-            format!("Failed to fetch quote page for {}", symbol),
-        )
-        .with_provider(finance_query_base::Provider::Yahoo));
-    }
+    check_status(finance_query_base::Provider::Yahoo, response.status())?;
 
     let html = response.text().await?;
     parse_earnings_calls(&html, &symbol_upper)
@@ -398,5 +393,32 @@ mod tests {
             matches!(err, FinanceError::SymbolNotFound { .. }),
             "{err:?}"
         );
+    }
+
+    async fn status_failure(status: usize) -> FinanceError {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/quote/AAPL")
+            .with_status(status)
+            .create_async()
+            .await;
+        let config = ClientConfig {
+            origin: Some(server.url().into()),
+            ..ClientConfig::default()
+        };
+
+        scrape_earnings_calls(&config, "AAPL").await.unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn a_rate_limited_quote_page_is_rate_limited() {
+        let err = status_failure(429).await;
+        assert!(matches!(err, FinanceError::RateLimited { .. }), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn a_refused_quote_page_is_not_retried() {
+        let err = status_failure(403).await;
+        assert!(!err.is_retriable(), "{err:?}");
     }
 }

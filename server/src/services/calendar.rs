@@ -20,10 +20,11 @@ pub async fn get_calendar(
     let cache_key = Cache::batch_key("calendar", &symbols, &[range_str]);
 
     cache
-        .get_or_fetch(
+        .get_or_fetch_complete(
             &cache_key,
             cache::ttl::HISTORICAL,
             cache::is_market_open(),
+            economic_loaded,
             || async move {
                 let tickers = Tickers::new(symbols).await?;
                 let calendar = tickers.calendar(until(Utc::now(), range)).await?;
@@ -59,12 +60,22 @@ fn all_events(calendar: BatchCalendarResponse) -> Vec<CalendarEvent> {
 
 fn calendar_response(calendar: BatchCalendarResponse) -> ServiceResult {
     let errors = serde_json::to_value(&calendar.errors)?;
+    let economic_error = serde_json::to_value(&calendar.economic_error)?;
     let events = all_events(calendar);
     info!(
         "Calendar fetch complete: {} events, errors: {errors}",
         events.len()
     );
-    Ok(serde_json::json!({ "events": events, "errors": errors }))
+    Ok(serde_json::json!({
+        "events": events,
+        "errors": errors,
+        "economicError": economic_error,
+    }))
+}
+
+/// Whether the economic releases loaded or are not served, so the calendar may be cached.
+fn economic_loaded(response: &serde_json::Value) -> bool {
+    response["economicError"].is_null()
 }
 
 #[cfg(test)]
@@ -120,6 +131,31 @@ mod tests {
         let timestamps: Vec<i64> = all_events(calendar).iter().map(|e| e.timestamp).collect();
 
         assert_eq!(timestamps, [99, 120, 150, 201]);
+    }
+
+    #[test]
+    fn a_calendar_whose_economic_releases_failed_is_not_cached() {
+        let calendar: BatchCalendarResponse = serde_json::from_value(json!({
+            "events": {"AAPL": [event(150, Some("AAPL"))]},
+            "economic": [],
+            "errors": {},
+            "economicError": {"category": "timeout", "message": "timed out"},
+        }))
+        .unwrap();
+
+        assert!(!economic_loaded(&calendar_response(calendar).unwrap()));
+    }
+
+    #[test]
+    fn a_calendar_with_its_economic_releases_is_cacheable() {
+        let calendar: BatchCalendarResponse = serde_json::from_value(json!({
+            "events": {"AAPL": [event(150, Some("AAPL"))]},
+            "economic": [event(120, None)],
+            "errors": {},
+        }))
+        .unwrap();
+
+        assert!(economic_loaded(&calendar_response(calendar).unwrap()));
     }
 
     #[test]

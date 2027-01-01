@@ -7,7 +7,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{WorldBankObservation, WorldBankResponse};
@@ -23,6 +23,8 @@ pub(super) const WORLDBANK_BASE: &str = "https://api.worldbank.org/v2";
 const PER_PAGE: u32 = 20_000;
 /// Message id for a country or indicator code the API does not know.
 const INVALID_VALUE_ID: &str = "120";
+/// Message id World Bank sends with a 200 while the service is down.
+const UNAVAILABLE_ID: &str = "105";
 
 pub(super) struct WorldBankClient {
     http: Client,
@@ -98,10 +100,18 @@ impl WorldBankClient {
                 .map(|m| m.describe())
                 .collect::<Vec<_>>()
                 .join("; ");
-            return Err(FinanceError::provider_error(
-                Provider::WorldBank,
-                format!("{country}/{indicator}: {detail}"),
-            ));
+            let context = format!("{country}/{indicator}: {detail}");
+            if messages
+                .iter()
+                .any(|m| m.id.as_deref() == Some(UNAVAILABLE_ID))
+            {
+                return Err(FinanceError::server(
+                    StatusCode::SERVICE_UNAVAILABLE.as_u16(),
+                    context,
+                )
+                .with_provider(Provider::WorldBank));
+            }
+            return Err(FinanceError::provider_error(Provider::WorldBank, context));
         }
 
         let observations = parsed.1.unwrap_or_default();

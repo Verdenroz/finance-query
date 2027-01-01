@@ -768,8 +768,9 @@ impl MarketProvider for YahooProvider {
     }
 
     /// Fans out over Yahoo's per-sector overview pages, one request per
-    /// sector. There's no bulk sector-performance endpoint. A sector that
-    /// fails to fetch is omitted; the call fails only when every sector does.
+    /// sector. There's no bulk sector-performance endpoint. A retriable
+    /// failure fails the call; another failed sector is omitted, and the call
+    /// fails when every sector does.
     async fn fetch_sector_performance(
         &self,
     ) -> Result<Vec<finance_query_base::models::market::performance::SectorPerformance>> {
@@ -784,20 +785,11 @@ impl MarketProvider for YahooProvider {
                     tracing::warn!(target: log_target!(), "failed to fetch {sector:?} sector performance: {err}");
                 })
         });
-        let mut performance = Vec::new();
-        let mut first_error = None;
-        for result in futures::future::join_all(fetches).await {
-            match result {
-                Ok(data) => performance.push(sector_data_to_performance(data)),
-                Err(err) => {
-                    first_error.get_or_insert(err);
-                }
-            }
-        }
-        match first_error {
-            Some(err) if performance.is_empty() => Err(err),
-            _ => Ok(performance),
-        }
+        let sectors = keep_sector_successes(futures::future::join_all(fetches).await)?;
+        Ok(sectors
+            .into_iter()
+            .map(sector_data_to_performance)
+            .collect())
     }
 
     async fn fetch_sector_performance_history(
@@ -819,8 +811,8 @@ impl MarketProvider for YahooProvider {
     /// the same fan-out over ~160 industry slugs is too costly for one
     /// call, and thin industries wouldn't have enough sampled P/Es for a
     /// meaningful aggregate. A sector with no positive trailing P/E sample is
-    /// listed with no `pe`. A sector that fails to fetch is omitted; the call
-    /// fails only when every sector does.
+    /// listed with no `pe`. A retriable failure fails the call; another
+    /// failed sector is omitted, and the call fails when every sector does.
     async fn fetch_sector_pe(
         &self,
     ) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
@@ -864,24 +856,34 @@ impl MarketProvider for YahooProvider {
     }
 }
 
-/// Sector P/Es from every sector that fetched; an error only when none did.
+/// Sector P/Es from every sector that fetched, under [`keep_sector_successes`].
 fn collect_sector_pe(
     results: Vec<Result<Option<finance_query_base::models::market::performance::SectorPe>>>,
 ) -> Result<Vec<finance_query_base::models::market::performance::SectorPe>> {
-    let fetched = results.iter().any(Result::is_ok);
+    Ok(keep_sector_successes(results)?
+        .into_iter()
+        .flatten()
+        .collect())
+}
+
+/// Per-sector results with failed sectors skipped. A retriable failure fails
+/// the call, so a partial list is not passed off as complete. Other failures
+/// are skipped, and the first is returned only when every sector failed.
+fn keep_sector_successes<T>(results: Vec<Result<T>>) -> Result<Vec<T>> {
     let mut first_error = None;
-    let mut pes = Vec::new();
+    let mut sectors = Vec::new();
     for result in results {
         match result {
-            Ok(pe) => pes.extend(pe),
+            Ok(sector) => sectors.push(sector),
+            Err(err) if err.is_retriable() => return Err(err),
             Err(err) => {
                 first_error.get_or_insert(err);
             }
         }
     }
     match first_error {
-        Some(err) if !fetched => Err(err),
-        _ => Ok(pes),
+        Some(err) if sectors.is_empty() => Err(err),
+        _ => Ok(sectors),
     }
 }
 
@@ -1773,17 +1775,26 @@ mod tests {
     }
 
     #[test]
-    fn sector_pe_errors_only_when_every_sector_fails() {
-        let failed = || Err(finance_query_base::error::FinanceError::rate_limited(None));
-        let err = collect_sector_pe(vec![failed(), failed()]).unwrap_err();
-        assert_eq!(
-            err.category(),
-            finance_query_base::error::ErrorCategory::RateLimit
-        );
+    fn sector_pe_skips_a_failed_sector_only_when_a_retry_cannot_help() {
+        use finance_query_base::error::FinanceError;
+
+        let failed = || {
+            Err(FinanceError::provider_error(
+                finance_query_base::Provider::Yahoo,
+                "bad sector",
+            ))
+        };
+        assert!(collect_sector_pe(vec![failed(), failed()]).is_err());
         assert!(
             collect_sector_pe(vec![failed(), Ok(None)])
                 .unwrap()
                 .is_empty()
+        );
+
+        let throttled = collect_sector_pe(vec![Err(FinanceError::rate_limited(None)), Ok(None)]);
+        assert!(
+            matches!(throttled, Err(FinanceError::RateLimited { .. })),
+            "{throttled:?}"
         );
     }
 

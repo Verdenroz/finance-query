@@ -372,38 +372,87 @@ mod tests {
         assert_eq!(series.frequency, None);
     }
 
-    #[tokio::test]
-    async fn query_error_surfaces_the_api_message() {
+    async fn failed_query(status: usize, error: &str, message: &str) -> FinanceError {
         let mut server = mockito::Server::new_async().await;
         let _m = server
             .mock("GET", "/v2/accounting/od/debt_to_penny")
             .match_query(mockito::Matcher::Any)
-            .with_status(400)
+            .with_status(status)
+            .with_header("content-type", "application/json")
+            .with_body(serde_json::json!({ "error": error, "message": message }).to_string())
+            .create_async()
+            .await;
+
+        let resolved = resolve("v2/accounting/od/debt_to_penny:nope").unwrap();
+        test_client(&server.url())
+            .series(&resolved.query())
+            .await
+            .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn query_error_surfaces_the_api_message() {
+        for (error, message) in [
+            ("Invalid Query Param", "Invalid query parameter 'fields'."),
+            ("Bad Request", "Field 'nope' does not exist."),
+        ] {
+            match failed_query(400, error, message).await {
+                FinanceError::InvalidParameter { param, reason, .. } => {
+                    assert_eq!(param, "series_id");
+                    assert!(reason.contains(message), "got {reason}");
+                }
+                other => panic!("expected InvalidParameter, got {other:?}"),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unexplained_bad_request_stays_a_provider_error() {
+        match failed_query(400, "Bad Request", "Something went wrong.").await {
+            FinanceError::Provider {
+                provider, context, ..
+            } => {
+                assert_eq!(provider, Provider::FiscalData);
+                assert!(context.contains("Something went wrong"), "got {context}");
+            }
+            other => panic!("expected Provider error, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_missing_dataset_is_not_found_whatever_the_body_says() {
+        let err = failed_query(404, "Not Found", "No such endpoint.").await;
+        assert!(
+            matches!(err, FinanceError::SymbolNotFound { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_server_error_with_a_message_stays_retriable() {
+        let mut server = mockito::Server::new_async().await;
+        let _m = server
+            .mock("GET", "/v2/accounting/od/debt_to_penny")
+            .match_query(mockito::Matcher::Any)
+            .with_status(500)
             .with_header("content-type", "application/json")
             .with_body(
                 serde_json::json!({
-                    "error": "Invalid Query Param",
-                    "message": "Field 'nope' does not exist."
+                    "error": "Internal Server Error",
+                    "message": "Something went wrong."
                 })
                 .to_string(),
             )
             .create_async()
             .await;
 
-        let resolved = resolve("v2/accounting/od/debt_to_penny:nope").unwrap();
+        let resolved = resolve("v2/accounting/od/debt_to_penny:tot_pub_debt_out_amt").unwrap();
         let err = test_client(&server.url())
             .series(&resolved.query())
             .await
             .unwrap_err();
-        match err {
-            FinanceError::Provider {
-                provider, context, ..
-            } => {
-                assert_eq!(provider, Provider::FiscalData);
-                assert!(context.contains("does not exist"), "got {context}");
-            }
-            other => panic!("expected Provider error, got {other:?}"),
-        }
+        assert!(err.is_retriable(), "{err:?}");
+        assert!(err.to_string().contains("Something went wrong"), "{err}");
     }
 
     #[tokio::test]
