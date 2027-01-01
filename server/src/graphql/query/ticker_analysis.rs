@@ -127,12 +127,12 @@ impl TickerAnalysisQuery {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "XBRL taxonomy (default: us-gaap). Also try ifrs-full or dei.",
+            desc = "XBRL taxonomy (default: us-gaap). For ifrs-full or dei, also pass concepts.",
             default_with = "\"us-gaap\".to_string()"
         )]
         taxonomy: String,
         #[graphql(
-            desc = "Filter to specific concepts. Omitted = curated defaults (headline financials)."
+            desc = "Filter to specific concepts. Omitted = headline us-gaap financial concepts."
         )]
         concepts: Option<Vec<String>>,
     ) -> Result<Vec<GqlFactConcept>> {

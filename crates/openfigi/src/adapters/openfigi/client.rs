@@ -81,6 +81,9 @@ impl OpenFigiClient {
                         self.max_jobs_per_request()
                     ),
                 ),
+                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
+                    FinanceError::authentication_failed("OpenFIGI rejected OPENFIGI_API_KEY")
+                }
                 StatusCode::TOO_MANY_REQUESTS => FinanceError::rate_limited(None),
                 s => FinanceError::external_api(s.as_u16()).with_service("OpenFIGI"),
             });

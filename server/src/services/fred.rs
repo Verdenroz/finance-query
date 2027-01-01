@@ -97,7 +97,10 @@ pub async fn get_series_as_of(
     cache
         .get_or_fetch(&cache_key, cache::ttl::ANALYSIS, false, || async move {
             let series = providers.economic(&id).as_of(date).await?;
-            serde_json::to_value(&series).map_err(|e| Box::new(e) as ServiceError)
+            let mut json = serde_json::to_value(&series)?;
+            // The GraphQL series type reads `id`, as the latest-values payload has it.
+            json["id"] = json["seriesId"].take();
+            Ok(json)
         })
         .await
 }

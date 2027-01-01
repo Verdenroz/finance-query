@@ -1552,7 +1552,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "XBRL taxonomy (default: \"us-gaap\"); also try \"ifrs-full\" or \"dei\""
+            description: "XBRL taxonomy (default: \"us-gaap\"); for \"ifrs-full\" or \"dei\", also pass `concepts`"
             type: string
         - name: symbol
           in: path
@@ -6425,7 +6425,7 @@ components:
           format: int32
           minimum: 0
         taxonomy:
-          description: "XBRL taxonomy (default: \"us-gaap\"); also try \"ifrs-full\" or \"dei\""
+          description: "XBRL taxonomy (default: \"us-gaap\"); for \"ifrs-full\" or \"dei\", also pass `concepts`"
           type: string
     EdgarFieldsQuery:
       description: "Query parameters for `GET /v2/edgar/cik/{symbol}`."

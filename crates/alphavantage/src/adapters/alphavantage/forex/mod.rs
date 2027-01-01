@@ -17,7 +17,8 @@ pub async fn exchange_rate(from_currency: &str, to_currency: &str) -> Result<Exc
                 ("to_currency", to_currency),
             ],
         )
-        .await?;
+        .await
+        .map_err(|error| super::unknown_symbol(&format!("{from_currency}{to_currency}"), error))?;
     parse_exchange_rate(&json, from_currency, to_currency)
 }
 
@@ -124,6 +125,19 @@ fn parse_av_datetime(dt_str: &str) -> Option<i64> {
 mod tests {
     use super::*;
 
+    #[tokio::test]
+    async fn an_unknown_currency_pair_is_symbol_not_found() {
+        let (server, _mock) = super::super::invalid_api_call_server().await;
+        let err =
+            super::super::with_mock_server(&server.url(), fetch_forex_quote_response("XQZ", "JPY"))
+                .await
+                .unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "XQZJPY"),
+            "{err:?}"
+        );
+    }
+
     #[test]
     fn rate_to_canonical_maps_bid_ask_and_uppercases_symbol() {
         let rate: ExchangeRateDTO = serde_json::from_value(serde_json::json!({
@@ -204,6 +218,33 @@ mod tests {
             err,
             finance_query_base::error::FinanceError::ResponseStructure { .. }
         ));
+    }
+
+    #[tokio::test]
+    async fn an_unknown_currency_is_symbol_not_found_for_the_pair() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"Error Message": "Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for CURRENCY_EXCHANGE_RATE."}"#)
+            .create_async()
+            .await;
+
+        let client = super::super::build_test_client(&server.url()).unwrap();
+        let err = client
+            .get(
+                "CURRENCY_EXCHANGE_RATE",
+                &[("from_currency", "ABC"), ("to_currency", "USD")],
+            )
+            .await
+            .unwrap_err();
+
+        assert!(
+            matches!(&err, finance_query_base::error::FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "ABCUSD"),
+            "{err:?}"
+        );
     }
 
     /// Mocked HTTP → `parse_exchange_rate` → `rate_to_canonical`, covering the

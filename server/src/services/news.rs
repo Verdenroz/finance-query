@@ -65,9 +65,9 @@ pub async fn get_general_news(cache: &Cache, count: usize, lang: Option<&str>) -
     Ok(truncate_array(json, count))
 }
 
-/// A company's own press releases, via `Capability::CORPORATE` (EDGAR 8-K
-/// exhibits, falling back to FMP/Alpha Vantage when configured). Distinct
-/// from `get_news`, which returns press coverage.
+/// A company's own press releases, via `Capability::CORPORATE` (FMP when
+/// `FMP_API_KEY` is set, otherwise EDGAR 8-K exhibits). Distinct from
+/// `get_news`, which returns press coverage.
 pub async fn get_press_releases(
     cache: &Cache,
     providers: &Arc<Providers>,

@@ -77,12 +77,19 @@ pub(crate) struct AlphaVantageClient {
 }
 
 impl AlphaVantageClient {
-    fn check_error_payload(json: &Value, api_key: &str) -> Result<()> {
+    /// Alpha Vantage answers an unknown `symbol` with the same "Error Message"
+    /// as an unknown function, so a request naming a symbol blames the symbol.
+    fn check_error_payload(json: &Value, api_key: &str, symbol: Option<&str>) -> Result<()> {
         if let Some(error_msg) = json.get("Error Message").and_then(|v| v.as_str()) {
-            return Err(FinanceError::invalid_parameter(
-                "function",
-                redact_key(error_msg, api_key),
-            ));
+            let error_msg = redact_key(error_msg, api_key);
+            if is_auth_error(&error_msg.to_ascii_lowercase()) {
+                return Err(FinanceError::authentication_failed(error_msg)
+                    .with_provider(Provider::AlphaVantage));
+            }
+            return Err(match symbol {
+                Some(symbol) => FinanceError::symbol_not_found(symbol, error_msg),
+                None => FinanceError::invalid_parameter("function", error_msg),
+            });
         }
         if let Some(message) = json.get("message").and_then(|v| v.as_str())
             && message.contains("premium endpoint")
@@ -179,7 +186,7 @@ impl AlphaVantageClient {
 
             let payload = serde_json::from_slice::<Value>(&bytes).ok();
             if let Some(payload) = &payload {
-                Self::check_error_payload(payload, &self.api_key)?;
+                Self::check_error_payload(payload, &self.api_key, symbol_param(params).as_deref())?;
             }
 
             let json = payload.ok_or_else(|| {
@@ -220,19 +227,24 @@ impl AlphaVantageClient {
                 .map_err(|error| self.map_transport_error(&error))?;
 
             Self::check_status(status)?;
-            Self::check_csv(&body, header, &self.api_key)?;
+            Self::check_csv(
+                &body,
+                header,
+                &self.api_key,
+                symbol_param(params).as_deref(),
+            )?;
             Ok(body)
         }
         .await
         .map_err(|error: FinanceError| error.with_provider(Provider::AlphaVantage))
     }
 
-    fn check_csv(body: &str, header: &str, api_key: &str) -> Result<()> {
+    fn check_csv(body: &str, header: &str, api_key: &str, symbol: Option<&str>) -> Result<()> {
         if body.trim_start().starts_with('{') {
             let payload = serde_json::from_str::<Value>(body).map_err(|_| {
                 FinanceError::response_structure("response", "Alpha Vantage returned invalid JSON")
             })?;
-            Self::check_error_payload(&payload, api_key)?;
+            Self::check_error_payload(&payload, api_key, symbol)?;
             return Err(FinanceError::response_structure(
                 "response",
                 "Alpha Vantage returned JSON where CSV was expected",
@@ -251,6 +263,20 @@ impl AlphaVantageClient {
         }
         Ok(())
     }
+}
+
+/// The symbol a request names: its `symbol`, or the `from_currency` and
+/// `to_currency` pair spelled `ABCUSD`.
+fn symbol_param(params: &[(&str, &str)]) -> Option<String> {
+    let param = |name: &str| {
+        params
+            .iter()
+            .find_map(|&(key, value)| (key == name).then_some(value))
+    };
+    param("symbol").map(str::to_string).or_else(|| {
+        let (from, to) = (param("from_currency")?, param("to_currency")?);
+        Some(format!("{from}{to}"))
+    })
 }
 
 /// Throttled CSV endpoints answer with the header and then the first letters of
@@ -409,6 +435,69 @@ mod tests {
             .get("GLOBAL_QUOTE", &[("symbol", "IBM")])
             .await
             .unwrap_err()
+    }
+
+    const INVALID_KEY: &str = r#"{"Error Message": "the parameter apikey is invalid or missing. Please claim your free API key on (https://www.alphavantage.co/support/#api-key). It should take less than 20 seconds."}"#;
+
+    #[tokio::test]
+    async fn an_invalid_key_error_message_is_an_authentication_failure() {
+        let err = error_for(INVALID_KEY).await;
+        assert!(
+            matches!(err, FinanceError::AuthenticationFailed { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_invalid_api_call_stays_an_invalid_parameter() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_body(r#"{"Error Message": "Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for REAL_GDP."}"#)
+            .create_async()
+            .await;
+        let err = client("test-key", &server.url())
+            .get("REAL_GDP", &[])
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_error_message_for_a_symbol_request_is_symbol_not_found() {
+        let err = error_for(
+            r#"{"Error Message": "Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for GLOBAL_QUOTE."}"#,
+        )
+        .await;
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "IBM"),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_error_message_for_a_symbol_csv_request_is_symbol_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_body(r#"{"Error Message": "Invalid API call."}"#)
+            .create_async()
+            .await;
+        let err = client("test-key", &server.url())
+            .get_csv("DIVIDENDS", &[("symbol", "NOPE")], "symbol")
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "NOPE"),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]

@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(series.series_id, "USA/NY.GDP.MKTP.CD");
         assert_eq!(
             series.title.as_deref(),
-            Some("GDP (current US$) — United States")
+            Some("GDP (current US$), United States")
         );
         assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         // Empty `unit` strings must not become an empty-string unit.
@@ -215,15 +215,37 @@ mod tests {
         )
         .await;
 
+        assert!(
+            matches!(
+                err,
+                FinanceError::Server {
+                    provider: Some(Provider::WorldBank),
+                    ..
+                }
+            ),
+            "{err:?}"
+        );
+        assert!(err.is_retriable());
+        assert!(
+            err.to_string().contains("Service currently unavailable"),
+            "{err}"
+        );
+    }
+
+    #[tokio::test]
+    async fn other_rejections_carry_the_api_message() {
+        let err = rejection(
+            "NY.GDP.MKTP.CD",
+            r#"[{"message":[{"id":"111","key":"Endpoint not found","value":"The requested endpoint was not found"}]}]"#,
+        )
+        .await;
+
         match err {
             FinanceError::Provider {
                 provider, context, ..
             } => {
                 assert_eq!(provider, Provider::WorldBank);
-                assert!(
-                    context.contains("Service currently unavailable"),
-                    "got {context}"
-                );
+                assert!(context.contains("Endpoint not found"), "got {context}");
             }
             other => panic!("expected Provider error, got {other:?}"),
         }

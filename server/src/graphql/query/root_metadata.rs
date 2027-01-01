@@ -12,7 +12,7 @@ use crate::graphql::error::{
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     auctions::{GqlTreasuryAuction, GqlUpcomingAuction},
-    calendar::{GqlCalendarBatch, GqlCalendarEvent},
+    calendar::{GqlCalendarBatch, GqlCalendarEconomicError, GqlCalendarEvent},
     crypto::{
         GqlCoinQuote, GqlGlobalCryptoStats, GqlProtocolTvl, GqlSymbolMatch, GqlTrendingCoin,
         GqlTvlPoint,
@@ -360,9 +360,15 @@ impl RootMetadataQuery {
         let errors = extract_batch_errors(&json, &symbols);
         let events = relabel_items_by_input(json["events"].take(), &symbols);
         let events: Vec<finance_query::CalendarEvent> = from_gql_json(events)?;
+        let economic_error: Option<finance_query::SymbolError> =
+            from_gql_json(json["economicError"].take())?;
+        let economic_error = economic_error.map(|e| GqlCalendarEconomicError {
+            message: crate::graphql::error::client_symbol_message(&e),
+        });
         Ok(GqlCalendarBatch {
             events: events.into_iter().map(GqlCalendarEvent::from).collect(),
             errors,
+            economic_error,
         })
     }
 

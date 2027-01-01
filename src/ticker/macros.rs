@@ -51,6 +51,7 @@ macro_rules! ticker_fetch {
                         .ok_or_else(|| p.not_supported(crate::providers::Operation::$op))?
                         .$fetch(&__sym $(, $arg)*)
                         .await
+                        .map_err(|e| e.with_symbol(&*__sym))
                 }
             })
             .await

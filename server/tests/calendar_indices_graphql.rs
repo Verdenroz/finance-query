@@ -1,4 +1,4 @@
-use finance_query::{Provider, Providers};
+use finance_query::{Capability, Provider, Providers};
 use finance_query_server::{AppState, FeedHub, StreamHub, cache::Cache, graphql};
 use mockito::{Matcher, Server, ServerGuard};
 use serde_json::{Value, json};
@@ -73,6 +73,80 @@ async fn calendar_lists_a_failed_symbol_beside_the_events() {
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(errors[0]["symbol"], "BADSYM");
     assert!(!errors[0]["message"].as_str().unwrap().is_empty());
+}
+
+/// The calendar for AAPL from a mocked Yahoo, with release dates from FRED at `fred`.
+async fn economic_calendar(server: &mut ServerGuard, fred: String) -> Value {
+    server
+        .mock("GET", "/v10/finance/quoteSummary/AAPL")
+        .match_query(Matcher::Any)
+        .with_body(include_str!(
+            "../../tests/fixtures/yahoo/quote_summary_price.json"
+        ))
+        .create_async()
+        .await;
+    server
+        .mock("GET", "/v7/finance/options/AAPL")
+        .match_query(Matcher::Any)
+        .with_body(json!({"optionChain": {"result": [], "error": null}}).to_string())
+        .create_async()
+        .await;
+    let providers = Providers::builder()
+        .providers([Provider::Yahoo, Provider::Fred])
+        .endpoint(Provider::Yahoo, server.url())
+        .api_key(Provider::Fred, "fixture")
+        .endpoint(Provider::Fred, fred)
+        .route(Capability::ECONOMIC, [Provider::Fred])
+        .build()
+        .await
+        .unwrap();
+    let providers = Arc::new(providers);
+    let schema = graphql::build_schema(AppState {
+        cache: Cache::new(None).await,
+        stream_hub: StreamHub::new(),
+        feed_hub: FeedHub::new(),
+        providers: providers.clone(),
+    });
+
+    let response = providers
+        .scope(schema.execute(
+            r#"{ calendar(symbols: ["AAPL"]) { errors { symbol } economicError { message } } }"#,
+        ))
+        .await;
+
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+    response.data.into_json().unwrap()
+}
+
+#[tokio::test]
+async fn calendar_reports_a_transient_economic_failure() {
+    let mut server = yahoo().await;
+    server
+        .mock("GET", "/fred/releases/dates")
+        .match_query(Matcher::Any)
+        .with_status(503)
+        .create_async()
+        .await;
+    let fred = server.url();
+
+    let data = economic_calendar(&mut server, fred).await;
+
+    assert_eq!(data["calendar"]["errors"], json!([]));
+    let message = data["calendar"]["economicError"]["message"].as_str();
+    assert!(message.is_some_and(|m| !m.is_empty()), "{data}");
+}
+
+#[tokio::test]
+async fn an_unreachable_economic_provider_names_no_host() {
+    let mut server = yahoo().await;
+
+    let data = economic_calendar(&mut server, "http://127.0.0.1:9".to_string()).await;
+
+    assert_eq!(
+        data["calendar"]["economicError"]["message"], "Request to upstream failed",
+        "{data}"
+    );
+    assert!(!data.to_string().contains("127.0.0.1"), "{data}");
 }
 
 #[tokio::test]

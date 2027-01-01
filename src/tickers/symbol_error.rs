@@ -10,7 +10,7 @@ use std::fmt;
 /// [`FinanceError`] is neither `Clone` nor `Serialize`, so batch responses keep
 /// this snapshot: the error's [`ErrorCategory`], its rendered message and its
 /// provider.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SymbolError {
@@ -21,6 +21,8 @@ pub struct SymbolError {
     /// Provider the underlying error came from, when known
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<Provider>,
+    #[serde(skip)]
+    retriable: bool,
 }
 
 impl SymbolError {
@@ -29,7 +31,14 @@ impl SymbolError {
             category,
             message: message.into(),
             provider: None,
+            retriable: false,
         }
+    }
+
+    /// [`FinanceError::is_retriable`] of the error this was taken from;
+    /// `false` once serialized.
+    pub(crate) fn is_retriable(&self) -> bool {
+        self.retriable
     }
 
     pub(crate) fn not_found(message: impl Into<String>) -> Self {
@@ -41,10 +50,21 @@ impl From<&FinanceError> for SymbolError {
     fn from(error: &FinanceError) -> Self {
         Self {
             provider: error.provider(),
+            retriable: error.is_retriable(),
             ..Self::new(error.category(), error.to_string())
         }
     }
 }
+
+impl PartialEq for SymbolError {
+    fn eq(&self, other: &Self) -> bool {
+        self.category == other.category
+            && self.message == other.message
+            && self.provider == other.provider
+    }
+}
+
+impl Eq for SymbolError {}
 
 impl fmt::Display for SymbolError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

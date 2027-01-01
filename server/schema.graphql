@@ -208,6 +208,18 @@ plus any per-symbol fetch errors.
 type GqlCalendarBatch {
 	events: [GqlCalendarEvent!]!
 	errors: [GqlBatchError!]!
+	"""
+	Set when economic release dates failed with an error a retry may fix;
+	the events then hold no economic releases.
+	"""
+	economicError: GqlCalendarEconomicError
+}
+
+"""
+The economic release-dates failure within a `calendar` result.
+"""
+type GqlCalendarEconomicError {
+	message: String!
 }
 
 """
@@ -3888,8 +3900,8 @@ type GqlTicker {
 	): GqlNewsConnection!
 	"""
 	This company's own press releases, distinct from `news` (press
-	coverage). Routes through EDGAR 8-K exhibits, falling back to
-	FMP/Alpha Vantage when configured.
+	coverage). Served by FMP when `FMP_API_KEY` is set, otherwise by EDGAR
+	8-K exhibits.
 	"""
 	pressReleases(
 		"""
@@ -3956,11 +3968,11 @@ type GqlTicker {
 	"""
 	edgarFacts(
 		"""
-		XBRL taxonomy (default: us-gaap). Also try ifrs-full or dei.
+		XBRL taxonomy (default: us-gaap). For ifrs-full or dei, also pass concepts.
 		"""
 		taxonomy: String! = "us-gaap",
 		"""
-		Filter to specific concepts. Omitted = curated defaults (headline financials).
+		Filter to specific concepts. Omitted = headline us-gaap financial concepts.
 		"""
 		concepts: [String!]
 	): [GqlFactConcept!]!
@@ -4719,7 +4731,8 @@ type QueryRoot {
 	futures(symbol: String!): GqlFuturesQuote!
 	"""
 	An index's current constituent list, provider-routed via
-	`Providers::index()` (Wikipedia, S&P 500 only).
+	`Providers::index()`. Wikipedia serves the S&P 500 keyless; FMP serves
+	the Nasdaq 100 and Dow Jones when `FMP_API_KEY` is set.
 	"""
 	indexConstituents(symbol: String!): [GqlIndexConstituent!]!
 	"""

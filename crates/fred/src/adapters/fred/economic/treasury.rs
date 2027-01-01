@@ -12,7 +12,7 @@ use chrono_tz::America::New_York;
 
 use super::super::models::TreasuryYield;
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::support::common::keyless_http_client;
+use finance_query_base::support::common::{check_status, keyless_http_client};
 use tracing::info;
 
 /// Base URL for Treasury's per-year par yield curve CSV archives.
@@ -47,9 +47,7 @@ async fn fetch_from(base: &str, year: u32, current_year: u32) -> Result<Vec<Trea
         if status == reqwest::StatusCode::NOT_FOUND && year >= current_year {
             return Ok(Vec::new());
         }
-        if !status.is_success() {
-            return Err(FinanceError::external_api(status.as_u16()).with_provider(Provider::Fred));
-        }
+        check_status(Provider::Fred, status)?;
 
         let text = resp.text().await?;
         parse_csv(&text, year)
@@ -235,6 +233,14 @@ mod tests {
     #[tokio::test]
     async fn test_server_error_for_the_current_year_is_an_error() {
         assert!(fetch_missing_file(500, 2027, 2027).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn test_throttled_file_is_rate_limited() {
+        assert!(matches!(
+            fetch_missing_file(429, 2027, 2027).await,
+            Err(FinanceError::RateLimited { .. })
+        ));
     }
 
     #[tokio::test]
