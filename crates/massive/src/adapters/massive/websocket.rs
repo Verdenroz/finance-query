@@ -211,9 +211,29 @@ pub struct StreamForexQuote {
     /// Bid price.
     pub b: Option<f64>,
     /// Exchange ID.
+    #[serde(default, deserialize_with = "int_or_string")]
     pub x: Option<i32>,
     /// Timestamp (milliseconds).
     pub t: Option<i64>,
+}
+
+/// Massive documents the forex exchange id as an integer, but its sample
+/// event sends a string (`"x": "44"`); accept both.
+fn int_or_string<'de, D>(deserializer: D) -> std::result::Result<Option<i32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum IntOrString {
+        Int(i32),
+        String(String),
+    }
+    Ok(match Option::<IntOrString>::deserialize(deserializer)? {
+        Some(IntOrString::Int(id)) => Some(id),
+        Some(IntOrString::String(id)) => id.parse().ok(),
+        None => None,
+    })
 }
 
 /// One side of an order book: `[price, size]` pairs.
