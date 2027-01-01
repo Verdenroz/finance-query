@@ -1267,3 +1267,50 @@ fn an_executed_portfolio_entry_logs_the_signal_price() {
     assert_eq!(entry(&single.signals), (true, 105.0));
     assert_eq!(entry(&portfolio.symbols["X"].signals), (true, 105.0));
 }
+
+#[test]
+fn a_duplicate_timestamp_bar_is_processed_like_the_single_symbol_engine() {
+    let flat = |ts: i64| Candle::__new(ts, 100.0, 100.0, 100.0, 100.0, 1_000.0, Some(100.0), None);
+    let candles = vec![
+        flat(0),
+        Candle::__new(
+            86_400,
+            100.0,
+            100.0,
+            80.0,
+            100.0,
+            1_000.0,
+            Some(100.0),
+            None,
+        ),
+        flat(86_400),
+        flat(172_800),
+        flat(259_200),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .stop_loss_rate(0.05)
+        .build()
+        .unwrap();
+    let single = BacktestEngine::new(config.clone())
+        .run("X", &candles, FirstBarLongElseHold { enabled: true })
+        .unwrap();
+    let portfolio = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(&[SymbolData::new("X", candles)], |_| FirstBarLongElseHold {
+            enabled: true,
+        })
+        .unwrap();
+
+    let exits = |trades: &[crate::Trade]| -> Vec<(i64, f64)> {
+        trades
+            .iter()
+            .map(|t| (t.exit_timestamp, t.exit_price))
+            .collect()
+    };
+    assert_eq!(exits(&portfolio.symbols["X"].trades), exits(&single.trades));
+    assert_eq!(
+        portfolio.portfolio_equity_curve.len(),
+        single.equity_curve.len()
+    );
+}

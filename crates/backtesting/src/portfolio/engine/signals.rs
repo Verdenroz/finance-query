@@ -8,7 +8,9 @@ use crate::signal::{OrderType, Signal, SignalDirection};
 use crate::strategy::{Strategy, StrategyContext};
 
 use super::super::config::PortfolioConfig;
-use super::state::{SymbolState, compute_buying_power, compute_portfolio_equity, symbol_state_mut};
+use super::state::{
+    BarKey, SymbolState, compute_buying_power, compute_portfolio_equity, symbol_state_mut,
+};
 
 /// A signal waiting for its symbol's next bar, where it fills at the open.
 ///
@@ -19,7 +21,7 @@ pub(super) struct QueuedOrder<'a> {
     pub(super) symbol: &'a str,
     pub(super) signal: Signal,
     /// The bar the signal fired on; the order fills at the open of the next.
-    pub(super) signal_ts: i64,
+    pub(super) signal_bar: BarKey,
     /// Portfolio equity at the signal bar's close, which sizes a scale-in.
     pub(super) portfolio_equity: f64,
 }
@@ -122,7 +124,7 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
     states: &mut BTreeMap<String, SymbolState<'_, S>>,
     active_symbols: &[&'a String],
     exited_this_bar: &HashSet<String>,
-    timestamp: i64,
+    bar: BarKey,
     cash: f64,
     orders: &mut Vec<QueuedOrder<'a>>,
 ) -> Result<()> {
@@ -138,7 +140,7 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
         // to the enclosing `for` loop even from inside a plain block.
         let candle_idx = {
             let state = symbol_state_mut(states, sym)?;
-            let idx = state.ts_index[&timestamp];
+            let idx = state.ts_index[&bar];
             if idx < state.warmup.saturating_sub(1) {
                 continue;
             }
@@ -146,7 +148,7 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
         }; // mutable borrow on `states` released here
 
         // Compute portfolio equity with an immutable borrow (no conflict now)
-        let portfolio_equity = compute_portfolio_equity(cash, states, timestamp);
+        let portfolio_equity = compute_portfolio_equity(cash, states, bar);
 
         // Re-acquire the mutable borrow for strategy evaluation and signal dispatch
         let state = symbol_state_mut(states, sym)?;
@@ -174,7 +176,7 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
                 .map(|signal| QueuedOrder {
                     symbol: sym,
                     signal,
-                    signal_ts: timestamp,
+                    signal_bar: bar,
                     portfolio_equity,
                 }),
         );
@@ -186,28 +188,28 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
 /// Fill a queued exit or scale order at the open of its symbol's bar that
 /// follows the signal, the bar now on the timeline.
 ///
-/// A scale-in is checked against the buying power marked at `marks_ts`, the
+/// A scale-in is checked against the buying power marked at `marks_bar`, the
 /// last close, with the cash left after every fill before it on this bar.
 pub(super) fn fill_order<S: Strategy>(
     config: &PortfolioConfig,
     states: &mut BTreeMap<String, SymbolState<'_, S>>,
     order: QueuedOrder<'_>,
-    marks_ts: i64,
+    marks_bar: BarKey,
     cash: &mut f64,
 ) -> Result<()> {
     let QueuedOrder {
         symbol,
         signal,
-        signal_ts,
+        signal_bar,
         portfolio_equity,
     } = order;
     let buying_power = if signal.direction == SignalDirection::ScaleIn {
-        compute_buying_power(*cash, states, marks_ts, config.base.max_leverage)
+        compute_buying_power(*cash, states, marks_bar, config.base.max_leverage)
     } else {
         0.0
     };
     let state = symbol_state_mut(states, symbol)?;
-    let candle_idx = state.ts_index[&signal_ts];
+    let candle_idx = state.ts_index[&signal_bar];
     let fill_candle = state.candles.get(candle_idx + 1).cloned();
 
     match signal.direction {

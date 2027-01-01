@@ -12,17 +12,17 @@ use crate::strategy::Strategy;
 
 use super::super::config::PortfolioConfig;
 use super::signals::{QueuedOrder, record};
-use super::state::{SymbolState, compute_buying_power, symbol_state, symbol_state_mut};
+use super::state::{BarKey, SymbolState, compute_buying_power, symbol_state, symbol_state_mut};
 
 /// Open entries due on the current bar strongest-first against the shared
-/// buying power, marked at `marks_ts`, the last bar closed before this one.
+/// buying power, marked at `marks_bar`, the last bar closed before this one.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn open_pending_entries<S: Strategy>(
     config: &PortfolioConfig,
     helper_engine: &BacktestEngine,
     states: &mut BTreeMap<String, SymbolState<'_, S>>,
     pending_entries: &mut Vec<QueuedOrder<'_>>,
-    marks_ts: i64,
+    marks_bar: BarKey,
     initial_capital: f64,
     n_symbols: usize,
     cash: &mut f64,
@@ -44,7 +44,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
     for QueuedOrder {
         symbol: sym,
         signal,
-        signal_ts,
+        signal_bar,
         ..
     } in pending_entries.drain(..)
     {
@@ -56,7 +56,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // same-bar close-fill bias (mirrors single-symbol engine).
         let (has_position, fill_open, fill_ts) = {
             let state = symbol_state(states, sym)?;
-            let idx = state.ts_index[&signal_ts];
+            let idx = state.ts_index[&signal_bar];
             let next = state.candles.get(idx + 1).map(|c| (c.open, c.timestamp));
             (
                 state.position.is_some(),
@@ -127,12 +127,12 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // symbol's own series and closed trades as of the signal bar.
         let fraction = {
             let state = symbol_state(states, sym)?;
-            let idx = state.ts_index[&signal_ts];
+            let idx = state.ts_index[&signal_bar];
             let ctx = helper_engine.build_sizing_context(idx, &state.sizing_series, &state.trades);
             config.base.sizing_fraction(entry_price, &ctx)
         };
 
-        let buying_power = compute_buying_power(*cash, states, marks_ts, config.base.max_leverage);
+        let buying_power = compute_buying_power(*cash, states, marks_bar, config.base.max_leverage);
         let target_capital =
             config.allocation_target(sym, buying_power, initial_capital, n_symbols, fraction);
 
