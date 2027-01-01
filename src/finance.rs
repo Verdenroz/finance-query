@@ -318,6 +318,10 @@ pub async fn yahoo_transcript(
 /// * `symbol` - Stock symbol (e.g., "AAPL", "MSFT")
 /// * `limit` - Optional maximum number of transcripts. If None, fetches all.
 ///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] if `limit` is zero.
+///
 /// # Examples
 ///
 /// ```no_run
@@ -340,6 +344,12 @@ pub async fn yahoo_transcripts(
     limit: Option<u32>,
 ) -> Result<Vec<EarningsTranscript>> {
     let symbol = yahoo::validate_symbol(symbol)?;
+    if limit == Some(0) {
+        return Err(FinanceError::invalid_parameter(
+            "limit",
+            "must be at least 1",
+        ));
+    }
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let transcripts = yahoo::corporate::transcripts::fetch_all_for_symbol(
         &client,
@@ -680,6 +690,16 @@ mod tests {
 
         let after = yahoo::session::get_or_auth(&config).await.unwrap();
         assert!(std::sync::Arc::ptr_eq(&first, &after));
+    }
+
+    #[tokio::test]
+    async fn a_zero_transcript_limit_is_rejected_before_any_request() {
+        let err = yahoo_transcripts("AAPL", Some(0)).await.unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]
