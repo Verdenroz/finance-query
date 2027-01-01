@@ -9,7 +9,7 @@ impl BacktestResult {
     /// For each window of `window` consecutive bar-to-bar returns, computes
     /// the Sharpe ratio using the same `risk_free_rate` and `bars_per_year`
     /// as the overall backtest.  The first element corresponds to bars
-    /// `0..window` of the equity curve.
+    /// `0..=window` of the equity curve (its first `window` returns).
     ///
     /// Returns an empty vector when `window == 0` or when the equity curve
     /// contains fewer than `window + 1` bars (i.e. fewer than `window`
@@ -17,12 +17,13 @@ impl BacktestResult {
     ///
     /// # Statistical reliability
     ///
-    /// Sharpe and Sortino are computed from `window` return observations using
+    /// Each Sharpe ratio is computed from `window` return observations using
     /// sample variance (`n − 1` degrees of freedom).  Very small windows
     /// produce extreme and unreliable values: at least 30 bars is a
     /// practical lower bound; 60 to 252 is typical for daily backtests.
     ///
-    /// A window is `None` when its returns have zero volatility.
+    /// A window is `None` when its returns have zero volatility, and every
+    /// window is `None` when `window == 1`.
     pub fn rolling_sharpe(&self, window: usize) -> Vec<Option<f64>> {
         if window == 0 {
             return vec![];

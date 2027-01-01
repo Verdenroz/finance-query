@@ -573,15 +573,7 @@ fn test_aggregate_oos_equity_timestamps_are_gapless_across_windows() {
     let combined_ts: Vec<i64> = report
         .windows
         .iter()
-        .enumerate()
-        .flat_map(|(wi, w)| {
-            w.out_of_sample
-                .equity_curve
-                .iter()
-                .enumerate()
-                .filter(move |&(pi, _)| !(wi > 0 && pi == 0))
-                .map(|(_, ep)| ep.timestamp)
-        })
+        .flat_map(|w| w.out_of_sample.equity_curve.iter().map(|ep| ep.timestamp))
         .collect();
 
     for pair in combined_ts.windows(2) {
@@ -739,4 +731,44 @@ fn default_step_aggregate_keeps_the_time_between_touching_windows() {
     assert_eq!(metrics.annualized_return, Some(0.06693363371728189));
     assert_eq!(metrics.time_in_market, 0.2891566265060241);
     assert_eq!(metrics.max_idle_secs, 518_400);
+}
+
+#[test]
+fn aggregate_keeps_the_first_bar_of_each_later_window() {
+    use crate::result::fixtures::{equity_point, make_result};
+
+    let day = 86_400;
+    let curve = |start: i64, equities: [f64; 3]| {
+        equities
+            .iter()
+            .enumerate()
+            .map(|(i, &e)| equity_point((start + i as i64) * day, e, 0.0))
+            .collect::<Vec<_>>()
+    };
+    let window = |idx: usize, start: i64, equities: [f64; 3]| WindowResult {
+        window: idx,
+        optimized_params: BTreeMap::new(),
+        in_sample: make_result(vec![], vec![]),
+        out_of_sample: make_result(vec![], curve(start, equities)),
+    };
+    let windows = [
+        window(0, 0, [10_000.0, 10_100.0, 10_200.0]),
+        window(1, 3, [10_000.0, 10_000.0, 10_100.0]),
+    ];
+    let candles: Vec<Candle> = (0..6)
+        .map(|i| Candle::__new(i * day, 1.0, 1.0, 1.0, 1.0, 1.0, None, None))
+        .collect();
+
+    let stitched: Vec<_> = [10_000.0, 10_100.0, 10_200.0, 10_200.0, 10_200.0, 10_302.0]
+        .iter()
+        .enumerate()
+        .map(|(i, &e)| equity_point(i as i64 * day, e, 0.0))
+        .collect();
+    let expected = PerformanceMetrics::calculate(&[], &stitched, 10_000.0, 0, 0, 0.0, 252.0);
+    let metrics = aggregate_oos_metrics(&windows, &candles, 0.0, 252.0);
+    assert_eq!(
+        metrics.annualized_volatility,
+        expected.annualized_volatility
+    );
+    assert_eq!(metrics.sharpe_ratio, expected.sharpe_ratio);
 }

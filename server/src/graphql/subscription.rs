@@ -15,7 +15,7 @@ use super::error::{bad_request, finance_error_to_gql};
 use super::types::feeds::GqlFeedEntry;
 use super::types::streaming::{GqlAlertEvent, GqlAlertRuleInput, GqlPriceUpdate};
 use crate::limits::{MaxBatch, NO_SYMBOLS};
-use crate::{AppState, FeedHub, StreamHub, stream_symbol};
+use crate::{AppState, FeedHub, SentLinks, StreamHub, stream_symbol};
 
 pub struct SubscriptionRoot;
 
@@ -91,6 +91,9 @@ impl SubscriptionRoot {
         let rules: Vec<AlertRule> = rules.into_iter().map(AlertRule::from).collect();
         let mut evaluator = AlertEvaluator::new(rules);
         let symbols = evaluator.symbols();
+        if symbols.iter().all(|s| stream_symbol(s).is_none()) {
+            return Err(bad_request(NO_SYMBOLS));
+        }
 
         hub.subscribe_symbols(&symbols)
             .await
@@ -140,7 +143,7 @@ impl SubscriptionRoot {
     ///
     /// RSS/Atom has no push transport of its own, so the stream is backed by
     /// a shared poll loop (`finance_query::streaming::NewsStream`). This
-    /// field yields entries as they're first seen (deduplicated by URL), same
+    /// field yields entries as they're first seen, each URL once, same
     /// contract as `GET /v2/feeds/stream`. Sources are ref-counted across all
     /// active subscriptions, so upstream polls each source only once.
     async fn feed_stream(
@@ -170,12 +173,13 @@ impl SubscriptionRoot {
             .await
             .ok_or_else(|| stream_closed("feed stream unavailable"))?;
 
+        let mut sent = SentLinks::default();
         let filtered = hub_stream
             .filter(move |entry| {
                 std::future::ready(
                     entry
                         .as_ref()
-                        .map_or(true, |entry| subscribed.contains(&entry.source)),
+                        .map_or(true, |entry| sent.admits(&subscribed, entry)),
                 )
             })
             .map(|entry| {
@@ -246,5 +250,45 @@ impl Drop for FeedSubscriptionGuard {
         tokio::spawn(async move {
             hub.unsubscribe_sources(&sources).await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_symbol_list_with_nothing_but_blanks_is_refused() {
+        let schema = crate::graphql::build_schema(AppState {
+            cache: crate::cache::Cache::new(None).await,
+            stream_hub: StreamHub::new(),
+            feed_hub: FeedHub::new(),
+            providers: std::sync::Arc::new(
+                finance_query::Providers::builder()
+                    .providers([])
+                    .build()
+                    .await
+                    .unwrap(),
+            ),
+        });
+
+        for subscription in [
+            "subscription { priceStream(symbols: []) { symbol } }",
+            r#"subscription { priceStream(symbols: [" "]) { symbol } }"#,
+            r#"subscription { priceAlerts(rules: [{symbol: " ", condition: PRICE_ABOVE, value: 1.0}]) { threshold } }"#,
+        ] {
+            let response = schema.execute_stream(subscription).next().await.unwrap();
+            let error = &response.errors[0];
+            assert_eq!(
+                error.message, "at least one symbol is required",
+                "{subscription}"
+            );
+            let status = error.extensions.as_ref().and_then(|ext| ext.get("status"));
+            assert_eq!(
+                status.and_then(|v| serde_json::to_value(v).ok()),
+                Some(serde_json::json!(400)),
+                "{subscription}"
+            );
+        }
     }
 }

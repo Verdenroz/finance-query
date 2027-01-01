@@ -121,7 +121,7 @@ pub(crate) fn to_canonical(
         // The indicator name alone ("GDP (current US$)") doesn't say which
         // country it describes, and the series id may have defaulted to WLD.
         title: match (title, country) {
-            (Some(t), Some(c)) => Some(format!("{t} — {c}")),
+            (Some(t), Some(c)) => Some(format!("{t}, {c}")),
             (Some(t), None) => Some(t),
             (None, c) => c,
         },

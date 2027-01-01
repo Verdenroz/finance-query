@@ -100,6 +100,11 @@ fn form_type(form: &str) -> Option<String> {
     valid.then_some(form)
 }
 
+/// Whether `slugs` include `sec-filings`, the one source `formType` applies to.
+pub fn names_sec_filings(slugs: &[String]) -> bool {
+    slugs.iter().any(|s| normalize_slug(s) == "secfilings")
+}
+
 /// How many publishers a feeds request reads when it names no sources.
 pub const DEFAULT_FEED_SOURCES: usize = 4;
 
@@ -113,9 +118,7 @@ pub fn parse_sources(
     slugs: Option<&[String]>,
     form_type: Option<&str>,
 ) -> Result<Vec<FeedSource>, String> {
-    if form_type.is_some()
-        && !slugs.is_some_and(|s| s.iter().any(|s| normalize_slug(s) == "secfilings"))
-    {
+    if form_type.is_some() && !slugs.is_some_and(names_sec_filings) {
         return Err("formType only applies to the sec-filings source".to_string());
     }
     let form_type = form_type

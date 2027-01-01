@@ -47,7 +47,7 @@ impl TranscriptDTO {
         init!(EarningsTranscript {
             symbol: Some(symbol.to_string()),
             quarter: meta.fiscal_period.parse().ok(),
-            year: Some(meta.fiscal_year),
+            year: Some(meta.fiscal_year).filter(|&y| y != 0),
             date: epoch_day_of(meta.date).filter(|_| meta.date != 0),
             title: Some(meta.title).filter(|t| !t.is_empty()),
             url,
@@ -181,5 +181,17 @@ mod tests {
         assert_eq!(transcript.paragraphs[0].start, Some(1.5));
         assert_eq!(transcript.paragraphs[1].start, None);
         assert_eq!(transcript.paragraphs[1].speaker, None);
+    }
+
+    #[test]
+    fn missing_metadata_leaves_year_quarter_date_and_title_empty() {
+        let dto: TranscriptDTO =
+            serde_json::from_str(r#"{"transcriptContent": {}, "transcriptMetadata": {}}"#).unwrap();
+        let transcript = dto.into_transcript("AAPL", None);
+
+        assert_eq!(transcript.year, None);
+        assert_eq!(transcript.quarter, None);
+        assert_eq!(transcript.date, None);
+        assert_eq!(transcript.title, None);
     }
 }

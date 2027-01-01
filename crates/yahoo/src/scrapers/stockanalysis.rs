@@ -10,7 +10,7 @@ use finance_query_base::config::ClientConfig;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::corporate::news::News;
-use finance_query_base::support::common::{encode_path_segment, status_error};
+use finance_query_base::support::common::{check_status, encode_path_segment, status_error};
 use finance_query_base::support::scrapers::html;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -20,14 +20,14 @@ use tracing::info;
 static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLock::new(|| {
     HashMap::from([
         // Americas
-        ("OTC", "OTC"), // US OTC
         ("BA", "BCBA"), // Buenos Aires Stock Exchange
         ("MX", "BMV"),  // Mexican Stock Exchange
         ("TO", "TSX"),  // Toronto Stock Exchange
         ("V", "TSXV"),  // TSX Venture Exchange
         ("CN", "CSE"),  // Canadian Securities Exchange
         ("SA", "BVMF"), // Brazil Stock Exchange
-        ("CR", "BVC"),  // Colombia Stock Exchange
+        ("CL", "BVC"),  // Colombia Stock Exchange
+        ("CR", "CCSE"), // Caracas Stock Exchange
         // Asia Pacific
         ("BO", "BOM"),    // Bombay Stock Exchange
         ("NS", "NSE"),    // National Stock Exchange of India
@@ -46,34 +46,32 @@ static EXCHANGE_MAPPING: LazyLock<HashMap<&'static str, &'static str>> = LazyLoc
         ("NZ", "NZE"),    // New Zealand Stock Exchange
         ("SI", "SGX"),    // Singapore Exchange
         // Europe
-        ("L", "LON"),    // London Stock Exchange
-        ("IL", "LON"),   // London Stock Exchange
-        ("PA", "EPA"),   // Euronext Paris
-        ("F", "FRA"),    // Frankfurt Stock Exchange
-        ("DE", "ETR"),   // Deutsche Börse Xetra
-        ("MI", "BIT"),   // Borsa Italiana
-        ("MC", "BME"),   // Madrid Stock Exchange
-        ("AS", "AMS"),   // Euronext Amsterdam
-        ("BR", "EBR"),   // Euronext Brussels
-        ("ST", "STO"),   // Nasdaq Stockholm
-        ("CO", "CPH"),   // Copenhagen Stock Exchange
-        ("HE", "HEL"),   // Nasdaq Helsinki
-        ("OL", "OSL"),   // Oslo Børs
-        ("SW", "SWX"),   // SIX Swiss Exchange
-        ("LS", "ELI"),   // Euronext Lisbon
-        ("AT", "ATH"),   // Athens Stock Exchange
-        ("VI", "VIE"),   // Vienna Stock Exchange
-        ("BE", "BELEX"), // Belgrade Stock Exchange
-        ("PR", "PRA"),   // Prague Stock Exchange
-        ("WA", "WSE"),   // Warsaw Stock Exchange
+        ("L", "LON"),  // London Stock Exchange
+        ("IL", "LON"), // London Stock Exchange
+        ("PA", "EPA"), // Euronext Paris
+        ("F", "FRA"),  // Frankfurt Stock Exchange
+        ("DE", "ETR"), // Deutsche Börse Xetra
+        ("MI", "BIT"), // Borsa Italiana
+        ("MC", "BME"), // Madrid Stock Exchange
+        ("AS", "AMS"), // Euronext Amsterdam
+        ("BR", "EBR"), // Euronext Brussels
+        ("ST", "STO"), // Nasdaq Stockholm
+        ("CO", "CPH"), // Copenhagen Stock Exchange
+        ("HE", "HEL"), // Nasdaq Helsinki
+        ("OL", "OSL"), // Oslo Børs
+        ("SW", "SWX"), // SIX Swiss Exchange
+        ("LS", "ELI"), // Euronext Lisbon
+        ("AT", "ATH"), // Athens Stock Exchange
+        ("VI", "VIE"), // Vienna Stock Exchange
+        ("PR", "PRA"), // Prague Stock Exchange
+        ("WA", "WSE"), // Warsaw Stock Exchange
         // Middle East & Africa
         ("TA", "TLV"),     // Tel Aviv Stock Exchange
         ("KW", "KWSE"),    // Kuwait Stock Exchange
         ("QA", "QSE"),     // Qatar Stock Exchange
         ("SR", "TADAWUL"), // Saudi Stock Exchange
-        ("JO", "ASE"),     // Amman Stock Exchange
-        ("CA", "CBSE"),    // Casablanca Stock Exchange
-        ("J", "JSE"),      // Johannesburg Stock Exchange
+        ("JO", "JSE"),     // Johannesburg Stock Exchange
+        ("CA", "EGX"),     // Egyptian Exchange
     ])
 });
 
@@ -228,12 +226,7 @@ pub async fn scrape_general_news() -> Result<Vec<News>> {
 
     let response = client.get(url).send().await?;
 
-    if !response.status().is_success() {
-        return Err(
-            FinanceError::server(response.status().as_u16(), "Failed to fetch news")
-                .with_provider(finance_query_base::Provider::Yahoo),
-        );
-    }
+    check_status(Provider::Yahoo, response.status())?;
 
     let html = response.text().await?;
 
@@ -260,6 +253,21 @@ mod tests {
         assert_eq!(parse_symbol_exchange("7203.T"), ("7203", Some("TYO")));
         assert_eq!(parse_symbol_exchange("NVDA.TO"), ("NVDA", Some("TSX")));
         assert_eq!(parse_symbol_exchange("INVALID.XX"), ("INVALID", None));
+    }
+
+    #[test]
+    fn yahoo_suffixes_map_to_the_matching_stockanalysis_exchange() {
+        assert_eq!(parse_symbol_exchange("NPN.JO"), ("NPN", Some("JSE")));
+        assert_eq!(parse_symbol_exchange("COMI.CA"), ("COMI", Some("EGX")));
+        assert_eq!(
+            parse_symbol_exchange("ECOPETROL.CL"),
+            ("ECOPETROL", Some("BVC"))
+        );
+        assert_eq!(parse_symbol_exchange("BVCC.CR"), ("BVCC", Some("CCSE")));
+        assert_eq!(parse_symbol_exchange("2222.SR"), ("2222", Some("TADAWUL")));
+        assert_eq!(parse_symbol_exchange("BMW.BE"), ("BMW", None));
+        assert_eq!(parse_symbol_exchange("NPN.J"), ("NPN", None));
+        assert_eq!(parse_symbol_exchange("NSRGY.OTC"), ("NSRGY", None));
     }
 
     #[test]

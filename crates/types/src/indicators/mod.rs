@@ -5,19 +5,9 @@
 //!
 //! # Available Indicators
 //!
-//! ## Moving Averages
-//! - [`sma`] - Simple Moving Average
-//! - [`ema`] - Exponential Moving Average
-//!
-//! ## Momentum Oscillators
-//! - [`rsi`] - Relative Strength Index
-//!
-//! ## Trend Indicators
-//! - [`macd`] - Moving Average Convergence Divergence
-//!
-//! ## Volatility Indicators
-//! - [`bollinger_bands`] - Bollinger Bands
-//! - [`atr`] - Average True Range
+//! [`Indicator`] lists every indicator. The functions in this module, such as
+//! [`sma`], [`rsi`], [`macd`] and [`bollinger_bands`], compute them from raw
+//! price slices.
 //!
 //! # Example
 //!

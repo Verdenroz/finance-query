@@ -1,6 +1,7 @@
 use crate::cache::{self, Cache};
 use chrono::{DateTime, Datelike, TimeZone, Utc, Weekday};
 use chrono_tz::America::New_York;
+use finance_query::ticker_key;
 use finance_query::{Region, Ticker, finance};
 
 use super::{ServiceError, ServiceResult};
@@ -86,7 +87,7 @@ fn next_us_session_change(now: DateTime<Utc>) -> Option<i64> {
 }
 
 pub async fn get_quote_type(cache: &Cache, symbol: &str) -> ServiceResult {
-    let cache_key = Cache::key("quote-type", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("quote-type", &[&*ticker_key(symbol)]);
     let symbol = symbol.to_string();
 
     cache

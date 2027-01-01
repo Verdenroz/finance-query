@@ -16,12 +16,14 @@ mod parse_error;
 #[doc(hidden)]
 pub mod perf_metrics;
 mod provider;
+mod ticker_key;
 
 pub use capability::Capability;
 pub use chart::{Candle, Dividend};
 pub use frame_enum::FrameEnum;
 pub use parse_error::ParseEnumError;
 pub use provider::{CustomId, Provider};
+pub use ticker_key::{preferred_share, ticker_key};
 
 #[cfg(feature = "dataframe")]
 pub use dataframe::ToDataFrame;

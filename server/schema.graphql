@@ -208,6 +208,18 @@ plus any per-symbol fetch errors.
 type GqlCalendarBatch {
 	events: [GqlCalendarEvent!]!
 	errors: [GqlBatchError!]!
+	"""
+	Set when economic release dates failed with an error a retry may fix;
+	the events then hold no economic releases.
+	"""
+	economicError: GqlCalendarEconomicError
+}
+
+"""
+The economic release-dates failure within a `calendar` result.
+"""
+type GqlCalendarEconomicError {
+	message: String!
 }
 
 """
@@ -3860,7 +3872,7 @@ type GqlTicker {
 	): GqlQuote!
 	chart(		interval: GqlInterval! = ONE_DAY,		range: GqlTimeRange! = ONE_MONTH,
 		"""
-		Start date as Unix timestamp (seconds). When provided, overrides `range`.
+		Start date as Unix timestamp (seconds). When provided, overrides `range`, and `end` must be after it.
 		"""
 		start: Int,
 		"""
@@ -3888,8 +3900,8 @@ type GqlTicker {
 	): GqlNewsConnection!
 	"""
 	This company's own press releases, distinct from `news` (press
-	coverage). Routes through EDGAR 8-K exhibits, falling back to
-	FMP/Alpha Vantage when configured.
+	coverage). Served by FMP when `FMP_API_KEY` is set, otherwise by EDGAR
+	8-K exhibits.
 	"""
 	pressReleases(
 		"""
@@ -3933,7 +3945,7 @@ type GqlTicker {
 	"""
 	companyProfile: GqlCompanyProfile!
 	"""
-	Earnings-surprise history (currently FMP and Alpha Vantage).
+	Earnings-surprise history (Yahoo, Alpha Vantage, or FMP).
 	"""
 	earningsSurprises: GqlEarningsSurpriseHistory!
 	"""
@@ -3956,11 +3968,11 @@ type GqlTicker {
 	"""
 	edgarFacts(
 		"""
-		XBRL taxonomy (default: us-gaap). Also try ifrs-full or dei.
+		XBRL taxonomy (default: us-gaap). For ifrs-full or dei, also pass concepts.
 		"""
 		taxonomy: String! = "us-gaap",
 		"""
-		Filter to specific concepts. Omitted = curated defaults (headline financials).
+		Filter to specific concepts. Omitted = headline us-gaap financial concepts.
 		"""
 		concepts: [String!]
 	): [GqlFactConcept!]!
@@ -4719,13 +4731,11 @@ type QueryRoot {
 	futures(symbol: String!): GqlFuturesQuote!
 	"""
 	An index's current constituent list, provider-routed via
-	`Providers::index()` (Wikipedia, S&P 500 only).
+	`Providers::index()`. Wikipedia serves the S&P 500 keyless; FMP serves
+	the Nasdaq 100 and Dow Jones when `FMP_API_KEY` is set.
 	"""
 	indexConstituents(symbol: String!): [GqlIndexConstituent!]!
 	"""
-	Aggregate performance for every sector, provider-routed via
-	`Providers::market()` (Yahoo screener fan-out, keyless). Distinct from
-	`sector`, a per-sector Yahoo-only shortcut.
 	Additions and removals from an index's constituent list.
 	"""
 	indexConstituentChanges(		symbol: String!,
@@ -4747,6 +4757,11 @@ type QueryRoot {
 		"""
 		limit: Int! = 30
 	): [GqlSectorPerformanceHistory!]!
+	"""
+	Aggregate performance for every sector, provider-routed via
+	`Providers::market()` (Yahoo per-sector overview pages, keyless). Distinct
+	from `sector`, a per-sector Yahoo-only shortcut.
+	"""
 	sectorPerformance: [GqlMarketSectorPerformance!]!
 	"""
 	Price/earnings ratios by sector, provider-routed via
@@ -5103,7 +5118,7 @@ type SubscriptionRoot {
 	
 	RSS/Atom has no push transport of its own, so the stream is backed by
 	a shared poll loop (`finance_query::streaming::NewsStream`). This
-	field yields entries as they're first seen (deduplicated by URL), same
+	field yields entries as they're first seen, each URL once, same
 	contract as `GET /v2/feeds/stream`. Sources are ref-counted across all
 	active subscriptions, so upstream polls each source only once.
 	"""

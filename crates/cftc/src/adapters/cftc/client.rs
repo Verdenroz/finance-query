@@ -110,15 +110,19 @@ impl CftcClient {
         if status == StatusCode::TOO_MANY_REQUESTS {
             return FinanceError::rate_limited(None).with_provider(Provider::Cftc);
         }
-        if let Ok(err) = serde_json::from_slice::<CftcError>(body)
-            && let Some(message) = err.message
-        {
-            return FinanceError::provider_error(
-                Provider::Cftc,
-                format!("{contract_code}: {message}"),
-            );
+        let message = serde_json::from_slice::<CftcError>(body)
+            .ok()
+            .and_then(|err| err.message);
+        match message {
+            Some(message) if status.is_server_error() => {
+                FinanceError::server(status.as_u16(), format!("{contract_code}: {message}"))
+                    .with_provider(Provider::Cftc)
+            }
+            Some(message) => {
+                FinanceError::provider_error(Provider::Cftc, format!("{contract_code}: {message}"))
+            }
+            None => FinanceError::external_api(status.as_u16()).with_provider(Provider::Cftc),
         }
-        FinanceError::external_api(status.as_u16()).with_provider(Provider::Cftc)
     }
 }
 

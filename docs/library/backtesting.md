@@ -99,7 +99,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ### Bollinger band mean reversion
 
-Buy at lower band, sell at upper band:
+Buy at the lower band and sell at the middle band, or at the upper band with `.exit_at_middle(false)`:
 
 ```rust no_run feature=backtesting
 use finance_query::backtesting::BollingerMeanReversion;
@@ -244,7 +244,7 @@ use finance_query::backtesting::condition::*;
 let strategy = StrategyBuilder::new("SMA with Warmup")
     .entry(price().crosses_above(sma(200)))
     .exit(price().crosses_below(sma(200)))
-    .warmup(200)  // skip first 200 bars
+    .warmup(200)  // skip the first 199 bars
     .build();
 ```
 
@@ -1399,8 +1399,8 @@ for (sym, sym_result) in &result.symbols {
 
 | Mode | Description |
 |------|-------------|
-| `AvailableCapital` (default) | Each symbol uses `position_size_fraction` of available cash |
-| `EqualWeight` | Split initial capital equally among position slots (`max_total_positions` if set, otherwise the number of symbols) |
+| `AvailableCapital` (default) | Each entry uses the sizing scheme's fraction of current buying power (equity times `max_leverage` minus gross exposure), divided by `max_leverage`; with fixed-fraction sizing that is `position_size_fraction` of buying power |
+| `EqualWeight` | Split initial capital equally among position slots (the smaller of `max_total_positions` and the number of symbols, or the number of symbols when `max_total_positions` is unset) |
 | `CustomWeights(HashMap<String, f64>)` | Specify weight per symbol (fractions of initial capital) |
 
 Every mode sizes a position once, at entry. An open position is never traded back toward its target weight as prices move or other positions close.

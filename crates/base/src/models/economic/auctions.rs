@@ -60,7 +60,10 @@ pub struct TreasuryAuction {
     pub total_tendered: Option<f64>,
     /// Par amount awarded across all bidders (US dollars).
     pub total_accepted: Option<f64>,
-    /// Total tendered divided by total accepted, the standard demand gauge.
+    /// Bids tendered divided by bids accepted, the standard demand gauge, as
+    /// Treasury reports it. Both sides exclude the Federal Reserve's SOMA
+    /// add-on awards, so it differs from `total_tendered / total_accepted` when
+    /// SOMA took part.
     pub bid_to_cover_ratio: Option<f64>,
     /// Highest accepted yield in percent points, for notes and bonds.
     pub high_yield: Option<f64>,
@@ -79,7 +82,8 @@ pub struct TreasuryAuction {
     pub indirect_bidder_accepted: Option<f64>,
     /// Par amount awarded on competitive bids (US dollars).
     pub competitive_accepted: Option<f64>,
-    /// Par amount awarded on non-competitive bids (US dollars).
+    /// Par amount awarded on non-competitive bids (US dollars), excluding
+    /// foreign official (FIMA) and Federal Reserve (SOMA) awards.
     pub noncompetitive_accepted: Option<f64>,
     /// Par amount awarded to the Federal Reserve's System Open Market Account
     /// (SOMA) (US dollars).

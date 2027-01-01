@@ -37,9 +37,11 @@ pub(crate) mod client;
 pub(crate) mod economic;
 pub mod models;
 
+use chrono::{Days, NaiveDate};
 use client::FredClientBuilder;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::providers::Provider;
+use finance_query_base::support::calendar::{drop_phantom_daily_fills, new_york_date};
 use finance_query_base::support::rate_limiter::RateLimiter;
 use finance_query_base::support::singleton::{InitOptions, provider_singleton_state};
 use std::sync::Arc;
@@ -50,6 +52,15 @@ pub use models::ReleaseDate;
 
 /// FRED free-tier rate limit: 120 requests/minute = 2 req/sec.
 const FRED_RATE_PER_SEC: f64 = 2.0;
+
+/// The latest date FRED accepts, its open end for a realtime window.
+const LAST_DATE: NaiveDate = match NaiveDate::from_ymd_opt(9999, 12, 31) {
+    Some(date) => date,
+    None => panic!("invalid last date"),
+};
+
+/// Days [`drop_phantom_daily_fills`] looks on each side of a date.
+const PHANTOM_PADDING: Days = Days::new(2);
 
 // Only the API key, timeout, and rate-limiter are stored. NOT the reqwest::Client
 // (runtime-bound; must be rebuilt per call but share the limiter for rate limits).
@@ -159,26 +170,35 @@ pub(crate) async fn latest_observation(
 
 /// Fetch upcoming scheduled economic-data release dates (CPI, NFP, GDP, FOMC, …).
 ///
-/// Returns releases scheduled from today onward, sorted ascending.
+/// Returns releases scheduled from today onward, sorted ascending, without
+/// FRED's daily no-data fills.
 ///
 /// # Errors
 ///
 /// Returns [`FinanceError::ProviderNotConfigured`] if neither [`init`] nor
 /// `FRED_API_KEY` is set.
 pub async fn release_dates() -> Result<Vec<ReleaseDate>> {
-    let today =
-        finance_query_base::support::calendar::new_york_date(chrono::Utc::now()).to_string();
-    build_client()?.release_dates(&today, "9999-12-31").await
+    release_dates_between(new_york_date(chrono::Utc::now()), LAST_DATE).await
 }
 
-/// Fetch scheduled economic-data release dates over `[from, to]`.
+/// Fetch scheduled economic-data release dates over `[from, to]`, without
+/// no-data phantom fills. The request is padded so a run of fills crossing
+/// either end is still seen as a run.
 pub(crate) async fn release_dates_between(
-    from: chrono::NaiveDate,
-    to: chrono::NaiveDate,
+    from: NaiveDate,
+    to: NaiveDate,
 ) -> Result<Vec<ReleaseDate>> {
-    build_client()?
-        .release_dates(&from.to_string(), &to.to_string())
-        .await
+    let start = from.checked_sub_days(PHANTOM_PADDING).unwrap_or(from);
+    let end = to
+        .checked_add_days(PHANTOM_PADDING)
+        .map_or(LAST_DATE, |end| end.min(LAST_DATE));
+    let dates = build_client()?
+        .release_dates(&start.to_string(), &end.to_string())
+        .await?;
+    Ok(drop_phantom_daily_fills(dates)
+        .into_iter()
+        .filter(|r| (from..=to).contains(&r.date))
+        .collect())
 }
 
 /// Fetch US Treasury yield curve data for the given year.
@@ -241,16 +261,15 @@ pub async fn fetch_market_calendar_response(
     ))
 }
 
-/// Map FRED release dates to the canonical `Economic` calendar detail,
-/// dropping no-data phantom fills first. FRED's release calendar reports when
-/// a release happens, not its value, so every field besides `event`/`country`
-/// stays `None`.
+/// Map FRED release dates to the canonical `Economic` calendar detail. FRED's
+/// release calendar reports when a release happens, not its value, so every
+/// field besides `event`/`country` stays `None`.
 fn release_dates_to_calendar_entries(
     dates: Vec<ReleaseDate>,
 ) -> Vec<finance_query_base::models::calendar::market::MarketCalendarEntry> {
     use finance_query_base::models::calendar::market::{CalendarDetail, MarketCalendarEntry};
 
-    finance_query_base::support::calendar::drop_phantom_daily_fills(dates)
+    dates
         .into_iter()
         .map(|rd| {
             MarketCalendarEntry::new(
@@ -327,43 +346,91 @@ mod tests {
         assert_eq!(canonical.observations[1].value, None);
     }
 
-    #[tokio::test]
-    async fn test_market_calendar_drops_phantom_fills() {
+    /// Runs `call` against a FRED holding `rows` of `(release_id, date)` and
+    /// answering only the requested realtime window.
+    async fn against_releases<T>(rows: &[(i64, String)], call: impl Future<Output = T>) -> T {
         let mut server = mockito::Server::new_async().await;
-        let mut dates: Vec<_> = (1..=10)
-            .map(|day| {
-                serde_json::json!({
-                    "release_id": 101,
-                    "release_name": "FOMC Press Release",
-                    "date": format!("2026-07-{day:02}"),
-                })
+        let rows = rows.to_vec();
+        server
+            .mock("GET", mockito::Matcher::Regex("/releases/dates".into()))
+            .with_body_from_request(move |request| {
+                let query = request.path_and_query();
+                let param = |name: &str| {
+                    let (_, rest) = query.split_once(name).unwrap();
+                    rest.split('&').next().unwrap().to_string()
+                };
+                let (from, to) = (param("realtime_start="), param("realtime_end="));
+                let dates: Vec<_> = rows
+                    .iter()
+                    .filter(|(_, date)| (from.as_str()..=to.as_str()).contains(&date.as_str()))
+                    .map(|(id, date)| {
+                        serde_json::json!({"release_id": id, "release_name": "r", "date": date})
+                    })
+                    .collect();
+                serde_json::json!({ "release_dates": dates })
+                    .to_string()
+                    .into()
             })
-            .collect();
-        dates.push(serde_json::json!({
-            "release_id": 10,
-            "release_name": "Consumer Price Index",
-            "date": "2026-07-15",
-        }));
-        let _mock = server
-            .mock("GET", "/releases/dates")
-            .match_query(mockito::Matcher::Any)
-            .with_status(200)
-            .with_header("content-type", "application/json")
-            .with_body(serde_json::json!({ "release_dates": dates }).to_string())
             .create_async()
             .await;
-
-        let releases = test_client(&server.url())
-            .release_dates("2026-07-01", "2026-07-31")
-            .await
-            .unwrap();
-        let entries = release_dates_to_calendar_entries(releases);
-
-        assert_eq!(entries.len(), 1);
-        assert_eq!(
-            entries[0].date,
-            chrono::NaiveDate::from_ymd_opt(2026, 7, 15)
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            "test-key".into(),
+            Duration::from_secs(5),
         );
+        key.base_url = Some(server.url());
+        finance_query_base::support::keys::scope(Arc::new([("fred", key)].into()), call).await
+    }
+
+    fn july(release_id: i64, days: impl IntoIterator<Item = u32>) -> Vec<(i64, String)> {
+        days.into_iter()
+            .map(|day| (release_id, format!("2026-07-{day:02}")))
+            .collect()
+    }
+
+    async fn calendar_days(rows: &[(i64, String)], from: u32, to: u32) -> Vec<String> {
+        let day = |d| chrono::NaiveDate::from_ymd_opt(2026, 7, d).unwrap();
+        against_releases(rows, fetch_market_calendar_response(day(from), day(to)))
+            .await
+            .unwrap()
+            .iter()
+            .map(|entry| entry.date.unwrap().to_string())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn test_market_calendar_drops_phantom_fills() {
+        let rows = [july(101, 1..=10), july(10, [15])].concat();
+
+        assert_eq!(calendar_days(&rows, 1, 31).await, ["2026-07-15"]);
+    }
+
+    #[tokio::test]
+    async fn a_one_day_range_inside_a_phantom_run_is_empty() {
+        let rows = july(101, 10..=20);
+
+        assert!(calendar_days(&rows, 15, 15).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn phantom_runs_crossing_the_range_edges_are_dropped() {
+        let rows = [july(101, 11..=13), july(101, 19..=21), july(10, [13, 19])].concat();
+
+        assert_eq!(
+            calendar_days(&rows, 13, 19).await,
+            ["2026-07-13", "2026-07-19"]
+        );
+    }
+
+    #[tokio::test]
+    async fn upcoming_releases_drop_a_phantom_run_that_began_before_today() {
+        let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
+        let row = |id, ago| (id, (today - chrono::Days::new(ago)).to_string());
+        let rows = [row(101, 2), row(101, 1), row(101, 0), row(10, 0)];
+
+        let releases = against_releases(&rows, release_dates()).await.unwrap();
+
+        let ids: Vec<i64> = releases.iter().map(|r| r.release_id).collect();
+        assert_eq!(ids, [10]);
     }
 
     #[tokio::test]

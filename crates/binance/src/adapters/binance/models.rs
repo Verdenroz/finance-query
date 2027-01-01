@@ -9,7 +9,6 @@ use std::fmt;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Ticker24hr {
-    pub symbol: String,
     pub price_change: String,
     pub price_change_percent: String,
     pub last_price: String,
@@ -21,7 +20,7 @@ pub(crate) struct Ticker24hr {
 }
 
 /// The error body Binance returns for a rejected request. The `code` tells an
-/// unknown symbol (-1121) apart from other 400s.
+/// unknown or malformed symbol (-1121, -1100) apart from other 400s.
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct BinanceError {
     #[serde(default)]

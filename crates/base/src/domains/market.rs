@@ -167,8 +167,10 @@ impl Market {
 
     /// Aggregate performance for every sector.
     ///
-    /// A sector the provider fails to fetch is left out of the list; the call
-    /// returns an error only when no sector could be fetched.
+    /// A retriable failure on any sector (rate limit, timeout, server or
+    /// network error) fails the call, so a partial list is never returned as
+    /// complete. A sector that fails for another reason is left out, and the
+    /// call fails only when no sector could be fetched.
     pub async fn sector_performance(&self) -> Result<Vec<SectorPerformance>> {
         dispatch_via!(
             self,
@@ -207,6 +209,9 @@ impl Market {
     }
 
     /// Price/earnings ratios by sector.
+    ///
+    /// Failed sectors follow the rule of
+    /// [`sector_performance`](Self::sector_performance).
     pub async fn sector_pe(&self) -> Result<Vec<SectorPe>> {
         dispatch_via!(self, MARKET, as_market, SectorPe, fetch_sector_pe, [])
     }

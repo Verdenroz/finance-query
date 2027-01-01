@@ -15,7 +15,8 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct CommodityQuote {
-    /// Commodity symbol (e.g., `"GCUSD"` for gold, `"CLUSD"` for crude oil)
+    /// Commodity symbol in the serving provider's format (e.g., Yahoo `"GC=F"`
+    /// for gold, `"CL=F"` for crude oil; FMP `"GCUSD"`, `"CLUSD"`)
     pub symbol: String,
     /// Human-readable commodity name (e.g., `"Gold"`, `"Crude Oil WTI"`)
     pub name: Option<String>,

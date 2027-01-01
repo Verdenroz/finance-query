@@ -143,7 +143,8 @@ impl BayesianSearch {
 
     /// Number of initial random (LHS) samples before the surrogate is fitted (default: 10).
     ///
-    /// Clamped to `[2, max_evaluations]`. More initial points improve surrogate
+    /// Raised to at least 2, then lowered to `max_evaluations` when that is
+    /// smaller. More initial points improve surrogate
     /// quality at the cost of fewer sequential refinement steps.
     pub fn initial_points(mut self, n: usize) -> Self {
         self.initial_points = Some(n);
@@ -170,11 +171,12 @@ impl BayesianSearch {
     /// `symbol` is used only for labelling in the returned results.
     ///
     /// `factory` receives the current parameter map and returns a strategy
-    /// instance. Parameter sets incompatible with the candle series (warmup
-    /// too long) are silently skipped.
+    /// instance. Parameter sets whose backtest fails, such as a warmup longer
+    /// than the candle series, are skipped and counted in the report.
     ///
-    /// Returns an error only when no parameters are defined or every evaluation
-    /// was skipped due to insufficient data.
+    /// Returns an error when no parameters are defined, the config or candle
+    /// order fails validation, every evaluation was skipped, or every
+    /// evaluation scored NaN on the target metric.
     pub fn run<S, F>(
         &self,
         symbol: &str,
@@ -321,8 +323,15 @@ impl BayesianSearch {
 
         if all_results.is_empty() {
             return Err(BacktestError::invalid_param(
-                "candles",
-                "no parameter set had enough data to run a backtest",
+                if insufficient_data == 0 {
+                    "params"
+                } else {
+                    "candles"
+                },
+                format!(
+                    "no parameter set ran: {insufficient_data} had too little data, \
+                     {skipped_errors} failed with another error"
+                ),
             ));
         }
 
@@ -852,6 +861,27 @@ mod tests {
         let best = OptimizeMetric::SharpeRatio.score(&report.best.result);
         let first = OptimizeMetric::SharpeRatio.score(&report.results[0].result);
         assert_eq!(best, first);
+    }
+
+    #[test]
+    fn all_failed_evaluations_blame_params_or_candles_by_cause() {
+        let candles = make_candles(&trending_prices(100));
+        let config = BacktestConfig::default();
+        let run = |fast: (i64, i64), slow: (i64, i64)| {
+            BayesianSearch::new()
+                .param("fast", ParamRange::int_bounds(fast.0, fast.1))
+                .param("slow", ParamRange::int_bounds(slow.0, slow.1))
+                .max_evaluations(6)
+                .run("TEST", &candles, &config, |p| {
+                    SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
+                })
+        };
+        let param = |result: Result<OptimizationReport>| match result {
+            Err(BacktestError::InvalidParameter { param, .. }) => param,
+            other => panic!("expected InvalidParameter, got {other:?}"),
+        };
+        assert_eq!(param(run((50, 60), (10, 20))), "params");
+        assert_eq!(param(run((150, 160), (300, 400))), "candles");
     }
 
     #[test]

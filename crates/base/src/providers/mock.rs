@@ -7,6 +7,7 @@ use super::{
 use crate::error::{FinanceError, Result};
 use crate::init;
 use crate::models::chart::events::ChartEvents;
+use crate::models::chart::spark::Spark;
 use crate::models::chart::{Chart, ChartMeta};
 use crate::models::corporate::news::News;
 use crate::models::options::Options;
@@ -14,15 +15,19 @@ use crate::models::quote::QuoteSummaryResponse;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+type MakeError = fn() -> FinanceError;
+
 pub struct CountingProvider {
     quote_calls: AtomicUsize,
     chart_calls: AtomicUsize,
     news_calls: AtomicUsize,
     events_calls: AtomicUsize,
     options_calls: AtomicUsize,
+    spark_symbols: AtomicUsize,
     failing_events: Option<&'static str>,
     failing_quote: Option<&'static str>,
     failing_options: Option<&'static str>,
+    failing_dated_options: Option<(&'static str, MakeError)>,
     option_expiration: Option<chrono::NaiveDate>,
     slow_chart: Option<&'static str>,
     failing_chart: Option<&'static str>,
@@ -63,6 +68,27 @@ impl CountingProvider {
     ) -> Arc<Self> {
         Arc::new(Self {
             failing_quote: Some(symbol),
+            option_expiration: Some(expiration),
+            ..Self::bare()
+        })
+    }
+
+    /// A provider whose option chains all list `expiration` and whose chain
+    /// for a given expiration fails for `symbol` alone.
+    pub fn failing_dated_options(symbol: &'static str, expiration: chrono::NaiveDate) -> Arc<Self> {
+        Self::failing_dated_options_with(symbol, expiration, || {
+            FinanceError::server(502, "dated options upstream failed")
+        })
+    }
+
+    /// [`failing_dated_options`](Self::failing_dated_options) failing with `error`.
+    pub fn failing_dated_options_with(
+        symbol: &'static str,
+        expiration: chrono::NaiveDate,
+        error: MakeError,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            failing_dated_options: Some((symbol, error)),
             option_expiration: Some(expiration),
             ..Self::bare()
         })
@@ -111,9 +137,11 @@ impl CountingProvider {
             news_calls: AtomicUsize::new(0),
             events_calls: AtomicUsize::new(0),
             options_calls: AtomicUsize::new(0),
+            spark_symbols: AtomicUsize::new(0),
             failing_events: None,
             failing_quote: None,
             failing_options: None,
+            failing_dated_options: None,
             option_expiration: None,
             slow_chart: None,
             failing_chart: None,
@@ -139,6 +167,11 @@ impl CountingProvider {
 
     pub fn options(&self) -> usize {
         self.options_calls.load(Ordering::SeqCst)
+    }
+
+    /// Symbols asked of `fetch_spark`, summed over its calls.
+    pub fn spark_symbols(&self) -> usize {
+        self.spark_symbols.load(Ordering::SeqCst)
     }
 }
 
@@ -222,6 +255,28 @@ impl ChartProvider for CountingProvider {
             provider_id: Some(Provider::Yahoo),
         }))
     }
+
+    async fn fetch_spark(
+        &self,
+        symbols: &[&str],
+        _: crate::Interval,
+        _: crate::TimeRange,
+    ) -> Result<Vec<(String, Spark)>> {
+        self.spark_symbols
+            .fetch_add(symbols.len(), Ordering::SeqCst);
+        Ok(symbols
+            .iter()
+            .map(|symbol| {
+                let symbol = finance_query_types::ticker_key(symbol).into_owned();
+                let spark = init!(Spark {
+                    symbol: symbol.clone(),
+                    closes: vec![100.0],
+                    ..Default::default()
+                });
+                (symbol, spark)
+            })
+            .collect())
+    }
 }
 
 #[async_trait::async_trait]
@@ -262,13 +317,23 @@ impl CorporateProvider for CountingProvider {
 
 #[async_trait::async_trait]
 impl OptionsProvider for CountingProvider {
-    async fn fetch_options(&self, symbol: &str, _: Option<chrono::NaiveDate>) -> Result<Options> {
+    async fn fetch_options(
+        &self,
+        symbol: &str,
+        date: Option<chrono::NaiveDate>,
+    ) -> Result<Options> {
         self.options_calls.fetch_add(1, Ordering::SeqCst);
         if self.failing_options == Some(symbol) {
             return Err(crate::error::FinanceError::server(
                 502,
                 "options upstream failed",
             ));
+        }
+        if let Some((failing, error)) = self.failing_dated_options
+            && date.is_some()
+            && failing == symbol
+        {
+            return Err(error());
         }
         Ok(Options {
             underlying_symbol: None,
@@ -340,6 +405,49 @@ pub fn provider_set(provider: Arc<CountingProvider>) -> Arc<ProviderSet> {
     Arc::new(ProviderSet::new(
         vec![provider as Arc<dyn ProviderAdapter>],
         Routes::new(Fetch::Sequential),
+    ))
+}
+
+/// An economic provider whose release-dates fetch fails with `error()`.
+pub struct FailingReleaseDates(pub MakeError);
+
+impl ProviderCore for FailingReleaseDates {
+    fn id(&self) -> Provider {
+        Provider::custom("failing-releases")
+    }
+}
+
+#[async_trait::async_trait]
+impl super::EconomicProvider for FailingReleaseDates {
+    async fn fetch_economic_series(
+        &self,
+        _: &str,
+    ) -> Result<crate::models::economic::EconomicSeries> {
+        Err(self.not_supported(super::Operation::EconomicSeries))
+    }
+
+    async fn fetch_economic_release_dates(
+        &self,
+    ) -> Result<Vec<crate::models::economic::ReleaseDate>> {
+        Err((self.0)())
+    }
+}
+
+impl ProviderAdapter for FailingReleaseDates {
+    fn as_economic(&self) -> Option<&dyn super::EconomicProvider> {
+        Some(self)
+    }
+}
+
+/// [`provider_set`] with `ECONOMIC` routed to `economic`.
+pub fn provider_set_with_economic(
+    provider: Arc<CountingProvider>,
+    economic: Arc<dyn ProviderAdapter>,
+) -> Arc<ProviderSet> {
+    let route = [economic.id()];
+    Arc::new(ProviderSet::new(
+        vec![provider as Arc<dyn ProviderAdapter>, economic],
+        Routes::new(Fetch::Sequential).route(super::Capability::ECONOMIC, route),
     ))
 }
 

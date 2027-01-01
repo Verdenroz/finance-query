@@ -39,7 +39,7 @@ pub(crate) async fn fetch(
 pub(crate) async fn get_quartr_id(client: &YahooClient, symbol: &str) -> Result<String> {
     use crate::adapters::yahoo::endpoints::api;
 
-    let url = api::quote_type(symbol);
+    let url = api::quote_type(&crate::adapters::yahoo::common::yahoo_symbol(symbol));
     let response = client.request_with_crumb(&url).await?;
     let data: QuoteTypeResponse = YahooClient::json(response).await?;
 
@@ -326,6 +326,35 @@ mod tests {
         fetch_all_for_symbol(&client, "AAPL", None)
             .await
             .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn a_preferred_share_asks_quote_type_for_its_yahoo_spelling() {
+        use finance_query_base::config::ClientConfig;
+
+        let mut server = mockito::Server::new_async().await;
+        let _auth = server
+            .mock("GET", mockito::Matcher::Any)
+            .with_body("crumb")
+            .create_async()
+            .await;
+        let quote_type = server
+            .mock("GET", "/v1/finance/quoteType/T-PC")
+            .match_query(mockito::Matcher::Any)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"quoteType":{"result":[{"quartrId":"1001"}]}}"#)
+            .expect(1)
+            .create_async()
+            .await;
+        let client = YahooClient::new(ClientConfig {
+            origin: Some(server.url().into()),
+            ..ClientConfig::default()
+        })
+        .await
+        .unwrap();
+
+        assert_eq!(get_quartr_id(&client, "TpC").await.unwrap(), "1001");
+        quote_type.assert_async().await;
     }
 
     #[tokio::test]

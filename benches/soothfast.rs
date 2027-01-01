@@ -3374,7 +3374,7 @@ static FMP_DAILY_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/historical_
 static FMP_INTRADAY_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/historical_intraday.json");
 static FMP_INCOME_JSON: &[u8] = include_bytes!("../tests/fixtures/fmp/income_statement.json");
 
-#[bench(group = "wire_serde", alloc = 10, covers = "finance_query::Quote")]
+#[bench(group = "wire_serde", alloc = 11, covers = "finance_query::Quote")]
 fn de_fmp_quote() {
     keep(__bench::parse_fmp_quote(keep(FMP_QUOTE_JSON)).unwrap());
 }

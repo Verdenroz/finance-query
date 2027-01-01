@@ -497,7 +497,7 @@ export interface GetEdgarFactsOptions {
   concepts?: string;
   /** Comma-separated list of fields to include in response */
   fields?: string;
-  /** XBRL taxonomy (default: "us-gaap"); also try "ifrs-full" or "dei" */
+  /** XBRL taxonomy (default: "us-gaap"); for "ifrs-full" or "dei", also pass `concepts` */
   taxonomy?: string;
 }
 

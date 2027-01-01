@@ -100,6 +100,11 @@ pub struct WalkForwardReport {
     /// curves. Annualised return, time in market and the longest idle stretch
     /// leave out the bars skipped between OOS windows when `step_bars` exceeds
     /// `out_of_sample_bars`.
+    ///
+    /// Return and drawdown fields follow the OOS curves chained into one
+    /// compounded curve. Dollar fields (P&L totals, averages and extremes) sum
+    /// each window's trades as executed, each window starting from the
+    /// configured initial capital, so they do not compound across windows.
     pub aggregate_metrics: PerformanceMetrics,
     /// Fraction of OOS windows that were profitable (0.0 to 1.0)
     pub consistency_ratio: f64,
@@ -455,17 +460,13 @@ fn aggregate_oos_metrics(
     // `windows` is guaranteed non-empty by the validation above; index directly.
     let mut running_equity = windows[0].out_of_sample.initial_capital;
 
-    for (window_idx, (window, &offset)) in windows.iter().zip(&offsets).enumerate() {
+    for (window, &offset) in windows.iter().zip(&offsets) {
         let window_initial = window.out_of_sample.initial_capital;
         if window_initial <= 0.0 {
             continue;
         }
 
-        for (point_idx, point) in window.out_of_sample.equity_curve.iter().enumerate() {
-            if window_idx > 0 && point_idx == 0 {
-                continue;
-            }
-
+        for point in &window.out_of_sample.equity_curve {
             let scaled_equity = running_equity * (point.equity / window_initial);
             combined_equity.push(EquityPoint {
                 timestamp: point.timestamp - offset,

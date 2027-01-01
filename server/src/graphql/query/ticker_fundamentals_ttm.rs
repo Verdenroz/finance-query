@@ -4,8 +4,9 @@
 
 use async_graphql::{Context, Object, Result};
 
+use super::{exec_symbol_gql, relabel_symbol};
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::fundamentals_ttm::{
     GqlExecutiveCompensation, GqlFinancialRatiosTtm, GqlGradingAction, GqlKeyMetricsTtm,
@@ -60,7 +61,7 @@ impl TickerFundamentalsTtmQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        let entries: Vec<GqlGradingAction> = from_gql_json(json)?;
+        let entries: Vec<GqlGradingAction> = from_gql_json(relabel_symbol(json, &self.symbol))?;
         pagination::paginate(&entries, first, after).await
     }
 
@@ -82,7 +83,8 @@ impl TickerFundamentalsTtmQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        let entries: Vec<GqlExecutiveCompensation> = from_gql_json(json)?;
+        let entries: Vec<GqlExecutiveCompensation> =
+            from_gql_json(relabel_symbol(json, &self.symbol))?;
         pagination::paginate(&entries, first, after).await
     }
 
@@ -90,11 +92,14 @@ impl TickerFundamentalsTtmQuery {
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn price_target_summary(&self, ctx: &Context<'_>) -> Result<GqlPriceTargetSummary> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::analysis::get_price_target_summary(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &self.symbol,
-        ))
+            crate::services::analysis::get_price_target_summary(
+                &state.cache,
+                &state.providers,
+                &self.symbol,
+            ),
+        )
         .await
     }
 
@@ -102,11 +107,14 @@ impl TickerFundamentalsTtmQuery {
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn key_metrics_ttm(&self, ctx: &Context<'_>) -> Result<GqlKeyMetricsTtm> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::financials::get_key_metrics_ttm(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &self.symbol,
-        ))
+            crate::services::financials::get_key_metrics_ttm(
+                &state.cache,
+                &state.providers,
+                &self.symbol,
+            ),
+        )
         .await
     }
 
@@ -114,11 +122,14 @@ impl TickerFundamentalsTtmQuery {
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn ratios_ttm(&self, ctx: &Context<'_>) -> Result<GqlFinancialRatiosTtm> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::financials::get_ratios_ttm(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &self.symbol,
-        ))
+            crate::services::financials::get_ratios_ttm(
+                &state.cache,
+                &state.providers,
+                &self.symbol,
+            ),
+        )
         .await
     }
 }

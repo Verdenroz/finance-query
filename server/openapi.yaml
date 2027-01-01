@@ -48,7 +48,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -99,7 +99,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -157,7 +157,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -215,7 +215,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -274,7 +274,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -351,7 +351,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -454,7 +454,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -538,7 +538,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -589,7 +589,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -640,7 +640,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -716,7 +716,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -773,7 +773,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -824,7 +824,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -891,7 +891,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -937,7 +937,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1007,7 +1007,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1083,7 +1083,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1145,7 +1145,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1193,7 +1193,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1265,7 +1265,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1336,7 +1336,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1387,7 +1387,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1451,7 +1451,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1502,7 +1502,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1552,7 +1552,7 @@ paths:
           in: query
           required: false
           schema:
-            description: "XBRL taxonomy (default: \"us-gaap\"); also try \"ifrs-full\" or \"dei\""
+            description: "XBRL taxonomy (default: \"us-gaap\"); for \"ifrs-full\" or \"dei\", also pass `concepts`"
             type: string
         - name: symbol
           in: path
@@ -1581,7 +1581,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1667,7 +1667,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1732,7 +1732,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1783,7 +1783,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1831,7 +1831,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1898,7 +1898,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -1944,7 +1944,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2018,7 +2018,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2085,7 +2085,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2152,7 +2152,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2205,7 +2205,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2270,7 +2270,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2340,7 +2340,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2410,7 +2410,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2480,7 +2480,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2536,7 +2536,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2601,7 +2601,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2671,7 +2671,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2722,7 +2722,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2789,7 +2789,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2856,7 +2856,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2895,7 +2895,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -2965,7 +2965,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3017,7 +3017,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3070,7 +3070,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3148,7 +3148,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3211,7 +3211,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3269,7 +3269,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3336,7 +3336,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3399,7 +3399,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3450,7 +3450,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3534,7 +3534,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3600,7 +3600,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3666,7 +3666,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3705,7 +3705,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3781,7 +3781,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3862,7 +3862,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -3934,7 +3934,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4005,7 +4005,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4044,7 +4044,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4105,7 +4105,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4156,7 +4156,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4207,7 +4207,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4258,7 +4258,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4327,7 +4327,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4411,7 +4411,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4462,7 +4462,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4513,7 +4513,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4587,7 +4587,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4646,7 +4646,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4715,7 +4715,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4760,7 +4760,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4806,7 +4806,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4879,7 +4879,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -4997,7 +4997,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5045,7 +5045,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5093,7 +5093,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5149,7 +5149,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5212,7 +5212,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5279,7 +5279,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5343,7 +5343,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5401,7 +5401,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5460,7 +5460,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5511,7 +5511,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5575,7 +5575,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5636,7 +5636,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5730,7 +5730,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5792,7 +5792,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -5846,7 +5846,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
         "429":
-          description: Rate limited (global token bucket)
+          description: Rate limited by this server or an upstream provider
           content:
             application/json:
               schema:
@@ -6425,7 +6425,7 @@ components:
           format: int32
           minimum: 0
         taxonomy:
-          description: "XBRL taxonomy (default: \"us-gaap\"); also try \"ifrs-full\" or \"dei\""
+          description: "XBRL taxonomy (default: \"us-gaap\"); for \"ifrs-full\" or \"dei\", also pass `concepts`"
           type: string
     EdgarFieldsQuery:
       description: "Query parameters for `GET /v2/edgar/cik/{symbol}`."
@@ -11858,17 +11858,17 @@ components:
           description: "Time range (default: max)"
           $ref: "#/components/schemas/TimeRange"
     RateLimitError:
-      description: "Rate limit error body, returned with HTTP 429 and a `Retry-After` header."
+      description: "Rate limit error body, returned with HTTP 429. The `Retry-After` header\nand `retryAfterSeconds` are present when the wait is known."
       type: object
       properties:
         error:
           description: "Always \"Rate limit exceeded\"."
           type: string
         message:
-          description: Human-readable message including the retry delay.
+          description: Human-readable message.
           type: string
         retryAfterSeconds:
-          description: Seconds until the next request would be admitted.
+          description: "Seconds until the next request would be admitted, when known."
           type: integer
           format: int64
           minimum: 0
@@ -11881,7 +11881,6 @@ components:
         - error
         - status
         - message
-        - retryAfterSeconds
     RecommendationsQuery:
       description: "Query parameters for `GET /v2/recommendations/{symbol}`."
       type: object

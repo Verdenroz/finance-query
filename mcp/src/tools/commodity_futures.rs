@@ -57,7 +57,8 @@ pub async fn get_futures(
     ]))
 }
 
-/// An index's current constituent list, provider-routed (Wikipedia, S&P 500 only).
+/// An index's current constituent list. Wikipedia serves the S&P 500 keyless;
+/// FMP serves the Nasdaq 100 and Dow Jones when `FMP_API_KEY` is set.
 pub async fn get_index_constituents(
     schema: &FinanceSchema,
     symbol: String,

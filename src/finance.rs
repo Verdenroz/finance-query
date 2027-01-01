@@ -294,7 +294,7 @@ pub async fn yahoo_transcript(
     quarter: Option<crate::FiscalQuarter>,
     year: Option<i32>,
 ) -> Result<EarningsTranscript> {
-    let symbol = yahoo::validate_symbol(symbol)?;
+    let symbol = finance_query_base::support::common::validate_symbol(symbol)?;
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let transcript =
         yahoo::corporate::transcripts::fetch_for_symbol(&client, symbol, quarter, year).await;
@@ -343,7 +343,7 @@ pub async fn yahoo_transcripts(
     symbol: &str,
     limit: Option<u32>,
 ) -> Result<Vec<EarningsTranscript>> {
-    let symbol = yahoo::validate_symbol(symbol)?;
+    let symbol = finance_query_base::support::common::validate_symbol(symbol)?;
     if limit == Some(0) {
         return Err(FinanceError::invalid_parameter(
             "limit",

@@ -281,19 +281,29 @@ pub async fn fetch(source: FeedSource) -> Result<Vec<FeedEntry>> {
 /// A single `reqwest::Client` is shared across all concurrent fetches within
 /// this call, reusing connection pools and TLS state.
 pub async fn fetch_all(sources: impl IntoIterator<Item = FeedSource>) -> Result<Vec<FeedEntry>> {
-    merge_results(fetch_each(sources).await?)
+    merge_results(fetch_each(sources).await?, false)
 }
 
 /// Like [`fetch_all`], but a poll where every source fails is an empty list,
 /// so a polling caller tries the sources again on its next tick.
-pub(crate) async fn fetch_answering(sources: Vec<FeedSource>) -> Result<Vec<FeedEntry>> {
+pub(crate) async fn fetch_answering(
+    sources: Vec<FeedSource>,
+    per_source: bool,
+) -> Result<Vec<FeedEntry>> {
     merge_results(
         fetch_each(sources)
             .await?
             .into_iter()
             .filter(Result::is_ok)
             .collect(),
+        per_source,
     )
+}
+
+/// What makes two entries duplicates: the link, or with `per_source` the source
+/// and the link.
+pub(crate) fn dedup_key(entry: &FeedEntry, per_source: bool) -> (Option<String>, String) {
+    (per_source.then(|| entry.source.clone()), entry.link.clone())
 }
 
 async fn fetch_each(
@@ -310,10 +320,10 @@ async fn fetch_each(
 
 /// Merges per-source results: failures are skipped unless every source
 /// failed, in which case the first error is returned.
-fn merge_results(results: Vec<Result<Vec<FeedEntry>>>) -> Result<Vec<FeedEntry>> {
+fn merge_results(results: Vec<Result<Vec<FeedEntry>>>, per_source: bool) -> Result<Vec<FeedEntry>> {
     let mut first_error = None;
     let mut any_ok = false;
-    let mut seen_urls: HashSet<String> = HashSet::new();
+    let mut seen = HashSet::new();
     let mut entries: Vec<FeedEntry> = Vec::new();
     for result in results {
         match result {
@@ -322,7 +332,7 @@ fn merge_results(results: Vec<Result<Vec<FeedEntry>>>) -> Result<Vec<FeedEntry>>
                 entries.extend(
                     batch
                         .into_iter()
-                        .filter(|e| seen_urls.insert(e.link.clone())),
+                        .filter(|e| seen.insert(dedup_key(e, per_source))),
                 );
             }
             Err(e) => {
@@ -381,7 +391,7 @@ mod tests {
             Err(FinanceError::timeout(Duration::from_secs(1))),
             Err(FinanceError::not_found("HTTP 404 Not Found")),
         ];
-        let err = merge_results(results).unwrap_err();
+        let err = merge_results(results, false).unwrap_err();
         assert!(matches!(err, FinanceError::Timeout { .. }));
     }
 
@@ -392,9 +402,24 @@ mod tests {
             Ok(vec![entry("https://a", 1), entry("https://b", 2)]),
             Ok(vec![entry("https://a", 1)]),
         ];
-        let entries = merge_results(results).unwrap();
+        let entries = merge_results(results, false).unwrap();
         let links: Vec<_> = entries.iter().map(|e| e.link.as_str()).collect();
         assert_eq!(links, ["https://b", "https://a"]);
+    }
+
+    #[test]
+    fn per_source_merging_keeps_a_link_once_for_each_source() {
+        let from = |source: &str| FeedEntry {
+            source: source.to_string(),
+            ..entry("https://a", 1)
+        };
+        let results = vec![Ok(vec![from("x"), from("x")]), Ok(vec![from("y")])];
+        let sources: Vec<_> = merge_results(results, true)
+            .unwrap()
+            .into_iter()
+            .map(|e| e.source)
+            .collect();
+        assert_eq!(sources, ["x", "y"]);
     }
 
     #[test]
@@ -403,8 +428,8 @@ mod tests {
             Err(FinanceError::not_found("HTTP 404 Not Found")),
             Ok(vec![]),
         ];
-        assert!(merge_results(results).unwrap().is_empty());
-        assert!(merge_results(vec![]).unwrap().is_empty());
+        assert!(merge_results(results, false).unwrap().is_empty());
+        assert!(merge_results(vec![], false).unwrap().is_empty());
     }
 
     #[test]

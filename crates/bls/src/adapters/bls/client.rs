@@ -7,14 +7,19 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use chrono::{DateTime, Datelike, Utc};
 use reqwest::Client;
 use tracing::debug;
 
 use super::models::{BlsResponse, BlsSeries};
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::providers::Provider;
+use finance_query_base::support::calendar::new_york_date;
 use finance_query_base::support::common::{check_status, keyless_http_client};
 use finance_query_base::support::rate_limiter::RateLimiter;
+
+/// BLS states no reset time for its daily request threshold.
+const DAILY_THRESHOLD_RESET: Duration = Duration::from_secs(24 * 60 * 60);
 
 pub(super) const BLS_BASE: &str = "https://api.bls.gov/publicAPI";
 
@@ -86,6 +91,10 @@ impl BlsClient {
     ///
     /// Observations come back newest-first, as BLS orders them.
     pub(super) async fn series(&self, series_id: &str) -> Result<BlsSeries> {
+        self.series_at(series_id, Utc::now()).await
+    }
+
+    pub(super) async fn series_at(&self, series_id: &str, now: DateTime<Utc>) -> Result<BlsSeries> {
         self.limiter.acquire().await;
 
         let url = match &self.tier {
@@ -102,16 +111,13 @@ impl BlsClient {
         let request = match &self.tier {
             Tier::V1 => self.http.get(&url),
             Tier::V2(key) => {
-                let end = chrono::Utc::now().format("%Y").to_string();
-                let start = (chrono::Utc::now().format("%Y").to_string())
-                    .parse::<i32>()
-                    .map(|y| (y - V2_YEARS + 1).to_string())
-                    .unwrap_or_else(|_| end.clone());
+                let end = new_york_date(now).year();
+                let start = end - V2_YEARS + 1;
                 self.http.post(&url).json(&serde_json::json!({
                     "seriesid": [series_id],
                     "registrationkey": key,
-                    "startyear": start,
-                    "endyear": end,
+                    "startyear": start.to_string(),
+                    "endyear": end.to_string(),
                     "catalog": true,
                 }))
             }
@@ -133,6 +139,11 @@ impl BlsClient {
         if parsed.status != "REQUEST_SUCCEEDED" {
             let context = self.scrub(&format!("{}: {}", parsed.status, parsed.message.join("; ")));
             let normalized = context.to_ascii_lowercase();
+            // The threshold message can name the registration key, so this goes first.
+            if normalized.contains("threshold") {
+                return Err(FinanceError::rate_limited(Some(DAILY_THRESHOLD_RESET))
+                    .with_provider(Provider::Bls));
+            }
             if [
                 "registration key",
                 "registrationkey",

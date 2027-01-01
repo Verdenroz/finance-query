@@ -182,7 +182,7 @@ impl TickerBuilder {
     /// set from `Providers::ticker` or a shared [`client`](Self::client), or
     /// when both of those are given.
     pub async fn build(self) -> Result<Ticker> {
-        let trimmed = finance_query_yahoo::adapters::yahoo::validate_symbol(&self.symbol)?;
+        let trimmed = finance_query_base::support::common::validate_symbol(&self.symbol)?;
         let symbol: Arc<str> = if trimmed.len() == self.symbol.len() {
             Arc::clone(&self.symbol)
         } else {
@@ -862,7 +862,10 @@ impl Ticker {
                 return Ok(e.value.clone());
             }
         }
-        let subs = edgar::submissions_for_symbol(&self.symbol).await?;
+        let subs = self
+            .providers
+            .scope(edgar::submissions_for_symbol(&self.symbol))
+            .await?;
         if self.cache_mode.enabled() {
             let mut c = self.edgar_submissions_cache.write().await;
             *c = Some(CacheEntry::new(subs.clone()));
@@ -892,7 +895,10 @@ impl Ticker {
                 return Ok(e.value.clone());
             }
         }
-        let facts = edgar::company_facts_for_symbol(&self.symbol).await?;
+        let facts = self
+            .providers
+            .scope(edgar::company_facts_for_symbol(&self.symbol))
+            .await?;
         if self.cache_mode.enabled() {
             let mut c = self.edgar_facts_cache.write().await;
             *c = Some(CacheEntry::new(facts.clone()));
@@ -928,7 +934,7 @@ impl Ticker {
     }
 
     /// Fetch daily short-volume data via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently Massive only).
+    /// [`Capability::FUNDAMENTALS`] provider (FINRA or Massive).
     pub async fn short_volume(&self) -> Result<Vec<crate::models::fundamentals::ShortVolume>> {
         ticker_fetch!(
             self,
@@ -1101,7 +1107,7 @@ impl Ticker {
     }
 
     /// Fetch earnings-surprise history (most recent first) via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (FMP or Alpha Vantage).
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo, Alpha Vantage, or FMP).
     pub async fn earnings_surprises(
         &self,
     ) -> Result<Vec<crate::models::fundamentals::EarningsSurprise>> {
@@ -1194,9 +1200,10 @@ impl Ticker {
     /// Run a backtest with the given strategy and configuration.
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
-    /// `interval` on the calendar the symbol trades: 365 days for crypto, 260
-    /// for currency pairs, 252 days of 23 hours for futures and commodities,
-    /// else 252 days of 6.5 hours. An explicit config's
+    /// `interval` on the calendar of the instrument type the chart's provider
+    /// reports: 365 days for crypto, 260 for currency pairs, 252 days of 23
+    /// hours for futures and commodities, else 252 days of 6.5 hours, also
+    /// when it reports none (FMP and Alpha Vantage). An explicit config's
     /// `bars_per_year` is used as given.
     pub async fn backtest<S: backtesting::Strategy>(
         &self,
@@ -1309,11 +1316,12 @@ impl Ticker {
     }
 
     #[cfg(feature = "risk")]
-    /// Compute a risk summary for this symbol, annualised on the calendar it
-    /// trades: 365 days for crypto, 260 for currency pairs, 252 days of 23 hours
-    /// for futures and commodities, else 252 days of 6.5 hours. Metrics paired
-    /// with `benchmark` annualise on the sparser of
-    /// the symbol's and the benchmark's calendars.
+    /// Compute a risk summary for this symbol, annualised on the calendar of
+    /// the instrument type the chart's provider reports: 365 days for crypto,
+    /// 260 for currency pairs, 252 days of 23 hours for futures and
+    /// commodities, else 252 days of 6.5 hours, also when it reports none (FMP
+    /// and Alpha Vantage). Metrics paired with `benchmark` annualise on the
+    /// sparser of the symbol's and the benchmark's calendars.
     pub async fn risk(
         &self,
         interval: Interval,
@@ -1354,9 +1362,9 @@ impl Ticker {
     ///
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
     /// monthly options expirations, plus, when an `ECONOMIC` provider serves
-    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). The
-    /// window runs from midnight UTC of today's New York date through the end
-    /// of `until` (UTC), and events are sorted ascending by timestamp.
+    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …).
+    /// An event is kept when its `date`, a UTC calendar day, falls from today's
+    /// New York date through `until`. Events are sorted ascending by timestamp.
     ///
     /// A symbol with no listed options contributes no expiration events rather
     /// than failing the call.
@@ -1366,7 +1374,9 @@ impl Ticker {
     /// Returns [`FinanceError::InvalidParameter`] when `until` is more than one
     /// day before today's New York date. The day before is read as today, so a
     /// caller whose local date trails New York is not rejected. Returns the
-    /// options error when the options fetch fails.
+    /// options error when the options fetch fails, or when an extra monthly
+    /// chain fails with an error a retry may fix.
+    /// Returns the economic release-dates error when a retry may succeed.
     pub async fn calendar(
         &self,
         until: NaiveDate,
@@ -1387,28 +1397,26 @@ impl Ticker {
             Err(e) if lists_no_options(e.category()) => None,
             Err(e) => return Err(e),
         };
-        let extra_chains = match &options {
-            Some(opts) => {
-                let dates = crate::models::calendar::uncounted_monthly_expirations(opts, window);
-                futures::future::join_all(
-                    dates
-                        .into_iter()
-                        .filter_map(epoch_day_of)
-                        .map(|day| self.options(Some(day))),
-                )
-                .await
-                .into_iter()
-                .filter_map(|chain| {
-                    chain
-                        .inspect_err(|e| {
-                            tracing::warn!(target: module_path!(), "{} options chain failed: {e}", self.symbol);
-                        })
-                        .ok()
-                })
-                .collect()
+        let mut extra_chains = Vec::new();
+        if let Some(opts) = &options {
+            let dates = crate::models::calendar::uncounted_monthly_expirations(opts, window);
+            let chains = futures::future::join_all(
+                dates
+                    .into_iter()
+                    .filter_map(epoch_day_of)
+                    .map(|day| self.options(Some(day))),
+            )
+            .await;
+            for chain in chains {
+                match chain {
+                    Ok(chain) => extra_chains.push(chain),
+                    Err(e) if e.is_retriable() => return Err(e),
+                    Err(e) => {
+                        tracing::warn!(target: module_path!(), "{} options chain failed: {e}", self.symbol);
+                    }
+                }
             }
-            None => Vec::new(),
-        };
+        }
         let dividend_amount = self
             .default_key_statistics()
             .await?
@@ -1424,10 +1432,12 @@ impl Ticker {
             window,
         );
 
-        if let Ok(releases) = releases {
-            events.extend(
+        match releases {
+            Ok(releases) => events.extend(
                 finance_query_base::support::calendar::build_economic_events(releases, window),
-            );
+            ),
+            Err(e) if e.is_retriable() => return Err(e),
+            Err(_) => {}
         }
 
         crate::models::calendar::sort_events(&mut events);
@@ -1572,6 +1582,105 @@ mod tests {
         let err = ticker.calendar(until).await.unwrap_err();
 
         assert!(err.to_string().contains("options upstream failed"), "{err}");
+    }
+
+    fn next_third_friday() -> NaiveDate {
+        use chrono::Datelike;
+        chrono::Utc::now()
+            .date_naive()
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_failed_extra_options_chain_fails_the_calendar() {
+        let third_friday = next_third_friday();
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(CountingProvider::failing_dated_options(
+                "AAPL",
+                third_friday,
+            )))
+            .build()
+            .await
+            .unwrap();
+
+        let err = ticker.calendar(third_friday).await.unwrap_err();
+
+        assert!(
+            err.to_string().contains("dated options upstream failed"),
+            "{err}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_refused_key_on_an_extra_options_chain_is_skipped() {
+        let third_friday = next_third_friday();
+        let provider = CountingProvider::failing_dated_options_with("AAPL", third_friday, || {
+            FinanceError::authentication_failed("invalid key")
+                .with_provider(Provider::custom("keyed"))
+        });
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(provider))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = ticker.calendar(third_friday).await;
+
+        assert!(calendar.is_ok(), "{calendar:?}");
+    }
+
+    #[tokio::test]
+    async fn an_extra_options_chain_that_cannot_load_is_skipped() {
+        let third_friday = next_third_friday();
+        let provider = CountingProvider::failing_dated_options_with("AAPL", third_friday, || {
+            FinanceError::symbol_not_found("AAPL", "no chain")
+        });
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set(provider))
+            .build()
+            .await
+            .unwrap();
+
+        assert!(ticker.calendar(third_friday).await.is_ok());
+    }
+
+    async fn calendar_with_release_dates_failing(
+        error: fn() -> FinanceError,
+    ) -> Result<Vec<crate::models::calendar::CalendarEvent>> {
+        use finance_query_base::support::mock::{FailingReleaseDates, provider_set_with_economic};
+
+        let ticker = Ticker::builder("AAPL")
+            .with_provider_set(provider_set_with_economic(
+                CountingProvider::new(),
+                Arc::new(FailingReleaseDates(error)),
+            ))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+        ticker.calendar(until).await
+    }
+
+    #[tokio::test]
+    async fn a_transient_economic_failure_fails_the_calendar() {
+        let err = calendar_with_release_dates_failing(|| {
+            FinanceError::timeout(std::time::Duration::from_secs(1))
+        })
+        .await
+        .unwrap_err();
+
+        assert!(matches!(err, FinanceError::Timeout { .. }), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn a_permanent_economic_failure_is_skipped() {
+        let calendar =
+            calendar_with_release_dates_failing(|| FinanceError::authentication_failed("bad key"))
+                .await;
+
+        assert!(calendar.is_ok(), "{calendar:?}");
     }
 
     #[tokio::test]

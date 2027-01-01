@@ -28,6 +28,7 @@ mod keyless_endpoints;
 mod log_targets;
 mod massive_filings;
 mod minute_bar_sources;
+mod not_found_symbol;
 mod provider_handles;
 mod provider_introspection;
 mod provider_trait_types;
@@ -38,6 +39,7 @@ mod screener_live;
 mod stock_ingestion_api;
 mod tickers_symbol_errors;
 mod yahoo_endpoint;
+mod yahoo_preferred_spelling;
 
 fn day(value: &str) -> finance_query::NaiveDate {
     value.parse().unwrap()

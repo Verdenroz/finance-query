@@ -70,6 +70,7 @@ lazy_static = "1.5"
 # Testing
 async-trait = "0.1"
 tower = "0.5"
+hyper = "1"
 mockito.workspace = true
 tokio = { workspace = true, features = ["full", "test-util"] }
 tokio-tungstenite = { version = "0.28.0", default-features = false, features = ["connect"] }

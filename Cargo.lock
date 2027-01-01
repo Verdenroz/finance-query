@@ -2119,6 +2119,7 @@ dependencies = [
  "finance-query",
  "futures-channel",
  "futures-util",
+ "hyper",
  "lazy_static",
  "mockito",
  "prometheus",

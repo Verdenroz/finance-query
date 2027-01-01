@@ -114,8 +114,8 @@ pub(crate) async fn get_news(
 /// GET /v2/press-releases/{symbol}
 ///
 /// This company's own press releases, distinct from `/v2/news/{symbol}`
-/// (press coverage). Routes through EDGAR 8-K exhibits, falling back to
-/// FMP/Alpha Vantage when configured.
+/// (press coverage). Served by FMP when `FMP_API_KEY` is set, otherwise by
+/// EDGAR 8-K exhibits.
 pub(crate) async fn get_press_releases(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,

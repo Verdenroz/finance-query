@@ -12,11 +12,9 @@ use crate::tools::gql::{
 use crate::tools::helpers::{interval_to_gql, range_to_gql, split_symbols};
 
 /// Whether the `indicators` composite sub-field should be expanded for the
-/// batch item selection: true unless `fields` names nothing but `symbol`.
+/// batch item selection: true unless `fields` names `symbol` and nothing else.
 fn wants_indicators_field(field_list: Option<&[String]>) -> bool {
-    field_list
-        .map(|fs| fs.iter().any(|f| f != "symbol"))
-        .unwrap_or(true)
+    field_list.is_none_or(|fs| fs.is_empty() || fs.iter().any(|f| f != "symbol"))
 }
 
 /// Build the `{ symbol [indicators { ... }] }` item selection for
@@ -143,11 +141,12 @@ mod tests {
     }
 
     #[test]
-    fn wants_indicators_field_false_when_fields_is_empty() {
-        // Unlike `None` (no restriction at all), an explicit empty list is a
-        // restriction that excludes everything, `indicators` included.
+    fn an_empty_fields_list_keeps_the_default_indicators() {
         let empty: Vec<String> = Vec::new();
-        assert!(!wants_indicators_field(Some(&empty)));
+        assert_eq!(
+            build_indicators_batch_item_selection(Some(&empty)),
+            build_indicators_batch_item_selection(None)
+        );
     }
 
     #[test]

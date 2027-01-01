@@ -1,3 +1,4 @@
+use finance_query::ticker_key;
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
@@ -12,7 +13,7 @@ pub async fn get_news(
     count: usize,
     lang: Option<&str>,
 ) -> ServiceResult {
-    let cache_key = Cache::key("news", &[&symbol.to_uppercase(), lang_key(lang)]);
+    let cache_key = Cache::key("news", &[&*ticker_key(symbol), lang_key(lang)]);
     let symbol = symbol.to_string();
     let lang = lang.map(str::to_string);
 
@@ -64,9 +65,9 @@ pub async fn get_general_news(cache: &Cache, count: usize, lang: Option<&str>) -
     Ok(truncate_array(json, count))
 }
 
-/// A company's own press releases, via `Capability::CORPORATE` (EDGAR 8-K
-/// exhibits, falling back to FMP/Alpha Vantage when configured). Distinct
-/// from `get_news`, which returns press coverage.
+/// A company's own press releases, via `Capability::CORPORATE` (FMP when
+/// `FMP_API_KEY` is set, otherwise EDGAR 8-K exhibits). Distinct from
+/// `get_news`, which returns press coverage.
 pub async fn get_press_releases(
     cache: &Cache,
     providers: &Arc<Providers>,
@@ -75,7 +76,7 @@ pub async fn get_press_releases(
 ) -> ServiceResult {
     let cache_key = Cache::key(
         "press-releases",
-        &[&symbol.to_uppercase(), &limit.to_string()],
+        &[&*ticker_key(symbol), &limit.to_string()],
     );
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();

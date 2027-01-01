@@ -34,9 +34,14 @@ impl AllocationSnapshot {
 pub struct PortfolioResult {
     /// Per-symbol backtest results.
     ///
-    /// Each value is the standalone result for that symbol's trades as if the
-    /// strategy had been run in isolation (same trades, same P&L, same metrics).
-    /// Entries follow the input symbol order.
+    /// Each value holds the trades that symbol made inside the portfolio, with
+    /// metrics measured against its allocation target at the start. They can
+    /// differ from a standalone run of the strategy on that symbol: entries are
+    /// skipped when `max_total_positions` is reached or buying power runs out,
+    /// and position sizes depend on the capital the symbols share.
+    /// Entries follow the input symbol order. Each result's `initial_capital`
+    /// is that allocation target, while its `config.initial_capital` stays the
+    /// portfolio's starting capital.
     pub symbols: IndexMap<String, BacktestResult>,
 
     /// Combined portfolio equity curve over the entire backtest period.

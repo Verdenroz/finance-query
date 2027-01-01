@@ -103,7 +103,7 @@ pub enum ParamRange {
     FloatRange {
         /// First value in the range
         start: f64,
-        /// Last value to include (inclusive)
+        /// Upper bound, included when it lies a whole number of steps from `start`
         end: f64,
         /// Increment between values
         step: f64,
@@ -159,16 +159,16 @@ impl ParamRange {
         let index_of = |count: usize| ((t * count as f64).floor() as usize).min(count - 1);
         match self {
             ParamRange::IntRange { start, end, step } => {
-                let step = (*step).max(1);
-                let count = ((*end - *start) / step).max(0) as usize + 1;
-                ParamValue::Int(*start + index_of(count) as i64 * step)
+                let step = i128::from((*step).max(1));
+                let steps = ((i128::from(*end) - i128::from(*start)) / step).max(0);
+                let i = ((t * (steps + 1) as f64).floor() as i128).min(steps);
+                ParamValue::Int((i128::from(*start) + i * step) as i64)
             }
             ParamRange::FloatRange { start, end, step } if *step > 0.0 => {
-                // The same rounded step count as `expand`, ending exactly at `end`.
-                let steps = ((end - start) / step).round() as usize;
+                let (steps, last) = float_grid(*start, *end, *step);
                 let i = index_of(steps + 1);
-                ParamValue::Float(if i == steps && steps > 0 {
-                    *end
+                ParamValue::Float(if i == steps {
+                    last
                 } else {
                     start + i as f64 * step
                 })
@@ -186,8 +186,9 @@ impl ParamRange {
 
     /// Expand the range into a flat `Vec<ParamValue>` for grid enumeration.
     ///
-    /// Returns an empty `Vec` when the step is `≤ 0`, which causes [`GridSearch`]
-    /// to return an error. This is intentional for [`float_bounds`] ranges.
+    /// Returns an empty `Vec` when the step is `≤ 0` or `end < start`, which
+    /// causes [`GridSearch`] to return an error. This is intentional for
+    /// [`float_bounds`] ranges.
     ///
     /// [`float_bounds`]: ParamRange::float_bounds
     pub(crate) fn expand(&self) -> Vec<ParamValue> {
@@ -196,38 +197,40 @@ impl ParamRange {
                 if *step <= 0 {
                     return vec![];
                 }
-                let mut v = Vec::new();
-                let mut cur = *start;
-                while cur <= *end {
-                    v.push(ParamValue::Int(cur));
-                    cur += step;
-                }
-                v
+                std::iter::successors(Some(*start), |cur| cur.checked_add(*step))
+                    .take_while(|cur| cur <= end)
+                    .map(ParamValue::Int)
+                    .collect()
             }
             ParamRange::FloatRange { start, end, step } => {
-                if *step <= 0.0 {
+                if *step <= 0.0 || end < start {
                     return vec![];
                 }
-                // Round the step count to avoid accumulated floating-point error.
-                // The last value is clamped to exactly `end` regardless of rounding.
-                let steps = ((end - start) / step).round() as usize;
-                if steps == 0 && start != end {
-                    return vec![ParamValue::Float(*start)];
-                }
-                (0..=steps)
-                    .map(|i| {
-                        let v = if i == steps {
-                            *end
-                        } else {
-                            start + i as f64 * step
-                        };
-                        ParamValue::Float(v)
-                    })
+                let (steps, last) = float_grid(*start, *end, *step);
+                (0..steps)
+                    .map(|i| ParamValue::Float(start + i as f64 * step))
+                    .chain(std::iter::once(ParamValue::Float(last)))
                     .collect()
             }
             ParamRange::Values(vals) => vals.clone(),
         }
     }
+}
+
+/// Tolerance, in steps, for floating-point drift in `(end - start) / step`.
+const STEP_EPSILON: f64 = 1e-9;
+
+/// The number of whole steps from `start` that stay within `end`, and the
+/// grid's last value: exactly `end` when `end` lies on the grid.
+fn float_grid(start: f64, end: f64, step: f64) -> (usize, f64) {
+    let span = (end - start) / step;
+    let steps = (span + STEP_EPSILON).floor().max(0.0);
+    let last = if (span - steps).abs() <= STEP_EPSILON {
+        end
+    } else {
+        start + steps * step
+    };
+    (steps as usize, last)
 }
 
 // ── Metric selection ──────────────────────────────────────────────────────────

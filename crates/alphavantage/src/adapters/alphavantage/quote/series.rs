@@ -2,8 +2,8 @@
 
 use finance_query_base::error::{FinanceError, Result};
 
-use super::super::build_client;
 use super::super::models::*;
+use super::super::{build_client, unknown_symbol};
 
 /// Helper to parse OHLCV entries from an AV time series JSON response.
 pub(super) fn parse_time_series(
@@ -141,7 +141,10 @@ pub async fn time_series_intraday(
     if let Some(month) = month {
         params.push(("month", month));
     }
-    let json = client.get("TIME_SERIES_INTRADAY", &params).await?;
+    let json = client
+        .get("TIME_SERIES_INTRADAY", &params)
+        .await
+        .map_err(|error| unknown_symbol(symbol, error))?;
     let entries = parse_time_series(&json, "Intraday")?;
 
     Ok(TimeSeriesDTO {
@@ -164,7 +167,10 @@ pub async fn time_series_daily(
         os_str = os.as_str().to_string();
         params.push(("outputsize", &os_str));
     }
-    let json = client.get("TIME_SERIES_DAILY", &params).await?;
+    let json = client
+        .get("TIME_SERIES_DAILY", &params)
+        .await
+        .map_err(|error| unknown_symbol(symbol, error))?;
     let entries = parse_time_series(&json, "Daily")?;
 
     Ok(TimeSeriesDTO {
@@ -180,7 +186,8 @@ pub async fn time_series_weekly_adjusted(symbol: &str) -> Result<AdjustedTimeSer
     let client = build_client()?;
     let json = client
         .get("TIME_SERIES_WEEKLY_ADJUSTED", &[("symbol", symbol)])
-        .await?;
+        .await
+        .map_err(|error| unknown_symbol(symbol, error))?;
     let entries = parse_adjusted_time_series(&json, "Weekly")?;
 
     Ok(AdjustedTimeSeriesDTO {
@@ -196,7 +203,8 @@ pub async fn time_series_monthly_adjusted(symbol: &str) -> Result<AdjustedTimeSe
     let client = build_client()?;
     let json = client
         .get("TIME_SERIES_MONTHLY_ADJUSTED", &[("symbol", symbol)])
-        .await?;
+        .await
+        .map_err(|error| unknown_symbol(symbol, error))?;
     let entries = parse_adjusted_time_series(&json, "Monthly")?;
 
     Ok(AdjustedTimeSeriesDTO {

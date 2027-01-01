@@ -1,3 +1,5 @@
+use finance_query::ticker_key;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -173,7 +175,7 @@ pub async fn simulate<S: Strategy + 'static>(
     interval: Interval,
     range: TimeRange,
     config: BacktestConfig,
-) -> Result<BacktestResult, ServiceError> {
+) -> Result<Simulation, ServiceError> {
     config.validate()?;
     let permit = acquire_slot(backtest_permits(), PERMIT_WAIT).await?;
     let ticker = Ticker::new(symbol).await?;
@@ -201,6 +203,14 @@ fn on_calendar(mut config: BacktestConfig, meta: &ChartMeta, interval: Interval)
     config
 }
 
+/// A finished simulation and whether it ran on every input it asked for.
+pub struct Simulation {
+    /// The backtest itself.
+    pub result: BacktestResult,
+    /// `false` when the dividend fetch failed and the run went without dividends.
+    pub complete: bool,
+}
+
 async fn simulate_fetched<S: Strategy + 'static>(
     permit: OwnedSemaphorePermit,
     symbol: &str,
@@ -208,7 +218,7 @@ async fn simulate_fetched<S: Strategy + 'static>(
     dividends: Result<Vec<Dividend>, FinanceError>,
     strategy: S,
     config: BacktestConfig,
-) -> Result<BacktestResult, ServiceError> {
+) -> Result<Simulation, ServiceError> {
     let candles = candles?;
     let (dividends, failure) = match dividends {
         Ok(dividends) => (dividends, None),
@@ -216,12 +226,13 @@ async fn simulate_fetched<S: Strategy + 'static>(
         Err(error) => (Vec::new(), Some(error)),
     };
     let mut result = simulate_bars(permit, symbol, candles, dividends, strategy, config).await?;
+    let complete = failure.is_none();
     if let Some(error) = failure {
         result.diagnostics.push(format!(
             "dividend fetch failed, dividend income omitted: {error}"
         ));
     }
-    Ok(result)
+    Ok(Simulation { result, complete })
 }
 
 /// The slot moves into the blocking closure so it frees when the simulation
@@ -346,13 +357,7 @@ fn backtest_key(
     let knobs = serde_json::to_string(config).unwrap_or_default();
     crate::cache::Cache::key(
         "backtest",
-        &[
-            &symbol.to_uppercase(),
-            &chosen.key(),
-            interval,
-            range,
-            &knobs,
-        ],
+        &[&*ticker_key(symbol), &chosen.key(), interval, range, &knobs],
     )
 }
 
@@ -370,15 +375,20 @@ pub async fn run_backtest(
     let (interval, range) = (interval.into(), range.into());
     let symbol = symbol.to_string();
 
+    let complete = AtomicBool::new(true);
+    let complete = &complete;
     cache
-        .get_or_fetch(
+        .get_or_fetch_complete(
             &cache_key,
             crate::cache::ttl::HISTORICAL,
             crate::cache::is_market_open(),
+            |_| complete.load(Ordering::Relaxed),
             || async move {
                 let config = build_config(&config, interval)?;
-                let result = simulate(&symbol, chosen.build()?, interval, range, config).await?;
-                serde_json::to_value(&result).map_err(|e| Box::new(e) as ServiceError)
+                let simulation =
+                    simulate(&symbol, chosen.build()?, interval, range, config).await?;
+                complete.store(simulation.complete, Ordering::Relaxed);
+                serde_json::to_value(&simulation.result).map_err(|e| Box::new(e) as ServiceError)
             },
         )
         .await
@@ -475,6 +485,12 @@ mod tests {
     async fn run_fetched(
         dividends: Result<Vec<Dividend>, FinanceError>,
     ) -> Result<BacktestResult, ServiceError> {
+        Ok(simulate_dividends(dividends).await?.result)
+    }
+
+    async fn simulate_dividends(
+        dividends: Result<Vec<Dividend>, FinanceError>,
+    ) -> Result<Simulation, ServiceError> {
         let permit = Arc::new(Semaphore::new(1)).acquire_owned().await?;
         simulate_fetched(
             permit,
@@ -485,6 +501,19 @@ mod tests {
             BacktestConfig::default(),
         )
         .await
+    }
+
+    #[tokio::test]
+    async fn only_a_failed_dividend_fetch_leaves_a_run_incomplete() {
+        let failure = FinanceError::invalid_parameter("range", "no dividends");
+        assert!(!simulate_dividends(Err(failure)).await.unwrap().complete);
+        let unsupported = FinanceError::not_supported(
+            finance_query::Provider::CoinGecko,
+            finance_query::Operation::Chart,
+            Vec::new(),
+        );
+        assert!(simulate_dividends(Err(unsupported)).await.unwrap().complete);
+        assert!(simulate_dividends(Ok(Vec::new())).await.unwrap().complete);
     }
 
     fn mentions_dividends(result: &BacktestResult) -> bool {

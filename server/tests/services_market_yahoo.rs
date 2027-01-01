@@ -149,3 +149,44 @@ async fn market_services_reach_the_mocked_yahoo_and_map_errors() {
     assert!(!err.to_string().is_empty());
     failing.assert_async().await;
 }
+
+#[tokio::test]
+async fn a_sector_with_no_positive_pe_is_listed_without_one() {
+    let mut server = Server::new_async().await;
+    server
+        .mock("GET", "/v1/test/getcrumb")
+        .with_body("mock-crumb")
+        .create_async()
+        .await;
+    let mut page: serde_json::Value = serde_json::from_str(include_str!(
+        "../../tests/fixtures/yahoo/custom_screener_equity.json"
+    ))
+    .unwrap();
+    page["finance"]["result"][0]["records"] = json!([]);
+    let screener = server
+        .mock("POST", "/v1/finance/screener")
+        .match_query(Matcher::Any)
+        .with_body(page.to_string())
+        .expect(Sector::all().len())
+        .create_async()
+        .await;
+    let providers = Arc::new(
+        Providers::builder()
+            .providers([Provider::Yahoo])
+            .endpoint(Provider::Yahoo, server.url())
+            .build()
+            .await
+            .unwrap(),
+    );
+    let cache = Cache::new(None).await;
+
+    let value = providers
+        .scope(market::get_sector_pe(&cache, &providers))
+        .await
+        .unwrap();
+
+    let rows = value.as_array().unwrap();
+    assert_eq!(rows.len(), Sector::all().len(), "{value}");
+    assert!(rows.iter().all(|row| row["pe"].is_null()), "{value}");
+    screener.assert_async().await;
+}

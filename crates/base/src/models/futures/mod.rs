@@ -19,11 +19,13 @@ pub mod cot;
 #[cfg_attr(feature = "dataframe", dataframe(crate = "crate"))]
 #[non_exhaustive]
 pub struct FuturesQuote {
-    /// Contract ticker symbol (e.g., `"ESM26"` for E-mini S&P June 2026)
+    /// Contract symbol in the serving provider's format (e.g., Yahoo `"ES=F"`
+    /// for the E-mini S&P 500; Massive `"ESZ6"`)
     pub symbol: String,
     /// Human-readable contract name
     pub name: Option<String>,
-    /// Underlying asset (e.g., `"S&P 500"`, `"Crude Oil"`)
+    /// Product code of the underlying (e.g., `"ES"`, `"CL"`). Massive sets it;
+    /// Yahoo leaves it `None`.
     pub underlying: Option<String>,
     /// Exchange where the contract trades
     pub exchange: Option<String>,

@@ -6,6 +6,7 @@
 
 use async_graphql::{Context, Json, Object, Result};
 
+use super::relabel_symbol;
 use crate::AppState;
 use crate::graphql::error::{from_gql_json, internal_error, to_gql_error};
 use crate::graphql::types::backtest::{
@@ -54,7 +55,7 @@ impl RootBacktestQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        from_gql_json(json)
+        from_gql_json(relabel_symbol(json, &symbol))
             .map_err(|e| internal_error(format!("unsupported backtest result: {}", e.message)))
     }
 }

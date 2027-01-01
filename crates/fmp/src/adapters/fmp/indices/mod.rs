@@ -22,7 +22,7 @@ fn index_quote_to_canonical(
         price: q.price,
         change: q.change,
         change_percent: q.changes_percentage,
-        timestamp: None,
+        timestamp: q.timestamp,
     }))
 }
 
@@ -174,8 +174,8 @@ fn change_to_canonical(
             date: c.date.as_deref().and_then(parse_date),
             added_symbol: c.symbol.filter(|_| added_security.is_some()),
             added_security,
-            removed_symbol: c.removed_ticker,
-            removed_security: c.removed_security,
+            removed_symbol: c.removed_ticker.filter(|s| !s.is_empty()),
+            removed_security: c.removed_security.filter(|s| !s.is_empty()),
             reason: c.reason,
         }
     )
@@ -185,6 +185,23 @@ fn change_to_canonical(
 mod tests {
     use super::*;
     use chrono::NaiveDate;
+
+    #[test]
+    fn index_quote_carries_the_quote_timestamp() {
+        let quotes: Vec<FmpQuoteDTO> = serde_json::from_value(serde_json::json!([{
+            "symbol": "^GSPC",
+            "name": "S&P 500",
+            "price": 4783.83,
+            "change": 14.0,
+            "changePercentage": 0.29,
+            "timestamp": 1705363200
+        }]))
+        .unwrap();
+
+        let quote = index_quote_to_canonical("^GSPC", quotes).unwrap();
+        assert_eq!(quote.name.as_deref(), Some("S&P 500"));
+        assert_eq!(quote.timestamp, Some(1705363200));
+    }
 
     #[test]
     fn a_removal_only_change_has_no_added_symbol() {
@@ -214,6 +231,20 @@ mod tests {
         let change = change_to_canonical(dto);
         assert_eq!(change.added_symbol.as_deref(), Some("WDAY"));
         assert_eq!(change.removed_symbol.as_deref(), Some("AMTM"));
+    }
+
+    #[test]
+    fn an_addition_only_change_has_no_removed_symbol() {
+        let dto: HistoricalConstituentDTO = serde_json::from_value(serde_json::json!({
+            "symbol": "WDAY",
+            "addedSecurity": "Workday, Inc.",
+            "removedTicker": "",
+            "removedSecurity": ""
+        }))
+        .unwrap();
+        let change = change_to_canonical(dto);
+        assert_eq!(change.removed_symbol, None);
+        assert_eq!(change.removed_security, None);
     }
 
     #[test]
