@@ -21,7 +21,7 @@ use tokio::sync::{RwLock, broadcast, mpsc};
 use tracing::{debug, info, warn};
 
 use crate::adapters::massive::websocket::{ClusterDTO, MassiveMessage, MassiveStream};
-use crate::providers::massive::massive_ticker;
+use finance_query_types::ticker_key;
 
 use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
@@ -121,7 +121,7 @@ impl AssetClassExt for AssetClass {
     }
 
     fn wire_symbol(self, symbol: &str) -> String {
-        let symbol = massive_ticker(symbol.trim());
+        let symbol = ticker_key(symbol.trim());
         match self {
             Self::Indices if symbol != "*" && !symbol.starts_with("I:") => format!("I:{symbol}"),
             Self::Forex | Self::Crypto => symbol.replace('/', "-"),
@@ -336,7 +336,7 @@ pub(crate) fn quote_side(
 /// share one entry in the subscription set while `ABRpD` stays apart from
 /// `ABRPD`; the pair spellings `EUR/USD` and `EUR-USD` also share one.
 fn subscription_key(class: AssetClass, symbol: &str) -> String {
-    let key = massive_ticker(symbol.trim());
+    let key = ticker_key(symbol.trim());
     match class {
         AssetClass::Forex | AssetClass::Crypto => key.replace('/', "-"),
         _ => key.into_owned(),

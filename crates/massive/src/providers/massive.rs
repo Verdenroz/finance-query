@@ -12,33 +12,18 @@ use finance_query_base::providers::{
     EconomicProvider, FilingsProvider, ForexProvider, FundamentalsProvider, FuturesProvider,
     IndicesProvider, OptionsProvider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
+use finance_query_types::ticker_key;
 
 #[doc(hidden)]
 pub struct MassiveProvider;
 
-/// A stock ticker in the case Massive serves it under.
-///
-/// Massive tickers are case-sensitive: preferred shares carry a lowercase `p`
-/// (`ABRpD`) and are sent as given; every other ticker is uppercased.
-pub(crate) fn massive_ticker(symbol: &str) -> Cow<'_, str> {
-    let preferred = symbol.split_once('p').is_some_and(|(root, series)| {
-        !root.is_empty()
-            && root.bytes().all(|b| b.is_ascii_uppercase())
-            && series.bytes().all(|b| b.is_ascii_uppercase())
-    });
-    if preferred || !symbol.bytes().any(|b| b.is_ascii_lowercase()) {
-        Cow::Borrowed(symbol)
-    } else {
-        Cow::Owned(symbol.to_ascii_uppercase())
-    }
-}
-
+// Massive tickers are case-sensitive: a preferred share keeps its lowercase `p`.
 fn massive_tickers<'a>(symbols: &[&'a str]) -> Vec<Cow<'a, str>> {
-    symbols.iter().map(|s| massive_ticker(s)).collect()
+    symbols.iter().map(|s| ticker_key(s)).collect()
 }
 
 fn massive_bars_request(request: &StockBarsRequest) -> Result<Cow<'_, StockBarsRequest>> {
-    let ticker = massive_ticker(request.symbol());
+    let ticker = ticker_key(request.symbol());
     if ticker == request.symbol() {
         return Ok(Cow::Borrowed(request));
     }
@@ -63,7 +48,7 @@ impl ProviderCore for MassiveProvider {
 #[async_trait::async_trait]
 impl QuoteProvider for MassiveProvider {
     async fn fetch_quote(&self, symbol: &str) -> Result<QuoteSummaryResponse> {
-        massive::fetch_quote_response(&massive_ticker(symbol)).await
+        massive::fetch_quote_response(&ticker_key(symbol)).await
     }
 
     async fn fetch_quotes_batch(
@@ -108,7 +93,7 @@ impl ChartProvider for MassiveProvider {
         interval: finance_query_base::Interval,
         range: finance_query_base::TimeRange,
     ) -> Result<finance_query_base::models::chart::Chart> {
-        massive::fetch_chart_response(&massive_ticker(symbol), interval, range).await
+        massive::fetch_chart_response(&ticker_key(symbol), interval, range).await
     }
 
     async fn fetch_chart_range(
@@ -118,7 +103,7 @@ impl ChartProvider for MassiveProvider {
         start: i64,
         end: i64,
     ) -> Result<finance_query_base::models::chart::Chart> {
-        massive::fetch_chart_range_response(&massive_ticker(symbol), interval, start, end).await
+        massive::fetch_chart_range_response(&ticker_key(symbol), interval, start, end).await
     }
 
     async fn fetch_grouped_daily(
@@ -151,28 +136,28 @@ impl FundamentalsProvider for MassiveProvider {
         stmt_type: finance_query_base::StatementType,
         frequency: finance_query_base::Frequency,
     ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
-        massive::fetch_financials_response(&massive_ticker(symbol), stmt_type, frequency).await
+        massive::fetch_financials_response(&ticker_key(symbol), stmt_type, frequency).await
     }
 
     async fn fetch_short_interest(
         &self,
         symbol: &str,
     ) -> Result<Vec<finance_query_base::models::fundamentals::ShortInterest>> {
-        massive::fetch_short_interest_response(&massive_ticker(symbol)).await
+        massive::fetch_short_interest_response(&ticker_key(symbol)).await
     }
 
     async fn fetch_short_volume(
         &self,
         symbol: &str,
     ) -> Result<Vec<finance_query_base::models::fundamentals::ShortVolume>> {
-        massive::fetch_short_volume_response(&massive_ticker(symbol)).await
+        massive::fetch_short_volume_response(&ticker_key(symbol)).await
     }
 
     async fn fetch_share_float(
         &self,
         symbol: &str,
     ) -> Result<finance_query_base::models::fundamentals::ShareFloat> {
-        massive::fetch_share_float_response(&massive_ticker(symbol)).await
+        massive::fetch_share_float_response(&ticker_key(symbol)).await
     }
 }
 
@@ -182,21 +167,21 @@ impl CorporateProvider for MassiveProvider {
         &self,
         symbol: &str,
     ) -> Result<Vec<finance_query_base::models::corporate::news::News>> {
-        massive::fetch_news_response(&massive_ticker(symbol)).await
+        massive::fetch_news_response(&ticker_key(symbol)).await
     }
 
     async fn fetch_symbol_sentiment(
         &self,
         symbol: &str,
     ) -> Result<finance_query_base::models::sentiment::SymbolSentiment> {
-        massive::fetch_symbol_sentiment_response(&massive_ticker(symbol)).await
+        massive::fetch_symbol_sentiment_response(&ticker_key(symbol)).await
     }
 
     async fn fetch_events(
         &self,
         symbol: &str,
     ) -> Result<finance_query_base::models::chart::events::ChartEvents> {
-        massive::fetch_events_response(&massive_ticker(symbol)).await
+        massive::fetch_events_response(&ticker_key(symbol)).await
     }
 
     async fn fetch_similar_symbols(
@@ -204,7 +189,7 @@ impl CorporateProvider for MassiveProvider {
         symbol: &str,
         limit: u32,
     ) -> Result<Vec<finance_query_base::models::corporate::recommendation::SimilarSymbol>> {
-        massive::fetch_similar_symbols_response(&massive_ticker(symbol), limit).await
+        massive::fetch_similar_symbols_response(&ticker_key(symbol), limit).await
     }
 }
 
@@ -215,7 +200,7 @@ impl OptionsProvider for MassiveProvider {
         symbol: &str,
         date: Option<chrono::NaiveDate>,
     ) -> Result<finance_query_base::models::options::Options> {
-        massive::fetch_options_response(&massive_ticker(symbol), date).await
+        massive::fetch_options_response(&ticker_key(symbol), date).await
     }
 }
 
@@ -233,13 +218,13 @@ impl DiscoveryProvider for MassiveProvider {
         symbol: &str,
         date: chrono::NaiveDate,
     ) -> Result<finance_query_base::SymbolDetails> {
-        massive::fetch_symbol_details_at(&massive_ticker(symbol), date).await
+        massive::fetch_symbol_details_at(&ticker_key(symbol), date).await
     }
     async fn fetch_ticker_changes(
         &self,
         id: &str,
     ) -> Result<Vec<finance_query_base::TickerChange>> {
-        massive::fetch_ticker_changes(&massive_ticker(id)).await
+        massive::fetch_ticker_changes(&ticker_key(id)).await
     }
     async fn fetch_stock_types(&self, locale: &str) -> Result<Vec<finance_query_base::StockType>> {
         massive::fetch_stock_types(locale).await
@@ -256,7 +241,7 @@ impl DiscoveryProvider for MassiveProvider {
         &self,
         symbol: &str,
     ) -> Result<finance_query_base::models::discovery::reference::SymbolDetails> {
-        massive::fetch_symbol_details_response(&massive_ticker(symbol)).await
+        massive::fetch_symbol_details_response(&ticker_key(symbol)).await
     }
 
     async fn fetch_exchanges(
@@ -303,7 +288,7 @@ impl FilingsProvider for MassiveProvider {
         &self,
         symbol: &str,
     ) -> Result<finance_query_base::models::filings::ProviderFilings> {
-        massive::fetch_filings_response(&massive_ticker(symbol)).await
+        massive::fetch_filings_response(&ticker_key(symbol)).await
     }
 
     async fn fetch_filing_sections(
@@ -320,19 +305,15 @@ impl FilingsProvider for MassiveProvider {
         accession_number: &str,
         form: finance_query_base::models::filings::FilingSectionForm,
     ) -> Result<Vec<finance_query_base::models::filings::FilingSection>> {
-        massive::fetch_filing_sections_response(
-            Some(&massive_ticker(symbol)),
-            accession_number,
-            form,
-        )
-        .await
+        massive::fetch_filing_sections_response(Some(&ticker_key(symbol)), accession_number, form)
+            .await
     }
 
     async fn fetch_risk_factors(
         &self,
         symbol: &str,
     ) -> Result<Vec<finance_query_base::models::filings::RiskFactor>> {
-        massive::fetch_risk_factors_response(&massive_ticker(symbol)).await
+        massive::fetch_risk_factors_response(&ticker_key(symbol)).await
     }
 }
 
@@ -534,7 +515,7 @@ mod tests {
             ("I:SPX", "I:SPX"),
             ("x:btcusd", "X:BTCUSD"),
         ] {
-            assert_eq!(massive_ticker(input), sent, "{input}");
+            assert_eq!(ticker_key(input), sent, "{input}");
         }
     }
 

@@ -401,7 +401,8 @@ fn with_alert_key<R>(symbol: &str, f: impl FnOnce(&str) -> R) -> R {
         return f(symbol);
     }
     let body = if prefixed { &symbol[2..] } else { symbol };
-    let keep_case = body.as_bytes().contains(&b'p') && is_preferred_share(body);
+    let keep_case =
+        body.as_bytes().contains(&b'p') && finance_query_types::preferred_share(body).is_some();
     let fold = |c: u8| match c {
         b'/' => b'-',
         c if keep_case => c,
@@ -427,15 +428,6 @@ fn with_alert_key<R>(symbol: &str, f: impl FnOnce(&str) -> R) -> R {
             })
             .collect::<String>()),
     }
-}
-
-/// `true` for a preferred-share ticker such as `TpC` or `ABRp`.
-fn is_preferred_share(symbol: &str) -> bool {
-    symbol.split_once('p').is_some_and(|(root, series)| {
-        !root.is_empty()
-            && root.bytes().all(|b| b.is_ascii_uppercase())
-            && series.bytes().all(|b| b.is_ascii_uppercase())
-    })
 }
 
 /// A `Stream<Item = Result<AlertEvent>>` over any price stream.
