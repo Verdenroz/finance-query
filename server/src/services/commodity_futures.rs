@@ -17,15 +17,10 @@ pub async fn get_commodity_quote(
     let symbol = symbol.to_string();
 
     cache
-        .get_or_fetch(
-            &cache_key,
-            cache::ttl::QUOTES,
-            cache::is_market_open(),
-            || async move {
-                let quote = providers.commodity(&symbol).quote().await?;
-                serde_json::to_value(quote).map_err(|e| Box::new(e) as ServiceError)
-            },
-        )
+        .get_or_fetch(&cache_key, cache::ttl::QUOTES, true, || async move {
+            let quote = providers.commodity(&symbol).quote().await?;
+            serde_json::to_value(quote).map_err(|e| Box::new(e) as ServiceError)
+        })
         .await
 }
 
@@ -40,15 +35,10 @@ pub async fn get_futures_quote(
     let symbol = symbol.to_string();
 
     cache
-        .get_or_fetch(
-            &cache_key,
-            cache::ttl::QUOTES,
-            cache::is_market_open(),
-            || async move {
-                let quote = providers.futures(&symbol).quote().await?;
-                serde_json::to_value(quote).map_err(|e| Box::new(e) as ServiceError)
-            },
-        )
+        .get_or_fetch(&cache_key, cache::ttl::QUOTES, true, || async move {
+            let quote = providers.futures(&symbol).quote().await?;
+            serde_json::to_value(quote).map_err(|e| Box::new(e) as ServiceError)
+        })
         .await
 }
 

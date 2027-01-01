@@ -32,6 +32,9 @@ pub mod periods;
 /// Percent-string parsing shared by the adapters that report `"N%"` values.
 pub mod percent;
 
+/// Session trimming shared by the adapters that serve one and five day charts.
+pub mod sessions;
+
 /// TLS-pinned WebSocket connect shared by the streaming sources.
 pub mod ws_tls;
 

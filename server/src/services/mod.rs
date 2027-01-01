@@ -62,9 +62,38 @@ pub fn lang_key(lang: Option<&str>) -> &str {
     lang.unwrap_or("en")
 }
 
+/// Whether a quote enrichment fetched everything it could: a symbol the
+/// quote endpoint does not know is final, any other failure is transient.
+pub fn enrichment_complete<'a>(
+    errors: impl IntoIterator<Item = &'a finance_query::SymbolError>,
+) -> bool {
+    errors
+        .into_iter()
+        .all(|error| error.category == finance_query::ErrorCategory::NotFound)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::lang_key;
+    use super::{enrichment_complete, lang_key};
+
+    fn error(category: &str) -> finance_query::SymbolError {
+        serde_json::from_value(serde_json::json!({ "category": category, "message": "x" })).unwrap()
+    }
+
+    #[test]
+    fn an_enrichment_missing_only_unknown_symbols_is_complete() {
+        assert!(enrichment_complete(&[error("not_found")]));
+        assert!(enrichment_complete(&[]));
+    }
+
+    #[test]
+    fn an_enrichment_with_a_transient_failure_is_incomplete() {
+        assert!(!enrichment_complete(&[
+            error("not_found"),
+            error("rate_limit")
+        ]));
+        assert!(!enrichment_complete(&[error("network")]));
+    }
 
     #[test]
     fn untranslated_requests_share_the_en_key() {

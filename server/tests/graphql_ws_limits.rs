@@ -9,6 +9,7 @@ use finance_query_server::{
     cache::Cache,
     graphql,
     limits::{MAX_SOCKETS_PER_CLIENT, MAX_WS_MESSAGE},
+    metrics::WEBSOCKET_CONNECTIONS,
     rate_limit::{RateLimitConfig, RateLimiterState, rate_limit_middleware},
 };
 use futures_util::{SinkExt, StreamExt};
@@ -80,6 +81,12 @@ fn subscribe(id: &str) -> Message {
     Message::text(format!(
         r#"{{"type":"subscribe","id":"{id}","payload":{{"query":"{{ __typename }}"}}}}"#
     ))
+}
+
+#[tokio::test]
+async fn an_open_socket_counts_as_a_websocket_connection() {
+    let _socket = connect(serve(60).await).await;
+    assert!(WEBSOCKET_CONNECTIONS.get() >= 1.0);
 }
 
 #[tokio::test]
