@@ -30,11 +30,9 @@ pub fn adx(highs: &[f64], lows: &[f64], closes: &[f64], period: usize) -> Result
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
-    if len < 2 * period {
-        return Err(IndicatorError::InsufficientData {
-            need: 2 * period,
-            got: len,
-        });
+    let need = period.saturating_mul(2);
+    if len < need {
+        return Err(IndicatorError::InsufficientData { need, got: len });
     }
 
     // Single-pass: compute TR/+DM/-DM inline, apply Wilder smoothing, accumulate DX,
@@ -132,5 +130,17 @@ mod tests {
         // Valid from index 2*14 - 1 = 27
         assert!(result[26].is_none());
         assert!(result[27].is_some());
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            adx(&BARS, &BARS, &BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData {
+                need: usize::MAX,
+                got: 30
+            })
+        ));
     }
 }

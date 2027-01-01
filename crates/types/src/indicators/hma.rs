@@ -33,7 +33,7 @@ pub fn hma(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     }
     let half_period = period / 2;
     let sqrt_period = (period as f64).sqrt() as usize;
-    let need = period + sqrt_period - 1;
+    let need = period.saturating_add(sqrt_period) - 1;
     if data.len() < need {
         return Err(IndicatorError::InsufficientData {
             need,
@@ -111,5 +111,14 @@ mod tests {
             ));
         }
         assert!(hma(&prices, 9).unwrap()[10].is_some());
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            hma(&BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData { need, got: 30 }) if need == usize::MAX - 1
+        ));
     }
 }

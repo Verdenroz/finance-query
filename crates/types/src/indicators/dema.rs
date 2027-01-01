@@ -26,21 +26,16 @@ use super::{IndicatorError, Result, ema::ema_raw, ensure_period};
 /// ```
 pub fn dema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    if data.len() < period {
+    let need = period.saturating_mul(2) - 1;
+    if data.len() < need {
         return Err(IndicatorError::InsufficientData {
-            need: period,
+            need,
             got: data.len(),
         });
     }
 
     // ema_raw returns only valid values (no Option/None padding)
     let ema1 = ema_raw(data, period); // len = N - (period-1)
-    if ema1.len() < period {
-        return Err(IndicatorError::InsufficientData {
-            need: 2 * period - 1,
-            got: data.len(),
-        });
-    }
     let ema2 = ema_raw(&ema1, period); // len = N - 2*(period-1)
 
     let mut result = vec![None; data.len()];
@@ -72,5 +67,27 @@ mod tests {
         assert!(result[2].is_none());
         assert!(result[3].is_none());
         assert!(result[4].is_some());
+    }
+
+    #[test]
+    fn dema_reports_the_full_warmup_as_its_need() {
+        let prices = [1.0; 39];
+        assert_eq!(crate::indicators::Indicator::dema(20).warmup_bars(), 39);
+        for len in [5, 38] {
+            assert!(matches!(
+                dema(&prices[..len], 20),
+                Err(IndicatorError::InsufficientData { need: 39, got }) if got == len
+            ));
+        }
+        assert!(dema(&prices, 20).unwrap()[38].is_some());
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            dema(&BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData { need, got: 30 }) if need == usize::MAX - 1
+        ));
     }
 }

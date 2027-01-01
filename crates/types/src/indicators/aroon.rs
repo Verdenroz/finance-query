@@ -48,7 +48,7 @@ pub fn aroon(highs: &[f64], lows: &[f64], period: usize) -> Result<AroonResult> 
     }
     if len <= period {
         return Err(IndicatorError::InsufficientData {
-            need: period + 1,
+            need: period.saturating_add(1),
             got: len,
         });
     }
@@ -121,5 +121,17 @@ mod tests {
         assert_eq!(result.down[3], Some(0.0));
         assert_eq!(result.up[4], Some(100.0));
         assert_eq!(result.down[4], Some(100.0));
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            aroon(&BARS, &BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData {
+                need: usize::MAX,
+                got: 30
+            })
+        ));
     }
 }

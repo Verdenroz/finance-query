@@ -22,9 +22,10 @@ use super::{IndicatorError, Result, ensure_period};
 /// ```
 pub fn cmo(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    if data.len() < period + 1 {
+    let need = period.saturating_add(1);
+    if data.len() < need {
         return Err(IndicatorError::InsufficientData {
-            need: period + 1,
+            need,
             got: data.len(),
         });
     }
@@ -125,5 +126,17 @@ mod tests {
         assert!(result[3].is_some());
         let val = result[3].unwrap();
         assert!((val - 33.333).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            cmo(&BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData {
+                need: usize::MAX,
+                got: 30
+            })
+        ));
     }
 }
