@@ -63,7 +63,7 @@ pub fn macd(data: &[f64], fast: usize, slow: usize, signal: usize) -> Result<Mac
         ));
     }
 
-    let min_data_points = slow + signal - 1;
+    let min_data_points = slow.saturating_add(signal) - 1;
     if data.len() < min_data_points {
         return Err(IndicatorError::InsufficientData {
             need: min_data_points,
@@ -182,5 +182,14 @@ mod tests {
                 Err(IndicatorError::InvalidParameter { param, .. }) if param == name
             ));
         }
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            macd(&BARS, 3, usize::MAX, 9),
+            Err(IndicatorError::InsufficientData { need, got: 30 }) if need == usize::MAX - 1
+        ));
     }
 }

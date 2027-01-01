@@ -35,7 +35,7 @@ pub fn coppock_curve(
     ensure_period("short_roc", short_roc)?;
     ensure_period("wma_period", wma_period)?;
     let roc_period = long_roc.max(short_roc);
-    let min_len = roc_period + wma_period;
+    let min_len = roc_period.saturating_add(wma_period);
     if data.len() < min_len {
         return Err(IndicatorError::InsufficientData {
             need: min_len,
@@ -126,5 +126,24 @@ mod tests {
         assert!(default[idx].is_some());
         assert!(custom[idx].is_some());
         assert_ne!(default[idx], custom[idx]);
+    }
+
+    #[test]
+    fn usize_max_periods_do_not_overflow() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            coppock_curve(&BARS, usize::MAX, 3, 3),
+            Err(IndicatorError::InsufficientData {
+                need: usize::MAX,
+                got: 30
+            })
+        ));
+        assert!(matches!(
+            coppock_curve(&BARS, 3, 3, usize::MAX),
+            Err(IndicatorError::InsufficientData {
+                need: usize::MAX,
+                got: 30
+            })
+        ));
     }
 }
