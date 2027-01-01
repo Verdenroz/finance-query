@@ -26,6 +26,7 @@ use finance_query_base::support::streaming::update::PriceUpdate;
 use pricing::{PricingData, PricingDecodeError};
 
 use crate::adapters::yahoo::common::yahoo_symbol;
+use finance_query_types::ticker_key;
 
 pub(crate) mod pricing;
 
@@ -44,9 +45,10 @@ impl StreamSource<PriceUpdate> for YahooStreamSource {
         "yahoo"
     }
 
-    /// Yahoo symbols are case-insensitive, so `aapl` and `AAPL` share one entry.
+    /// Keyed by [`ticker_key`], so `aapl` and `AAPL` share one entry while a
+    /// preferred share such as `TpC` stays apart from `TPC`.
     fn subscription_key(&self, symbol: &str) -> String {
-        symbol.trim().to_ascii_uppercase()
+        ticker_key(symbol.trim()).into_owned()
     }
 
     async fn run_session(
