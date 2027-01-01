@@ -66,9 +66,10 @@ pub(super) fn add_buying_power(
 impl BacktestEngine {
     /// Charge one bar of borrowed-capital cost against cash and the position.
     ///
-    /// Shorts pay to borrow the shares; a debit cash balance pays margin
-    /// interest. The fee is attributed to the position so it leaves via that
-    /// trade's P&L rather than vanishing from cash.
+    /// Shorts pay to borrow the shares; a debit cash balance, net of the
+    /// position's unreinvested dividends, pays margin interest. The fee is
+    /// attributed to the position so it leaves via that trade's P&L rather
+    /// than vanishing from cash.
     #[inline]
     pub(super) fn accrue_financing(
         &self,
@@ -89,7 +90,9 @@ impl BacktestEngine {
         } else {
             0.0
         };
-        let interest = (-*cash).max(0.0) * self.config.margin_interest_rate * per_bar;
+        let interest = (-(*cash + pos.unreinvested_dividends)).max(0.0)
+            * self.config.margin_interest_rate
+            * per_bar;
 
         let fee = borrow + interest;
         if fee > 0.0 {
@@ -539,5 +542,39 @@ mod tests {
                 result.final_equity,
             );
         }
+    }
+
+    #[test]
+    fn margin_interest_is_charged_on_the_debit_net_of_unreinvested_dividends() {
+        let candles = make_candles(&[100.0; 10]);
+        let dividends = vec![Dividend::__new(4, 5.0, None)];
+        let config = BacktestConfig {
+            margin_interest_rate: 0.10,
+            bars_per_year: 252.0,
+            ..levered_config(2.0)
+        };
+        let result = BacktestEngine::new(config)
+            .run_with_dividends("TEST", &candles, EnterLongHold, &dividends)
+            .unwrap();
+
+        let quantity = result
+            .open_position
+            .as_ref()
+            .expect("long stays open")
+            .quantity;
+        // Filled at bar 1's open and charged from bar 1; the dividend is held from bar 4.
+        let mut cash = 10_000.0 - quantity * 100.0;
+        let mut expected = 0.0;
+        for bar in 1..10 {
+            let unreinvested = if bar >= 4 { quantity * 5.0 } else { 0.0 };
+            let fee = (-(cash + unreinvested)).max(0.0) * 0.10 / 252.0;
+            cash -= fee;
+            expected += fee;
+        }
+        assert!(
+            (result.metrics.total_financing_cost - expected).abs() < 1e-9,
+            "{} != {expected}",
+            result.metrics.total_financing_cost
+        );
     }
 }

@@ -10,10 +10,15 @@ use crate::strategy::{SlotTable, Strategy};
 use finance_query_types::indicators::SeriesMap;
 use finance_query_types::{Candle, Dividend};
 
+/// A bar on the portfolio timeline: its timestamp and how many earlier bars
+/// of the same symbol share that timestamp.
+pub(super) type BarKey = (i64, usize);
+
 /// Per-symbol simulation state (private to the engine).
 pub(super) struct SymbolState<'m, S: Strategy> {
     pub(super) candles: Vec<Candle>,
     pub(super) dividends: Vec<Dividend>,
+    /// First candle index at each timestamp.
     pub(super) ts_index: HashMap<i64, usize>,
     pub(super) indicators: &'m SeriesMap,
     pub(super) slots: SlotTable<'m>,
@@ -48,6 +53,34 @@ pub(super) struct SymbolState<'m, S: Strategy> {
     pub(super) strategy_name: String,
 }
 
+impl<S: Strategy> SymbolState<'_, S> {
+    /// Candle index of `bar`, or `None` when the symbol has no such bar.
+    pub(super) fn bar_index(&self, (ts, occurrence): BarKey) -> Option<usize> {
+        let idx = self.ts_index.get(&ts)? + occurrence;
+        self.candles
+            .get(idx)
+            .filter(|c| c.timestamp == ts)
+            .map(|_| idx)
+    }
+
+    /// Candle index of `bar`, which must be one of the symbol's bars.
+    pub(super) fn index_of(&self, (ts, occurrence): BarKey) -> usize {
+        self.ts_index[&ts] + occurrence
+    }
+
+    /// The key of every candle, in order.
+    pub(super) fn bar_keys(&self) -> impl Iterator<Item = BarKey> + '_ {
+        self.candles.iter().scan(None::<BarKey>, |prev, c| {
+            let bar = match *prev {
+                Some((ts, n)) if ts == c.timestamp => (ts, n + 1),
+                _ => (c.timestamp, 0),
+            };
+            *prev = Some(bar);
+            Some(bar)
+        })
+    }
+}
+
 /// Notional available to a new entry: equity times `max_leverage` minus
 /// marked gross exposure, so aggregate exposure stays within the ceiling.
 ///
@@ -59,14 +92,14 @@ pub(super) struct SymbolState<'m, S: Strategy> {
 pub(super) fn compute_buying_power<S: Strategy>(
     cash: f64,
     states: &BTreeMap<String, SymbolState<'_, S>>,
-    timestamp: i64,
+    bar: BarKey,
     max_leverage: f64,
 ) -> f64 {
     let (value, gross) = states
         .values()
         .filter_map(|s| {
             s.position.as_ref().and_then(|pos| {
-                close_at_or_before(s, timestamp).map(|close| {
+                close_at_or_before(s, bar).map(|close| {
                     (
                         pos.current_value(close) + pos.unreinvested_dividends,
                         pos.quantity * close,
@@ -82,13 +115,13 @@ pub(super) fn compute_buying_power<S: Strategy>(
 pub(super) fn compute_portfolio_equity<S: Strategy>(
     cash: f64,
     states: &BTreeMap<String, SymbolState<'_, S>>,
-    timestamp: i64,
+    bar: BarKey,
 ) -> f64 {
     cash + states
         .values()
         .filter_map(|s| {
             s.position.as_ref().and_then(|pos| {
-                close_at_or_before(s, timestamp)
+                close_at_or_before(s, bar)
                     .map(|close| pos.current_value(close) + pos.unreinvested_dividends)
             })
         })
@@ -97,32 +130,31 @@ pub(super) fn compute_portfolio_equity<S: Strategy>(
 
 pub(super) fn last_valid_close<S: Strategy>(
     state: &SymbolState<'_, S>,
-    timestamp: i64,
+    bar: BarKey,
 ) -> Option<f64> {
-    let end = state.candles.partition_point(|c| c.timestamp <= timestamp);
-    state.candles[..end]
+    state.candles[..bars_through(state, bar)]
         .iter()
         .rev()
         .map(|c| c.close)
         .find(|close| close.is_finite() && *close > 0.0)
 }
 
+/// The close of `bar`, or of the symbol's last bar before it when the symbol
+/// does not trade on it.
 pub(super) fn close_at_or_before<S: Strategy>(
     state: &SymbolState<'_, S>,
-    timestamp: i64,
+    bar: BarKey,
 ) -> Option<f64> {
-    // Fast path: ts_index covers all candle timestamps.
-    if let Some(&idx) = state.ts_index.get(&timestamp) {
-        return Some(state.candles[idx].close);
-    }
-    // Slow path: timestamp falls between candle bars (e.g. portfolio timeline
-    // has a bar this symbol does not trade on); return the most recent prior close.
-    match state
-        .candles
-        .binary_search_by_key(&timestamp, |c| c.timestamp)
-    {
-        Ok(idx) | Err(idx) if idx > 0 => Some(state.candles[idx.saturating_sub(1)].close),
-        _ => None,
+    state.candles[..bars_through(state, bar)]
+        .last()
+        .map(|c| c.close)
+}
+
+/// Number of the symbol's bars at or before `bar` on the timeline.
+fn bars_through<S: Strategy>(state: &SymbolState<'_, S>, bar: BarKey) -> usize {
+    match state.bar_index(bar) {
+        Some(idx) => idx + 1,
+        None => state.candles.partition_point(|c| c.timestamp <= bar.0),
     }
 }
 
