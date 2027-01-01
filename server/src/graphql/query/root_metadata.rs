@@ -529,6 +529,10 @@ impl RootMetadataQuery {
         {
             return Err(bad_request("`startDate` must not be after `endDate`"));
         }
+        let from = from
+            .map(usize::try_from)
+            .transpose()
+            .map_err(|_| bad_request("`from` must not be negative"))?;
         let size = size.unwrap_or(100);
         if !(1..=100).contains(&size) {
             return Err(bad_request("`size` must be between 1 and 100"));
@@ -539,7 +543,7 @@ impl RootMetadataQuery {
             forms.as_deref().filter(|f| !f.trim().is_empty()),
             start_date,
             end_date,
-            from.map(|v| v.max(0) as usize),
+            from,
             Some(size as usize),
         )
         .await
@@ -557,7 +561,7 @@ impl RootMetadataQuery {
             })
             .collect();
         let total_hits = results.total.map(|v| v as i64);
-        let effective_from = from.map(|v| v.max(0) as usize).unwrap_or(0);
+        let effective_from = from.unwrap_or(0);
         let effective_size = hits.len();
         Ok(GqlEdgarSearchResults {
             total_hits,

@@ -274,12 +274,16 @@ impl TickerAnalysisQuery {
             String,
         >,
     ) -> Result<Vec<GqlEarningsTranscript>> {
+        let limit = limit
+            .map(u32::try_from)
+            .transpose()
+            .map_err(|_| bad_request("`limit` must not be negative"))?;
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         exec_gql(crate::services::transcripts::get_transcripts(
             &state.cache,
             &self.symbol,
-            limit.map(|l| l as u32),
+            limit,
             lang.as_deref(),
         ))
         .await

@@ -358,3 +358,41 @@ async fn a_blank_symbol_is_a_bad_request_on_every_single_symbol_root() {
         assert_eq!(status_of(&query).await, Some(400), "{query}");
     }
 }
+
+#[tokio::test]
+async fn a_negative_count_argument_is_a_bad_request() {
+    use finance_query::Provider;
+
+    // Nothing listens on the discard port, so an accepted call stays offline.
+    let mut builder = Providers::builder().providers([Provider::Yahoo, Provider::Edgar]);
+    for provider in [Provider::Yahoo, Provider::Edgar] {
+        builder = builder.endpoint(provider, "http://127.0.0.1:9");
+    }
+    let providers = Arc::new(builder.build().await.unwrap());
+    let schema = graphql::build_schema(AppState {
+        cache: Cache::new(None).await,
+        stream_hub: StreamHub::new(),
+        feed_hub: FeedHub::new(),
+        providers: Arc::clone(&providers),
+    });
+    for (query, param) in [
+        (
+            r#"{ ticker(symbol: "AAPL") { transcripts(limit: -1) { __typename } } }"#,
+            "`limit`",
+        ),
+        (
+            r#"{ edgarSearch(query: "iphone", from: -50) { totalHits } }"#,
+            "`from`",
+        ),
+    ] {
+        let response = providers.scope(schema.execute(query)).await;
+        let error = response.errors.first().expect(query);
+        assert!(error.message.contains(param), "{query}: {}", error.message);
+        let status = error
+            .extensions
+            .as_ref()
+            .and_then(|ext| ext.get("status"))
+            .and_then(|v| serde_json::to_value(v).ok());
+        assert_eq!(status, Some(serde_json::json!(400)), "{query}");
+    }
+}
