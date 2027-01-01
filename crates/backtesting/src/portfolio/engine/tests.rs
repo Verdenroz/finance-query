@@ -1178,3 +1178,45 @@ fn portfolio_logs_the_same_signals_as_the_single_symbol_engine() {
         assert_eq!(log(&portfolio.symbols["X"].signals), log(&single.signals));
     }
 }
+
+#[test]
+fn portfolio_margin_interest_is_charged_on_the_debit_net_of_unreinvested_dividends() {
+    let candles = make_candles(&[100.0; 10]);
+    let dividends = vec![Dividend::__new(candles[4].timestamp, 5.0, None)];
+    let config = BacktestConfig::builder()
+        .initial_capital(10_000.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .max_leverage(2.0)
+        .margin_interest_rate(0.10)
+        .bars_per_year(252.0)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(
+            &[SymbolData::new("X", candles).with_dividends(dividends)],
+            |_| TimedLongStrategy {
+                entry_idx: 0,
+                exit_idx: usize::MAX,
+            },
+        )
+        .unwrap();
+
+    let quantity = result.symbols["X"]
+        .open_position
+        .as_ref()
+        .expect("long stays open")
+        .quantity;
+    // Filled and first charged at bar 1; the dividend is held from bar 4.
+    let mut cash = 10_000.0 - quantity * 100.0;
+    let mut expected = 0.0;
+    for bar in 1..10 {
+        let unreinvested = if bar >= 4 { quantity * 5.0 } else { 0.0 };
+        let fee = (-(cash + unreinvested)).max(0.0) * 0.10 / 252.0;
+        cash -= fee;
+        expected += fee;
+    }
+    let charged = result.portfolio_metrics.total_financing_cost;
+    assert!((charged - expected).abs() < 1e-9, "{charged} != {expected}");
+}

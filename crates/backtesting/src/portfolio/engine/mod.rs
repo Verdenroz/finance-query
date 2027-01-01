@@ -249,11 +249,19 @@ impl PortfolioEngine {
                 )?;
             }
 
-            // Margin interest on a debit cash balance, split across open
-            // positions by gross exposure so it exits through their trades.
-            // Skipped when flat, matching the single-symbol engine.
+            // Margin interest on a debit cash balance net of unreinvested
+            // dividends, split across open positions by gross exposure so it
+            // exits through their trades. Skipped when flat, matching the
+            // single-symbol engine.
             if financing_enabled && self.config.base.margin_interest_rate > 0.0 {
-                let interest = (-cash).max(0.0) * self.config.base.margin_interest_rate * per_bar;
+                let dividends: f64 = states
+                    .values()
+                    .filter_map(|s| s.position.as_ref())
+                    .map(|pos| pos.unreinvested_dividends)
+                    .sum();
+                let interest = (-(cash + dividends)).max(0.0)
+                    * self.config.base.margin_interest_rate
+                    * per_bar;
                 if interest > 0.0 {
                     let grosses: Vec<(String, f64)> = states
                         .iter()
