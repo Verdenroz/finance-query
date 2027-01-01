@@ -80,7 +80,12 @@ pub(super) fn build_chart(
     interval: Option<Interval>,
     range: Option<TimeRange>,
 ) -> Chart {
-    let quote_currency = symbols::split_pair(market).map(|(_, quote)| quote.to_string());
+    let quote_currency = symbols::split_pair(market)
+        .map(|(_, quote)| quote.to_string())
+        .or_else(|| {
+            let (_, quote) = symbol.rsplit_once(['-', '/', '_'])?;
+            Some(symbols::quote_asset(quote))
+        });
     crypto_chart(&EXCHANGE, symbol, quote_currency, candles, interval, range)
 }
 

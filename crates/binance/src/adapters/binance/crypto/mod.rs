@@ -13,18 +13,13 @@ use super::symbols;
 /// `market_cap` and `circulating_supply` stay `None`: an exchange knows what
 /// trades on it, not how much of an asset exists. Route `CRYPTO` to CoinGecko
 /// if you need supply-side figures.
-pub(super) fn to_quote(id: &str, ticker: Ticker24hr) -> CryptoQuote {
-    let base = symbols::split_pair(&ticker.symbol)
-        .map(|(base, _)| base.to_string())
-        .unwrap_or_else(|| ticker.symbol.clone());
-    let name = symbols::asset_name(&base).map(str::to_string);
-
+pub(super) fn to_quote(id: &str, base_ticker: &str, ticker: Ticker24hr) -> CryptoQuote {
     let num = |s: &str| s.parse::<f64>().ok();
 
     init!(CryptoQuote {
         id: id.to_string(),
-        symbol: base,
-        name,
+        symbol: base_ticker.to_string(),
+        name: symbols::asset_name(base_ticker).map(str::to_string),
         price: num(&ticker.last_price),
         market_cap: None,
         volume_24h: num(&ticker.quote_volume),
@@ -44,8 +39,10 @@ pub(crate) async fn fetch_crypto_quote_response(
     id: &str,
     vs_currency: &str,
 ) -> Result<CryptoQuote> {
-    let market = symbols::pair(id, vs_currency)
-        .ok_or_else(|| Operation::CryptoQuote.not_supported(Provider::Binance))?;
+    let (Some(base), Some(market)) = (symbols::resolve_ticker(id), symbols::pair(id, vs_currency))
+    else {
+        return Err(Operation::CryptoQuote.not_supported(Provider::Binance));
+    };
     let ticker = super::client()?.ticker_24hr(&market).await?;
-    Ok(to_quote(id, ticker))
+    Ok(to_quote(id, &base, ticker))
 }
