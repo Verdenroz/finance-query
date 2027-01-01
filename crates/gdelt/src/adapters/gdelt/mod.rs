@@ -166,6 +166,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn article_search_asks_for_the_newest_first() {
+        let mut server = mockito::Server::new_async().await;
+        let mock = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "sort".into(),
+                "datedesc".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(serde_json::json!({"articles": []}).to_string())
+            .create_async()
+            .await;
+
+        test_client(&server.url())
+            .article_search("\"AAPL\"", "2w", 50)
+            .await
+            .unwrap();
+        mock.assert_async().await;
+    }
+
+    #[tokio::test]
     async fn throttled_response_maps_to_rate_limited() {
         let mut server = mockito::Server::new_async().await;
         let _m = server

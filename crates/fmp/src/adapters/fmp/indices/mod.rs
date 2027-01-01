@@ -174,8 +174,8 @@ fn change_to_canonical(
             date: c.date.as_deref().and_then(parse_date),
             added_symbol: c.symbol.filter(|_| added_security.is_some()),
             added_security,
-            removed_symbol: c.removed_ticker,
-            removed_security: c.removed_security,
+            removed_symbol: c.removed_ticker.filter(|s| !s.is_empty()),
+            removed_security: c.removed_security.filter(|s| !s.is_empty()),
             reason: c.reason,
         }
     )
@@ -214,6 +214,20 @@ mod tests {
         let change = change_to_canonical(dto);
         assert_eq!(change.added_symbol.as_deref(), Some("WDAY"));
         assert_eq!(change.removed_symbol.as_deref(), Some("AMTM"));
+    }
+
+    #[test]
+    fn an_addition_only_change_has_no_removed_symbol() {
+        let dto: HistoricalConstituentDTO = serde_json::from_value(serde_json::json!({
+            "symbol": "WDAY",
+            "addedSecurity": "Workday, Inc.",
+            "removedTicker": "",
+            "removedSecurity": ""
+        }))
+        .unwrap();
+        let change = change_to_canonical(dto);
+        assert_eq!(change.removed_symbol, None);
+        assert_eq!(change.removed_security, None);
     }
 
     #[test]

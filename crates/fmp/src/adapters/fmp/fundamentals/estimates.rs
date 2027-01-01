@@ -264,6 +264,7 @@ pub async fn fetch_earnings_surprises_response(symbol: &str) -> Result<Vec<Earni
     Ok(earnings_surprises(symbol)
         .await?
         .into_iter()
+        .filter(|dto| dto.actual_earning_result.is_some())
         .map(to_earnings_surprise)
         .collect())
 }
@@ -366,6 +367,41 @@ mod tests {
             .unwrap();
         assert_eq!(resp.len(), 1);
         assert!((resp[0].actual_earning_result.unwrap() - 2.18).abs() < 0.01);
+    }
+
+    #[tokio::test]
+    async fn earnings_surprises_skip_quarters_without_a_reported_actual() {
+        use finance_query_base::support::keys::{ScopedKey, scope};
+
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/stable/earnings")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "symbol".into(),
+                "AAPL".into(),
+            ))
+            .with_status(200)
+            .with_body(
+                serde_json::json!([
+                    {"date": "2025-01-30", "symbol": "AAPL", "epsActual": null, "epsEstimated": 2.35},
+                    {"date": "2024-10-31", "symbol": "AAPL", "epsActual": 1.64, "epsEstimated": 1.60}
+                ])
+                .to_string(),
+            )
+            .create_async()
+            .await;
+
+        let mut key = ScopedKey::new("test-key".into(), std::time::Duration::from_secs(5));
+        key.base_url = Some(server.url());
+        let surprises = scope(
+            std::sync::Arc::new([("fmp", key)].into_iter().collect()),
+            fetch_earnings_surprises_response("AAPL"),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(surprises.len(), 1, "{surprises:?}");
+        assert_eq!(surprises[0].actual_eps, Some(1.64));
     }
 
     #[test]

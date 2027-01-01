@@ -88,7 +88,8 @@ impl RootCommodityQuery {
     }
 
     /// An index's current constituent list, provider-routed via
-    /// `Providers::index()` (Wikipedia, S&P 500 only).
+    /// `Providers::index()`. Wikipedia serves the S&P 500 keyless; FMP serves
+    /// the Nasdaq 100 and Dow Jones when `FMP_API_KEY` is set.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn index_constituents(
         &self,

@@ -65,10 +65,10 @@ pub struct EdgarSubmissionsParams {
 pub struct EdgarFactsParams {
     /// Stock ticker symbol (e.g., "AAPL", "MSFT", "TSLA")
     pub symbol: String,
-    /// XBRL taxonomy (default: "us-gaap"); also try "ifrs-full" or "dei"
+    /// XBRL taxonomy (default: "us-gaap"); for "ifrs-full" or "dei", also pass `concepts`
     pub taxonomy: Option<String>,
     /// Comma-separated XBRL concept names to filter to (e.g. "Revenues,Assets");
-    /// omitted = curated defaults (headline financials)
+    /// omitted = headline us-gaap financial concepts
     pub concepts: Option<String>,
     /// Comma-separated GraphQL sub-fields to include per concept (e.g. "concept,dataPoints");
     /// omitted = curated default set
@@ -120,7 +120,8 @@ pub struct MarketCalendarParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct CommodityParams {
-    /// Commodity symbol (e.g. "GCUSD" for gold, "CLUSD" for crude oil)
+    /// Commodity symbol in Yahoo format (e.g. "GC=F" for gold, "CL=F" for crude oil).
+    /// FMP spells these "GCUSD" and "CLUSD"; Alpha Vantage takes names such as "WTI".
     pub symbol: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -128,7 +129,8 @@ pub struct CommodityParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct FuturesParams {
-    /// Futures contract symbol (e.g. "ESM26" for E-mini S&P June 2026)
+    /// Futures symbol in Yahoo format (e.g. "ES=F" for the E-mini S&P 500).
+    /// Massive takes contract tickers such as "ESZ6".
     pub symbol: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -146,7 +148,7 @@ pub struct ForexParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct IndexConstituentsParams {
-    /// Index symbol (e.g. "^GSPC" for the S&P 500; Wikipedia-backed, S&P 500 only)
+    /// Index symbol (e.g. "^GSPC" for the S&P 500). "^NDX" and "^DJI" need FMP_API_KEY.
     pub symbol: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -325,7 +327,7 @@ pub struct FailsToDeliverParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct ProtocolTvlParams {
-    /// CoinGecko coin id (e.g. aave)
+    /// DefiLlama protocol slug (e.g. aave, lido)
     pub id: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -333,7 +335,7 @@ pub struct ProtocolTvlParams {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct ProtocolTvlHistoryParams {
-    /// CoinGecko coin id (e.g. aave)
+    /// DefiLlama protocol slug (e.g. aave, lido)
     pub id: String,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -973,7 +975,7 @@ impl FinanceTools {
         .await
     }
 
-    #[tool(description = "Get similar stock recommendations and analyst ratings for a symbol.")]
+    #[tool(description = "Get similar stocks (peer tickers with a similarity score) for a symbol.")]
     async fn get_recommendations(
         &self,
         p: Parameters<RecommendationsParams>,
@@ -1198,7 +1200,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get fails-to-deliver records for a symbol. Uses FMP when FMP_API_KEY is set, keyless EDGAR otherwise."
+        description = "Get fails-to-deliver records for a symbol. Uses FMP when FMP_API_KEY is set, keyless EDGAR otherwise (requires EDGAR_EMAIL env var)."
     )]
     async fn get_fails_to_deliver(
         &self,
@@ -1236,7 +1238,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get a company's own press releases, distinct from get_news (press coverage). Routes through EDGAR 8-K exhibits, falling back to FMP/Alpha Vantage when configured."
+        description = "Get a company's own press releases, distinct from get_news (press coverage). Served by FMP when FMP_API_KEY is set, otherwise by EDGAR 8-K exhibits."
     )]
     async fn get_press_releases(
         &self,
@@ -1278,7 +1280,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get an index's current constituent list, provider-routed (Wikipedia, S&P 500 only)."
+        description = "Get an index's current constituent list. Wikipedia serves the S&P 500 keyless; FMP serves the Nasdaq 100 and Dow Jones when FMP_API_KEY is set."
     )]
     async fn get_index_constituents(
         &self,
@@ -1469,7 +1471,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get SEC EDGAR XBRL structured financial data (all reported accounting concepts) for a company. Requires EDGAR_EMAIL env var."
+        description = "Get SEC EDGAR XBRL structured financial data for a company: headline us-gaap concepts, or those named in `concepts`. Requires EDGAR_EMAIL env var."
     )]
     async fn get_edgar_facts(
         &self,
@@ -1644,7 +1646,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get reference detail for one symbol (name, exchange, SIC code, employees, list date)."
+        description = "Get reference detail for one symbol (name, exchange, employees; CIK and SIC code require EDGAR_EMAIL env var)."
     )]
     async fn get_symbol_details(
         &self,

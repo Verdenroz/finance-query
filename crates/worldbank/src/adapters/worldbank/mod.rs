@@ -160,7 +160,7 @@ mod tests {
         assert_eq!(series.series_id, "USA/NY.GDP.MKTP.CD");
         assert_eq!(
             series.title.as_deref(),
-            Some("GDP (current US$) — United States")
+            Some("GDP (current US$), United States")
         );
         assert_eq!(series.frequency, Some(SeriesFrequency::Annual));
         // Empty `unit` strings must not become an empty-string unit.

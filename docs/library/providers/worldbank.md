@@ -40,7 +40,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let gdp = providers.economic("USA/NY.GDP.MKTP.CD").series().await?;
 
-    println!("{}", gdp.title.unwrap_or_default());   // "GDP (current US$) — United States"
+    println!("{}", gdp.title.unwrap_or_default());   // "GDP (current US$), United States"
     for obs in &gdp.observations {
         println!("{} {:?}", obs.date, obs.value);    // "1960-01-01" Some(543300000000.0)
     }
@@ -90,7 +90,7 @@ Results come back as the provider-neutral [`EconomicSeries`](../economic.md), th
 | Field | Value from World Bank |
 |-------|----------------------|
 | `series_id` | The string you passed in |
-| `title` | Indicator name and country, e.g. `"GDP (current US$) — United States"` |
+| `title` | Indicator name and country, e.g. `"GDP (current US$), United States"` |
 | `units` | The API's `unit` field when it is populated (usually empty; most indicators state their unit in the title) |
 | `frequency` | `Annual`, `Quarterly`, or `Monthly`, inferred from the period labels |
 | `observations` | Chronological (oldest first), with `value: None` for periods the World Bank has no figure for |

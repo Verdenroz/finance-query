@@ -117,8 +117,8 @@ impl TickerCoreQuery {
     }
 
     /// This company's own press releases, distinct from `news` (press
-    /// coverage). Routes through EDGAR 8-K exhibits, falling back to
-    /// FMP/Alpha Vantage when configured.
+    /// coverage). Served by FMP when `FMP_API_KEY` is set, otherwise by EDGAR
+    /// 8-K exhibits.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn press_releases(
         &self,
