@@ -20,9 +20,11 @@ pub struct DividendAnalytics {
     pub payment_count: usize,
     /// Average dividend per payment
     pub average_payment: f64,
-    /// Compound Annual Growth Rate of the dividend amount.
+    /// Compound annual growth rate between the total paid in the first 12 months
+    /// of the range (from the first payment) and the total paid in the last 12
+    /// months (up to the most recent payment).
     ///
-    /// `None` when fewer than two payments spanning at least one year are available.
+    /// `None` when the payments do not fill two separate 12-month windows.
     pub cagr: Option<f64>,
     /// Most recent dividend payment
     #[cfg_attr(feature = "dataframe", dataframe(flatten))]
@@ -53,7 +55,7 @@ impl DividendAnalytics {
         let first = dividends.first().cloned();
         let last = dividends.last().cloned();
 
-        let cagr = compute_cagr(&first, &last);
+        let cagr = compute_cagr(dividends);
 
         Self {
             total_paid,
@@ -66,23 +68,39 @@ impl DividendAnalytics {
     }
 }
 
-/// Compute dividend CAGR between two payments.
-///
-/// Requires at least one full year between payments and both amounts > 0.
-fn compute_cagr(first: &Option<Dividend>, last: &Option<Dividend>) -> Option<f64> {
-    let first = first.as_ref()?;
-    let last = last.as_ref()?;
+const SECS_PER_YEAR: f64 = 31_557_600.0;
+// Payment dates drift by days year to year, so a window stops short of a full year
+// to keep the next year's matching payment out of it.
+const WINDOW_SECS: i64 = 350 * 86_400;
 
-    if first.amount <= 0.0 || last.amount <= 0.0 {
+/// Dividend CAGR between the first and last 12-month payment totals.
+fn compute_cagr(dividends: &[Dividend]) -> Option<f64> {
+    let first = dividends.first()?.timestamp;
+    let last = dividends.last()?.timestamp;
+    let last_window_start = dividends
+        .iter()
+        .find(|d| d.timestamp > last - WINDOW_SECS)?
+        .timestamp;
+    if last_window_start < first + WINDOW_SECS {
         return None;
     }
 
-    let years = (last.timestamp - first.timestamp) as f64 / 31_557_600.0; // seconds per Julian year
-    if years < 1.0 {
+    let first_total: f64 = dividends
+        .iter()
+        .take_while(|d| d.timestamp < first + WINDOW_SECS)
+        .map(|d| d.amount)
+        .sum();
+    let last_total: f64 = dividends
+        .iter()
+        .filter(|d| d.timestamp >= last_window_start)
+        .map(|d| d.amount)
+        .sum();
+    if first_total <= 0.0 || last_total <= 0.0 {
         return None;
     }
 
-    Some((last.amount / first.amount).powf(1.0 / years) - 1.0)
+    let years = (last_window_start - first) as f64 / SECS_PER_YEAR;
+    Some((last_total / first_total).powf(1.0 / years) - 1.0)
 }
 
 #[cfg(test)]
@@ -122,6 +140,34 @@ mod tests {
             (cagr - 0.10).abs() < 0.01,
             "expected ~10% CAGR, got {cagr:.4}"
         );
+    }
+
+    #[test]
+    fn cagr_compares_annual_totals_of_a_semi_annual_payer() {
+        let year = 31_557_600_i64;
+        let t0 = 1_600_000_000_i64;
+        let divs: Vec<Dividend> = (0..5)
+            .flat_map(|y| {
+                let growth = 1.05_f64.powi(y as i32);
+                [
+                    div(t0 + y * year, 0.4 * growth),
+                    div(t0 + y * year + year / 2, 0.6 * growth),
+                ]
+            })
+            .collect();
+        let cagr = DividendAnalytics::from_dividends(&divs).cagr.unwrap();
+        assert!(
+            (cagr - 0.05).abs() < 1e-9,
+            "expected 5% CAGR, got {cagr:.4}"
+        );
+    }
+
+    #[test]
+    fn cagr_needs_two_full_years_of_payments() {
+        let year = 31_557_600_i64;
+        let t0 = 1_600_000_000_i64;
+        let divs = [div(t0, 0.4), div(t0 + year / 2, 0.6), div(t0 + year, 0.42)];
+        assert!(DividendAnalytics::from_dividends(&divs).cagr.is_none());
     }
 
     #[test]

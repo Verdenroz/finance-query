@@ -26,28 +26,17 @@ use super::{IndicatorError, Result, ema::ema_raw, ensure_period};
 /// ```
 pub fn tema(data: &[f64], period: usize) -> Result<Vec<Option<f64>>> {
     ensure_period("period", period)?;
-    if data.len() < period {
+    let need = period.saturating_mul(3) - 2;
+    if data.len() < need {
         return Err(IndicatorError::InsufficientData {
-            need: period,
+            need,
             got: data.len(),
         });
     }
 
     // ema_raw returns only valid values, so no Option/None padding or filter_map is needed
     let ema1 = ema_raw(data, period); // len = N - (period-1)
-    if ema1.len() < period {
-        return Err(IndicatorError::InsufficientData {
-            need: 2 * period - 1,
-            got: data.len(),
-        });
-    }
     let ema2 = ema_raw(&ema1, period); // len = N - 2*(period-1)
-    if ema2.len() < period {
-        return Err(IndicatorError::InsufficientData {
-            need: 3 * period - 2,
-            got: data.len(),
-        });
-    }
     let ema3 = ema_raw(&ema2, period); // len = N - 3*(period-1)
 
     let mut result = vec![None; data.len()];
@@ -79,5 +68,27 @@ mod tests {
         assert!(result[0].is_none());
         assert!(result[5].is_none());
         assert!(result[6].is_some());
+    }
+
+    #[test]
+    fn tema_reports_the_full_warmup_as_its_need() {
+        let prices = [1.0; 58];
+        assert_eq!(crate::indicators::Indicator::tema(20).warmup_bars(), 58);
+        for len in [5, 57] {
+            assert!(matches!(
+                tema(&prices[..len], 20),
+                Err(IndicatorError::InsufficientData { need: 58, got }) if got == len
+            ));
+        }
+        assert!(tema(&prices, 20).unwrap()[57].is_some());
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            tema(&BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData { need, got: 30 }) if need == usize::MAX - 2
+        ));
     }
 }

@@ -163,10 +163,9 @@ impl RiskSummary {
         benchmark: Option<&[Candle]>,
         interval: crate::Interval,
     ) -> Self {
-        align::from_candles_with_offsets(
+        align::from_utc_candles(
             candles,
-            0,
-            benchmark.map(|b| (b, 0, periods_per_year(interval, TradingCalendar::Exchange))),
+            benchmark,
             interval,
             periods_per_year(interval, TradingCalendar::Exchange),
         )
@@ -374,6 +373,25 @@ mod tests {
         assert!((summary.tracking_error.unwrap() - expected_te.unwrap()).abs() < 1e-12);
         let unbenchmarked = RiskSummary::from_candles(&asset, None, crate::Interval::OneDay);
         assert_eq!(unbenchmarked.beta, None);
+    }
+
+    #[test]
+    fn from_candles_pairs_a_late_evening_bar_on_its_own_utc_date() {
+        let bench_returns = [0.01, -0.02, 0.03, -0.01, 0.02];
+        let asset_returns: Vec<f64> = bench_returns.iter().map(|r| 2.0 * r).collect();
+        let asset: Vec<Candle> = closes_from_returns(&asset_returns)
+            .iter()
+            .enumerate()
+            .map(|(d, &c)| daily(d as i64, 84_600, c))
+            .collect();
+        let bench: Vec<Candle> = closes_from_returns(&bench_returns)
+            .iter()
+            .enumerate()
+            .map(|(d, &c)| daily(d as i64, 0, c))
+            .collect();
+
+        let summary = RiskSummary::from_candles(&asset, Some(&bench), crate::Interval::OneDay);
+        assert!((summary.beta.unwrap() - 2.0).abs() < 1e-12);
     }
 
     #[test]

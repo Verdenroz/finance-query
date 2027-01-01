@@ -44,7 +44,10 @@ pub fn stochastic_rsi(
     ensure_period("stoch_period", stoch_period)?;
     ensure_period("k_period", k_period)?;
     ensure_period("d_period", d_period)?;
-    let min_len = rsi_period + stoch_period + k_period - 1;
+    let min_len = rsi_period
+        .saturating_add(stoch_period)
+        .saturating_add(k_period)
+        - 1;
     if data.len() < min_len {
         return Err(IndicatorError::InsufficientData {
             need: min_len,
@@ -81,9 +84,12 @@ pub(crate) fn stochastic_rsi_from_rsi_dense(
     ensure_period("k_period", k_period)?;
     ensure_period("d_period", d_period)?;
     let rsi_len = rsi_dense.len();
-    if rsi_len < stoch_period + k_period - 1 {
+    if rsi_len < stoch_period.saturating_add(k_period) - 1 {
         return Err(IndicatorError::InsufficientData {
-            need: rsi_period + stoch_period + k_period - 1,
+            need: rsi_period
+                .saturating_add(stoch_period)
+                .saturating_add(k_period)
+                - 1,
             got: len,
         });
     }
@@ -150,7 +156,7 @@ pub(crate) fn stochastic_rsi_from_rsi_dense(
         k_line.clone()
     } else {
         let d_raw = sma_raw(&k_dense, d_period);
-        let d_start = k_valid_start + d_period - 1;
+        let d_start = k_valid_start.saturating_add(d_period - 1);
         let mut d_line = vec![None; len];
         for (j, &val) in d_raw.iter().enumerate() {
             let idx = j + d_start;
@@ -218,5 +224,16 @@ mod tests {
         assert!(k_first.is_some());
         assert!(d_first.is_some());
         assert!(d_first.unwrap() >= k_first.unwrap());
+    }
+
+    #[test]
+    fn usize_max_periods_do_not_overflow() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            stochastic_rsi(&BARS, usize::MAX, 3, 3, 3),
+            Err(IndicatorError::InsufficientData { need, got: 30 }) if need == usize::MAX - 1
+        ));
+        let result = stochastic_rsi(&BARS, 3, 3, 3, usize::MAX).unwrap();
+        assert!(result.d.iter().all(Option::is_none));
     }
 }

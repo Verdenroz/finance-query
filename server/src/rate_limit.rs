@@ -321,6 +321,22 @@ impl Drop for SocketPermit {
     }
 }
 
+#[cfg(test)]
+impl ClientQuota {
+    /// A quota of one request per minute, already spent.
+    pub(crate) fn spent() -> Self {
+        let quota = Self {
+            limiter: RateLimiterState::new(RateLimitConfig {
+                requests_per_minute: 1,
+                trust_forwarded_for: false,
+            }),
+            ip: IpAddr::from(std::net::Ipv4Addr::LOCALHOST),
+        };
+        let _ = quota.charge();
+        quota
+    }
+}
+
 /// Entry points for `benches/soothfast_services.rs`; not a stable API.
 #[doc(hidden)]
 pub mod bench_hooks {

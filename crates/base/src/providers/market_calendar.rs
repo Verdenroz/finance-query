@@ -21,9 +21,11 @@ const SUPPORTED_YEARS: RangeInclusive<i32> = 1900..=2200;
 /// Computes holidays for years 1900 through 2200. A range reaching outside
 /// them is an invalid parameter.
 ///
-/// Apart from Juneteenth, listed from 2022, every year follows the current NYSE
-/// schedule, so earlier years are approximate. Martin Luther King Jr. Day, for
-/// example, was first observed in 1998.
+/// Martin Luther King Jr. Day is listed from 1998, Juneteenth from 2022, and
+/// Washington's Birthday and Memorial Day fall on Mondays from 1971 (February
+/// 22 and May 30 before). Unscheduled full-day closures are listed from 1970.
+/// Years before 1970 omit holidays the NYSE no longer observes, so they are
+/// approximate.
 #[doc(hidden)]
 pub struct LocalMarketCalendarProvider;
 
@@ -120,18 +122,41 @@ pub(crate) fn is_full_holiday(date: NaiveDate) -> bool {
         .any(|(day, _)| *day == date)
 }
 
+/// Unscheduled full-day NYSE closures from 1970, per the NYSE closings history.
+const SPECIAL_CLOSURES: &[((i32, u32, u32), &str)] = &[
+    ((1972, 11, 7), "Presidential Election Day"),
+    ((1972, 12, 28), "Funeral of President Truman"),
+    ((1973, 1, 25), "Funeral of President Johnson"),
+    ((1976, 11, 2), "Presidential Election Day"),
+    ((1977, 7, 14), "New York City blackout"),
+    ((1980, 11, 4), "Presidential Election Day"),
+    ((1985, 9, 27), "Hurricane Gloria"),
+    ((1994, 4, 27), "Funeral of President Nixon"),
+    ((2001, 9, 11), "September 11 attacks"),
+    ((2001, 9, 12), "September 11 attacks"),
+    ((2001, 9, 13), "September 11 attacks"),
+    ((2001, 9, 14), "September 11 attacks"),
+    ((2004, 6, 11), "Funeral of President Reagan"),
+    ((2007, 1, 2), "Funeral of President Ford"),
+    ((2012, 10, 29), "Hurricane Sandy"),
+    ((2012, 10, 30), "Hurricane Sandy"),
+    ((2018, 12, 5), "Funeral of President George H. W. Bush"),
+    ((2025, 1, 9), "Funeral of President Carter"),
+];
+
 fn year_calendar(year: i32) -> (Holidays, Holidays) {
-    let mut full = vec![
-        (
-            nth_weekday(year, 1, Weekday::Mon, 3),
-            "Martin Luther King Jr. Day",
-        ),
+    let (washington, memorial) = if year >= 1971 {
         (
             nth_weekday(year, 2, Weekday::Mon, 3),
-            "Washington's Birthday",
-        ),
+            last_weekday(year, 5, Weekday::Mon),
+        )
+    } else {
+        (observed(ymd(year, 2, 22)), observed(ymd(year, 5, 30)))
+    };
+    let mut full = vec![
+        (washington, "Washington's Birthday"),
         (good_friday(year), "Good Friday"),
-        (last_weekday(year, 5, Weekday::Mon), "Memorial Day"),
+        (memorial, "Memorial Day"),
         (observed(ymd(year, 7, 4)), "Independence Day"),
         (nth_weekday(year, 9, Weekday::Mon, 1), "Labor Day"),
         (nth_weekday(year, 11, Weekday::Thu, 4), "Thanksgiving Day"),
@@ -142,12 +167,24 @@ fn year_calendar(year: i32) -> (Holidays, Holidays) {
     if new_year.weekday() != Weekday::Sat {
         full.push((observed(new_year), "New Year's Day"));
     }
+    if year >= 1998 {
+        full.push((
+            nth_weekday(year, 1, Weekday::Mon, 3),
+            "Martin Luther King Jr. Day",
+        ));
+    }
     if year >= 2022 {
         full.push((
             observed(ymd(year, 6, 19)),
             "Juneteenth National Independence Day",
         ));
     }
+    full.extend(
+        SPECIAL_CLOSURES
+            .iter()
+            .filter(|((y, _, _), _)| *y == year)
+            .map(|&((y, m, d), name)| (ymd(y, m, d), name)),
+    );
 
     let mut early = Vec::new();
     let thanksgiving = nth_weekday(year, 11, Weekday::Thu, 4);
@@ -294,6 +331,69 @@ mod tests {
         let (full, early) = year_calendar(2027);
         assert!(full.iter().any(|(d, _)| *d == ymd(2027, 12, 24)));
         assert!(!early.iter().any(|(_, name)| *name == "Christmas Eve"));
+    }
+
+    fn closed_days(start: NaiveDate, end: NaiveDate) -> Vec<NaiveDate> {
+        holidays_in_range(start, end)
+            .into_iter()
+            .filter(|e| {
+                matches!(
+                    e.detail,
+                    CalendarDetail::MarketHoliday {
+                        status: Some(HolidayStatus::Closed),
+                        ..
+                    }
+                )
+            })
+            .filter_map(|e| e.date)
+            .collect()
+    }
+
+    #[test]
+    fn january_1990_has_no_martin_luther_king_jr_day() {
+        assert_eq!(
+            closed_days(ymd(1990, 1, 1), ymd(1990, 1, 31)),
+            [ymd(1990, 1, 1)]
+        );
+    }
+
+    #[test]
+    fn january_2025_closes_for_the_carter_day_of_mourning() {
+        assert_eq!(
+            closed_days(ymd(2025, 1, 1), ymd(2025, 1, 31)),
+            [ymd(2025, 1, 1), ymd(2025, 1, 9), ymd(2025, 1, 20)]
+        );
+    }
+
+    #[test]
+    fn washingtons_birthday_falls_on_february_22_before_1971() {
+        // February 22, 1970 is a Sunday.
+        assert_eq!(
+            closed_days(ymd(1970, 2, 1), ymd(1970, 2, 28)),
+            [ymd(1970, 2, 23)]
+        );
+        assert_eq!(
+            closed_days(ymd(1971, 2, 1), ymd(1971, 2, 28)),
+            [ymd(1971, 2, 15)]
+        );
+    }
+
+    #[test]
+    fn special_closures_are_full_holidays() {
+        for date in [
+            ymd(1977, 7, 14),
+            ymd(1985, 9, 27),
+            ymd(2001, 9, 11),
+            ymd(2001, 9, 14),
+            ymd(2007, 1, 2),
+            ymd(2012, 10, 30),
+            ymd(2018, 12, 5),
+            ymd(2025, 1, 9),
+        ] {
+            assert!(is_full_holiday(date), "{date}");
+        }
+        assert!(!is_full_holiday(ymd(1997, 1, 20)));
+        assert!(is_full_holiday(ymd(1998, 1, 19)));
     }
 
     #[tokio::test]
