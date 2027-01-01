@@ -54,8 +54,13 @@ pub(crate) fn quote_to_canonical(
         exchange: q.exchange,
         ..Default::default()
     });
+    let symbol = if q.symbol == symbol {
+        q.symbol
+    } else {
+        symbol.to_string()
+    };
     init!(QuoteSummaryResponse {
-        symbol: symbol.to_string(),
+        symbol,
         price: Some(Box::new(price)),
         summary_detail: Some(Box::new(summary_detail)),
         ..Default::default()
