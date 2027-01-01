@@ -22,6 +22,12 @@ async fn filings_services_shape_provider_responses_and_map_errors() {
         )
         .create_async()
         .await;
+    let house_trades = server
+        .mock("GET", "/stable/house-trades")
+        .match_query(Matcher::UrlEncoded("symbol".into(), "AAPL".into()))
+        .with_body("[]")
+        .create_async()
+        .await;
     let ftd = server
         .mock("GET", "/api/v4/fail_to_deliver")
         .match_query(Matcher::UrlEncoded("symbol".into(), "GME".into()))
@@ -75,6 +81,7 @@ async fn filings_services_shape_provider_responses_and_map_errors() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["symbol"], "AAPL");
     trades.assert_async().await;
+    house_trades.assert_async().await;
 
     let value = filings::get_fails_to_deliver(&cache, &providers, "GME")
         .await
