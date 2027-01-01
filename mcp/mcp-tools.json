@@ -124,7 +124,7 @@
     },
     {
       "name": "get_chart",
-      "description": "Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only, no start/end).",
+      "description": "Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only; start/end are rejected), each with its own pageInfo.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -218,7 +218,7 @@
             "type": "string"
           },
           "symbol": {
-            "description": "Commodity symbol (e.g. \"GCUSD\" for gold, \"CLUSD\" for crude oil)",
+            "description": "Commodity symbol in Yahoo format (e.g. \"GC=F\" for gold, \"CL=F\" for crude oil).\nFMP spells these \"GCUSD\" and \"CLUSD\"; Alpha Vantage takes names such as \"WTI\".",
             "type": "string"
           }
         },
@@ -229,7 +229,7 @@
     },
     {
       "name": "get_company_profile",
-      "description": "A company's identity/classification profile (name, description, asset type, exchange, currency, country, sector, industry, market capitalization).",
+      "description": "Get a company's identity/classification profile (name, description, asset type, exchange, currency, country, sector, industry, market capitalization).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -249,7 +249,7 @@
     },
     {
       "name": "get_congressional_trades",
-      "description": "Congressional trading disclosures for a symbol, FMP when keyed and keyless House PTR filings otherwise.",
+      "description": "Get congressional trading disclosures for a symbol. Uses FMP when FMP_API_KEY is set, keyless House PTR filings otherwise.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -312,7 +312,7 @@
     },
     {
       "name": "get_crypto_news",
-      "description": "Market-wide crypto news (FMP when FMP_API_KEY is set, otherwise GDELT).",
+      "description": "Get market-wide crypto news (FMP when FMP_API_KEY is set, otherwise GDELT).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -394,7 +394,7 @@
     },
     {
       "name": "get_earnings_surprises",
-      "description": "A stock's earnings-surprise history (actual vs. estimated EPS).",
+      "description": "Get a stock's earnings-surprise history (actual vs. estimated EPS).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -414,7 +414,7 @@
     },
     {
       "name": "get_earnings_transcript",
-      "description": "An earnings call transcript for a symbol, latest when quarter and year are omitted.",
+      "description": "Get an earnings call transcript for a symbol. Provide quarter and year for a specific call, or omit both for the latest (Yahoo only).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -455,12 +455,12 @@
     },
     {
       "name": "get_edgar_facts",
-      "description": "Get SEC EDGAR XBRL structured financial data (all reported accounting concepts) for a company. Requires EDGAR_EMAIL env var.",
+      "description": "Get SEC EDGAR XBRL structured financial data for a company: headline us-gaap concepts, or those named in `concepts`. Requires EDGAR_EMAIL env var.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "concepts": {
-            "description": "Comma-separated XBRL concept names to filter to (e.g. \"Revenues,Assets\");\nomitted = curated defaults (headline financials)",
+            "description": "Comma-separated XBRL concept names to filter to (e.g. \"Revenues,Assets\");\nomitted = headline us-gaap financial concepts",
             "type": "string"
           },
           "cursor": {
@@ -482,7 +482,7 @@
             "type": "string"
           },
           "taxonomy": {
-            "description": "XBRL taxonomy (default: \"us-gaap\"); also try \"ifrs-full\" or \"dei\"",
+            "description": "XBRL taxonomy (default: \"us-gaap\"); for \"ifrs-full\" or \"dei\", also pass `concepts`",
             "type": "string"
           }
         },
@@ -583,7 +583,7 @@
     },
     {
       "name": "get_executive_compensation",
-      "description": "Disclosed executive compensation by year.",
+      "description": "Get disclosed executive compensation by year for a symbol.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -613,7 +613,7 @@
     },
     {
       "name": "get_fails_to_deliver",
-      "description": "Fails-to-deliver records for a symbol, FMP when keyed and keyless EDGAR otherwise.",
+      "description": "Get fails-to-deliver records for a symbol. Uses FMP when FMP_API_KEY is set, keyless EDGAR otherwise (requires EDGAR_EMAIL env var).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -775,7 +775,7 @@
     },
     {
       "name": "get_forex",
-      "description": "A currency pair's current exchange rate, provider-routed (Capability::FOREX).",
+      "description": "Get a currency pair's current exchange rate, provider-routed (Capability::FOREX).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -800,7 +800,7 @@
     },
     {
       "name": "get_forex_news",
-      "description": "Market-wide forex news (FMP when FMP_API_KEY is set, otherwise GDELT).",
+      "description": "Get market-wide forex news (FMP when FMP_API_KEY is set, otherwise GDELT).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -872,7 +872,7 @@
             "type": "string"
           },
           "symbol": {
-            "description": "Futures contract symbol (e.g. \"ESM26\" for E-mini S&P June 2026)",
+            "description": "Futures symbol in Yahoo format (e.g. \"ES=F\" for the E-mini S&P 500).\nMassive takes contract tickers such as \"ESZ6\".",
             "type": "string"
           }
         },
@@ -883,7 +883,7 @@
     },
     {
       "name": "get_grading_actions",
-      "description": "Provider-routed analyst upgrades and downgrades.",
+      "description": "Get provider-routed analyst upgrades and downgrades for a symbol.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -962,7 +962,7 @@
     },
     {
       "name": "get_index_constituent_changes",
-      "description": "Additions and removals from an index's constituent list.",
+      "description": "Get additions and removals from an index's constituent list.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -992,7 +992,7 @@
     },
     {
       "name": "get_index_constituents",
-      "description": "Get an index's current constituent list, provider-routed (Wikipedia, S&P 500 only).",
+      "description": "Get an index's current constituent list. Wikipedia serves the S&P 500 keyless; FMP serves the Nasdaq 100 and Dow Jones when FMP_API_KEY is set.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1001,7 +1001,7 @@
             "type": "string"
           },
           "symbol": {
-            "description": "Index symbol (e.g. \"^GSPC\" for the S&P 500; Wikipedia-backed, S&P 500 only)",
+            "description": "Index symbol (e.g. \"^GSPC\" for the S&P 500). \"^NDX\" and \"^DJI\" need FMP_API_KEY.",
             "type": "string"
           }
         },
@@ -1294,7 +1294,7 @@
     },
     {
       "name": "get_key_metrics_ttm",
-      "description": "Trailing-twelve-month key metrics.",
+      "description": "Get trailing-twelve-month key metrics for a symbol.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1540,7 +1540,7 @@
     },
     {
       "name": "get_press_releases",
-      "description": "Get a company's own press releases, distinct from get_news (press coverage). Routes through EDGAR 8-K exhibits, falling back to FMP/Alpha Vantage when configured.",
+      "description": "Get a company's own press releases, distinct from get_news (press coverage). Served by FMP when FMP_API_KEY is set, otherwise by EDGAR 8-K exhibits.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1586,7 +1586,7 @@
     },
     {
       "name": "get_price_target_summary",
-      "description": "Analyst price-target counts and averages per window.",
+      "description": "Get analyst price-target counts and averages per window (FMP only, requires FMP_API_KEY).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1606,7 +1606,7 @@
     },
     {
       "name": "get_protocol_tvl",
-      "description": "A DeFi protocol's total value locked and per-chain split.",
+      "description": "Get a DeFi protocol's total value locked and per-chain split (DefiLlama, keyless).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1615,7 +1615,7 @@
             "type": "string"
           },
           "id": {
-            "description": "CoinGecko coin id (e.g. aave)",
+            "description": "DefiLlama protocol slug (e.g. aave, lido)",
             "type": "string"
           }
         },
@@ -1626,7 +1626,7 @@
     },
     {
       "name": "get_protocol_tvl_history",
-      "description": "A DeFi protocol's TVL history, oldest first.",
+      "description": "Get a DeFi protocol's TVL history, oldest first (DefiLlama, keyless).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1639,7 +1639,7 @@
             "type": "string"
           },
           "id": {
-            "description": "CoinGecko coin id (e.g. aave)",
+            "description": "DefiLlama protocol slug (e.g. aave, lido)",
             "type": "string"
           },
           "limit": {
@@ -1710,7 +1710,7 @@
     },
     {
       "name": "get_ratios_ttm",
-      "description": "Trailing-twelve-month financial ratios.",
+      "description": "Get trailing-twelve-month financial ratios for a symbol.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1730,7 +1730,7 @@
     },
     {
       "name": "get_recommendations",
-      "description": "Get similar stock recommendations and analyst ratings for a symbol.",
+      "description": "Get similar stocks (peer tickers with a similarity score) for a symbol.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1914,7 +1914,7 @@
     },
     {
       "name": "get_sector_performance_history",
-      "description": "Sector performance per session.",
+      "description": "Get sector performance per session, most recent first.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1933,7 +1933,7 @@
     },
     {
       "name": "get_short_volume",
-      "description": "Daily FINRA short-sale volume for a symbol, keyless.",
+      "description": "Get daily FINRA short-sale volume for a symbol (keyless).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2071,7 +2071,7 @@
     },
     {
       "name": "get_symbol_details",
-      "description": "Reference detail for one symbol.",
+      "description": "Get reference detail for one symbol (name, exchange, employees; CIK and SIC code require EDGAR_EMAIL env var).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2314,7 +2314,7 @@
     },
     {
       "name": "run_backtest",
-      "description": "Run a backtest of a prebuilt or custom JSON-spec trading strategy against a symbol's historical data.",
+      "description": "Run a backtest of a prebuilt trading strategy (SMA/RSI/MACD/Bollinger/SuperTrend/Donchian) or a custom JSON strategy spec against a symbol's historical data. Returns summary performance metrics, a paginated equity curve, and a paginated trade list.",
       "inputSchema": {
         "type": "object",
         "properties": {
