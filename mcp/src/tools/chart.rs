@@ -196,11 +196,9 @@ async fn get_one_chart(
 }
 
 /// Whether a batch item keeps its nested `chart`: true unless `fields` names
-/// nothing but `symbol`.
+/// `symbol` and nothing else.
 fn wants_chart_field(field_list: Option<&[String]>) -> bool {
-    field_list
-        .map(|fs| fs.iter().any(|f| f != "symbol"))
-        .unwrap_or(true)
+    field_list.is_none_or(|fs| fs.is_empty() || fs.iter().any(|f| f != "symbol"))
 }
 
 /// Build the selection for a batch charts response: `charts` is a
@@ -485,6 +483,15 @@ mod tests {
 
         assert!(query.contains("candles(first: 25)"), "{query}");
         assert!(query.contains("pageInfo"), "{query}");
+    }
+
+    #[test]
+    fn batch_chart_query_with_empty_fields_keeps_the_chart() {
+        let syms = fields(&["AAPL", "MSFT"]);
+        let empty = Some(String::new());
+        let query = batch_chart_query(&syms, None, None, empty, None, None).unwrap();
+
+        assert!(query.contains("candles(first: 25)"), "{query}");
     }
 
     #[test]

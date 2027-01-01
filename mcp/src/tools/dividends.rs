@@ -122,10 +122,8 @@ fn batch_dividends_query(
 
     let field_list = parse_fields(fields);
     // Only `symbol` alone leaves the dividends out; any other name keeps them.
-    let want_dividends = field_list
-        .as_ref()
-        .map(|fs| fs.iter().any(|f| f != "symbol"))
-        .unwrap_or(true);
+    let want_dividends =
+        field_list.is_none_or(|fs| fs.is_empty() || fs.iter().any(|f| f != "symbol"));
     let selection = build_batch_dividends_selection(want_dividends);
 
     let syms_literal = gql_string_list_literal(syms);
@@ -209,6 +207,49 @@ mod tests {
     fn batch_dividends_default_to_the_full_history() {
         let query = batch_dividends_query(&fields(&["AAPL", "KO"]), None, None).unwrap();
         assert!(query.contains("range: MAX"), "{query}");
+    }
+
+    fn batch_response(count: usize) -> Value {
+        let dividends: Vec<Value> = (0..count).map(|i| json!({"timestamp": i})).collect();
+        json!({
+            "dividends": {"edges": [{"node": {"symbol": "KO", "dividends": dividends}}]},
+            "errors": [],
+        })
+    }
+
+    #[test]
+    fn batch_dividends_are_capped_per_symbol_with_page_info() {
+        let data = page_batch_dividends(batch_response(30), 0, 25);
+        let list = &data["dividends"][0]["dividends"];
+
+        assert_eq!(list["items"].as_array().map(Vec::len), Some(25), "{data}");
+        assert_eq!(list["pageInfo"]["hasNextPage"], true);
+        assert_eq!(
+            list["pageInfo"]["endCursor"],
+            OpaqueCursor(24usize).encode_cursor()
+        );
+    }
+
+    #[test]
+    fn batch_dividends_cursor_resumes_after_its_offset() {
+        let cursor = OpaqueCursor(24usize).encode_cursor();
+        let data = page_batch_dividends(batch_response(30), page_start(Some(&cursor)).unwrap(), 25);
+        let list = &data["dividends"][0]["dividends"];
+
+        assert_eq!(list["items"][0]["timestamp"], 25, "{data}");
+        assert_eq!(list["pageInfo"]["hasNextPage"], false);
+    }
+
+    #[test]
+    fn a_malformed_batch_cursor_is_invalid_params() {
+        let err = page_start(Some("not a cursor")).unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
+    }
+
+    #[test]
+    fn batch_dividends_with_empty_fields_keep_the_dividends() {
+        let query = batch_dividends_query(&fields(&["AAPL"]), None, Some(String::new())).unwrap();
+        assert!(query.contains("dividends { timestamp amount }"), "{query}");
     }
 
     fn batch_response(count: usize) -> Value {
