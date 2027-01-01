@@ -1,6 +1,7 @@
 use finance_query::{Capability, Provider, Providers};
 use finance_query_server::cache::Cache;
 use finance_query_server::services::fred;
+use finance_query_server::{AppState, FeedHub, StreamHub, graphql};
 use mockito::{Matcher, Server};
 use serde_json::json;
 use std::sync::Arc;
@@ -41,11 +42,26 @@ async fn fred_as_of_service_shapes_vintage_series_and_maps_errors() {
     let value = fred::get_series_as_of(&cache, &providers, "GDP", "2024-01-15".parse().unwrap())
         .await
         .unwrap();
-    assert_eq!(value["seriesId"], "GDP");
+    assert_eq!(value["id"], "GDP");
     let observations = value["observations"].as_array().unwrap();
     assert_eq!(observations[0]["date"], "2023-07-01");
     assert_eq!(observations[0]["value"], 27610.1);
     vintage.assert_async().await;
+
+    let schema = graphql::build_schema(AppState {
+        cache: Cache::new(None).await,
+        stream_hub: StreamHub::new(),
+        feed_hub: FeedHub::new(),
+        providers: Arc::clone(&providers),
+    });
+    let response = schema
+        .execute(r#"{ fredSeries(id: "GDP", asOf: "2024-01-15") { id } }"#)
+        .await;
+    assert!(response.errors.is_empty(), "{:?}", response.errors);
+    assert_eq!(
+        response.data.into_json().unwrap(),
+        json!({"fredSeries": {"id": "GDP"}})
+    );
 
     server.reset();
     let failing = server

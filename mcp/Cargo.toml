@@ -71,6 +71,7 @@ axum = "0.8"
 soothfast = { version = "0.17.1", features = ["runner"] }
 mockito.workspace = true
 tower = "0.5"
+mockito.workspace = true
 
 [[bench]]
 name = "soothfast-routes"
