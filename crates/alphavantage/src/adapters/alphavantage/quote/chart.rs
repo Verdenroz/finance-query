@@ -1,12 +1,14 @@
 //! Chart endpoints: time series bars as canonical candles.
 
-use chrono::{Datelike, TimeZone};
+use chrono::{DateTime, Datelike, TimeZone, Utc};
 use chrono_tz::Tz;
 use finance_query_base::error::Result;
 use finance_query_base::init;
 use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::Operation;
-use finance_query_base::support::common::dates::{epoch_day_of, midnight_epoch, parse_date};
+use finance_query_base::support::calendar::new_york_date;
+use finance_query_base::support::common::dates::parse_date;
+use finance_query_base::support::common::sessions::last_sessions;
 use finance_query_base::{Interval, TimeRange};
 
 use super::super::models::*;
@@ -88,53 +90,35 @@ async fn fetch_candles(
 }
 
 /// Earliest timestamp `range` keeps, counted back from the newest bar so a range
-/// requested outside trading hours still covers the latest session.
-fn range_cutoff(range: TimeRange, newest: i64) -> Option<i64> {
+/// requested outside trading hours still covers the latest session. Year to date
+/// starts on January 1 of the New York date of `now`.
+fn range_cutoff(range: TimeRange, newest: i64, now: DateTime<Utc>) -> Option<i64> {
     match range {
         TimeRange::Max => None,
-        TimeRange::YearToDate => epoch_day_of(newest)
-            .and_then(|day| day.with_ordinal(1))
-            .map(midnight_epoch),
+        TimeRange::YearToDate => {
+            let zone = chrono_tz::America::New_York;
+            new_york_date(now)
+                .with_ordinal(1)
+                .and_then(|jan1| {
+                    zone.from_local_datetime(&jan1.and_time(chrono::NaiveTime::MIN))
+                        .earliest()
+                })
+                .map(|midnight| midnight.timestamp())
+        }
         _ => Some(newest - range.approx_duration_secs() + 1),
     }
 }
 
-fn trim_to_range(candles: Vec<Candle>, range: TimeRange) -> Vec<Candle> {
+fn trim_to_range(candles: Vec<Candle>, range: TimeRange, now: DateTime<Utc>) -> Vec<Candle> {
     let Some(cutoff) = candles
         .last()
-        .and_then(|c| range_cutoff(range, c.timestamp))
+        .and_then(|c| range_cutoff(range, c.timestamp, now))
     else {
         return candles;
     };
     candles
         .into_iter()
         .filter(|c| c.timestamp >= cutoff)
-        .collect()
-}
-
-/// Keep the bars of the last `sessions` trading dates in US/Eastern.
-fn trim_to_sessions(candles: Vec<Candle>, sessions: usize) -> Vec<Candle> {
-    let session_of = |c: &Candle| {
-        chrono::DateTime::from_timestamp(c.timestamp, 0).map(|utc| {
-            utc.with_timezone(&chrono_tz::America::New_York)
-                .date_naive()
-        })
-    };
-    let mut dates = Vec::with_capacity(sessions);
-    for date in candles.iter().rev().filter_map(session_of) {
-        if dates.last() != Some(&date) {
-            if dates.len() == sessions {
-                break;
-            }
-            dates.push(date);
-        }
-    }
-    let Some(&first) = dates.last() else {
-        return candles;
-    };
-    candles
-        .into_iter()
-        .filter(|c| session_of(c).is_some_and(|date| date >= first))
         .collect()
 }
 
@@ -171,9 +155,9 @@ pub async fn fetch_chart_response(
     let full = !series.compact_spans(range.approx_duration_secs());
     let candles = fetch_candles(symbol, series, full, None).await?;
     let candles = match (series, range) {
-        (Series::Intraday(_), TimeRange::OneDay) => trim_to_sessions(candles, 1),
-        (Series::Intraday(_), TimeRange::FiveDays) => trim_to_sessions(candles, 5),
-        _ => trim_to_range(candles, range),
+        (Series::Intraday(_) | Series::Daily, TimeRange::OneDay) => last_sessions(candles, 1),
+        (Series::Intraday(_) | Series::Daily, TimeRange::FiveDays) => last_sessions(candles, 5),
+        _ => trim_to_range(candles, range, Utc::now()),
     };
     Ok(chart(symbol, interval, Some(range), candles))
 }
@@ -190,7 +174,7 @@ pub async fn fetch_chart_range_response(
     })?;
     let start = match series {
         Series::Intraday(_) => start,
-        _ => start - start.rem_euclid(86_400),
+        _ => new_york_midnight(start),
     };
     let now = chrono::Utc::now().timestamp();
     let month = match series {
@@ -207,6 +191,18 @@ pub async fn fetch_chart_range_response(
         .filter(|c| (start..=end).contains(&c.timestamp))
         .collect();
     Ok(chart(symbol, interval, None, candles))
+}
+
+/// Midnight in New York of the UTC date holding `seconds`, the stamp of that
+/// date's daily bar. Callers encode a date-only start as UTC midnight.
+fn new_york_midnight(seconds: i64) -> i64 {
+    chrono::DateTime::from_timestamp(seconds, 0)
+        .and_then(|utc| {
+            chrono_tz::America::New_York
+                .from_local_datetime(&utc.date_naive().and_time(chrono::NaiveTime::MIN))
+                .earliest()
+        })
+        .map_or(seconds, |midnight| midnight.timestamp())
 }
 
 /// The `month` an intraday window needs: none inside the trailing series, else
@@ -281,16 +277,15 @@ fn series_zone(time_zone: Option<&str>) -> Tz {
 
 /// Parse an Alpha Vantage time series key into a Unix timestamp.
 ///
-/// Daily series are keyed `YYYY-MM-DD` and map to UTC midnight; intraday keys
-/// carry a wall-clock time in `zone`.
+/// Intraday keys carry a wall-clock time in `zone`; daily, weekly and monthly
+/// series are keyed `YYYY-MM-DD` and map to midnight in `zone`.
 fn parse_entry_timestamp(key: &str, zone: Tz) -> Option<i64> {
-    match chrono::NaiveDateTime::parse_from_str(key, "%Y-%m-%d %H:%M:%S") {
-        Ok(local) => zone
-            .from_local_datetime(&local)
-            .earliest()
-            .map(|t| t.timestamp()),
-        Err(_) => parse_date(key).map(midnight_epoch),
-    }
+    let local = chrono::NaiveDateTime::parse_from_str(key, "%Y-%m-%d %H:%M:%S")
+        .ok()
+        .or_else(|| parse_date(key).map(|date| date.and_time(chrono::NaiveTime::MIN)))?;
+    zone.from_local_datetime(&local)
+        .earliest()
+        .map(|t| t.timestamp())
 }
 
 #[cfg(test)]
@@ -351,6 +346,13 @@ mod tests {
     }
 
     #[test]
+    fn daily_keys_are_stamped_at_new_york_midnight() {
+        let candles =
+            entries_to_candles(vec![entry("2024-01-05", 1.0)], chrono_tz::America::New_York);
+        assert_eq!(candles[0].timestamp, 1_704_430_800);
+    }
+
+    #[test]
     fn intraday_keys_are_eastern_wall_clock_in_winter_and_summer() {
         let zone = series_zone(Some("US/Eastern"));
         let candles = entries_to_candles(
@@ -376,7 +378,7 @@ mod tests {
         assert_eq!(parse_entry_timestamp("not-a-date", zone), None);
         assert_eq!(
             parse_entry_timestamp("2024-01-02", zone),
-            Some(1_704_153_600)
+            Some(1_704_171_600)
         );
         assert!(entries_to_candles(vec![entry("not-a-date", 1.0)], zone).is_empty());
     }
@@ -433,7 +435,7 @@ mod tests {
 
         let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
         // 2026-12-11 and 2026-12-14; the November and October bars fall outside one month.
-        assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
+        assert_eq!(days, vec![1_796_965_200, 1_797_224_400]);
         assert_eq!(chart.interval, Some(Interval::OneDay));
         assert_eq!(chart.range, Some(TimeRange::OneMonth));
         mock.assert_async().await;
@@ -462,7 +464,7 @@ mod tests {
 
         let chart = crate::adapters::alphavantage::with_mock_server(
             &server.url(),
-            fetch_chart_range_response("IBM", Interval::OneDay, 1_794_528_000, 1_796_947_200),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_794_528_000, 1_796_965_200),
         )
         .await
         .unwrap();
@@ -478,16 +480,77 @@ mod tests {
         let mut server = mockito::Server::new_async().await;
         let _mock = daily_mock(&mut server, false).await;
 
-        // 2026-12-11T14:30:00Z to 2026-12-14T00:00:00Z.
+        // 2026-12-11T14:30:00Z to 2026-12-14T05:00:00Z.
         let chart = crate::adapters::alphavantage::with_mock_server(
             &server.url(),
-            fetch_chart_range_response("IBM", Interval::OneDay, 1_796_999_400, 1_797_206_400),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_796_999_400, 1_797_224_400),
         )
         .await
         .unwrap();
 
         let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
-        assert_eq!(days, vec![1_796_947_200, 1_797_206_400]);
+        assert_eq!(days, vec![1_796_965_200, 1_797_224_400]);
+    }
+
+    #[tokio::test]
+    async fn a_utc_midnight_start_excludes_the_session_before_it() {
+        let bar = serde_json::json!({"1. open": "1", "2. high": "1",
+            "3. low": "1", "4. close": "1", "5. volume": "1"});
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_body(
+                serde_json::json!({"Time Series (Daily)": {"2026-12-10": bar, "2026-12-11": bar}})
+                    .to_string(),
+            )
+            .create_async()
+            .await;
+
+        // 2026-12-11T00:00:00Z to 2026-12-11T23:59:59Z.
+        let chart = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_chart_range_response("IBM", Interval::OneDay, 1_796_947_200, 1_797_033_599),
+        )
+        .await
+        .unwrap();
+
+        let days: Vec<i64> = chart.candles.iter().map(|c| c.timestamp).collect();
+        assert_eq!(days, vec![1_796_965_200]);
+    }
+
+    #[tokio::test]
+    async fn a_five_day_daily_chart_holds_five_sessions() {
+        let bars: serde_json::Map<String, serde_json::Value> =
+            ["15", "16", "17", "18", "21", "22", "23"]
+                .iter()
+                .map(|day| {
+                    let bar = serde_json::json!({"1. open": "1", "2. high": "1",
+                        "3. low": "1", "4. close": "1", "5. volume": "1"});
+                    (format!("2026-12-{day}"), bar)
+                })
+                .collect();
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "TIME_SERIES_DAILY".into(),
+            ))
+            .with_status(200)
+            .with_body(serde_json::json!({ "Time Series (Daily)": bars }).to_string())
+            .create_async()
+            .await;
+
+        let chart = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_chart_response("IBM", Interval::OneDay, TimeRange::FiveDays),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(chart.candles.len(), 5);
     }
 
     fn week_of_bars() -> Vec<Candle> {
@@ -522,7 +585,7 @@ mod tests {
 
     #[test]
     fn five_days_from_a_monday_keeps_five_sessions() {
-        let kept = trim_to_sessions(week_of_bars(), 5);
+        let kept = last_sessions(week_of_bars(), 5);
         let dates = session_dates(&kept);
         assert_eq!(dates.len(), 5);
         assert_eq!(
@@ -533,7 +596,7 @@ mod tests {
 
     #[test]
     fn one_day_keeps_only_the_newest_session() {
-        let kept = trim_to_sessions(week_of_bars(), 1);
+        let kept = last_sessions(week_of_bars(), 1);
         assert_eq!(kept.len(), 2);
         assert_eq!(
             session_dates(&kept),
@@ -644,14 +707,29 @@ mod tests {
         assert!(Series::Monthly.compact_spans(TimeRange::Max.approx_duration_secs()));
     }
 
+    fn utc(rfc3339: &str) -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339(rfc3339).unwrap().to_utc()
+    }
+
     #[test]
-    fn year_to_date_starts_on_january_first_of_the_newest_bar() {
-        // 2026-12-14 00:00 UTC.
+    fn year_to_date_starts_on_january_first_in_new_york() {
+        // 2026-12-14 00:00 UTC, cut at 2026-01-01 00:00 New York.
+        let now = utc("2026-12-14T15:00:00Z");
         assert_eq!(
-            range_cutoff(TimeRange::YearToDate, 1_797_206_400),
-            Some(1_767_225_600)
+            range_cutoff(TimeRange::YearToDate, 1_797_206_400, now),
+            Some(1_767_243_600)
         );
-        assert_eq!(range_cutoff(TimeRange::Max, 1_797_206_400), None);
+        assert_eq!(range_cutoff(TimeRange::Max, 1_797_206_400, now), None);
+    }
+
+    #[test]
+    fn year_to_date_before_the_first_session_of_the_year_is_empty() {
+        let candles = entries_to_candles(
+            vec![entry("2026-12-30", 1.0), entry("2026-12-31", 1.0)],
+            chrono_tz::America::New_York,
+        );
+        let kept = trim_to_range(candles, TimeRange::YearToDate, utc("2027-01-02T15:00:00Z"));
+        assert!(kept.is_empty(), "{kept:?}");
     }
 
     #[tokio::test]

@@ -5115,7 +5115,7 @@ type SubscriptionRoot {
 	
 	RSS/Atom has no push transport of its own, so the stream is backed by
 	a shared poll loop (`finance_query::streaming::NewsStream`). This
-	field yields entries as they're first seen (deduplicated by URL), same
+	field yields entries as they're first seen, each URL once, same
 	contract as `GET /v2/feeds/stream`. Sources are ref-counted across all
 	active subscriptions, so upstream polls each source only once.
 	"""

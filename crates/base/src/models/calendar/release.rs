@@ -61,8 +61,9 @@ pub fn build_economic_events(releases: Vec<ReleaseDate>, window: (i64, i64)) -> 
 /// Press Release, which comes back as a run of ~30 consecutive daily rows. No
 /// genuine macro release recurs on consecutive days, so any date inside a run
 /// of 3+ consecutive calendar days for the same release is a phantom fill and
-/// is discarded. Isolated dates and 2-day adjacencies are kept, so the filter
-/// is independent of the calendar window size.
+/// is discarded. Isolated dates and 2-day adjacencies are kept. A run cut short
+/// by either end of `releases` can be missed, so fetch two days beyond the
+/// window of interest on each side.
 pub fn drop_phantom_daily_fills(releases: Vec<ReleaseDate>) -> Vec<ReleaseDate> {
     use std::collections::{HashMap, HashSet};
 

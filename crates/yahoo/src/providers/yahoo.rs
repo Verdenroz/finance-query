@@ -810,7 +810,8 @@ impl MarketProvider for YahooProvider {
     /// mega-cap or negative-earnings names). Industry P/E stays unrouted:
     /// the same fan-out over ~160 industry slugs is too costly for one
     /// call, and thin industries wouldn't have enough sampled P/Es for a
-    /// meaningful aggregate. A retriable failure fails the call; another
+    /// meaningful aggregate. A sector with no positive trailing P/E sample is
+    /// listed with no `pe`. A retriable failure fails the call; another
     /// failed sector is omitted, and the call fails when every sector does.
     async fn fetch_sector_pe(
         &self,
@@ -840,14 +841,12 @@ impl MarketProvider for YahooProvider {
             };
             fetched
                 .map(|quotes| {
-                    median_trailing_pe(&quotes).map(|pe| {
-                        init!(finance_query_base::models::market::performance::SectorPe {
-                            sector: sector.display_name().to_string(),
-                            exchange: None,
-                            pe: Some(pe),
-                            date: None,
-                        })
-                    })
+                    Some(init!(finance_query_base::models::market::performance::SectorPe {
+                        sector: sector.display_name().to_string(),
+                        exchange: None,
+                        pe: median_trailing_pe(&quotes),
+                        date: None,
+                    }))
                 })
                 .inspect_err(|err| {
                     tracing::warn!(target: log_target!(), "failed to fetch {sector:?} sector P/E: {err}");
