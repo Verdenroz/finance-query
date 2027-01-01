@@ -184,8 +184,11 @@ impl PortfolioEngine {
         }
 
         // ── Build master timeline (union of all symbol bars) ───────────────────
-        let mut master_timeline: Vec<BarKey> = states.values().flat_map(|s| s.bar_keys()).collect();
-        master_timeline.sort_unstable();
+        let mut master_timeline: Vec<BarKey> =
+            Vec::with_capacity(states.values().map(|s| s.candles.len()).sum());
+        master_timeline.extend(states.values().flat_map(|s| s.bar_keys()));
+        // Stable sort merges the symbols' already-sorted runs in linear time.
+        master_timeline.sort();
         master_timeline.dedup();
 
         // ── Shared portfolio state ─────────────────────────────────────────────
