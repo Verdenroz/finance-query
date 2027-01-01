@@ -26,6 +26,7 @@ use std::future::Future;
 
 use async_graphql::MergedObject;
 use finance_query::ticker_key;
+use futures_util::FutureExt;
 use serde::de::DeserializeOwned;
 
 use root_backtest::RootBacktestQuery;
@@ -193,21 +194,25 @@ fn relabel_items_by_input(json: serde_json::Value, symbols: &[String]) -> serde_
 }
 
 /// `exec_gql` for a payload labelled with the caller's `symbol`.
-async fn exec_symbol_gql<T, F>(symbol: &str, fut: F) -> async_graphql::Result<T>
+fn exec_symbol_gql<T, F>(symbol: &str, fut: F) -> impl Future<Output = async_graphql::Result<T>>
 where
     T: DeserializeOwned,
     F: Future<Output = ServiceResult>,
 {
-    exec_labelled_gql("symbol", symbol, fut).await
+    exec_labelled_gql("symbol", symbol, fut)
 }
 
 /// `exec_gql` for a payload whose `field` carries the caller's `value`.
-async fn exec_labelled_gql<T, F>(field: &str, value: &str, fut: F) -> async_graphql::Result<T>
+fn exec_labelled_gql<T, F>(
+    field: &str,
+    value: &str,
+    fut: F,
+) -> impl Future<Output = async_graphql::Result<T>>
 where
     T: DeserializeOwned,
     F: Future<Output = ServiceResult>,
 {
-    exec_gql(async move { fut.await.map(|json| relabel_field(json, field, value)) }).await
+    exec_gql(fut.map(move |result| result.map(|json| relabel_field(json, field, value))))
 }
 
 /// Convert a library `Options` chain into its GraphQL representation,
