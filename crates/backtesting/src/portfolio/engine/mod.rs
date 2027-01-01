@@ -387,7 +387,7 @@ impl PortfolioEngine {
                             let gross = pos.quantity * close;
                             gross_total += gross;
                             any_short |= pos.is_short();
-                            let replace = s.ts_index.contains_key(&timestamp)
+                            let replace = s.ts_index.contains_key(&bar)
                                 && match &largest {
                                     Some((lsym, lgross, _)) => {
                                         gross > *lgross || (gross == *lgross && sym < lsym)
