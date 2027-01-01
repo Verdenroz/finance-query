@@ -15,7 +15,14 @@ pub fn ticker_key(symbol: &str) -> Cow<'_, str> {
 }
 
 fn is_preferred_share(symbol: &str) -> bool {
-    symbol.split_once('p').is_some_and(|(root, series)| {
+    preferred_share(symbol).is_some()
+}
+
+/// The root and series of a preferred-share ticker: `TpC` is `("T", "C")`,
+/// `ABRp` is `("ABR", "")`. `None` for any other symbol.
+#[doc(hidden)]
+pub fn preferred_share(symbol: &str) -> Option<(&str, &str)> {
+    symbol.split_once('p').filter(|(root, series)| {
         !root.is_empty()
             && root.bytes().all(|b| b.is_ascii_uppercase())
             && series.bytes().all(|b| b.is_ascii_uppercase())

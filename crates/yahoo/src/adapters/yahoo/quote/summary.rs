@@ -30,7 +30,7 @@ pub(crate) async fn fetch_summary(
 ) -> Result<QuoteSummaryResponse> {
     info!(target: log_target!(), "Fetching quote summary for: {}", symbol);
 
-    let base_url = api::quote_summary(symbol);
+    let base_url = api::quote_summary(&crate::adapters::yahoo::common::validate_symbol(symbol)?);
     let modules = finance_query_base::models::quote::Module::all()
         .iter()
         .map(|m| m.as_str())
