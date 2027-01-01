@@ -597,8 +597,11 @@ impl FinanceError {
 
     /// Suggested delay before retrying (for exponential backoff).
     ///
-    /// A rate limit's own `retry_after` is passed through unrounded; other
-    /// retriable errors get a fixed default.
+    /// A rate limit's own `retry_after` is passed through unrounded. A timeout,
+    /// including an `Http` transport timeout, gets 2 seconds, a `Server` error
+    /// with status 500 or above 5 seconds, and a retriable
+    /// `AuthenticationFailed` 1 second. Every other error returns `None`, even
+    /// a retriable one such as `Network`.
     pub fn retry_after(&self) -> Option<Duration> {
         match self {
             Self::RateLimited { retry_after, .. } => *retry_after,

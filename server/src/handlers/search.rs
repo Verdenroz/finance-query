@@ -40,7 +40,7 @@ fn lookup_type_to_gql(lookup_type: LookupType) -> &'static str {
 ///
 /// Query parameters:
 /// - `q` (string, required): Search query
-/// - `quotes` (u32, default: 6): Maximum quote results
+/// - `quotes` (u32, default: 10, set by `SEARCH_HITS`): Maximum quote results
 /// - `news` (u32, default: 0): Maximum news results
 /// - `fuzzy` (bool, default: false): Enable fuzzy matching for typos
 /// - `logo` (bool, default: true): Include logo URLs

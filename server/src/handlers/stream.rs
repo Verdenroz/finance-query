@@ -25,20 +25,23 @@
 //!
 //! Errors (malformed commands, a command with none of `subscribe`,
 //! `unsubscribe` or `alerts`, a symbol list holding only blanks) arrive as
-//! `{"error": "..."}`; the connection stays open. When only one key of a
-//! command holds blanks, the others still apply. A failure of the upstream
-//! feed is sent the same way, and the server then closes the connection.
+//! `{"error": "..."}`, with no status code; the connection stays open. When
+//! only one key of a command holds blanks, the others still apply. A failure
+//! of the upstream feed is sent the same way, and the server then closes the
+//! connection.
 //!
-//! Receive price updates:
+//! Receive price updates as camelCase `PriceUpdate` objects. Fields the tick
+//! does not carry are left out, except `timestampMs`, which is `null`:
 //! ```json
 //! {
-//!   "id": "AAPL",
+//!   "symbol": "AAPL",
 //!   "price": 178.52,
-//!   "change": 2.34,
-//!   "changePercent": 1.33,
-//!   "time": 1703123456000,
+//!   "timestampMs": 1703123456000,
 //!   "exchange": "NMS",
-//!   "marketHours": 2
+//!   "quoteType": "EQUITY",
+//!   "marketHours": "REGULAR_MARKET",
+//!   "changePercent": 1.33,
+//!   "change": 2.34
 //! }
 //! ```
 
