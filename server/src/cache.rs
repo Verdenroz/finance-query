@@ -23,6 +23,7 @@ pub struct CacheTtl {
     pub market_open: u64,
     /// TTL when market is closed (seconds) - data changes less frequently
     pub market_closed: u64,
+    ceiling: u64,
 }
 
 impl CacheTtl {
@@ -30,15 +31,37 @@ impl CacheTtl {
         Self {
             market_open,
             market_closed,
+            ceiling: u64::MAX,
+        }
+    }
+
+    /// This TTL, never longer than `seconds`.
+    pub const fn at_most(self, seconds: u64) -> Self {
+        Self {
+            ceiling: seconds,
+            ..self
         }
     }
 
     /// Get the appropriate TTL based on market status
     pub fn get(&self, market_open: bool) -> u64 {
-        match market_open {
-            true => self.market_open,
-            false => self.market_closed,
-        }
+        self.get_at(market_open, chrono::Utc::now())
+    }
+
+    /// A closed-market TTL that depends on market state ends at the next open,
+    /// and is at least 1s since Redis rejects an expiry of 0.
+    /// `market_open` is read before the fetch, so a session that opened
+    /// while it ran also gets the open TTL.
+    fn get_at(&self, market_open: bool, now: chrono::DateTime<chrono::Utc>) -> u64 {
+        let ttl = if market_open || is_market_open_at(now) {
+            self.market_open
+        } else if self.market_closed <= self.market_open {
+            self.market_closed
+        } else {
+            seconds_until_next_open(now)
+                .map_or(self.market_closed, |s| s.clamp(1, self.market_closed))
+        };
+        ttl.min(self.ceiling)
     }
 }
 
@@ -102,6 +125,12 @@ pub mod ttl {
 
     /// Static metadata (quote type, currencies, exchanges): 24h
     pub const METADATA: CacheTtl = CacheTtl::new(86400, 86400);
+
+    /// Metadata missing a field a flaky upstream supplies: 15m
+    pub const INCOMPLETE_METADATA: CacheTtl = CacheTtl::new(900, 900);
+
+    /// Ceiling for a per-sector list missing a sector: 2m
+    pub const INCOMPLETE_SECTORS_MAX: u64 = 120;
 }
 
 /// Cache client wrapper
@@ -298,6 +327,29 @@ impl Cache {
         F: FnOnce() -> Fut,
         Fut: std::future::Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
     {
+        self.get_or_fetch_with(
+            key,
+            market_open,
+            |json| complete(json).then_some(ttl),
+            fetch,
+        )
+        .await
+    }
+
+    /// [`Self::get_or_fetch`] with the TTL chosen from the fetched value;
+    /// `None` returns the value without caching it.
+    pub async fn get_or_fetch_with<T, F, Fut>(
+        &self,
+        key: &str,
+        market_open: bool,
+        ttl: impl FnOnce(&serde_json::Value) -> Option<CacheTtl>,
+        fetch: F,
+    ) -> Result<T, Box<dyn std::error::Error + Send + Sync>>
+    where
+        T: Serialize + DeserializeOwned + Clone,
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = Result<T, Box<dyn std::error::Error + Send + Sync>>>,
+    {
         // Try cache first
         if let Some(cached) = self.get::<T>(key).await {
             return Ok(cached);
@@ -308,7 +360,7 @@ impl Cache {
 
         // Cache the result
         if let Ok(json) = serde_json::to_value(&value)
-            && complete(&json)
+            && let Some(ttl) = ttl(&json)
             && let Some(ttl_seconds) = write_ttl(&json, ttl, market_open)
         {
             self.set(key, &json, ttl_seconds).await;
@@ -333,13 +385,35 @@ pub(crate) fn write_ttl(
     (!has_errors).then(|| ttl.get(market_open))
 }
 
-/// Check if US stock market is currently open (9:30 AM - 4:00 PM ET, Mon-Fri)
-pub fn is_market_open() -> bool {
-    use chrono::{Datelike, Timelike, Utc};
+/// Seconds from `now` until the next weekday 09:30 in New York.
+fn seconds_until_next_open(now: chrono::DateTime<chrono::Utc>) -> Option<u64> {
+    use chrono::{Datelike, TimeZone};
     use chrono_tz::America::New_York;
 
-    // Get current time in US Eastern timezone
-    let now_et = Utc::now().with_timezone(&New_York);
+    let today = now.with_timezone(&New_York).date_naive();
+    today
+        .iter_days()
+        .take(8)
+        .filter(|day| !matches!(day.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun))
+        .filter_map(|day| {
+            New_York
+                .from_local_datetime(&day.and_hms_opt(9, 30, 0)?)
+                .single()
+        })
+        .find(|open| *open > now)
+        .and_then(|open| u64::try_from((open.to_utc() - now).num_seconds()).ok())
+}
+
+/// Check if US stock market is currently open (9:30 AM - 4:00 PM ET, Mon-Fri)
+pub fn is_market_open() -> bool {
+    is_market_open_at(chrono::Utc::now())
+}
+
+fn is_market_open_at(now: chrono::DateTime<chrono::Utc>) -> bool {
+    use chrono::{Datelike, Timelike};
+    use chrono_tz::America::New_York;
+
+    let now_et = now.with_timezone(&New_York);
     let weekday = now_et.weekday();
 
     // Weekend check
@@ -355,6 +429,34 @@ pub fn is_market_open() -> bool {
     let before_close = hour < 16;
 
     after_open && before_close
+}
+
+const CRYPTO_QUOTE_CURRENCIES: &[&str] =
+    &["USD", "USDT", "USDC", "EUR", "GBP", "JPY", "BTC", "ETH"];
+
+/// Whether `symbol` names an instrument that trades outside US market hours:
+/// a crypto pair (`BTC-USD`), a currency pair (`EURUSD=X`) or a futures
+/// contract (`ES=F`).
+fn trades_round_the_clock(symbol: &str) -> bool {
+    let symbol = symbol.to_ascii_uppercase();
+    symbol.ends_with("=X")
+        || symbol.ends_with("=F")
+        || symbol.rsplit_once('-').is_some_and(|(base, quote)| {
+            !base.is_empty() && CRYPTO_QUOTE_CURRENCIES.contains(&quote)
+        })
+}
+
+/// Whether any of `symbols` is trading now: round-the-clock instruments
+/// always are, everything else follows US market hours.
+pub fn is_market_open_for(symbols: &[impl AsRef<str>]) -> bool {
+    is_market_open_for_at(symbols, chrono::Utc::now())
+}
+
+fn is_market_open_for_at(symbols: &[impl AsRef<str>], now: chrono::DateTime<chrono::Utc>) -> bool {
+    symbols
+        .iter()
+        .any(|symbol| trades_round_the_clock(symbol.as_ref()))
+        || is_market_open_at(now)
 }
 
 #[cfg(test)]
@@ -389,11 +491,53 @@ mod tests {
         );
     }
 
+    fn at(rfc3339: &str) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339(rfc3339)
+            .unwrap()
+            .to_utc()
+    }
+
+    #[test]
+    fn a_closed_ttl_ends_at_the_next_open() {
+        let ttl = ttl::MOVERS.get_at(false, at("2026-12-28T14:29:30Z"));
+        assert!(ttl <= 30, "{ttl}");
+    }
+
+    #[test]
+    fn a_closed_ttl_written_before_the_open_stops_at_it() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-25T22:00:00Z")), 3600);
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T13:30:00Z")), 3600);
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:00:00Z")), 1800);
+    }
+
+    #[test]
+    fn a_closed_ttl_in_the_last_second_before_the_open_is_at_least_one() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:29:59.900Z")), 1);
+    }
+
+    #[test]
+    fn a_fetch_that_ends_after_the_open_gets_the_open_ttl() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:30:03Z")), 15);
+    }
+
+    #[test]
+    fn a_weekend_keeps_the_full_closed_ttl() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-26T15:00:00Z")), 3600);
+    }
+
+    #[test]
+    fn a_ttl_with_no_market_dependency_is_not_capped() {
+        let now = at("2026-12-28T14:29:30Z");
+        assert_eq!(ttl::TRANSCRIPT.get_at(false, now), 604800);
+        assert_eq!(ttl::MOVERS.get_at(true, now), 15);
+    }
+
     #[test]
     fn test_ttl_market_hours() {
         let ttl = CacheTtl::new(10, 60);
-        assert_eq!(ttl.get(true), 10);
-        assert_eq!(ttl.get(false), 60);
+        let saturday = at("2026-12-26T15:00:00Z");
+        assert_eq!(ttl.get_at(true, saturday), 10);
+        assert_eq!(ttl.get_at(false, saturday), 60);
     }
 
     #[test]
@@ -410,7 +554,7 @@ mod tests {
     fn batch_without_errors_keeps_ttl() {
         let value = serde_json::json!({ "quotes": { "AAPL": {} }, "errors": {} });
         assert_eq!(write_ttl(&value, ttl::QUOTES, true), Some(10));
-        assert_eq!(write_ttl(&value, ttl::QUOTES, false), Some(60));
+        assert!(write_ttl(&value, ttl::QUOTES, false).is_some());
     }
 
     #[test]
@@ -440,5 +584,39 @@ mod tests {
             Cache::symbols_key(&["AAPL", "msft"]),
             Cache::symbols_key(&["msft", "aapl"])
         );
+    }
+
+    fn saturday_afternoon() -> chrono::DateTime<chrono::Utc> {
+        "2026-12-26T15:00:00Z".parse().unwrap()
+    }
+
+    #[test]
+    fn crypto_forex_and_futures_symbols_trade_round_the_clock() {
+        for symbol in ["BTC-USD", "eth-usd", "SOL-EUR", "EURUSD=X", "ES=F", "gc=f"] {
+            assert!(trades_round_the_clock(symbol), "{symbol}");
+        }
+        for symbol in ["AAPL", "BRK-B", "BF-B", "^GSPC", "SHOP.TO", ""] {
+            assert!(!trades_round_the_clock(symbol), "{symbol}");
+        }
+    }
+
+    #[test]
+    fn a_saturday_btc_chart_uses_the_open_market_ttl() {
+        let open = is_market_open_for_at(&["BTC-USD"], saturday_afternoon());
+        assert_eq!(ttl::CHART.get(open), 60);
+    }
+
+    #[test]
+    fn a_saturday_equity_chart_keeps_the_closed_market_ttl() {
+        let open = is_market_open_for_at(&["AAPL"], saturday_afternoon());
+        assert_eq!(ttl::CHART.get_at(open, saturday_afternoon()), 600);
+    }
+
+    #[test]
+    fn a_batch_with_one_round_the_clock_symbol_uses_the_open_ttl() {
+        assert!(is_market_open_for_at(
+            &["AAPL", "ETH-USD"],
+            saturday_afternoon()
+        ));
     }
 }

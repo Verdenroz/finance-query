@@ -181,7 +181,8 @@ pub async fn run_backtest(p: RunBacktestParams) -> Result<CallToolResult, McpErr
 
     let result = simulate(&p.symbol, strategy, interval, range, config)
         .await
-        .map_err(lib_err)?;
+        .map_err(lib_err)?
+        .result;
 
     let response = build_response(&result, &p);
     Ok(CallToolResult::success(vec![
