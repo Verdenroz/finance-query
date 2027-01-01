@@ -293,7 +293,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Alerts
 
-`AlertExt::alerts` wraps any `PriceStream` (or any `Stream<Item = Result<PriceUpdate>>`) and yields an `AlertEvent` only when a rule fires, so you stop filtering every tick by hand. Each `AlertRule` pairs a symbol with an `AlertCondition`; a rule fires once unless you call `repeating()`, which re-arms it whenever the condition stops holding.
+`AlertExt::alerts` wraps any `PriceStream` (or any `Stream<Item = Result<PriceUpdate>>`) and yields an `AlertEvent` only when a rule fires, so you stop filtering every tick by hand. Each `AlertRule` pairs a symbol with an `AlertCondition`; a rule fires once unless you call `repeating()`, which re-arms it whenever the condition stops holding. `PercentChangeAbove` and `PercentChangeBelow` never fire on a Massive price stream, since it sets no `change_percent`.
 
 ```rust no_run covers=finance_query::streaming::AlertEvent
 use finance_query::streaming::{AlertCondition, AlertExt, AlertRule, PriceStream};
