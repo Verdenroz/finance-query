@@ -249,7 +249,8 @@ impl Tickers {
     ///
     /// Spark data is optimized for sparkline rendering, returning only close prices.
     /// Unlike `charts()`, this batches symbols instead of sending one request
-    /// each, so it suits price trends on dashboards or watchlists.
+    /// each, so it suits price trends on dashboards or watchlists. A symbol
+    /// holding a comma is not requested and gets a validation error in `errors`.
     ///
     /// # Arguments
     ///
@@ -320,9 +321,13 @@ impl Tickers {
             }
         }
 
+        let (batchable, rejected) = super::batchable(&self.symbols);
         let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
-        let mut valid = Vec::with_capacity(self.symbols.len());
-        for symbol in &self.symbols {
+        for (symbol, error) in rejected {
+            response.errors.insert(symbol, error);
+        }
+        let mut valid = Vec::with_capacity(batchable.len());
+        for symbol in &batchable {
             match validate_symbol(symbol) {
                 Ok(_) => valid.push(symbol.clone()),
                 Err(e) => {
@@ -453,6 +458,31 @@ async fn fetch_single_chart(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_spark_symbol_with_a_comma_is_a_per_symbol_error() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL,MSFT", "GOOG"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers
+            .sparks(Interval::OneDay, TimeRange::FiveDays)
+            .await
+            .unwrap();
+
+        let error = &response.errors["AAPL,MSFT"];
+        assert_eq!(
+            error.category,
+            ErrorCategory::Validation,
+            "{}",
+            error.message
+        );
+        assert!(error.message.contains("comma"), "{}", error.message);
+    }
 
     #[tokio::test]
     #[ignore = "requires network access"]

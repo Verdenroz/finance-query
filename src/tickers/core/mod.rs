@@ -123,6 +123,22 @@ fn halts_batch(error: &crate::FinanceError) -> bool {
     )
 }
 
+/// Splits `symbols` into those a comma-joined batch request can carry and an
+/// error for each one holding a comma, which upstream would read as several.
+fn batchable(symbols: &[Arc<str>]) -> (Vec<Arc<str>>, Vec<(String, crate::tickers::SymbolError)>) {
+    let error = crate::tickers::SymbolError::from(&crate::FinanceError::invalid_parameter(
+        "symbol",
+        "must not contain a comma",
+    ));
+    let (commas, batchable): (Vec<_>, Vec<_>) =
+        symbols.iter().cloned().partition(|s| s.contains(','));
+    let errors = commas
+        .into_iter()
+        .map(|s| (s.to_string(), error.clone()))
+        .collect();
+    (batchable, errors)
+}
+
 /// Default maximum concurrent requests for batch operations.
 const DEFAULT_MAX_CONCURRENCY: usize = 10;
 
