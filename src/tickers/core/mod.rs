@@ -132,7 +132,15 @@ fn listed_symbol(symbol: impl Into<String>) -> Option<Arc<str>> {
 
 /// Splits `symbols` into those a comma-joined batch request can carry and an
 /// error for each one holding a comma, which upstream would read as several.
-fn batchable(symbols: &[Arc<str>]) -> (Vec<Arc<str>>, Vec<(String, crate::tickers::SymbolError)>) {
+fn batchable(
+    symbols: &[Arc<str>],
+) -> (
+    std::borrow::Cow<'_, [Arc<str>]>,
+    Vec<(String, crate::tickers::SymbolError)>,
+) {
+    if !symbols.iter().any(|s| s.contains(',')) {
+        return (std::borrow::Cow::Borrowed(symbols), Vec::new());
+    }
     let error = crate::tickers::SymbolError::from(&crate::FinanceError::invalid_parameter(
         "symbol",
         "must not contain a comma",
@@ -143,7 +151,7 @@ fn batchable(symbols: &[Arc<str>]) -> (Vec<Arc<str>>, Vec<(String, crate::ticker
         .into_iter()
         .map(|s| (s.to_string(), error.clone()))
         .collect();
-    (batchable, errors)
+    (std::borrow::Cow::Owned(batchable), errors)
 }
 
 /// Default maximum concurrent requests for batch operations.

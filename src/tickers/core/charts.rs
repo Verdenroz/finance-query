@@ -338,7 +338,7 @@ impl Tickers {
             response.errors.insert(symbol, error);
         }
         let mut valid = Vec::with_capacity(batchable.len());
-        for symbol in &batchable {
+        for symbol in batchable.iter() {
             match validate_symbol(symbol) {
                 Ok(_) => valid.push(symbol.clone()),
                 Err(e) => {
