@@ -3956,11 +3956,11 @@ type GqlTicker {
 	"""
 	edgarFacts(
 		"""
-		XBRL taxonomy (default: us-gaap). Also try ifrs-full or dei.
+		XBRL taxonomy (default: us-gaap). For ifrs-full or dei, also pass concepts.
 		"""
 		taxonomy: String! = "us-gaap",
 		"""
-		Filter to specific concepts. Omitted = curated defaults (headline financials).
+		Filter to specific concepts. Omitted = headline us-gaap financial concepts.
 		"""
 		concepts: [String!]
 	): [GqlFactConcept!]!

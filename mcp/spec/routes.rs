@@ -40,7 +40,7 @@ fn route_mcp_get_recommendations() {}
 )]
 fn route_mcp_get_splits() {}
 
-/// Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only, no start/end).
+/// Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only; start/end are rejected), each with its own pageInfo.
 ///
 /// Implements `tools::FinanceTools::get_chart`.
 #[soothfast::route(
@@ -700,7 +700,7 @@ fn route_mcp_get_press_releases() {}
 )]
 fn route_mcp_get_options() {}
 
-/// Get SEC EDGAR XBRL structured financial data (all reported accounting concepts) for a company. Requires EDGAR_EMAIL env var.
+/// Get SEC EDGAR XBRL structured financial data for a company: headline us-gaap concepts, or those named in `concepts`. Requires EDGAR_EMAIL env var.
 ///
 /// Implements `tools::FinanceTools::get_edgar_facts`.
 #[soothfast::route(
