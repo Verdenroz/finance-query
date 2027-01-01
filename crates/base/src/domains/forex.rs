@@ -19,7 +19,12 @@ domain_handle! {
 
 impl ForexPair {
     /// Fetch the current exchange rate for this currency pair.
+    ///
+    /// A blank side fails with
+    /// [`FinanceError::InvalidParameter`](crate::error::FinanceError::InvalidParameter)
+    /// before any request, here and in [`chart`](Self::chart).
     pub async fn quote(&self) -> Result<crate::models::forex::ForexQuote> {
+        let (from, to) = self.sides()?;
         fetch_via_two!(
             self,
             from,
@@ -27,8 +32,7 @@ impl ForexPair {
             FOREX,
             as_forex,
             ForexQuote,
-            fetch_forex_quote,
-            crate::models::forex::ForexQuote
+            fetch_forex_quote
         )
     }
 
@@ -37,9 +41,10 @@ impl ForexPair {
     /// The pair is mapped to the `CHART` route's symbol form `"{FROM}{TO}=X"`
     /// (e.g. `"USDEUR=X"`, the Yahoo FX convention).
     pub async fn chart(&self, interval: Interval, range: TimeRange) -> Result<Chart> {
+        let (from, to) = self.sides()?;
         fetch_chart_via!(
             self,
-            chart_symbol(&self.from, &self.to),
+            chart_symbol(from, to),
             interval,
             range,
             crate::models::quote::QuoteType::Currency
@@ -51,9 +56,24 @@ impl ForexPair {
     pub async fn history(&self, range: TimeRange) -> Result<Chart> {
         self.chart(range.default_interval(), range).await
     }
+
+    fn sides(&self) -> Result<(&str, &str)> {
+        Ok((side("from", &self.from)?, side("to", &self.to)?))
+    }
 }
 
 impl_chartable_analytics!(ForexPair, crate::risk::TradingCalendar::Forex);
+
+/// `code` trimmed, or an `InvalidParameter` on `param` when it is blank.
+fn side<'a>(param: &str, code: &'a str) -> Result<&'a str> {
+    match code.trim() {
+        "" => Err(crate::error::FinanceError::invalid_parameter(
+            param,
+            "must not be blank",
+        )),
+        trimmed => Ok(trimmed),
+    }
+}
 
 /// Map a currency pair to the `CHART` route's symbol form `"{FROM}{TO}=X"`
 /// (the Yahoo FX convention, e.g. `"USDEUR=X"`).
@@ -86,5 +106,32 @@ mod tests {
     fn chart_symbol_uses_yahoo_fx_convention() {
         assert_eq!(chart_symbol("USD", "EUR"), "USDEUR=X");
         assert_eq!(chart_symbol("GBP", "JPY"), "GBPJPY=X");
+    }
+
+    #[tokio::test]
+    async fn a_blank_side_is_refused_before_any_request() {
+        use crate::error::FinanceError;
+        use crate::providers::mock::{CountingProvider, provider_set};
+
+        for (from, to, side) in [("", "", "from"), ("USD", " ", "to"), ("  ", "EUR", "from")] {
+            let provider = CountingProvider::new();
+            let pair = ForexPair::with_providers(
+                from.into(),
+                to.into(),
+                provider_set(std::sync::Arc::clone(&provider)),
+            );
+            for result in [
+                pair.quote().await.map(|_| ()),
+                pair.chart(Interval::OneDay, TimeRange::OneMonth)
+                    .await
+                    .map(|_| ()),
+            ] {
+                assert!(
+                    matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == side),
+                    "{from:?}/{to:?}: {result:?}"
+                );
+            }
+            assert_eq!(provider.charts(), 0, "{from:?}/{to:?}");
+        }
     }
 }

@@ -26,6 +26,14 @@ fn search_params(
     query: &TreasuryAuctionQuery,
     security_type: Option<TreasurySecurityType>,
 ) -> Result<Vec<(&'static str, String)>> {
+    if let (Some(from), Some(to)) = (query.from, query.to)
+        && from > to
+    {
+        return Err(FinanceError::invalid_parameter(
+            "to",
+            "must not be before `from`",
+        ));
+    }
     let mut params = Vec::new();
     match security_type {
         Some(TreasurySecurityType::Unknown) => {
@@ -339,6 +347,17 @@ mod tests {
         assert!(matches!(
             search_params(&query, None),
             Err(FinanceError::InvalidParameter { .. })
+        ));
+    }
+
+    #[test]
+    fn a_reversed_range_is_rejected() {
+        let query = TreasuryAuctionQuery::new()
+            .from(day("2024-02-01"))
+            .to(day("2024-01-01"));
+        assert!(matches!(
+            search_params(&query, None),
+            Err(FinanceError::InvalidParameter { param, .. }) if param == "to"
         ));
     }
 

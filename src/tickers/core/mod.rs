@@ -123,6 +123,13 @@ fn halts_batch(error: &crate::FinanceError) -> bool {
     )
 }
 
+/// `symbol` trimmed, or `None` when it is blank.
+fn listed_symbol(symbol: impl Into<String>) -> Option<Arc<str>> {
+    let symbol = symbol.into();
+    let trimmed = symbol.trim();
+    (!trimmed.is_empty()).then(|| Arc::from(trimmed))
+}
+
 /// Splits `symbols` into those a comma-joined batch request can carry and an
 /// error for each one holding a comma, which upstream would read as several.
 fn batchable(symbols: &[Arc<str>]) -> (Vec<Arc<str>>, Vec<(String, crate::tickers::SymbolError)>) {
@@ -176,7 +183,7 @@ impl TickersBuilder {
                 let mut seen = std::collections::HashSet::new();
                 symbols
                     .into_iter()
-                    .map(|s| Arc::<str>::from(s.into()))
+                    .filter_map(listed_symbol)
                     .filter(|s| seen.insert(Arc::clone(s)))
                     .collect()
             },
@@ -474,6 +481,11 @@ impl std::fmt::Debug for Tickers {
 impl Tickers {
     /// Creates new tickers with default configuration
     ///
+    /// Symbols are trimmed, and blank or repeated entries are dropped. A handle
+    /// left with no symbols sends no request and answers every batch call with
+    /// an empty response, except `backtest`, which returns
+    /// `BacktestError::InvalidParameter` because a portfolio needs a symbol.
+    ///
     /// # Arguments
     ///
     /// * `symbols` - Iterable of stock symbols (e.g., `["AAPL", "MSFT"]`)
@@ -536,8 +548,10 @@ impl Tickers {
         session_of(&self.providers).map(ClientHandle)
     }
 
-    /// The handle's own spelling of `symbol`, matched case-insensitively, or `symbol` itself.
+    /// The handle's own spelling of `symbol`, trimmed and matched case-insensitively, or
+    /// `symbol` trimmed.
     fn resolve_symbol<'a>(&'a self, symbol: &'a str) -> &'a str {
+        let symbol = symbol.trim();
         self.symbols
             .iter()
             .find(|own| own.eq_ignore_ascii_case(symbol))
@@ -625,6 +639,7 @@ impl Tickers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use finance_query_base::support::mock::CountingProvider;
 
     #[tokio::test]
     async fn default_caches_quotes_across_calls() {
@@ -749,6 +764,131 @@ mod tests {
             .unwrap();
 
         assert_eq!(tickers.symbols(), ["A", "B"]);
+    }
+
+    #[tokio::test]
+    async fn symbols_are_trimmed_and_blank_entries_dropped() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let mut tickers = Tickers::builder([" AAPL ", "", "  ", "AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        assert_eq!(tickers.symbols(), ["AAPL"]);
+
+        tickers.add_symbols([" MSFT", "\t", "AAPL "]);
+        assert_eq!(tickers.symbols(), ["AAPL", "MSFT"]);
+    }
+
+    #[tokio::test]
+    async fn untrimmed_symbols_reach_the_trimmed_entries() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let mut tickers = Tickers::builder([" AAPL", "MSFT"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        tickers.quote::<crate::format::Raw>(" AAPL").await.unwrap();
+        tickers
+            .chart("AAPL ", Interval::OneDay, TimeRange::OneMonth)
+            .await
+            .unwrap();
+
+        tickers.remove_symbols([" AAPL "]);
+        assert_eq!(tickers.symbols(), ["MSFT"]);
+        assert!(!tickers.quote_cache.read().await.contains_key("AAPL"));
+    }
+
+    async fn empty_tickers(
+        symbols: &[&str],
+        provider: &Arc<CountingProvider>,
+        cache: bool,
+    ) -> Tickers {
+        let builder = Tickers::builder(symbols.iter().copied()).with_provider_set(
+            finance_query_base::support::mock::provider_set(Arc::clone(provider)),
+        );
+        let builder = if cache { builder } else { builder.no_cache() };
+        builder.build().await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn empty_tickers_answer_every_batch_call_without_a_request() {
+        let inputs: [&[&str]; 2] = [&[], &["", " "]];
+        for (symbols, cache) in inputs.into_iter().flat_map(|s| [(s, false), (s, true)]) {
+            let provider =
+                CountingProvider::failing_batch(|| crate::FinanceError::rate_limited(None));
+            let tickers = empty_tickers(symbols, &provider, cache).await;
+            let (day, month) = (Interval::OneDay, TimeRange::OneMonth);
+            let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+
+            assert_eq!(tickers.quotes().await.unwrap().success_count(), 0);
+            assert_eq!(tickers.charts(day, month).await.unwrap().success_count(), 0);
+            assert_eq!(
+                tickers
+                    .charts_range(day, 0, 1)
+                    .await
+                    .unwrap()
+                    .success_count(),
+                0
+            );
+            assert_eq!(tickers.sparks(day, month).await.unwrap().success_count(), 0);
+            assert_eq!(tickers.dividends(month).await.unwrap().success_count(), 0);
+            assert_eq!(tickers.splits(month).await.unwrap().success_count(), 0);
+            assert_eq!(
+                tickers.capital_gains(month).await.unwrap().success_count(),
+                0
+            );
+            let calendar = tickers.calendar(until).await.unwrap();
+            assert!(calendar.events.is_empty() && calendar.economic.is_empty());
+            let financials = tickers
+                .financials(StatementType::Income, Frequency::Annual)
+                .await
+                .unwrap();
+            assert_eq!(financials.success_count(), 0);
+            assert_eq!(tickers.news().await.unwrap().success_count(), 0);
+            assert_eq!(tickers.similar_symbols(5).await.unwrap().success_count(), 0);
+            assert_eq!(tickers.options(None).await.unwrap().success_count(), 0);
+            #[cfg(feature = "indicators")]
+            assert_eq!(
+                tickers
+                    .indicators(day, month)
+                    .await
+                    .unwrap()
+                    .success_count(),
+                0
+            );
+
+            let calls = [
+                provider.quotes(),
+                provider.charts(),
+                provider.news(),
+                provider.events(),
+                provider.options(),
+            ];
+            assert_eq!(calls, [0; 5], "{symbols:?} cache {cache}");
+            assert!(tickers.quote_cache.read().await.is_empty());
+
+            #[cfg(feature = "backtesting")]
+            {
+                let backtest = tickers
+                    .backtest(day, month, None, |_| {
+                        crate::backtesting::SmaCrossover::new(2, 3)
+                    })
+                    .await;
+                assert!(
+                    matches!(
+                        backtest,
+                        Err(crate::backtesting::BacktestError::InvalidParameter { .. })
+                    ),
+                    "{symbols:?} cache {cache}"
+                );
+                assert_eq!(provider.charts(), 0);
+            }
+        }
     }
 
     #[tokio::test]

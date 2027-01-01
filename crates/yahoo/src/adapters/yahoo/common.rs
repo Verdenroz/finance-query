@@ -14,23 +14,7 @@ pub fn validate_symbols(symbols: &[&str]) -> Result<()> {
     Ok(())
 }
 
-/// Trim a single symbol, rejecting one that is empty or a bare dot segment
-pub fn validate_symbol(symbol: &str) -> Result<&str> {
-    let symbol = symbol.trim();
-    if symbol.is_empty() {
-        return Err(finance_query_base::error::FinanceError::invalid_parameter(
-            "symbol",
-            "Empty symbol provided",
-        ));
-    }
-    if matches!(symbol, "." | "..") {
-        return Err(finance_query_base::error::FinanceError::invalid_parameter(
-            "symbol",
-            format!("`{symbol}` is not a symbol"),
-        ));
-    }
-    Ok(symbol)
-}
+pub use finance_query_base::support::common::validate_symbol;
 
 #[cfg(test)]
 mod tests {

@@ -60,6 +60,14 @@ fn identity_quote(currency: &str) -> ForexQuote {
 pub(crate) async fn fetch_forex_quote_response(from: &str, to: &str) -> Result<ForexQuote> {
     let from = from.trim().to_uppercase();
     let to = to.trim().to_uppercase();
+    for (param, code) in [("from", &from), ("to", &to)] {
+        if code.is_empty() {
+            return Err(finance_query_base::error::FinanceError::invalid_parameter(
+                param,
+                "must not be blank",
+            ));
+        }
+    }
     if from == to {
         return Ok(identity_quote(&from));
     }
@@ -71,4 +79,21 @@ pub(crate) async fn fetch_forex_quote_response(from: &str, to: &str) -> Result<F
             "Frankfurter returned no usable rate for this pair",
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use finance_query_base::error::FinanceError;
+
+    #[tokio::test]
+    async fn a_blank_side_is_refused_before_the_identity_shortcut() {
+        for (from, to, side) in [("", "", "from"), ("USD", "  ", "to")] {
+            let result = fetch_forex_quote_response(from, to).await;
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == side),
+                "{from:?}/{to:?}: {result:?}"
+            );
+        }
+    }
 }

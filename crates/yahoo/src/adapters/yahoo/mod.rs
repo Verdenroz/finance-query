@@ -18,3 +18,5 @@ pub(crate) mod fundamentals; // FUNDAMENTALS
 pub mod market; // MARKET
 pub(crate) mod options; // OPTIONS
 pub mod quote; // QUOTE // DISCOVERY
+
+pub use common::validate_symbol;

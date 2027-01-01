@@ -329,10 +329,20 @@ impl Market {
     ///
     /// Routes through [`Capability::CRYPTO`](crate::providers::Capability::CRYPTO).
     /// FMP and GDELT serve it. With the `sentiment` feature, each title is scored.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] when `limit` is zero.
     pub async fn crypto_news(
         &self,
         limit: u32,
     ) -> Result<Vec<crate::models::corporate::news::News>> {
+        if limit == 0 {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                "must be at least 1",
+            ));
+        }
         dispatch_via!(
             self,
             CRYPTO,
@@ -349,10 +359,20 @@ impl Market {
     ///
     /// Routes through [`Capability::FOREX`](crate::providers::Capability::FOREX).
     /// FMP and GDELT serve it. With the `sentiment` feature, each title is scored.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] when `limit` is zero.
     pub async fn forex_news(
         &self,
         limit: u32,
     ) -> Result<Vec<crate::models::corporate::news::News>> {
+        if limit == 0 {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                "must be at least 1",
+            ));
+        }
         dispatch_via!(
             self,
             FOREX,
@@ -366,10 +386,9 @@ impl Market {
     }
 }
 
-#[cfg(all(test, feature = "sentiment"))]
+#[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::sentiment::SentimentLabel;
     use crate::providers::mock::HeadlineDesk;
     use crate::providers::{Capability, Fetch, ProviderAdapter, Routes};
 
@@ -385,7 +404,21 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn zero_crypto_and_forex_news_are_rejected() {
+        let market = market();
+        for result in [market.crypto_news(0).await, market.forex_news(0).await] {
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "limit"),
+                "{result:?}"
+            );
+        }
+    }
+
+    #[cfg(feature = "sentiment")]
+    #[tokio::test]
     async fn crypto_and_forex_headlines_are_scored() {
+        use crate::models::sentiment::SentimentLabel;
+
         let market = market();
         let crypto = market.crypto_news(1).await.unwrap();
         let forex = market.forex_news(1).await.unwrap();

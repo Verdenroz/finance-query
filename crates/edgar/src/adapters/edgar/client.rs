@@ -262,6 +262,7 @@ impl EdgarClient {
     /// # }
     /// ```
     pub async fn resolve_cik(&self, symbol: &str) -> Result<u64> {
+        let symbol = finance_query_base::support::common::validate_symbol(symbol)?;
         let cached = self
             .cik_cache
             .read()
@@ -392,7 +393,9 @@ impl EdgarClient {
     /// 100) and `offset`. EDGAR serves fixed pages of 100 hits, so a larger
     /// `limit` costs one request per page. EDGAR serves only the first 10,000
     /// hits, so a `limit` above 10,000 or an `offset` of 10,000 or more is an
-    /// [`FinanceError::InvalidParameter`]; a failed page fails the call.
+    /// [`FinanceError::InvalidParameter`], as are a blank `query` and a `to`
+    /// date before `from`; a missing `to` means today, or `from` when that is
+    /// later. A failed page fails the call.
     ///
     /// # Example
     ///
@@ -416,6 +419,12 @@ impl EdgarClient {
         query: &str,
         filters: &FilingSearchFilters,
     ) -> Result<FilingSearchResults> {
+        if query.trim().is_empty() {
+            return Err(FinanceError::invalid_parameter(
+                "query",
+                "must not be blank",
+            ));
+        }
         let limit = match filters.limit {
             Some(0) => {
                 return Err(FinanceError::invalid_parameter(
@@ -439,20 +448,26 @@ impl EdgarClient {
                 format!("must be below {SEARCH_WINDOW}"),
             ));
         }
-        let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
         // EFTS drops a custom range that is missing either bound.
-        let dates = (filters.start_date.is_some() || filters.end_date.is_some()).then(|| {
+        let range = (filters.start_date.is_some() || filters.end_date.is_some()).then(|| {
             let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
+            let start = filters.start_date.unwrap_or(FULL_TEXT_SEARCH_START);
+            (start, filters.end_date.unwrap_or(today.max(start)))
+        });
+        if let Some((start, end)) = range
+            && start > end
+        {
+            return Err(FinanceError::invalid_parameter(
+                "to",
+                "must not be before `from`",
+            ));
+        }
+        let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
+        let dates = range.map(|(start, end)| {
             [
                 ("dateRange", "custom".to_string()),
-                (
-                    "startdt",
-                    filters
-                        .start_date
-                        .unwrap_or(FULL_TEXT_SEARCH_START)
-                        .to_string(),
-                ),
-                ("enddt", filters.end_date.unwrap_or(today).to_string()),
+                ("startdt", start.to_string()),
+                ("enddt", end.to_string()),
             ]
         });
         params.extend(filters.forms.as_ref().map(|f| ("forms", f.join(","))));
@@ -760,6 +775,89 @@ mod tests {
             .search("iphone", &FilingSearchFilters::default().limit(0))
             .await;
         assert!(matches!(result, Err(FinanceError::InvalidParameter { .. })));
+    }
+
+    #[tokio::test]
+    async fn search_rejects_a_reversed_range_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let day = |d| NaiveDate::from_ymd_opt(2024, 1, d).unwrap();
+        let filters = FilingSearchFilters::default().from(day(31)).to(day(1));
+
+        let result = client_for(&server).search("iphone", &filters).await;
+
+        assert!(
+            matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "to"),
+            "{result:?}"
+        );
+        any.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_future_start_without_an_end_searches_that_day() {
+        let mut server = mockito::Server::new_async().await;
+        let next_year = chrono::Utc::now().date_naive() + chrono::Days::new(365);
+        let day = next_year.to_string();
+        let page = server
+            .mock("GET", "/LATEST/search-index")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("startdt".into(), day.clone()),
+                mockito::Matcher::UrlEncoded("enddt".into(), day),
+            ]))
+            .with_body(search_page(0, 0))
+            .expect(1)
+            .create_async()
+            .await;
+        let filters = FilingSearchFilters::default().from(next_year);
+
+        let result = client_for(&server).search("iphone", &filters).await;
+
+        assert!(result.is_ok(), "{result:?}");
+        page.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn search_rejects_a_blank_query_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        let result = client_for(&server)
+            .search("  ", &FilingSearchFilters::default())
+            .await;
+
+        assert!(
+            matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "query"),
+            "{result:?}"
+        );
+        any.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn resolve_cik_rejects_a_blank_symbol_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let client = client_for(&server);
+
+        for symbol in ["", "  ", ".", ".."] {
+            let result = client.resolve_cik(symbol).await;
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "symbol"),
+                "{symbol:?}: {result:?}"
+            );
+        }
+        any.assert_async().await;
     }
 
     #[tokio::test]
