@@ -76,12 +76,12 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
 }
 
 /// The entry of `symbols` naming `label`, an exact match winning over one that
-/// differs in case.
+/// shares its [`ticker_key`].
 fn input_position(symbols: &[String], label: &str) -> Option<usize> {
     symbols
         .iter()
         .position(|s| s == label)
-        .or_else(|| symbols.iter().position(|s| s.eq_ignore_ascii_case(label)))
+        .or_else(|| symbols.iter().position(|s| same_ticker(s, label)))
 }
 
 /// REST JSON objects are unordered and a cached map keeps the spelling of the
@@ -446,6 +446,12 @@ mod tests {
             serde_json::json!([
                 { "symbol": "AAPL" }, { "symbol": "Msft" }, { "symbol": null }, { "symbol": "zzz" }
             ])
+        );
+
+        let symbols = ["TpC".to_string(), "tpc".to_string()];
+        assert_eq!(
+            relabel_items_by_input(serde_json::json!([{ "symbol": "TPC" }]), &symbols),
+            serde_json::json!([{ "symbol": "tpc" }])
         );
     }
 
