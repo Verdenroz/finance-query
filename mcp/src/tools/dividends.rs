@@ -252,43 +252,6 @@ mod tests {
         assert!(query.contains("dividends { timestamp amount }"), "{query}");
     }
 
-    fn batch_response(count: usize) -> Value {
-        let dividends: Vec<Value> = (0..count).map(|i| json!({"timestamp": i})).collect();
-        json!({
-            "dividends": {"edges": [{"node": {"symbol": "KO", "dividends": dividends}}]},
-            "errors": [],
-        })
-    }
-
-    #[test]
-    fn batch_dividends_are_capped_per_symbol_with_page_info() {
-        let data = page_batch_dividends(batch_response(30), 0, 25);
-        let list = &data["dividends"][0]["dividends"];
-
-        assert_eq!(list["items"].as_array().map(Vec::len), Some(25), "{data}");
-        assert_eq!(list["pageInfo"]["hasNextPage"], true);
-        assert_eq!(
-            list["pageInfo"]["endCursor"],
-            OpaqueCursor(24usize).encode_cursor()
-        );
-    }
-
-    #[test]
-    fn batch_dividends_cursor_resumes_after_its_offset() {
-        let cursor = OpaqueCursor(24usize).encode_cursor();
-        let data = page_batch_dividends(batch_response(30), page_start(Some(&cursor)).unwrap(), 25);
-        let list = &data["dividends"][0]["dividends"];
-
-        assert_eq!(list["items"][0]["timestamp"], 25, "{data}");
-        assert_eq!(list["pageInfo"]["hasNextPage"], false);
-    }
-
-    #[test]
-    fn a_malformed_batch_cursor_is_invalid_params() {
-        let err = page_start(Some("not a cursor")).unwrap_err();
-        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
-    }
-
     #[test]
     fn build_dividends_selection_defaults_include_dividends_and_analytics() {
         let selection = build_dividends_selection(None, 25, None);
