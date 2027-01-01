@@ -28,8 +28,10 @@ pub enum AllocationMode {
     ///
     /// Slot count is the smaller of `max_total_positions` and the number of
     /// symbols, or the number of symbols when `max_total_positions` is unset.
-    /// The per-slot target is `initial_capital / slots`, capped by the remaining
-    /// buying power (equity times `max_leverage`, minus gross exposure).
+    /// The per-slot target is `initial_capital / slots`, scaled by the sizing
+    /// scheme's fraction over `position_size_fraction * max_leverage` (no
+    /// change under fixed-fraction sizing) and capped by the remaining buying
+    /// power (equity times `max_leverage`, minus gross exposure).
     ///
     /// # Important: Anchored to Initial Capital
     ///
