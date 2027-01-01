@@ -21,6 +21,7 @@ use tokio::sync::{RwLock, broadcast, mpsc};
 use tracing::{debug, info, warn};
 
 use crate::adapters::massive::websocket::{ClusterDTO, MassiveMessage, MassiveStream};
+use crate::providers::massive::massive_ticker;
 
 use finance_query_base::Provider;
 use finance_query_base::error::{FinanceError, Result, StreamErrorKind};
@@ -120,7 +121,7 @@ impl AssetClassExt for AssetClass {
     }
 
     fn wire_symbol(self, symbol: &str) -> String {
-        let symbol = symbol.trim().to_uppercase();
+        let symbol = massive_ticker(symbol.trim());
         match self {
             Self::Indices if symbol != "*" && !symbol.starts_with("I:") => format!("I:{symbol}"),
             Self::Forex | Self::Crypto => symbol.replace('/', "-"),
@@ -134,7 +135,7 @@ impl AssetClassExt for AssetClass {
                     format!("O:{}*", body.trim_end_matches('*'))
                 }
             }
-            _ => symbol,
+            _ => symbol.into_owned(),
         }
     }
 }
@@ -309,13 +310,14 @@ pub(crate) fn quote_side(
     }
 }
 
-/// Massive symbols are case-insensitive, so `aapl` and `AAPL` share one entry
-/// in the subscription set, as do the pair spellings `EUR/USD` and `EUR-USD`.
+/// Keys take the case Massive serves a ticker under, so `aapl` and `AAPL`
+/// share one entry in the subscription set while `ABRpD` stays apart from
+/// `ABRPD`; the pair spellings `EUR/USD` and `EUR-USD` also share one.
 fn subscription_key(class: AssetClass, symbol: &str) -> String {
-    let key = symbol.trim().to_uppercase();
+    let key = massive_ticker(symbol.trim());
     match class {
         AssetClass::Forex | AssetClass::Crypto => key.replace('/', "-"),
-        _ => key,
+        _ => key.into_owned(),
     }
 }
 
@@ -549,6 +551,41 @@ mod tests {
         );
         assert_eq!(AssetClass::Options.wire_symbol("aapl"), "O:AAPL*");
         assert_eq!(AssetClass::Options.wire_symbol("O:AAPL*"), "O:AAPL*");
+    }
+
+    #[test]
+    fn preferred_tickers_keep_their_lowercase_p_on_the_wire() {
+        assert_eq!(AssetClass::Stocks.wire_symbol(" ABRpD "), "ABRpD");
+        assert_eq!(AssetClass::Stocks.wire_symbol("Aapl"), "AAPL");
+        assert_eq!(AssetClass::Options.wire_symbol("ABRpD"), "O:ABRpD*");
+        assert_eq!(subscription_key(AssetClass::Stocks, "ABRpD"), "ABRpD");
+        assert_eq!(subscription_key(AssetClass::Stocks, "abrpd"), "ABRPD");
+        assert_eq!(
+            channels_for(AssetClass::Stocks, &["T"], ["ABRpD".to_string()]),
+            ["T.ABRpD"]
+        );
+    }
+
+    #[test]
+    fn preferred_events_match_and_prune_by_their_exact_case() {
+        let patterns = Patterns::new(&[AssetClass::Stocks.wire_symbol("ABRpD")]);
+        assert!(patterns.covers("ABRpD"));
+        assert!(!patterns.covers("ABRPD"));
+
+        let mut state: HashMap<String, u8> = HashMap::from([("ABRpD".to_string(), 1)]);
+        prune_symbols(
+            &mut state,
+            AssetClass::Stocks,
+            &["ABRpD".to_string()],
+            &HashSet::new(),
+        );
+        assert!(state.is_empty());
+
+        let remaining = HashSet::from(["ABRPD".to_string()]);
+        assert_eq!(
+            released(AssetClass::Stocks, vec!["ABRpD".to_string()], &remaining),
+            ["ABRpD"]
+        );
     }
 
     #[test]
