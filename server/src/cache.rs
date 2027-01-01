@@ -609,7 +609,7 @@ mod tests {
     #[test]
     fn a_saturday_equity_chart_keeps_the_closed_market_ttl() {
         let open = is_market_open_for_at(&["AAPL"], saturday_afternoon());
-        assert_eq!(ttl::CHART.get(open), 600);
+        assert_eq!(ttl::CHART.get_at(open, saturday_afternoon()), 600);
     }
 
     #[test]
