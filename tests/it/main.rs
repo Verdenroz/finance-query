@@ -27,6 +27,7 @@ mod keyless_endpoints;
 mod log_targets;
 mod massive_filings;
 mod minute_bar_sources;
+mod not_found_symbol;
 mod provider_handles;
 mod provider_introspection;
 mod provider_trait_types;
