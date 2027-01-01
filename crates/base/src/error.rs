@@ -171,7 +171,7 @@ pub enum FinanceError {
     #[error("Indicator calculation error: {0}")]
     Indicator(#[from] crate::indicators::IndicatorError),
 
-    /// Error from an external (non-Yahoo) data API
+    /// HTTP error status, of any code, from a provider or other service API
     #[error(
         "External API error from '{}': HTTP {status}",
         provider.map(|p| p.as_str()).or(service.as_deref()).unwrap_or("unknown")
@@ -319,7 +319,7 @@ pub enum ErrorCategory {
     RateLimit,
     /// Timeout errors
     Timeout,
-    /// Server errors (5xx)
+    /// Server errors: a 5xx `Server` error, or an `ExternalApi` error of any status
     Server,
     /// Not found errors
     NotFound,
@@ -597,8 +597,11 @@ impl FinanceError {
 
     /// Suggested delay before retrying (for exponential backoff).
     ///
-    /// A rate limit's own `retry_after` is passed through unrounded; other
-    /// retriable errors get a fixed default.
+    /// A rate limit's own `retry_after` is passed through unrounded. A timeout,
+    /// including an `Http` transport timeout, gets 2 seconds, a `Server` error
+    /// with status 500 or above 5 seconds, and a retriable
+    /// `AuthenticationFailed` 1 second. Every other error returns `None`, even
+    /// a retriable one such as `Network`.
     pub fn retry_after(&self) -> Option<Duration> {
         match self {
             Self::RateLimited { retry_after, .. } => *retry_after,

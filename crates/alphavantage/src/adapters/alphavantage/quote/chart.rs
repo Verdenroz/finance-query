@@ -72,8 +72,6 @@ async fn fetch_candles(
             let ts = time_series_intraday(symbol, interval, output_size, month).await?;
             entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
         }
-        // TIME_SERIES_DAILY_ADJUSTED is premium-only, and the free tier is the
-        // expected configuration here, so daily bars carry no adj_close.
         Series::Daily => {
             let ts = time_series_daily(symbol, output_size).await?;
             entries_to_candles(ts.entries, series_zone(ts.time_zone.as_deref()))
@@ -139,6 +137,12 @@ fn chart(
 }
 
 /// Fetch canonical Chart from a symbol with interval/range.
+///
+/// `close` is Alpha Vantage's as-traded close at every interval, so a split
+/// shows as a price gap to the risk metrics, indicators and backtests that read
+/// it. Weekly and monthly bars carry Alpha Vantage's adjusted close in
+/// `adj_close`; intraday and daily bars leave it `None`, since
+/// `TIME_SERIES_DAILY_ADJUSTED` is premium-only.
 pub async fn fetch_chart_response(
     symbol: &str,
     interval: Interval,
@@ -163,6 +167,8 @@ pub async fn fetch_chart_response(
 }
 
 /// Fetch canonical Chart from a symbol with explicit date range.
+///
+/// Bars are adjusted as in [`fetch_chart_response`].
 pub async fn fetch_chart_range_response(
     symbol: &str,
     interval: Interval,
@@ -419,6 +425,59 @@ mod tests {
             .expect(1)
             .create_async()
             .await
+    }
+
+    /// The documented `TIME_SERIES_WEEKLY_ADJUSTED` shape, which has no split
+    /// coefficient, with an older week adjusted to a quarter of its close.
+    const WEEKLY_ADJUSTED_SPLIT: &str = r#"{
+        "Meta Data": {
+            "1. Information": "Weekly Adjusted Prices and Volumes",
+            "2. Symbol": "IBM",
+            "3. Last Refreshed": "2026-12-11",
+            "4. Time Zone": "US/Eastern"
+        },
+        "Weekly Adjusted Time Series": {
+            "2026-12-11": {
+                "1. open": "101.0000", "2. high": "103.0000", "3. low": "99.0000",
+                "4. close": "102.0000", "5. adjusted close": "102.0000",
+                "6. volume": "4000000", "7. dividend amount": "0.0000"
+            },
+            "2026-12-04": {
+                "1. open": "396.0000", "2. high": "404.0000", "3. low": "392.0000",
+                "4. close": "400.0000", "5. adjusted close": "100.0000",
+                "6. volume": "1000000", "7. dividend amount": "0.0000"
+            }
+        }
+    }"#;
+
+    #[tokio::test]
+    async fn weekly_bars_keep_the_raw_close_and_carry_the_adjusted_close() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "TIME_SERIES_WEEKLY_ADJUSTED".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(WEEKLY_ADJUSTED_SPLIT)
+            .create_async()
+            .await;
+
+        let chart = crate::adapters::alphavantage::with_mock_server(
+            &server.url(),
+            fetch_chart_response("IBM", Interval::OneWeek, TimeRange::Max),
+        )
+        .await
+        .unwrap();
+
+        let closes: Vec<(f64, Option<f64>)> = chart
+            .candles
+            .iter()
+            .map(|c| (c.close, c.adj_close))
+            .collect();
+        assert_eq!(closes, vec![(400.0, Some(100.0)), (102.0, Some(102.0))]);
     }
 
     #[tokio::test]

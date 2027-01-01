@@ -58,7 +58,7 @@ impl TickerCoreQuery {
         #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
         #[graphql(
-            desc = "Start date as Unix timestamp (seconds). When provided, overrides `range`."
+            desc = "Start date as Unix timestamp (seconds). When provided, overrides `range`, and `end` must be after it."
         )]
         start: Option<i64>,
         #[graphql(

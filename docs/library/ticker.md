@@ -272,7 +272,7 @@ Available quote modules:
 | `.financial_data()` | `FinancialData` | Revenue, margins, EPS, cash flow |
 | `.default_key_statistics()` | `DefaultKeyStatistics` | Extended statistics (beta, shares outstanding, etc.) |
 | `.asset_profile()` | `AssetProfile` | Company info (sector, industry, description, officers) |
-| `.calendar_events()` | `CalendarEvents` | Upcoming earnings, dividends, splits |
+| `.calendar_events()` | `CalendarEvents` | Upcoming earnings and dividend dates |
 | `.earnings()` | `Earnings` | Historical and forecasted earnings |
 | `.earnings_trend()` | `EarningsTrend` | Analyst earnings estimates and trends |
 | `.earnings_history()` | `EarningsHistory` | Past earnings surprises |
@@ -1177,8 +1177,8 @@ Puts:
 `calendar(until)` aggregates this symbol's upcoming events into one list sorted
 ascending by timestamp: earnings (with analyst estimates), ex-dividend and
 dividend-payment dates, and standard monthly options expirations. Events are
-limited to a window from midnight UTC of today's New York date through the end
-of `until` (UTC). The day before today is read as today, and an earlier
+limited to those whose `date`, a UTC calendar day, falls from today's New York
+date through `until`. The day before today is read as today, and an earlier
 date returns `FinanceError::InvalidParameter`. When an `ECONOMIC` provider
 serves release dates (FRED with the `fred` feature, or your own adapter),
 market-wide economic releases (CPI, NFP, GDP, …) are appended with a `None`

@@ -28,8 +28,10 @@ pub struct Route {
 /// Per-capability provider routing table.
 ///
 /// Maps each [`Capability`] to an ordered list of [`Provider`]s to try. A
-/// capability with no entry falls back to Yahoo, or to EDGAR then Yahoo for
-/// [`Capability::FILINGS`].
+/// capability with no entry falls back to Yahoo, to EDGAR then Yahoo for
+/// [`Capability::FILINGS`], or to Yahoo then the local market calendar for
+/// [`Capability::CALENDAR`] (the local calendar is used only when Yahoo is
+/// built).
 ///
 /// Each route may carry its own [`Fetch`] mode, so a quota-limited capability
 /// can stay sequential while another races its providers. Routes without one

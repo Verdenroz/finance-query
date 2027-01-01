@@ -209,8 +209,8 @@ impl Tickers {
     /// Collect upcoming financial events for every symbol.
     ///
     /// Each symbol gets its earnings, dividend, and standard-monthly
-    /// options-expiration events in the window `Ticker::calendar` uses, from
-    /// midnight UTC of today's New York date through the end of `until`, sorted
+    /// options-expiration events in the window `Ticker::calendar` uses (a UTC
+    /// event `date` from today's New York date through `until`), sorted
     /// ascending by timestamp. When an `ECONOMIC` provider serves
     /// release dates, major economic releases (CPI, NFP, GDP, …) in the same
     /// window go in [`BatchCalendarResponse::economic`].

@@ -48,7 +48,7 @@ pub struct MappingFilter {
     /// Keep only instruments on this exchange code, e.g. `"US"` for the
     /// country composite.
     pub exchange_code: Option<String>,
-    /// Also match equities that are no longer listed, such as delisted stocks.
+    /// Also match equity instruments that are not listed on an exchange.
     pub include_unlisted: bool,
 }
 
@@ -59,7 +59,7 @@ impl MappingFilter {
         self
     }
 
-    /// Also match delisted and otherwise unlisted equities.
+    /// Also match equity instruments that are not listed on an exchange.
     pub fn include_unlisted(mut self, include: bool) -> Self {
         self.include_unlisted = include;
         self

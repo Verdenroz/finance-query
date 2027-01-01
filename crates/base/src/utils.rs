@@ -76,8 +76,9 @@ pub fn eviction_threshold_for(working_set: usize) -> usize {
     EVICTION_THRESHOLD.max(working_set.saturating_mul(2))
 }
 
-/// Default TTL for handles that don't call `.cache(ttl)` explicitly, matching
-/// the server's own real-time quote TTL (`server/src/cache.rs::ttl::QUOTES`).
+/// Default TTL for handles that don't call `.cache(ttl)` explicitly. The
+/// server caches quotes for 10 seconds while the market is open and at most
+/// 60 while it is closed.
 pub const DEFAULT_CACHE_TTL: Duration = Duration::from_secs(60);
 
 /// How long a cached response stays usable.

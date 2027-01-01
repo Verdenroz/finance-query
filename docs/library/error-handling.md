@@ -26,7 +26,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 | `Internal` | Internal library error | ✗ |
 | `Io` | I/O error | ✗ |
 | `Indicator` | Indicator calculation failure (`indicators` feature) | ✗ |
-| `ExternalApi` | External (non-Yahoo) API returned an HTTP error status | ✓ (5xx only) |
+| `ExternalApi` | A provider or other service API returned an HTTP error status (any status, unlike `Server`) | ✓ (5xx only) |
 | `Provider` | A provider failed in a way no other variant describes, such as a malformed BLS request or a FiscalData query error | ✗ |
 | `FeedParse` | RSS/Atom feed parse failure | ✗ |
 | `Translation` | Translation backend failure (`translation` feature) | ✗ |
@@ -38,7 +38,7 @@ Finance Query uses a single `FinanceError` enum for all error cases. Every libra
 
 <!-- /soothfast:bind -->
 
-`AuthenticationFailed`, `NotEntitled`, `SymbolNotFound`, `RateLimited`, `Http`, `Json`, `ResponseStructure`, `Timeout`, `Server` and `ExternalApi` carry a `provider: Option<Provider>`. The library fills it in with the provider that failed, both for calls routed through `Providers`, so a caller can tell which of several routed providers rate limited, and for provider functions called directly, such as `edgar::submissions` or `fred::series`. `openfigi` functions are the exception: OpenFIGI is not a `Provider`, so their errors carry none, and an HTTP error status names it in `ExternalApi`'s `service`. `Network`, `Provider`, `NotSupported`, `ProviderNotConfigured` and `ProviderNotRegistered` always name their provider. `FinanceError::provider()` returns the provider for any variant that has one, and `with_provider()` sets it on a custom adapter's error when none is set yet. The remaining variants describe input, configuration or local failures and carry no provider. An `openfigi` call whose API key OpenFIGI rejects with 401 or 403 returns `AuthenticationFailed`.
+`AuthenticationFailed`, `NotEntitled`, `SymbolNotFound`, `RateLimited`, `Http`, `Json`, `ResponseStructure`, `Timeout`, `Server` and `ExternalApi` carry a `provider: Option<Provider>`. The library fills it in with the provider that failed, both for calls routed through `Providers`, so a caller can tell which of several routed providers rate limited, and for provider functions called directly, such as `edgar::submissions` or `fred::series`. `openfigi` functions are the exception: OpenFIGI is not a `Provider`, so their errors carry none. A key OpenFIGI rejects with 401 or 403 is `AuthenticationFailed`, a 429 is `RateLimited`, an oversized batch (413) is `InvalidParameter`, and an error status other than 401, 403, 413 or 429 is `ExternalApi` with `OpenFIGI` as its `service`. `Network`, `Provider`, `NotSupported`, `ProviderNotConfigured` and `ProviderNotRegistered` always name their provider. `FinanceError::provider()` returns the provider for any variant that has one, and `with_provider()` sets it on a custom adapter's error when none is set yet. The remaining variants describe input, configuration or local failures and carry no provider.
 
 Every variant with named fields is `#[non_exhaustive]`, so fields can be added in a minor release. Build one with its constructor, the variant name in snake_case, such as `FinanceError::symbol_not_found(symbol, context)` or `FinanceError::invalid_parameter(param, reason)`; the `Provider` variant's constructor is `provider_error`. `FinanceError::not_found(context)` builds a `SymbolNotFound` for a response that does not name the symbol, which `with_symbol()` attaches later. `?` on a `reqwest` request or a `serde_json` parse builds `Http` or `Json` through `From`, with no provider set. An adapter with another HTTP client or parser builds them with `FinanceError::http(source)` and `FinanceError::json(source)`, which take any boxable error. A pattern on one of these variants needs `..`.
 
@@ -117,7 +117,7 @@ attempt 4 retriable: false
 retry delay: 10s
 ```
 
-The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network`, `AuthenticationFailed`, and `Server`, plus `ExternalApi` for 5xx statuses. An `Http` error whose body failed to decode is a parse failure like `Json`, so it is not retriable. `retry_after()` suggests 2 seconds for a `Timeout` and for an `Http` error whose transport error timed out, 5 seconds for a 5xx `Server` error, 1 second for `AuthenticationFailed`, and the provider's own delay for `RateLimited` when it sent one. Other errors return `None`.
+The built-in retriable variants are `RateLimited`, `Timeout`, `Http`, `Network` and `Server`, plus `ExternalApi` for 5xx statuses and `AuthenticationFailed` from Yahoo, whose expired cookie and crumb session a new handshake recovers. A credential rejected by any other provider fails the same way on retry, so it is not retriable. An `Http` error whose body failed to decode is a parse failure like `Json`, so it is not retriable. `retry_after()` suggests 2 seconds for a `Timeout` and for an `Http` error whose transport error timed out, 5 seconds for a 5xx `Server` error, 1 second for a Yahoo `AuthenticationFailed`, and the provider's own delay for `RateLimited` when it sent one. Other errors return `None`.
 
 ## Error categorization
 
@@ -245,4 +245,4 @@ match &error {
 }
 ```
 
-When every routed provider fails, the call returns one of their errors. A retriable error such as `RateLimited`, `Timeout` or `Server` is preferred over `SymbolNotFound`, so a caller still retries a symbol another provider could not find. `SymbolNotFound` and other failures are preferred over `AuthenticationFailed`, `NotEntitled` and `ProviderNotConfigured`, so an unknown symbol is not reported as a key problem. Among errors of the same kind, the last provider tried wins.
+When every routed provider fails, the call returns one of their errors. A retriable error such as `RateLimited`, `Timeout` or `Server` is preferred over `SymbolNotFound`, so a caller still retries a symbol another provider could not find. `SymbolNotFound` and other failures are preferred over `NotEntitled`, `ProviderNotConfigured` and an `AuthenticationFailed` from any provider but Yahoo, so an unknown symbol is not reported as a key problem. A Yahoo `AuthenticationFailed` is retriable and ranks with the retriable errors. Among errors these rules do not separate, the last one to arrive wins: the last provider tried under `Fetch::Sequential`, the last to finish under `Fetch::Parallel`.

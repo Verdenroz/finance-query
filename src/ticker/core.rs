@@ -924,7 +924,7 @@ impl Ticker {
     }
 
     /// Fetch daily short-volume data via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (currently Massive only).
+    /// [`Capability::FUNDAMENTALS`] provider (FINRA or Massive).
     pub async fn short_volume(&self) -> Result<Vec<crate::models::fundamentals::ShortVolume>> {
         ticker_fetch!(
             self,
@@ -1087,7 +1087,7 @@ impl Ticker {
     }
 
     /// Fetch earnings-surprise history (most recent first) via the configured
-    /// [`Capability::FUNDAMENTALS`] provider (FMP or Alpha Vantage).
+    /// [`Capability::FUNDAMENTALS`] provider (Yahoo, Alpha Vantage, or FMP).
     pub async fn earnings_surprises(
         &self,
     ) -> Result<Vec<crate::models::fundamentals::EarningsSurprise>> {
@@ -1180,9 +1180,10 @@ impl Ticker {
     /// Run a backtest with the given strategy and configuration.
     ///
     /// With `config` as `None`, the default config's `bars_per_year` follows
-    /// `interval` on the calendar the symbol trades: 365 days for crypto, 260
-    /// for currency pairs, 252 days of 23 hours for futures and commodities,
-    /// else 252 days of 6.5 hours. An explicit config's
+    /// `interval` on the calendar of the instrument type the chart's provider
+    /// reports: 365 days for crypto, 260 for currency pairs, 252 days of 23
+    /// hours for futures and commodities, else 252 days of 6.5 hours, also
+    /// when it reports none (FMP and Alpha Vantage). An explicit config's
     /// `bars_per_year` is used as given.
     pub async fn backtest<S: backtesting::Strategy>(
         &self,
@@ -1295,11 +1296,12 @@ impl Ticker {
     }
 
     #[cfg(feature = "risk")]
-    /// Compute a risk summary for this symbol, annualised on the calendar it
-    /// trades: 365 days for crypto, 260 for currency pairs, 252 days of 23 hours
-    /// for futures and commodities, else 252 days of 6.5 hours. Metrics paired
-    /// with `benchmark` annualise on the sparser of
-    /// the symbol's and the benchmark's calendars.
+    /// Compute a risk summary for this symbol, annualised on the calendar of
+    /// the instrument type the chart's provider reports: 365 days for crypto,
+    /// 260 for currency pairs, 252 days of 23 hours for futures and
+    /// commodities, else 252 days of 6.5 hours, also when it reports none (FMP
+    /// and Alpha Vantage). Metrics paired with `benchmark` annualise on the
+    /// sparser of the symbol's and the benchmark's calendars.
     pub async fn risk(
         &self,
         interval: Interval,
@@ -1340,9 +1342,9 @@ impl Ticker {
     ///
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
     /// monthly options expirations, plus, when an `ECONOMIC` provider serves
-    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). The
-    /// window runs from midnight UTC of today's New York date through the end
-    /// of `until` (UTC), and events are sorted ascending by timestamp.
+    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …).
+    /// An event is kept when its `date`, a UTC calendar day, falls from today's
+    /// New York date through `until`. Events are sorted ascending by timestamp.
     ///
     /// A symbol with no listed options contributes no expiration events rather
     /// than failing the call.

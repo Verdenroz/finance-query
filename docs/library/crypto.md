@@ -65,7 +65,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 `CoinQuote` is returned by both `coingecko::coins` and `coingecko::coin`.
 
-`CoinQuote` names the 24 hour change `change_percent_24h`, while `CryptoQuote` (returned by the routed `Providers::crypto()` handle) names its 24 hour change fields `change` and `change_percent`.
+`CoinQuote` names the 24 hour change `change_percent_24h`, while `CryptoQuote` (returned by the routed `Providers::crypto()` handle) names its change fields `change` and `change_percent` and measures them over a window that depends on the provider, as each field's docs list.
 
 <!-- soothfast:bind finance_query::coingecko::CoinQuote -->
 
@@ -158,8 +158,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     `chart`/`history` route through `Capability::CHART`, not `CRYPTO`. On the default
     Yahoo route the handle id must be the coin's ticker (e.g. `"BTC"`, which Yahoo
     resolves as `"BTC-USD"`), not the CoinGecko id. To use the CoinGecko id for charts
-    too, route `Capability::CHART` to a crypto-aware provider (Binance, Kraken, CoinGecko,
-    Massive, FMP, or Alpha Vantage).
+    too, route `Capability::CHART` to Binance, Kraken, or CoinGecko, which map the coin id in
+    the `"BITCOIN-USD"` chart symbol. Massive, FMP, and Alpha Vantage pass that symbol through
+    unchanged and expect their own crypto symbols (Massive `"X:BTCUSD"`, FMP `"BTCUSD"`).
 
 ```rust no_run feature=coingecko
 use finance_query::{Capability, Interval, Provider, Providers, TimeRange};
@@ -187,9 +188,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 use finance_query::{CryptoQuote, init};
 
 // `CryptoQuote` is #[non_exhaustive] outside the crate, so build it with `init!`.
-// With live data: `providers.crypto("BTC").quote("usd").await?`.
+// With live data: `providers.crypto("bitcoin").quote("usd").await?`.
 let quote = init!(CryptoQuote {
-    id: "BTC".to_string(),
+    id: "bitcoin".to_string(),
     symbol: "BTC".to_string(),
     name: Some("Bitcoin".to_string()),
     price: Some(67234.50),

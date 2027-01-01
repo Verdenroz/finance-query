@@ -4,13 +4,14 @@ use super::{IndicatorError, Result, ensure_positive, invalid_parameter};
 
 /// Calculate Parabolic SAR.
 ///
-/// Stop and Reverse indicator for trend-following, following Wilder's rules
-/// as TA-Lib implements them. The trend starts long when the second close is
-/// above the first. In a long trend the SAR never rises above the lows of the
-/// two prior bars, and the trend reverses when a bar's low reaches the SAR;
-/// a short trend mirrors this with highs. On a reversal the SAR jumps to the
-/// extreme point of the trend that ended, kept outside the current and prior
-/// bar. The first value is at index 2.
+/// Stop and Reverse indicator for trend-following, following Wilder's rules.
+/// The trend starts long when the second close is above the first, where
+/// TA-Lib compares the first two bars' directional movement. In a long trend
+/// the SAR never rises above the lows of the two prior bars, and the trend
+/// reverses when a bar's low reaches the SAR; a short trend mirrors this with
+/// highs. On a reversal the SAR jumps to the extreme point of the trend that
+/// ended, kept outside the current and prior bar. The first value is at
+/// index 2, one bar later than TA-Lib's.
 ///
 /// # Arguments
 ///

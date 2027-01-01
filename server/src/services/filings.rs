@@ -55,8 +55,7 @@ pub async fn get_fails_to_deliver(
 }
 
 /// Sectioned text of one filing, via `Capability::FILINGS` (EDGAR,
-/// best-effort HTML extraction; Massive when configured). Not cached since it is keyed
-/// by accession number, which is already effectively unique per call.
+/// best-effort HTML extraction; Massive when configured). Not cached.
 pub async fn get_filing_sections(
     providers: &Arc<Providers>,
     symbol: &str,

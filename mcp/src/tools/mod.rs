@@ -164,7 +164,7 @@ pub struct ChartParams {
     /// Time range: 1d|5d|1mo|3mo|6mo|1y|2y|5y|10y|ytd|max (default: 1mo). Ignored when `start` is set.
     #[schemars(with = "String")]
     pub range: Option<TimeRange>,
-    /// Start date as Unix timestamp (seconds). When provided, overrides `range`. Single symbol only; rejected with several.
+    /// Start date as Unix timestamp (seconds). When provided, overrides `range`, and `end` must be after it. Single symbol only; rejected with several.
     pub start: Option<i64>,
     /// End date as Unix timestamp (seconds). Defaults to now when `start` is set. Single symbol only; rejected with several.
     pub end: Option<i64>,
@@ -196,13 +196,13 @@ pub struct FinancialsParams {
 pub struct IndicatorsParams {
     /// One or more comma-separated ticker symbols (e.g., "AAPL" or "AAPL,MSFT,GOOG")
     pub symbols: String,
-    /// Candle interval: 1d|1wk|1mo (default: 1d)
+    /// Candle interval: 1m|2m|5m|15m|30m|1h|90m|1d|5d|1wk|1mo|3mo (default: 1d)
     #[schemars(with = "String")]
     pub interval: Option<Interval>,
-    /// Time range: 1mo|3mo|6mo|1y|2y|5y (default: 1y)
+    /// Time range: 1d|5d|1mo|3mo|6mo|1y|2y|5y|10y|ytd|max (default: 1y)
     #[schemars(with = "String")]
     pub range: Option<TimeRange>,
-    /// Comma-separated list of GraphQL field names to include; omitted = curated default set
+    /// Comma-separated list of GraphQL field names to include; omitted = every indicator field
     pub fields: Option<String>,
     /// Maximum symbols per page (only applies when multiple symbols given); omitted = curated default (25)
     pub limit: Option<u32>,
@@ -218,7 +218,7 @@ pub struct SearchParams {
     pub lang: Option<String>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
-    /// Maximum quotes per page and news articles returned; omitted = curated default (25)
+    /// Maximum quotes per page and news articles returned (news capped at 100); omitted = curated default (25)
     pub limit: Option<u32>,
     /// Opaque continuation token from a previous response's `pageInfo.endCursor`; omitted = first page
     pub cursor: Option<String>,
@@ -1305,7 +1305,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get aggregate performance for every market sector, provider-routed (Yahoo screener fan-out, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut)."
+        description = "Get aggregate performance for every market sector, provider-routed (Yahoo per-sector overview pages, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut)."
     )]
     async fn get_sector_performance(
         &self,

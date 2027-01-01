@@ -75,10 +75,10 @@ fn doc_block_line_266() {
         let aapl  = providers.ticker("AAPL").logo().build().await?;   // → Ticker
         let pair  = providers.forex("USD", "EUR");                    // → ForexPair
         let btc   = providers.crypto("bitcoin");                      // → CryptoCoin
-        let gdp   = providers.economic("REAL_GDP");                   // → EconomicIndicator
-        let spy   = providers.index("SPY");                           // → Index
+        let gdp   = providers.economic("GDPC1");                      // → EconomicIndicator
+        let spx   = providers.index("^GSPC");                         // → Index
         let cl    = providers.futures("CL=F");                        // → FuturesContract
-        let wheat = providers.commodity("WHEAT");                     // → Commodity
+        let wheat = providers.commodity("ZW=F");                      // → Commodity
         let sec   = providers.filings("AAPL");                        // → Filings
         Ok(())
     }

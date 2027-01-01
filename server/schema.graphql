@@ -3872,7 +3872,7 @@ type GqlTicker {
 	): GqlQuote!
 	chart(		interval: GqlInterval! = ONE_DAY,		range: GqlTimeRange! = ONE_MONTH,
 		"""
-		Start date as Unix timestamp (seconds). When provided, overrides `range`.
+		Start date as Unix timestamp (seconds). When provided, overrides `range`, and `end` must be after it.
 		"""
 		start: Int,
 		"""
@@ -3945,7 +3945,7 @@ type GqlTicker {
 	"""
 	companyProfile: GqlCompanyProfile!
 	"""
-	Earnings-surprise history (currently FMP and Alpha Vantage).
+	Earnings-surprise history (Yahoo, Alpha Vantage, or FMP).
 	"""
 	earningsSurprises: GqlEarningsSurpriseHistory!
 	"""
@@ -4736,9 +4736,6 @@ type QueryRoot {
 	"""
 	indexConstituents(symbol: String!): [GqlIndexConstituent!]!
 	"""
-	Aggregate performance for every sector, provider-routed via
-	`Providers::market()` (Yahoo screener fan-out, keyless). Distinct from
-	`sector`, a per-sector Yahoo-only shortcut.
 	Additions and removals from an index's constituent list.
 	"""
 	indexConstituentChanges(		symbol: String!,
@@ -4760,6 +4757,11 @@ type QueryRoot {
 		"""
 		limit: Int! = 30
 	): [GqlSectorPerformanceHistory!]!
+	"""
+	Aggregate performance for every sector, provider-routed via
+	`Providers::market()` (Yahoo per-sector overview pages, keyless). Distinct
+	from `sector`, a per-sector Yahoo-only shortcut.
+	"""
 	sectorPerformance: [GqlMarketSectorPerformance!]!
 	"""
 	Price/earnings ratios by sector, provider-routed via

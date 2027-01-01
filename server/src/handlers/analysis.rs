@@ -212,7 +212,7 @@ pub(crate) async fn get_company_profile(
 
 /// GET /v2/earnings-surprises/{symbol}
 ///
-/// Earnings-surprise history. Currently FMP and Alpha Vantage.
+/// Earnings-surprise history (Yahoo, Alpha Vantage, or FMP).
 pub(crate) async fn get_earnings_surprises(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
