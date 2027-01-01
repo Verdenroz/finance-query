@@ -99,10 +99,12 @@ impl GridSearch {
     /// `symbol` is used only for labelling in the returned results.
     ///
     /// `factory` receives the current parameter map and returns a strategy
-    /// instance. Combinations that exceed the strategy's warmup period are
-    /// silently skipped.
+    /// instance. Combinations whose backtest fails, such as a warmup longer
+    /// than the candle series, are skipped and counted in the report.
     ///
-    /// Returns an error when the grid is empty or all combinations were skipped.
+    /// Returns an error when no parameters are defined, a range expands to no
+    /// values, the config or candle order fails validation, every combination
+    /// was skipped, or every combination scored NaN on the target metric.
     pub fn run<S, F>(
         &self,
         symbol: &str,
@@ -183,8 +185,8 @@ impl GridSearch {
         if total_combinations == 0 {
             return Err(BacktestError::invalid_param(
                 "params",
-                "all parameter ranges produced empty value sets \
-                 (hint: float_bounds is not compatible with GridSearch — use BayesianSearch)",
+                "a parameter range produced an empty value set \
+                 (hint: float_bounds is not compatible with GridSearch; use BayesianSearch)",
             ));
         }
 
@@ -226,8 +228,15 @@ impl GridSearch {
 
         if results.is_empty() {
             return Err(BacktestError::invalid_param(
-                "candles",
-                "no parameter combination had enough data to run",
+                if insufficient_data == 0 {
+                    "params"
+                } else {
+                    "candles"
+                },
+                format!(
+                    "no parameter combination ran: {insufficient_data} had too little data, \
+                     {skipped_errors} failed with another error"
+                ),
             ));
         }
 
@@ -514,6 +523,29 @@ mod tests {
             let second = OptimizeMetric::TotalReturn.score(&report.results[1].result);
             assert!(first >= second);
         }
+    }
+
+    fn failed_param(result: Result<OptimizationReport>) -> String {
+        match result {
+            Err(BacktestError::InvalidParameter { param, .. }) => param,
+            other => panic!("expected InvalidParameter, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn all_failed_combinations_blame_params_or_candles_by_cause() {
+        let candles = make_candles(&trending_prices(100));
+        let config = BacktestConfig::default();
+        let run = |fast: i64, slow: i64| {
+            GridSearch::new()
+                .param("fast", ParamRange::int_range(fast, fast, 1))
+                .param("slow", ParamRange::int_range(slow, slow, 1))
+                .run("TEST", &candles, &config, |p| {
+                    SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
+                })
+        };
+        assert_eq!(failed_param(run(50, 10)), "params");
+        assert_eq!(failed_param(run(150, 300)), "candles");
     }
 
     #[test]

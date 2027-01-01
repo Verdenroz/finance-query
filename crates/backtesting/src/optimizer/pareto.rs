@@ -146,7 +146,7 @@ pub(super) fn build_pareto_report(
     if results.is_empty() {
         return Err(BacktestError::invalid_param(
             "candles",
-            "no parameter combination had enough data to run",
+            "no parameter combination ran",
         ));
     }
 
