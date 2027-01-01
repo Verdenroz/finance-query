@@ -15,6 +15,114 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 <!-- What a consumer has to do. "Nothing" is a useful answer. -->
 <!-- /soothfast:notes -->
 
+### 💥 Breaking changes
+
+- Send Retry-After on upstream rate limits (#1390)
+- Report a missing Massive stream key as unconfigured (#1386)
+- Test protective exits on a pending entry's fill bar (#1377)
+
+### 🐛 Fixes
+
+- Risk date pairing, dividend CAGR and indicator bounds (#1398)
+- Translate lookup results after enrichment (#1392)
+- End cached market hours at the next open or close (#1391)
+- Time out stalled stream connections and hub upstream locks (#1389)
+- Name to and from in the CFTC range error (#1388)
+- Seed economic series baselines when they are added (#1387)
+- Keep valid symbols when a spark chunk has a bad one (#1384)
+- Cap GraphQL symbol arguments at the shared length (#1385)
+- Render batch symbol errors through client messages (#1383)
+- Read Massive index bars and snapshots (#1382)
+- Report an unknown FRED series as not found (#1381)
+- Size the risk Kelly criterion on decisive periods only (#1375)
+- Honour Binance Retry-After on 418 and 429 (#1379)
+- Match indicator length guards to warmup bars (#1378)
+- Let GDELT pass on symbols under 5 characters (#1380)
+- Parse Massive stock quotes with a single condition (#1376)
+- Report the final bar in the indicator summary (#1374)
+- Annualise walk-forward aggregates over the OOS spans only (#1373)
+- Fill a trailing stop before looser stop-loss and target levels (#1372)
+- Log portfolio signals like the single-symbol engine (#1371)
+
+### 📦 Dependencies
+
+- Bump rust from `e7e97f5` to `47145dc` in /mcp (#1368)
+- Bump debian from `e67eeea` to `8fc2319` in /server (#1369)
+- Bump rust from `e7e97f5` to `47145dc` in /server (#1367)
+- Bump debian from `e67eeea` to `8fc2319` in /mcp (#1366)
+
+### 🔧 Internal
+
+- Bump step-security/harden-runner from 2.23.0 to 2.24.1 (#1397)
+- Bump taiki-e/install-action from 2.90.8 to 2.91.8 (#1395)
+- Bump sigstore/cosign-installer from 4.1.2 to 4.1.4 (#1394)
+- Bump rui314/setup-mold from 339e96b4ff1f3bd865856ba4cbbe8818a7acb038 to 994fdadcbca47d3bda98b229de2e82f050bd4bdf (#1396)
+- Bump EmbarkStudios/cargo-deny-action from 2.1.1 to 2.1.5 (#1393)
+
+---
+
+### 🔍 API surface
+
+```
+CHANGED  finance_query::DividendAnalytics (body)
+CHANGED  finance_query::SymbolError (signature)
+CHANGED  finance_query::backtesting::WalkForwardReport (body)
+CHANGED  finance_query::backtesting::walk_forward::WalkForwardConfig::run (body)
+CHANGED  finance_query::backtesting::walk_forward::WalkForwardReport (body)
+CHANGED  finance_query::cftc::commitments_of_traders (body)
+CHANGED  finance_query::indicators::accumulation_distribution (body)
+CHANGED  finance_query::indicators::accumulation_distribution::accumulation_distribution (body)
+CHANGED  finance_query::indicators::adx (body)
+CHANGED  finance_query::indicators::adx::adx (body)
+CHANGED  finance_query::indicators::aroon (body)
+CHANGED  finance_query::indicators::aroon::aroon (body)
+CHANGED  finance_query::indicators::balance_of_power (body)
+CHANGED  finance_query::indicators::balance_of_power::balance_of_power (body)
+CHANGED  finance_query::indicators::choppiness_index (body)
+CHANGED  finance_query::indicators::choppiness_index::choppiness_index (body)
+CHANGED  finance_query::indicators::cmo (body)
+CHANGED  finance_query::indicators::cmo::cmo (body)
+CHANGED  finance_query::indicators::coppock_curve (body)
+CHANGED  finance_query::indicators::coppock_curve::coppock_curve (body)
+CHANGED  finance_query::indicators::dema (body)
+CHANGED  finance_query::indicators::dema::dema (body)
+CHANGED  finance_query::indicators::hma (body)
+CHANGED  finance_query::indicators::hma::hma (body)
+CHANGED  finance_query::indicators::ichimoku (body)
+CHANGED  finance_query::indicators::ichimoku::ichimoku (body)
+CHANGED  finance_query::indicators::macd (body)
+CHANGED  finance_query::indicators::macd::macd (body)
+CHANGED  finance_query::indicators::mfi (body)
+CHANGED  finance_query::indicators::mfi::mfi (body)
+CHANGED  finance_query::indicators::momentum (body)
+CHANGED  finance_query::indicators::momentum::momentum (body)
+CHANGED  finance_query::indicators::obv (body)
+CHANGED  finance_query::indicators::obv::obv (body)
+CHANGED  finance_query::indicators::roc (body)
+CHANGED  finance_query::indicators::roc::roc (body)
+CHANGED  finance_query::indicators::stochastic (body)
+CHANGED  finance_query::indicators::stochastic::stochastic (body)
+CHANGED  finance_query::indicators::stochastic_rsi (body)
+CHANGED  finance_query::indicators::stochastic_rsi::stochastic_rsi (body)
+CHANGED  finance_query::indicators::tema (body)
+CHANGED  finance_query::indicators::tema::tema (body)
+CHANGED  finance_query::indicators::true_range (body)
+CHANGED  finance_query::indicators::true_range::true_range (body)
+CHANGED  finance_query::risk::RiskSummary (body)
+CHANGED  finance_query::risk::RiskSummary::from_candles (body)
+CHANGED  finance_query::risk::WinLossStats (signature)
+CHANGED  finance_query::risk::align::from_candles_with_offsets (body)
+CHANGED  finance_query::risk::ratios::WinLossStats (signature)
+CHANGED  finance_query::risk::ratios::win_loss_stats (body)
+CHANGED  finance_query::risk::win_loss_stats (body)
+CHANGED  finance_query::tickers::symbol_error::SymbolError (signature)
+```
+
+### 📊 Gate movement
+
+| item | metric | was | now | delta |
+|---|---|---:|---:|---:|
+| `finance_query::ind_macd` | instructions | 56180.0 | 51364.0 | -8.6% |
 
 
 ## [4.0.0-rc.3] - 2026-12-28
