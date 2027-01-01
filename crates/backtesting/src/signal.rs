@@ -240,6 +240,9 @@ pub(crate) struct PendingOrder {
     pub order_type: OrderType,
     /// Bar index (in the candles slice) when this order was placed.
     pub created_bar: usize,
+    /// Index of the order's placement record in the signal log, marked
+    /// executed when the order fills.
+    pub record_index: usize,
     /// Optional GTC expiry: cancel after this many bars if not filled.
     ///
     /// `None` means Good-Till-Cancelled.
