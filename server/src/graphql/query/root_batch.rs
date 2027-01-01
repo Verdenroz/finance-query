@@ -24,7 +24,7 @@ use crate::graphql::types::{
     quote::{GqlQuote, GqlQuotesBatch},
     recommendation::{GqlRecommendation, GqlRecommendationsBatch},
 };
-use crate::limits::{MaxBatch, SYMBOL_COMPLEXITY};
+use crate::limits::{MaxBatch, MaxLength, SYMBOL_COMPLEXITY};
 
 #[derive(Default)]
 pub(super) struct RootBatchQuery;
@@ -33,7 +33,10 @@ pub(super) struct RootBatchQuery;
 impl RootBatchQuery {
     /// Fetch data for a single ticker symbol.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
-    async fn ticker(&self, symbol: String) -> GqlTicker {
+    async fn ticker(
+        &self,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
+    ) -> GqlTicker {
         GqlTicker::new(symbol)
     }
 

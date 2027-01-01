@@ -625,6 +625,61 @@ async fn symbol_not_found_is_excluded_from_health_accounting() {
     assert!(health[0].last_error.is_none());
 }
 
+struct RejectingProvider(fn() -> FinanceError);
+
+impl ProviderCore for RejectingProvider {
+    fn id(&self) -> Provider {
+        Provider::Yahoo
+    }
+}
+
+#[async_trait::async_trait]
+impl ChartProvider for RejectingProvider {
+    async fn fetch_chart(
+        &self,
+        _: &str,
+        _: crate::Interval,
+        _: crate::TimeRange,
+    ) -> Result<crate::models::chart::Chart> {
+        Err((self.0)())
+    }
+}
+
+#[async_trait::async_trait]
+impl ProviderAdapter for RejectingProvider {
+    fn as_chart(&self) -> Option<&dyn ChartProvider> {
+        Some(self)
+    }
+}
+
+async fn assert_excluded_from_health(error: fn() -> FinanceError) {
+    let set = ProviderSet::new(
+        vec![Arc::new(RejectingProvider(error)) as Arc<dyn ProviderAdapter>],
+        Routes::new(Fetch::Sequential),
+    );
+    assert!(fetch_chart_via(&set).await.is_err());
+
+    let health = set.health();
+    assert_eq!(health[0].recent_failures, 0);
+    assert!(health[0].last_error.is_none());
+}
+
+#[tokio::test]
+async fn provider_not_configured_is_excluded_from_health_accounting() {
+    assert_excluded_from_health(|| {
+        FinanceError::provider_not_configured(Provider::Yahoo, "YAHOO_API_KEY")
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn invalid_parameter_is_excluded_from_health_accounting() {
+    assert_excluded_from_health(|| {
+        FinanceError::invalid_parameter("interval", "not served over this range")
+    })
+    .await;
+}
+
 #[test]
 fn a_route_without_a_mode_uses_the_table_default() {
     let routes = Routes::new(Fetch::Parallel).route(Capability::QUOTE, [Provider::Yahoo]);

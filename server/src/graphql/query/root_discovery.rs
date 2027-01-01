@@ -98,7 +98,11 @@ impl RootDiscoveryQuery {
     /// Reference detail for one symbol, provider-routed
     /// (Capability::DISCOVERY).
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
-    async fn symbol_details(&self, ctx: &Context<'_>, symbol: String) -> Result<GqlSymbolDetails> {
+    async fn symbol_details(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(validator(custom = "MaxLength"))] symbol: String,
+    ) -> Result<GqlSymbolDetails> {
         let state = ctx.data::<AppState>()?;
         exec_symbol_gql(
             &symbol,

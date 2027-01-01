@@ -175,8 +175,9 @@ pub struct PerformanceMetrics {
     /// Fraction of backtest time spent with an open position (0.0-1.0)
     pub time_in_market: f64,
 
-    /// Longest period with no trade open, in seconds (0 if fewer than 2
-    /// trades). Overlapping trades, across symbols in a portfolio, count as held.
+    /// Longest period with no position open, in seconds (0 if fewer than 2
+    /// positions). Overlapping positions, across symbols in a portfolio, count
+    /// as held, and so does one still open at the end.
     pub max_idle_secs: i64,
 
     /// Total dividend income received across all trades
@@ -377,6 +378,12 @@ impl PerformanceMetrics {
         self.time_in_market = (self.time_in_market + open_span / run_span as f64).min(1.0);
     }
 
+    /// Recompute `max_idle_secs` from `trades` with positions still open at
+    /// the end held over their `(entry, held_to)` spans.
+    pub(crate) fn add_open_position_idle(&mut self, trades: &[Trade], open_spans: &[(i64, i64)]) {
+        self.max_idle_secs = calculate_max_idle_secs(trades, open_spans);
+    }
+
     /// Calculate performance metrics from trades and equity curve.
     ///
     /// `risk_free_rate` is the annual rate (e.g. `0.05` for 5%). It is
@@ -537,7 +544,7 @@ impl PerformanceMetrics {
         // Trade duration analysis
         let (avg_win_duration_secs, avg_loss_duration_secs) = calculate_win_loss_durations(trades);
         let time_in_market = calculate_time_in_market(trades, equity_curve);
-        let max_idle_secs = calculate_max_idle_secs(trades);
+        let max_idle_secs = calculate_max_idle_secs(trades, &[]);
 
         // Extended metrics
         let decisive_trades = stats.winning_trades + stats.losing_trades;

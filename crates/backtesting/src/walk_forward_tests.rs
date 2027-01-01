@@ -633,3 +633,110 @@ fn aggregate_time_in_market_includes_open_positions() {
         oos.metrics.time_in_market
     );
 }
+
+#[derive(Clone)]
+struct ExitThenReenter;
+
+impl Strategy for ExitThenReenter {
+    fn name(&self) -> &str {
+        "exit-then-reenter"
+    }
+
+    fn required_indicators(&self) -> Vec<finance_query_types::indicators::Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &crate::StrategyContext) -> Result<crate::Signal> {
+        Ok(match (ctx.index, ctx.has_position()) {
+            (0 | 6, false) => ctx.signal_long(),
+            (2, true) => ctx.signal_exit(),
+            _ => crate::Signal::hold(),
+        })
+    }
+}
+
+#[test]
+fn aggregate_max_idle_counts_the_gap_before_an_open_position() {
+    let candles = make_candles(&trending_prices(30));
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+    let config = BacktestConfig::builder()
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let report = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(20)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |_| ExitThenReenter)
+        .unwrap();
+    let oos = &report.windows[0].out_of_sample;
+    assert_eq!(oos.trades.len(), 1);
+    assert!(oos.open_position.is_some());
+    assert!(oos.metrics.max_idle_secs > 0);
+    assert_eq!(
+        report.aggregate_metrics.max_idle_secs,
+        oos.metrics.max_idle_secs
+    );
+}
+
+#[test]
+fn aggregate_annualises_over_the_out_of_sample_spans_only() {
+    let daily_growth = 1.1_f64.powf(1.0 / 365.0);
+    let candles: Vec<Candle> = (0..1_900)
+        .map(|i| {
+            let p = 100.0 * daily_growth.powi(i);
+            Candle::__new(i as i64 * 86_400, p, p, p, p, 1000.0, Some(p), None)
+        })
+        .collect();
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .build()
+        .unwrap();
+    let report = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(30)
+        .out_of_sample_bars(365)
+        .step_bars(730)
+        .run("TEST", &candles, |_| LongOnFirstBar)
+        .unwrap();
+
+    assert_eq!(report.windows.len(), 3);
+    let metrics = &report.aggregate_metrics;
+    let annualized = metrics.annualized_return.unwrap();
+    assert!((annualized - 0.10).abs() < 0.01, "annualized {annualized}");
+    assert!(
+        metrics.time_in_market > 0.95,
+        "time in market {}",
+        metrics.time_in_market
+    );
+    assert!(
+        metrics.max_idle_secs < 7 * 86_400,
+        "max idle {}",
+        metrics.max_idle_secs
+    );
+}
+
+#[test]
+fn default_step_aggregate_keeps_the_time_between_touching_windows() {
+    // Expected values are the unshifted stitch: touching windows skip no bars.
+    let candles = rising_weekday_candles(80);
+    let grid = GridSearch::new()
+        .param("unused", ParamRange::Values(vec![ParamValue::Int(0)]))
+        .optimize_for(OptimizeMetric::TotalReturn);
+    let config = BacktestConfig::builder().build().unwrap();
+    let report = WalkForwardConfig::new(grid, config)
+        .in_sample_bars(20)
+        .out_of_sample_bars(10)
+        .run("TEST", &candles, |_| ExitThenReenter)
+        .unwrap();
+
+    assert_eq!(report.windows.len(), 6);
+    let metrics = &report.aggregate_metrics;
+    assert_eq!(metrics.annualized_return, Some(0.06693363371728189));
+    assert_eq!(metrics.time_in_market, 0.2891566265060241);
+    assert_eq!(metrics.max_idle_secs, 518_400);
+}

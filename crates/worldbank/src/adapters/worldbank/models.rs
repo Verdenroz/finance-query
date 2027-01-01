@@ -40,6 +40,8 @@ pub(crate) struct WorldBankPage {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct WorldBankMessage {
     #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
     pub key: Option<String>,
     #[serde(default)]
     pub value: Option<String>,

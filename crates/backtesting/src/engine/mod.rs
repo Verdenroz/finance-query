@@ -11,7 +11,9 @@ mod positions;
 mod simulate;
 mod sizing;
 
-pub(crate) use exits::{check_sl_tp, update_position_extremes, update_trailing_hwm};
+pub(crate) use exits::{
+    check_sl_tp, post_entry_bar, update_position_extremes, update_trailing_hwm,
+};
 pub(crate) use indicators::{compute_htf_map, htf_warmup, precompute};
 pub(crate) use margin::within_buying_power;
 pub(crate) use simulate::credit_dividends;
@@ -60,15 +62,29 @@ pub(crate) fn validate_series_order(candles: &[Candle], dividends: &[Dividend]) 
 /// # Bracket exits
 ///
 /// Stop-loss, take-profit and trailing-stop levels are checked against each
-/// bar's open, high and low before the strategy runs. A level the bar opens
-/// through fills at the open. Otherwise a touched level fills at the level
-/// itself. When the open lies between a stop and a target and the bar's range
-/// reaches both, OHLC data cannot say which came first, so the stop fills: the
-/// order is stop-loss, then take-profit, then trailing stop. A take-profit is a
-/// limit order: slippage and the spread never fill it below its level for a
-/// long or above it for a short. A stop is not tested on the bar a pending
-/// entry fills, since OHLC data cannot say whether the stop level traded
-/// before or after the fill.
+/// bar's open, high and low before the strategy runs. A trailing stop is a
+/// stop: the tighter of it and the stop-loss is the one stop in force, and the
+/// exit reason names the level that set it. The trail level comes from the
+/// high (long) or low (short) reached on earlier bars. A level the bar opens
+/// through fills at the open, and otherwise a touched level fills at the level
+/// itself. When the open lies between the stop and the target and the bar's
+/// range reaches both, OHLC data cannot say which came first, so the stop
+/// fills. A take-profit is a limit order: slippage and the spread never fill it
+/// below its level for a long or above it for a short.
+///
+/// On the bar a limit or stop entry fills, levels are tested only over the
+/// part of the bar that can follow the fill, with the trailing stop's water
+/// mark at the entry price:
+///
+/// - Filled at the open: the whole bar, as for a market entry.
+/// - A limit filled inside the bar: the stop-loss and trailing stop, and the
+///   target against the close only, since the bar's high (low for a short)
+///   may predate the fill and the close does not. The trailing stop counts the
+///   close from the next bar on.
+/// - A stop entry filled inside the bar: a target the bar reaches fills unless
+///   the bar also reaches the stop-loss, which then fills, since the bar may
+///   have reached it on either side of the fill and the adverse order is
+///   assumed.
 pub struct BacktestEngine {
     config: BacktestConfig,
 }

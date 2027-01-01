@@ -1,8 +1,10 @@
+use async_graphql::connection::{CursorType, OpaqueCursor};
 use finance_query::TimeRange;
 use finance_query_server::graphql::FinanceSchema;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
+use serde_json::{Value, json};
 
-use crate::error::ser_err;
+use crate::error::{invalid_params, ser_err};
 use crate::tools::gql::{
     DEFAULT_MCP_PAGE_SIZE, DIVIDENDS_COMPOSITE_FIELDS, GQL_DIVIDENDS_DEFAULT_FIELDS,
     GQL_DIVIDENDS_VALID_FIELDS, build_connection_selection, build_paginated_composite_selection,
@@ -39,7 +41,7 @@ pub async fn get_dividends(
         )
         .await
     } else {
-        get_many_dividends(schema, syms, range, fields).await
+        get_many_dividends(schema, syms, range, fields, limit, cursor).await
     }
 }
 
@@ -134,18 +136,54 @@ fn batch_dividends_query(
     ))
 }
 
+/// The offset a page resumes from: the item after `cursor`.
+fn page_start(cursor: Option<&str>) -> Result<usize, McpError> {
+    cursor.map_or(Ok(0), |cursor| {
+        OpaqueCursor::<usize>::decode_cursor(cursor)
+            .map(|OpaqueCursor(offset)| offset.saturating_add(1))
+            .map_err(|e| invalid_params(format!("Invalid cursor: {e}")))
+    })
+}
+
+fn page_dividends(all: &[Value], start: usize, limit: usize) -> Value {
+    let items: Vec<Value> = all.iter().skip(start).take(limit).cloned().collect();
+    let end = start.saturating_add(items.len());
+    let end_cursor = (!items.is_empty()).then(|| OpaqueCursor(end - 1).encode_cursor());
+    json!({
+        "items": items,
+        "pageInfo": { "hasNextPage": end < all.len(), "endCursor": end_cursor },
+    })
+}
+
+/// The batch query returns each symbol's dividends as a plain list, so they
+/// are paged here with the same cursors the single-symbol query issues.
+fn page_batch_dividends(mut data: Value, start: usize, limit: usize) -> Value {
+    if let Some(conn) = data.get("dividends") {
+        let mut items = connection_nodes(conn);
+        for item in &mut items {
+            if let Some(all) = item.get("dividends").and_then(Value::as_array) {
+                item["dividends"] = page_dividends(all, start, limit);
+            }
+        }
+        data["dividends"] = Value::Array(items);
+    }
+    data
+}
+
 async fn get_many_dividends(
     schema: &FinanceSchema,
     syms: Vec<String>,
     range: Option<TimeRange>,
     fields: Option<String>,
+    limit: Option<u32>,
+    cursor: Option<String>,
 ) -> Result<CallToolResult, McpError> {
+    let start = page_start(cursor.as_deref())?;
     let query = batch_dividends_query(&syms, range, fields)?;
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
-    let mut data = unwrap_field(json, "dividendsBatch");
-    if let Some(conn) = data.get("dividends") {
-        data["dividends"] = serde_json::Value::Array(connection_nodes(conn));
-    }
+    let data = unwrap_field(json, "dividendsBatch");
+    let limit = limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE) as usize;
+    let data = page_batch_dividends(data, start, limit);
     let text = serde_json::to_string(&data).map_err(ser_err)?;
     Ok(CallToolResult::success(vec![
         rmcp::model::ContentBlock::text(text),
@@ -171,6 +209,43 @@ mod tests {
     fn batch_dividends_default_to_the_full_history() {
         let query = batch_dividends_query(&fields(&["AAPL", "KO"]), None, None).unwrap();
         assert!(query.contains("range: MAX"), "{query}");
+    }
+
+    fn batch_response(count: usize) -> Value {
+        let dividends: Vec<Value> = (0..count).map(|i| json!({"timestamp": i})).collect();
+        json!({
+            "dividends": {"edges": [{"node": {"symbol": "KO", "dividends": dividends}}]},
+            "errors": [],
+        })
+    }
+
+    #[test]
+    fn batch_dividends_are_capped_per_symbol_with_page_info() {
+        let data = page_batch_dividends(batch_response(30), 0, 25);
+        let list = &data["dividends"][0]["dividends"];
+
+        assert_eq!(list["items"].as_array().map(Vec::len), Some(25), "{data}");
+        assert_eq!(list["pageInfo"]["hasNextPage"], true);
+        assert_eq!(
+            list["pageInfo"]["endCursor"],
+            OpaqueCursor(24usize).encode_cursor()
+        );
+    }
+
+    #[test]
+    fn batch_dividends_cursor_resumes_after_its_offset() {
+        let cursor = OpaqueCursor(24usize).encode_cursor();
+        let data = page_batch_dividends(batch_response(30), page_start(Some(&cursor)).unwrap(), 25);
+        let list = &data["dividends"][0]["dividends"];
+
+        assert_eq!(list["items"][0]["timestamp"], 25, "{data}");
+        assert_eq!(list["pageInfo"]["hasNextPage"], false);
+    }
+
+    #[test]
+    fn a_malformed_batch_cursor_is_invalid_params() {
+        let err = page_start(Some("not a cursor")).unwrap_err();
+        assert_eq!(err.code, rmcp::model::ErrorCode::INVALID_PARAMS);
     }
 
     #[test]

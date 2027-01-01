@@ -129,7 +129,6 @@ pub async fn lookup(
                 }
 
                 let mut result = finance::lookup(&query, &options).await?;
-                super::translate(&mut result, lang.as_deref()).await?;
 
                 // Yahoo's lookup endpoint only returns a lightweight document
                 // shape (symbol/shortName/exchange/quoteType/price): enrich
@@ -154,51 +153,38 @@ pub async fn lookup(
                 // `Quote`'s numeric fields are format-generic (`F::Value<f64>`)
                 // and may serialize as `{"raw": .., "fmt": ..}` rather than a
                 // bare number: `LookupQuote`'s fields are plain `f64`/`String`,
-                // so normalize each enrichment value to the scalar shape
-                // lookup expects instead of copying it through as-is.
-                fn as_scalar(v: &serde_json::Value) -> Option<serde_json::Value> {
-                    match v {
+                // so read the scalar out of either shape.
+                fn scalar(quote: &serde_json::Value, field: &str) -> Option<serde_json::Value> {
+                    match quote.get(field)? {
                         serde_json::Value::Object(o) => o.get("raw").cloned(),
                         serde_json::Value::Null => None,
                         other => Some(other.clone()),
                     }
                 }
 
-                let enriched_quotes: Vec<serde_json::Value> = result
-                    .quotes
-                    .iter()
-                    .map(|lq| {
-                        let mut v = serde_json::to_value(lq).unwrap_or_default();
-                        if let Some(q) = quotes.get(&lq.symbol)
-                            && let Ok(qv) = serde_json::to_value(q)
-                            && let Some(obj) = v.as_object_mut()
-                        {
-                            for field in [
-                                "longName",
-                                "regularMarketChangePercent",
-                                "regularMarketPreviousClose",
-                            ] {
-                                if obj.get(field).map(|f| f.is_null()).unwrap_or(true)
-                                    && let Some(val) = qv.get(field).and_then(as_scalar)
-                                {
-                                    obj.insert(field.to_string(), val);
-                                }
-                            }
-                        }
-                        v
-                    })
-                    .collect();
-
-                let mut result_json =
-                    serde_json::to_value(&result).map_err(|e| Box::new(e) as ServiceError)?;
-                if let Some(obj) = result_json.as_object_mut() {
-                    obj.insert(
-                        "quotes".to_string(),
-                        serde_json::to_value(enriched_quotes)
-                            .map_err(|e| Box::new(e) as ServiceError)?,
-                    );
+                for lq in result.quotes.iter_mut() {
+                    let Some(qv) = quotes
+                        .get(&lq.symbol)
+                        .and_then(|q| serde_json::to_value(q).ok())
+                    else {
+                        continue;
+                    };
+                    if lq.long_name.is_none() {
+                        lq.long_name =
+                            scalar(&qv, "longName").and_then(|v| v.as_str().map(str::to_string));
+                    }
+                    if lq.regular_market_change_percent.is_none() {
+                        lq.regular_market_change_percent =
+                            scalar(&qv, "regularMarketChangePercent").and_then(|v| v.as_f64());
+                    }
+                    if lq.regular_market_previous_close.is_none() {
+                        lq.regular_market_previous_close =
+                            scalar(&qv, "regularMarketPreviousClose").and_then(|v| v.as_f64());
+                    }
                 }
-                Ok(result_json)
+
+                super::translate(&mut result, lang.as_deref()).await?;
+                serde_json::to_value(&result).map_err(|e| Box::new(e) as ServiceError)
             },
         )
         .await

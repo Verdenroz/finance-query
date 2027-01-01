@@ -32,6 +32,9 @@ pub fn accumulation_distribution(
     if lows.len() != len || closes.len() != len || volumes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
+    if len == 0 {
+        return Err(IndicatorError::InsufficientData { need: 1, got: 0 });
+    }
 
     let mut result = Vec::with_capacity(len);
     let mut ad_cumulative = 0.0;
@@ -62,5 +65,15 @@ mod tests {
 
         assert_eq!(result.len(), 10);
         assert!(result[0].is_some());
+    }
+
+    #[test]
+    fn accumulation_distribution_needs_one_bar() {
+        assert!(matches!(
+            accumulation_distribution(&[], &[], &[], &[]),
+            Err(IndicatorError::InsufficientData { need: 1, got: 0 })
+        ));
+        let result = accumulation_distribution(&[10.0], &[8.0], &[9.5], &[100.0]).unwrap();
+        assert_eq!(result, vec![Some(50.0)]);
     }
 }

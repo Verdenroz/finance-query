@@ -3,7 +3,9 @@
 use async_graphql::{Error, ErrorExtensions};
 use chrono::NaiveDate;
 use finance_query::backtesting::BacktestError;
-use finance_query::{ErrorCategory, FinanceError, Region, TreasurySecurityType};
+use finance_query::{
+    ErrorCategory, FinanceError, Provider, Region, SymbolError, TreasurySecurityType,
+};
 
 use crate::services::backtest::BacktestBusy;
 use serde::de::DeserializeOwned;
@@ -152,9 +154,19 @@ fn finance_error_to_gql(err: &FinanceError) -> Error {
         _ => ("INTERNAL_ERROR", 500),
     };
 
+    let retry_after = match err {
+        FinanceError::RateLimited {
+            retry_after: Some(wait),
+            ..
+        } => Some(crate::rate_limit::retry_after_seconds(*wait)),
+        _ => None,
+    };
     Error::new(client_message(err)).extend_with(|_, e| {
         e.set("code", code);
         e.set("status", status);
+        if let Some(seconds) = retry_after {
+            e.set("retryAfter", seconds);
+        }
     })
 }
 
@@ -192,10 +204,7 @@ pub fn client_message(err: &FinanceError) -> String {
     | FinanceError::NotEntitled { provider, .. } = err
     {
         tracing::error!("Upstream credential refused: {err}");
-        return match provider {
-            Some(provider) => format!("{provider} refused the server's credentials"),
-            None => "An upstream provider refused the server's credentials".to_string(),
-        };
+        return credentials_refused(*provider);
     }
     if matches!(err, FinanceError::Http { .. }) {
         let e = transport_error(err);
@@ -203,14 +212,43 @@ pub fn client_message(err: &FinanceError) -> String {
             .and_then(|e| e.url())
             .and_then(|u| u.host_str())
             .unwrap_or("upstream");
-        return if e.is_some_and(reqwest::Error::is_timeout) {
-            format!("Request to {host} timed out")
-        } else {
-            format!("Request to {host} failed")
-        };
+        return request_failed(host, e.is_some_and(reqwest::Error::is_timeout));
     }
-    let text = err.to_string();
+    without_routing_hint(err.to_string())
+}
+
+/// [`client_message`] for a batch's per-symbol error, which keeps only the
+/// category, message and provider of the error, so a transport failure names
+/// no host.
+pub fn client_symbol_message(err: &SymbolError) -> String {
+    match err.category {
+        ErrorCategory::Auth => credentials_refused(err.provider),
+        ErrorCategory::Network => request_failed("upstream", false),
+        ErrorCategory::Timeout => request_failed("upstream", true),
+        _ => without_routing_hint(err.message.clone()),
+    }
+}
+
+fn credentials_refused(provider: Option<Provider>) -> String {
+    match provider {
+        Some(provider) => format!("{provider} refused the server's credentials"),
+        None => "An upstream provider refused the server's credentials".to_string(),
+    }
+}
+
+fn request_failed(host: &str, timed_out: bool) -> String {
+    if timed_out {
+        format!("Request to {host} timed out")
+    } else {
+        format!("Request to {host} failed")
+    }
+}
+
+fn without_routing_hint(text: String) -> String {
     match text.find(LIBRARY_ROUTING_HINT) {
+        Some(at) if text[..at].matches('(').count() > text[..at].matches(')').count() => {
+            format!("{})", &text[..at])
+        }
         Some(at) => text[..at].to_string(),
         None => text,
     }
@@ -219,12 +257,25 @@ pub fn client_message(err: &FinanceError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use finance_query::{Operation, Provider};
+    use finance_query::{Capability, Operation};
 
     fn gql_status(err: &Error) -> Option<async_graphql::Value> {
         err.extensions
             .as_ref()
             .and_then(|ext| ext.get("status").cloned())
+    }
+
+    fn gql_retry_after(err: &FinanceError) -> Option<async_graphql::Value> {
+        finance_error_to_gql(err)
+            .extensions
+            .and_then(|ext| ext.get("retryAfter").cloned())
+    }
+
+    #[test]
+    fn a_rate_limit_carries_its_retry_delay_only_when_known() {
+        let known = FinanceError::rate_limited(Some(std::time::Duration::from_millis(1200)));
+        assert_eq!(gql_retry_after(&known), Some(async_graphql::Value::from(2)));
+        assert_eq!(gql_retry_after(&FinanceError::rate_limited(None)), None);
     }
 
     #[test]
@@ -272,6 +323,24 @@ mod tests {
         assert_eq!(client_message(&err), "fmp refused the server's credentials");
         let err = FinanceError::not_entitled("plan lacks endpoint /v3/secret");
         assert!(!client_message(&err).contains("secret"));
+    }
+
+    #[test]
+    fn symbol_errors_render_as_their_error_would() {
+        for err in [
+            FinanceError::authentication_failed("key sk-123 rejected").with_provider(Provider::Fmp),
+            FinanceError::not_entitled("plan lacks endpoint /v3/secret"),
+            FinanceError::no_provider_available(Capability::QUOTE, vec![Provider::Yahoo]),
+            FinanceError::symbol_not_found("BAD", ""),
+        ] {
+            let symbol_error = SymbolError::from(&err);
+            assert_eq!(client_symbol_message(&symbol_error), client_message(&err));
+        }
+        let network = SymbolError::from(&FinanceError::network(Provider::Fmp));
+        assert_eq!(
+            client_symbol_message(&network),
+            "Request to upstream failed"
+        );
     }
 
     #[test]
@@ -468,5 +537,14 @@ mod tests {
             assert!(!msg.contains("Providers::builder"), "{msg}");
             assert!(!msg.contains("route it"), "{msg}");
         }
+    }
+
+    #[test]
+    fn dropping_the_routing_hint_keeps_the_candidate_list_closed() {
+        let err = FinanceError::no_provider_available(Capability::QUOTE, vec![Provider::Yahoo]);
+        assert_eq!(
+            client_message(&err),
+            "no provider available for quote (supported by: yahoo)"
+        );
     }
 }

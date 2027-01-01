@@ -1,13 +1,15 @@
 //! Per-symbol failure recorded in a batch response.
 
 use crate::error::{ErrorCategory, FinanceError};
+use crate::providers::Provider;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// Why one symbol failed within a batch response.
 ///
 /// [`FinanceError`] is neither `Clone` nor `Serialize`, so batch responses keep
-/// this snapshot: the error's [`ErrorCategory`] plus its rendered message.
+/// this snapshot: the error's [`ErrorCategory`], its rendered message and its
+/// provider.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
@@ -16,6 +18,9 @@ pub struct SymbolError {
     pub category: ErrorCategory,
     /// The underlying error's message
     pub message: String,
+    /// Provider the underlying error came from, when known
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<Provider>,
 }
 
 impl SymbolError {
@@ -23,6 +28,7 @@ impl SymbolError {
         Self {
             category,
             message: message.into(),
+            provider: None,
         }
     }
 
@@ -33,7 +39,10 @@ impl SymbolError {
 
 impl From<&FinanceError> for SymbolError {
     fn from(error: &FinanceError) -> Self {
-        Self::new(error.category(), error.to_string())
+        Self {
+            provider: error.provider(),
+            ..Self::new(error.category(), error.to_string())
+        }
     }
 }
 
@@ -61,5 +70,21 @@ mod tests {
             serde_json::from_value::<SymbolError>(json).unwrap(),
             snapshot
         );
+    }
+
+    #[test]
+    fn keeps_the_provider_and_reads_a_payload_without_one() {
+        let error = FinanceError::authentication_failed("bad key").with_provider(Provider::Yahoo);
+        let snapshot = SymbolError::from(&error);
+        assert_eq!(snapshot.provider, Some(Provider::Yahoo));
+        let json = serde_json::to_value(&snapshot).unwrap();
+        assert_eq!(
+            serde_json::from_value::<SymbolError>(json).unwrap(),
+            snapshot
+        );
+
+        let older = serde_json::json!({ "category": "auth", "message": "bad key" });
+        let read: SymbolError = serde_json::from_value(older).unwrap();
+        assert_eq!(read.provider, None);
     }
 }

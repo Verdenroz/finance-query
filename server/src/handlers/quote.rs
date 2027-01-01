@@ -133,9 +133,87 @@ pub(crate) async fn get_quotes(
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::handlers::test_support;
-    use finance_query_server::graphql;
+    use axum::{Router, body::Body, http::Request, routing::get};
     use mockito::Matcher;
+    use serde_json::json;
+    use tower::ServiceExt;
+
+    const REFUSED: &str = "yahoo refused the server's credentials";
+
+    async fn yahoo_refusing_bad() -> (mockito::ServerGuard, crate::AppState) {
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock("GET", "/v1/test/getcrumb")
+            .with_body("mock-crumb")
+            .create_async()
+            .await;
+        server
+            .mock("GET", "/v7/finance/quote")
+            .match_query(Matcher::Any)
+            .with_status(500)
+            .create_async()
+            .await;
+        server
+            .mock("GET", "/v10/finance/quoteSummary/AAPL")
+            .match_query(Matcher::Any)
+            .with_body(include_str!(
+                "../../../tests/fixtures/yahoo/quote_summary_price.json"
+            ))
+            .create_async()
+            .await;
+        server
+            .mock("GET", "/v10/finance/quoteSummary/BAD")
+            .match_query(Matcher::Any)
+            .with_status(401)
+            .create_async()
+            .await;
+        let state = test_support::yahoo_state(&server).await;
+        (server, state)
+    }
+
+    #[tokio::test]
+    async fn graphql_batch_errors_hide_a_refused_credential() {
+        let (_server, state) = yahoo_refusing_bad().await;
+        let providers = state.providers.clone();
+        let schema = graphql::build_schema(state);
+        let query = r#"{ quotes(symbols: ["AAPL", "BAD"]) { errors { symbol message } } }"#;
+
+        let response = providers.scope(schema.execute(query)).await;
+
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        let data = response.data.into_json().unwrap();
+        assert_eq!(
+            data["quotes"]["errors"],
+            json!([{"symbol": "BAD", "message": REFUSED}])
+        );
+    }
+
+    #[tokio::test]
+    async fn rest_batch_errors_hide_a_refused_credential() {
+        let (_server, state) = yahoo_refusing_bad().await;
+        let providers = state.providers.clone();
+        let app = Router::new()
+            .route("/v2/quotes", get(get_quotes))
+            .layer(Extension(graphql::build_schema(state)));
+        let request = Request::get("/v2/quotes?symbols=AAPL,BAD&fields=symbol")
+            .body(Body::empty())
+            .unwrap();
+
+        let response = providers.scope(app.oneshot(request)).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(
+            body["errors"],
+            json!([{"symbol": "BAD", "message": REFUSED}]),
+            "{body}"
+        );
+    }
 
     #[tokio::test]
     async fn batch_quotes_and_sparks_answer_both_case_variants() {

@@ -150,10 +150,7 @@ fn parse_summary_compensation_table(page: &str) -> Result<Vec<ExecutiveCompensat
     let normalized = BLOCK_BREAK.replace_all(page, " ");
 
     let table = find_summary_compensation_table(&normalized).ok_or_else(|| {
-        FinanceError::response_structure(
-            "table",
-            "no Summary Compensation Table found in the DEF 14A filing",
-        )
+        FinanceError::not_found("no Summary Compensation Table in the DEF 14A filing")
     })?;
 
     let rows = html::find_all(table.inner, "tr");
@@ -238,10 +235,7 @@ pub async fn fetch_executive_compensation_response(
         .find_map(|f| f.primary_document.clone().map(|document| (f, document)));
 
     let Some((filing, document)) = filing else {
-        return Err(FinanceError::response_structure(
-            "filings",
-            format!("no DEF 14A filing found for {symbol}"),
-        ));
+        return Err(FinanceError::symbol_not_found(symbol, "no DEF 14A filing"));
     };
 
     // Uses the registrant's own CIK, not the accession number's filer-agent
@@ -252,7 +246,7 @@ pub async fn fetch_executive_compensation_response(
     let bytes = client.get_document(&url).await?;
     let page = String::from_utf8_lossy(&bytes);
 
-    let mut rows = parse_summary_compensation_table(&page)?;
+    let mut rows = parse_summary_compensation_table(&page).map_err(|e| e.with_symbol(symbol))?;
     for row in &mut rows {
         row.symbol = Some(symbol.to_string());
         row.cik = Some(cik);
@@ -342,7 +336,7 @@ mod tests {
     fn a_page_with_no_matching_table_errors() {
         let page = "<html><body><table><tr><td>unrelated</td></tr></table></body></html>";
         let err = parse_summary_compensation_table(page).unwrap_err();
-        assert!(matches!(err, FinanceError::ResponseStructure { .. }));
+        assert!(matches!(err, FinanceError::SymbolNotFound { .. }));
     }
 
     #[test]
@@ -610,5 +604,63 @@ mod tests {
         assert_eq!(nadella_2025.incentive_plan_compensation, Some(9_555_000.0));
         assert_eq!(nadella_2025.other_compensation, Some(196_294.0));
         assert_eq!(nadella_2025.total, Some(96_496_790.0));
+    }
+
+    async fn fetch_from_mock(recent: serde_json::Value, document: &str) -> FinanceError {
+        let _ = crate::adapters::edgar::init("test@example.com");
+        let mut server = mockito::Server::new_async().await;
+        let _tickers = server
+            .mock("GET", "/files/company_tickers.json")
+            .with_body(r#"{"0":{"cik_str":42,"ticker":"MOCK","title":"Mock Inc"}}"#)
+            .create_async()
+            .await;
+        let _submissions = server
+            .mock("GET", "/submissions/CIK0000000042.json")
+            .with_header("content-type", "application/json")
+            .with_body(serde_json::json!({ "filings": { "recent": recent } }).to_string())
+            .create_async()
+            .await;
+        let _document = server
+            .mock(
+                "GET",
+                "/Archives/edgar/data/42/000000004226000001/proxy.htm",
+            )
+            .with_body(document)
+            .create_async()
+            .await;
+
+        crate::adapters::edgar::tests::scoped(
+            &server.url(),
+            fetch_executive_compensation_response("MOCK"),
+        )
+        .await
+        .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn a_filer_without_a_proxy_statement_is_not_found() {
+        let err = fetch_from_mock(serde_json::json!({}), "").await;
+
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "MOCK"),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_proxy_statement_without_the_compensation_table_is_not_found() {
+        let recent = serde_json::json!({
+            "accessionNumber": ["0000000042-26-000001"],
+            "filingDate": ["2026-04-01"],
+            "form": ["DEF 14A"],
+            "primaryDocument": ["proxy.htm"]
+        });
+
+        let err = fetch_from_mock(recent, "<html><body>Proxy</body></html>").await;
+
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "MOCK"),
+            "{err:?}"
+        );
     }
 }

@@ -2,7 +2,7 @@ use finance_query::{Interval, TimeRange};
 use finance_query_server::graphql::FinanceSchema;
 use rmcp::{ErrorData as McpError, model::CallToolResult};
 
-use crate::error::ser_err;
+use crate::error::{invalid_params, ser_err};
 use crate::tools::gql::{
     DEFAULT_MCP_PAGE_SIZE, GQL_CANDLE_DEFAULT_FIELDS, GQL_CANDLE_VALID_FIELDS,
     GQL_CHART_DEFAULT_FIELDS, GQL_CHART_META_DEFAULT_FIELDS, GQL_CHART_META_VALID_FIELDS,
@@ -13,8 +13,6 @@ use crate::tools::gql::{
 };
 use crate::tools::helpers::{interval_to_gql, range_to_gql, split_symbols};
 
-/// `limit`/`cursor` are `None` for batch callers (which don't expose
-/// pagination params for the nested candles list).
 fn build_chart_selection(
     fields: Option<&[String]>,
     limit: Option<u32>,
@@ -89,7 +87,7 @@ fn build_chart_selection(
 
 /// Accepts one or more comma-separated symbols: a single symbol returns the
 /// flat chart shape (and honors `start`/`end`), multiple symbols return the
-/// batch `{charts, errors}` shape (`start`/`end` are ignored for batch: the
+/// batch `{charts, errors}` shape (`start`/`end` are rejected for batch: the
 /// underlying batch query only supports `interval`/`range`).
 #[allow(clippy::too_many_arguments)]
 pub async fn get_chart(
@@ -117,8 +115,12 @@ pub async fn get_chart(
             cursor,
         )
         .await
+    } else if start.is_some() || end.is_some() {
+        Err(invalid_params(
+            "`start` and `end` are only supported for a single symbol; use `range` with several",
+        ))
     } else {
-        get_many_charts(schema, syms, interval, range, fields).await
+        get_many_charts(schema, syms, interval, range, fields, limit, cursor).await
     }
 }
 
@@ -215,34 +217,50 @@ fn build_batch_chart_selection(want_chart: bool, chart_sel: &str) -> String {
     build_connection_selection(&node)
 }
 
-async fn get_many_charts(
-    schema: &FinanceSchema,
-    syms: Vec<String>,
+fn batch_chart_query(
+    syms: &[String],
     interval: Option<Interval>,
     range: Option<TimeRange>,
     fields: Option<String>,
-) -> Result<CallToolResult, McpError> {
+    limit: Option<u32>,
+    cursor: Option<&str>,
+) -> Result<String, McpError> {
     let gql_interval = interval_to_gql(interval.unwrap_or(Interval::OneDay))?;
     let gql_range = range_to_gql(range.unwrap_or(TimeRange::OneMonth))?;
 
-    let syms_literal = gql_string_list_literal(&syms);
+    let syms_literal = gql_string_list_literal(syms);
 
     let field_list = parse_fields(fields);
 
     let want_chart = wants_chart_field(field_list.as_deref());
     let chart_sel = if want_chart {
-        build_chart_selection(field_list.as_deref(), None, None)
+        build_chart_selection(
+            field_list.as_deref(),
+            Some(limit.unwrap_or(DEFAULT_MCP_PAGE_SIZE)),
+            cursor,
+        )
     } else {
         String::new()
     };
 
     let selection = build_batch_chart_selection(want_chart, &chart_sel);
 
-    let query = format!(
+    Ok(format!(
         "query {{ charts(symbols: [{}], interval: {gql_interval}, range: {gql_range}) {{ charts {selection} errors {{ symbol message }} }} }}",
         syms_literal
-    );
+    ))
+}
 
+async fn get_many_charts(
+    schema: &FinanceSchema,
+    syms: Vec<String>,
+    interval: Option<Interval>,
+    range: Option<TimeRange>,
+    fields: Option<String>,
+    limit: Option<u32>,
+    cursor: Option<String>,
+) -> Result<CallToolResult, McpError> {
+    let query = batch_chart_query(&syms, interval, range, fields, limit, cursor.as_deref())?;
     let json = execute_query(schema, &query, async_graphql::Variables::default()).await?;
 
     let mut charts = unwrap_field(json, "charts");
@@ -458,6 +476,26 @@ mod tests {
             "{ edges { node { symbol } } pageInfo { hasNextPage endCursor } }"
         );
         assert!(!selection.contains("chart"));
+    }
+
+    #[test]
+    fn batch_chart_query_caps_each_symbols_candles() {
+        let syms = fields(&["AAPL", "MSFT"]);
+        let query = batch_chart_query(&syms, None, None, None, None, None).unwrap();
+
+        assert!(query.contains("candles(first: 25)"), "{query}");
+        assert!(query.contains("pageInfo"), "{query}");
+    }
+
+    #[test]
+    fn batch_chart_query_passes_limit_and_cursor_to_candles() {
+        let syms = fields(&["AAPL", "MSFT"]);
+        let query = batch_chart_query(&syms, None, None, None, Some(5), Some("cur123")).unwrap();
+
+        assert!(
+            query.contains(r#"candles(first: 5, after: "cur123")"#),
+            "{query}"
+        );
     }
 
     #[test]

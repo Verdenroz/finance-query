@@ -913,3 +913,27 @@ async fn a_later_rate_limited_spark_chunk_does_not_relabel_missing_symbols() {
         finance_query::ErrorCategory::RateLimit
     );
 }
+
+#[tokio::test]
+async fn an_invalid_symbol_does_not_fail_its_spark_chunk() {
+    let mut server = Server::new_async().await;
+    let _crumb = crumb(&mut server, 1).await;
+    let spark = server
+        .mock("GET", "/v7/finance/spark")
+        .match_query(Matcher::UrlEncoded("symbols".into(), "AAPL".into()))
+        .with_body(spark_body(&["AAPL".to_string()]))
+        .expect(1)
+        .create_async()
+        .await;
+    let providers = providers(&server).await;
+    let tickers = providers.tickers(["AAPL", "."]).build().await.unwrap();
+
+    let sparks = tickers
+        .sparks(Interval::OneDay, TimeRange::FiveDays)
+        .await
+        .unwrap();
+
+    assert!(sparks.sparks.contains_key("AAPL"), "{:?}", sparks.errors);
+    assert_eq!(sparks.errors.keys().cloned().collect::<Vec<_>>(), ["."]);
+    spark.assert_async().await;
+}

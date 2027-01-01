@@ -56,12 +56,37 @@ async fn cache_keyed_arguments_are_bounded() {
         format!(r#"{{ cryptoSearch(query: "{long}") {{ __typename }} }}"#),
         format!(r#"{{ cryptoCoin(id: "{long}") {{ __typename }} }}"#),
         format!(r#"{{ treasuryAuctions(securityTerm: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ protocolTvl(id: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ protocolTvlHistory(id: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ fredSeries(id: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ commitmentsOfTraders(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ quoteType(symbol: "{long}") {{ __typename }} }}"#),
         r#"{ search(query: "apple", quotes: 101) { __typename } }"#.to_string(),
         r#"{ lookup(query: "apple", count: 101) { __typename } }"#.to_string(),
         r#"{ cryptoCoins(count: 251) { __typename } }"#.to_string(),
         r#"{ cryptoNews(limit: 251) { __typename } }"#.to_string(),
+        r#"{ forexNews(limit: 251) { __typename } }"#.to_string(),
         r#"{ treasuryAuctions(count: 1001) { __typename } }"#.to_string(),
         r#"{ ticker(symbol: "AAPL") { pressReleases(limit: 51) { __typename } } }"#.to_string(),
+    ] {
+        let response = execute(&query).await;
+        let message = &response.errors.first().expect(&query).message;
+        assert!(message.contains("must be at most"), "{query}: {message}");
+    }
+}
+
+#[tokio::test]
+async fn symbol_arguments_are_bounded() {
+    let long = "a".repeat(129);
+    for query in [
+        format!(r#"{{ ticker(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ symbolDetails(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ commodity(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ futures(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ forex(from: "{long}", to: "USD") {{ __typename }} }}"#),
+        format!(r#"{{ forex(from: "EUR", to: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ edgarCik(symbol: "{long}") {{ __typename }} }}"#),
+        format!(r#"{{ indexConstituents(symbol: "{long}") {{ __typename }} }}"#),
     ] {
         let response = execute(&query).await;
         let message = &response.errors.first().expect(&query).message;

@@ -21,6 +21,8 @@ pub(super) const WORLDBANK_BASE: &str = "https://api.worldbank.org/v2";
 /// One page big enough for any single-country indicator series (the longest
 /// run to date is ~65 annual observations), so pagination never kicks in.
 const PER_PAGE: u32 = 20_000;
+/// Message id for a country or indicator code the API does not know.
+const INVALID_VALUE_ID: &str = "120";
 
 pub(super) struct WorldBankClient {
     http: Client,
@@ -82,6 +84,15 @@ impl WorldBankClient {
         })?;
 
         if let Some(messages) = parsed.0.message {
+            if messages
+                .iter()
+                .any(|m| m.id.as_deref() == Some(INVALID_VALUE_ID))
+            {
+                return Err(FinanceError::symbol_not_found(
+                    format!("{country}/{indicator}"),
+                    "World Bank does not recognise this country or indicator",
+                ));
+            }
             let detail = messages
                 .iter()
                 .map(|m| m.describe())

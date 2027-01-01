@@ -4,13 +4,13 @@
 path = "openapi.yaml"
 mode = "generate"
 title = "Finance Query v2"
-version = "6.0.0"
+version = "7.0.0"
 servers = ["https://finance-query.com", "http://localhost:8000"]
 
 [spec.responses]
 "400" = { type = "ApiError", description = "Bad request" }
 "404" = { type = "ApiError", description = "Symbol or resource not found" }
-"429" = { type = "RateLimitError", description = "Rate limited (global token bucket)", headers = ["Retry-After"] }
+"429" = { type = "RateLimitError", description = "Rate limited by this server or an upstream provider", headers = ["Retry-After"] }
 "500" = { type = "ApiError", description = "Internal server error" }
 
 # `Json<T>` is `#[serde(transparent)]`, so the wire shape is T's — forward to it
