@@ -13,6 +13,11 @@ use crate::models::chart::Candle;
 /// and each series' periods per year. The asset's own ratios annualise by
 /// `periods_per_year`; the paired benchmark metrics by the smaller of the two,
 /// since the pairs exist only on bars both series trade.
+///
+/// The offsets are taken as today's, so a bar from the other side of a DST
+/// change can sit an hour off local midnight. Dates are read one hour late to
+/// absorb that, which also moves a bar stamped from 23:00 to 24:00 local time
+/// onto the next date, including such a bar of a UTC instrument at offset 0.
 pub fn from_candles_with_offsets(
     candles: &[Candle],
     utc_offset: i64,
@@ -22,15 +27,51 @@ pub fn from_candles_with_offsets(
 ) -> RiskSummary {
     let aligned = benchmark.map(|(bench, bench_offset, bench_periods)| {
         let (asset, bench) =
-            aligned_returns((candles, utc_offset), (bench, bench_offset), interval);
+            exchange_aligned_returns((candles, utc_offset), (bench, bench_offset), interval);
         (asset, bench, periods_per_year.min(bench_periods))
     });
+    summarise(candles, aligned, periods_per_year)
+}
+
+/// [`RiskSummary::from_candles`]: both series paired on UTC dates.
+pub(super) fn from_utc_candles(
+    candles: &[Candle],
+    benchmark: Option<&[Candle]>,
+    interval: Interval,
+    periods_per_year: f64,
+) -> RiskSummary {
+    let aligned = benchmark.map(|bench| {
+        let (asset, bench) = aligned_returns((candles, 0), (bench, 0), interval);
+        (asset, bench, periods_per_year)
+    });
+    summarise(candles, aligned, periods_per_year)
+}
+
+fn summarise(
+    candles: &[Candle],
+    aligned: Option<(Vec<f64>, Vec<f64>, f64)>,
+    periods_per_year: f64,
+) -> RiskSummary {
     compute_risk_summary_with_periods(
         candles,
         aligned
             .as_ref()
             .map(|(a, b, paired)| (a.as_slice(), b.as_slice(), *paired)),
         periods_per_year,
+    )
+}
+
+/// [`aligned_returns`] on exchange-local dates read an hour late.
+fn exchange_aligned_returns(
+    (asset, asset_offset): (&[Candle], i64),
+    (benchmark, bench_offset): (&[Candle], i64),
+    interval: Interval,
+) -> (Vec<f64>, Vec<f64>) {
+    const DST_SLACK: i64 = 3_600;
+    aligned_returns(
+        (asset, asset_offset + DST_SLACK),
+        (benchmark, bench_offset + DST_SLACK),
+        interval,
     )
 }
 
@@ -63,10 +104,7 @@ fn closes_by_key(
 /// The interval bucket for intraday bars, else the local day, ISO week or
 /// month as an ordered number.
 fn bar_key(timestamp: i64, utc_offset: i64, interval: Interval) -> Option<i64> {
-    // `utc_offset` is today's, so a local-midnight stamp from the other side of a DST
-    // change can read as 23:00 the day before. One hour forward restores its date.
-    let local_date =
-        || Some(DateTime::from_timestamp(timestamp + utc_offset + 3_600, 0)?.date_naive());
+    let local_date = || Some(DateTime::from_timestamp(timestamp + utc_offset, 0)?.date_naive());
     match interval {
         Interval::OneDay => local_date().map(|d| i64::from(d.num_days_from_ce())),
         Interval::FiveDays | Interval::OneWeek => local_date().map(|d| {
@@ -123,7 +161,7 @@ mod tests {
             .enumerate()
             .map(|(w, &c)| bar(MONDAY_2026_06_01_UTC + w as i64 * 604_800, c))
             .collect();
-        let (a, b) = aligned_returns((&us, EST), (&btc, 0), Interval::OneWeek);
+        let (a, b) = exchange_aligned_returns((&us, EST), (&btc, 0), Interval::OneWeek);
         assert_eq!(a.len(), 2);
         assert_eq!(a, b);
     }
@@ -142,7 +180,7 @@ mod tests {
             bar(apr, 55.0),
             bar(may, 49.5),
         ];
-        let (a, b) = aligned_returns((&us, EST), (&btc, 0), Interval::OneMonth);
+        let (a, b) = exchange_aligned_returns((&us, EST), (&btc, 0), Interval::OneMonth);
         assert_eq!(a.len(), 2);
         assert_eq!(a, b);
     }
@@ -183,5 +221,23 @@ mod tests {
         let (a, b) = aligned_returns((&asset, 0), (&bench, 0), Interval::OneDay);
         assert_eq!(a, [0.03]);
         assert_eq!(b, [0.02]);
+    }
+
+    #[test]
+    fn a_london_summer_week_keeps_its_iso_week_under_a_winter_offset() {
+        let bst_midnight = MONDAY_2026_06_01_UTC - 3_600;
+        let london: Vec<Candle> = [100.0, 110.0, 99.0]
+            .iter()
+            .enumerate()
+            .map(|(w, &c)| bar(bst_midnight + w as i64 * 604_800, c))
+            .collect();
+        let btc: Vec<Candle> = [50.0, 55.0, 49.5]
+            .iter()
+            .enumerate()
+            .map(|(w, &c)| bar(MONDAY_2026_06_01_UTC + w as i64 * 604_800, c))
+            .collect();
+        let (a, b) = exchange_aligned_returns((&london, 0), (&btc, 0), Interval::OneWeek);
+        assert_eq!(a.len(), 2);
+        assert_eq!(a, b);
     }
 }

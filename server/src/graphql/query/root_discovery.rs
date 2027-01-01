@@ -2,7 +2,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::resolve_gql_lang;
+use super::{exec_symbol_gql, resolve_gql_lang};
 use crate::AppState;
 use crate::graphql::error::{exec_gql, from_gql_json, optional_region, to_gql_error};
 use crate::graphql::types::crypto::GqlSymbolMatch as GqlListedSymbol;
@@ -104,11 +104,10 @@ impl RootDiscoveryQuery {
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<GqlSymbolDetails> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::keyless::get_symbol_details(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &symbol,
-        ))
+            crate::services::keyless::get_symbol_details(&state.cache, &state.providers, &symbol),
+        )
         .await
     }
 

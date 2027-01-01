@@ -191,7 +191,7 @@ fn compute_one(
                 ich.base_line,
                 ich.leading_span_a,
                 ich.leading_span_b,
-                // The plot-aligned span holds `close[i + lagging]` at slot `i`.
+                // Slot `i` holds `close[i - lagging]`, so no slot reads a later close.
                 (0..closes.len())
                     .map(|i| i.checked_sub(lagging).map(|k| closes[k]))
                     .collect(),

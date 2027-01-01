@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::future::Future;
+use std::hash::Hash;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 use std::time::Duration;
@@ -14,7 +15,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use super::subscription::Subscription;
 use crate::error::{FinanceError, Result, StreamErrorKind};
-use crate::feeds::{FeedEntry, FeedSource, fetch_answering};
+use crate::feeds::{FeedEntry, FeedSource, dedup_key, fetch_answering};
 
 /// Default interval between polls of all subscribed sources.
 const DEFAULT_POLL_INTERVAL: Duration = Duration::from_secs(300);
@@ -76,12 +77,13 @@ impl NewsStream {
         NewsStreamBuilder::new().sources(sources).build().await
     }
 
-    fn start(sources: Vec<FeedSource>, poll_interval: Duration) -> Self {
+    fn start(sources: Vec<FeedSource>, poll_interval: Duration, per_source: bool) -> Self {
         let inner = Subscription::start(CHANNEL_CAPACITY, 32, move |broadcast_tx, command_rx| {
             run_feed_loop(
                 sources,
                 poll_interval,
-                fetch_answering,
+                per_source,
+                move |sources| fetch_answering(sources, per_source),
                 broadcast_tx,
                 command_rx,
                 CHANNEL_CAPACITY,
@@ -158,6 +160,7 @@ impl Stream for NewsStream {
 pub struct NewsStreamBuilder {
     sources: Vec<FeedSource>,
     poll_interval: Duration,
+    per_source: bool,
 }
 
 impl NewsStreamBuilder {
@@ -166,6 +169,7 @@ impl NewsStreamBuilder {
         Self {
             sources: Vec::new(),
             poll_interval: DEFAULT_POLL_INTERVAL,
+            per_source: false,
         }
     }
 
@@ -183,6 +187,15 @@ impl NewsStreamBuilder {
         self
     }
 
+    /// Deduplicate by source and URL, so an article two sources list is
+    /// yielded once for each. For servers that fan one stream out to clients
+    /// holding different sources.
+    #[doc(hidden)]
+    pub fn dedup_per_source(mut self) -> Self {
+        self.per_source = true;
+        self
+    }
+
     /// Start the news stream.
     ///
     /// # Errors
@@ -195,7 +208,11 @@ impl NewsStreamBuilder {
                 "must be greater than zero",
             ));
         }
-        Ok(NewsStream::start(self.sources, self.poll_interval))
+        Ok(NewsStream::start(
+            self.sources,
+            self.poll_interval,
+            self.per_source,
+        ))
     }
 }
 
@@ -208,6 +225,7 @@ impl Default for NewsStreamBuilder {
 async fn run_feed_loop<F, Fut>(
     initial_sources: Vec<FeedSource>,
     poll_interval: Duration,
+    per_source: bool,
     fetch: F,
     broadcast_tx: broadcast::Sender<FeedEntry>,
     mut command_rx: mpsc::Receiver<FeedCommand>,
@@ -219,8 +237,8 @@ where
 {
     let mut sources: Vec<(String, FeedSource)> =
         initial_sources.into_iter().map(|s| (s.url(), s)).collect();
-    // Entry URL -> the last poll that returned it.
-    let mut seen: HashMap<String, u64> = HashMap::new();
+    // Dedup key -> the last poll that returned it.
+    let mut seen: HashMap<(Option<String>, String), u64> = HashMap::new();
     let mut poll: u64 = 0;
 
     let mut ticker = tokio::time::interval(poll_interval);
@@ -240,11 +258,12 @@ where
                         // unseen for the next poll instead of displacing the newest entries.
                         let mut sent = 0;
                         for entry in entries {
-                            if let Some(last) = seen.get_mut(&entry.link) {
+                            let key = dedup_key(&entry, per_source);
+                            if let Some(last) = seen.get_mut(&key) {
                                 *last = poll;
                             } else if sent < capacity {
                                 sent += 1;
-                                seen.insert(entry.link.clone(), poll);
+                                seen.insert(key, poll);
                                 let _ = broadcast_tx.send(entry);
                             }
                         }
@@ -277,10 +296,10 @@ where
     }
 }
 
-/// Shrink `seen` back to [`SEEN_CAP`] by forgetting the URLs whose last
-/// sighting is oldest. URLs the current poll returned are never forgotten, so
+/// Shrink `seen` back to [`SEEN_CAP`] by forgetting the keys whose last
+/// sighting is oldest. Keys the current poll returned are never forgotten, so
 /// a poll larger than the cap can't re-emit its own entries on the next poll.
-fn forget_least_recent(seen: &mut HashMap<String, u64>, poll: u64) {
+fn forget_least_recent<K: Eq + Hash>(seen: &mut HashMap<K, u64>, poll: u64) {
     let excess = seen.len().saturating_sub(SEEN_CAP);
     if excess == 0 {
         return;
@@ -369,6 +388,7 @@ mod tests {
             run_feed_loop(
                 vec![FeedSource::Bloomberg],
                 Duration::from_millis(5),
+                false,
                 move |_| async move {
                     Ok((0..total)
                         .map(|i| entry(format!("https://example.com/{i}")))
@@ -399,6 +419,7 @@ mod tests {
             run_feed_loop(
                 vec![FeedSource::Bloomberg],
                 Duration::from_millis(20),
+                false,
                 |_| async {
                     Ok((0..6)
                         .map(|i| entry(format!("https://example.com/{i}")))
@@ -441,6 +462,7 @@ mod tests {
             run_feed_loop(
                 vec![FeedSource::Bloomberg],
                 Duration::from_millis(10),
+                false,
                 |_| async { Err(FinanceError::invalid_parameter("client", "no TLS backend")) },
                 broadcast_tx,
                 command_rx,

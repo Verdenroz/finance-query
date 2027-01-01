@@ -49,7 +49,7 @@ Series ids are matched case-insensitively.
 The two `AVG_INTEREST_RATE*` entries read the same column with different row filters (`Total Interest-bearing Debt` and `Total Marketable` respectively), because that dataset stacks one series per security type.
 
 !!! warning "Units differ per dataset"
-    FiscalData's own metadata reports only `CURRENCY` / `PERCENTAGE`, which cannot distinguish dollars from millions of dollars. The curated table above states the real unit; Daily Treasury Statement figures (`OPERATING_CASH_BALANCE`) are in millions.
+    FiscalData's own metadata reports only `CURRENCY` / `PERCENTAGE`, which cannot distinguish dollars from millions of dollars. The curated table above states the real unit; Daily Treasury Statement figures (`OPERATING_CASH_BALANCE`) are in millions. `OPERATING_CASH_BALANCE` is the Treasury General Account closing balance of each day and starts on 2022-04-18, when the statement began reporting that row; earlier statements report a Federal Reserve Account balance instead.
 
 ## Any other dataset
 
@@ -75,7 +75,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Dataset paths and column names come from the [FiscalData dataset catalogue](https://fiscaldata.treasury.gov/datasets/). Passthrough series report `units` from the column's declared type and leave `frequency` as `None`, since the adapter does not guess it.
 
-Passing anything that is neither a curated id nor a `dataset:column` pair returns `FinanceError::InvalidParameter` listing the curated catalogue.
+Passing anything that is neither a curated id nor a `dataset:column` pair returns `FinanceError::InvalidParameter` listing the curated catalogue. A passthrough of a dataset that stacks several series per date (more than one row per `record_date`, as in `avg_interest_rates`) also returns `FinanceError::InvalidParameter`, since one column does not pick out a single series.
 
 ## Treasury auctions
 

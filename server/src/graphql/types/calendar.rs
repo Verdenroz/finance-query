@@ -127,6 +127,16 @@ impl From<finance_query::EventKind> for GqlEventKind {
 pub struct GqlCalendarBatch {
     pub events: Vec<GqlCalendarEvent>,
     pub errors: Vec<GqlBatchError>,
+    /// Set when economic release dates failed with an error a retry may fix;
+    /// the events then hold no economic releases.
+    pub economic_error: Option<GqlCalendarEconomicError>,
+}
+
+/// The economic release-dates failure within a `calendar` result.
+#[derive(SimpleObject, Debug, Clone)]
+#[graphql(rename_fields = "camelCase")]
+pub struct GqlCalendarEconomicError {
+    pub message: String,
 }
 
 impl From<finance_query::CalendarEvent> for GqlCalendarEvent {

@@ -103,7 +103,8 @@ pub struct ParetoReport {
     pub total_evaluated: usize,
     /// Candidates beaten outright by another candidate.
     pub dominated_count: usize,
-    /// Candidates excluded for scoring NaN on at least one objective.
+    /// Candidates excluded because at least one objective's metric was NaN. An
+    /// undefined metric scores as an infinity and is kept.
     pub non_finite_count: usize,
 }
 
@@ -146,7 +147,7 @@ pub(super) fn build_pareto_report(
     if results.is_empty() {
         return Err(BacktestError::invalid_param(
             "candles",
-            "no parameter combination had enough data to run",
+            "no parameter combination ran",
         ));
     }
 

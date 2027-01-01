@@ -16,7 +16,7 @@ soothfast::bench_main!();
 )]
 fn route_mcp_get_quote() {}
 
-/// Get similar stock recommendations and analyst ratings for a symbol.
+/// Get similar stocks (peer tickers with a similarity score) for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_recommendations`.
 #[soothfast::route(
@@ -40,7 +40,7 @@ fn route_mcp_get_recommendations() {}
 )]
 fn route_mcp_get_splits() {}
 
-/// Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only, no start/end).
+/// Get historical OHLCV candlestick chart data for one or more stock symbols (comma-separated). A single symbol supports start/end absolute timestamps and returns one chart; multiple symbols return a batch of charts plus per-symbol errors (interval/range only; start/end are rejected), each with its own pageInfo.
 ///
 /// Implements `tools::FinanceTools::get_chart`.
 #[soothfast::route(
@@ -268,7 +268,7 @@ fn route_mcp_get_commodity() {}
 )]
 fn route_mcp_get_futures() {}
 
-/// A currency pair's current exchange rate, provider-routed (Capability::FOREX).
+/// Get a currency pair's current exchange rate, provider-routed (Capability::FOREX).
 ///
 /// Implements `tools::FinanceTools::get_forex`.
 #[soothfast::route(
@@ -280,7 +280,7 @@ fn route_mcp_get_futures() {}
 )]
 fn route_mcp_get_forex() {}
 
-/// A company's identity/classification profile (name, description, asset type, exchange, currency, country, sector, industry, market capitalization).
+/// Get a company's identity/classification profile (name, description, asset type, exchange, currency, country, sector, industry, market capitalization).
 ///
 /// Implements `tools::FinanceTools::get_company_profile`.
 #[soothfast::route(
@@ -292,7 +292,7 @@ fn route_mcp_get_forex() {}
 )]
 fn route_mcp_get_company_profile() {}
 
-/// Congressional trading disclosures for a symbol, FMP when keyed and keyless House PTR filings otherwise.
+/// Get congressional trading disclosures for a symbol. Uses FMP when FMP_API_KEY is set, keyless House PTR filings otherwise.
 ///
 /// Implements `tools::FinanceTools::get_congressional_trades`.
 #[soothfast::route(
@@ -304,7 +304,7 @@ fn route_mcp_get_company_profile() {}
 )]
 fn route_mcp_get_congressional_trades() {}
 
-/// Market-wide crypto news (FMP when FMP_API_KEY is set, otherwise GDELT).
+/// Get market-wide crypto news (FMP when FMP_API_KEY is set, otherwise GDELT).
 ///
 /// Implements `tools::FinanceTools::get_crypto_news`.
 #[soothfast::route(
@@ -316,7 +316,7 @@ fn route_mcp_get_congressional_trades() {}
 )]
 fn route_mcp_get_crypto_news() {}
 
-/// A stock's earnings-surprise history (actual vs. estimated EPS).
+/// Get a stock's earnings-surprise history (actual vs. estimated EPS).
 ///
 /// Implements `tools::FinanceTools::get_earnings_surprises`.
 #[soothfast::route(
@@ -328,7 +328,7 @@ fn route_mcp_get_crypto_news() {}
 )]
 fn route_mcp_get_earnings_surprises() {}
 
-/// An earnings call transcript for a symbol, latest when quarter and year are omitted.
+/// Get an earnings call transcript for a symbol. Provide quarter and year for a specific call, or omit both for the latest (Yahoo only).
 ///
 /// Implements `tools::FinanceTools::get_earnings_transcript`.
 #[soothfast::route(
@@ -340,7 +340,7 @@ fn route_mcp_get_earnings_surprises() {}
 )]
 fn route_mcp_get_earnings_transcript() {}
 
-/// Fails-to-deliver records for a symbol, FMP when keyed and keyless EDGAR otherwise.
+/// Get fails-to-deliver records for a symbol. Uses FMP when FMP_API_KEY is set, keyless EDGAR otherwise (requires EDGAR_EMAIL env var).
 ///
 /// Implements `tools::FinanceTools::get_fails_to_deliver`.
 #[soothfast::route(
@@ -352,7 +352,7 @@ fn route_mcp_get_earnings_transcript() {}
 )]
 fn route_mcp_get_fails_to_deliver() {}
 
-/// Market-wide forex news (FMP when FMP_API_KEY is set, otherwise GDELT).
+/// Get market-wide forex news (FMP when FMP_API_KEY is set, otherwise GDELT).
 ///
 /// Implements `tools::FinanceTools::get_forex_news`.
 #[soothfast::route(
@@ -364,7 +364,7 @@ fn route_mcp_get_fails_to_deliver() {}
 )]
 fn route_mcp_get_forex_news() {}
 
-/// Daily FINRA short-sale volume for a symbol, keyless.
+/// Get daily FINRA short-sale volume for a symbol (keyless).
 ///
 /// Implements `tools::FinanceTools::get_short_volume`.
 #[soothfast::route(
@@ -376,7 +376,7 @@ fn route_mcp_get_forex_news() {}
 )]
 fn route_mcp_get_short_volume() {}
 
-/// A DeFi protocol's total value locked and per-chain split.
+/// Get a DeFi protocol's total value locked and per-chain split (DefiLlama, keyless).
 ///
 /// Implements `tools::FinanceTools::get_protocol_tvl`.
 #[soothfast::route(
@@ -388,7 +388,7 @@ fn route_mcp_get_short_volume() {}
 )]
 fn route_mcp_get_protocol_tvl() {}
 
-/// A DeFi protocol's TVL history, oldest first.
+/// Get a DeFi protocol's TVL history, oldest first (DefiLlama, keyless).
 ///
 /// Implements `tools::FinanceTools::get_protocol_tvl_history`.
 #[soothfast::route(
@@ -400,7 +400,7 @@ fn route_mcp_get_protocol_tvl() {}
 )]
 fn route_mcp_get_protocol_tvl_history() {}
 
-/// Reference detail for one symbol.
+/// Get reference detail for one symbol (name, exchange, employees; CIK and SIC code require EDGAR_EMAIL env var).
 ///
 /// Implements `tools::FinanceTools::get_symbol_details`.
 #[soothfast::route(
@@ -412,7 +412,7 @@ fn route_mcp_get_protocol_tvl_history() {}
 )]
 fn route_mcp_get_symbol_details() {}
 
-/// Additions and removals from an index's constituent list.
+/// Get additions and removals from an index's constituent list.
 ///
 /// Implements `tools::FinanceTools::get_index_constituent_changes`.
 #[soothfast::route(
@@ -424,7 +424,7 @@ fn route_mcp_get_symbol_details() {}
 )]
 fn route_mcp_get_index_constituent_changes() {}
 
-/// Sector performance per session.
+/// Get sector performance per session, most recent first.
 ///
 /// Implements `tools::FinanceTools::get_sector_performance_history`.
 #[soothfast::route(
@@ -436,7 +436,7 @@ fn route_mcp_get_index_constituent_changes() {}
 )]
 fn route_mcp_get_sector_performance_history() {}
 
-/// Provider-routed analyst upgrades and downgrades.
+/// Get provider-routed analyst upgrades and downgrades for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_grading_actions`.
 #[soothfast::route(
@@ -448,7 +448,7 @@ fn route_mcp_get_sector_performance_history() {}
 )]
 fn route_mcp_get_grading_actions() {}
 
-/// Disclosed executive compensation by year.
+/// Get disclosed executive compensation by year for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_executive_compensation`.
 #[soothfast::route(
@@ -460,7 +460,7 @@ fn route_mcp_get_grading_actions() {}
 )]
 fn route_mcp_get_executive_compensation() {}
 
-/// Analyst price-target counts and averages per window.
+/// Get analyst price-target counts and averages per window (FMP only, requires FMP_API_KEY).
 ///
 /// Implements `tools::FinanceTools::get_price_target_summary`.
 #[soothfast::route(
@@ -472,7 +472,7 @@ fn route_mcp_get_executive_compensation() {}
 )]
 fn route_mcp_get_price_target_summary() {}
 
-/// Trailing-twelve-month key metrics.
+/// Get trailing-twelve-month key metrics for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_key_metrics_ttm`.
 #[soothfast::route(
@@ -484,7 +484,7 @@ fn route_mcp_get_price_target_summary() {}
 )]
 fn route_mcp_get_key_metrics_ttm() {}
 
-/// Trailing-twelve-month financial ratios.
+/// Get trailing-twelve-month financial ratios for a symbol.
 ///
 /// Implements `tools::FinanceTools::get_ratios_ttm`.
 #[soothfast::route(
@@ -496,7 +496,7 @@ fn route_mcp_get_key_metrics_ttm() {}
 )]
 fn route_mcp_get_ratios_ttm() {}
 
-/// Get an index's current constituent list, provider-routed (Wikipedia, S&P 500 only).
+/// Get an index's current constituent list. Wikipedia serves the S&P 500 keyless; FMP serves the Nasdaq 100 and Dow Jones when FMP_API_KEY is set.
 ///
 /// Implements `tools::FinanceTools::get_index_constituents`.
 #[soothfast::route(
@@ -532,7 +532,7 @@ fn route_mcp_get_market_hours() {}
 )]
 fn route_mcp_get_sector() {}
 
-/// Get aggregate performance for every market sector, provider-routed (Yahoo screener fan-out, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut).
+/// Get aggregate performance for every market sector, provider-routed (Yahoo per-sector overview pages, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut).
 ///
 /// Implements `tools::FinanceTools::get_sector_performance`.
 #[soothfast::route(
@@ -676,7 +676,7 @@ fn route_mcp_get_filing_sections() {}
 )]
 fn route_mcp_get_risk_factors() {}
 
-/// Get a company's own press releases, distinct from get_news (press coverage). Routes through EDGAR 8-K exhibits, falling back to FMP/Alpha Vantage when configured.
+/// Get a company's own press releases, distinct from get_news (press coverage). Served by FMP when FMP_API_KEY is set, otherwise by EDGAR 8-K exhibits.
 ///
 /// Implements `tools::FinanceTools::get_press_releases`.
 #[soothfast::route(
@@ -700,7 +700,7 @@ fn route_mcp_get_press_releases() {}
 )]
 fn route_mcp_get_options() {}
 
-/// Get SEC EDGAR XBRL structured financial data (all reported accounting concepts) for a company. Requires EDGAR_EMAIL env var.
+/// Get SEC EDGAR XBRL structured financial data for a company: headline us-gaap concepts, or those named in `concepts`. Requires EDGAR_EMAIL env var.
 ///
 /// Implements `tools::FinanceTools::get_edgar_facts`.
 #[soothfast::route(
@@ -796,7 +796,7 @@ fn route_mcp_get_treasury_auctions() {}
 )]
 fn route_mcp_get_crypto() {}
 
-/// Run a backtest of a prebuilt or custom JSON-spec trading strategy against a symbol's historical data.
+/// Run a backtest of a prebuilt trading strategy (SMA/RSI/MACD/Bollinger/SuperTrend/Donchian) or a custom JSON strategy spec against a symbol's historical data. Returns summary performance metrics, a paginated equity curve, and a paginated trade list.
 ///
 /// Implements `tools::FinanceTools::run_backtest`.
 #[cfg(feature = "backtesting")]

@@ -109,6 +109,21 @@ pub fn init_with(api_key: impl Into<String>, options: InitOptions) -> Result<()>
     set_singleton(api_key, options.request_timeout())
 }
 
+/// Symbol-keyed functions answer an unknown symbol with an "Error Message",
+/// which the client reads as a bad parameter; report it as `SymbolNotFound`.
+pub(crate) fn unknown_symbol(
+    symbol: &str,
+    error: finance_query_base::FinanceError,
+) -> finance_query_base::FinanceError {
+    match error {
+        finance_query_base::FinanceError::InvalidParameter { reason, .. } => {
+            finance_query_base::FinanceError::symbol_not_found(symbol, reason)
+                .with_provider(finance_query_base::Provider::AlphaVantage)
+        }
+        other => other,
+    }
+}
+
 /// Run `f` with the Alpha Vantage key scoped to a mock server at `url`.
 #[cfg(test)]
 pub(crate) async fn with_mock_server<F: std::future::Future>(url: &str, f: F) -> F::Output {
@@ -122,6 +137,22 @@ pub(crate) async fn with_mock_server<F: std::future::Future>(url: &str, f: F) ->
         f,
     )
     .await
+}
+
+/// A mock server answering every request with the "Invalid API call" error
+/// Alpha Vantage sends for an unknown symbol.
+#[cfg(test)]
+pub(crate) async fn invalid_api_call_server() -> (mockito::ServerGuard, mockito::Mock) {
+    let mut server = mockito::Server::new_async().await;
+    let mock = server
+        .mock("GET", "/query")
+        .match_query(mockito::Matcher::Any)
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(r#"{"Error Message": "Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for TIME_SERIES_DAILY."}"#)
+        .create_async()
+        .await;
+    (server, mock)
 }
 
 #[cfg(test)]

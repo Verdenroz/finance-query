@@ -4,7 +4,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::resolve_gql_lang;
+use super::{exec_symbol_gql, relabel_symbol, resolve_gql_lang};
 use crate::AppState;
 use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::types::{
@@ -68,24 +68,30 @@ impl TickerAnalysisQuery {
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn company_profile(&self, ctx: &Context<'_>) -> Result<GqlCompanyProfile> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::analysis::get_company_profile(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &self.symbol,
-        ))
+            crate::services::analysis::get_company_profile(
+                &state.cache,
+                &state.providers,
+                &self.symbol,
+            ),
+        )
         .await
     }
 
-    /// Earnings-surprise history (currently FMP and Alpha Vantage).
+    /// Earnings-surprise history (Yahoo, Alpha Vantage, or FMP).
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn earnings_surprises(&self, ctx: &Context<'_>) -> Result<GqlEarningsSurpriseHistory> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::analysis::get_earnings_surprises(
+        let mut json = crate::services::analysis::get_earnings_surprises(
             &state.cache,
             &state.providers,
             &self.symbol,
-        ))
+        )
         .await
+        .map_err(to_gql_error)?;
+        json["surprises"] = relabel_symbol(json["surprises"].take(), &self.symbol);
+        from_gql_json(json)
     }
 
     /// Earnings call transcript from the routed corporate provider (Yahoo or
@@ -102,13 +108,16 @@ impl TickerAnalysisQuery {
         >,
     ) -> Result<GqlEarningsTranscript> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::analysis::get_earnings_transcript(
-            &state.cache,
-            &state.providers,
+        exec_symbol_gql(
             &self.symbol,
-            parse_quarter(quarter)?,
-            year,
-        ))
+            crate::services::analysis::get_earnings_transcript(
+                &state.cache,
+                &state.providers,
+                &self.symbol,
+                parse_quarter(quarter)?,
+                year,
+            ),
+        )
         .await
     }
 
@@ -118,12 +127,12 @@ impl TickerAnalysisQuery {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "XBRL taxonomy (default: us-gaap). Also try ifrs-full or dei.",
+            desc = "XBRL taxonomy (default: us-gaap). For ifrs-full or dei, also pass concepts.",
             default_with = "\"us-gaap\".to_string()"
         )]
         taxonomy: String,
         #[graphql(
-            desc = "Filter to specific concepts. Omitted = curated defaults (headline financials)."
+            desc = "Filter to specific concepts. Omitted = headline us-gaap financial concepts."
         )]
         concepts: Option<Vec<String>>,
     ) -> Result<Vec<GqlFactConcept>> {
@@ -249,13 +258,16 @@ impl TickerAnalysisQuery {
     ) -> Result<GqlEarningsTranscript> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        exec_gql(crate::services::transcripts::get_transcript(
-            &state.cache,
+        exec_symbol_gql(
             &self.symbol,
-            parse_quarter(quarter)?,
-            year,
-            lang.as_deref(),
-        ))
+            crate::services::transcripts::get_transcript(
+                &state.cache,
+                &self.symbol,
+                parse_quarter(quarter)?,
+                year,
+                lang.as_deref(),
+            ),
+        )
         .await
     }
 
@@ -271,12 +283,15 @@ impl TickerAnalysisQuery {
     ) -> Result<Vec<GqlEarningsTranscript>> {
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
-        exec_gql(crate::services::transcripts::get_transcripts(
-            &state.cache,
+        exec_symbol_gql(
             &self.symbol,
-            limit.map(|l| l as u32),
-            lang.as_deref(),
-        ))
+            crate::services::transcripts::get_transcripts(
+                &state.cache,
+                &self.symbol,
+                limit.map(|l| l as u32),
+                lang.as_deref(),
+            ),
+        )
         .await
     }
 }

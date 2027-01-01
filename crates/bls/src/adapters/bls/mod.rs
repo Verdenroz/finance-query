@@ -250,6 +250,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn v2_years_end_on_the_new_york_year() {
+        let mut server = mockito::Server::new_async().await;
+        let request = server
+            .mock("POST", "/v2/timeseries/data/")
+            .match_body(mockito::Matcher::PartialJson(serde_json::json!({
+                "startyear": "2007",
+                "endyear": "2026"
+            })))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(cpi_payload())
+            .create_async()
+            .await;
+
+        // 20:00 on December 31 in New York.
+        let now = "2027-01-01T01:00:00Z".parse().unwrap();
+        let _ = test_client(&server.url(), Tier::V2("test-key".into()))
+            .series_at("CUUR0000SA0", now)
+            .await;
+
+        request.assert_async().await;
+    }
+
+    #[tokio::test]
     async fn unknown_series_reports_the_bls_complaint() {
         // BLS answers an invalid id with REQUEST_SUCCEEDED, an empty data
         // array, and the complaint in `message`, not with an error status.
@@ -281,17 +305,20 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn failed_status_surfaces_as_a_macro_data_error() {
+    async fn refused_request(tier: Tier, message: &str) -> FinanceError {
+        let method = match tier {
+            Tier::V1 => "GET",
+            Tier::V2(_) => "POST",
+        };
         let mut server = mockito::Server::new_async().await;
         let _m = server
-            .mock("GET", "/v1/timeseries/data/CUUR0000SA0")
+            .mock(method, mockito::Matcher::Any)
             .with_status(200)
             .with_header("content-type", "application/json")
             .with_body(
                 serde_json::json!({
                     "status": "REQUEST_NOT_PROCESSED",
-                    "message": ["daily threshold for requests exceeded"],
+                    "message": [message],
                     "Results": {}
                 })
                 .to_string(),
@@ -299,16 +326,47 @@ mod tests {
             .create_async()
             .await;
 
-        let err = test_client(&server.url(), Tier::V1)
+        test_client(&server.url(), tier)
             .series("CUUR0000SA0")
             .await
-            .unwrap_err();
-        match err {
+            .unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn the_daily_threshold_is_a_rate_limit() {
+        for (tier, message) in [
+            (Tier::V1, "daily threshold for requests exceeded"),
+            (
+                Tier::V2("k3y".into()),
+                "Daily Threshold for the user with registration key k3y has been reached.",
+            ),
+        ] {
+            let err = refused_request(tier, message).await;
+            assert!(
+                matches!(
+                    err,
+                    FinanceError::RateLimited {
+                        provider: Some(Provider::Bls),
+                        ..
+                    }
+                ),
+                "{err:?}"
+            );
+            assert!(
+                err.retry_after() >= Some(std::time::Duration::from_secs(86_400)),
+                "{err:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn failed_status_surfaces_as_a_macro_data_error() {
+        match refused_request(Tier::V1, "series id is malformed").await {
             FinanceError::Provider {
                 provider, context, ..
             } => {
                 assert_eq!(provider, Provider::Bls);
-                assert!(context.contains("daily threshold"), "got {context}");
+                assert!(context.contains("malformed"), "got {context}");
             }
             other => panic!("expected Provider error, got {other:?}"),
         }

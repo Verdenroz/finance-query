@@ -96,7 +96,8 @@ pub async fn crypto_daily(symbol: &str, market: &str) -> Result<CryptoTimeSeries
             "DIGITAL_CURRENCY_DAILY",
             &[("symbol", symbol), ("market", market)],
         )
-        .await?;
+        .await
+        .map_err(|error| super::unknown_symbol(symbol, error))?;
     parse_crypto_series(&json, symbol, market)
 }
 
@@ -161,6 +162,21 @@ fn series_to_quote(series: CryptoTimeSeriesDTO) -> finance_query_base::models::c
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn an_unknown_crypto_symbol_is_symbol_not_found() {
+        let (server, _mock) = super::super::invalid_api_call_server().await;
+        let err = super::super::with_mock_server(
+            &server.url(),
+            fetch_crypto_quote_response("XQZQ", "USD"),
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "XQZQ"),
+            "{err:?}"
+        );
+    }
 
     fn series(entries: serde_json::Value) -> CryptoTimeSeriesDTO {
         serde_json::from_value(serde_json::json!({

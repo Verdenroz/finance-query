@@ -5,6 +5,7 @@
 //! [`PriceUpdate`]s. Implements [`StreamSource`] so it plugs into the generic
 //! reconnect/stream machinery.
 
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,6 +24,8 @@ use finance_query_base::support::streaming::source::{
 };
 use finance_query_base::support::streaming::update::PriceUpdate;
 use pricing::{PricingData, PricingDecodeError};
+
+use crate::adapters::yahoo::common::yahoo_symbol;
 
 pub(crate) mod pricing;
 
@@ -85,7 +88,7 @@ async fn connect_and_stream(
     {
         let subs = subscriptions.read().await;
         if !subs.is_empty() {
-            let symbols: Vec<&str> = subs.iter().map(|s| s.as_str()).collect();
+            let symbols = wire_symbols(subs.iter());
             let msg = serde_json::json!({ "subscribe": symbols });
             write
                 .send(Message::Text(msg.to_string().into()))
@@ -114,7 +117,8 @@ async fn connect_and_stream(
                 };
                 match msg {
                     Ok(Message::Text(text)) => {
-                        if let Err(e) = handle_text_message(&text, broadcast_tx) {
+                        let subs = subscriptions.read().await;
+                        if let Err(e) = handle_text_message(&text, broadcast_tx, &subs) {
                             warn!(target: log_target!(), "Failed to handle message: {}", e);
                         }
                     }
@@ -163,6 +167,7 @@ async fn connect_and_stream(
                 if changed.is_empty() {
                     continue;
                 }
+                let changed = wire_symbols(changed.iter());
                 let msg = match cmd {
                     StreamCommand::Subscribe(_) => serde_json::json!({ "subscribe": changed }),
                     _ => serde_json::json!({ "unsubscribe": changed }),
@@ -189,7 +194,7 @@ async fn heartbeat(
         }
         let subs = subscriptions.read().await;
         if !subs.is_empty() {
-            let symbols: Vec<&str> = subs.iter().map(|s| s.as_str()).collect();
+            let symbols = wire_symbols(subs.iter());
             let msg = serde_json::json!({ "subscribe": symbols });
             if tx
                 .send(Message::Text(msg.to_string().into()))
@@ -203,10 +208,17 @@ async fn heartbeat(
     }
 }
 
-/// Handle incoming text message from Yahoo WebSocket.
+/// Subscribed symbols as Yahoo spells them ([`yahoo_symbol`]).
+fn wire_symbols<'a>(symbols: impl Iterator<Item = &'a String>) -> Vec<Cow<'a, str>> {
+    symbols.map(|symbol| yahoo_symbol(symbol)).collect()
+}
+
+/// Handle incoming text message from Yahoo WebSocket, labelling each update
+/// with the subscribed spelling of its symbol.
 pub(crate) fn handle_text_message(
     text: &str,
     broadcast_tx: &broadcast::Sender<PriceUpdate>,
+    subscriptions: &HashSet<String>,
 ) -> std::result::Result<(), PricingDecodeError> {
     // Yahoo sends JSON with base64-encoded protobuf in "message" field
     let json: serde_json::Value =
@@ -214,7 +226,16 @@ pub(crate) fn handle_text_message(
 
     if let Some(encoded) = json.get("message").and_then(|v| v.as_str()) {
         let pricing_data = PricingData::from_base64(encoded)?;
-        let price_update: PriceUpdate = pricing_data.into();
+        let mut price_update: PriceUpdate = pricing_data.into();
+        // Only a preferred share's Yahoo spelling (`T-PC`) carries `-P`.
+        if price_update.symbol.contains("-P")
+            && !subscriptions.contains(&price_update.symbol)
+            && let Some(requested) = subscriptions
+                .iter()
+                .find(|symbol| yahoo_symbol(symbol) == price_update.symbol)
+        {
+            price_update.symbol = requested.clone();
+        }
 
         // Broadcast to all receivers
         if broadcast_tx.receiver_count() > 0 {
@@ -248,7 +269,7 @@ mod tests {
             prost::Message::encode_to_vec(&data),
         );
 
-        handle_text_message(&frame(&encoded), &tx).unwrap();
+        handle_text_message(&frame(&encoded), &tx, &HashSet::new()).unwrap();
 
         let update = rx.recv().await.unwrap();
         assert_eq!(update.symbol, "NVDA");
@@ -275,21 +296,21 @@ mod tests {
     #[test]
     fn handle_text_message_rejects_malformed_base64() {
         let (tx, _rx) = broadcast::channel(4);
-        let err = handle_text_message(&frame("%%%"), &tx).unwrap_err();
+        let err = handle_text_message(&frame("%%%"), &tx, &HashSet::new()).unwrap_err();
         assert!(matches!(err, PricingDecodeError::Base64(_)));
     }
 
     #[test]
     fn handle_text_message_rejects_invalid_protobuf() {
         let (tx, _rx) = broadcast::channel(4);
-        let err = handle_text_message(&frame("Cv8B"), &tx).unwrap_err();
+        let err = handle_text_message(&frame("Cv8B"), &tx, &HashSet::new()).unwrap_err();
         assert!(matches!(err, PricingDecodeError::Protobuf(_)));
     }
 
     #[test]
     fn handle_text_message_rejects_non_json() {
         let (tx, _rx) = broadcast::channel(4);
-        assert!(handle_text_message("not json", &tx).is_err());
+        assert!(handle_text_message("not json", &tx, &HashSet::new()).is_err());
     }
 
     mod reconnect {
@@ -436,6 +457,52 @@ mod tests {
 
             assert_eq!(initial, serde_json::json!({ "subscribe": ["AAPL"] }));
             assert_eq!(removed, serde_json::json!({ "unsubscribe": ["AAPL"] }));
+        }
+
+        #[tokio::test]
+        async fn a_preferred_share_streams_under_yahoos_spelling_and_the_callers_label() {
+            let (listener, url) = listen().await;
+            let server = tokio::spawn(async move {
+                let mut ws = accept(&listener).await;
+                let Some(Ok(Message::Text(subscribe))) = ws.next().await else {
+                    panic!("no subscribe");
+                };
+                ws.send(tick("T-PC")).await.unwrap();
+                ws.send(tick("TPC")).await.unwrap();
+                while ws.next().await.is_some() {}
+                subscribe.to_string()
+            });
+            let mut stream = SourceStream::start(
+                Arc::new(LocalSource(url)),
+                vec!["TpC".to_string(), "TPC".to_string()],
+                ReconnectConfig::new(Duration::from_millis(10)).max_attempts(Some(1)),
+                16,
+            )
+            .await
+            .unwrap();
+
+            let mut symbols = Vec::new();
+            for _ in 0..2 {
+                let update = tokio::time::timeout(Duration::from_secs(5), stream.next())
+                    .await
+                    .expect("timed out waiting for a tick")
+                    .expect("stream ended")
+                    .expect("stream yielded an error");
+                symbols.push(update.symbol);
+            }
+            stream.close().await;
+
+            assert_eq!(symbols, ["TpC", "TPC"]);
+            let subscribe: serde_json::Value =
+                serde_json::from_str(&server.await.unwrap()).unwrap();
+            let mut sent: Vec<&str> = subscribe["subscribe"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(serde_json::Value::as_str)
+                .collect();
+            sent.sort_unstable();
+            assert_eq!(sent, ["T-PC", "TPC"]);
         }
 
         #[tokio::test]

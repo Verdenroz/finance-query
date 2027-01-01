@@ -31,6 +31,11 @@ pub struct BatchCalendarResponse {
     /// Symbols whose quote or options fetch failed, with the failure. Such a
     /// symbol keeps whichever events did load in `events`.
     pub errors: SymbolMap<SymbolError>,
+    /// The economic release-dates failure when a retry may succeed (rate
+    /// limit, timeout, server or network error). `economic` is then empty.
+    /// `None` when no provider serves release dates or one refuses for good.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economic_error: Option<SymbolError>,
 }
 
 impl BatchCalendarResponse {
@@ -39,6 +44,7 @@ impl BatchCalendarResponse {
             events: SymbolMap::with_capacity(capacity),
             economic: Vec::new(),
             errors: SymbolMap::new(),
+            economic_error: None,
         }
     }
 
@@ -203,15 +209,17 @@ impl Tickers {
     /// Collect upcoming financial events for every symbol.
     ///
     /// Each symbol gets its earnings, dividend, and standard-monthly
-    /// options-expiration events in the window `Ticker::calendar` uses, from
-    /// midnight UTC of today's New York date through the end of `until`, sorted
+    /// options-expiration events in the window `Ticker::calendar` uses (a UTC
+    /// event `date` from today's New York date through `until`), sorted
     /// ascending by timestamp. When an `ECONOMIC` provider serves
     /// release dates, major economic releases (CPI, NFP, GDP, …) in the same
     /// window go in [`BatchCalendarResponse::economic`].
     ///
     /// A symbol whose quote or options fetch fails is reported in
     /// [`errors`](BatchCalendarResponse::errors) and keeps the events that did
-    /// load. A symbol with no listed options contributes no expiration events.
+    /// load, as is one whose chain for a further monthly expiration fails with
+    /// a retriable or authentication error. A symbol with no listed options contributes no
+    /// expiration events.
     ///
     /// # Errors
     ///
@@ -294,11 +302,15 @@ impl Tickers {
         extra_dates.dedup();
         let mut extra_chains: HashMap<String, Vec<crate::models::options::Options>> =
             HashMap::new();
+        let mut extra_errors: HashMap<String, SymbolError> = HashMap::new();
         for day in extra_dates {
             match self.options(Some(day)).await {
                 Ok(resp) => {
-                    for (sym, error) in &resp.errors {
+                    for (sym, error) in resp.errors {
                         tracing::warn!(target: module_path!(), "{sym} options chain for {day} failed: {error}");
+                        if error.is_retriable() {
+                            extra_errors.entry(sym).or_insert(error);
+                        }
                     }
                     for (sym, opts) in resp.options {
                         extra_chains.entry(sym).or_default().push(opts);
@@ -326,6 +338,11 @@ impl Tickers {
             {
                 response.errors.push(sym.clone(), error.clone());
             }
+            if let Some(error) = extra_errors.remove(&sym)
+                && !response.errors.contains_key(&sym)
+            {
+                response.errors.push(sym.clone(), error);
+            }
             let mut events = crate::models::calendar::build_symbol_events(
                 &sym,
                 quote.as_ref().and_then(|q| q.calendar_events.as_deref()),
@@ -349,6 +366,9 @@ impl Tickers {
             }
             Err(e) if !e.is_not_served() => {
                 tracing::warn!(target: module_path!(), "economic release dates failed: {e}");
+                if e.is_retriable() {
+                    response.economic_error = Some(SymbolError::from(&e));
+                }
             }
             Err(_) => {}
         }
@@ -486,6 +506,7 @@ impl Tickers {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::error::ErrorCategory;
 
     #[tokio::test]
     async fn a_failed_events_fetch_reports_its_own_error() {
@@ -605,6 +626,147 @@ mod tests {
             e.event,
             crate::models::calendar::EventKind::OptionsExpiration { .. }
         )));
+    }
+
+    #[tokio::test]
+    async fn a_failed_extra_options_chain_is_reported_per_symbol() {
+        use chrono::Datelike;
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let today = chrono::Utc::now().date_naive();
+        let third_friday = today
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap();
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(CountingProvider::failing_dated_options(
+                "AAPL",
+                third_friday,
+            )))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = tickers.calendar(third_friday).await.unwrap();
+
+        let error = &calendar.errors["AAPL"];
+        assert!(
+            error.message.contains("dated options upstream failed"),
+            "{error}"
+        );
+        assert!(!calendar.errors.contains_key("MSFT"));
+    }
+
+    #[tokio::test]
+    async fn a_retriable_auth_failure_on_an_extra_chain_is_reported() {
+        use chrono::Datelike;
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let today = chrono::Utc::now().date_naive();
+        let third_friday = today
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap();
+        let provider = CountingProvider::failing_dated_options_with("AAPL", third_friday, || {
+            crate::FinanceError::authentication_failed("crumb expired")
+                .with_provider(crate::Provider::Yahoo)
+        });
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(provider))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = tickers.calendar(third_friday).await.unwrap();
+
+        assert_eq!(calendar.errors["AAPL"].category, ErrorCategory::Auth);
+    }
+
+    async fn calendar_with_release_dates_failing(
+        error: fn() -> crate::FinanceError,
+    ) -> BatchCalendarResponse {
+        use finance_query_base::support::mock::{
+            CountingProvider, FailingReleaseDates, provider_set_with_economic,
+        };
+
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set_with_economic(
+                CountingProvider::new(),
+                Arc::new(FailingReleaseDates(error)),
+            ))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+        tickers.calendar(until).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_transient_economic_failure_is_reported() {
+        let calendar = calendar_with_release_dates_failing(|| {
+            crate::FinanceError::timeout(std::time::Duration::from_secs(1))
+        })
+        .await;
+
+        let error = calendar.economic_error.expect("economic error");
+        assert_eq!(error.category, ErrorCategory::Timeout);
+        assert!(calendar.economic.is_empty());
+        assert!(calendar.events.contains_key("AAPL"));
+    }
+
+    #[tokio::test]
+    async fn a_permanent_economic_failure_is_not_reported() {
+        let calendar = calendar_with_release_dates_failing(|| {
+            crate::FinanceError::authentication_failed("bad key")
+        })
+        .await;
+
+        assert!(calendar.economic_error.is_none());
+    }
+
+    #[tokio::test]
+    async fn an_unserved_economic_calendar_reports_no_error() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        let until = chrono::Utc::now().date_naive() + chrono::Days::new(30);
+
+        let calendar = tickers.calendar(until).await.unwrap();
+
+        assert!(calendar.economic_error.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_refused_key_on_an_extra_chain_is_not_reported() {
+        use chrono::Datelike;
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let today = chrono::Utc::now().date_naive();
+        let third_friday = today
+            .iter_days()
+            .find(|d| d.weekday() == chrono::Weekday::Fri && (15..=21).contains(&d.day()))
+            .unwrap();
+        let provider = CountingProvider::failing_dated_options_with("AAPL", third_friday, || {
+            crate::FinanceError::authentication_failed("invalid key")
+                .with_provider(crate::Provider::custom("keyed"))
+        });
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(provider_set(provider))
+            .build()
+            .await
+            .unwrap();
+
+        let calendar = tickers.calendar(third_friday).await.unwrap();
+
+        assert!(
+            !calendar.errors.contains_key("AAPL"),
+            "{:?}",
+            calendar.errors
+        );
     }
 
     #[tokio::test]

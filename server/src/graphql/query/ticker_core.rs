@@ -3,9 +3,9 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{build_gql_options, resolve_gql_lang};
+use super::{build_gql_options, exec_symbol_gql, relabel_symbol, resolve_gql_lang};
 use crate::AppState;
-use crate::graphql::error::{bad_request, date_or_epoch, exec_gql, from_gql_json, to_gql_error};
+use crate::graphql::error::{bad_request, date_or_epoch, from_gql_json, to_gql_error};
 use crate::graphql::pagination::{self, Page};
 use crate::graphql::types::{
     chart::GqlChart,
@@ -46,7 +46,7 @@ impl TickerCoreQuery {
                 .await
                 .map_err(to_gql_error)?;
         let json = finance_query::ValueFormat::from(format).transform(json);
-        from_gql_json(json)
+        from_gql_json(relabel_symbol(json, &self.symbol))
     }
 
     // async-graphql requires each field to be an explicit function parameter, preventing a params struct
@@ -58,7 +58,7 @@ impl TickerCoreQuery {
         #[graphql(default_with = "GqlInterval::OneDay")] interval: GqlInterval,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
         #[graphql(
-            desc = "Start date as Unix timestamp (seconds). When provided, overrides `range`."
+            desc = "Start date as Unix timestamp (seconds). When provided, overrides `range`, and `end` must be after it."
         )]
         start: Option<i64>,
         #[graphql(
@@ -73,16 +73,19 @@ impl TickerCoreQuery {
             return Err(bad_request("`end` requires `start` to be set"));
         }
 
-        exec_gql(crate::services::chart::get_chart(
-            &state.cache,
+        exec_symbol_gql(
             &self.symbol,
-            interval.into(),
-            range.into(),
-            start,
-            end,
-            events,
-            patterns,
-        ))
+            crate::services::chart::get_chart(
+                &state.cache,
+                &self.symbol,
+                interval.into(),
+                range.into(),
+                start,
+                end,
+                events,
+                patterns,
+            ),
+        )
         .await
     }
 
@@ -117,8 +120,8 @@ impl TickerCoreQuery {
     }
 
     /// This company's own press releases, distinct from `news` (press
-    /// coverage). Routes through EDGAR 8-K exhibits, falling back to
-    /// FMP/Alpha Vantage when configured.
+    /// coverage). Served by FMP when `FMP_API_KEY` is set, otherwise by EDGAR
+    /// 8-K exhibits.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn press_releases(
         &self,
@@ -139,7 +142,7 @@ impl TickerCoreQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        from_gql_json(json)
+        from_gql_json(relabel_symbol(json, &self.symbol))
     }
 
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
@@ -168,11 +171,10 @@ impl TickerCoreQuery {
         #[graphql(default = 5)] limit: u32,
     ) -> Result<GqlRecommendation> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::analysis::get_recommendations(
-            &state.cache,
+        exec_symbol_gql(
             &self.symbol,
-            limit,
-        ))
+            crate::services::analysis::get_recommendations(&state.cache, &self.symbol, limit),
+        )
         .await
     }
 

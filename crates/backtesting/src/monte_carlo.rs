@@ -401,12 +401,17 @@ pub struct MonteCarloResult {
     pub profit_factor: PercentileStats<Option<f64>>,
 
     /// Simulations left out of `sharpe_ratio` because their Sharpe is
-    /// undefined. Every value is `None` when this equals `num_simulations`.
+    /// undefined. Every value is `None` when this equals a nonzero
+    /// `num_simulations`. Zero when no simulation ran (fewer than 2 trades or
+    /// `num_simulations` of `0`), where every value is the observed Sharpe.
     #[serde(default)]
     pub undefined_sharpe_paths: usize,
 
     /// Simulations left out of `profit_factor` because their profit factor
-    /// is undefined. Every value is `None` when this equals `num_simulations`.
+    /// is undefined. Every value is `None` when this equals a nonzero
+    /// `num_simulations`. Zero when no simulation ran (fewer than 2 trades or
+    /// `num_simulations` of `0`), where every value is the observed profit
+    /// factor.
     #[serde(default)]
     pub undefined_profit_factor_paths: usize,
 }

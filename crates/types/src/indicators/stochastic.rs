@@ -60,11 +60,9 @@ pub fn stochastic(
     if lows.len() != len || closes.len() != len {
         return Err(IndicatorError::LengthMismatch);
     }
-    if len < k_period + k_slow - 1 {
-        return Err(IndicatorError::InsufficientData {
-            need: k_period + k_slow - 1,
-            got: len,
-        });
+    let need = k_period.saturating_add(k_slow) - 1;
+    if len < need {
+        return Err(IndicatorError::InsufficientData { need, got: len });
     }
 
     // Step 1: compute raw %K using monotonic deques. O(N) instead of O(N * k_period)
@@ -131,7 +129,7 @@ pub fn stochastic(
 
     // Step 3: %D = SMA of slow_dense, which eliminates slow_k_values extraction allocation
     let d_raw = sma_raw(&slow_dense, d_period);
-    let d_off = slow_k_valid_start + d_period - 1;
+    let d_off = slow_k_valid_start.saturating_add(d_period - 1);
     let mut d_values = vec![None; len];
     for (j, &val) in d_raw.iter().enumerate() {
         let idx = j + d_off;
@@ -230,5 +228,16 @@ mod tests {
         assert!(slow.k[idx].is_some());
         // raw %K oscillates ~4.5 / ~95.5; SMA-3 of those three values ≈ 34.8 ≠ raw value
         assert_ne!(fast.k[idx], slow.k[idx]);
+    }
+
+    #[test]
+    fn usize_max_periods_do_not_overflow() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            stochastic(&BARS, &BARS, &BARS, usize::MAX, 3, 3),
+            Err(IndicatorError::InsufficientData { need, got: 30 }) if need == usize::MAX - 1
+        ));
+        let result = stochastic(&BARS, &BARS, &BARS, 3, 3, usize::MAX).unwrap();
+        assert!(result.d.iter().all(Option::is_none));
     }
 }

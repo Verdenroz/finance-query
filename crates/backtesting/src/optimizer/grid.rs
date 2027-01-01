@@ -99,10 +99,12 @@ impl GridSearch {
     /// `symbol` is used only for labelling in the returned results.
     ///
     /// `factory` receives the current parameter map and returns a strategy
-    /// instance. Combinations that exceed the strategy's warmup period are
-    /// silently skipped.
+    /// instance. Combinations whose backtest fails, such as a warmup longer
+    /// than the candle series, are skipped and counted in the report.
     ///
-    /// Returns an error when the grid is empty or all combinations were skipped.
+    /// Returns an error when no parameters are defined, a range expands to no
+    /// values, the config or candle order fails validation, every combination
+    /// was skipped, or every combination scored NaN on the target metric.
     pub fn run<S, F>(
         &self,
         symbol: &str,
@@ -183,8 +185,8 @@ impl GridSearch {
         if total_combinations == 0 {
             return Err(BacktestError::invalid_param(
                 "params",
-                "all parameter ranges produced empty value sets \
-                 (hint: float_bounds is not compatible with GridSearch — use BayesianSearch)",
+                "a parameter range produced an empty value set \
+                 (hint: float_bounds is not compatible with GridSearch; use BayesianSearch)",
             ));
         }
 
@@ -226,8 +228,15 @@ impl GridSearch {
 
         if results.is_empty() {
             return Err(BacktestError::invalid_param(
-                "candles",
-                "no parameter combination had enough data to run",
+                if insufficient_data == 0 {
+                    "params"
+                } else {
+                    "candles"
+                },
+                format!(
+                    "no parameter combination ran: {insufficient_data} had too little data, \
+                     {skipped_errors} failed with another error"
+                ),
             ));
         }
 
@@ -339,8 +348,30 @@ mod tests {
 
         // step that doesn't evenly divide the range
         let vals2 = ParamRange::float_range(0.1, 0.5, 0.15).expand();
-        assert_eq!(vals2.len(), 4);
-        assert!((vals2[3].as_float() - 0.5).abs() < 1e-12);
+        assert_eq!(vals2.len(), 3);
+        assert!((vals2[2].as_float() - 0.4).abs() < 1e-12);
+    }
+
+    #[test]
+    fn float_range_stops_at_the_last_step_not_past_end() {
+        let floats = |r: ParamRange| r.expand().iter().map(|v| v.as_float()).collect::<Vec<_>>();
+        assert_eq!(
+            floats(ParamRange::float_range(1.0, 2.4, 1.0)),
+            vec![1.0, 2.0]
+        );
+        assert_eq!(floats(ParamRange::float_range(0.0, 0.6, 1.0)), vec![0.0]);
+        assert_eq!(floats(ParamRange::float_range(0.0, 0.4, 1.0)), vec![0.0]);
+        assert_eq!(floats(ParamRange::float_range(0.5, 0.5, 0.1)), vec![0.5]);
+    }
+
+    #[test]
+    fn float_range_samples_stop_at_the_last_step() {
+        let r = ParamRange::float_range(1.0, 2.4, 1.0);
+        assert_eq!(r.sample_at(1.0), ParamValue::Float(2.0));
+        assert_eq!(
+            ParamRange::float_range(0.0, 0.6, 1.0).sample_at(1.0),
+            ParamValue::Float(0.0)
+        );
     }
 
     #[test]
@@ -348,6 +379,30 @@ mod tests {
         let vals = ParamRange::float_range(0.1, 0.12, 0.1).expand();
         assert_eq!(vals.len(), 1);
         assert!((vals[0].as_float() - 0.1).abs() < 1e-12);
+    }
+
+    #[test]
+    fn test_reversed_ranges_expand_to_nothing() {
+        assert!(ParamRange::float_range(0.5, 0.1, 0.1).expand().is_empty());
+        assert!(ParamRange::int_range(5, 1, 1).expand().is_empty());
+    }
+
+    #[test]
+    fn int_range_ending_near_i64_max_stops_without_overflow() {
+        let r = ParamRange::int_range(i64::MAX - 2, i64::MAX, 2);
+        assert_eq!(
+            r.expand(),
+            vec![ParamValue::Int(i64::MAX - 2), ParamValue::Int(i64::MAX)]
+        );
+        let r = ParamRange::int_range(i64::MAX - 1, i64::MAX, 5);
+        assert_eq!(r.expand(), vec![ParamValue::Int(i64::MAX - 1)]);
+    }
+
+    #[test]
+    fn int_bounds_spanning_all_of_i64_sample_without_overflow() {
+        let r = ParamRange::int_bounds(i64::MIN, i64::MAX);
+        assert_eq!(r.sample_at(0.0), ParamValue::Int(i64::MIN));
+        assert_eq!(r.sample_at(1.0), ParamValue::Int(i64::MAX));
     }
 
     #[test]
@@ -468,6 +523,29 @@ mod tests {
             let second = OptimizeMetric::TotalReturn.score(&report.results[1].result);
             assert!(first >= second);
         }
+    }
+
+    fn failed_param(result: Result<OptimizationReport>) -> String {
+        match result {
+            Err(BacktestError::InvalidParameter { param, .. }) => param,
+            other => panic!("expected InvalidParameter, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn all_failed_combinations_blame_params_or_candles_by_cause() {
+        let candles = make_candles(&trending_prices(100));
+        let config = BacktestConfig::default();
+        let run = |fast: i64, slow: i64| {
+            GridSearch::new()
+                .param("fast", ParamRange::int_range(fast, fast, 1))
+                .param("slow", ParamRange::int_range(slow, slow, 1))
+                .run("TEST", &candles, &config, |p| {
+                    SmaCrossover::new(p["fast"].as_int() as usize, p["slow"].as_int() as usize)
+                })
+        };
+        assert_eq!(failed_param(run(50, 10)), "params");
+        assert_eq!(failed_param(run(150, 300)), "candles");
     }
 
     #[test]

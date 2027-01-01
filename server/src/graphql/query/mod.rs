@@ -21,7 +21,13 @@ mod ticker_fundamentals_extra;
 mod ticker_fundamentals_ttm;
 mod ticker_holders;
 
+use std::collections::HashMap;
+use std::future::Future;
+
 use async_graphql::MergedObject;
+use finance_query::ticker_key;
+use futures_util::FutureExt;
+use serde::de::DeserializeOwned;
 
 use root_backtest::RootBacktestQuery;
 use root_batch::RootBatchQuery;
@@ -37,7 +43,9 @@ use ticker_fundamentals_extra::TickerFundamentalsExtraQuery;
 use ticker_fundamentals_ttm::TickerFundamentalsTtmQuery;
 use ticker_holders::TickerHoldersQuery;
 
+use super::error::exec_gql;
 use super::types::{batch::GqlBatchError, options::GqlOptions};
+use crate::services::ServiceResult;
 
 /// Normalize a GraphQL `lang` argument to a canonical translation target.
 fn resolve_gql_lang(lang: Option<&str>) -> Option<String> {
@@ -68,31 +76,143 @@ fn extract_batch_errors(json: &serde_json::Value, symbols: &[String]) -> Vec<Gql
         .collect()
 }
 
+/// The entry of `symbols` naming `label`, an exact match winning over one that
+/// shares its [`ticker_key`].
+fn input_position(symbols: &[String], label: &str) -> Option<usize> {
+    symbols
+        .iter()
+        .position(|s| s == label)
+        .or_else(|| symbols.iter().position(|s| same_ticker(s, label)))
+}
+
 /// REST JSON objects are unordered and a cached map keeps the spelling of the
 /// request that filled it, so batch resolvers restore the caller's symbol order
-/// and spelling here. Symbols the caller did not send sort last.
+/// and spelling here: one entry per distinct spelling, matched exactly first,
+/// else by [`same_ticker`]. Keys no spelling matches sort last.
 fn order_by_input(
+    mut map: serde_json::Map<String, serde_json::Value>,
+    symbols: &[String],
+) -> Vec<(String, serde_json::Value)> {
+    let mut spellings: Vec<&String> = Vec::with_capacity(symbols.len());
+    for symbol in symbols {
+        if !spellings.contains(&symbol) {
+            spellings.push(symbol);
+        }
+    }
+    let matched: Vec<(&String, Option<String>)> = spellings
+        .into_iter()
+        .map(|spelling| {
+            let key = map
+                .contains_key(spelling.as_str())
+                .then(|| spelling.clone())
+                .or_else(|| map.keys().find(|k| same_ticker(k, spelling)).cloned());
+            (spelling, key)
+        })
+        .collect();
+    let mut uses: HashMap<&str, usize> = HashMap::new();
+    for key in matched.iter().filter_map(|(_, key)| key.as_deref()) {
+        *uses.entry(key).or_default() += 1;
+    }
+    let mut entries = Vec::with_capacity(map.len().max(matched.len()));
+    for (spelling, key) in &matched {
+        let Some(key) = key else { continue };
+        let left = uses.entry(key.as_str()).or_default();
+        *left -= 1;
+        let value = if *left == 0 {
+            map.remove(key)
+        } else {
+            map.get(key).cloned()
+        };
+        if let Some(value) = value {
+            entries.push(((*spelling).clone(), value));
+        }
+    }
+    entries.extend(
+        map.into_iter()
+            .filter(|(key, _)| !symbols.iter().any(|s| same_ticker(s, key))),
+    );
+    entries
+}
+
+/// `true` when `a` and `b` share a [`ticker_key`]: ASCII case aside, with a
+/// preferred share (`TpC`) kept apart from `TPC`.
+fn same_ticker(a: &str, b: &str) -> bool {
+    a == b || ticker_key(a) == ticker_key(b)
+}
+
+/// `order_by_input` for a map of payloads that each carry their own `symbol`.
+fn relabel_by_input(
     map: serde_json::Map<String, serde_json::Value>,
     symbols: &[String],
 ) -> Vec<(String, serde_json::Value)> {
-    let mut entries: Vec<_> = map
+    order_by_input(map, symbols)
         .into_iter()
-        .map(|(key, value)| {
-            let position = symbols
-                .iter()
-                .position(|s| *s == key)
-                .or_else(|| symbols.iter().position(|s| s.eq_ignore_ascii_case(&key)));
-            match position {
-                Some(i) => (i, symbols[i].clone(), value),
-                None => (usize::MAX, key, value),
-            }
+        .map(|(symbol, payload)| {
+            let payload = relabel_symbol(payload, &symbol);
+            (symbol, payload)
         })
-        .collect();
-    entries.sort_by_key(|(position, ..)| *position);
-    entries
-        .into_iter()
-        .map(|(_, symbol, value)| (symbol, value))
         .collect()
+}
+
+/// A cached payload keeps the spelling of the request that filled it, so
+/// resolvers relabel its `field` with the caller's.
+fn relabel_field(json: serde_json::Value, field: &str, value: &str) -> serde_json::Value {
+    let relabel = |mut item: serde_json::Value| {
+        if let Some(serde_json::Value::String(label)) = item.get_mut(field)
+            && same_ticker(label, value)
+        {
+            *label = value.to_string();
+        }
+        item
+    };
+    match json {
+        serde_json::Value::Array(items) => items.into_iter().map(relabel).collect(),
+        item => relabel(item),
+    }
+}
+
+fn relabel_symbol(json: serde_json::Value, symbol: &str) -> serde_json::Value {
+    relabel_field(json, "symbol", symbol)
+}
+
+/// `relabel_symbol` for a list whose items name different symbols.
+fn relabel_items_by_input(json: serde_json::Value, symbols: &[String]) -> serde_json::Value {
+    let relabel = |item: serde_json::Value| {
+        let position = item
+            .get("symbol")
+            .and_then(serde_json::Value::as_str)
+            .and_then(|label| input_position(symbols, label));
+        match position {
+            Some(i) => relabel_symbol(item, &symbols[i]),
+            None => item,
+        }
+    };
+    match json {
+        serde_json::Value::Array(items) => items.into_iter().map(relabel).collect(),
+        item => item,
+    }
+}
+
+/// `exec_gql` for a payload labelled with the caller's `symbol`.
+fn exec_symbol_gql<T, F>(symbol: &str, fut: F) -> impl Future<Output = async_graphql::Result<T>>
+where
+    T: DeserializeOwned,
+    F: Future<Output = ServiceResult>,
+{
+    exec_labelled_gql("symbol", symbol, fut)
+}
+
+/// `exec_gql` for a payload whose `field` carries the caller's `value`.
+fn exec_labelled_gql<T, F>(
+    field: &str,
+    value: &str,
+    fut: F,
+) -> impl Future<Output = async_graphql::Result<T>>
+where
+    T: DeserializeOwned,
+    F: Future<Output = ServiceResult>,
+{
+    exec_gql(fut.map(move |result| result.map(|json| relabel_field(json, field, value))))
 }
 
 /// Convert a library `Options` chain into its GraphQL representation,
@@ -231,6 +351,44 @@ mod tests {
         assert_eq!(ordered, ["aapl", "AAPL"]);
     }
 
+    fn labels(map: &[&str], symbols: &[&str]) -> Vec<String> {
+        let map: serde_json::Map<_, _> = map
+            .iter()
+            .map(|s| (s.to_string(), serde_json::Value::Null))
+            .collect();
+        let symbols: Vec<String> = symbols.iter().map(|s| s.to_string()).collect();
+        order_by_input(map, &symbols)
+            .into_iter()
+            .map(|(symbol, _)| symbol)
+            .collect()
+    }
+
+    #[test]
+    fn order_by_input_gives_each_casing_an_entry_from_one_payload() {
+        assert_eq!(labels(&["AAPL"], &["aapl", "AAPL"]), ["aapl", "AAPL"]);
+    }
+
+    #[test]
+    fn order_by_input_emits_one_entry_per_distinct_spelling() {
+        assert_eq!(labels(&["AAPL", "aapl"], &["AAPL", "AAPL"]), ["AAPL"]);
+        assert_eq!(labels(&["AAPL"], &["AAPL", "AAPL"]), ["AAPL"]);
+    }
+
+    #[test]
+    fn a_preferred_share_never_takes_its_uppercase_tickers_entry() {
+        assert_eq!(labels(&["TPC"], &["TpC", "TPC"]), ["TPC"]);
+        assert_eq!(labels(&["TPC"], &["TpC"]), ["TPC"]);
+        assert_eq!(labels(&["TpC"], &["TPC"]), ["TpC"]);
+        assert_eq!(labels(&["AAPL"], &["aapl", "AAPL"]), ["aapl", "AAPL"]);
+
+        let json = serde_json::json!({ "symbol": "TPC" });
+        assert_eq!(relabel_symbol(json.clone(), "TpC"), json);
+        assert_eq!(
+            relabel_symbol(serde_json::json!({ "symbol": "aapl" }), "AAPL"),
+            serde_json::json!({ "symbol": "AAPL" })
+        );
+    }
+
     #[test]
     fn an_unreadable_batch_error_gets_a_generic_message() {
         let json = serde_json::json!({ "errors": { "BAD": { "message": "no category" } } });
@@ -243,5 +401,109 @@ mod tests {
         let json = serde_json::json!({ "errors": { "nope": { "category": "not_found", "message": "not found" } } });
         let errors = extract_batch_errors(&json, &["NOPE".to_string()]);
         assert_eq!(errors[0].symbol, "NOPE");
+    }
+
+    #[test]
+    fn relabel_symbol_uses_the_callers_spelling_on_an_object() {
+        let json = serde_json::json!({ "symbol": "aapl", "price": 1.0 });
+        assert_eq!(
+            relabel_symbol(json, "AAPL"),
+            serde_json::json!({ "symbol": "AAPL", "price": 1.0 })
+        );
+    }
+
+    #[test]
+    fn relabel_symbol_labels_every_array_element() {
+        let json = serde_json::json!([{ "symbol": "aapl" }, { "symbol": "Aapl" }]);
+        assert_eq!(
+            relabel_symbol(json, "AAPL"),
+            serde_json::json!([{ "symbol": "AAPL" }, { "symbol": "AAPL" }])
+        );
+    }
+
+    #[test]
+    fn relabel_symbol_leaves_another_symbol_alone() {
+        let json = serde_json::json!({ "symbol": "MSFT" });
+        assert_eq!(relabel_symbol(json.clone(), "AAPL"), json);
+    }
+
+    #[test]
+    fn relabel_symbol_adds_no_missing_field() {
+        for json in [
+            serde_json::json!({ "price": 1.0 }),
+            serde_json::json!({ "symbol": null }),
+            serde_json::json!([{ "price": 1.0 }]),
+            serde_json::Value::Null,
+        ] {
+            assert_eq!(relabel_symbol(json.clone(), "AAPL"), json);
+        }
+    }
+
+    #[test]
+    fn relabel_items_by_input_gives_each_item_the_callers_spelling() {
+        let events = serde_json::json!([
+            { "symbol": "aapl" }, { "symbol": "MSFT" }, { "symbol": null }, { "symbol": "zzz" }
+        ]);
+        let symbols = ["AAPL".to_string(), "Msft".to_string()];
+
+        assert_eq!(
+            relabel_items_by_input(events, &symbols),
+            serde_json::json!([
+                { "symbol": "AAPL" }, { "symbol": "Msft" }, { "symbol": null }, { "symbol": "zzz" }
+            ])
+        );
+
+        let symbols = ["TpC".to_string(), "tpc".to_string()];
+        assert_eq!(
+            relabel_items_by_input(serde_json::json!([{ "symbol": "TPC" }]), &symbols),
+            serde_json::json!([{ "symbol": "tpc" }])
+        );
+    }
+
+    #[test]
+    fn relabel_by_input_gives_each_spelling_its_own_payload_label() {
+        let map: serde_json::Map<_, _> = ["AAPL", "aapl"]
+            .into_iter()
+            .map(|s| (s.to_string(), serde_json::json!({ "symbol": "Aapl" })))
+            .collect();
+        let symbols = ["aapl".to_string(), "AAPL".to_string()];
+
+        let labels: Vec<_> = relabel_by_input(map, &symbols)
+            .into_iter()
+            .map(|(_, quote)| quote["symbol"].clone())
+            .collect();
+
+        assert_eq!(labels, ["aapl", "AAPL"]);
+    }
+
+    #[tokio::test]
+    async fn a_series_cached_by_another_spelling_resolves_with_the_callers_id() {
+        use super::super::types::fred::GqlMacroSeries;
+
+        for caller in ["GDP", "gdp"] {
+            let cached = serde_json::json!({ "id": "Gdp", "observations": [] });
+            let series: GqlMacroSeries = exec_labelled_gql("id", caller, async { Ok(cached) })
+                .await
+                .unwrap();
+            assert_eq!(series.id, caller);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_payload_cached_by_another_spelling_resolves_with_the_callers() {
+        use super::super::types::recommendation::GqlRecommendation;
+
+        let cached = serde_json::json!({
+            "symbol": "aapl",
+            "recommendations": [{ "symbol": "msft", "score": 0.5 }],
+        });
+
+        for caller in ["AAPL", "aapl"] {
+            let cached = cached.clone();
+            let rec: GqlRecommendation =
+                exec_symbol_gql(caller, async { Ok(cached) }).await.unwrap();
+            assert_eq!(rec.symbol, caller);
+            assert_eq!(rec.recommendations[0].symbol, "msft");
+        }
     }
 }

@@ -41,8 +41,10 @@ pub struct EtfCountryWeightingDTO {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct EtfHoldingDTO {
-    /// Asset name / ticker.
+    /// Asset ticker.
     pub asset: Option<String>,
+    /// Asset name (e.g., `"APPLE INC"`).
+    pub name: Option<String>,
     /// Number of shares held.
     #[serde(rename = "sharesNumber")]
     pub shares_number: Option<f64>,
@@ -92,8 +94,8 @@ pub async fn etf_holdings(symbol: &str) -> Result<Vec<EtfHoldingDTO>> {
 /// weight as a percentage (e.g. `12.5`); the canonical field is a fraction.
 fn to_etf_holding(dto: EtfHoldingDTO) -> EtfHolding {
     init!(EtfHolding {
-        symbol: dto.asset.clone(),
-        description: dto.asset,
+        symbol: dto.asset,
+        description: dto.name.filter(|name| !name.is_empty()),
         weight: dto.weight_percentage.map(|w| w / 100.0),
     })
 }
@@ -175,6 +177,27 @@ mod tests {
         let out = to_etf_holding(dto);
         assert_eq!(out.symbol.as_deref(), Some("AAPL"));
         assert!((out.weight.unwrap() - 0.072).abs() < 1e-9);
+    }
+
+    #[test]
+    fn etf_holding_description_is_the_documented_name() {
+        let dto: EtfHoldingDTO = serde_json::from_value(serde_json::json!({
+            "symbol": "SPY",
+            "asset": "AAPL",
+            "name": "APPLE INC",
+            "isin": "US0378331005",
+            "securityCusip": "037833100",
+            "sharesNumber": 188106081,
+            "weightPercentage": 7.137,
+            "marketValue": 44744793487.47,
+            "updatedAt": "2025-01-16 05:01:09",
+            "updated": "2025-02-04 19:02:31"
+        }))
+        .unwrap();
+
+        let out = to_etf_holding(dto);
+        assert_eq!(out.symbol.as_deref(), Some("AAPL"));
+        assert_eq!(out.description.as_deref(), Some("APPLE INC"));
     }
 
     #[test]

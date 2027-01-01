@@ -6,7 +6,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use reqwest::Client;
+use reqwest::{Client, StatusCode};
 use tracing::debug;
 
 use super::models::{
@@ -110,8 +110,14 @@ impl KrakenClient {
             let detail = envelope.error.join("; ");
             return Err(if detail.contains("Unknown asset pair") {
                 FinanceError::symbol_not_found(pair, detail)
-            } else if detail.contains("Rate limit") {
+            } else if ["Rate limit", "EService:Throttled", "Too many requests"]
+                .iter()
+                .any(|marker| detail.contains(marker))
+            {
                 FinanceError::rate_limited(None).with_provider(Provider::Kraken)
+            } else if detail.contains("EService:Unavailable") || detail.contains("EService:Busy") {
+                FinanceError::server(StatusCode::SERVICE_UNAVAILABLE.as_u16(), detail)
+                    .with_provider(Provider::Kraken)
             } else {
                 FinanceError::provider_error(Provider::Kraken, detail)
             });

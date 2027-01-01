@@ -111,10 +111,10 @@ pub enum PatternSentiment {
 pub enum CandlePattern {
     // ── Three-bar ─────────────────────────────────────────────────────────
     /// Bullish three-bar reversal: large bearish → small indecision star →
-    /// large bullish that closes above the first bar's midpoint.
+    /// bullish bar of any size that closes above the first bar's midpoint.
     MorningStar,
     /// Bearish three-bar reversal: large bullish → small indecision star →
-    /// large bearish that closes below the first bar's midpoint.
+    /// bearish bar of any size that closes below the first bar's midpoint.
     EveningStar,
     /// Bullish continuation: three consecutive bullish bars, each opening
     /// within the prior bar's body and closing at a new high.
@@ -355,7 +355,7 @@ fn detect_three_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
     let b_is_small = body(b) <= range(b).max(MIN_BODY) * SPINNING_TOP_BODY_RATIO;
 
     // Morning Star: large bearish, small star at or below prior close, then
-    // large bullish closing above the first bar's midpoint.
+    // bullish closing above the first bar's midpoint.
     if is_bearish(a)
         && body(a) >= range(a) * 0.5
         && b_is_small
@@ -367,7 +367,7 @@ fn detect_three_bar(candles: &[Candle], i: usize) -> Option<CandlePattern> {
     }
 
     // Evening Star: large bullish, small star at or above prior close, then
-    // large bearish closing below the first bar's midpoint.
+    // bearish closing below the first bar's midpoint.
     if is_bullish(a)
         && body(a) >= range(a) * 0.5
         && b_is_small

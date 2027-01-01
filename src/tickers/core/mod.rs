@@ -35,6 +35,7 @@ mod corporate;
 mod fundamentals;
 mod membership;
 mod quotes;
+mod spellings;
 
 #[cfg(feature = "backtesting")]
 pub use analysis::BatchBacktestResponse;
@@ -273,7 +274,8 @@ impl TickersBuilder {
     /// Include company logo URLs in quote responses.
     ///
     /// When enabled, `quotes()` will fetch logo URLs in parallel with the
-    /// quote batch request, adding a small extra request.
+    /// quote batch request, adding a small extra request. When that request
+    /// fails, the quotes come back without logos and are not cached.
     pub fn logo(mut self) -> Self {
         self.include_logo = true;
         self
@@ -520,12 +522,11 @@ impl Tickers {
         session_of(&self.providers).map(ClientHandle)
     }
 
-    /// The handle's own spelling of `symbol`, matched case-insensitively, or `symbol` itself.
+    /// The handle's own spelling of `symbol`: an exact match, else one with the
+    /// same ticker key (ASCII case aside, a preferred share kept apart), else
+    /// `symbol` itself.
     fn resolve_symbol<'a>(&'a self, symbol: &'a str) -> &'a str {
-        self.symbols
-            .iter()
-            .find(|own| own.eq_ignore_ascii_case(symbol))
-            .map_or(symbol, |own| own)
+        spellings::own_spelling(&self.symbols, symbol).unwrap_or(symbol)
     }
 
     /// Returns `true` if a cache entry exists and is still usable.
@@ -609,6 +610,41 @@ impl Tickers {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn an_exact_spelling_resolves_to_itself() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["aapl", "AAPL"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+
+        assert_eq!(tickers.resolve_symbol("AAPL"), "AAPL");
+        assert_eq!(tickers.resolve_symbol("aapl"), "aapl");
+        assert_eq!(tickers.resolve_symbol("Aapl"), "aapl");
+    }
+
+    #[tokio::test]
+    async fn a_preferred_share_never_resolves_to_its_uppercase_ticker() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let build = |symbols: [&'static str; 2]| async move {
+            Tickers::builder(symbols)
+                .with_provider_set(provider_set(CountingProvider::new()))
+                .build()
+                .await
+                .unwrap()
+        };
+        let preferred = build(["TpC", "aapl"]).await;
+        assert_eq!(preferred.resolve_symbol("TPC"), "TPC");
+        assert_eq!(preferred.resolve_symbol("tpc"), "tpc");
+        assert_eq!(preferred.resolve_symbol("AAPL"), "aapl");
+        let common = build(["TPC", "MSFT"]).await;
+        assert_eq!(common.resolve_symbol("TpC"), "TpC");
+        assert_eq!(common.resolve_symbol("tpc"), "TPC");
+    }
 
     #[tokio::test]
     async fn default_caches_quotes_across_calls() {

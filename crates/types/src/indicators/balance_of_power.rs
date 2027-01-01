@@ -12,7 +12,7 @@ use super::{IndicatorError, Result, sma::sma};
 /// * `highs` - High prices
 /// * `lows` - Low prices
 /// * `closes` - Close prices
-/// * `period` - Smoothing period (optional, default 14)
+/// * `period` - SMA smoothing period; `None` returns the raw per-bar value
 ///
 /// # Example
 ///

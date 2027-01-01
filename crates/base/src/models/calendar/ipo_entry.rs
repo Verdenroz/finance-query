@@ -17,7 +17,9 @@ pub struct IpoCalendarEntry {
     #[cfg_attr(feature = "dataframe", dataframe(date))]
     #[serde(default, deserialize_with = "crate::kit::common::dates::lenient_date")]
     pub ipo_date: Option<NaiveDate>,
-    /// Price range (e.g., `"$15-$17"`).
+    /// Offer price range as plain numbers (e.g., `"15.00-17.00"`), or a
+    /// single price (e.g., `"17.50"`) when both bounds are equal or only one
+    /// is set.
     pub price_range: Option<String>,
     /// Exchange.
     pub exchange: Option<String>,

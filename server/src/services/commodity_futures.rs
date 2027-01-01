@@ -1,3 +1,4 @@
+use finance_query::ticker_key;
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
@@ -11,20 +12,15 @@ pub async fn get_commodity_quote(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("commodity-quote", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("commodity-quote", &[&*ticker_key(symbol)]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
     cache
-        .get_or_fetch(
-            &cache_key,
-            cache::ttl::QUOTES,
-            cache::is_market_open(),
-            || async move {
-                let quote = providers.commodity(&symbol).quote().await?;
-                serde_json::to_value(quote).map_err(|e| Box::new(e) as ServiceError)
-            },
-        )
+        .get_or_fetch(&cache_key, cache::ttl::QUOTES, true, || async move {
+            let quote = providers.commodity(&symbol).quote().await?;
+            serde_json::to_value(quote).map_err(|e| Box::new(e) as ServiceError)
+        })
         .await
 }
 
@@ -34,31 +30,27 @@ pub async fn get_futures_quote(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("futures-quote", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("futures-quote", &[&*ticker_key(symbol)]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
     cache
-        .get_or_fetch(
-            &cache_key,
-            cache::ttl::QUOTES,
-            cache::is_market_open(),
-            || async move {
-                let quote = providers.futures(&symbol).quote().await?;
-                serde_json::to_value(quote).map_err(|e| Box::new(e) as ServiceError)
-            },
-        )
+        .get_or_fetch(&cache_key, cache::ttl::QUOTES, true, || async move {
+            let quote = providers.futures(&symbol).quote().await?;
+            serde_json::to_value(quote).map_err(|e| Box::new(e) as ServiceError)
+        })
         .await
 }
 
-/// An index's current constituent list, via `Capability::INDICES`
-/// (Wikipedia, S&P 500 only).
+/// An index's current constituent list, via `Capability::INDICES`. Wikipedia
+/// serves the S&P 500 keyless; FMP serves the Nasdaq 100 and Dow Jones when
+/// `FMP_API_KEY` is set.
 pub async fn get_index_constituents(
     cache: &Cache,
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("index-constituents", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("index-constituents", &[&*ticker_key(symbol)]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 

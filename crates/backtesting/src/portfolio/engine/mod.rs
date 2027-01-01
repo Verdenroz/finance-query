@@ -138,12 +138,10 @@ impl PortfolioEngine {
             let strategy_name = strategy.name().to_string();
             strategy.setup(IndicatorSeries::new(indicators, &sink))?;
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
-            let ts_index: HashMap<i64, usize> = data
-                .candles
-                .iter()
-                .enumerate()
-                .map(|(i, c)| (c.timestamp, i))
-                .collect();
+            let mut ts_index: HashMap<i64, usize> = HashMap::with_capacity(data.candles.len());
+            for (i, c) in data.candles.iter().enumerate() {
+                ts_index.entry(c.timestamp).or_insert(i);
+            }
 
             // Pre-compute the expected per-symbol capital allocation so that
             // per-symbol equity, return %, and Sharpe are relative to the
@@ -185,11 +183,13 @@ impl PortfolioEngine {
             );
         }
 
-        // ── Build master timeline (union of all symbol timestamps) ─────────────
-        let master_timeline: BTreeSet<i64> = states
-            .values()
-            .flat_map(|s| s.candles.iter().map(|c| c.timestamp))
-            .collect();
+        // ── Build master timeline (union of all symbol bars) ───────────────────
+        let mut master_timeline: Vec<BarKey> =
+            Vec::with_capacity(states.values().map(|s| s.candles.len()).sum());
+        master_timeline.extend(states.values().flat_map(|s| s.bar_keys()));
+        // Stable sort merges the symbols' already-sorted runs in linear time.
+        master_timeline.sort();
+        master_timeline.dedup();
 
         // ── Shared portfolio state ─────────────────────────────────────────────
         let mut cash = initial_capital;
@@ -206,15 +206,16 @@ impl PortfolioEngine {
         // Signals waiting for their symbol's next bar, and the last bar closed.
         let mut queued: Vec<QueuedOrder> = Vec::new();
         let mut due_entries: Vec<QueuedOrder> = Vec::new();
-        let mut prev_timestamp: Option<i64> = None;
+        let mut prev_bar: Option<BarKey> = None;
 
         // ── Main simulation loop ───────────────────────────────────────────────
-        for &timestamp in &master_timeline {
+        for &bar in &master_timeline {
+            let timestamp = bar.0;
             active_symbols.clear();
             active_symbols.extend(
                 symbols
                     .iter()
-                    .filter(|sym| states[*sym].ts_index.contains_key(&timestamp)),
+                    .filter(|sym| states[*sym].bar_index(bar).is_some()),
             );
 
             // --- Step 0: fill orders whose symbol trades on this bar ---------
@@ -223,18 +224,18 @@ impl PortfolioEngine {
             let mut i = 0;
             while i < queued.len() {
                 let order = &queued[i];
-                if !states[order.symbol].ts_index.contains_key(&timestamp) {
+                if states[order.symbol].bar_index(bar).is_none() {
                     i += 1;
                 } else if order.is_entry() {
                     due_entries.push(queued.remove(i));
                 } else {
                     let order = queued.remove(i);
                     // An order waits at least one bar, so a last close exists.
-                    let marks_ts = prev_timestamp.unwrap_or(order.signal_ts);
-                    fill_order(&self.config, &mut states, order, marks_ts, &mut cash)?;
+                    let marks_bar = prev_bar.unwrap_or(order.signal_bar);
+                    fill_order(&self.config, &mut states, order, marks_bar, &mut cash)?;
                 }
             }
-            if let Some(marks_ts) = prev_timestamp
+            if let Some(marks_bar) = prev_bar
                 && !due_entries.is_empty()
             {
                 open_pending_entries(
@@ -242,24 +243,32 @@ impl PortfolioEngine {
                     &helper_engine,
                     &mut states,
                     &mut due_entries,
-                    marks_ts,
+                    marks_bar,
                     initial_capital,
                     n_symbols,
                     &mut cash,
                 )?;
             }
 
-            // Margin interest on a debit cash balance, split across open
-            // positions by gross exposure so it exits through their trades.
-            // Skipped when flat, matching the single-symbol engine.
+            // Margin interest on a debit cash balance net of unreinvested
+            // dividends, split across open positions by gross exposure so it
+            // exits through their trades. Skipped when flat, matching the
+            // single-symbol engine.
             if financing_enabled && self.config.base.margin_interest_rate > 0.0 {
-                let interest = (-cash).max(0.0) * self.config.base.margin_interest_rate * per_bar;
+                let dividends: f64 = states
+                    .values()
+                    .filter_map(|s| s.position.as_ref())
+                    .map(|pos| pos.unreinvested_dividends)
+                    .sum();
+                let interest = (-(cash + dividends)).max(0.0)
+                    * self.config.base.margin_interest_rate
+                    * per_bar;
                 if interest > 0.0 {
                     let grosses: Vec<(String, f64)> = states
                         .iter()
                         .filter_map(|(sym, s)| {
                             s.position.as_ref().and_then(|pos| {
-                                close_at_or_before(s, timestamp)
+                                close_at_or_before(s, bar)
                                     .map(|close| (sym.clone(), pos.quantity * close))
                             })
                         })
@@ -283,7 +292,7 @@ impl PortfolioEngine {
 
             for &sym in &active_symbols {
                 let state = symbol_state_mut(&mut states, sym)?;
-                let candle_idx = state.ts_index[&timestamp];
+                let candle_idx = state.index_of(bar);
                 let close = state.candles[candle_idx].close;
 
                 if financing_enabled
@@ -320,12 +329,12 @@ impl PortfolioEngine {
 
             // Sampled before the exits below, so a position opened at this bar's
             // open and stopped out on it still counts.
-            let marked_equity = compute_portfolio_equity(cash, &states, timestamp);
+            let marked_equity = compute_portfolio_equity(cash, &states, bar);
             if marked_equity > 0.0 {
                 for &sym in &active_symbols {
                     let state = symbol_state_mut(&mut states, sym)?;
                     if let Some(pos) = state.position.as_ref() {
-                        let close = state.candles[state.ts_index[&timestamp]].close;
+                        let close = state.candles[state.index_of(bar)].close;
                         let leverage = pos.quantity * close / marked_equity;
                         state.sym_max_leverage = state.sym_max_leverage.max(leverage);
                     }
@@ -353,7 +362,8 @@ impl PortfolioEngine {
             // Account-level maintenance check, after the stops so an intrabar
             // stop on the same bar outranks the liquidation. Positions close
             // at the bar's close, largest exposure first, until equity covers
-            // the requirement. An unlevered long-only book is never checked.
+            // the requirement. Only a symbol with a bar here can close, else the
+            // liquidation waits. An unlevered long-only book is never checked.
             // A symbol whose close is not finite and positive is marked at its
             // last valid close.
             if margin_enabled {
@@ -364,18 +374,19 @@ impl PortfolioEngine {
                     let mut largest: Option<(String, f64, f64)> = None;
                     for (sym, s) in &states {
                         if let Some(pos) = s.position.as_ref()
-                            && let Some(close) = last_valid_close(s, timestamp)
+                            && let Some(close) = last_valid_close(s, bar)
                         {
                             equity += pos.current_value(close) + pos.unreinvested_dividends;
                             let gross = pos.quantity * close;
                             gross_total += gross;
                             any_short |= pos.is_short();
-                            let replace = match &largest {
-                                Some((lsym, lgross, _)) => {
-                                    gross > *lgross || (gross == *lgross && sym < lsym)
-                                }
-                                None => true,
-                            };
+                            let replace = s.bar_index(bar).is_some()
+                                && match &largest {
+                                    Some((lsym, lgross, _)) => {
+                                        gross > *lgross || (gross == *lgross && sym < lsym)
+                                    }
+                                    None => true,
+                                };
                             if replace {
                                 largest = Some((sym.clone(), gross, close));
                             }
@@ -407,7 +418,7 @@ impl PortfolioEngine {
             }
 
             // --- Record equity at this bar's close, before next-open fills -----
-            let portfolio_equity = compute_portfolio_equity(cash, &states, timestamp);
+            let portfolio_equity = compute_portfolio_equity(cash, &states, bar);
 
             if portfolio_equity > portfolio_peak {
                 portfolio_peak = portfolio_equity;
@@ -427,7 +438,7 @@ impl PortfolioEngine {
             // Record per-symbol equity curves for symbols active this bar
             for &sym in &active_symbols {
                 let state = symbol_state_mut(&mut states, sym)?;
-                let candle_idx = state.ts_index[&timestamp];
+                let candle_idx = state.index_of(bar);
                 let close = state.candles[candle_idx].close;
                 let unrealized = state
                     .position
@@ -456,7 +467,7 @@ impl PortfolioEngine {
                 .filter_map(|data| {
                     let s = states.get(&data.symbol)?;
                     let pos = s.position.as_ref()?;
-                    let close = close_at_or_before(s, timestamp)?;
+                    let close = close_at_or_before(s, bar)?;
                     Some((
                         data.symbol.clone(),
                         pos.current_value(close) + pos.unreinvested_dividends,
@@ -474,7 +485,7 @@ impl PortfolioEngine {
             // any signal below queues a fill at the next open.
             for &sym in &active_symbols {
                 let state = symbol_state_mut(&mut states, sym)?;
-                if let Some(ex_bar) = state.candles.get(state.ts_index[&timestamp] + 1) {
+                if let Some(ex_bar) = state.candles.get(state.index_of(bar) + 1) {
                     credit_dividends(
                         &mut state.position,
                         ex_bar,
@@ -491,11 +502,11 @@ impl PortfolioEngine {
                 &mut states,
                 &active_symbols,
                 &exited_this_bar,
-                timestamp,
+                bar,
                 cash,
                 &mut queued,
             )?;
-            prev_timestamp = Some(timestamp);
+            prev_bar = Some(bar);
         }
 
         // A symbol whose series ended before its order could fill.
@@ -569,7 +580,7 @@ impl PortfolioEngine {
                 })
                 .sum::<f64>();
 
-        if let Some(last_ts) = master_timeline.last().copied() {
+        if let Some(&(last_ts, _)) = master_timeline.last() {
             sync_terminal_equity_point(&mut portfolio_equity_curve, last_ts, final_equity);
         }
 
@@ -636,7 +647,8 @@ use self::exits::execute_forced_exit;
 use self::report::{build_portfolio_result, sync_terminal_equity_point};
 use self::signals::{QueuedOrder, dispatch_bar_signals, fill_order, record_unfilled};
 use self::state::{
-    SymbolState, close_at_or_before, compute_portfolio_equity, last_valid_close, symbol_state_mut,
+    BarKey, SymbolState, close_at_or_before, compute_portfolio_equity, last_valid_close,
+    symbol_state_mut,
 };
 use crate::engine::check_sl_tp;
 

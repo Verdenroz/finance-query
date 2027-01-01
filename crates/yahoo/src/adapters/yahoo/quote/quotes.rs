@@ -1,4 +1,5 @@
 use crate::adapters::yahoo::client::YahooClient;
+use crate::adapters::yahoo::common::requested_spelling;
 use crate::adapters::yahoo::endpoints::api;
 use finance_query_base::error::Result;
 /// Batch quotes endpoint
@@ -39,7 +40,7 @@ pub async fn fetch_with_fields(
     formatted: bool,
     include_logo: bool,
 ) -> Result<serde_json::Value> {
-    crate::adapters::yahoo::common::validate_symbols(symbols)?;
+    let wire = crate::adapters::yahoo::common::validate_symbols(symbols)?;
 
     info!(target: log_target!(),
         "Fetching batch quotes for {} symbols with custom fields (formatted={}, include_logo={})",
@@ -53,7 +54,7 @@ pub async fn fetch_with_fields(
 
     // Build parameters: static string literals avoid per-call allocations
     let mut params: Vec<(&str, std::borrow::Cow<str>)> = vec![
-        ("symbols", symbols.join(",").into()),
+        ("symbols", wire.join(",").into()),
         (
             "formatted",
             if formatted {
@@ -84,7 +85,20 @@ pub async fn fetch_with_fields(
 
     let response = client.request_with_params(api::QUOTES, &params).await?;
 
-    YahooClient::json(response).await
+    let mut json: serde_json::Value = YahooClient::json(response).await?;
+    if let Some(rows) = json
+        .pointer_mut("/quoteResponse/result")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for row in rows {
+            if let Some(serde_json::Value::String(symbol)) = row.get_mut("symbol")
+                && let Some(requested) = requested_spelling(symbols, symbol)
+            {
+                *symbol = requested.to_string();
+            }
+        }
+    }
+    Ok(json)
 }
 
 /// Fetch the batch endpoint and return the raw body, to deserialize straight into a typed struct.
@@ -92,11 +106,11 @@ async fn fetch_bytes(
     client: &YahooClient,
     symbols: &[&str],
 ) -> Result<impl std::ops::Deref<Target = [u8]>> {
-    crate::adapters::yahoo::common::validate_symbols(symbols)?;
+    let wire = crate::adapters::yahoo::common::validate_symbols(symbols)?;
 
     info!(target: log_target!(), "Fetching batch quotes for {} symbols", symbols.len());
 
-    let params = [("symbols", symbols.join(","))];
+    let params = [("symbols", wire.join(","))];
     let response = client.request_with_params(api::QUOTES, &params).await?;
 
     YahooClient::bytes(response).await
@@ -465,7 +479,18 @@ pub(crate) async fn fetch_quotes_batch(
     symbols: &[&str],
 ) -> Result<Vec<(String, QuoteSummaryResponse)>> {
     let body = fetch_bytes(client, symbols).await?;
-    parse_quotes_batch(&body)
+    Ok(parse_quotes_batch(&body)?
+        .into_iter()
+        .map(
+            |(symbol, mut response)| match requested_spelling(symbols, &symbol) {
+                Some(requested) => {
+                    response.symbol = requested.to_string();
+                    (response.symbol.clone(), response)
+                }
+                None => (symbol, response),
+            },
+        )
+        .collect())
 }
 
 pub(crate) fn parse_quotes_batch(body: &[u8]) -> Result<Vec<(String, QuoteSummaryResponse)>> {

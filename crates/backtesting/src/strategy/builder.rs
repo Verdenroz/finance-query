@@ -221,7 +221,7 @@ impl<E, X> StrategyBuilder<E, X> {
     /// use finance_query::backtesting::strategy::StrategyBuilder;
     /// use finance_query::backtesting::refs::*;
     ///
-    /// // Only trade when price is above the 200-period SMA
+    /// // Only trade when the 200-period SMA is above the 400-period SMA
     /// let strategy = StrategyBuilder::new("Trend Following")
     ///     .regime_filter(sma(200).above(sma(400)))
     ///     .entry(ema(10).crosses_above(ema(30)))

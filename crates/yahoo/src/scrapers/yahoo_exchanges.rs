@@ -7,6 +7,7 @@ use finance_query_base::InitOptions;
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::market::exchanges::Exchange;
+use finance_query_base::support::common::check_status;
 use finance_query_base::support::scrapers::html;
 use tracing::info;
 
@@ -21,13 +22,7 @@ pub async fn scrape_exchanges() -> Result<Vec<Exchange>> {
     let client = build_client(InitOptions::default().request_timeout())?;
     let response = client.get(EXCHANGES_URL).send().await?;
 
-    if !response.status().is_success() {
-        return Err(FinanceError::server(
-            response.status().as_u16(),
-            "Failed to fetch exchanges page",
-        )
-        .with_provider(finance_query_base::Provider::Yahoo));
-    }
+    check_status(finance_query_base::Provider::Yahoo, response.status())?;
 
     let html = response.text().await?;
 

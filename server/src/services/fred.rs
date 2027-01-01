@@ -8,8 +8,19 @@ use finance_query::Providers;
 
 use super::{ServiceError, ServiceResult};
 
+fn series_key(series_id: &str) -> String {
+    Cache::key("fred_series", &[&series_id.to_ascii_uppercase()])
+}
+
+fn series_as_of_key(series_id: &str, date: NaiveDate) -> String {
+    Cache::key(
+        "fred_series_as_of",
+        &[&series_id.to_ascii_uppercase(), &date.to_string()],
+    )
+}
+
 pub async fn get_series(cache: &Cache, series_id: &str) -> ServiceResult {
-    let cache_key = Cache::key("fred_series", &[&series_id.to_uppercase()]);
+    let cache_key = series_key(series_id);
     let id = series_id.to_string();
 
     cache
@@ -80,16 +91,16 @@ pub async fn get_series_as_of(
     series_id: &str,
     date: NaiveDate,
 ) -> ServiceResult {
-    let cache_key = Cache::key(
-        "fred_series_as_of",
-        &[&series_id.to_uppercase(), &date.to_string()],
-    );
+    let cache_key = series_as_of_key(series_id, date);
     let providers = Arc::clone(providers);
     let id = series_id.to_string();
     cache
         .get_or_fetch(&cache_key, cache::ttl::ANALYSIS, false, || async move {
             let series = providers.economic(&id).as_of(date).await?;
-            serde_json::to_value(&series).map_err(|e| Box::new(e) as ServiceError)
+            let mut json = serde_json::to_value(&series)?;
+            // The GraphQL series type reads `id`, as the latest-values payload has it.
+            json["id"] = json["seriesId"].take();
+            Ok(json)
         })
         .await
 }
@@ -130,6 +141,21 @@ mod tests {
     #[tokio::test]
     async fn an_explicit_current_year_stays_empty() {
         assert_eq!(resolve(Some(2027), &[2026]).await, (json!([]), vec![2027]));
+    }
+
+    #[test]
+    fn series_keys_fold_ascii_case_only() {
+        assert_eq!(series_key("dgs10"), series_key("DGS10"));
+        assert_ne!(series_key("dg\u{17f}10"), series_key("DGS10"));
+        let date = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
+        assert_eq!(
+            series_as_of_key("dgs10", date),
+            series_as_of_key("DGS10", date)
+        );
+        assert_ne!(
+            series_as_of_key("dg\u{17f}10", date),
+            series_as_of_key("DGS10", date)
+        );
     }
 
     #[test]

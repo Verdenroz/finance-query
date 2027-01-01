@@ -36,8 +36,8 @@ pub async fn resolve_many(kind: SecurityIdKind, ids: &[&str]) -> Result<Vec<Vec<
 }
 
 /// [`resolve_many`] narrowed to one exchange code, optionally including
-/// delisted equities. A ticker resolves to its current holder, so check a
-/// returned name before trusting it for a delisted company.
+/// equities not listed on an exchange. A ticker resolves to its current
+/// holder, so check a returned name before trusting it for a delisted company.
 pub async fn resolve_many_with(
     kind: SecurityIdKind,
     ids: &[&str],

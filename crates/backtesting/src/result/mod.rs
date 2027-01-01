@@ -56,7 +56,8 @@ pub struct SignalRecord {
     pub strength: f64,
     /// Signal reason/description
     pub reason: Option<String>,
-    /// Whether the signal was executed
+    /// Whether the signal was executed. A limit or stop entry keeps the one
+    /// record made when it was placed, marked executed if the order fills.
     pub executed: bool,
     /// Tags copied from the originating [`Signal`](crate::Signal).
     ///

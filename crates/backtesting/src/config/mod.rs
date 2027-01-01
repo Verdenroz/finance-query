@@ -229,8 +229,9 @@ pub struct BacktestConfig {
 
     /// Annual rate charged on a debit cash balance (0.0 - 1.0).
     ///
-    /// A leveraged long drives cash negative; that shortfall is the margin
-    /// loan. Prorated per bar by [`bars_per_year`]. Defaults to `0.0`, which
+    /// A leveraged long drives cash negative; that shortfall, less dividends
+    /// credited to open positions and not reinvested, is the margin loan.
+    /// Prorated per bar by [`bars_per_year`]. Defaults to `0.0`, which
     /// makes leverage free and will flatter any leveraged strategy.
     ///
     /// [`bars_per_year`]: Self::bars_per_year

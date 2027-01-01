@@ -5,6 +5,7 @@
 
 use async_graphql::{Context, Object, Result};
 
+use super::relabel_symbol;
 use crate::AppState;
 use crate::graphql::error::{from_gql_json, optional_date, to_gql_error};
 use crate::graphql::types::commodity_futures::GqlIndexConstituentChange;
@@ -65,7 +66,7 @@ impl RootCommodityQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        from_gql_json(json)
+        from_gql_json(relabel_symbol(json, &symbol))
     }
 
     /// A futures contract's current quote, provider-routed via
@@ -84,11 +85,12 @@ impl RootCommodityQuery {
         )
         .await
         .map_err(to_gql_error)?;
-        from_gql_json(json)
+        from_gql_json(relabel_symbol(json, &symbol))
     }
 
     /// An index's current constituent list, provider-routed via
-    /// `Providers::index()` (Wikipedia, S&P 500 only).
+    /// `Providers::index()`. Wikipedia serves the S&P 500 keyless; FMP serves
+    /// the Nasdaq 100 and Dow Jones when `FMP_API_KEY` is set.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn index_constituents(
         &self,
@@ -106,9 +108,6 @@ impl RootCommodityQuery {
         from_gql_json(json)
     }
 
-    /// Aggregate performance for every sector, provider-routed via
-    /// `Providers::market()` (Yahoo screener fan-out, keyless). Distinct from
-    /// `sector`, a per-sector Yahoo-only shortcut.
     /// Additions and removals from an index's constituent list.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn index_constituent_changes(
@@ -151,6 +150,9 @@ impl RootCommodityQuery {
         from_gql_json(json)
     }
 
+    /// Aggregate performance for every sector, provider-routed via
+    /// `Providers::market()` (Yahoo per-sector overview pages, keyless). Distinct
+    /// from `sector`, a per-sector Yahoo-only shortcut.
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn sector_performance(
         &self,

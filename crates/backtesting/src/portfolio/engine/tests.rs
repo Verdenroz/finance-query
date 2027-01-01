@@ -1178,3 +1178,162 @@ fn portfolio_logs_the_same_signals_as_the_single_symbol_engine() {
         assert_eq!(log(&portfolio.symbols["X"].signals), log(&single.signals));
     }
 }
+
+#[test]
+fn portfolio_margin_interest_is_charged_on_the_debit_net_of_unreinvested_dividends() {
+    let candles = make_candles(&[100.0; 10]);
+    let dividends = vec![Dividend::__new(candles[4].timestamp, 5.0, None)];
+    let config = BacktestConfig::builder()
+        .initial_capital(10_000.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .max_leverage(2.0)
+        .margin_interest_rate(0.10)
+        .bars_per_year(252.0)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    let result = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(
+            &[SymbolData::new("X", candles).with_dividends(dividends)],
+            |_| TimedLongStrategy {
+                entry_idx: 0,
+                exit_idx: usize::MAX,
+            },
+        )
+        .unwrap();
+
+    let quantity = result.symbols["X"]
+        .open_position
+        .as_ref()
+        .expect("long stays open")
+        .quantity;
+    // Filled and first charged at bar 1; the dividend is held from bar 4.
+    let mut cash = 10_000.0 - quantity * 100.0;
+    let mut expected = 0.0;
+    for bar in 1..10 {
+        let unreinvested = if bar >= 4 { quantity * 5.0 } else { 0.0 };
+        let fee = (-(cash + unreinvested)).max(0.0) * 0.10 / 252.0;
+        cash -= fee;
+        expected += fee;
+    }
+    let charged = result.portfolio_metrics.total_financing_cost;
+    assert!((charged - expected).abs() < 1e-9, "{charged} != {expected}");
+}
+
+#[derive(Clone)]
+struct LongAtQuotedPrice;
+
+impl Strategy for LongAtQuotedPrice {
+    fn name(&self) -> &str {
+        "Long At Quoted Price"
+    }
+
+    fn required_indicators(&self) -> Vec<Indicator> {
+        vec![]
+    }
+
+    fn on_candle(&self, ctx: &StrategyContext) -> crate::error::Result<Signal> {
+        Ok(if ctx.index == 0 {
+            Signal::long(ctx.timestamp(), 105.0)
+        } else {
+            Signal::hold()
+        })
+    }
+}
+
+#[test]
+fn an_executed_portfolio_entry_logs_the_signal_price() {
+    let candles = make_candles(&[100.0; 3]);
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .build()
+        .unwrap();
+    let single = BacktestEngine::new(config.clone())
+        .run("X", &candles, LongAtQuotedPrice)
+        .unwrap();
+    let portfolio = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(&[SymbolData::new("X", candles)], |_| LongAtQuotedPrice)
+        .unwrap();
+
+    let entry = |signals: &[crate::SignalRecord]| -> (bool, f64) {
+        let record = signals
+            .iter()
+            .find(|s| s.direction == SignalDirection::Long)
+            .expect("entry signal is logged");
+        (record.executed, record.price)
+    };
+    assert_eq!(entry(&single.signals), (true, 105.0));
+    assert_eq!(entry(&portfolio.symbols["X"].signals), (true, 105.0));
+}
+
+#[test]
+fn a_duplicate_timestamp_bar_is_processed_like_the_single_symbol_engine() {
+    let flat = |ts: i64| Candle::__new(ts, 100.0, 100.0, 100.0, 100.0, 1_000.0, Some(100.0), None);
+    let candles = vec![
+        flat(0),
+        Candle::__new(
+            86_400,
+            100.0,
+            100.0,
+            80.0,
+            100.0,
+            1_000.0,
+            Some(100.0),
+            None,
+        ),
+        flat(86_400),
+        flat(172_800),
+        flat(259_200),
+    ];
+    let config = BacktestConfig::builder()
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .stop_loss_rate(0.05)
+        .build()
+        .unwrap();
+    let single = BacktestEngine::new(config.clone())
+        .run("X", &candles, FirstBarLongElseHold { enabled: true })
+        .unwrap();
+    let portfolio = PortfolioEngine::new(PortfolioConfig::new(config))
+        .run(&[SymbolData::new("X", candles)], |_| FirstBarLongElseHold {
+            enabled: true,
+        })
+        .unwrap();
+
+    let exits = |trades: &[crate::Trade]| -> Vec<(i64, f64)> {
+        trades
+            .iter()
+            .map(|t| (t.exit_timestamp, t.exit_price))
+            .collect()
+    };
+    assert_eq!(exits(&portfolio.symbols["X"].trades), exits(&single.trades));
+    assert_eq!(
+        portfolio.portfolio_equity_curve.len(),
+        single.equity_curve.len()
+    );
+}
+
+#[test]
+fn a_scale_in_keeps_the_symbol_within_max_symbol_fraction() {
+    let data = vec![SymbolData::new("A", make_candles(&[100.0; 6]))];
+    let config = PortfolioConfig::new(
+        BacktestConfig::builder()
+            .initial_capital(10_000.0)
+            .commission_rate(0.0)
+            .slippage_rate(0.0)
+            .build()
+            .unwrap(),
+    )
+    .max_symbol_fraction(0.1);
+
+    let result = PortfolioEngine::new(config)
+        .run(&data, |_| LongThenScaleIn)
+        .unwrap();
+
+    let trades = &result.symbols["A"].trades;
+    assert_eq!(trades.len(), 1);
+    let value = trades[0].quantity * trades[0].entry_price;
+    assert!(value <= 1_000.0 + 1e-9, "position value {value}");
+}

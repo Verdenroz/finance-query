@@ -10,7 +10,7 @@ pub(crate) fn rsi_raw(data: &[f64], period: usize) -> Result<Vec<f64>> {
     ensure_period("period", period)?;
     if data.len() <= period {
         return Err(IndicatorError::InsufficientData {
-            need: period + 1,
+            need: period.saturating_add(1),
             got: data.len(),
         });
     }
@@ -179,5 +179,17 @@ mod tests {
         let result = rsi(&data, 14);
 
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn a_usize_max_period_is_insufficient_data() {
+        const BARS: [f64; 30] = [1.0; 30];
+        assert!(matches!(
+            rsi(&BARS, usize::MAX),
+            Err(IndicatorError::InsufficientData {
+                need: usize::MAX,
+                got: 30
+            })
+        ));
     }
 }

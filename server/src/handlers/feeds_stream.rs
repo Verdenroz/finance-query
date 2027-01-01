@@ -2,9 +2,10 @@
 //!
 //! RSS/Atom itself has no push transport (see `finance_query::streaming::NewsStream`),
 //! so "streaming" here means: the server polls the configured sources on an
-//! interval and pushes newly-seen entries (deduplicated by URL) to every
-//! connected client, same as the WebSocket does for real-time prices in
-//! `stream.rs`: just with a poll-based upstream instead of a push-based one.
+//! interval and pushes newly-seen entries to every client subscribed to their
+//! source (each URL once per client), same as the WebSocket does for real-time
+//! prices in `stream.rs`: just with a poll-based upstream instead of a
+//! push-based one.
 //!
 //! # Protocol
 //!
@@ -17,6 +18,9 @@
 //! ```json
 //! {"unsubscribe": ["bloomberg"]}
 //! ```
+//!
+//! A `subscribe` naming no source is an error, and an `unsubscribe` naming no
+//! source releases nothing.
 //!
 //! Receive feed entries:
 //! ```json
@@ -33,8 +37,9 @@
 //! `formType` applies only to `sec-filings`, and each form type counts as its
 //! own source. A socket holds at most 32 sources.
 //!
-//! Errors (unknown slug, `formType` without `sec-filings`, a subscribe past the
-//! source cap, malformed or unrecognized commands) arrive as `{"error": "..."}`; the connection stays
+//! Errors (unknown slug, a subscribe naming no source, a subscribe with
+//! `formType` but without `sec-filings` or past the source cap, malformed or
+//! unrecognized commands) arrive as `{"error": "..."}`; the connection stays
 //! open. A failure of the upstream poll loop is sent the same way, and the
 //! server then closes the connection.
 
@@ -48,20 +53,12 @@ use axum::{
 use finance_query::feeds::FeedSource;
 use finance_query_server::params::FeedStreamCommand;
 use finance_query_server::rate_limit::{ClientQuota, charge_command};
-use finance_query_server::{AppState, limits, metrics};
+use finance_query_server::services::feeds::names_sec_filings;
+use finance_query_server::{AppState, SentLinks, limits, metrics};
 use futures_util::{SinkExt, StreamExt};
 use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::{info, warn};
-
-/// RAII guard to decrement WebSocket connection count on drop
-struct ConnectionGuard;
-
-impl Drop for ConnectionGuard {
-    fn drop(&mut self) {
-        metrics::WEBSOCKET_CONNECTIONS.dec();
-    }
-}
 
 /// WebSocket /v2/feeds/stream
 pub(crate) async fn ws_feeds_stream_handler(
@@ -74,16 +71,29 @@ pub(crate) async fn ws_feeds_stream_handler(
         Ok(permit) => permit,
         Err(refused) => return refused.into_response(),
     };
-    metrics::WEBSOCKET_CONNECTIONS.inc();
-    limits::limit_messages(ws).on_upgrade(move |socket| async move {
+    let connections = metrics::WEBSOCKET_CONNECTIONS.clone();
+    limits::upgrade_counted(ws, connections, move |socket| async move {
         let _permit = permit;
         handle_feeds_stream_socket(state, quota, socket).await;
     })
 }
 
-/// Parse requested source slugs into `FeedSource`s.
+/// Parse requested source slugs into `FeedSource`s, refusing a list that
+/// names none rather than falling back to the REST defaults.
 fn parse_slugs(slugs: &[String], form_type: Option<&str>) -> Result<Vec<FeedSource>, String> {
+    if slugs.iter().all(|slug| slug.trim().is_empty()) {
+        return Err("at least one source is required".to_string());
+    }
     finance_query_server::services::feeds::parse_sources(Some(slugs), form_type)
+}
+
+/// The sources an `unsubscribe` names, none when every slug is blank.
+fn parse_release(slugs: &[String], form_type: Option<&str>) -> Result<Vec<FeedSource>, String> {
+    if slugs.iter().all(|slug| slug.trim().is_empty()) {
+        return Ok(Vec::new());
+    }
+    let form_type = form_type.filter(|_| names_sec_filings(slugs));
+    parse_slugs(slugs, form_type)
 }
 
 /// The sources in `sources` not already in `names`, each listed once.
@@ -144,7 +154,6 @@ async fn handle_feeds_stream_socket(
     quota: Option<ClientQuota>,
     mut socket: WebSocket,
 ) {
-    let _guard = ConnectionGuard;
     info!("New feeds streaming WebSocket connection");
 
     let (out_tx, mut out_rx) = tokio::sync::mpsc::channel::<Message>(32);
@@ -190,6 +199,7 @@ async fn handle_feeds_stream_socket(
     let names_for_send = Arc::clone(&subscribed_names);
     let mut send_task = tokio::spawn(async move {
         let mut ping = limits::ping_interval();
+        let mut sent = SentLinks::default();
         loop {
             tokio::select! {
                 _ = ping.tick() => {
@@ -214,7 +224,7 @@ async fn handle_feeds_stream_socket(
                         Some(Ok(entry)) => {
                             let should_send = {
                                 let names = names_for_send.read().await;
-                                names.contains(&entry.source)
+                                sent.admits(&names, &entry)
                             };
 
                             if should_send {
@@ -286,7 +296,7 @@ async fn handle_feeds_stream_socket(
                         }
 
                         if let Some(slugs) = cmd.unsubscribe {
-                            match parse_slugs(&slugs, cmd.form_type.as_deref()) {
+                            match parse_release(&slugs, cmd.form_type.as_deref()) {
                                 Ok(sources) => {
                                     let held =
                                         take_held(sources, &mut *names_for_recv.write().await);
@@ -426,6 +436,32 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_unsubscribe_releases_nothing() {
+        let mut names = HashSet::from([FeedSource::Bloomberg.name()]);
+        for slugs in [vec![], vec![" ".to_string()]] {
+            let sources = parse_release(&slugs, None).unwrap();
+            assert!(take_held(sources, &mut names).is_empty(), "{slugs:?}");
+        }
+    }
+
+    #[test]
+    fn a_combined_commands_form_type_leaves_other_unsubscribes_alone() {
+        let cmd = parse_command(
+            r#"{"subscribe":["sec-filings"],"formType":"8-K","unsubscribe":["bloomberg"]}"#,
+        )
+        .unwrap();
+        let sources = parse_release(&cmd.unsubscribe.unwrap(), cmd.form_type.as_deref()).unwrap();
+        assert!(matches!(sources.as_slice(), [FeedSource::Bloomberg]));
+    }
+
+    #[test]
+    fn unsubscribing_sec_filings_releases_the_named_form_type() {
+        let slugs = ["sec-filings".to_string()];
+        let sources = parse_release(&slugs, Some("8-K")).unwrap();
+        assert!(matches!(sources.as_slice(), [FeedSource::SecFilings(f)] if f == "8-K"));
+    }
+
+    #[test]
     fn subscribing_past_the_source_cap_is_refused() {
         let sec = |form: usize| FeedSource::SecFilings(format!("F{form}"));
         let full: Vec<FeedSource> = (0..limits::MAX_FEED_SOURCES).map(sec).collect();
@@ -437,6 +473,29 @@ mod tests {
         );
         assert!(sources_to_add(full, &held).unwrap().is_empty());
         assert!(sources_to_add(vec![FeedSource::Bloomberg], &held).is_err());
+    }
+
+    #[test]
+    fn a_subscribe_naming_no_source_is_refused() {
+        for slugs in [vec![], vec![" ".to_string()]] {
+            let err = parse_slugs(&slugs, None).unwrap_err();
+            assert_eq!(err, "at least one source is required", "{slugs:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_blank_subscribe_gets_an_error_and_keeps_the_socket() {
+        let router = axum::Router::new().route(
+            "/v2/feeds/stream",
+            axum::routing::get(ws_feeds_stream_handler),
+        );
+        let mut socket = test_support::connect(router, "/v2/feeds/stream").await;
+        for command in [r#"{"subscribe":[]}"#, r#"{"subscribe":[" "]}"#] {
+            let reply = test_support::round_trip(&mut socket, command.to_string())
+                .await
+                .unwrap();
+            assert!(reply.contains("at least one source is required"), "{reply}");
+        }
     }
 
     #[tokio::test]
