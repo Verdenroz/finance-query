@@ -19,7 +19,7 @@ pub async fn get_quote(
         .get_or_fetch(
             &cache_key,
             cache::ttl::QUOTES,
-            cache::is_market_open(),
+            cache::is_market_open_for(&[symbol.as_str()]),
             || async move {
                 let builder = Ticker::builder(&symbol);
                 let builder = if logo { builder.logo() } else { builder };
@@ -53,35 +53,31 @@ pub async fn get_quotes(
     let logo_str = if logo { "1" } else { "0" };
     let symbols_key = Cache::symbols_key(&symbols);
     let cache_key = Cache::key("quotes", &[&symbols_key, logo_str, lang_key(lang)]);
+    let market_open = cache::is_market_open_for(&symbols);
     let lang = lang.map(str::to_string);
 
     cache
-        .get_or_fetch(
-            &cache_key,
-            cache::ttl::QUOTES,
-            cache::is_market_open(),
-            || async move {
-                let builder = Tickers::builder(symbols);
-                let builder = if logo { builder.logo() } else { builder };
-                let builder = match &lang {
-                    Some(lang) => {
-                        let builder = builder.lang(lang);
-                        #[cfg(feature = "translation")]
-                        let builder =
-                            builder.translate_to(finance_query::translation::Lang::parse(lang)?);
-                        builder
-                    }
-                    None => builder,
-                };
-                let tickers = builder.build().await?;
-                let batch_response = tickers.quotes().await?;
-                info!(
-                    "Batch fetch complete: {} success, {} errors",
-                    batch_response.success_count(),
-                    batch_response.error_count()
-                );
-                serde_json::to_value(&batch_response).map_err(|e| Box::new(e) as ServiceError)
-            },
-        )
+        .get_or_fetch(&cache_key, cache::ttl::QUOTES, market_open, || async move {
+            let builder = Tickers::builder(symbols);
+            let builder = if logo { builder.logo() } else { builder };
+            let builder = match &lang {
+                Some(lang) => {
+                    let builder = builder.lang(lang);
+                    #[cfg(feature = "translation")]
+                    let builder =
+                        builder.translate_to(finance_query::translation::Lang::parse(lang)?);
+                    builder
+                }
+                None => builder,
+            };
+            let tickers = builder.build().await?;
+            let batch_response = tickers.quotes().await?;
+            info!(
+                "Batch fetch complete: {} success, {} errors",
+                batch_response.success_count(),
+                batch_response.error_count()
+            );
+            serde_json::to_value(&batch_response).map_err(|e| Box::new(e) as ServiceError)
+        })
         .await
 }

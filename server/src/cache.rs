@@ -413,7 +413,6 @@ fn is_market_open_at(now: chrono::DateTime<chrono::Utc>) -> bool {
     use chrono::{Datelike, Timelike};
     use chrono_tz::America::New_York;
 
-    // Get current time in US Eastern timezone
     let now_et = now.with_timezone(&New_York);
     let weekday = now_et.weekday();
 
@@ -430,6 +429,34 @@ fn is_market_open_at(now: chrono::DateTime<chrono::Utc>) -> bool {
     let before_close = hour < 16;
 
     after_open && before_close
+}
+
+const CRYPTO_QUOTE_CURRENCIES: &[&str] =
+    &["USD", "USDT", "USDC", "EUR", "GBP", "JPY", "BTC", "ETH"];
+
+/// Whether `symbol` names an instrument that trades outside US market hours:
+/// a crypto pair (`BTC-USD`), a currency pair (`EURUSD=X`) or a futures
+/// contract (`ES=F`).
+fn trades_round_the_clock(symbol: &str) -> bool {
+    let symbol = symbol.to_ascii_uppercase();
+    symbol.ends_with("=X")
+        || symbol.ends_with("=F")
+        || symbol.rsplit_once('-').is_some_and(|(base, quote)| {
+            !base.is_empty() && CRYPTO_QUOTE_CURRENCIES.contains(&quote)
+        })
+}
+
+/// Whether any of `symbols` is trading now: round-the-clock instruments
+/// always are, everything else follows US market hours.
+pub fn is_market_open_for(symbols: &[impl AsRef<str>]) -> bool {
+    is_market_open_for_at(symbols, chrono::Utc::now())
+}
+
+fn is_market_open_for_at(symbols: &[impl AsRef<str>], now: chrono::DateTime<chrono::Utc>) -> bool {
+    symbols
+        .iter()
+        .any(|symbol| trades_round_the_clock(symbol.as_ref()))
+        || is_market_open_at(now)
 }
 
 #[cfg(test)]
@@ -557,5 +584,39 @@ mod tests {
             Cache::symbols_key(&["AAPL", "msft"]),
             Cache::symbols_key(&["msft", "aapl"])
         );
+    }
+
+    fn saturday_afternoon() -> chrono::DateTime<chrono::Utc> {
+        "2026-12-26T15:00:00Z".parse().unwrap()
+    }
+
+    #[test]
+    fn crypto_forex_and_futures_symbols_trade_round_the_clock() {
+        for symbol in ["BTC-USD", "eth-usd", "SOL-EUR", "EURUSD=X", "ES=F", "gc=f"] {
+            assert!(trades_round_the_clock(symbol), "{symbol}");
+        }
+        for symbol in ["AAPL", "BRK-B", "BF-B", "^GSPC", "SHOP.TO", ""] {
+            assert!(!trades_round_the_clock(symbol), "{symbol}");
+        }
+    }
+
+    #[test]
+    fn a_saturday_btc_chart_uses_the_open_market_ttl() {
+        let open = is_market_open_for_at(&["BTC-USD"], saturday_afternoon());
+        assert_eq!(ttl::CHART.get(open), 60);
+    }
+
+    #[test]
+    fn a_saturday_equity_chart_keeps_the_closed_market_ttl() {
+        let open = is_market_open_for_at(&["AAPL"], saturday_afternoon());
+        assert_eq!(ttl::CHART.get(open), 600);
+    }
+
+    #[test]
+    fn a_batch_with_one_round_the_clock_symbol_uses_the_open_ttl() {
+        assert!(is_market_open_for_at(
+            &["AAPL", "ETH-USD"],
+            saturday_afternoon()
+        ));
     }
 }
