@@ -265,7 +265,11 @@ pub(super) fn fill_order<S: Strategy>(
                         if fill_price <= 0.0 {
                             return false;
                         }
-                        let add_value = portfolio_equity * fraction;
+                        let symbol_cap = config
+                            .max_symbol_fraction
+                            .map_or(f64::MAX, |f| config.base.initial_capital * f);
+                        let add_value = (portfolio_equity * fraction)
+                            .min(symbol_cap - pos.quantity * fill_price);
                         let add_qty = add_value / fill_price;
                         let commission = config.base.calculate_commission(add_qty, fill_price);
                         let entry_tax = config.base.calculate_transaction_tax(add_value, is_long);
