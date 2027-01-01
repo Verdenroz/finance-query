@@ -4,6 +4,11 @@
 //! against the tools themselves, so a tool with no marker is absent from the
 //! manifest and a marker with no tool advertises something that cannot be
 //! called. Neither shows up in any other gate.
+//!
+//! The manifest also takes each description from the marker's docstring while
+//! the running server advertises the `#[tool]` one, so the two must match.
+
+use std::collections::BTreeMap;
 
 const TOOLS: &str = include_str!("../src/tools/mod.rs");
 const MARKERS: &str = include_str!("../spec/routes.rs");
@@ -32,6 +37,84 @@ fn marker_operations() -> Vec<String> {
         .collect();
     names.sort();
     names
+}
+
+fn normalise(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Reads a string literal body up to its closing quote.
+fn literal(body: &str) -> String {
+    let mut chars = body.chars();
+    let mut text = String::new();
+    while let Some(c) = chars.next() {
+        match c {
+            '"' => break,
+            // A backslash before a newline continues the line.
+            '\\' => text.extend(chars.next().filter(|&c| c != '\n')),
+            c => text.push(c),
+        }
+    }
+    normalise(&text)
+}
+
+fn tool_descriptions() -> BTreeMap<String, String> {
+    TOOLS
+        .split("#[tool(")
+        .skip(1)
+        .filter_map(|block| {
+            let (attr, rest) = block.split_once("async fn ")?;
+            let (name, _) = rest.split_once('(')?;
+            let (_, body) = attr.split_once("description = \"")?;
+            Some((name.to_string(), literal(body)))
+        })
+        .collect()
+}
+
+/// Docstring of each marker, without the `Implements` trailer.
+fn marker_descriptions() -> BTreeMap<String, String> {
+    let mut descriptions = BTreeMap::new();
+    let mut doc = String::new();
+    for line in MARKERS.lines().map(str::trim) {
+        if let Some(text) = line.strip_prefix("///") {
+            doc.push_str(text);
+            doc.push(' ');
+        } else if let Some(rest) = line.strip_prefix("operation = \"") {
+            let name = rest.split('"').next().unwrap_or(rest);
+            let summary = doc.split("Implements `tools::").next().unwrap_or(&doc);
+            descriptions.insert(name.to_string(), normalise(summary));
+        } else if line.starts_with("fn ") {
+            doc.clear();
+        }
+    }
+    descriptions
+}
+
+#[test]
+fn every_marker_docstring_matches_its_tool_description() {
+    let tools = tool_descriptions();
+    let markers = marker_descriptions();
+    assert_eq!(
+        tools.len(),
+        declared_tools().len(),
+        "a #[tool] has no description literal"
+    );
+
+    let differing: Vec<String> = tools
+        .iter()
+        .filter(|(name, description)| markers.get(*name) != Some(*description))
+        .map(|(name, description)| {
+            let marker = markers.get(name);
+            format!("{name}\n  tool:   {description:?}\n  marker: {marker:?}")
+        })
+        .collect();
+
+    assert!(
+        differing.is_empty(),
+        "{} marker docstrings differ from their tool description:\n{}",
+        differing.len(),
+        differing.join("\n")
+    );
 }
 
 #[test]

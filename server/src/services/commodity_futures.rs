@@ -51,8 +51,9 @@ pub async fn get_futures_quote(
         .await
 }
 
-/// An index's current constituent list, via `Capability::INDICES`
-/// (Wikipedia, S&P 500 only).
+/// An index's current constituent list, via `Capability::INDICES`. Wikipedia
+/// serves the S&P 500 keyless; FMP serves the Nasdaq 100 and Dow Jones when
+/// `FMP_API_KEY` is set.
 pub async fn get_index_constituents(
     cache: &Cache,
     providers: &Arc<Providers>,

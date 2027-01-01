@@ -71,7 +71,8 @@ pub(crate) async fn get_futures(
 /// GET /v2/index-constituents/{symbol}
 ///
 /// An index's current constituent list, provider-routed via
-/// `Providers::index()` (Wikipedia, S&P 500 only).
+/// `Providers::index()`. Wikipedia serves the S&P 500 keyless; FMP serves
+/// the Nasdaq 100 and Dow Jones when `FMP_API_KEY` is set.
 pub(crate) async fn get_index_constituents(
     Extension(schema): Extension<graphql::FinanceSchema>,
     Path(symbol): Path<String>,
