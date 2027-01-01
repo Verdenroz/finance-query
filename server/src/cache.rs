@@ -45,9 +45,21 @@ impl CacheTtl {
 
     /// Get the appropriate TTL based on market status
     pub fn get(&self, market_open: bool) -> u64 {
-        let ttl = match market_open {
-            true => self.market_open,
-            false => self.market_closed,
+        self.get_at(market_open, chrono::Utc::now())
+    }
+
+    /// A closed-market TTL that depends on market state ends at the next open,
+    /// and is at least 1s since Redis rejects an expiry of 0.
+    /// `market_open` is read before the fetch, so a session that opened
+    /// while it ran also gets the open TTL.
+    fn get_at(&self, market_open: bool, now: chrono::DateTime<chrono::Utc>) -> u64 {
+        let ttl = if market_open || is_market_open_at(now) {
+            self.market_open
+        } else if self.market_closed <= self.market_open {
+            self.market_closed
+        } else {
+            seconds_until_next_open(now)
+                .map_or(self.market_closed, |s| s.clamp(1, self.market_closed))
         };
         ttl.min(self.ceiling)
     }
@@ -373,13 +385,36 @@ pub(crate) fn write_ttl(
     (!has_errors).then(|| ttl.get(market_open))
 }
 
+/// Seconds from `now` until the next weekday 09:30 in New York.
+fn seconds_until_next_open(now: chrono::DateTime<chrono::Utc>) -> Option<u64> {
+    use chrono::{Datelike, TimeZone};
+    use chrono_tz::America::New_York;
+
+    let today = now.with_timezone(&New_York).date_naive();
+    today
+        .iter_days()
+        .take(8)
+        .filter(|day| !matches!(day.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun))
+        .filter_map(|day| {
+            New_York
+                .from_local_datetime(&day.and_hms_opt(9, 30, 0)?)
+                .single()
+        })
+        .find(|open| *open > now)
+        .and_then(|open| u64::try_from((open.to_utc() - now).num_seconds()).ok())
+}
+
 /// Check if US stock market is currently open (9:30 AM - 4:00 PM ET, Mon-Fri)
 pub fn is_market_open() -> bool {
-    use chrono::{Datelike, Timelike, Utc};
+    is_market_open_at(chrono::Utc::now())
+}
+
+fn is_market_open_at(now: chrono::DateTime<chrono::Utc>) -> bool {
+    use chrono::{Datelike, Timelike};
     use chrono_tz::America::New_York;
 
     // Get current time in US Eastern timezone
-    let now_et = Utc::now().with_timezone(&New_York);
+    let now_et = now.with_timezone(&New_York);
     let weekday = now_et.weekday();
 
     // Weekend check
@@ -429,11 +464,53 @@ mod tests {
         );
     }
 
+    fn at(rfc3339: &str) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339(rfc3339)
+            .unwrap()
+            .to_utc()
+    }
+
+    #[test]
+    fn a_closed_ttl_ends_at_the_next_open() {
+        let ttl = ttl::MOVERS.get_at(false, at("2026-12-28T14:29:30Z"));
+        assert!(ttl <= 30, "{ttl}");
+    }
+
+    #[test]
+    fn a_closed_ttl_written_before_the_open_stops_at_it() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-25T22:00:00Z")), 3600);
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T13:30:00Z")), 3600);
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:00:00Z")), 1800);
+    }
+
+    #[test]
+    fn a_closed_ttl_in_the_last_second_before_the_open_is_at_least_one() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:29:59.900Z")), 1);
+    }
+
+    #[test]
+    fn a_fetch_that_ends_after_the_open_gets_the_open_ttl() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-28T14:30:03Z")), 15);
+    }
+
+    #[test]
+    fn a_weekend_keeps_the_full_closed_ttl() {
+        assert_eq!(ttl::MOVERS.get_at(false, at("2026-12-26T15:00:00Z")), 3600);
+    }
+
+    #[test]
+    fn a_ttl_with_no_market_dependency_is_not_capped() {
+        let now = at("2026-12-28T14:29:30Z");
+        assert_eq!(ttl::TRANSCRIPT.get_at(false, now), 604800);
+        assert_eq!(ttl::MOVERS.get_at(true, now), 15);
+    }
+
     #[test]
     fn test_ttl_market_hours() {
         let ttl = CacheTtl::new(10, 60);
-        assert_eq!(ttl.get(true), 10);
-        assert_eq!(ttl.get(false), 60);
+        let saturday = at("2026-12-26T15:00:00Z");
+        assert_eq!(ttl.get_at(true, saturday), 10);
+        assert_eq!(ttl.get_at(false, saturday), 60);
     }
 
     #[test]
@@ -450,7 +527,7 @@ mod tests {
     fn batch_without_errors_keeps_ttl() {
         let value = serde_json::json!({ "quotes": { "AAPL": {} }, "errors": {} });
         assert_eq!(write_ttl(&value, ttl::QUOTES, true), Some(10));
-        assert_eq!(write_ttl(&value, ttl::QUOTES, false), Some(60));
+        assert!(write_ttl(&value, ttl::QUOTES, false).is_some());
     }
 
     #[test]
