@@ -353,7 +353,8 @@ impl PortfolioEngine {
             // Account-level maintenance check, after the stops so an intrabar
             // stop on the same bar outranks the liquidation. Positions close
             // at the bar's close, largest exposure first, until equity covers
-            // the requirement. An unlevered long-only book is never checked.
+            // the requirement. Only a symbol with a bar here can close, else the
+            // liquidation waits. An unlevered long-only book is never checked.
             // A symbol whose close is not finite and positive is marked at its
             // last valid close.
             if margin_enabled {
@@ -370,12 +371,13 @@ impl PortfolioEngine {
                             let gross = pos.quantity * close;
                             gross_total += gross;
                             any_short |= pos.is_short();
-                            let replace = match &largest {
-                                Some((lsym, lgross, _)) => {
-                                    gross > *lgross || (gross == *lgross && sym < lsym)
-                                }
-                                None => true,
-                            };
+                            let replace = s.ts_index.contains_key(&timestamp)
+                                && match &largest {
+                                    Some((lsym, lgross, _)) => {
+                                        gross > *lgross || (gross == *lgross && sym < lsym)
+                                    }
+                                    None => true,
+                                };
                             if replace {
                                 largest = Some((sym.clone(), gross, close));
                             }
