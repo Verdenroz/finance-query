@@ -171,6 +171,17 @@ impl QuoteProvider for CountingProvider {
 
 #[async_trait::async_trait]
 impl ChartProvider for CountingProvider {
+    async fn fetch_chart_range(
+        &self,
+        _: &str,
+        _: crate::Interval,
+        _: i64,
+        _: i64,
+    ) -> Result<Chart> {
+        self.chart_calls.fetch_add(1, Ordering::SeqCst);
+        Err(self.not_supported(super::Operation::ChartRange))
+    }
+
     async fn fetch_chart(
         &self,
         symbol: &str,
