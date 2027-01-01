@@ -9,6 +9,7 @@ use finance_query_base::providers::{
     MarketProvider, Operation, Provider, ProviderAdapter, ProviderCore, QuoteProvider,
 };
 use finance_query_base::support::common::dates::epoch_day_of;
+use finance_query_base::support::common::sessions::{SESSION_LOOKBACK_DAYS, last_sessions};
 use finance_query_base::{Interval, TimeRange};
 
 use crate::adapters::fmp::quote::bars::MINUTE_WINDOW_DAYS;
@@ -60,8 +61,7 @@ impl ChartProvider for FmpProvider {
         interval: Interval,
         range: TimeRange,
     ) -> Result<finance_query_base::models::chart::Chart> {
-        let (from, to) = range_dates(range);
-        let candles = fetch_candles(symbol, interval, from, to, Operation::Chart).await?;
+        let candles = range_candles(symbol, interval, range, chrono::Utc::now()).await?;
 
         Ok(init!(finance_query_base::models::chart::Chart {
             symbol: symbol.to_string(),
@@ -567,6 +567,44 @@ async fn fetch_candles(
     crate::adapters::fmp::quote::fetch_intraday_chart_candles(symbol, code, Some(params)).await
 }
 
+async fn range_candles(
+    symbol: &str,
+    interval: Interval,
+    range: TimeRange,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<Vec<finance_query_base::models::chart::Candle>> {
+    let (from, to) = range_dates_at(range, now);
+    let sessions = match range {
+        TimeRange::OneDay => 1,
+        TimeRange::FiveDays => 5,
+        _ => return fetch_candles(symbol, interval, from, to, Operation::Chart).await,
+    };
+    let candles = if interval == Interval::OneMinute && sessions == 1 {
+        newest_minute_candles(symbol, from, to).await?
+    } else {
+        fetch_candles(symbol, interval, from, to, Operation::Chart).await?
+    };
+    Ok(last_sessions(candles, sessions))
+}
+
+/// Walks back one minute window at a time to the newest one holding bars.
+async fn newest_minute_candles(
+    symbol: &str,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<finance_query_base::models::chart::Candle>> {
+    let mut last = to;
+    loop {
+        let first = (last - chrono::Duration::days(MINUTE_WINDOW_DAYS - 1)).max(from);
+        let candles =
+            fetch_candles(symbol, Interval::OneMinute, first, last, Operation::Chart).await?;
+        if !candles.is_empty() || first == from {
+            return Ok(candles);
+        }
+        last = first - chrono::Duration::days(1);
+    }
+}
+
 /// Candles stamped within `[start, end]`: FMP is queried by whole days, so
 /// it returns bars outside the window.
 fn within_window(
@@ -578,18 +616,18 @@ fn within_window(
     candles
 }
 
-fn range_dates(range: TimeRange) -> (NaiveDate, NaiveDate) {
-    range_dates_at(range, chrono::Utc::now())
-}
-
 /// Ends on the UTC date, the day crypto and forex bars run on; year-to-date
-/// starts on January 1 of the New York year.
+/// starts on January 1 of the New York year, and one and five day ranges
+/// reach back far enough to be cut to sessions.
 fn range_dates_at(range: TimeRange, now: chrono::DateTime<chrono::Utc>) -> (NaiveDate, NaiveDate) {
     let to = now.date_naive();
     let from = match range {
         TimeRange::YearToDate => {
             let year = finance_query_base::support::calendar::new_york_date(now).year();
             NaiveDate::from_ymd_opt(year, 1, 1).unwrap_or(to)
+        }
+        TimeRange::OneDay | TimeRange::FiveDays => {
+            to - chrono::Duration::days(SESSION_LOOKBACK_DAYS)
         }
         _ => to - chrono::Duration::days(range.approx_duration_secs() / 86_400),
     };
@@ -716,11 +754,147 @@ mod tests {
 
     #[test]
     fn range_dates_span_the_range_ending_today() {
-        let (from, to) = range_dates(TimeRange::OneMonth);
+        let (from, to) = range_dates_at(TimeRange::OneMonth, chrono::Utc::now());
         assert_eq!(to, chrono::Utc::now().date_naive());
         assert_eq!((to - from).num_days(), 30);
 
-        let (from, _) = range_dates(TimeRange::YearToDate);
+        let (from, _) = range_dates_at(TimeRange::YearToDate, chrono::Utc::now());
         assert_eq!(from.ordinal(), 1);
+    }
+
+    const SESSIONS: [&str; 12] = [
+        "2025-05-15",
+        "2025-05-16",
+        "2025-05-19",
+        "2025-05-20",
+        "2025-05-21",
+        "2025-05-22",
+        "2025-05-23",
+        "2025-05-27",
+        "2025-05-28",
+        "2025-05-29",
+        "2025-05-30",
+        "2025-06-02",
+    ];
+
+    /// Sessions of the bars returned at `now` by a server holding `SESSIONS`
+    /// up to that day and answering only the requested window.
+    async fn sessions_at(now: &str, interval: Interval, range: TimeRange) -> Vec<String> {
+        let now: chrono::DateTime<chrono::Utc> = now.parse().unwrap();
+        let today = finance_query_base::support::calendar::new_york_date(now).to_string();
+        let mut server = mockito::Server::new_async().await;
+        server
+            .mock(
+                "GET",
+                mockito::Matcher::Regex("^/stable/historical-".into()),
+            )
+            .with_body_from_request(move |request| {
+                let url = request.path_and_query();
+                let param = |name: &str| {
+                    url.split(['?', '&'])
+                        .find_map(|pair| pair.strip_prefix(name))
+                        .unwrap()
+                };
+                let (from, to) = (param("from="), param("to="));
+                let times: &[&str] = if url.starts_with("/stable/historical-chart/") {
+                    &[" 09:30:00", " 15:55:00"]
+                } else {
+                    &[""]
+                };
+                let rows: Vec<_> = SESSIONS
+                    .iter()
+                    .filter(|d| (from..=to).contains(*d) && **d < today.as_str())
+                    .flat_map(|day| {
+                        times.iter().map(move |time| {
+                            serde_json::json!({"date": format!("{day}{time}"),
+                                "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0})
+                        })
+                    })
+                    .collect();
+                serde_json::Value::from(rows).to_string().into()
+            })
+            .create_async()
+            .await;
+        let mut key = finance_query_base::support::keys::ScopedKey::new(
+            "test-key".into(),
+            std::time::Duration::from_secs(5),
+        );
+        key.base_url = Some(server.url());
+        let keys = std::sync::Arc::new([("fmp", key)].into_iter().collect());
+        let candles = finance_query_base::support::keys::scope(
+            keys,
+            range_candles("AAPL", interval, range, now),
+        )
+        .await
+        .unwrap();
+        let mut days: Vec<String> = candles
+            .iter()
+            .map(|c| {
+                let at = chrono::DateTime::from_timestamp(c.timestamp, 0).unwrap();
+                finance_query_base::support::calendar::new_york_date(at).to_string()
+            })
+            .collect();
+        days.dedup();
+        days
+    }
+
+    #[tokio::test]
+    async fn short_ranges_on_a_sunday_end_on_friday() {
+        let sunday = "2025-06-01T16:00:00Z";
+        for interval in [Interval::FiveMinutes, Interval::OneDay] {
+            assert_eq!(
+                sessions_at(sunday, interval, TimeRange::OneDay).await,
+                ["2025-05-30"],
+                "{interval:?}"
+            );
+            assert_eq!(
+                sessions_at(sunday, interval, TimeRange::FiveDays).await,
+                SESSIONS[6..11],
+                "{interval:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn short_ranges_on_monday_before_the_open_end_on_friday() {
+        let monday = "2025-06-02T12:00:00Z";
+        for interval in [Interval::FiveMinutes, Interval::OneDay] {
+            assert_eq!(
+                sessions_at(monday, interval, TimeRange::OneDay).await,
+                ["2025-05-30"],
+                "{interval:?}"
+            );
+            assert_eq!(
+                sessions_at(monday, interval, TimeRange::FiveDays).await,
+                SESSIONS[6..11],
+                "{interval:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn short_ranges_after_a_holiday_skip_it() {
+        let tuesday = "2025-05-27T12:00:00Z";
+        for interval in [Interval::FiveMinutes, Interval::OneDay] {
+            assert_eq!(
+                sessions_at(tuesday, interval, TimeRange::OneDay).await,
+                ["2025-05-23"],
+                "{interval:?}"
+            );
+            assert_eq!(
+                sessions_at(tuesday, interval, TimeRange::FiveDays).await,
+                SESSIONS[2..7],
+                "{interval:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn one_day_of_minute_bars_reaches_back_over_a_long_weekend() {
+        let tuesday = "2025-05-27T12:00:00Z";
+        assert_eq!(
+            sessions_at(tuesday, Interval::OneMinute, TimeRange::OneDay).await,
+            ["2025-05-23"]
+        );
     }
 }
