@@ -3,7 +3,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{exec_labelled_gql, exec_symbol_gql, extract_batch_errors};
+use super::{exec_labelled_gql, exec_symbol_gql, extract_batch_errors, relabel_items_by_input};
 use crate::AppState;
 use crate::graphql::error::{
     bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
@@ -358,7 +358,8 @@ impl RootMetadataQuery {
         .await
         .map_err(to_gql_error)?;
         let errors = extract_batch_errors(&json, &symbols);
-        let events: Vec<finance_query::CalendarEvent> = from_gql_json(json["events"].take())?;
+        let events = relabel_items_by_input(json["events"].take(), &symbols);
+        let events: Vec<finance_query::CalendarEvent> = from_gql_json(events)?;
         Ok(GqlCalendarBatch {
             events: events.into_iter().map(GqlCalendarEvent::from).collect(),
             errors,
