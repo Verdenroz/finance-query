@@ -10,9 +10,10 @@ use futures_util::{Stream, StreamExt};
 
 use finance_query::streaming::{AlertEvaluator, AlertRule};
 
+use super::error::bad_request;
 use super::types::feeds::GqlFeedEntry;
 use super::types::streaming::{GqlAlertEvent, GqlAlertRuleInput, GqlPriceUpdate};
-use crate::limits::MaxBatch;
+use crate::limits::{MaxBatch, NO_SYMBOLS};
 use crate::{AppState, FeedHub, StreamHub, stream_symbol};
 
 pub struct SubscriptionRoot;
@@ -32,11 +33,14 @@ impl SubscriptionRoot {
         let state = ctx.data::<AppState>()?;
         let hub = state.stream_hub.clone();
 
+        let subscribed: HashSet<String> = symbols.iter().filter_map(|s| stream_symbol(s)).collect();
+        if subscribed.is_empty() {
+            return Err(bad_request(NO_SYMBOLS));
+        }
         hub.subscribe_symbols(&symbols)
             .await
             .map_err(|e| Error::new(e.to_string()))?;
 
-        let subscribed: HashSet<String> = symbols.iter().filter_map(|s| stream_symbol(s)).collect();
         let guard = SubscriptionGuard {
             hub: hub.clone(),
             symbols,
@@ -86,6 +90,9 @@ impl SubscriptionRoot {
         let rules: Vec<AlertRule> = rules.into_iter().map(AlertRule::from).collect();
         let mut evaluator = AlertEvaluator::new(rules);
         let symbols = evaluator.symbols();
+        if symbols.iter().all(|s| stream_symbol(s).is_none()) {
+            return Err(bad_request(NO_SYMBOLS));
+        }
 
         hub.subscribe_symbols(&symbols)
             .await
@@ -237,5 +244,45 @@ impl Drop for FeedSubscriptionGuard {
         tokio::spawn(async move {
             hub.unsubscribe_sources(&sources).await;
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_symbol_list_with_nothing_but_blanks_is_refused() {
+        let schema = crate::graphql::build_schema(AppState {
+            cache: crate::cache::Cache::new(None).await,
+            stream_hub: StreamHub::new(),
+            feed_hub: FeedHub::new(),
+            providers: std::sync::Arc::new(
+                finance_query::Providers::builder()
+                    .providers([])
+                    .build()
+                    .await
+                    .unwrap(),
+            ),
+        });
+
+        for subscription in [
+            "subscription { priceStream(symbols: []) { symbol } }",
+            r#"subscription { priceStream(symbols: [" "]) { symbol } }"#,
+            r#"subscription { priceAlerts(rules: [{symbol: " ", condition: PRICE_ABOVE, value: 1.0}]) { threshold } }"#,
+        ] {
+            let response = schema.execute_stream(subscription).next().await.unwrap();
+            let error = &response.errors[0];
+            assert_eq!(
+                error.message, "at least one symbol is required",
+                "{subscription}"
+            );
+            let status = error.extensions.as_ref().and_then(|ext| ext.get("status"));
+            assert_eq!(
+                status.and_then(|v| serde_json::to_value(v).ok()),
+                Some(serde_json::json!(400)),
+                "{subscription}"
+            );
+        }
     }
 }

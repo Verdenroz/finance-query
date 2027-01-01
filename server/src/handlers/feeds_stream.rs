@@ -54,15 +54,6 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use tracing::{info, warn};
 
-/// RAII guard to decrement WebSocket connection count on drop
-struct ConnectionGuard;
-
-impl Drop for ConnectionGuard {
-    fn drop(&mut self) {
-        metrics::WEBSOCKET_CONNECTIONS.dec();
-    }
-}
-
 /// WebSocket /v2/feeds/stream
 pub(crate) async fn ws_feeds_stream_handler(
     Extension(state): Extension<AppState>,
@@ -74,8 +65,8 @@ pub(crate) async fn ws_feeds_stream_handler(
         Ok(permit) => permit,
         Err(refused) => return refused.into_response(),
     };
-    metrics::WEBSOCKET_CONNECTIONS.inc();
-    limits::limit_messages(ws).on_upgrade(move |socket| async move {
+    let connections = metrics::WEBSOCKET_CONNECTIONS.clone();
+    limits::upgrade_counted(ws, connections, move |socket| async move {
         let _permit = permit;
         handle_feeds_stream_socket(state, quota, socket).await;
     })
@@ -144,7 +135,6 @@ async fn handle_feeds_stream_socket(
     quota: Option<ClientQuota>,
     mut socket: WebSocket,
 ) {
-    let _guard = ConnectionGuard;
     info!("New feeds streaming WebSocket connection");
 
     let (out_tx, mut out_rx) = tokio::sync::mpsc::channel::<Message>(32);
