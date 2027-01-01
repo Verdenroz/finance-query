@@ -73,6 +73,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Other chart intervals return `NotSupported`, so dispatch moves on to the next routed provider. A chart is trimmed to its range counted back from the newest bar, except that intraday and daily `1d` and `5d` keep the last one or five US/Eastern trading dates and `ytd` starts on January 1 of the current US/Eastern date, and ranges longer than 100 bars request the full series, which Alpha Vantage serves only to premium keys and otherwise answers with `NotEntitled`. Intraday charts cover the trailing 30 days, and an explicit window older than that must lie in one US/Eastern month; other intraday requests return `NotSupported`. Intraday bars are US/Eastern wall-clock times converted to UTC timestamps; daily, weekly and monthly bars are stamped at midnight US/Eastern.
 
+Chart bars keep Alpha Vantage's as-traded `close` at every interval, so a stock split shows as a price gap in risk metrics, indicators and backtests, which read `close`. Weekly and monthly bars come from `TIME_SERIES_WEEKLY_ADJUSTED` and `TIME_SERIES_MONTHLY_ADJUSTED` and carry the adjusted close in `adj_close`. Daily bars come from `TIME_SERIES_DAILY` and leave `adj_close` as `None`, because `TIME_SERIES_DAILY_ADJUSTED` is a premium endpoint. Route `Capability::CHART` to Yahoo first when split-adjusted daily prices matter.
+
 `Ticker::options(Some(date))` returns the contracts of the latest session that expire on `date`, `Ticker::options(None)` the nearest expiration, and `expiration_dates` lists every expiration in that session. A `date` the session does not list returns `NotSupported`, so dispatch moves on to the next routed provider.
 
 ## Errors
