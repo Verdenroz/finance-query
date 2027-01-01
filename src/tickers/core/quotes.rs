@@ -5,7 +5,7 @@ use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
 use crate::providers::{Capability, ProviderSet};
 use crate::tickers::SymbolError;
-use finance_query_yahoo::adapters::yahoo::session::client_of;
+use finance_query_yahoo::adapters::yahoo::session::{client_of, session_of};
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -177,11 +177,13 @@ impl Tickers {
         let mut response = BatchQuotesResponse::with_capacity(self.symbols.len());
 
         // Fire logo fetch in parallel with quote fetch
-        let (quote_data, logo_map) = tokio::join!(
+        let (quote_data, logos) = tokio::join!(
             self.fetch_quotes_batch(&symbol_strings, &mut response),
             self.fetch_logos(&symbol_strings)
         );
         let quote_data = quote_data?;
+        let cacheable = logos.is_some();
+        let logo_map = logos.unwrap_or_default();
 
         let requested: HashMap<AsciiCaseless<'_>, &str> = self
             .symbols
@@ -205,7 +207,7 @@ impl Tickers {
         #[cfg(feature = "translation")]
         self.translate_response(&mut response).await?;
 
-        if self.cache_mode.enabled() {
+        if self.cache_mode.enabled() && cacheable {
             let mut cache = self.quote_cache.write().await;
             for (symbol, quote) in &response.quotes {
                 self.cache_insert(&mut cache, symbol.as_str().into(), quote.clone());
@@ -234,18 +236,20 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Logo and company logo URLs by symbol, empty unless logos are enabled.
+    /// Logo and company logo URLs by symbol, empty unless logos are enabled
+    /// and a Yahoo session is configured. `None` when the logo fetch failed.
     async fn fetch_logos(
         &self,
         symbols: &[String],
-    ) -> HashMap<String, (Option<String>, Option<String>)> {
+    ) -> Option<HashMap<String, (Option<String>, Option<String>)>> {
         if !self.include_logo {
-            return HashMap::new();
+            return Some(HashMap::new());
         }
         // Logos are Yahoo-only
-        let Ok(client) = client_of(&self.providers).await else {
-            return HashMap::new();
-        };
+        if session_of(&self.providers).is_err() {
+            return Some(HashMap::new());
+        }
+        let client = client_of(&self.providers).await.ok()?;
         let syms_ref: Vec<&str> = symbols.iter().map(String::as_str).collect();
         finance_query_yahoo::adapters::yahoo::quote::quotes::fetch_with_fields(
             &client,
@@ -271,7 +275,6 @@ impl Tickers {
                 })
                 .collect()
         })
-        .unwrap_or_default()
     }
 
     /// One routed batch quote call, falling back to per-symbol fetches unless every
@@ -383,11 +386,14 @@ impl Tickers {
     /// Fetch one symbol on its own and cache it as [`quotes`](Self::quotes) does.
     async fn refetch_quote(&self, symbol: &str) -> Result<Quote> {
         let symbols = [symbol.to_string()];
-        let (summary, mut logo_map) = tokio::join!(
+        let (summary, logos) = tokio::join!(
             fetch_single_quote(&self.providers, symbol),
             self.fetch_logos(&symbols)
         );
-        let (logo_url, company_logo_url) = logo_map.remove(symbol).unwrap_or_default();
+        let cacheable = logos.is_some();
+        let (logo_url, company_logo_url) = logos
+            .and_then(|mut logos| logos.remove(symbol))
+            .unwrap_or_default();
         let quote = Quote::from_response(&summary?, logo_url, company_logo_url);
         #[cfg(feature = "translation")]
         let quote = {
@@ -395,7 +401,7 @@ impl Tickers {
             self.translate_response(&mut quote).await?;
             quote
         };
-        if self.cache_mode.enabled() {
+        if self.cache_mode.enabled() && cacheable {
             let mut cache = self.quote_cache.write().await;
             self.cache_insert(&mut cache, symbol.into(), quote.clone());
         }
@@ -479,6 +485,36 @@ mod tests {
 
         assert_eq!(response.success_count(), 2);
         assert_eq!(yahoo.quotes(), 2);
+    }
+
+    #[tokio::test]
+    async fn quotes_whose_logo_fetch_failed_are_not_cached() {
+        use crate::providers::{Extensions, Fetch, ProviderAdapter, Routes};
+        use finance_query_base::config::ClientConfig;
+        use finance_query_base::support::mock::CountingProvider;
+        use finance_query_yahoo::adapters::yahoo::session::LazySession;
+
+        let provider = CountingProvider::new();
+        let unreachable = ClientConfig {
+            origin: Some("http://127.0.0.1:9".into()),
+            ..ClientConfig::default()
+        };
+        let mut extensions = Extensions::new();
+        extensions.insert(Arc::new(LazySession::new(unreachable)));
+        let adapters: Vec<Arc<dyn ProviderAdapter>> = vec![Arc::clone(&provider) as _];
+        let set =
+            ProviderSet::new(adapters, Routes::new(Fetch::Sequential)).with_extensions(extensions);
+        let tickers = Tickers::builder(["AAPL"])
+            .with_provider_set(Arc::new(set))
+            .logo()
+            .build()
+            .await
+            .unwrap();
+
+        tickers.quotes().await.unwrap();
+        tickers.quotes().await.unwrap();
+
+        assert_eq!(provider.quotes(), 2, "a quote without its logo was cached");
     }
 
     #[test]

@@ -400,6 +400,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_rejected_key_is_an_authentication_failure() {
+        for status in [401, 403] {
+            let mut server = mockito::Server::new_async().await;
+            let _m = server
+                .mock("POST", "/mapping")
+                .with_status(status)
+                .create_async()
+                .await;
+
+            let jobs = vec![MappingJob {
+                id_type: "ID_CUSIP",
+                id_value: "037833100",
+                exch_code: None,
+                include_unlisted_equities: false,
+            }];
+            let err = test_client(&server.url()).map(&jobs).await.unwrap_err();
+            assert!(err.is_auth_error(), "{status}: {err:?}");
+        }
+    }
+
+    #[tokio::test]
     async fn rate_limit_maps_to_rate_limited() {
         let mut server = mockito::Server::new_async().await;
         let _m = server

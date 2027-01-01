@@ -460,17 +460,13 @@ fn aggregate_oos_metrics(
     // `windows` is guaranteed non-empty by the validation above; index directly.
     let mut running_equity = windows[0].out_of_sample.initial_capital;
 
-    for (window_idx, (window, &offset)) in windows.iter().zip(&offsets).enumerate() {
+    for (window, &offset) in windows.iter().zip(&offsets) {
         let window_initial = window.out_of_sample.initial_capital;
         if window_initial <= 0.0 {
             continue;
         }
 
-        for (point_idx, point) in window.out_of_sample.equity_curve.iter().enumerate() {
-            if window_idx > 0 && point_idx == 0 {
-                continue;
-            }
-
+        for point in &window.out_of_sample.equity_curve {
             let scaled_equity = running_equity * (point.equity / window_initial);
             combined_equity.push(EquityPoint {
                 timestamp: point.timestamp - offset,

@@ -84,11 +84,11 @@ Two BLS conventions are normalised:
 
 ## Errors
 
-BLS answers an unknown series id with `REQUEST_SUCCEEDED`, an empty data array, and the complaint in a `message` field. That surfaces as `FinanceError::SymbolNotFound` carrying the BLS text, so an unknown id never looks like an empty series. A failure status (quota exhausted, malformed request) surfaces as `FinanceError::Provider`.
+BLS answers an unknown series id with `REQUEST_SUCCEEDED`, an empty data array, and the complaint in a `message` field. That surfaces as `FinanceError::SymbolNotFound` carrying the BLS text, so an unknown id never looks like an empty series. A rejected registration key surfaces as `FinanceError::AuthenticationFailed`, and any other failure status, such as a malformed request, as `FinanceError::Provider`.
 
 ## Rate limits
 
-The BLS quota is daily, so the client cannot enforce it; it paces at 2 requests/second only to avoid looking abusive. Exhausting the daily quota returns a `REQUEST_NOT_PROCESSED` status, which surfaces as `Provider` with the BLS explanation.
+The BLS quota is daily, so the client cannot enforce it; it paces at 2 requests/second only to avoid looking abusive. Exhausting the daily quota returns a `REQUEST_NOT_PROCESSED` status whose message names the daily threshold, which surfaces as `RateLimited` with a `retry_after` of 24 hours.
 
 ## Next steps
 

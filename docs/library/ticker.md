@@ -1182,7 +1182,7 @@ date through `until`. The day before today is read as today, and an earlier
 date returns `FinanceError::InvalidParameter`. When an `ECONOMIC` provider
 serves release dates (FRED with the `fred` feature, or your own adapter),
 market-wide economic releases (CPI, NFP, GDP, …) are appended with a `None`
-symbol.
+symbol. A release-dates or extra monthly options chain failure a retry may fix fails the call.
 
 ```rust capture-output
 #[tokio::main]

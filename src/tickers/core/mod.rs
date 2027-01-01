@@ -273,7 +273,8 @@ impl TickersBuilder {
     /// Include company logo URLs in quote responses.
     ///
     /// When enabled, `quotes()` will fetch logo URLs in parallel with the
-    /// quote batch request, adding a small extra request.
+    /// quote batch request, adding a small extra request. When that request
+    /// fails, the quotes come back without logos and are not cached.
     pub fn logo(mut self) -> Self {
         self.include_logo = true;
         self

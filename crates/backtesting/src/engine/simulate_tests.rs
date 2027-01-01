@@ -390,6 +390,55 @@ fn expires_in_bars_zero_never_fills() {
     assert!(result.trades.is_empty());
 }
 
+fn run_buy_limit(lows: [f64; 2]) -> crate::BacktestResult {
+    let candles = vec![
+        make_candle_ohlc(0, 100.0, 100.0, 100.0, 100.0),
+        make_candle_ohlc(1, 100.0, 100.0, lows[0], 100.0),
+        make_candle_ohlc(2, 100.0, 100.0, lows[1], 100.0),
+    ];
+    let config = BacktestConfig::builder()
+        .initial_capital(10_000.0)
+        .commission_rate(0.0)
+        .slippage_rate(0.0)
+        .close_at_end(false)
+        .build()
+        .unwrap();
+    BacktestEngine::new(config)
+        .run(
+            "TEST",
+            &candles,
+            BuyLimitAt {
+                bar: 0,
+                limit_price: 98.0,
+                expires_in_bars: Some(1),
+            },
+        )
+        .unwrap()
+}
+
+#[test]
+fn a_filled_limit_entry_logs_one_executed_signal() {
+    let result = run_buy_limit([97.0, 100.0]);
+
+    assert_eq!(result.signals.len(), 1, "{:?}", result.signals);
+    let record = &result.signals[0];
+    assert!(record.executed);
+    assert_eq!(record.timestamp, 0);
+    assert!((record.price - 100.0).abs() < 1e-9);
+    assert_eq!(result.metrics.total_signals, 1);
+    assert_eq!(result.metrics.executed_signals, 1);
+}
+
+#[test]
+fn an_expired_limit_entry_logs_one_unexecuted_signal() {
+    let result = run_buy_limit([99.0, 97.0]);
+
+    assert_eq!(result.signals.len(), 1, "{:?}", result.signals);
+    assert!(!result.signals[0].executed);
+    assert_eq!(result.metrics.total_signals, 1);
+    assert_eq!(result.metrics.executed_signals, 0);
+}
+
 #[test]
 fn a_limit_fill_on_the_final_bar_counts_toward_max_leverage_used() {
     let candles = vec![
@@ -656,6 +705,8 @@ fn a_buy_limit_follow_signal_queues_instead_of_market_filling() {
         "follow signal should honor its limit price, not market-fill at the next open, got {}",
         pos.entry_price
     );
+    assert_eq!(result.signals.len(), 3, "{:?}", result.signals);
+    assert!(result.signals.iter().all(|s| s.executed));
 }
 
 #[test]

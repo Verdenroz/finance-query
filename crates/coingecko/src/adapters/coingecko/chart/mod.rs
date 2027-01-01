@@ -9,15 +9,21 @@
 //!
 //! The endpoint carries no volume, so candles report `volume: 0`.
 
-use finance_query_base::init;
 use serde::Deserialize;
 
 use finance_query_base::error::{FinanceError, Result};
-use finance_query_base::models::chart::{Candle, Chart, ChartMeta};
-use finance_query_base::models::quote::QuoteType;
+use finance_query_base::models::chart::{Candle, Chart};
 use finance_query_base::providers::{Operation, Provider};
-use finance_query_base::support::common::crypto_chart::range_start;
+use finance_query_base::support::common::crypto_chart::{
+    CryptoExchange, crypto_chart, range_start,
+};
 use finance_query_base::{Interval, TimeRange};
+
+const EXCHANGE: CryptoExchange = CryptoExchange {
+    provider: Provider::CoinGecko,
+    code: "COINGECKO",
+    name: "CoinGecko",
+};
 
 const DAY: i64 = 86_400;
 const THIRTY_MINUTES: i64 = 1_800;
@@ -149,17 +155,17 @@ fn chart(
     interval: Interval,
     range: Option<TimeRange>,
 ) -> Chart {
-    init!(Chart {
-        symbol: symbol.to_string(),
-        meta: init!(ChartMeta {
-            instrument_type: Some(QuoteType::Cryptocurrency),
-            ..Default::default()
-        }),
+    let quote_currency = split_chart_symbol(symbol)
+        .ok()
+        .map(|(_, vs_currency)| vs_currency.to_ascii_uppercase());
+    crypto_chart(
+        &EXCHANGE,
+        symbol,
+        quote_currency,
         candles,
-        interval: Some(interval),
+        Some(interval),
         range,
-        provider_id: Some(Provider::CoinGecko),
-    })
+    )
 }
 
 /// Fetch OHLC candles for a `"{id}-{vs_currency}"` chart symbol over `range`.
@@ -354,6 +360,18 @@ mod tests {
     fn a_chart_annualises_on_the_crypto_calendar() {
         let chart = chart("bitcoin-usd", Vec::new(), Interval::OneDay, None);
         assert_eq!(chart.meta.bars_per_year(Interval::OneDay), 365.0);
+    }
+
+    #[test]
+    fn a_chart_names_its_symbol_and_quote_currency() {
+        let chart = chart(
+            "bitcoin-usd",
+            rows_to_candles(&fixture("ohlc_bitcoin_1d.json"), THIRTY_MINUTES),
+            Interval::OneDay,
+            Some(TimeRange::OneMonth),
+        );
+        assert_eq!(chart.meta.symbol, "bitcoin-usd");
+        assert_eq!(chart.meta.currency.as_deref(), Some("USD"));
     }
 
     #[test]

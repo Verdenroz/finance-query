@@ -17,12 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Chart sessions, New York dates and market calendars (#1401)
 - Send Retry-After on upstream rate limits (#1390)
 - Report a missing Massive stream key as unconfigured (#1386)
 - Test protective exits on a pending entry's fill bar (#1377)
 
 ### 🐛 Fixes
 
+- Fill dropped provider fields across FMP, Yahoo, crypto and macro (#1402)
+- MCP backtest cursor, batch fields and tool descriptions (#1406)
+- Server cache completeness and TTLs (#1404)
+- Stream command errors and feed subscriptions (#1403)
 - Risk date pairing, dividend CAGR and indicator bounds (#1398)
 - Translate lookup results after enrichment (#1392)
 - End cached market hours at the next open or close (#1391)
@@ -64,12 +69,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🔍 API surface
 
 ```
+CHANGED  finance_query::CommodityQuote (body)
 CHANGED  finance_query::DividendAnalytics (body)
+CHANGED  finance_query::FilingsProvider (body)
+CHANGED  finance_query::FuturesQuote (body)
 CHANGED  finance_query::SymbolError (signature)
 CHANGED  finance_query::backtesting::WalkForwardReport (body)
 CHANGED  finance_query::backtesting::walk_forward::WalkForwardConfig::run (body)
 CHANGED  finance_query::backtesting::walk_forward::WalkForwardReport (body)
 CHANGED  finance_query::cftc::commitments_of_traders (body)
+CHANGED  finance_query::feeds::fetch_all (body)
+CHANGED  finance_query::fred::release_dates (body)
 CHANGED  finance_query::indicators::accumulation_distribution (body)
 CHANGED  finance_query::indicators::accumulation_distribution::accumulation_distribution (body)
 CHANGED  finance_query::indicators::adx (body)
@@ -115,6 +125,11 @@ CHANGED  finance_query::risk::align::from_candles_with_offsets (body)
 CHANGED  finance_query::risk::ratios::WinLossStats (signature)
 CHANGED  finance_query::risk::ratios::win_loss_stats (body)
 CHANGED  finance_query::risk::win_loss_stats (body)
+CHANGED  finance_query::streaming::NewsStreamBuilder (body)
+CHANGED  finance_query::streaming::news::NewsStreamBuilder (body)
+CHANGED  finance_query::streaming::news::NewsStreamBuilder::build (body)
+CHANGED  finance_query::ticker::core::Ticker::edgar_company_facts (body)
+CHANGED  finance_query::ticker::core::Ticker::edgar_submissions (body)
 CHANGED  finance_query::tickers::symbol_error::SymbolError (signature)
 ```
 

@@ -30,7 +30,14 @@ pub(crate) fn quote_to_canonical(
     symbol: &str,
     q: FmpQuoteDTO,
 ) -> finance_query_base::models::quote::QuoteSummaryResponse {
-    use finance_query_base::models::quote::{FormattedValue, Price, QuoteSummaryResponse};
+    use finance_query_base::models::quote::{
+        FormattedValue, Price, QuoteSummaryResponse, SummaryDetail,
+    };
+    let summary_detail = init!(SummaryDetail {
+        fifty_two_week_high: q.year_high.map(FormattedValue::new),
+        fifty_two_week_low: q.year_low.map(FormattedValue::new),
+        ..Default::default()
+    });
     let price = init!(Price {
         regular_market_price: q.price.map(FormattedValue::new),
         regular_market_change: q.change.map(FormattedValue::new),
@@ -41,12 +48,21 @@ pub(crate) fn quote_to_canonical(
         regular_market_day_high: q.day_high.map(FormattedValue::new),
         regular_market_day_low: q.day_low.map(FormattedValue::new),
         market_cap: q.market_cap.map(|v| FormattedValue::new(v as i64)),
+        regular_market_time: q.timestamp,
+        short_name: q.name.clone(),
+        long_name: q.name,
         exchange: q.exchange,
         ..Default::default()
     });
+    let symbol = if q.symbol == symbol {
+        q.symbol
+    } else {
+        symbol.to_string()
+    };
     init!(QuoteSummaryResponse {
-        symbol: symbol.to_string(),
+        symbol,
         price: Some(Box::new(price)),
+        summary_detail: Some(Box::new(summary_detail)),
         ..Default::default()
     })
 }
@@ -257,6 +273,28 @@ pub async fn historical_price_intraday(
 mod tests {
     use super::*;
     use crate::adapters::fmp::models::HistoricalPriceResponseDTO;
+
+    #[test]
+    fn quote_carries_name_time_and_52_week_range() {
+        let q: FmpQuoteDTO = serde_json::from_value(serde_json::json!({
+            "symbol": "AAPL",
+            "name": "Apple Inc.",
+            "price": 178.72,
+            "yearHigh": 199.62,
+            "yearLow": 124.17,
+            "exchange": "NASDAQ",
+            "timestamp": 1701460800
+        }))
+        .unwrap();
+
+        let response = quote_to_canonical("AAPL", q);
+        let quote = finance_query_base::models::quote::Quote::from_response(&response, None, None);
+        assert_eq!(quote.long_name.as_deref(), Some("Apple Inc."));
+        assert_eq!(quote.short_name.as_deref(), Some("Apple Inc."));
+        assert_eq!(quote.regular_market_time, Some(1701460800));
+        assert_eq!(quote.fifty_two_week_high.and_then(|v| v.raw), Some(199.62));
+        assert_eq!(quote.fifty_two_week_low.and_then(|v| v.raw), Some(124.17));
+    }
 
     #[tokio::test]
     async fn test_quote_mock() {

@@ -96,8 +96,9 @@ where
     keep_successes(futures::future::join_all(days.map(&fetch_day)).await)
 }
 
-/// Flatten per-day or per-month results, skipping failed requests. Fails with
-/// the first error only when every request failed.
+/// Flatten per-day or per-month results. A retriable failure fails the call, so
+/// a partial calendar is not passed off as complete. Other failed requests are
+/// skipped, and their first error is returned only when every request failed.
 fn keep_successes<T>(results: Vec<Result<Vec<T>>>) -> Result<Vec<T>> {
     let mut first_error = None;
     let mut any_succeeded = false;
@@ -108,6 +109,7 @@ fn keep_successes<T>(results: Vec<Result<Vec<T>>>) -> Result<Vec<T>> {
                 any_succeeded = true;
                 rows.extend(batch);
             }
+            Err(err) if err.is_retriable() => return Err(err),
             Err(err) => {
                 tracing::warn!(target: log_target!(), "Nasdaq calendar request failed: {err}");
                 first_error.get_or_insert(err);
@@ -324,14 +326,12 @@ mod tests {
         assert!(matches!(result, Err(FinanceError::Provider { .. })));
     }
 
-    #[tokio::test]
-    async fn range_keeps_the_days_that_succeeded() {
-        let entries = day_range(day(1), day(3), MAX_DAYS_PER_RANGE, |date| async move {
+    async fn range_with_day_two_failing(
+        failure: fn() -> FinanceError,
+    ) -> Result<Vec<MarketCalendarEntry>> {
+        day_range(day(1), day(3), MAX_DAYS_PER_RANGE, |date| async move {
             if date == day(2) {
-                Err(FinanceError::provider_error(
-                    finance_query_base::Provider::Nasdaq,
-                    "down",
-                ))
+                Err(failure())
             } else {
                 Ok(vec![MarketCalendarEntry::new(
                     None,
@@ -341,8 +341,25 @@ mod tests {
             }
         })
         .await
+    }
+
+    #[tokio::test]
+    async fn range_keeps_the_days_that_succeeded() {
+        let entries = range_with_day_two_failing(|| {
+            FinanceError::provider_error(finance_query_base::Provider::Nasdaq, "bad day")
+        })
+        .await
         .unwrap();
         assert_eq!(entries.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_retriable_failure_fails_the_whole_range() {
+        let result = range_with_day_two_failing(|| FinanceError::rate_limited(None)).await;
+        assert!(
+            matches!(result, Err(FinanceError::RateLimited { .. })),
+            "{result:?}"
+        );
     }
 
     #[test]

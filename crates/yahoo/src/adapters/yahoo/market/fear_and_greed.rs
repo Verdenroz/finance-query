@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::models::sentiment::{FearAndGreed, FearGreedLabel};
+use finance_query_base::support::common::check_status;
 
 const BASE_URL: &str = "https://api.alternative.me/fng";
 
@@ -123,10 +124,7 @@ async fn fetch_raw(limit: u32, base_url: &str) -> Result<FearAndGreedApiResponse
         .send()
         .await?;
 
-    let status = response.status().as_u16();
-    if !response.status().is_success() {
-        return Err(FinanceError::external_api(status).with_service("alternative.me"));
-    }
+    check_status(None, response.status()).map_err(|e| e.with_service("alternative.me"))?;
 
     Ok(response.json().await?)
 }
@@ -304,5 +302,30 @@ mod tests {
 
         let err = fetch_raw(1, &base).await.unwrap_err();
         assert!(matches!(err, FinanceError::ExternalApi { status: 500, .. }));
+    }
+
+    async fn status_failure(status: usize) -> FinanceError {
+        let mut server = mockito::Server::new_async().await;
+        let base = format!("{}/fng", server.url());
+        let _m = server
+            .mock("GET", "/fng")
+            .match_query(mockito::Matcher::Any)
+            .with_status(status)
+            .create_async()
+            .await;
+
+        fetch_raw(1, &base).await.unwrap_err()
+    }
+
+    #[tokio::test]
+    async fn fetch_raw_reports_a_429_as_rate_limited() {
+        let err = status_failure(429).await;
+        assert!(matches!(err, FinanceError::RateLimited { .. }), "{err:?}");
+    }
+
+    #[tokio::test]
+    async fn fetch_raw_does_not_retry_a_403() {
+        let err = status_failure(403).await;
+        assert!(!err.is_retriable(), "{err:?}");
     }
 }

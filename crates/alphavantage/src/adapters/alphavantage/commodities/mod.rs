@@ -73,20 +73,33 @@ pub(crate) async fn fetch_commodity(
 pub async fn fetch_commodities_quote_response(
     symbol: &str,
 ) -> Result<finance_query_base::models::commodities::CommodityQuote> {
-    let series = fetch_commodity(symbol, Some("daily")).await?;
-    Ok(series_to_quote(symbol, series))
+    let interval = finest_interval(symbol);
+    let series = fetch_commodity(symbol, Some(interval))
+        .await
+        .map_err(|error| super::unknown_symbol(symbol, error))?;
+    Ok(series_to_quote(symbol, series, interval == "daily"))
+}
+
+/// The finest interval Alpha Vantage serves for `function`: daily for oil and
+/// gas, monthly for the metal, crop and index series.
+fn finest_interval(function: &str) -> &'static str {
+    match function {
+        "WTI" | "BRENT" | "NATURAL_GAS" => "daily",
+        _ => "monthly",
+    }
 }
 
 /// Map a commodity series to the canonical
 /// [`CommodityQuote`](finance_query_base::models::commodities::CommodityQuote), deriving
-/// change from the two most recent data points that have a value.
+/// change from the two most recent data points that have a value when `daily`.
 fn series_to_quote(
     symbol: &str,
     series: CommoditySeriesDTO,
+    daily: bool,
 ) -> finance_query_base::models::commodities::CommodityQuote {
     let mut values = series.data.iter().filter_map(|point| point.value);
     let (price, change, change_percent) = match (values.next(), values.next()) {
-        (Some(l), Some(p)) if p != 0.0 => {
+        (Some(l), Some(p)) if daily && p != 0.0 => {
             let chg = l - p;
             (Some(l), Some(chg), Some((chg / p) * 100.0))
         }
@@ -172,11 +185,118 @@ mod tests {
 
         // Mocked HTTP → parse → canonical CommodityQuote, covering the full
         // fetch_commodities_quote_response pipeline without a network call.
-        let quote = series_to_quote("WTI", series);
+        let quote = series_to_quote("WTI", series, true);
         assert_eq!(quote.symbol, "WTI");
         assert_eq!(quote.unit.as_deref(), Some("dollars per barrel"));
         assert_eq!(quote.price, Some(72.68));
         assert!(quote.change.is_none(), "single point has no change");
+    }
+
+    #[tokio::test]
+    async fn an_unknown_commodity_function_is_symbol_not_found() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "GOLD".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"Error Message":"This API function (GOLD) does not exist."}"#)
+            .create_async()
+            .await;
+
+        let err =
+            super::super::with_mock_server(&server.url(), fetch_commodities_quote_response("GOLD"))
+                .await
+                .unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "GOLD"),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_invalid_key_on_a_commodity_is_an_authentication_failure() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::UrlEncoded(
+                "function".into(),
+                "WTI".into(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(r#"{"Error Message": "the parameter apikey is invalid or missing. Please claim your free API key on (https://www.alphavantage.co/support/#api-key). It should take less than 20 seconds."}"#)
+            .create_async()
+            .await;
+
+        let err =
+            super::super::with_mock_server(&server.url(), fetch_commodities_quote_response("WTI"))
+                .await
+                .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::AuthenticationFailed { .. }),
+            "{err:?}"
+        );
+    }
+
+    async fn quote_from(function: &str, interval: &str) -> CommodityQuoteResult {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/query")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("function".into(), function.into()),
+                mockito::Matcher::UrlEncoded("interval".into(), interval.into()),
+            ]))
+            .with_header("content-type", "application/json")
+            .with_body(
+                serde_json::json!({
+                    "name": function,
+                    "interval": interval,
+                    "unit": "dollars",
+                    "data": [
+                        { "date": "2024-02-01", "value": "80.0" },
+                        { "date": "2024-01-01", "value": "70.0" }
+                    ]
+                })
+                .to_string(),
+            )
+            .create_async()
+            .await;
+        super::super::with_mock_server(&server.url(), fetch_commodities_quote_response(function))
+            .await
+    }
+
+    type CommodityQuoteResult = Result<finance_query_base::models::commodities::CommodityQuote>;
+
+    #[tokio::test]
+    async fn oil_and_gas_quotes_use_daily_points_for_the_change() {
+        for function in ["WTI", "BRENT", "NATURAL_GAS"] {
+            let quote = quote_from(function, "daily").await.unwrap();
+            assert_eq!(quote.price, Some(80.0), "{function}");
+            assert_eq!(quote.change, Some(10.0), "{function}");
+        }
+    }
+
+    #[tokio::test]
+    async fn monthly_only_quotes_have_a_price_but_no_change() {
+        for function in [
+            "COPPER",
+            "ALUMINUM",
+            "WHEAT",
+            "CORN",
+            "COTTON",
+            "SUGAR",
+            "COFFEE",
+            "ALL_COMMODITIES",
+        ] {
+            let quote = quote_from(function, "monthly").await.unwrap();
+            assert_eq!(quote.price, Some(80.0), "{function}");
+            assert_eq!(quote.change, None, "{function}");
+            assert_eq!(quote.change_percent, None, "{function}");
+        }
     }
 
     fn wti_series(data: serde_json::Value) -> CommoditySeriesDTO {
@@ -197,6 +317,7 @@ mod tests {
                 {"date": "2024-01-02", "value": 74.0},
                 {"date": "2024-01-01", "value": 72.0}
             ])),
+            true,
         );
         assert_eq!(quote.symbol, "WTI");
         assert_eq!(quote.name.as_deref(), Some("WTI"));
@@ -217,6 +338,7 @@ mod tests {
                 {"date": "2024-01-02", "value": null},
                 {"date": "2024-01-01", "value": 72.0}
             ])),
+            true,
         );
         assert_eq!(quote.price, Some(74.0));
         assert_eq!(quote.change, Some(2.0));
@@ -227,6 +349,7 @@ mod tests {
         let quote = series_to_quote(
             "WTI",
             wti_series(serde_json::json!([{"date": "2024-01-02", "value": 74.0}])),
+            true,
         );
         assert_eq!(quote.price, Some(74.0));
         assert!(quote.change.is_none());
@@ -240,6 +363,7 @@ mod tests {
                 {"date": "2024-01-02", "value": 74.0},
                 {"date": "2024-01-01", "value": null}
             ])),
+            true,
         );
         assert_eq!(quote.price, Some(74.0));
         assert!(quote.change.is_none());
@@ -254,6 +378,7 @@ mod tests {
                 {"date": "2024-01-02", "value": 74.0},
                 {"date": "2024-01-01", "value": 0.0}
             ])),
+            true,
         );
         assert_eq!(quote.price, Some(74.0));
         assert!(quote.change.is_none(), "division by zero prev is avoided");
@@ -261,7 +386,7 @@ mod tests {
 
     #[test]
     fn series_to_quote_empty_series_yields_no_values() {
-        let quote = series_to_quote("WTI", wti_series(serde_json::json!([])));
+        let quote = series_to_quote("WTI", wti_series(serde_json::json!([])), true);
         assert!(quote.price.is_none());
         assert!(quote.change.is_none());
     }
