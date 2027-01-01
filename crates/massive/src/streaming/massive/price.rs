@@ -245,13 +245,12 @@ fn extreme(current: Option<f64>, next: Option<f64>, pick: fn(f64, f64) -> f64) -
     }
 }
 
-/// Quote currency for pair-shaped symbols (`BTC-USD`, `EUR/USD`).
+/// Quote currency for pair-shaped symbols (`BTC-USD`, `BTC-USDT`, `EUR/USD`);
+/// USD for a bare symbol.
 fn default_currency(symbol: &str) -> &str {
     symbol
-        .rsplit(['-', '/'])
-        .next()
-        .filter(|q| q.len() == 3 && *q != symbol)
-        .unwrap_or("USD")
+        .rsplit_once(['-', '/'])
+        .map_or("USD", |(_, quote)| quote)
 }
 
 #[cfg(test)]
@@ -293,6 +292,18 @@ mod tests {
         assert_eq!(snapshot.symbol, "BTC-USD");
         assert_eq!(snapshot.quote_type, QuoteType::Cryptocurrency);
         assert_eq!(snapshot.currency.as_deref(), Some("USD"));
+    }
+
+    #[test]
+    fn a_pair_reports_its_quote_currency_whatever_its_length() {
+        let mut merger = PriceMerger::new(AssetClass::Crypto);
+        let frame = r#"[{"ev":"XT","pair":"BTC-USDT","p":65000.5,"s":0.25,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("crypto trade dropped");
+        assert_eq!(snapshot.currency.as_deref(), Some("USDT"));
+        assert_eq!(default_currency("EUR/USD"), "USD");
+        assert_eq!(default_currency("AAPL"), "USD");
     }
 
     #[test]
@@ -807,6 +818,50 @@ mod tests {
         merger.on_unsubscribe(&["EUR-USD".to_string()], &HashSet::new());
 
         assert!(merger.snapshots.is_empty());
+    }
+
+    #[test]
+    fn alerts_fire_on_any_spelling_the_stream_accepts() {
+        use finance_query_base::streaming::{AlertCondition, AlertEvaluator, AlertRule};
+
+        for (class, subscription, rule, frame) in [
+            (
+                AssetClass::Indices,
+                "SPX",
+                "SPX",
+                r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1}]"#,
+            ),
+            (
+                AssetClass::Indices,
+                "SPX",
+                "I:SPX",
+                r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1}]"#,
+            ),
+            (
+                AssetClass::Forex,
+                "EUR-USD",
+                "EUR-USD",
+                r#"[{"ev":"C","p":"EUR/USD","a":1.09,"b":1.08,"t":1}]"#,
+            ),
+            (
+                AssetClass::Forex,
+                "EUR/USD",
+                "EUR/USD",
+                r#"[{"ev":"C","p":"EUR/USD","a":1.09,"b":1.08,"t":1}]"#,
+            ),
+        ] {
+            let mut merger = PriceMerger::new(class);
+            merger.on_subscriptions(&[class.wire_symbol(subscription)]);
+            let mut evaluator =
+                AlertEvaluator::new([AlertRule::new(rule, AlertCondition::PriceAbove(1.0))]);
+            let fired: Vec<_> = merger
+                .on_event(events(frame).remove(0))
+                .iter()
+                .flat_map(|update| evaluator.evaluate(update))
+                .collect();
+
+            assert_eq!(fired.len(), 1, "{subscription} {rule}");
+        }
     }
 
     #[test]

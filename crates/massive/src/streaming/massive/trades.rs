@@ -63,7 +63,7 @@ impl StreamSource<TradeTick> for MassiveTradeSource {
                 broadcast_tx,
                 command_rx,
                 ready,
-                Decode(|msg| to_tick(self.class, msg).into_iter().collect()),
+                Decode::new(|msg| to_tick(self.class, msg).into_iter().collect()),
             ))
             .await
     }
@@ -90,6 +90,23 @@ pub(crate) fn to_tick(class: AssetClass, msg: MassiveMessage) -> Option<TradeTic
 mod tests {
     use super::*;
     use crate::adapters::massive::websocket::parse_messages;
+    use crate::streaming::massive::SessionHandler;
+
+    #[test]
+    fn prints_for_unsubscribed_symbols_are_dropped() {
+        let mut decode = Decode::new(|msg| to_tick(AssetClass::Stocks, msg).into_iter().collect());
+        decode.on_subscriptions(&["AAPL".to_string()]);
+        let frame = r#"[{"ev":"T","sym":"MSFT","p":400.0,"s":1,"t":1},
+                        {"ev":"T","sym":"AAPL","p":186.19,"s":1,"t":2}]"#;
+
+        let ticks: Vec<TradeTick> = parse_messages(frame)
+            .into_iter()
+            .flat_map(|msg| decode.on_event(msg))
+            .collect();
+
+        assert_eq!(ticks.len(), 1, "{ticks:?}");
+        assert_eq!(ticks[0].symbol, "AAPL");
+    }
 
     #[test]
     fn every_print_in_a_frame_becomes_a_tick() {
