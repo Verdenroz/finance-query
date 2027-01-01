@@ -56,7 +56,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // same-bar close-fill bias (mirrors single-symbol engine).
         let (has_position, fill_open, fill_ts) = {
             let state = symbol_state(states, sym)?;
-            let idx = state.ts_index[&signal_bar];
+            let idx = state.index_of(signal_bar);
             let next = state.candles.get(idx + 1).map(|c| (c.open, c.timestamp));
             (
                 state.position.is_some(),
@@ -127,7 +127,7 @@ pub(super) fn open_pending_entries<S: Strategy>(
         // symbol's own series and closed trades as of the signal bar.
         let fraction = {
             let state = symbol_state(states, sym)?;
-            let idx = state.ts_index[&signal_bar];
+            let idx = state.index_of(signal_bar);
             let ctx = helper_engine.build_sizing_context(idx, &state.sizing_series, &state.trades);
             config.base.sizing_fraction(entry_price, &ctx)
         };

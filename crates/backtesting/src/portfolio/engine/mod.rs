@@ -138,19 +138,10 @@ impl PortfolioEngine {
             let strategy_name = strategy.name().to_string();
             strategy.setup(IndicatorSeries::new(indicators, &sink))?;
             let sizing_series = helper_engine.compute_sizing_series(&data.candles);
-            let ts_index: HashMap<BarKey, usize> = data
-                .candles
-                .iter()
-                .enumerate()
-                .scan(None::<BarKey>, |prev, (i, c)| {
-                    let bar = match *prev {
-                        Some((ts, n)) if ts == c.timestamp => (ts, n + 1),
-                        _ => (c.timestamp, 0),
-                    };
-                    *prev = Some(bar);
-                    Some((bar, i))
-                })
-                .collect();
+            let mut ts_index: HashMap<i64, usize> = HashMap::with_capacity(data.candles.len());
+            for (i, c) in data.candles.iter().enumerate() {
+                ts_index.entry(c.timestamp).or_insert(i);
+            }
 
             // Pre-compute the expected per-symbol capital allocation so that
             // per-symbol equity, return %, and Sharpe are relative to the
@@ -193,10 +184,9 @@ impl PortfolioEngine {
         }
 
         // ── Build master timeline (union of all symbol bars) ───────────────────
-        let master_timeline: BTreeSet<BarKey> = states
-            .values()
-            .flat_map(|s| s.ts_index.keys().copied())
-            .collect();
+        let mut master_timeline: Vec<BarKey> = states.values().flat_map(|s| s.bar_keys()).collect();
+        master_timeline.sort_unstable();
+        master_timeline.dedup();
 
         // ── Shared portfolio state ─────────────────────────────────────────────
         let mut cash = initial_capital;
@@ -222,7 +212,7 @@ impl PortfolioEngine {
             active_symbols.extend(
                 symbols
                     .iter()
-                    .filter(|sym| states[*sym].ts_index.contains_key(&bar)),
+                    .filter(|sym| states[*sym].bar_index(bar).is_some()),
             );
 
             // --- Step 0: fill orders whose symbol trades on this bar ---------
@@ -231,7 +221,7 @@ impl PortfolioEngine {
             let mut i = 0;
             while i < queued.len() {
                 let order = &queued[i];
-                if !states[order.symbol].ts_index.contains_key(&bar) {
+                if states[order.symbol].bar_index(bar).is_none() {
                     i += 1;
                 } else if order.is_entry() {
                     due_entries.push(queued.remove(i));
@@ -299,7 +289,7 @@ impl PortfolioEngine {
 
             for &sym in &active_symbols {
                 let state = symbol_state_mut(&mut states, sym)?;
-                let candle_idx = state.ts_index[&bar];
+                let candle_idx = state.index_of(bar);
                 let close = state.candles[candle_idx].close;
 
                 if financing_enabled
@@ -341,7 +331,7 @@ impl PortfolioEngine {
                 for &sym in &active_symbols {
                     let state = symbol_state_mut(&mut states, sym)?;
                     if let Some(pos) = state.position.as_ref() {
-                        let close = state.candles[state.ts_index[&bar]].close;
+                        let close = state.candles[state.index_of(bar)].close;
                         let leverage = pos.quantity * close / marked_equity;
                         state.sym_max_leverage = state.sym_max_leverage.max(leverage);
                     }
@@ -387,7 +377,7 @@ impl PortfolioEngine {
                             let gross = pos.quantity * close;
                             gross_total += gross;
                             any_short |= pos.is_short();
-                            let replace = s.ts_index.contains_key(&bar)
+                            let replace = s.bar_index(bar).is_some()
                                 && match &largest {
                                     Some((lsym, lgross, _)) => {
                                         gross > *lgross || (gross == *lgross && sym < lsym)
@@ -445,7 +435,7 @@ impl PortfolioEngine {
             // Record per-symbol equity curves for symbols active this bar
             for &sym in &active_symbols {
                 let state = symbol_state_mut(&mut states, sym)?;
-                let candle_idx = state.ts_index[&bar];
+                let candle_idx = state.index_of(bar);
                 let close = state.candles[candle_idx].close;
                 let unrealized = state
                     .position
@@ -492,7 +482,7 @@ impl PortfolioEngine {
             // any signal below queues a fill at the next open.
             for &sym in &active_symbols {
                 let state = symbol_state_mut(&mut states, sym)?;
-                if let Some(ex_bar) = state.candles.get(state.ts_index[&bar] + 1) {
+                if let Some(ex_bar) = state.candles.get(state.index_of(bar) + 1) {
                     credit_dividends(
                         &mut state.position,
                         ex_bar,

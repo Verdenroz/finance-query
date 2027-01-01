@@ -18,7 +18,8 @@ pub(super) type BarKey = (i64, usize);
 pub(super) struct SymbolState<'m, S: Strategy> {
     pub(super) candles: Vec<Candle>,
     pub(super) dividends: Vec<Dividend>,
-    pub(super) ts_index: HashMap<BarKey, usize>,
+    /// First candle index at each timestamp.
+    pub(super) ts_index: HashMap<i64, usize>,
     pub(super) indicators: &'m SeriesMap,
     pub(super) slots: SlotTable<'m>,
     pub(super) sizing_series: SizingSeries,
@@ -50,6 +51,34 @@ pub(super) struct SymbolState<'m, S: Strategy> {
     pub(super) bars_per_year: f64,
     /// Name of the strategy used for this symbol (for reporting).
     pub(super) strategy_name: String,
+}
+
+impl<S: Strategy> SymbolState<'_, S> {
+    /// Candle index of `bar`, or `None` when the symbol has no such bar.
+    pub(super) fn bar_index(&self, (ts, occurrence): BarKey) -> Option<usize> {
+        let idx = self.ts_index.get(&ts)? + occurrence;
+        self.candles
+            .get(idx)
+            .filter(|c| c.timestamp == ts)
+            .map(|_| idx)
+    }
+
+    /// Candle index of `bar`, which must be one of the symbol's bars.
+    pub(super) fn index_of(&self, (ts, occurrence): BarKey) -> usize {
+        self.ts_index[&ts] + occurrence
+    }
+
+    /// The key of every candle, in order.
+    pub(super) fn bar_keys(&self) -> impl Iterator<Item = BarKey> + '_ {
+        self.candles.iter().scan(None::<BarKey>, |prev, c| {
+            let bar = match *prev {
+                Some((ts, n)) if ts == c.timestamp => (ts, n + 1),
+                _ => (c.timestamp, 0),
+            };
+            *prev = Some(bar);
+            Some(bar)
+        })
+    }
 }
 
 /// Notional available to a new entry: equity times `max_leverage` minus
@@ -123,8 +152,8 @@ pub(super) fn close_at_or_before<S: Strategy>(
 
 /// Number of the symbol's bars at or before `bar` on the timeline.
 fn bars_through<S: Strategy>(state: &SymbolState<'_, S>, bar: BarKey) -> usize {
-    match state.ts_index.get(&bar) {
-        Some(&idx) => idx + 1,
+    match state.bar_index(bar) {
+        Some(idx) => idx + 1,
         None => state.candles.partition_point(|c| c.timestamp <= bar.0),
     }
 }

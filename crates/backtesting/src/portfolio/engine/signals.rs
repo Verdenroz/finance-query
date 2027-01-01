@@ -140,7 +140,7 @@ pub(super) fn dispatch_bar_signals<'a, S: Strategy>(
         // to the enclosing `for` loop even from inside a plain block.
         let candle_idx = {
             let state = symbol_state_mut(states, sym)?;
-            let idx = state.ts_index[&bar];
+            let idx = state.index_of(bar);
             if idx < state.warmup.saturating_sub(1) {
                 continue;
             }
@@ -209,7 +209,7 @@ pub(super) fn fill_order<S: Strategy>(
         0.0
     };
     let state = symbol_state_mut(states, symbol)?;
-    let candle_idx = state.ts_index[&signal_bar];
+    let candle_idx = state.index_of(signal_bar);
     let fill_candle = state.candles.get(candle_idx + 1).cloned();
 
     match signal.direction {
