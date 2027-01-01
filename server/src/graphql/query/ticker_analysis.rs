@@ -76,7 +76,7 @@ impl TickerAnalysisQuery {
         .await
     }
 
-    /// Earnings-surprise history (currently FMP and Alpha Vantage).
+    /// Earnings-surprise history (Yahoo, Alpha Vantage, or FMP).
     #[graphql(complexity = "SYMBOL_COMPLEXITY + child_complexity")]
     async fn earnings_surprises(&self, ctx: &Context<'_>) -> Result<GqlEarningsSurpriseHistory> {
         let state = ctx.data::<AppState>()?;
