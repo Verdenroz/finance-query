@@ -299,6 +299,28 @@ mod tests {
     use super::*;
     use finance_query_base::error::FinanceError;
 
+    #[tokio::test]
+    async fn an_unknown_symbol_is_symbol_not_found_at_every_series() {
+        for (interval, range) in [
+            (Interval::OneHour, TimeRange::OneDay),
+            (Interval::OneDay, TimeRange::OneMonth),
+            (Interval::OneWeek, TimeRange::OneYear),
+            (Interval::OneMonth, TimeRange::Max),
+        ] {
+            let (server, _mock) = crate::adapters::alphavantage::invalid_api_call_server().await;
+            let err = crate::adapters::alphavantage::with_mock_server(
+                &server.url(),
+                fetch_chart_response("NOPE", interval, range),
+            )
+            .await
+            .unwrap_err();
+            assert!(
+                matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "NOPE"),
+                "{interval:?}: {err:?}"
+            );
+        }
+    }
+
     fn entry(timestamp: &str, close: f64) -> TimeSeriesEntryDTO {
         TimeSeriesEntryDTO {
             timestamp: timestamp.to_string(),

@@ -82,6 +82,10 @@ impl AlphaVantageClient {
     fn check_error_payload(json: &Value, api_key: &str, symbol: Option<&str>) -> Result<()> {
         if let Some(error_msg) = json.get("Error Message").and_then(|v| v.as_str()) {
             let error_msg = redact_key(error_msg, api_key);
+            if is_auth_error(&error_msg.to_ascii_lowercase()) {
+                return Err(FinanceError::authentication_failed(error_msg)
+                    .with_provider(Provider::AlphaVantage));
+            }
             return Err(match symbol {
                 Some(symbol) => FinanceError::symbol_not_found(symbol, error_msg),
                 None => FinanceError::invalid_parameter("function", error_msg),
@@ -431,6 +435,37 @@ mod tests {
             .get("GLOBAL_QUOTE", &[("symbol", "IBM")])
             .await
             .unwrap_err()
+    }
+
+    const INVALID_KEY: &str = r#"{"Error Message": "the parameter apikey is invalid or missing. Please claim your free API key on (https://www.alphavantage.co/support/#api-key). It should take less than 20 seconds."}"#;
+
+    #[tokio::test]
+    async fn an_invalid_key_error_message_is_an_authentication_failure() {
+        let err = error_for(INVALID_KEY).await;
+        assert!(
+            matches!(err, FinanceError::AuthenticationFailed { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_invalid_api_call_stays_an_invalid_parameter() {
+        let mut server = mockito::Server::new_async().await;
+        let _mock = server
+            .mock("GET", "/")
+            .match_query(mockito::Matcher::Any)
+            .with_status(200)
+            .with_body(r#"{"Error Message": "Invalid API call. Please retry or visit the documentation (https://www.alphavantage.co/documentation/) for REAL_GDP."}"#)
+            .create_async()
+            .await;
+        let err = client("test-key", &server.url())
+            .get("REAL_GDP", &[])
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
     }
 
     #[tokio::test]

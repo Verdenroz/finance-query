@@ -17,7 +17,8 @@ pub async fn exchange_rate(from_currency: &str, to_currency: &str) -> Result<Exc
                 ("to_currency", to_currency),
             ],
         )
-        .await?;
+        .await
+        .map_err(|error| super::unknown_symbol(&format!("{from_currency}{to_currency}"), error))?;
     parse_exchange_rate(&json, from_currency, to_currency)
 }
 
@@ -123,6 +124,19 @@ fn parse_av_datetime(dt_str: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn an_unknown_currency_pair_is_symbol_not_found() {
+        let (server, _mock) = super::super::invalid_api_call_server().await;
+        let err =
+            super::super::with_mock_server(&server.url(), fetch_forex_quote_response("XQZ", "JPY"))
+                .await
+                .unwrap_err();
+        assert!(
+            matches!(&err, FinanceError::SymbolNotFound { symbol: Some(s), .. } if s == "XQZJPY"),
+            "{err:?}"
+        );
+    }
 
     #[test]
     fn rate_to_canonical_maps_bid_ask_and_uppercases_symbol() {
