@@ -1334,9 +1334,9 @@ impl Ticker {
     ///
     /// Combines earnings, ex-dividend and dividend-payment dates with standard
     /// monthly options expirations, plus, when an `ECONOMIC` provider serves
-    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …). The
-    /// window runs from midnight UTC of today's New York date through the end
-    /// of `until` (UTC), and events are sorted ascending by timestamp.
+    /// release dates, a curated set of major economic releases (CPI, NFP, GDP, …).
+    /// An event is kept when its `date`, a UTC calendar day, falls from today's
+    /// New York date through `until`. Events are sorted ascending by timestamp.
     ///
     /// A symbol with no listed options contributes no expiration events rather
     /// than failing the call.

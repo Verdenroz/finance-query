@@ -370,7 +370,7 @@ Support levels, swing points and transformed candles.
 - ATR seeds with the mean true range of the first `period` bars, taking high minus low for the first bar, so its first value is at index `period - 1`. TA-Lib starts one bar later.
 - CMO sums gains and losses over the window without smoothing, as Chande defined it. TA-Lib applies Wilder smoothing.
 - Aroon looks back over the current bar and the `period` bars before it, so each line ranges from 0 to 100.
-- Parabolic SAR follows Wilder's rules as TA-Lib implements them. The trend starts long when the second close is above the first, the SAR never enters the two prior bars' range, and the trend reverses when a bar's low (long) or high (short) reaches the SAR.
+- Parabolic SAR follows Wilder's rules. The trend starts long when the second close is above the first, the first value is at index 2, the SAR never enters the two prior bars' range, and the trend reverses when a bar's low (long) or high (short) reaches the SAR. TA-Lib picks the starting trend from the first two bars' directional movement and starts one bar earlier.
 - VWAP accumulates from the first bar of the series with no session reset. Pass one session's bars for a session VWAP.
 - ZigZag's threshold is a fraction: 0.05 means 5%. Every point but the last is confirmed by a reversal of at least that size. The last point is the extreme of the swing still in progress and moves while that swing extends.
 - Ichimoku stores a leading span value computed at bar `i` at index `i + displacement`; TradingView plots it one bar earlier. The lagging span at index `j` holds `close[j + lagging]`, so its last `lagging` slots are `None` and the summary's `lagging_span` is the latest close.
@@ -758,9 +758,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     - Fetch the minimum time range your indicators need to calculate
     - Pattern match on `Option<T>` before using indicator values
     - Indicators need a minimum number of data points to calculate:
-        - Most 14-period indicators need 14+ candles
-        - MACD needs 35 candles (26 for the slow EMA, then 9 for the signal)
-        - Ichimoku needs 52 candles (the Senkou Span B period)
+        - A 14-period indicator needs at least 14 candles; RSI, MFI, CMO, Aroon and Choppiness need 15, and ADX needs 28
+        - MACD needs 34 candles (26 for the slow EMA, then 8 more for the 9-bar signal)
+        - Ichimoku computes from 52 candles (the Senkou Span B period), but its leading spans need 78 (52 plus the 26-bar displacement)
         - Short-period indicators (SMA/EMA 10) need at least 10 candles
         - Candlestick patterns need 3+ candles for three-bar patterns
         - With insufficient data, the indicator returns `None`

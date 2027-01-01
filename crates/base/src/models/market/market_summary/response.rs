@@ -31,7 +31,7 @@ pub struct MarketSummaryQuote {
     /// Regular market change
     #[serde(default)]
     pub regular_market_change: Option<FormattedValue<f64>>,
-    /// Regular market change percent
+    /// Regular market change in percent points (`1.2` is 1.2%)
     #[serde(default)]
     pub regular_market_change_percent: Option<FormattedValue<f64>>,
     /// Regular market previous close

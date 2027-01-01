@@ -39,7 +39,9 @@ pub struct PortfolioResult {
     /// differ from a standalone run of the strategy on that symbol: entries are
     /// skipped when `max_total_positions` is reached or buying power runs out,
     /// and position sizes depend on the capital the symbols share.
-    /// Entries follow the input symbol order.
+    /// Entries follow the input symbol order. Each result's `initial_capital`
+    /// is that allocation target, while its `config.initial_capital` stays the
+    /// portfolio's starting capital.
     pub symbols: IndexMap<String, BacktestResult>,
 
     /// Combined portfolio equity curve over the entire backtest period.

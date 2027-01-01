@@ -3860,7 +3860,7 @@ type GqlTicker {
 	): GqlQuote!
 	chart(		interval: GqlInterval! = ONE_DAY,		range: GqlTimeRange! = ONE_MONTH,
 		"""
-		Start date as Unix timestamp (seconds). When provided, overrides `range`.
+		Start date as Unix timestamp (seconds). When provided, overrides `range`, and `end` must be after it.
 		"""
 		start: Int,
 		"""

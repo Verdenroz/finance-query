@@ -155,8 +155,8 @@ On Massive streams a non-finite price carries no value, and neither does a price
 
 | Asset class | Fields |
 |-------------|--------|
-| Stocks, options, futures, crypto | `price` (the midpoint of each two-sided quote until the symbol's first trade, then the last trade), `last_size`, `exchange`, `bid`, `bid_size`, `ask`, `ask_size`, `currency`, `timestamp_ms` |
-| Forex | `price` (quote midpoint, or the per-minute aggregate close), `bid`, `ask`, `day_high` and `day_low` (the range of the aggregates received since subscribing), `currency`, `timestamp_ms` |
+| Stocks, options, futures, crypto | `price` (the midpoint of each two-sided quote until the symbol's first trade, then the last trade), `last_size`, `exchange` (Massive's numeric exchange id, e.g. `"4"`), `bid`, `bid_size`, `ask`, `ask_size`, `currency`, `timestamp_ms` |
+| Forex | `price` (quote midpoint, or the per-minute aggregate close), `bid`, `ask`, `day_high` and `day_low` (the range of the aggregates received since the stream last connected, reset by a reconnect), `currency`, `timestamp_ms` |
 | Indices | `price`, `currency`, `timestamp_ms` |
 
 No Massive price stream sets `day_volume`, `open_price`, `change`, `change_percent`, `previous_close`, `market_hours` or `price_hint`. A forex quote with one side missing keeps the previous `price`.
@@ -186,7 +186,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Errors
 
-Every stream yields `Result` items. Problems the stream recovers from by itself stay internal: a dropped or server-closed connection that reconnects, a frame that cannot be decoded and is skipped, a poll that fails and is retried on the next interval. When the stream cannot continue, it yields one `Err` and then ends:
+Every stream yields `Result` items. Problems the stream recovers from by itself stay internal: a dropped or server-closed connection that reconnects, a frame that cannot be decoded and is skipped, a poll that fails and is retried on the next interval. A symbol or series the provider does not know is not reported either: the stream yields no error and no updates for it. When the stream cannot continue, it yields one `Err` and then ends:
 
 | Stream | Ends with |
 |--------|-----------|

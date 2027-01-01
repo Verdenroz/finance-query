@@ -88,7 +88,8 @@ pub struct PriceUpdate {
     /// Currency code (e.g., "USD"), absent when not provided.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
-    /// Exchange code (e.g., "NMS", "NYQ"), absent when not provided.
+    /// Exchange code (e.g., "NMS", "NYQ"), absent when not provided. On a Massive stream it is
+    /// Massive's numeric exchange id as a string (e.g., "4").
     #[serde(skip_serializing_if = "Option::is_none")]
     pub exchange: Option<String>,
     /// Asset type of the instrument.
@@ -103,10 +104,12 @@ pub struct PriceUpdate {
     /// Day's trading volume, absent when not provided. Massive price streams never set it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_volume: Option<f64>,
-    /// Day's high price, absent when not provided.
+    /// Day's high price, absent when not provided. On a Massive forex stream it is the highest
+    /// aggregate high since the stream last connected, so a reconnect resets it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_high: Option<f64>,
-    /// Day's low price, absent when not provided.
+    /// Day's low price, absent when not provided. On a Massive forex stream it is the lowest
+    /// aggregate low since the stream last connected, so a reconnect resets it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_low: Option<f64>,
     /// Price change from the previous close, absent when not provided. Massive price streams

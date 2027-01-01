@@ -41,6 +41,10 @@ impl BacktestResult {
     /// For capital-independent comparisons across tags prefer:
     /// `profit_factor`, `win_rate`, `avg_win_return`, `avg_loss_return`.
     ///
+    /// When the tagged trades span less than half a year, from the first entry
+    /// to the last exit, `annualized_return`, `calmar_ratio` and `martin_ratio`
+    /// are `None`.
+    ///
     /// # Sharpe / Sortino annualisation
     ///
     /// `bars_per_year` is inferred from the calendar span of the synthetic

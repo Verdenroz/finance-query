@@ -17,7 +17,7 @@ impl BacktestResult {
     ///
     /// # Statistical reliability
     ///
-    /// Sharpe and Sortino are computed from `window` return observations using
+    /// Each Sharpe ratio is computed from `window` return observations using
     /// sample variance (`n − 1` degrees of freedom).  Very small windows
     /// produce extreme and unreliable values: at least 30 bars is a
     /// practical lower bound; 60 to 252 is typical for daily backtests.
