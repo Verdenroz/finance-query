@@ -75,8 +75,9 @@ pub(super) const CURATED: &[CuratedSeries] = &[
     CuratedSeries {
         id: "OPERATING_CASH_BALANCE",
         dataset: "v1/accounting/dts/operating_cash_balance",
+        // The Daily Treasury Statement reports the closing balance in its "today" column.
         value_field: "open_today_bal",
-        filter: Some("account_type:eq:Treasury General Account (TGA) Opening Balance"),
+        filter: Some("account_type:eq:Treasury General Account (TGA) Closing Balance"),
         units: "Millions of US Dollars",
         frequency: SeriesFrequency::Daily,
     },
@@ -181,6 +182,20 @@ pub(super) fn to_canonical(
         })
         .map(|row| row.ok_or_else(date_error))
         .collect::<Result<Vec<_>>>()?;
+
+    if let Resolved::Passthrough { dataset, .. } = resolved
+        && observations
+            .windows(2)
+            .any(|pair| pair[0].date == pair[1].date)
+    {
+        return Err(FinanceError::invalid_parameter(
+            "series_id",
+            format!(
+                "dataset '{dataset}' stacks several series per date, so a single \
+                 column does not identify one value per date"
+            ),
+        ));
+    }
 
     Ok(init!(EconomicSeries {
         series_id: series_id.to_string(),
