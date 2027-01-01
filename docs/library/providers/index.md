@@ -363,7 +363,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 !!! note "Spark is Yahoo-only"
     `sparks()` is dispatched under the `CHART` capability, and Yahoo is the only built-in provider with a batch spark endpoint. Keep Yahoo in the `CHART` route if you call `sparks()`.
 
-Yahoo spells a preferred share with a dash and an uppercase `P` (`T-PC`, `ABR-PD`). A symbol with a lowercase `p` between an uppercase root and an optional uppercase series (`TpC`, `ABRpD`, `ABRp`) is sent to Yahoo as `T-PC`, `ABR-PD` or `ABR-P`, and its quotes, sparks and stream updates keep the spelling you passed.
+Yahoo spells a preferred share with a dash and an uppercase `P` (`T-PC`, `ABR-PD`). A symbol with a lowercase `p` between an uppercase root and an optional uppercase series (`TpC`, `ABRpD`, `ABRp`) is sent to Yahoo as `T-PC`, `ABR-PD` or `ABR-P`, and its quotes, sparks, charts, options chains, financial statements and stream updates keep the spelling you passed.
 
 ## Provider pages
 

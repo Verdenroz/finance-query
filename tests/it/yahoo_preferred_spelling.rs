@@ -1,4 +1,6 @@
-use finance_query::{Interval, Provider, Providers, TimeRange, format::Raw};
+use finance_query::{
+    Frequency, Interval, Provider, Providers, StatementType, TimeRange, format::Raw,
+};
 use mockito::{Matcher, Mock, Server, ServerGuard};
 use serde_json::json;
 
@@ -175,4 +177,106 @@ async fn a_preferred_shaped_symbol_yahoo_lacks_is_not_found() {
     );
     assert_eq!(response.errors.keys().collect::<Vec<_>>(), ["AApL"]);
     preferred.assert_async().await;
+}
+
+async fn preferred_only(server: &mut ServerGuard, path: &str, body: serde_json::Value) -> Mock {
+    server
+        .mock("GET", path)
+        .match_query(Matcher::Any)
+        .with_body(body.to_string())
+        .expect(1)
+        .create_async()
+        .await
+}
+
+#[tokio::test]
+async fn a_preferred_share_chart_keeps_the_callers_label() {
+    let mut server = Server::new_async().await;
+    let providers = yahoo(&mut server).await;
+    let chart = preferred_only(
+        &mut server,
+        "/v8/finance/chart/T-PC",
+        json!({"chart": {"result": [{
+            "meta": {"symbol": "T-PC", "currency": "USD"},
+            "timestamp": [1705276800],
+            "indicators": {"quote": [{
+                "open": [15.2], "high": [15.3], "low": [15.1], "close": [15.29], "volume": [10]
+            }]}
+        }], "error": null}}),
+    )
+    .await;
+
+    let response = providers
+        .ticker("TpC")
+        .build()
+        .await
+        .unwrap()
+        .chart(Interval::OneDay, TimeRange::OneMonth)
+        .await
+        .unwrap();
+
+    assert_eq!(response.symbol, "TpC");
+    assert_eq!(response.meta.symbol, "TpC");
+    chart.assert_async().await;
+}
+
+#[tokio::test]
+async fn a_preferred_share_options_chain_keeps_the_callers_label() {
+    let mut server = Server::new_async().await;
+    let providers = yahoo(&mut server).await;
+    let options = preferred_only(
+        &mut server,
+        "/v7/finance/options/T-PC",
+        json!({"optionChain": {"result": [{
+            "underlyingSymbol": "T-PC",
+            "expirationDates": [],
+            "options": []
+        }], "error": null}}),
+    )
+    .await;
+
+    let response = providers
+        .ticker("TpC")
+        .build()
+        .await
+        .unwrap()
+        .options(None)
+        .await
+        .unwrap();
+
+    assert_eq!(response.underlying_symbol.as_deref(), Some("TpC"));
+    options.assert_async().await;
+}
+
+#[tokio::test]
+async fn a_preferred_share_statement_keeps_the_callers_label() {
+    let mut server = Server::new_async().await;
+    let providers = yahoo(&mut server).await;
+    let timeseries = preferred_only(
+        &mut server,
+        "/ws/fundamentals-timeseries/v1/finance/timeseries/T-PC",
+        json!({"timeseries": {"result": [{
+            "meta": {"symbol": ["T-PC"], "type": ["annualTotalRevenue"]},
+            "timestamp": [1751241600],
+            "annualTotalRevenue": [{
+                "asOfDate": "2025-06-30",
+                "periodType": "12M",
+                "currencyCode": "USD",
+                "reportedValue": {"raw": 1.0, "fmt": "1"}
+            }]
+        }], "error": null}}),
+    )
+    .await;
+
+    let response = providers
+        .ticker("TpC")
+        .build()
+        .await
+        .unwrap()
+        .financials(StatementType::Income, Frequency::Annual)
+        .await
+        .unwrap();
+
+    assert_eq!(response.symbol, "TpC");
+    timeseries.assert_async().await;
 }

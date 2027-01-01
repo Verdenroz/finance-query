@@ -349,6 +349,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::chart::Chart> {
         use finance_query_base::error::FinanceError;
 
+        let requested = symbol.trim();
         let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching chart for {} ({}, {})",
@@ -398,12 +399,13 @@ impl YahooClient {
             .collect();
 
         let chart_meta = init!(finance_query_base::models::chart::ChartMeta {
+            symbol: super::common::label_for(requested, &meta.symbol),
             provider_id: Some(finance_query_base::Provider::Yahoo),
             ..meta.clone()
         });
 
         Ok(init!(finance_query_base::models::chart::Chart {
-            symbol: symbol.to_string(),
+            symbol: super::common::label_for(requested, symbol),
             meta: chart_meta,
             candles,
             interval: Some(interval),
@@ -425,6 +427,7 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::chart::Chart> {
         use finance_query_base::error::FinanceError;
 
+        let requested = symbol.trim();
         let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching chart for {} ({}, period1={}, period2={})",
@@ -478,12 +481,13 @@ impl YahooClient {
             .collect();
 
         let chart_meta = init!(finance_query_base::models::chart::ChartMeta {
+            symbol: super::common::label_for(requested, &meta.symbol),
             provider_id: Some(finance_query_base::Provider::Yahoo),
             ..meta.clone()
         });
 
         Ok(init!(finance_query_base::models::chart::Chart {
-            symbol: symbol.to_string(),
+            symbol: super::common::label_for(requested, symbol),
             meta: chart_meta,
             candles,
             interval: Some(interval),
@@ -565,6 +569,7 @@ impl YahooClient {
         statement_type: finance_query_types::constants::StatementType,
         frequency: finance_query_types::constants::Frequency,
     ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
+        let requested = symbol.trim();
         let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching {} {} financials for: {}",
@@ -586,12 +591,14 @@ impl YahooClient {
             .collect();
         let json = self.timeseries(symbol, &types).await?;
 
-        crate::adapters::yahoo::fundamentals::parse::parse_statement(
+        let mut statement = crate::adapters::yahoo::fundamentals::parse::parse_statement(
             json,
             symbol,
             statement_type,
             frequency,
-        )
+        )?;
+        statement.symbol = super::common::label_for(requested, &statement.symbol);
+        Ok(statement)
     }
 
     /// Dated series for `fields` over each `(prefix, code suffix)` period, such
@@ -654,6 +661,7 @@ impl YahooClient {
         symbol: &str,
         date: Option<i64>,
     ) -> Result<finance_query_base::models::options::Options> {
+        let requested = symbol.trim();
         let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching options for: {}", symbol);
 
@@ -669,7 +677,7 @@ impl YahooClient {
                 .map_err(|e| e.with_symbol(symbol))?
         };
         let envelope: super::options::OptionChainEnvelope = Self::json(response).await?;
-        Ok(envelope.into_options(symbol))
+        Ok(envelope.into_options(&super::common::label_for(requested, symbol)))
     }
 
     /// Get data from a predefined Yahoo Finance screener

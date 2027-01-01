@@ -35,6 +35,14 @@ pub fn requested_spelling<'a>(requested: &[&'a str], echo: &str) -> Option<&'a s
         .copied()
 }
 
+/// `echo`, or the caller's `requested` spelling when `echo` is its Yahoo
+/// spelling ([`requested_spelling`]).
+pub fn label_for(requested: &str, echo: &str) -> String {
+    requested_spelling(&[requested], echo)
+        .unwrap_or(echo)
+        .to_string()
+}
+
 /// Trim a single symbol, rejecting one that is empty or a bare dot segment,
 /// and spell it as Yahoo does ([`yahoo_symbol`])
 pub fn validate_symbol(symbol: &str) -> Result<Cow<'_, str>> {
@@ -101,6 +109,8 @@ mod tests {
         assert_eq!(requested_spelling(&requested, "T-PC"), Some("T-PC"));
         assert_eq!(requested_spelling(&["TpC", "TPC"], "T-PC"), Some("TpC"));
         assert_eq!(requested_spelling(&["AApL"], "AAPL"), None);
+        assert_eq!(label_for("TpC", "T-PC"), "TpC");
+        assert_eq!(label_for("aapl", "AAPL"), "AAPL");
     }
 
     #[test]
