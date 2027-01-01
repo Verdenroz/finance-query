@@ -1,4 +1,5 @@
 use crate::cache::{self, Cache};
+use finance_query::ticker_key;
 use finance_query::{Ticker, Tickers, TimeRange};
 use tracing::info;
 
@@ -10,7 +11,7 @@ pub async fn get_dividends(
     range: TimeRange,
     range_str: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("dividends", &[&symbol.to_uppercase(), range_str]);
+    let cache_key = Cache::key("dividends", &[&*ticker_key(symbol), range_str]);
     let symbol = symbol.to_string();
 
     cache
@@ -38,7 +39,7 @@ pub async fn get_splits(
     range: TimeRange,
     range_str: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("splits", &[&symbol.to_uppercase(), range_str]);
+    let cache_key = Cache::key("splits", &[&*ticker_key(symbol), range_str]);
     let symbol = symbol.to_string();
 
     cache
@@ -61,7 +62,7 @@ pub async fn get_capital_gains(
     range: TimeRange,
     range_str: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("capital-gains", &[&symbol.to_uppercase(), range_str]);
+    let cache_key = Cache::key("capital-gains", &[&*ticker_key(symbol), range_str]);
     let symbol = symbol.to_string();
 
     cache

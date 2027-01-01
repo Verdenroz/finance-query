@@ -3,7 +3,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::extract_batch_errors;
+use super::{exec_labelled_gql, exec_symbol_gql, extract_batch_errors, relabel_items_by_input};
 use crate::AppState;
 use crate::graphql::error::{
     bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
@@ -289,7 +289,11 @@ impl RootMetadataQuery {
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<GqlEdgarCik> {
         let state = ctx.data::<AppState>()?;
-        exec_gql(crate::services::edgar::get_cik(&state.cache, &symbol)).await
+        exec_symbol_gql(
+            &symbol,
+            crate::services::edgar::get_cik(&state.cache, &symbol),
+        )
+        .await
     }
 
     /// Market open/close hours, optionally for a specific region.
@@ -354,7 +358,8 @@ impl RootMetadataQuery {
         .await
         .map_err(to_gql_error)?;
         let errors = extract_batch_errors(&json, &symbols);
-        let events: Vec<finance_query::CalendarEvent> = from_gql_json(json["events"].take())?;
+        let events = relabel_items_by_input(json["events"].take(), &symbols);
+        let events: Vec<finance_query::CalendarEvent> = from_gql_json(events)?;
         let economic_error: Option<finance_query::SymbolError> =
             from_gql_json(json["economicError"].take())?;
         let economic_error = economic_error.map(|e| GqlCalendarEconomicError {
@@ -383,15 +388,18 @@ impl RootMetadataQuery {
         // taking a nullable date.
         match optional_date("asOf", as_of.as_deref())? {
             Some(date) => {
-                exec_gql(crate::services::fred::get_series_as_of(
+                let series = crate::services::fred::get_series_as_of(
                     &state.cache,
                     &state.providers,
                     &id,
                     date,
-                ))
-                .await
+                );
+                exec_labelled_gql("id", &id, series).await
             }
-            None => exec_gql(crate::services::fred::get_series(&state.cache, &id)).await,
+            None => {
+                let series = crate::services::fred::get_series(&state.cache, &id);
+                exec_labelled_gql("id", &id, series).await
+            }
         }
     }
 

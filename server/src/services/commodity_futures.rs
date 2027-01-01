@@ -1,3 +1,4 @@
+use finance_query::ticker_key;
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
@@ -11,7 +12,7 @@ pub async fn get_commodity_quote(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("commodity-quote", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("commodity-quote", &[&*ticker_key(symbol)]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
@@ -29,7 +30,7 @@ pub async fn get_futures_quote(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("futures-quote", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("futures-quote", &[&*ticker_key(symbol)]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 
@@ -49,7 +50,7 @@ pub async fn get_index_constituents(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("index-constituents", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("index-constituents", &[&*ticker_key(symbol)]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
 

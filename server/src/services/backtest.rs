@@ -1,3 +1,4 @@
+use finance_query::ticker_key;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -356,13 +357,7 @@ fn backtest_key(
     let knobs = serde_json::to_string(config).unwrap_or_default();
     crate::cache::Cache::key(
         "backtest",
-        &[
-            &symbol.to_uppercase(),
-            &chosen.key(),
-            interval,
-            range,
-            &knobs,
-        ],
+        &[&*ticker_key(symbol), &chosen.key(), interval, range, &knobs],
     )
 }
 

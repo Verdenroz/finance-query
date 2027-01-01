@@ -47,7 +47,7 @@ pub fn decode_pricing(encoded: &str) -> Option<PriceUpdate> {
 /// the update it broadcast.
 pub fn handle_text_frame(text: &str) -> Option<PriceUpdate> {
     let (tx, mut rx) = tokio::sync::broadcast::channel(1);
-    crate::streaming::yahoo::handle_text_message(text, &tx).ok()?;
+    crate::streaming::yahoo::handle_text_message(text, &tx, &Default::default()).ok()?;
     rx.try_recv().ok()
 }
 

@@ -130,6 +130,7 @@ impl ChartProvider for YahooProvider {
         interval: Interval,
         range: TimeRange,
     ) -> Result<Vec<(String, finance_query_base::models::chart::spark::Spark)>> {
+        use crate::adapters::yahoo::common::requested_spelling;
         use crate::adapters::yahoo::quote::spark;
         use crate::adapters::yahoo::wire::SparkResponse;
         use futures::{StreamExt, TryStreamExt};
@@ -152,8 +153,14 @@ impl ChartProvider for YahooProvider {
                 .result
                 .unwrap_or_default()
             {
-                if let Some(spark) = result.into_spark(Some(interval), Some(range)) {
-                    out.push((result.symbol.clone(), spark));
+                if let Some(mut spark) = result.into_spark(Some(interval), Some(range)) {
+                    match requested_spelling(symbols, &result.symbol) {
+                        Some(requested) => {
+                            spark.symbol = requested.to_string();
+                            out.push((spark.symbol.clone(), spark));
+                        }
+                        None => out.push((result.symbol.clone(), spark)),
+                    }
                 }
             }
         }

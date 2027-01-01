@@ -1,10 +1,12 @@
 use super::Tickers;
+use super::spellings::{SameTicker, answer_other_spellings, distinct, spellings};
 use crate::error::{ErrorCategory, FinanceError, Result};
 use crate::format::{Both, Raw};
 use crate::models::format::Format;
 use crate::models::quote::{Quote, QuoteSummaryResponse};
 use crate::providers::{Capability, ProviderSet};
 use crate::tickers::SymbolError;
+use finance_query_types::ticker_key;
 use finance_query_yahoo::adapters::yahoo::session::{client_of, session_of};
 use futures::stream::{self, StreamExt};
 use std::collections::HashMap;
@@ -95,26 +97,6 @@ impl<F: Format> crate::translation::Translatable for BatchQuotesAs<F> {
     }
 }
 
-/// A symbol hashed and compared without regard to ASCII case.
-struct AsciiCaseless<'a>(&'a str);
-
-impl std::hash::Hash for AsciiCaseless<'_> {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        for byte in self.0.bytes() {
-            state.write_u8(byte.to_ascii_uppercase());
-        }
-        state.write_u8(0xff);
-    }
-}
-
-impl PartialEq for AsciiCaseless<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.eq_ignore_ascii_case(other.0)
-    }
-}
-
-impl Eq for AsciiCaseless<'_> {}
-
 impl Tickers {
     /// Batch fetch quotes in format `F`, e.g. `quotes_as::<Raw>()`.
     ///
@@ -173,7 +155,11 @@ impl Tickers {
             }
         }
 
-        let symbol_strings: Vec<String> = self.symbols.iter().map(|s| s.to_string()).collect();
+        let requested = spellings(&self.symbols);
+        let symbol_strings: Vec<String> = distinct(&self.symbols, &requested)
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let mut response = BatchQuotesResponse::with_capacity(self.symbols.len());
 
         // Fire logo fetch in parallel with quote fetch
@@ -185,17 +171,13 @@ impl Tickers {
         let cacheable = logos.is_some();
         let logo_map = logos.unwrap_or_default();
 
-        let requested: HashMap<AsciiCaseless<'_>, &str> = self
-            .symbols
-            .iter()
-            .map(|symbol| (AsciiCaseless(symbol), &**symbol))
-            .collect();
-
         for (symbol, summary) in quote_data {
-            let logo_url = logo_map.get(&symbol).and_then(|(l, _)| l.clone());
-            let company_logo_url = logo_map.get(&symbol).and_then(|(_, c)| c.clone());
+            let (logo_url, company_logo_url) = logo_map
+                .get(&*ticker_key(&symbol))
+                .cloned()
+                .unwrap_or_default();
             let quote = Quote::from_response(&summary, logo_url, company_logo_url);
-            let key = match requested.get(&AsciiCaseless(&symbol)) {
+            let key = match requested.get(&SameTicker(&symbol)) {
                 Some(&requested) if requested != symbol => requested.to_string(),
                 _ => symbol,
             };
@@ -206,6 +188,13 @@ impl Tickers {
         // and repeat reads don't re-run the translation backend.
         #[cfg(feature = "translation")]
         self.translate_response(&mut response).await?;
+
+        answer_other_spellings(
+            &self.symbols,
+            &requested,
+            &mut response.quotes,
+            &mut response.errors,
+        );
 
         if self.cache_mode.enabled() && cacheable {
             let mut cache = self.quote_cache.write().await;
@@ -236,7 +225,7 @@ impl Tickers {
         Ok(response.in_symbol_order(&self.symbols))
     }
 
-    /// Logo and company logo URLs by symbol, empty unless logos are enabled
+    /// Logo and company logo URLs by ticker key, empty unless logos are enabled
     /// and a Yahoo session is configured. `None` when the logo fetch failed.
     async fn fetch_logos(
         &self,
@@ -265,7 +254,7 @@ impl Tickers {
             results
                 .iter()
                 .filter_map(|r| {
-                    let symbol = r.get("symbol")?.as_str()?.to_string();
+                    let symbol = ticker_key(r.get("symbol")?.as_str()?).into_owned();
                     let logo_url = r.get("logoUrl").and_then(|v| v.as_str()).map(String::from);
                     let company_logo_url = r
                         .get("companyLogoUrl")
@@ -392,7 +381,7 @@ impl Tickers {
         );
         let cacheable = logos.is_some();
         let (logo_url, company_logo_url) = logos
-            .and_then(|mut logos| logos.remove(symbol))
+            .and_then(|mut logos| logos.remove(&*ticker_key(symbol)))
             .unwrap_or_default();
         let quote = Quote::from_response(&summary?, logo_url, company_logo_url);
         #[cfg(feature = "translation")]
@@ -447,6 +436,65 @@ mod tests {
         assert_eq!(raw.error_count(), 1);
         assert!(!raw.all_successful());
         assert_eq!(raw.quotes["AAPL"].symbol, "AAPL");
+    }
+
+    #[tokio::test]
+    async fn case_variants_share_one_quote_request() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::batch_not_entitled();
+        let tickers = Tickers::builder(["aapl", "MSFT", "AAPL"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        for _ in 0..2 {
+            let response = tickers.quotes().await.unwrap();
+            let keys: Vec<_> = response.quotes.keys().collect();
+            assert_eq!(keys, ["aapl", "MSFT", "AAPL"], "{:?}", response.errors);
+            assert!(response.errors.is_empty());
+        }
+        assert_eq!(provider.quotes(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_preferred_share_and_its_uppercase_ticker_are_asked_apart() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::failing_quote("TPC");
+        let tickers = Tickers::builder(["TpC", "TPC"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        assert_eq!(provider.quotes(), 2);
+        assert!(response.quotes.contains_key("TpC"), "{:?}", response.errors);
+        assert!(!response.quotes.contains_key("TPC"));
+        assert!(response.errors.contains_key("TPC"));
+        assert!(!response.errors.contains_key("TpC"));
+    }
+
+    #[tokio::test]
+    async fn case_variants_share_a_quote_failure() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::failing_quote("AAPL");
+        let tickers = Tickers::builder(["aapl", "AAPL"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers.quotes().await.unwrap();
+
+        let keys: Vec<_> = response.errors.keys().collect();
+        assert_eq!(keys, ["aapl", "AAPL"]);
+        assert_eq!(response.errors["aapl"], response.errors["AAPL"]);
+        assert_eq!(provider.quotes(), 1);
     }
 
     #[tokio::test]

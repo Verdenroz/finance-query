@@ -352,7 +352,8 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::chart::Chart> {
         use finance_query_base::error::FinanceError;
 
-        let symbol = super::common::validate_symbol(symbol)?;
+        let requested = symbol.trim();
+        let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching chart for {} ({}, {})",
             symbol,
@@ -401,12 +402,13 @@ impl YahooClient {
             .collect();
 
         let chart_meta = init!(finance_query_base::models::chart::ChartMeta {
+            symbol: super::common::label_for(requested, &meta.symbol),
             provider_id: Some(finance_query_base::Provider::Yahoo),
             ..meta.clone()
         });
 
         Ok(init!(finance_query_base::models::chart::Chart {
-            symbol: symbol.to_string(),
+            symbol: super::common::label_for(requested, symbol),
             meta: chart_meta,
             candles,
             interval: Some(interval),
@@ -428,7 +430,8 @@ impl YahooClient {
     ) -> Result<finance_query_base::models::chart::Chart> {
         use finance_query_base::error::FinanceError;
 
-        let symbol = super::common::validate_symbol(symbol)?;
+        let requested = symbol.trim();
+        let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching chart for {} ({}, period1={}, period2={})",
             symbol,
@@ -481,12 +484,13 @@ impl YahooClient {
             .collect();
 
         let chart_meta = init!(finance_query_base::models::chart::ChartMeta {
+            symbol: super::common::label_for(requested, &meta.symbol),
             provider_id: Some(finance_query_base::Provider::Yahoo),
             ..meta.clone()
         });
 
         Ok(init!(finance_query_base::models::chart::Chart {
-            symbol: symbol.to_string(),
+            symbol: super::common::label_for(requested, symbol),
             meta: chart_meta,
             candles,
             interval: Some(interval),
@@ -530,7 +534,7 @@ impl YahooClient {
         use crate::adapters::yahoo::endpoints::api;
         use crate::adapters::yahoo::wire::RecommendationResponse;
 
-        let symbol = crate::adapters::yahoo::common::validate_symbol(symbol)?;
+        let symbol: &str = &crate::adapters::yahoo::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching similar quotes for: {}", symbol);
 
         let url = api::recommendations(symbol);
@@ -568,7 +572,8 @@ impl YahooClient {
         statement_type: finance_query_types::constants::StatementType,
         frequency: finance_query_types::constants::Frequency,
     ) -> Result<finance_query_base::models::fundamentals::FinancialStatement> {
-        let symbol = super::common::validate_symbol(symbol)?;
+        let requested = symbol.trim();
+        let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(),
             "Fetching {} {} financials for: {}",
             frequency.as_str(),
@@ -589,12 +594,14 @@ impl YahooClient {
             .collect();
         let json = self.timeseries(symbol, &types).await?;
 
-        crate::adapters::yahoo::fundamentals::parse::parse_statement(
+        let mut statement = crate::adapters::yahoo::fundamentals::parse::parse_statement(
             json,
             symbol,
             statement_type,
             frequency,
-        )
+        )?;
+        statement.symbol = super::common::label_for(requested, &statement.symbol);
+        Ok(statement)
     }
 
     /// Dated series for `fields` over each `(prefix, code suffix)` period, such
@@ -605,7 +612,7 @@ impl YahooClient {
         periods: &[(&str, &str)],
         fields: &[&str],
     ) -> Result<crate::adapters::yahoo::fundamentals::parse::Series> {
-        let symbol = super::common::validate_symbol(symbol)?;
+        let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching statement series for: {}", symbol);
         let types: Vec<String> = periods
             .iter()
@@ -657,7 +664,8 @@ impl YahooClient {
         symbol: &str,
         date: Option<i64>,
     ) -> Result<finance_query_base::models::options::Options> {
-        let symbol = super::common::validate_symbol(symbol)?;
+        let requested = symbol.trim();
+        let symbol: &str = &super::common::validate_symbol(symbol)?;
         tracing::info!(target: log_target!(), "Fetching options for: {}", symbol);
 
         let url = super::endpoints::api::options(symbol);
@@ -672,7 +680,7 @@ impl YahooClient {
                 .map_err(|e| e.with_symbol(symbol))?
         };
         let envelope: super::options::OptionChainEnvelope = Self::json(response).await?;
-        Ok(envelope.into_options(symbol))
+        Ok(envelope.into_options(&super::common::label_for(requested, symbol)))
     }
 
     /// Get data from a predefined Yahoo Finance screener

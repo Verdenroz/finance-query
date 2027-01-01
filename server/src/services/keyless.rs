@@ -2,6 +2,7 @@
 //! of Traders. Both call the library's keyless shortcut modules directly:
 //! neither needs an API key or provider routing.
 
+use finance_query::ticker_key;
 use std::sync::Arc;
 
 use crate::cache::{self, Cache};
@@ -63,7 +64,7 @@ pub async fn get_symbol_details(
     providers: &Arc<Providers>,
     symbol: &str,
 ) -> ServiceResult {
-    let cache_key = Cache::key("symbol_details", &[&symbol.to_uppercase()]);
+    let cache_key = Cache::key("symbol_details", &[&*ticker_key(symbol)]);
     let providers = Arc::clone(providers);
     let symbol = symbol.to_string();
     cache

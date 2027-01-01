@@ -38,6 +38,7 @@ mod screener_live;
 mod stock_ingestion_api;
 mod tickers_symbol_errors;
 mod yahoo_endpoint;
+mod yahoo_preferred_spelling;
 
 fn day(value: &str) -> finance_query::NaiveDate {
     value.parse().unwrap()

@@ -1,4 +1,5 @@
 use crate::cache::{self, Cache};
+use finance_query::ticker_key;
 use finance_query::{Interval, Ticker, Tickers, TimeRange};
 use tracing::info;
 
@@ -14,7 +15,7 @@ pub async fn get_indicators(
 ) -> ServiceResult {
     let cache_key = Cache::key(
         "indicators",
-        &[&symbol.to_uppercase(), interval_str, range_str],
+        &[&*ticker_key(symbol), interval_str, range_str],
     );
     let symbol = symbol.to_string();
 

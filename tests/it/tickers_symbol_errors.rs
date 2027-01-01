@@ -204,3 +204,69 @@ async fn chart_asks_once_for_a_symbol_that_is_not_found() {
     );
     assert_eq!(provider.calls(), 2);
 }
+
+async fn logo_tickers(server: &mockito::ServerGuard, provider: &Arc<Flaky>) -> Tickers {
+    Providers::builder()
+        .endpoint(Provider::Yahoo, server.url())
+        .with_adapter(Arc::clone(provider) as _)
+        .route(Capability::QUOTE, [Provider::custom("flaky")])
+        .build()
+        .await
+        .expect("builds")
+        .tickers(["aapl"])
+        .logo()
+        .build()
+        .await
+        .expect("builds")
+}
+
+async fn mock_logos(server: &mut mockito::ServerGuard) {
+    server
+        .mock("GET", "/v1/test/getcrumb")
+        .with_body("mock-crumb")
+        .create_async()
+        .await;
+    server
+        .mock("GET", "/v7/finance/quote")
+        .match_query(mockito::Matcher::Any)
+        .with_body(
+            serde_json::json!({"quoteResponse": {"result": [
+                {"symbol": "AAPL", "logoUrl": "https://logo.test/aapl.png"}
+            ], "error": null}})
+            .to_string(),
+        )
+        .create_async()
+        .await;
+}
+
+#[tokio::test]
+async fn per_symbol_quotes_keep_the_logo_of_another_spelling() {
+    let mut server = mockito::Server::new_async().await;
+    mock_logos(&mut server).await;
+    let tickers = logo_tickers(&server, &Flaky::failing(0, server_error)).await;
+
+    let response = tickers.quotes().await.expect("quotes");
+
+    assert_eq!(
+        response.quotes["aapl"].logo_url.as_deref(),
+        Some("https://logo.test/aapl.png"),
+        "{:?}",
+        response.errors
+    );
+}
+
+#[tokio::test]
+async fn a_refetched_quote_keeps_the_logo_of_another_spelling() {
+    let mut server = mockito::Server::new_async().await;
+    mock_logos(&mut server).await;
+    let provider = Flaky::failing(1, server_error);
+    let tickers = logo_tickers(&server, &provider).await;
+
+    let quote = quote(&tickers, "aapl").await.expect("refetch succeeds");
+
+    assert_eq!(provider.calls(), 2);
+    assert_eq!(
+        quote.logo_url.as_deref(),
+        Some("https://logo.test/aapl.png")
+    );
+}
