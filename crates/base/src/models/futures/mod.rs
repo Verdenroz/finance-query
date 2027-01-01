@@ -24,7 +24,8 @@ pub struct FuturesQuote {
     pub symbol: String,
     /// Human-readable contract name
     pub name: Option<String>,
-    /// Underlying asset (e.g., `"S&P 500"`, `"Crude Oil"`)
+    /// Product code of the underlying (e.g., `"ES"`, `"CL"`). Massive sets it;
+    /// Yahoo leaves it `None`.
     pub underlying: Option<String>,
     /// Exchange where the contract trades
     pub exchange: Option<String>,

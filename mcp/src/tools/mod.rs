@@ -1305,7 +1305,7 @@ impl FinanceTools {
     }
 
     #[tool(
-        description = "Get aggregate performance for every market sector, provider-routed (Yahoo screener fan-out, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut)."
+        description = "Get aggregate performance for every market sector, provider-routed (Yahoo per-sector overview pages, keyless). Distinct from get_sector (per-sector Yahoo-only shortcut)."
     )]
     async fn get_sector_performance(
         &self,
