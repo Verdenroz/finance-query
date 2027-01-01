@@ -1,0 +1,25 @@
+{
+  "base_fingerprint": "687ca74eea30b7e2",
+  "head_fingerprint": "c1833e61b353b7bd",
+  "item": "finance_query::de_fmp_quote",
+  "justifications": [
+    {
+      "accepted_unix": 1798837217,
+      "text": "FMP quote now carries name, time and a 52-week SummaryDetail: about +13% instructions, 8 to 11 allocs"
+    }
+  ],
+  "metrics": {
+    "alloc_bytes": 5180.0,
+    "allocs": 11.0,
+    "callgrind_ir": 28748.0,
+    "instructions": 28748.0
+  },
+  "reference": {
+    "alloc_bytes": 2682.0,
+    "allocs": 8.0,
+    "callgrind_ir": 25369.0,
+    "instructions": 25369.0
+  },
+  "supersedes": [],
+  "version": 1
+}
