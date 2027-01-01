@@ -7,6 +7,7 @@ use super::{
 use crate::error::{FinanceError, Result};
 use crate::init;
 use crate::models::chart::events::ChartEvents;
+use crate::models::chart::spark::Spark;
 use crate::models::chart::{Chart, ChartMeta};
 use crate::models::corporate::news::News;
 use crate::models::options::Options;
@@ -20,6 +21,7 @@ pub struct CountingProvider {
     news_calls: AtomicUsize,
     events_calls: AtomicUsize,
     options_calls: AtomicUsize,
+    spark_symbols: AtomicUsize,
     failing_events: Option<&'static str>,
     failing_quote: Option<&'static str>,
     failing_options: Option<&'static str>,
@@ -111,6 +113,7 @@ impl CountingProvider {
             news_calls: AtomicUsize::new(0),
             events_calls: AtomicUsize::new(0),
             options_calls: AtomicUsize::new(0),
+            spark_symbols: AtomicUsize::new(0),
             failing_events: None,
             failing_quote: None,
             failing_options: None,
@@ -139,6 +142,11 @@ impl CountingProvider {
 
     pub fn options(&self) -> usize {
         self.options_calls.load(Ordering::SeqCst)
+    }
+
+    /// Symbols asked of `fetch_spark`, summed over its calls.
+    pub fn spark_symbols(&self) -> usize {
+        self.spark_symbols.load(Ordering::SeqCst)
     }
 }
 
@@ -210,6 +218,28 @@ impl ChartProvider for CountingProvider {
             range: Some(range),
             provider_id: Some(Provider::Yahoo),
         }))
+    }
+
+    async fn fetch_spark(
+        &self,
+        symbols: &[&str],
+        _: crate::Interval,
+        _: crate::TimeRange,
+    ) -> Result<Vec<(String, Spark)>> {
+        self.spark_symbols
+            .fetch_add(symbols.len(), Ordering::SeqCst);
+        Ok(symbols
+            .iter()
+            .map(|symbol| {
+                let symbol = symbol.to_ascii_uppercase();
+                let spark = init!(Spark {
+                    symbol: symbol.clone(),
+                    closes: vec![100.0],
+                    ..Default::default()
+                });
+                (symbol, spark)
+            })
+            .collect())
     }
 }
 
