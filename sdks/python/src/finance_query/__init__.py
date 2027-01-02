@@ -263,7 +263,7 @@ from .models import (
     indices_Region,
 )
 
-__version__ = "4.0.0-rc.3"
+__version__ = "4.0.0-rc.4"
 
 __all__ = [
     "AnalysisResponse",

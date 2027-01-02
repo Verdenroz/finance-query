@@ -14,7 +14,7 @@ Backtesting requires the `backtesting` feature (which depends on `indicators`):
 
 ```toml
 [dependencies]
-finance-query = { version = "4.0.0-rc.3", features = ["backtesting"] }
+finance-query = { version = "4.0.0-rc.4", features = ["backtesting"] }
 ```
 
 ## Pre-built strategies
