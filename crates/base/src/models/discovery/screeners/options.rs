@@ -38,12 +38,13 @@ impl ScreenerOptions {
 
     /// Set the number of results.
     ///
-    /// Fails with [`FinanceError::InvalidParameter`] above [`MAX_COUNT`](Self::MAX_COUNT).
+    /// Fails with [`FinanceError::InvalidParameter`] at zero or above
+    /// [`MAX_COUNT`](Self::MAX_COUNT).
     pub fn count(self, count: u32) -> Result<Self> {
-        if count > Self::MAX_COUNT {
+        if !(1..=Self::MAX_COUNT).contains(&count) {
             return Err(FinanceError::invalid_parameter(
                 "count",
-                format!("must be at most {}", Self::MAX_COUNT),
+                format!("must be 1 to {}", Self::MAX_COUNT),
             ));
         }
         Ok(Self { count, ..self })

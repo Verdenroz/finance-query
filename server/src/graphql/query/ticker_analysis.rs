@@ -2,9 +2,11 @@
 //! history, earnings estimates/history, SEC EDGAR facts/submissions, and
 //! earnings call transcripts.
 
+use std::collections::HashSet;
+
 use async_graphql::{Context, Object, Result};
 
-use super::{exec_symbol_gql, relabel_symbol, resolve_gql_lang};
+use super::{exec_symbol_gql, non_blank, relabel_symbol, resolve_gql_lang};
 use crate::AppState;
 use crate::graphql::error::{bad_request, exec_gql, from_gql_json, to_gql_error};
 use crate::graphql::types::{
@@ -17,6 +19,72 @@ use crate::graphql::types::{
     transcript::GqlEarningsTranscript,
 };
 use crate::limits::SYMBOL_COMPLEXITY;
+
+const DEFAULT_FACT_CONCEPTS: &[&str] = &[
+    "Revenues",
+    "CostOfRevenue",
+    "GrossProfit",
+    "OperatingIncomeLoss",
+    "NetIncomeLoss",
+    "EarningsPerShareBasic",
+    "EarningsPerShareDiluted",
+    "Assets",
+    "AssetsCurrent",
+    "Liabilities",
+    "LiabilitiesCurrent",
+    "StockholdersEquity",
+    "CashAndCashEquivalentsAtCarryingValue",
+    "LongTermDebtNoncurrent",
+    "NetCashProvidedByUsedInOperatingActivities",
+    "NetCashProvidedByUsedInInvestingActivities",
+    "NetCashProvidedByUsedInFinancingActivities",
+];
+
+fn fact_concepts(
+    facts: &finance_query::CompanyFacts,
+    taxonomy: &str,
+    concepts: Option<&[String]>,
+) -> Vec<GqlFactConcept> {
+    let taxonomy = taxonomy.to_lowercase();
+    let Some(tf) = facts.facts.get(&taxonomy) else {
+        return Vec::new();
+    };
+    let requested: Vec<&str> = match concepts {
+        Some(c) => c.iter().map(String::as_str).collect(),
+        None => DEFAULT_FACT_CONCEPTS.to_vec(),
+    };
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+    for concept_name in requested.into_iter().filter(|name| seen.insert(*name)) {
+        let Some(fc) = tf.0.get(concept_name) else {
+            continue;
+        };
+        for (unit, data_points) in &fc.units {
+            result.push(GqlFactConcept {
+                concept: concept_name.to_string(),
+                label: fc.label.clone(),
+                description: fc.description.clone(),
+                taxonomy: taxonomy.clone(),
+                unit: unit.clone(),
+                data_points: data_points
+                    .iter()
+                    .map(|dp| GqlFactDataPoint {
+                        start: dp.start.map(|d| d.to_string()),
+                        end: dp.end.map(|d| d.to_string()),
+                        val: dp.val,
+                        accn: dp.accn.clone(),
+                        fy: dp.fy,
+                        fp: dp.fp.clone(),
+                        form: dp.form.clone(),
+                        filed: dp.filing_date.map(|d| d.to_string()),
+                        frame: dp.frame.clone(),
+                    })
+                    .collect(),
+            });
+        }
+    }
+    result
+}
 
 pub(super) struct TickerAnalysisQuery {
     pub(super) symbol: String,
@@ -136,68 +204,17 @@ impl TickerAnalysisQuery {
         )]
         concepts: Option<Vec<String>>,
     ) -> Result<Vec<GqlFactConcept>> {
+        let taxonomy = match taxonomy.trim() {
+            "" => "us-gaap".to_string(),
+            trimmed => trimmed.to_string(),
+        };
         let state = ctx.data::<AppState>()?;
         let json = crate::services::edgar::get_facts(&state.cache, &self.symbol)
             .await
             .map_err(to_gql_error)?;
         let facts: finance_query::CompanyFacts = from_gql_json(json)?;
-        let taxonomy_facts = facts.facts.get(&taxonomy);
-        let default_concepts: &[&str] = &[
-            "Revenues",
-            "CostOfRevenue",
-            "GrossProfit",
-            "OperatingIncomeLoss",
-            "NetIncomeLoss",
-            "EarningsPerShareBasic",
-            "EarningsPerShareDiluted",
-            "Assets",
-            "AssetsCurrent",
-            "Liabilities",
-            "LiabilitiesCurrent",
-            "StockholdersEquity",
-            "CashAndCashEquivalentsAtCarryingValue",
-            "LongTermDebtNoncurrent",
-            "NetCashProvidedByUsedInOperatingActivities",
-            "NetCashProvidedByUsedInInvestingActivities",
-            "NetCashProvidedByUsedInFinancingActivities",
-        ];
-        let concept_set: Vec<&str> = match &concepts {
-            Some(c) => c.iter().map(|s| s.as_str()).collect(),
-            None => default_concepts.to_vec(),
-        };
-        let mut result = Vec::new();
-        let Some(tf) = taxonomy_facts else {
-            return Ok(result);
-        };
-        for concept_name in &concept_set {
-            let Some(fc) = tf.0.get(*concept_name) else {
-                continue;
-            };
-            for (unit, data_points) in &fc.units {
-                result.push(GqlFactConcept {
-                    concept: concept_name.to_string(),
-                    label: fc.label.clone(),
-                    description: fc.description.clone(),
-                    taxonomy: taxonomy.clone(),
-                    unit: unit.clone(),
-                    data_points: data_points
-                        .iter()
-                        .map(|dp| GqlFactDataPoint {
-                            start: dp.start.map(|d| d.to_string()),
-                            end: dp.end.map(|d| d.to_string()),
-                            val: dp.val,
-                            accn: dp.accn.clone(),
-                            fy: dp.fy,
-                            fp: dp.fp.clone(),
-                            form: dp.form.clone(),
-                            filed: dp.filing_date.map(|d| d.to_string()),
-                            frame: dp.frame.clone(),
-                        })
-                        .collect(),
-                });
-            }
-        }
-        Ok(result)
+        let concepts = non_blank(concepts);
+        Ok(fact_concepts(&facts, &taxonomy, concepts.as_deref()))
     }
 
     /// SEC EDGAR filing submissions for this symbol.
@@ -281,6 +298,10 @@ impl TickerAnalysisQuery {
             String,
         >,
     ) -> Result<Vec<GqlEarningsTranscript>> {
+        let limit = limit
+            .map(u32::try_from)
+            .transpose()
+            .map_err(|_| bad_request("`limit` must not be negative"))?;
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         exec_symbol_gql(
@@ -288,7 +309,7 @@ impl TickerAnalysisQuery {
             crate::services::transcripts::get_transcripts(
                 &state.cache,
                 &self.symbol,
-                limit.map(|l| l as u32),
+                limit,
                 lang.as_deref(),
             ),
         )
@@ -303,4 +324,64 @@ fn parse_quarter(quarter: Option<String>) -> Result<Option<finance_query::Fiscal
                 .map_err(|e: finance_query::ParseEnumError| bad_request(e.to_string()))
         })
         .transpose()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn company_facts() -> finance_query::CompanyFacts {
+        let point = |val: f64| {
+            serde_json::json!({
+                "end": "2024-09-28", "val": val, "accn": "0000320193-24-000123",
+                "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2024-11-01"
+            })
+        };
+        serde_json::from_value(serde_json::json!({
+            "cik": 320193,
+            "entityName": "Apple Inc.",
+            "facts": {
+                "dei": {
+                    "EntityCommonStockSharesOutstanding": {
+                        "label": "Entity Common Stock, Shares Outstanding",
+                        "units": { "shares": [point(15.0)] }
+                    }
+                },
+                "us-gaap": {
+                    "Revenues": {
+                        "label": "Revenues",
+                        "units": { "USD": [point(391.0)] }
+                    },
+                    "NetIncomeLoss": {
+                        "label": "Net Income (Loss)",
+                        "units": { "USD": [point(93.0)] }
+                    }
+                }
+            }
+        }))
+        .unwrap()
+    }
+
+    fn concepts(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| name.to_string()).collect()
+    }
+
+    #[test]
+    fn repeated_concepts_return_each_unit_once_in_first_seen_order() {
+        let requested = concepts(&["NetIncomeLoss", "Revenues", "NetIncomeLoss", "Revenues"]);
+        let result = fact_concepts(&company_facts(), "us-gaap", Some(&requested));
+        let names: Vec<(&str, &str)> = result
+            .iter()
+            .map(|c| (c.concept.as_str(), c.unit.as_str()))
+            .collect();
+        assert_eq!(names, [("NetIncomeLoss", "USD"), ("Revenues", "USD")]);
+    }
+
+    #[test]
+    fn taxonomy_matches_in_any_case() {
+        let requested = concepts(&["Revenues"]);
+        let result = fact_concepts(&company_facts(), "US-GAAP", Some(&requested));
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].taxonomy, "us-gaap");
+    }
 }

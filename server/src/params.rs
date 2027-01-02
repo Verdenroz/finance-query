@@ -148,6 +148,17 @@ where
         .transpose()
 }
 
+/// Deserialize a market `region` code through [`Region`]'s `FromStr`, which
+/// accepts any case as GraphQL does.
+pub fn region<'de, D>(de: D) -> Result<Option<Region>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Option::<String>::deserialize(de)?
+        .map(|raw| raw.parse::<Region>().map_err(D::Error::custom))
+        .transpose()
+}
+
 fn default_recommendations_env_limit() -> u32 {
     std::env::var("RECOMMENDATIONS_LIMIT")
         .ok()
@@ -915,6 +926,7 @@ pub struct IndicesQuery {
 #[serde(rename_all = "camelCase")]
 pub struct MarketSummaryQuery {
     /// Region code for localization (e.g., "US", "JP", "GB")
+    #[serde(default, deserialize_with = "region")]
     pub region: Option<Region>,
     /// Value format: raw, pretty, or both (default: raw)
     #[serde(default, deserialize_with = "value_format")]
@@ -931,6 +943,7 @@ pub struct MarketSummaryQuery {
 #[serde(rename_all = "camelCase")]
 pub struct TrendingQuery {
     /// Region code for localization (e.g., "US", "JP", "GB")
+    #[serde(default, deserialize_with = "region")]
     pub region: Option<Region>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -951,6 +964,7 @@ pub struct FearAndGreedQuery {
 #[serde(rename_all = "camelCase")]
 pub struct HoursQuery {
     /// Region code (e.g., "US", "JP", "GB"). Defaults to US if not specified.
+    #[serde(default, deserialize_with = "region")]
     pub region: Option<Region>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1212,6 +1226,7 @@ pub struct SearchQuery {
     #[serde(default)]
     pub cultural: bool,
     /// Region code for lang/region settings (e.g., "US", "JP", "GB")
+    #[serde(default, deserialize_with = "region")]
     pub region: Option<Region>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,
@@ -1243,6 +1258,7 @@ pub struct LookupQuery {
     #[serde(default)]
     pub logo: bool,
     /// Region code for lang/region settings (e.g., "US", "JP", "GB")
+    #[serde(default, deserialize_with = "region")]
     pub region: Option<Region>,
     /// Comma-separated list of fields to include in response
     pub fields: Option<String>,

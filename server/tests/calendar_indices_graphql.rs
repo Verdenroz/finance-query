@@ -150,6 +150,39 @@ async fn an_unreachable_economic_provider_names_no_host() {
 }
 
 #[tokio::test]
+async fn calendar_trims_symbols_and_drops_blanks() {
+    let mut server = yahoo().await;
+    let earnings = chrono::Utc::now().timestamp() + 5 * 86_400;
+    let mut summary: Value = serde_json::from_str(include_str!(
+        "../../tests/fixtures/yahoo/quote_summary_price.json"
+    ))
+    .unwrap();
+    summary["quoteSummary"]["result"][0]["calendarEvents"] =
+        json!({"earnings": {"earningsDate": [{"raw": earnings}]}});
+    server
+        .mock("GET", "/v10/finance/quoteSummary/AAPL")
+        .match_query(Matcher::Any)
+        .with_body(summary.to_string())
+        .create_async()
+        .await;
+    server
+        .mock("GET", "/v7/finance/options/AAPL")
+        .match_query(Matcher::Any)
+        .with_body(json!({"optionChain": {"result": [], "error": null}}).to_string())
+        .create_async()
+        .await;
+
+    let data = execute(
+        &server,
+        r#"{ calendar(symbols: [" AAPL ", " "]) { events { symbol } errors { symbol message } } }"#,
+    )
+    .await;
+
+    assert_eq!(data["calendar"]["errors"], json!([]));
+    assert_eq!(data["calendar"]["events"], json!([{"symbol": "AAPL"}]));
+}
+
+#[tokio::test]
 async fn indices_lists_failed_symbols_beside_the_quotes() {
     let mut server = yahoo().await;
     let mut batch: Value =

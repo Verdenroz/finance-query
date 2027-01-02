@@ -127,6 +127,7 @@ impl Discovery {
 
     /// Fetch details as of `date`, independently of undated detail cache entries.
     pub async fn details_at(&self, symbol: &str, date: NaiveDate) -> Result<SymbolDetails> {
+        let symbol = crate::kit::common::validate_symbol(symbol)?;
         let key = serde_json::to_string(&("details_at", symbol, date))?;
         self.details_cache
             .get_or_try(key, || async {
@@ -149,6 +150,7 @@ impl Discovery {
     /// or a composite FIGI; a FIGI follows the security through renames, such
     /// as FB (from 2012-05-18) becoming META (from 2022-06-09).
     pub async fn ticker_changes(&self, id: &str) -> Result<Vec<crate::TickerChange>> {
+        let id = crate::kit::common::validate_symbol(id)?;
         self.providers
             .fetch(Capability::DISCOVERY, |p| {
                 let p = Arc::clone(p);
@@ -179,7 +181,24 @@ impl Discovery {
     /// Search the configured providers' symbol universe.
     ///
     /// Results are cached per `(query, limit)` pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`](crate::error::FinanceError::InvalidParameter)
+    /// for a blank `query` or a zero `limit`, before the cache or any request.
     pub async fn search(&self, query: &str, limit: u32) -> Result<Vec<SymbolMatch>> {
+        if query.trim().is_empty() {
+            return Err(crate::error::FinanceError::invalid_parameter(
+                "query",
+                "must not be blank",
+            ));
+        }
+        if limit == 0 {
+            return Err(crate::error::FinanceError::invalid_parameter(
+                "limit",
+                "must be at least 1",
+            ));
+        }
         let key = format!("{query}\u{1f}{limit}");
         let providers = Arc::clone(&self.providers);
         let query = query.to_string();
@@ -205,8 +224,8 @@ impl Discovery {
 
     /// Fetch detailed reference data for one symbol.
     pub async fn details(&self, symbol: &str) -> Result<SymbolDetails> {
+        let symbol = crate::kit::common::validate_symbol(symbol)?.to_string();
         let providers = Arc::clone(&self.providers);
-        let symbol = symbol.to_string();
         let key = symbol.clone();
         self.details_cache
             .get_or_try(key, move || async move {
@@ -293,5 +312,45 @@ impl Discovery {
             [filters],
             &filters
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::error::FinanceError;
+    use crate::providers::{Fetch, ProviderSet, Routes};
+
+    #[tokio::test]
+    async fn search_rejects_a_zero_limit_and_a_blank_query() {
+        let providers = ProviderSet::new(Vec::new(), Routes::new(Fetch::Sequential));
+        let discovery = Discovery::with_providers(Arc::new(providers));
+        for (query, limit, param) in [("apple", 0, "limit"), ("  ", 5, "query")] {
+            let err = discovery.search(query, limit).await.unwrap_err();
+            assert!(
+                matches!(&err, FinanceError::InvalidParameter { param: p, .. } if p == param),
+                "{query:?} {limit}: {err}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn symbol_lookups_refuse_a_blank_symbol() {
+        let providers = ProviderSet::new(Vec::new(), Routes::new(Fetch::Sequential));
+        let discovery = Discovery::with_providers(Arc::new(providers));
+        let date = NaiveDate::from_ymd_opt(2024, 1, 2).unwrap();
+        for symbol in ["", "  ", ".", ".."] {
+            let results = [
+                discovery.details(symbol).await.map(|_| ()),
+                discovery.details_at(symbol, date).await.map(|_| ()),
+                discovery.ticker_changes(symbol).await.map(|_| ()),
+            ];
+            for result in results {
+                assert!(
+                    matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "symbol"),
+                    "{symbol:?}: {result:?}"
+                );
+            }
+        }
     }
 }

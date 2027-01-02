@@ -262,6 +262,7 @@ impl EdgarClient {
     /// # }
     /// ```
     pub async fn resolve_cik(&self, symbol: &str) -> Result<u64> {
+        let symbol = finance_query_base::support::common::validate_symbol(symbol)?;
         let cached = self
             .cik_cache
             .read()
@@ -287,6 +288,33 @@ impl EdgarClient {
             *cache = Some(self.fetch_cik_map().await?);
         }
         Ok(cache.as_ref().and_then(|map| map.get(symbol)))
+    }
+
+    /// `symbol` as SEC's separator-free data files spell it (`BRKB` for
+    /// `BRK.B`). A symbol with a separator needs a fresh ticker map, and the
+    /// map's load error is returned when it cannot be fetched.
+    pub(crate) async fn sec_file_symbol(&self, symbol: &str) -> Result<String> {
+        let upper = symbol.trim().to_uppercase();
+        if !upper.contains(['.', '/', '-']) {
+            return Ok(upper);
+        }
+        let fresh = self
+            .cik_cache
+            .read()
+            .await
+            .as_ref()
+            .filter(|map| !map.is_stale())
+            .map(|map| map.sec_file_symbol(&upper));
+        if let Some(spelled) = fresh {
+            return Ok(spelled);
+        }
+        let mut cache = self.cik_cache.write().await;
+        if cache.as_ref().is_none_or(CikMap::is_stale) {
+            *cache = Some(self.fetch_cik_map().await?);
+        }
+        Ok(cache
+            .as_ref()
+            .map_or(upper.clone(), |map| map.sec_file_symbol(&upper)))
     }
 
     async fn fetch_cik_map(&self) -> Result<CikMap> {
@@ -392,7 +420,9 @@ impl EdgarClient {
     /// 100) and `offset`. EDGAR serves fixed pages of 100 hits, so a larger
     /// `limit` costs one request per page. EDGAR serves only the first 10,000
     /// hits, so a `limit` above 10,000 or an `offset` of 10,000 or more is an
-    /// [`FinanceError::InvalidParameter`]; a failed page fails the call.
+    /// [`FinanceError::InvalidParameter`], as are a blank `query` and a `to`
+    /// date before `from`; a missing `to` means today, or `from` when that is
+    /// later. A failed page fails the call.
     ///
     /// # Example
     ///
@@ -416,6 +446,12 @@ impl EdgarClient {
         query: &str,
         filters: &FilingSearchFilters,
     ) -> Result<FilingSearchResults> {
+        if query.trim().is_empty() {
+            return Err(FinanceError::invalid_parameter(
+                "query",
+                "must not be blank",
+            ));
+        }
         let limit = match filters.limit {
             Some(0) => {
                 return Err(FinanceError::invalid_parameter(
@@ -439,20 +475,26 @@ impl EdgarClient {
                 format!("must be below {SEARCH_WINDOW}"),
             ));
         }
-        let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
         // EFTS drops a custom range that is missing either bound.
-        let dates = (filters.start_date.is_some() || filters.end_date.is_some()).then(|| {
+        let range = (filters.start_date.is_some() || filters.end_date.is_some()).then(|| {
             let today = finance_query_base::support::calendar::new_york_date(chrono::Utc::now());
+            let start = filters.start_date.unwrap_or(FULL_TEXT_SEARCH_START);
+            (start, filters.end_date.unwrap_or(today.max(start)))
+        });
+        if let Some((start, end)) = range
+            && start > end
+        {
+            return Err(FinanceError::invalid_parameter(
+                "to",
+                "must not be before `from`",
+            ));
+        }
+        let mut params: Vec<(&str, String)> = vec![("q", query.to_string())];
+        let dates = range.map(|(start, end)| {
             [
                 ("dateRange", "custom".to_string()),
-                (
-                    "startdt",
-                    filters
-                        .start_date
-                        .unwrap_or(FULL_TEXT_SEARCH_START)
-                        .to_string(),
-                ),
-                ("enddt", filters.end_date.unwrap_or(today).to_string()),
+                ("startdt", start.to_string()),
+                ("enddt", end.to_string()),
             ]
         });
         params.extend(filters.forms.as_ref().map(|f| ("forms", f.join(","))));
@@ -763,6 +805,89 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn search_rejects_a_reversed_range_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let day = |d| NaiveDate::from_ymd_opt(2024, 1, d).unwrap();
+        let filters = FilingSearchFilters::default().from(day(31)).to(day(1));
+
+        let result = client_for(&server).search("iphone", &filters).await;
+
+        assert!(
+            matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "to"),
+            "{result:?}"
+        );
+        any.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn a_future_start_without_an_end_searches_that_day() {
+        let mut server = mockito::Server::new_async().await;
+        let next_year = chrono::Utc::now().date_naive() + chrono::Days::new(365);
+        let day = next_year.to_string();
+        let page = server
+            .mock("GET", "/LATEST/search-index")
+            .match_query(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::UrlEncoded("startdt".into(), day.clone()),
+                mockito::Matcher::UrlEncoded("enddt".into(), day),
+            ]))
+            .with_body(search_page(0, 0))
+            .expect(1)
+            .create_async()
+            .await;
+        let filters = FilingSearchFilters::default().from(next_year);
+
+        let result = client_for(&server).search("iphone", &filters).await;
+
+        assert!(result.is_ok(), "{result:?}");
+        page.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn search_rejects_a_blank_query_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+
+        let result = client_for(&server)
+            .search("  ", &FilingSearchFilters::default())
+            .await;
+
+        assert!(
+            matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "query"),
+            "{result:?}"
+        );
+        any.assert_async().await;
+    }
+
+    #[tokio::test]
+    async fn resolve_cik_rejects_a_blank_symbol_without_a_request() {
+        let mut server = mockito::Server::new_async().await;
+        let any = server
+            .mock("GET", mockito::Matcher::Any)
+            .expect(0)
+            .create_async()
+            .await;
+        let client = client_for(&server);
+
+        for symbol in ["", "  ", ".", ".."] {
+            let result = client.resolve_cik(symbol).await;
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "symbol"),
+                "{symbol:?}: {result:?}"
+            );
+        }
+        any.assert_async().await;
+    }
+
+    #[tokio::test]
     async fn search_rejects_a_limit_or_offset_past_the_window() {
         let server = mockito::Server::new_async().await;
         let client = client_for(&server);
@@ -840,6 +965,44 @@ mod tests {
                 Arc::new(tokio::sync::RwLock::new(Some(map))),
             )
             .unwrap()
+    }
+
+    #[tokio::test]
+    async fn file_spelling_compacts_a_dashed_ticker_from_the_loaded_map() {
+        let mut server = mockito::Server::new_async().await;
+        let _tickers = server
+            .mock("GET", "/files/company_tickers.json")
+            .with_body(
+                r#"{"0":{"cik_str":1067983,"ticker":"BRK-B","title":"Berkshire"},
+                    "1":{"cik_str":1504461,"ticker":"NGL","title":"NGL Energy"}}"#,
+            )
+            .create_async()
+            .await;
+        let client = client_with_map(&server, Duration::from_secs(25 * 60 * 60));
+
+        assert_eq!(client.sec_file_symbol("brk.b").await.unwrap(), "BRKB");
+        assert_eq!(client.sec_file_symbol("NG.L").await.unwrap(), "NG.L");
+    }
+
+    #[tokio::test]
+    async fn file_spelling_without_a_ticker_map_fails_for_a_separated_symbol() {
+        let mut server = mockito::Server::new_async().await;
+        let _tickers = server
+            .mock("GET", "/files/company_tickers.json")
+            .with_status(500)
+            .create_async()
+            .await;
+        let client = EdgarClientBuilder::new("test@example.com")
+            .origin(Some(server.url().into()))
+            .build_with_shared_state(
+                Arc::new(RateLimiter::new(10.0)),
+                Arc::new(tokio::sync::RwLock::new(None)),
+            )
+            .unwrap();
+
+        let err = client.sec_file_symbol("BRK.B").await.unwrap_err();
+        assert!(err.is_retriable(), "{err:?}");
+        assert_eq!(client.sec_file_symbol("aapl").await.unwrap(), "AAPL");
     }
 
     #[tokio::test]

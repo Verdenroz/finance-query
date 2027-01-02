@@ -184,6 +184,12 @@ const MAX_SEARCH_RESULTS: u32 = 1000;
 
 /// Search the FRED series catalog by free text.
 pub async fn search(query: &str, limit: u32) -> Result<Vec<EconomicSeriesMatch>> {
+    if query.trim().is_empty() {
+        return Err(FinanceError::invalid_parameter(
+            "query",
+            "must not be blank",
+        ));
+    }
     if !(1..=MAX_SEARCH_RESULTS).contains(&limit) {
         return Err(FinanceError::invalid_parameter(
             "limit",
@@ -225,6 +231,7 @@ pub async fn releases() -> Result<Vec<EconomicRelease>> {
 /// Both realtime bounds are pinned to `date` so the response contains exactly
 /// the values published as of that day, not a range of revisions.
 pub async fn series_as_of(series_id: &str, date: &str) -> Result<EconomicSeries> {
+    crate::adapters::fred::check_series_id(series_id)?;
     let resp: ObservationsResponseDTO = build_client()?
         .get_json(
             "series/observations",
@@ -248,6 +255,20 @@ pub async fn series_as_of(series_id: &str, date: &str) -> Result<EconomicSeries>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_blank_query_or_series_id_is_rejected() {
+        let invalid = |result: Result<()>, param: &str| matches!(result, Err(FinanceError::InvalidParameter { param: p, .. }) if p == param);
+        assert!(invalid(search(" ", 10).await.map(drop), "query"));
+        assert!(invalid(
+            series_as_of("", "2024-01-02").await.map(drop),
+            "series_id"
+        ));
+        assert!(invalid(
+            crate::adapters::fred::series("  ").await.map(drop),
+            "series_id"
+        ));
+    }
 
     #[tokio::test]
     async fn search_limit_outside_fred_range_is_rejected() {

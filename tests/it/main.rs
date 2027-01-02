@@ -20,6 +20,7 @@ mod edgar_endpoint;
 mod feed_status;
 mod fmp_catalog;
 mod fmp_delisted;
+mod fmp_fails_to_deliver;
 mod fmp_page_progress;
 mod fmp_pages;
 mod init_macro;

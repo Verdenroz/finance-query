@@ -19,7 +19,7 @@ The routed screen returns a `ScreenResults` with `rows` of `ScreenMatch` values 
 
 ## Predefined screeners
 
-Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a `ScreenerOptions` to `finance::screener`. `ScreenerOptions` takes a `count` (default 25, at most 250) and an `offset`, the index of the first result. `count` returns a `Result`, and a count above 250 is an `InvalidParameter` error:
+Yahoo Finance maintains a set of curated screeners. Pass a `Screener` variant and a `ScreenerOptions` to `finance::screener`. `ScreenerOptions` takes a `count` (default 25, 1 to 250) and an `offset`, the index of the first result. `count` returns a `Result`, and a count of 0 or above 250 is an `InvalidParameter` error:
 
 ```rust no_run covers=finance_query::Screener
 use finance_query::{Screener, ScreenerOptions, finance};
@@ -119,7 +119,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Repeated `.filter` calls combine with AND. `.count` returns a `Result` because a count above 250 is invalid. Each row carries the usual `row.quote()` plus the requested `columns` in `row.values()`, read with `row.get(field)` or `row.formatted(field)`.
+Repeated `.filter` calls combine with AND. `.count` returns a `Result` because a count must be 1 to 250; 0 or above 250 is an `InvalidParameter` error. Each row carries the usual `row.quote()` plus the requested `columns` in `row.values()`, read with `row.get(field)` or `row.formatted(field)`.
 
 Rows also carry the categorical values Yahoo reports. `row.category(EquitySector)` returns an `Option<Sector>`, and the same call works for `EquityRegion`, `EquityIndustry`, `EquityExchange`, `EquityPeerGroup`, `FundCategory` and `FundExchange`. `row.category_str(EquitySector)` returns the string Yahoo sent, for a value the library has no variant for. `row.categories()` lists them all by wire name.
 
@@ -160,7 +160,7 @@ println!("{}", serde_json::to_string(&us_or_canada.and(tech)).unwrap());
 
 ### Pages
 
-A `count` above 250 is an `InvalidParameter` error. `CustomScreenerResults` reports `total` across all pages as an `Option`, `None` when Yahoo sends none. Without a `total`, `page_after` keeps returning the next page until one comes back empty. `page_after` builds the query for the next page.
+A `count` of 0 or above 250 is an `InvalidParameter` error. `CustomScreenerResults` reports `total` across all pages as an `Option`, `None` when Yahoo sends none. Without a `total`, `page_after` keeps returning the next page until one comes back empty. `page_after` builds the query for the next page.
 
 ```rust no_run
 use finance_query::{EquityField, EquityScreenerQuery, finance};

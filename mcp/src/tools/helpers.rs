@@ -52,6 +52,9 @@ pub fn split_symbols(symbols: &str) -> Result<Vec<String>, McpError> {
         .into_iter()
         .map(str::to_string)
         .collect();
+    if symbols.is_empty() {
+        return Err(invalid_params(limits::NO_SYMBOLS));
+    }
     if symbols.len() > limits::MAX_BATCH {
         return Err(invalid_params(limits::batch_too_large()));
     }
@@ -76,10 +79,16 @@ mod tests {
     }
 
     #[test]
-    fn split_symbols_returns_empty_vec_for_blank_input() {
-        assert_eq!(split_symbols("").unwrap(), Vec::<String>::new());
-        assert_eq!(split_symbols("   ").unwrap(), Vec::<String>::new());
-        assert_eq!(split_symbols(",").unwrap(), Vec::<String>::new());
+    fn split_symbols_refuses_blank_input() {
+        for blank in ["", "   ", ",", " , "] {
+            let err = split_symbols(blank).unwrap_err();
+            assert_eq!(
+                err.code,
+                rmcp::model::ErrorCode::INVALID_PARAMS,
+                "{blank:?}"
+            );
+            assert!(err.message.contains(limits::NO_SYMBOLS), "{blank:?}");
+        }
     }
 
     #[test]
