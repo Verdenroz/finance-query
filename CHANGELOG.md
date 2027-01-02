@@ -468,6 +468,7 @@ changelogs for the new 400s, the 429 body and the calendar's
 
 ### 🔧 Internal
 
+- Drop the Dependabot entry for the fuzz crate (#1422)
 - Bump zizmorcore/zizmor-action from 0.8.0 to 0.9.2 (#1417)
 - Bump taiki-e/install-action from 2.91.8 to 2.91.9 (#1418)
 - Bump github/codeql-action/upload-sarif from 4.39.3 to 4.39.7 (#1419)
