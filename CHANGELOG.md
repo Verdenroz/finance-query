@@ -5,22 +5,331 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased (draft vs v4.0.0-rc.3)
+## [4.0.0-rc.4] - 2027-01-02
 
 <!-- soothfast:notes -->
-<!-- ### Overview -->
-<!-- What this release means for someone using it. One paragraph. -->
+### 📖 Overview
 
-<!-- ### Upgrade notes -->
-<!-- What a consumer has to do. "Nothing" is a useful answer. -->
+The fourth release candidate is mostly about inputs and edges. A blank
+symbol, an empty list, a zero limit or a reversed date range now fails the
+same way in the library, REST, GraphQL and MCP, before any request goes
+out, where some paths answered with an empty result and cached it (#1410).
+Results keep the symbol spelling the caller sent, and a preferred share
+such as `TpC` (AT&T preferred C) is no longer read as `TPC` (Tutor
+Perini). Yahoo gets it as `T-PC`, and batches, caches, streams and alerts
+keep the two apart (#1407, #1400).
+
+Provider failures land in better categories. Throttles read as rate
+limits, 5xx outages stay retriable, unknown Alpha Vantage, FRED and
+Binance symbols are not found, and a calendar or sector list that lost a
+piece to a retriable error says so instead of passing the rest off as
+complete (#1408, #1381). A REST 429 caused by an upstream limit carries
+the provider's wait in `Retry-After` when the provider gave one (#1390).
+Short FMP, Massive and Alpha Vantage charts keep the last New York
+sessions, so `1d` on a weekend is Friday instead of nothing (#1401). The
+Massive stream stops sending ticks for symbols nobody holds anymore, and
+delivers the stock quotes it used to drop (#1400, #1376).
+
+Three regressions that rc.3 introduced are fixed. The portfolio engine's
+signal log matches the single-symbol engine again for the same strategy
+and candles (#1371). `TpC` and `TPC` in one batch get their own sparks
+instead of sharing one (#1407). Risk benchmark metrics pair a bar stamped
+between 23:00 and 24:00 UTC with the benchmark bar of its own day, not the
+next one (#1398). Backtest numbers move too: limit and stop entries test
+their exits on the bar they fill (#1377), and float optimizer grids stop
+at the last whole step (#1399).
+
+### ⬆️ Upgrade notes
+
+Coming from 3.4, apply the rc.1, rc.2 and rc.3 Upgrade notes first, then
+these. No public Rust item is removed or renamed, so code that built
+against rc.3 still builds. Three `#[non_exhaustive]` structs gain a field:
+`WinLossStats::decisive_win_rate` (#1375),
+`BatchCalendarResponse::economic_error` (#1408) and `SymbolError::provider`
+(#1383). The breaks below are behavioural: inputs that are now refused,
+errors in a different category, and results that change. Each PR lists
+its separate breaks.
+
+**Protective exits on a pending entry's fill bar (#1377)**
+
+Backtests that use limit or stop entries give different numbers. Nothing
+in the API changed; re-run them.
+
+- On the bar a limit or stop entry fills, its stop-loss, take-profit and
+  trailing stop are tested, where they were skipped until the next bar.
+  The stop (the tighter of the stop-loss and the trailing stop) is tested
+  first.
+- A limit filled inside the bar takes its target only if the bar's close
+  reaches it. A fill at the open tests the target over the whole bar, like
+  a market entry. A stop entry takes its target when the bar reaches it
+  without reaching the stop.
+- The trailing stop's water mark starts at the entry price on the fill
+  bar, and after a limit filled inside the bar the bar's high (low for a
+  short) no longer raises it. Strategy `TrailingStop` and
+  `TrailingTakeProfit` conditions leave out that pre-fill extreme as well.
+- A short or levered limit or stop entry can be margin-called, or ruin the
+  run, on the bar it fills, one bar earlier than before.
+- Limit and stop entries pay one more bar of borrow fee or margin
+  interest, so `Trade::financing_cost` and `total_financing_cost` rise by
+  one bar's charge per such trade.
+
+**A missing Massive stream key is unconfigured (#1386)**
+
+- Starting a trade, depth, options chain or Massive price stream with no
+  Massive key returns `FinanceError::ProviderNotConfigured`, where it
+  returned a `Connect` stream error.
+- An `InvalidParameter` from key setup, such as an empty key, also passes
+  through as itself.
+
+```rust
+// rc.3
+Err(FinanceError::Stream { kind: StreamErrorKind::Connect, .. }) => { /* missing key */ }
+
+// rc.4
+Err(FinanceError::ProviderNotConfigured { .. }) => { /* missing key */ }
+```
+
+**Retry-After on upstream rate limits (#1390)**
+
+- A REST 429 caused by an upstream rate limit, or any other error the
+  GraphQL bridge maps to 429, answers in the `RateLimitError` shape the
+  server's own limiter uses. `error` is the constant "Rate limit exceeded"
+  and the upstream detail moved to `message`.
+- `retryAfterSeconds` and the `Retry-After` header are sent only when the
+  wait is known. They are no longer guaranteed on every 429, so the
+  OpenAPI spec moves to 8.0.0. The server's own per-IP limiter still
+  always sends both.
+- GraphQL errors for a rate limit with a known wait carry a `retryAfter`
+  extension in whole seconds, rounded up.
+
+```json
+// rc.3
+{ "error": "<upstream message>", "status": 429 }
+
+// rc.4, with Retry-After: 86400
+{ "error": "Rate limit exceeded", "status": 429, "message": "<upstream message>", "retryAfterSeconds": 86400 }
+```
+
+**Walk-forward, optimizer ranges and the portfolio engine (#1399)**
+
+- `ParamRange::float_range` includes `end` only when it lies a whole
+  number of steps from `start`. Bayesian search samples the same grid.
+- A reversed float range, or a step of zero or less, expands to nothing,
+  as `int_range` already did, so GridSearch errors instead of testing only
+  `start`.
+- Walk-forward aggregates keep the first bar of every out-of-sample window
+  after the first, so volatility, Sharpe, Sortino, Omega and the rolling
+  stats move on runs with more than one window. Total and annualised
+  return do not change.
+- Optimizer error reasons name the real cause, and an all-failed run with
+  no data shortfall reports `param: "params"` where it reported
+  `"candles"`.
+- Levered longs holding unreinvested dividends pay margin interest on the
+  debit net of that cash, in both engines, which lowers
+  `total_financing_cost` and moves P&L and returns.
+- A filled limit or stop entry is one `SignalRecord` marked executed,
+  where it was the placement plus a second record, so `total_signals`
+  drops by one per fill. Portfolio entry records carry the strategy's
+  signal price instead of the bar's close.
+- Portfolio runs over data with repeated timestamps process every bar,
+  where the earlier of two bars was dropped. A scale-in stops at
+  `max_symbol_fraction`, and a margin call only exits symbols that have a
+  bar at that step.
+
+```rust
+// rc.3: end was forced onto the grid
+ParamRange::float_range(0.1, 0.5, 0.15); // [0.1, 0.25, 0.4, 0.5]
+
+// rc.4
+ParamRange::float_range(0.1, 0.5, 0.15); // [0.1, 0.25, 0.4]
+```
+
+**Chart events, Massive options symbols and holidays (#1400)**
+
+- `ChartEvents::from_parts` combines rows that share a timestamp.
+  Dividends and capital gains are summed, differing split ratios multiply,
+  and a repeated ratio counts once. FMP and Alpha Vantage events go
+  through it, so their same-date rows come back combined.
+- Massive dividends leave out long- and short-term capital gain
+  distributions, which now come back as capital gains.
+- Massive `OptionContract::contract_symbol` is the plain OCC symbol,
+  without the `O:` prefix. `OptionContractUpdate::symbol` on the options
+  chain stream is unchanged.
+- Massive market holidays with a `from` before today's New York date
+  return `NotSupported`, since Massive lists upcoming holidays only.
+  Later ranges are filtered to the window, where the whole upcoming list
+  came back. Under the default routes the local calendar answers first.
+- Massive price streams no longer set `PriceUpdate::change` and
+  `change_percent` from the day's open, so `PercentChangeAbove` and
+  `PercentChangeBelow` alerts never fire on them.
+
+```rust
+// rc.3
+ChartEvents::from_parts(dividends, splits, gains).to_dividends(); // [(100, 0.5), (100, 1.0)]
+assert_eq!(contract.contract_symbol, "O:AAPL250117C00150000");
+
+// rc.4
+ChartEvents::from_parts(dividends, splits, gains).to_dividends(); // [(100, 1.5)]
+assert_eq!(contract.contract_symbol, "AAPL250117C00150000");
+```
+
+**Chart sessions and New York dates (#1401)**
+
+- Alpha Vantage daily, weekly and monthly candles are stamped at 00:00 New
+  York (05:00 or 04:00 UTC), where they were stamped at 00:00 UTC. Match a
+  bar to a date by converting its timestamp to a New York date.
+- An explicit Alpha Vantage range whose `end` falls before New York
+  midnight of a day leaves out that day's daily bar. Pass an `end` at or
+  after New York midnight of the last day wanted.
+- FMP, Massive and Alpha Vantage `1d` and `5d` charts hold the last one or
+  five New York sessions for stocks, and the trailing one or five days for
+  crypto and forex, where they counted calendar days back from the UTC
+  date and came back empty or short on weekends and after holidays.
+- The server calendar window ends on the New York date, and `ytd` runs to
+  December 31 of the New York year instead of 365 days ahead.
+
+```rust
+// rc.3: the 2024-01-05 daily bar
+let ts = 1_704_412_800; // 2024-01-05T00:00:00Z
+
+// rc.4
+let ts = 1_704_430_800; // 2024-01-05T00:00:00-05:00
+```
+
+**Empty inputs, zero limits and case-insensitive params (#1410)**
+
+No signature changes, but inputs that returned an empty or wrong answer
+are refused with `InvalidParameter` in the library and 400 or
+`invalid_params` on REST, GraphQL and MCP, before any request:
+
+- An empty or all-blank symbol list on every GraphQL batch root, REST
+  `?symbols=` and MCP, and a blank single symbol on every single-symbol
+  root. A `Ticker` built from a blank, `.` or `..` symbol fails
+  `build()`, and `Filings`, `Discovery`, the commodity, futures and index
+  handles, transcripts and `EdgarClient::resolve_cik` refuse a blank
+  symbol.
+- A blank forex currency, EDGAR full-text query, FRED query or series id,
+  or CoinGecko coin id, and a coin id holding a comma.
+- A zero limit or count: `Tickers::similar_symbols(0)`,
+  `finance::yahoo_transcripts` with 0 (was `SymbolNotFound`), press
+  releases, insider trades, lookup, search, screeners, crypto and forex
+  news, a zero page size on paginated GraphQL fields and REST `limit=0`,
+  and a negative GraphQL `transcripts(limit:)` or `edgarSearch(from:)`.
+- A reversed range on `TreasuryAuctionQuery`, `FilingSearchFilters`,
+  `Tickers::charts_range` and their GraphQL roots.
+- A GraphQL batch symbol holding a comma. In `Tickers::quotes` and
+  `sparks` such a symbol is a per-symbol error and stays out of the
+  request.
+- A present but empty `feeds` or `feedStream` source list, and a
+  `priceStream` with no symbols.
+
+Other changes in the same PR:
+
+- `Ticker` and `Tickers` trim symbols, drop blank entries, and key batch
+  results by the trimmed spelling. An empty `Tickers` answers every batch
+  call without a request.
+- REST and MCP `region` parse in any case (`us`, `Us`), as GraphQL did.
+  The `edgarFacts` taxonomy matches in any case.
+- A blank `date` on the options routes, and blank `metrics`, `concepts`,
+  taxonomy, `forms` and `risk` benchmark values, count as omitted.
+- `Filings::fails_to_deliver` for a share-class symbol such as `BRK.B`
+  returns the SEC ticker map's error when the map cannot be loaded,
+  instead of an empty list.
+- GraphQL stream "unavailable" errors carry status 502 with new message
+  text.
+
+```rust
+// rc.3
+let sims = tickers.similar_symbols(0).await?; // Ok, empty lists
+let t = Ticker::builder(" ").build().await?; // built, then failed upstream
+
+// rc.4
+let sims = tickers.similar_symbols(5).await?; // 0 is InvalidParameter("limit")
+let t = Ticker::builder(" ").build().await;   // Err(InvalidParameter) before any request
+```
+
+**Other results that change**
+
+These come from PRs not marked breaking, but code that matches on an
+error variant or a value sees them:
+
+- Error categories move across providers (#1408): unknown Alpha Vantage
+  symbols and Binance code -1100 are `SymbolNotFound`, not
+  `InvalidParameter`. Throttles from Kraken, GDELT, BLS, Treasury yields
+  and several scrapers are `RateLimited`, the BLS daily threshold with a
+  one-day `retry_after`. FiscalData, FINRA and CFTC 5xx replies and World
+  Bank id 105 stay retriable. A rejected OpenFIGI key and an Alpha Vantage
+  bad-key message are `AuthenticationFailed`, and a Yahoo crumb is
+  `AuthenticationFailed` only when it is refused.
+- `Ticker::calendar` returns an error, and `Tickers::calendar` reports it
+  per symbol or in `economic_error`, when an extra monthly options chain
+  or the economic release dates fail with a retriable error (#1408).
+  Sector performance and sector P/E fail when any sector fails
+  transiently, and so does a Nasdaq calendar range when any day does.
+- An unknown FRED series is `SymbolNotFound`, not `InvalidParameter`
+  (#1381). GDELT news for a symbol under 5 characters is `NotSupported`,
+  so routed news moves on to the next provider (#1380). The CFTC
+  reversed-range error names `to` and `from` (#1388).
+- Yahoo gets a preferred-share symbol in its own spelling (`TpC` as
+  `T-PC`), so a mixed-case symbol shaped like one, such as `AApL`, is sent
+  as `AA-PL` and reported not found instead of answering as `AAPL`
+  (#1407). Massive keeps the lowercase `p` of a preferred share and
+  uppercases every other stock ticker (#1400).
+- `RiskSummary::kelly_criterion` counts only decisive periods, so it rises
+  for series with flat periods (#1375). `DividendAnalytics::cagr` compares
+  annual totals and returns `None` for histories shorter than about two
+  years (#1398).
+- `IndicatorsSummary` fields are `None` when the indicator is undefined on
+  the final bar, where they held an earlier bar's value (#1374). Empty A/D
+  and balance of power input and single-bar ZigZag input return
+  `InsufficientData`, single-bar OBV and true range return a value, and
+  HMA, DEMA and TEMA report the need `warmup_bars` reports (#1378,
+  #1398).
+- A trailing stop tighter than the stop-loss fills before the stop-loss
+  and the take-profit on the same bar (#1372). Walk-forwards whose
+  `step_bars` exceeds `out_of_sample_bars` annualise over the
+  out-of-sample spans only (#1373).
+- FMP earnings surprises list only reported quarters, and FMP
+  congressional trades include the House, newest first (#1402).
+
+REST, GraphQL and MCP clients should also read the server and MCP
+changelogs for the new 400s, the 429 body and the calendar's
+`economicError`.
 <!-- /soothfast:notes -->
 
 ### 💥 Breaking changes
 
 - Empty inputs, zero limits and case-insensitive params (#1410)
+  - Every break and change is under Upgrade notes.
 - Massive stream filters, ticker case, chart events and holidays (#1400)
+  - Massive stream sessions drop trades, books, prices and options for
+    symbols no longer subscribed, keep a channel another alias (`SPX` and
+    `I:SPX`) still needs, and prune expired option contracts once per New
+    York date.
+  - Forex and crypto pairs match across `/` and `-` and go to Massive with
+    a dash (`C.EUR-USD`). A pair reports its full quote currency
+    (`BTC-USDT` gives `USDT`), and a forex event with a string exchange id
+    decodes instead of failing.
+  - The options `*` wildcard subscribes trades only and the index wildcard
+    `V.*`. A blank symbol subscribes nothing, where it subscribed `T.O:*`.
+  - `AlertEvaluator` matches rule and tick symbols across ASCII case, `/`
+    and `-`, and a leading `I:`, keeping a preferred share apart from its
+    uppercase ticker. Yahoo stream symbols share one subscription across
+    case.
 - Backtest walk-forward, optimizer ranges and portfolio engine (#1399)
+  - Integer ranges ending near `i64::MAX` stop without overflow, where
+    they panicked or looped.
 - Chart sessions, New York dates and market calendars (#1401)
+  - Massive charts end their request on the UTC date, so crypto and forex
+    bars after New York midnight are kept.
+  - FMP ranges query by New York day, Alpha Vantage `ytd` starts at New
+    York midnight on January 1, and keyed BLS requests take their years
+    from the New York date.
+  - The NYSE holiday calendar dates its rules (MLK Day from 1998, Monday
+    holidays from 1971) and lists unscheduled full-day closures since
+    1970, such as 2001-09-11 to 14 and 2025-01-09.
+  - FRED release dates drop phantom fill runs that cross a window edge, in
+    `release_dates()` and the market calendar.
 - Send Retry-After on upstream rate limits (#1390)
 - Report a missing Massive stream key as unconfigured (#1386)
 - Test protective exits on a pending entry's fill bar (#1377)
@@ -28,13 +337,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🐛 Fixes
 
 - Keep caller symbol spelling and Yahoo preferred shares apart (#1407)
+  - Server results carry the spelling the caller sent on a cache hit, for
+    single-symbol roots, batch quotes, sparks, calendar events and FRED
+    series ids.
+  - `Tickers::quotes` and `sparks` request each symbol once and copy the
+    answer to every casing on the handle, and `resolve_symbol` prefers an
+    exact spelling. A batch holding `TpC` and `TPC` no longer gives both
+    the same spark, a regression that rc.3 introduced.
+  - Server cache keys fold ASCII case only, so `mſft` no longer shares
+    `MSFT`'s entry, and keep a preferred share apart from its uppercase
+    ticker. Yahoo's `T-PC` echo maps back to the caller's spelling.
+  - The per-symbol quote fallback finds the logo for a lowercase symbol.
 - Provider error categories, rate limits and partial results (#1408)
+  - A `SymbolNotFound` raised without a symbol names the requested one.
+  - The server does not cache a calendar with an economic error, or batch
+    quotes whose logo fetch failed.
 - Fill FMP quote name, time and 52-week range (#1409)
+  - FMP equity quotes fill `short_name`, `long_name`,
+    `regular_market_time` and the 52-week high and low. Index and
+    commodity quotes carry their timestamp.
 - Fill dropped provider fields across FMP, Yahoo, crypto and macro (#1402)
+  - FMP: an addition-only index change has no removed symbol, and an ETF
+    holding's description is its name.
+  - Alpha Vantage WTI, Brent and natural gas quotes use daily points. The
+    other commodities are monthly and report no change.
+  - Binance takes the base ticker from the requested id and names the
+    chart currency for any quote asset. CoinGecko charts carry their
+    symbol and quote currency.
+  - FRED `asOf` series report their id, FiscalData refuses a passthrough
+    of a dataset that stacks several series per date and reads each day's
+    closing TGA balance, World Bank titles use a comma separator, and
+    GDELT returns the newest articles first.
+  - A Yahoo transcript with no fiscal year has `year: None`, StockAnalysis
+    news maps Yahoo suffixes to the right exchanges, and
+    `Ticker::edgar_submissions` and `edgar_company_facts` honour a
+    configured EDGAR endpoint.
 - MCP backtest cursor, batch fields and tool descriptions (#1406)
+  - `run_backtest` refuses a malformed `equity_cursor` or `trades_cursor`
+    with invalid params, where it returned page 1.
+  - Batch `get_chart`, `get_dividends` and `get_indicators` treat an empty
+    `fields` like an omitted one, and a `fields` list of only unknown
+    names falls back to the defaults instead of failing to parse.
+  - Tool descriptions match the server: `get_edgar_facts` returns headline
+    us-gaap concepts unless `concepts` is given, protocol TVL takes a
+    DefiLlama slug, and commodity and futures examples use Yahoo symbols
+    (`GC=F`, `ES=F`).
 - Server cache completeness and TTLs (#1404)
+  - Symbol details without a CIK are cached for 15 minutes, not 24 hours.
+    Trending, lookup and backtest results with a failed enrichment or
+    dividend fetch are not cached, and a sector list missing a sector is
+    cached for at most 120 seconds.
+  - A closed-market TTL ends at the next weekday 09:30 New York, and a
+    fetch that finishes inside the session gets the open TTL. Crypto
+    pairs, `=X` currencies and `=F` futures always take the open TTL.
+  - A Yahoo sector with no positive trailing P/E is listed with
+    `pe: null`.
 - Stream command errors and feed subscriptions (#1403)
+  - `/v2/stream` answers a command that names nothing to do, or only blank
+    symbols, with an error frame and keeps the socket open, where it idled
+    until the 90-second close.
+  - Symbols named only by an alert rule are released when the rules are
+    replaced or cleared, and the first-frame batch limit counts distinct
+    symbols.
+  - `/v2/feeds/stream` refuses a subscribe that names no source instead of
+    subscribing the four defaults, and an empty unsubscribe releases
+    nothing. Two feed clients whose sources list the same link both get
+    it.
+  - `/graphql/ws` refusals carry `RATE_LIMITED`/429 or `BAD_REQUEST`/400,
+    and `websocket_connections_active` counts a socket once its upgrade
+    completes.
 - Risk date pairing, dividend CAGR and indicator bounds (#1398)
+  - `RiskSummary::from_candles` pairs the asset and benchmark on the exact
+    UTC date. A bar stamped between 23:00 and 24:00 UTC was paired with
+    the next day's benchmark bar, a regression that rc.3 introduced. The
+    one-hour DST allowance applies only on the exchange-offset path
+    `Ticker::risk` uses.
+  - A semi-annual payer growing 5% a year reads a 5% dividend CAGR instead
+    of 14.3%.
+  - A huge period returns `InsufficientData` across ADX, Aroon,
+    choppiness, CMO, Coppock, DEMA, HMA, MACD, MFI, momentum, ROC, RSI,
+    stochastic, stochastic RSI, TEMA and Ichimoku, where it panicked or
+    wrapped around. `Indicator::warmup_bars` saturates.
+  - ZigZag starts a trend on a series that swings around its first bar,
+    measuring from the running high and low.
 - Translate lookup results after enrichment (#1392)
 - End cached market hours at the next open or close (#1391)
 - Time out stalled stream connections and hub upstream locks (#1389)
@@ -54,10 +439,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Annualise walk-forward aggregates over the OOS spans only (#1373)
 - Fill a trailing stop before looser stop-loss and target levels (#1372)
 - Log portfolio signals like the single-symbol engine (#1371)
+  - Fixes a regression that rc.3 introduced: entries while holding and
+    exits while flat are logged unexecuted again, and a weak
+    re-evaluation after a full exit is not logged.
 
 ### 📝 Documentation
 
 - Provider examples, reference wording and close adjustment (#1412)
+  - Alpha Vantage chart bars keep the as-traded close at every interval,
+    so a split reads as a price gap. Weekly and monthly bars carry
+    `adj_close`.
+  - `BollingerMeanReversion` and `DonchianBreakout` exit at the middle
+    band or channel by default. `PortfolioResult::symbols` describes the
+    trades made inside the portfolio, and the allocation modes state their
+    caps.
+  - Indicator warmup counts, Parabolic SAR, the error-handling tables,
+    `retry_after`, crypto quote windows, futures symbols (`ES=F`, `ESZ6`),
+    streaming reconnect backoff and the `/v2/stream` payload example match
+    the code.
 
 ### 📦 Dependencies
 
@@ -80,146 +479,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bump sigstore/cosign-installer from 4.1.2 to 4.1.4 (#1394)
 - Bump rui314/setup-mold from 339e96b4ff1f3bd865856ba4cbbe8818a7acb038 to 994fdadcbca47d3bda98b229de2e82f050bd4bdf (#1396)
 - Bump EmbarkStudios/cargo-deny-action from 2.1.1 to 2.1.5 (#1393)
-
----
-
-### 🔍 API surface
-
-```
-ADDED    finance_query::ForexPair::chart
-ADDED    finance_query::Market::sector_performance
-ADDED    finance_query::domains::forex::ForexPair::chart
-ADDED    finance_query::domains::market::Market::sector_performance
-ADDED    finance_query::streaming::alerts::AlertEvaluator::evaluate
-CHANGED  finance_query::BatchCalendarResponse (signature)
-CHANGED  finance_query::CandlePattern (body)
-CHANGED  finance_query::Commodity::quote (body)
-CHANGED  finance_query::CommodityQuote (body)
-CHANGED  finance_query::CryptoQuote (body)
-CHANGED  finance_query::Discovery::search (body)
-CHANGED  finance_query::DividendAnalytics (body)
-CHANGED  finance_query::ErrorCategory (body)
-CHANGED  finance_query::EtfProfile (body)
-CHANGED  finance_query::Filings::get (body)
-CHANGED  finance_query::FilingsProvider (body)
-CHANGED  finance_query::FinanceError (body)
-CHANGED  finance_query::FuturesQuote (body)
-CHANGED  finance_query::MarketSummaryQuote (body)
-CHANGED  finance_query::OptionContract (body)
-CHANGED  finance_query::SymbolError (signature)
-CHANGED  finance_query::TreasuryAuction (body)
-CHANGED  finance_query::alphavantage::IpoCalendarEntry (body)
-CHANGED  finance_query::backtesting::BacktestConfig (body)
-CHANGED  finance_query::backtesting::MonteCarloResult (body)
-CHANGED  finance_query::backtesting::ParamRange (body)
-CHANGED  finance_query::backtesting::ParetoReport (body)
-CHANGED  finance_query::backtesting::SignalRecord (body)
-CHANGED  finance_query::backtesting::WalkForwardReport (body)
-CHANGED  finance_query::backtesting::config::BacktestConfig (body)
-CHANGED  finance_query::backtesting::monte_carlo::MonteCarloResult (body)
-CHANGED  finance_query::backtesting::optimizer::ParamRange (body)
-CHANGED  finance_query::backtesting::optimizer::ParetoReport (body)
-CHANGED  finance_query::backtesting::optimizer::pareto::ParetoReport (body)
-CHANGED  finance_query::backtesting::portfolio::AllocationMode (body)
-CHANGED  finance_query::backtesting::portfolio::PortfolioResult (body)
-CHANGED  finance_query::backtesting::portfolio::config::AllocationMode (body)
-CHANGED  finance_query::backtesting::portfolio::result::PortfolioResult (body)
-CHANGED  finance_query::backtesting::result::SignalRecord (body)
-CHANGED  finance_query::backtesting::walk_forward::WalkForwardConfig::run (body)
-CHANGED  finance_query::backtesting::walk_forward::WalkForwardReport (body)
-CHANGED  finance_query::cftc::commitments_of_traders (body)
-CHANGED  finance_query::coingecko::search (body)
-CHANGED  finance_query::domains::commodities::Commodity::quote (body)
-CHANGED  finance_query::domains::discovery::Discovery::search (body)
-CHANGED  finance_query::domains::filings::Filings::get (body)
-CHANGED  finance_query::error::ErrorCategory (body)
-CHANGED  finance_query::error::FinanceError (body)
-CHANGED  finance_query::feeds::fetch_all (body)
-CHANGED  finance_query::finance::lookup (body)
-CHANGED  finance_query::finance::search (body)
-CHANGED  finance_query::finance::yahoo_transcript (body)
-CHANGED  finance_query::finance::yahoo_transcripts (body)
-CHANGED  finance_query::fred::release_dates (body)
-CHANGED  finance_query::fred::series (body)
-CHANGED  finance_query::indicators::CandlePattern (body)
-CHANGED  finance_query::indicators::accumulation_distribution (body)
-CHANGED  finance_query::indicators::accumulation_distribution::accumulation_distribution (body)
-CHANGED  finance_query::indicators::adx (body)
-CHANGED  finance_query::indicators::adx::adx (body)
-CHANGED  finance_query::indicators::aroon (body)
-CHANGED  finance_query::indicators::aroon::aroon (body)
-CHANGED  finance_query::indicators::balance_of_power (body)
-CHANGED  finance_query::indicators::balance_of_power::balance_of_power (body)
-CHANGED  finance_query::indicators::choppiness_index (body)
-CHANGED  finance_query::indicators::choppiness_index::choppiness_index (body)
-CHANGED  finance_query::indicators::cmo (body)
-CHANGED  finance_query::indicators::cmo::cmo (body)
-CHANGED  finance_query::indicators::coppock_curve (body)
-CHANGED  finance_query::indicators::coppock_curve::coppock_curve (body)
-CHANGED  finance_query::indicators::dema (body)
-CHANGED  finance_query::indicators::dema::dema (body)
-CHANGED  finance_query::indicators::hma (body)
-CHANGED  finance_query::indicators::hma::hma (body)
-CHANGED  finance_query::indicators::ichimoku (body)
-CHANGED  finance_query::indicators::ichimoku::ichimoku (body)
-CHANGED  finance_query::indicators::macd (body)
-CHANGED  finance_query::indicators::macd::macd (body)
-CHANGED  finance_query::indicators::mfi (body)
-CHANGED  finance_query::indicators::mfi::mfi (body)
-CHANGED  finance_query::indicators::momentum (body)
-CHANGED  finance_query::indicators::momentum::momentum (body)
-CHANGED  finance_query::indicators::obv (body)
-CHANGED  finance_query::indicators::obv::obv (body)
-CHANGED  finance_query::indicators::patterns::CandlePattern (body)
-CHANGED  finance_query::indicators::roc (body)
-CHANGED  finance_query::indicators::roc::roc (body)
-CHANGED  finance_query::indicators::stochastic (body)
-CHANGED  finance_query::indicators::stochastic::stochastic (body)
-CHANGED  finance_query::indicators::stochastic_rsi (body)
-CHANGED  finance_query::indicators::stochastic_rsi::stochastic_rsi (body)
-CHANGED  finance_query::indicators::tema (body)
-CHANGED  finance_query::indicators::tema::tema (body)
-CHANGED  finance_query::indicators::true_range (body)
-CHANGED  finance_query::indicators::true_range::true_range (body)
-CHANGED  finance_query::openfigi::MappingFilter (body)
-CHANGED  finance_query::risk::RiskSummary (body)
-CHANGED  finance_query::risk::RiskSummary::from_candles (body)
-CHANGED  finance_query::risk::WinLossStats (signature)
-CHANGED  finance_query::risk::align::from_candles_with_offsets (body)
-CHANGED  finance_query::risk::ratios::WinLossStats (signature)
-CHANGED  finance_query::risk::ratios::win_loss_stats (body)
-CHANGED  finance_query::risk::win_loss_stats (body)
-CHANGED  finance_query::streaming::AlertCondition (body)
-CHANGED  finance_query::streaming::AlertEvaluator (body)
-CHANGED  finance_query::streaming::AlertRule (body)
-CHANGED  finance_query::streaming::EconomicStream (body)
-CHANGED  finance_query::streaming::NewsStreamBuilder (body)
-CHANGED  finance_query::streaming::PriceUpdate (body)
-CHANGED  finance_query::streaming::alerts::AlertCondition (body)
-CHANGED  finance_query::streaming::alerts::AlertEvaluator (body)
-CHANGED  finance_query::streaming::alerts::AlertRule (body)
-CHANGED  finance_query::streaming::economic::EconomicStream (body)
-CHANGED  finance_query::streaming::news::NewsStreamBuilder (body)
-CHANGED  finance_query::streaming::news::NewsStreamBuilder::build (body)
-CHANGED  finance_query::streaming::update::PriceUpdate (body)
-CHANGED  finance_query::ticker::core::Ticker::edgar_company_facts (body)
-CHANGED  finance_query::ticker::core::Ticker::edgar_submissions (body)
-CHANGED  finance_query::ticker::core::TickerBuilder::build (body)
-CHANGED  finance_query::tickers::core::Tickers::quotes (body)
-CHANGED  finance_query::tickers::core::corporate::BatchCalendarResponse (signature)
-CHANGED  finance_query::tickers::symbol_error::SymbolError (signature)
-```
-
-### 📊 Gate movement
-
-| item | metric | was | now | delta |
-|---|---|---:|---:|---:|
-| `finance_query::alerts_evaluate` | instructions | 44553.0 | 39848.0 | -10.6% |
-| `finance_query::de_fmp_quote` | instructions | 19408.0 | 21466.0 | +10.6% |
-| `finance_query::de_fmp_quote` | allocs | 8.0 | 11.0 | +37.5% |
-| `finance_query::forex_pair_quote_then_cached` | instructions | 4598.0 | 4858.0 | +5.7% |
-| `finance_query::ind_macd` | instructions | 56180.0 | 51364.0 | -8.6% |
-
 
 ## [4.0.0-rc.3] - 2026-12-28
 

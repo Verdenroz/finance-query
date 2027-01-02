@@ -12,6 +12,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0-rc.4] - 2027-01-02
+
+Tools refuse blank, empty and zero inputs with invalid params, the batch
+tools keep their data for an empty or unknown `fields`, and several
+descriptions now say what the tool does. No tool is added, renamed or
+removed.
+
+### Changed
+
+- **Blank, empty and zero inputs return invalid params**: a blank symbol
+  or symbol list, a zero limit on batch dividends and the other count
+  arguments, a blank or comma-holding coin id, and a symbol over 128
+  characters (#1410, #1385).
+- **`run_backtest` rejects a malformed `equity_cursor` or
+  `trades_cursor`**, where it returned page 1 (#1406).
+- **`region` parses in any case** (`us`, `Us`) (#1410).
+- **`get_calendar` returns `economicError`** when the economic release
+  dates fail with a retriable error (#1408).
+- Batch error messages are rendered like single-symbol ones, with no
+  setup advice or request URLs (#1383).
+
+### Fixed
+
+- Multi-symbol `get_chart`, `get_dividends` and `get_indicators` treat an
+  empty `fields` like an omitted one, and `fields` of only unknown names
+  fall back to the default data instead of failing (#1406).
+- `get_fred_series` with `asOf` reports the series id (#1402).
+- The `get_edgar_facts`, protocol TVL, commodity and futures,
+  press release, index constituent, `get_recommendations`,
+  `get_fails_to_deliver`, `get_symbol_details`, `get_sector_performance`
+  and `get_indicators` descriptions match the providers and arguments the
+  tools use (#1406, #1412).
+
 ## [4.0.0-rc.3] - 2026-12-28
 
 Two tools return objects that list the symbols that failed, and the batch

@@ -10,6 +10,92 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [4.0.0-rc.4] - 2027-01-02
+
+Blank, empty and zero inputs answer 400 on every surface, a 429 from an
+upstream limit answers in the rate limiter's shape, results carry the
+symbol spelling the caller sent, and the calendar reports a failed
+economic fetch. The OpenAPI spec moves to 8.0.0 because
+`retryAfterSeconds` is no longer on every 429. Clients that read the
+upstream detail from a 429's `error`, or that relied on an empty answer
+to a blank or zero input, must update.
+
+### Changed
+
+- **A 429 caused by an upstream rate limit uses the `RateLimitError`
+  shape.** `error` is "Rate limit exceeded", the upstream detail is in
+  `message`, and `retryAfterSeconds` with the `Retry-After` header is sent
+  only when the provider gave a wait. GraphQL errors carry it as a
+  `retryAfter` extension. The server's own per-IP limiter still always
+  sends both (#1390).
+- **Blank, empty and zero inputs answer 400.** An empty or all-blank
+  `symbols` list, a blank symbol on any single-symbol route or root, a
+  zero `limit` or page size, a negative GraphQL `transcripts(limit:)` or
+  `edgarSearch(from:)`, a reversed `treasuryAuctions` or `edgarSearch`
+  range, a batch symbol holding a comma, a blank or comma-holding coin
+  id, `news(count: 0)`, `search(quotes: 0, news: 0)`, and a present but
+  empty `feeds` or `feedStream` source list or a `priceStream` with no
+  symbols. Subscription and feed input errors carry `BAD_REQUEST` and 400,
+  and stream "unavailable" errors carry 502 (#1410).
+- **Inputs read the way they were meant.** REST `region` parses in any
+  case (`us`), the `edgarFacts` taxonomy matches in any case and skips
+  repeated concepts, batch symbols are trimmed with blank entries dropped,
+  and a blank options `date`, `metrics`, `concepts`, taxonomy, `forms`
+  value or `risk` benchmark counts as omitted (#1410).
+- **Results carry the caller's spelling** on a cache hit, for
+  single-symbol roots, batch `quotes` and `spark`, calendar events and
+  `fredSeries.id`. Cache keys fold ASCII case only and keep a preferred
+  share (`TpC`) apart from its uppercase ticker (`TPC`), which Yahoo now
+  receives as `T-PC` (#1407).
+- **The calendar reports `economicError { message }`** when the economic
+  release dates fail with a retriable error, and is not cached then. A
+  retriable failure of an extra monthly options chain is listed in
+  `errors` (#1408).
+- **Symbol arguments over 128 characters answer 400**, as free-text
+  arguments already did (#1385).
+- **`gdeltNews` for a symbol under 5 characters answers 501**
+  `NOT_SUPPORTED`, where it answered 400 (#1380). An unknown FRED series
+  answers 404, where it answered 400 (#1381).
+- **Stream commands get error frames.** A `/v2/stream` command naming
+  nothing to do, or only blank symbols, gets an error and the socket
+  stays open. A `/v2/feeds/stream` subscribe naming no source is refused
+  instead of subscribing the defaults, and an empty unsubscribe releases
+  nothing (#1403).
+- **`/graphql/ws` refusals carry codes**: `RATE_LIMITED`/429 and
+  `BAD_REQUEST`/400 for the operation cap. `websocket_connections_active`
+  counts `/graphql/ws` sockets and only completed upgrades (#1403).
+- **The calendar window ends on the New York date**, and `ytd` runs to
+  December 31 of the New York year (#1401).
+- Massive option `contractSymbol` values drop the `O:` prefix, and chart
+  events combine rows that share a date (#1400).
+- Batch `errors[]` messages are rendered like single-symbol errors, with
+  no setup advice or request URLs (#1383).
+
+### Fixed
+
+- Symbol details without a CIK are cached for 15 minutes, trending,
+  lookup and backtest responses with a failed enrichment or dividend fetch
+  are not cached, and a sector list missing a sector is cached for at most
+  120 seconds (#1404).
+- A closed-market TTL ends at the next weekday 09:30 New York, and crypto
+  pairs, currencies and futures always take the open TTL (#1404).
+  `/v2/hours` expires at the next open or close (#1391).
+- A Yahoo sector with no positive trailing P/E is listed with `pe: null`
+  (#1404).
+- Batch quotes whose logo fetch failed are not cached (#1408), and a
+  lowercase symbol gets its logo on the per-symbol quote fallback (#1407).
+- Lookup with a non-English `lang` translates the fields enrichment fills
+  in (#1392).
+- Symbols named only by an alert rule are released when the rules change,
+  the first-frame limit counts distinct symbols, and two feed clients
+  whose sources share a link both receive it (#1403).
+- The stream and feed hubs no longer block every client on one stalled
+  upstream, and stalled handshakes time out (#1389).
+- The `/v2/stream` payload example, the `/v2/search` `quotes` default
+  (10), and the `edgarFacts`, commodity, futures, short volume and
+  earnings surprise descriptions match the code (#1406, #1412).
+- The library fixes in the root changelog reach the matching routes.
+
 ## [4.0.0-rc.3] - 2026-12-28
 
 Calendar and indices report the symbols that failed, upstream failures
