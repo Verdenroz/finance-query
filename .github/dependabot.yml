@@ -2,6 +2,10 @@ version: 2
 updates:
   - package-ecosystem: "cargo"
     directory: "/"
+    # Dependabot also fetches the root manifest as "../Cargo.toml", and that copy
+    # replaces the real one: dependabot/dependabot-core#17352. Remove once fixed.
+    exclude-paths:
+      - "../Cargo.toml"
     schedule:
       interval: "weekly"
       day: "monday"
