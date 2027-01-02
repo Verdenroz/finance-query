@@ -66,13 +66,14 @@ impl_chartable_analytics!(ForexPair, crate::risk::TradingCalendar::Forex);
 
 /// `code` trimmed, or an `InvalidParameter` on `param` when it is blank.
 fn side(param: &str, code: &std::sync::Arc<str>) -> Result<std::sync::Arc<str>> {
-    match code.trim() {
-        "" => Err(crate::error::FinanceError::invalid_parameter(
+    let code = crate::kit::common::trimmed_arc(code);
+    if code.is_empty() {
+        return Err(crate::error::FinanceError::invalid_parameter(
             param,
             "must not be blank",
-        )),
-        trimmed => Ok(crate::kit::common::reuse_trimmed(code, trimmed)),
+        ));
     }
+    Ok(code)
 }
 
 /// Map a currency pair to the `CHART` route's symbol form `"{FROM}{TO}=X"`

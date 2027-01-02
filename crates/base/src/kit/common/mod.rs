@@ -118,11 +118,22 @@ pub fn validate_symbol(symbol: &str) -> Result<&str> {
 /// [`validate_symbol`] on a stored symbol, returning `symbol` itself when
 /// nothing was trimmed.
 pub fn validated_symbol(symbol: &Arc<str>) -> Result<Arc<str>> {
-    validate_symbol(symbol).map(|trimmed| reuse_trimmed(symbol, trimmed))
+    let symbol = trimmed_arc(symbol);
+    validate_symbol(&symbol)?;
+    Ok(symbol)
 }
 
-/// `symbol` itself when `trimmed` is all of it, else a new `Arc` of `trimmed`.
-pub fn reuse_trimmed(symbol: &Arc<str>, trimmed: &str) -> Arc<str> {
+/// `symbol` without surrounding whitespace: `symbol` itself when it has none,
+/// else a new `Arc`.
+pub fn trimmed_arc(symbol: &Arc<str>) -> Arc<str> {
+    let bytes = symbol.as_bytes();
+    if let (Some(first), Some(last)) = (bytes.first(), bytes.last())
+        && first.is_ascii_graphic()
+        && last.is_ascii_graphic()
+    {
+        return Arc::clone(symbol);
+    }
+    let trimmed = symbol.trim();
     if trimmed.len() == symbol.len() {
         Arc::clone(symbol)
     } else {
