@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Massive stream filters, ticker case, chart events and holidays (#1400)
 - Backtest walk-forward, optimizer ranges and portfolio engine (#1399)
 - Chart sessions, New York dates and market calendars (#1401)
 - Send Retry-After on upstream rate limits (#1390)
@@ -79,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ```
 ADDED    finance_query::Market::sector_performance
 ADDED    finance_query::domains::market::Market::sector_performance
+ADDED    finance_query::streaming::alerts::AlertEvaluator::evaluate
 CHANGED  finance_query::BatchCalendarResponse (signature)
 CHANGED  finance_query::CandlePattern (body)
 CHANGED  finance_query::CommodityQuote (body)
@@ -165,9 +167,15 @@ CHANGED  finance_query::risk::align::from_candles_with_offsets (body)
 CHANGED  finance_query::risk::ratios::WinLossStats (signature)
 CHANGED  finance_query::risk::ratios::win_loss_stats (body)
 CHANGED  finance_query::risk::win_loss_stats (body)
+CHANGED  finance_query::streaming::AlertCondition (body)
+CHANGED  finance_query::streaming::AlertEvaluator (body)
+CHANGED  finance_query::streaming::AlertRule (body)
 CHANGED  finance_query::streaming::EconomicStream (body)
 CHANGED  finance_query::streaming::NewsStreamBuilder (body)
 CHANGED  finance_query::streaming::PriceUpdate (body)
+CHANGED  finance_query::streaming::alerts::AlertCondition (body)
+CHANGED  finance_query::streaming::alerts::AlertEvaluator (body)
+CHANGED  finance_query::streaming::alerts::AlertRule (body)
 CHANGED  finance_query::streaming::economic::EconomicStream (body)
 CHANGED  finance_query::streaming::news::NewsStreamBuilder (body)
 CHANGED  finance_query::streaming::news::NewsStreamBuilder::build (body)
@@ -183,6 +191,7 @@ CHANGED  finance_query::tickers::symbol_error::SymbolError (signature)
 
 | item | metric | was | now | delta |
 |---|---|---:|---:|---:|
+| `finance_query::alerts_evaluate` | instructions | 44553.0 | 39848.0 | -10.6% |
 | `finance_query::de_fmp_quote` | instructions | 19408.0 | 21466.0 | +10.6% |
 | `finance_query::de_fmp_quote` | allocs | 8.0 | 11.0 | +37.5% |
 | `finance_query::ind_macd` | instructions | 56180.0 | 51364.0 | -8.6% |
