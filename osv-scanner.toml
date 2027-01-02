@@ -1,0 +1,30 @@
+# Advisories accepted for Cargo.lock, read by OSV-Scanner and OpenSSF Scorecard.
+# Keep in step with the ignore list in deny.toml, which explains each in full.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0436"
+reason = "paste is unmaintained, not vulnerable. Build-time only, through tokenizers."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono is unmaintained, not vulnerable, with no fixed release."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0555"
+reason = "chrono-tz is unmaintained, not vulnerable, with no fixed release."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0194"
+reason = "quick-xml comes in through polars' object_store, which never parses XML here."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0195"
+reason = "quick-xml comes in through polars' object_store, which never parses XML here."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0542"
+reason = "humantime is unmaintained, not vulnerable. Pulled in by polars' object_store."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0141"
+reason = "bincode is unmaintained, not vulnerable. Pulled in by polars-utils."

@@ -1,0 +1,10 @@
+# Advisories accepted for fuzz/Cargo.lock. OSV-Scanner applies a config only to
+# lockfiles in the same directory, so the root osv-scanner.toml does not cover it.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono is unmaintained, not vulnerable, with no fixed release."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0555"
+reason = "chrono-tz is unmaintained, not vulnerable, with no fixed release."
