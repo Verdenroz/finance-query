@@ -247,11 +247,11 @@ components:
           description: "Currency code (e.g., \"USD\"), absent when not provided."
           type: string
         dayHigh:
-          description: "Day's high price, absent when not provided."
+          description: "Day's high price, absent when not provided. On a Massive forex stream it is the highest\naggregate high since the stream last connected, so a reconnect resets it."
           type: number
           format: double
         dayLow:
-          description: "Day's low price, absent when not provided."
+          description: "Day's low price, absent when not provided. On a Massive forex stream it is the lowest\naggregate low since the stream last connected, so a reconnect resets it."
           type: number
           format: double
         dayVolume:
@@ -259,7 +259,7 @@ components:
           type: number
           format: double
         exchange:
-          description: "Exchange code (e.g., \"NMS\", \"NYQ\"), absent when not provided."
+          description: "Exchange code (e.g., \"NMS\", \"NYQ\"), absent when not provided. On a Massive stream it is\nMassive's numeric exchange id as a string (e.g., \"4\")."
           type: string
         expiration: {}
         fromCurrency:

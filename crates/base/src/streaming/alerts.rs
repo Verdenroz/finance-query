@@ -6,7 +6,7 @@
 //! composes with any `Stream<Item = Result<PriceUpdate>>` rather than being
 //! welded to one transport.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::pin::Pin;
 use std::str::FromStr;
 use std::task::{Context, Poll};
@@ -31,8 +31,10 @@ pub enum AlertCondition {
     /// Price is below the threshold (fires on the first matching tick).
     PriceBelow(f64),
     /// Percent change from the previous close is at or above the threshold.
+    /// Never fires on a Massive price stream, which sets no percent change.
     PercentChangeAbove(f64),
     /// Percent change from the previous close is at or below the threshold.
+    /// Never fires on a Massive price stream, which sets no percent change.
     PercentChangeBelow(f64),
     /// Day volume is at or above the threshold.
     VolumeAbove(f64),
@@ -177,7 +179,8 @@ impl AlertCondition {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct AlertRule {
-    /// Symbol this rule watches (matched against `PriceUpdate::symbol`).
+    /// Symbol this rule watches, matched against `PriceUpdate::symbol` as
+    /// [`AlertEvaluator::evaluate`] describes.
     pub symbol: String,
     /// Predicate to evaluate.
     pub condition: AlertCondition,
@@ -268,10 +271,32 @@ impl AlertEvent {
 
 /// Per-rule firing state.
 struct RuleState {
+    /// The rule with `symbol` in the form ticks are matched under; see
+    /// [`with_alert_key`].
     rule: AlertRule,
+    /// The symbol as given, when folding changed it.
+    original: Option<String>,
     /// `false` after firing; a repeating rule re-arms when the condition
     /// stops holding, a one-shot rule never does.
     armed: bool,
+}
+
+impl RuleState {
+    fn new(mut rule: AlertRule) -> Self {
+        let key = with_alert_key(&rule.symbol, |key| {
+            (key != rule.symbol).then(|| key.to_string())
+        });
+        let original = key.map(|key| std::mem::replace(&mut rule.symbol, key));
+        Self {
+            rule,
+            original,
+            armed: true,
+        }
+    }
+
+    fn symbol(&self) -> &str {
+        self.original.as_deref().unwrap_or(&self.rule.symbol)
+    }
 }
 
 /// Evaluates [`AlertRule`]s against a price feed, tracking the per-symbol
@@ -281,23 +306,21 @@ struct RuleState {
 /// hub, for instance) can apply alerts without re-wrapping the stream.
 pub struct AlertEvaluator {
     rules: Vec<RuleState>,
-    /// Symbols any rule watches: a shared feed carries far more than these,
-    /// and untracked ids must not accumulate history.
-    watched: HashSet<String>,
-    last_price: HashMap<String, f64>,
+    /// Last price of each symbol a rule watches: a shared feed carries far
+    /// more than these, and untracked ids must not accumulate history.
+    last_price: HashMap<String, Option<f64>>,
 }
 
 impl AlertEvaluator {
     /// Build an evaluator from a rule set.
     pub fn new(rules: impl IntoIterator<Item = AlertRule>) -> Self {
-        let rules: Vec<RuleState> = rules
-            .into_iter()
-            .map(|rule| RuleState { rule, armed: true })
-            .collect();
+        let rules: Vec<RuleState> = rules.into_iter().map(RuleState::new).collect();
         Self {
-            watched: rules.iter().map(|s| s.rule.symbol.clone()).collect(),
+            last_price: rules
+                .iter()
+                .map(|s| (s.rule.symbol.clone(), None))
+                .collect(),
             rules,
-            last_price: HashMap::new(),
         }
     }
 
@@ -305,8 +328,8 @@ impl AlertEvaluator {
     pub fn symbols(&self) -> Vec<String> {
         let mut symbols: Vec<String> = Vec::new();
         for state in &self.rules {
-            if !symbols.contains(&state.rule.symbol) {
-                symbols.push(state.rule.symbol.clone());
+            if !symbols.iter().any(|symbol| symbol == state.symbol()) {
+                symbols.push(state.symbol().to_string());
             }
         }
         symbols
@@ -320,16 +343,23 @@ impl AlertEvaluator {
     }
 
     /// Feed one tick, returning the alerts it triggered.
+    ///
+    /// A rule matches a tick whatever the case of either symbol and whichever
+    /// pair separator (`EUR/USD`, `EUR-USD`) or index prefix (`I:SPX`, `SPX`)
+    /// each uses. A preferred share keeps its case, so `TpC` never matches `TPC`.
     pub fn evaluate(&mut self, update: &PriceUpdate) -> Vec<AlertEvent> {
-        if !self.watched.contains(&update.symbol) {
+        with_alert_key(&update.symbol, |key| self.evaluate_key(key, update))
+    }
+
+    fn evaluate_key(&mut self, key: &str, update: &PriceUpdate) -> Vec<AlertEvent> {
+        let Some(last) = self.last_price.get_mut(key) else {
             return Vec::new();
-        }
-        let last = self.last_price.get_mut(&update.symbol);
-        let previous = last.as_deref().copied();
+        };
+        let previous = *last;
         let mut fired = Vec::new();
 
         for state in self.rules.iter_mut() {
-            if state.rule.symbol != update.symbol {
+            if state.rule.symbol != key {
                 continue;
             }
             let Some(holds) = state.rule.condition.holds(update, previous) else {
@@ -349,15 +379,54 @@ impl AlertEvaluator {
             }
         }
 
-        if let Some(price) = update.price {
-            match last {
-                Some(last) => *last = price,
-                None => {
-                    self.last_price.insert(update.symbol.clone(), price);
-                }
-            }
+        if update.price.is_some() {
+            *last = update.price;
         }
         fired
+    }
+}
+
+/// Run `f` on `symbol` folded to the form alerts match under: ASCII case and
+/// the pair separator `/` fold, and a leading `I:` index prefix drops. A
+/// preferred share (`TpC`: uppercase root, `p`, uppercase series) keeps its
+/// case. Folds on the stack, so a tick costs no allocation.
+fn with_alert_key<R>(symbol: &str, f: impl FnOnce(&str) -> R) -> R {
+    const BUF: usize = 64;
+    let bytes = symbol.as_bytes();
+    let prefixed = matches!(bytes, [b'I' | b'i', b':', _, ..]);
+    if !prefixed
+        && bytes.len() <= BUF
+        && !bytes.iter().any(|&c| c.is_ascii_lowercase() || c == b'/')
+    {
+        return f(symbol);
+    }
+    let body = if prefixed { &symbol[2..] } else { symbol };
+    let keep_case =
+        body.as_bytes().contains(&b'p') && finance_query_types::preferred_share(body).is_some();
+    let fold = |c: u8| match c {
+        b'/' => b'-',
+        c if keep_case => c,
+        c => c.to_ascii_uppercase(),
+    };
+    let mut buf = [0u8; BUF];
+    let folded = buf.get_mut(..body.len()).and_then(|slot| {
+        for (out, c) in slot.iter_mut().zip(body.bytes()) {
+            *out = fold(c);
+        }
+        std::str::from_utf8(slot).ok()
+    });
+    match folded {
+        Some(key) => f(key),
+        None => f(&body
+            .chars()
+            .map(|c| {
+                if c.is_ascii() {
+                    char::from(fold(c as u8))
+                } else {
+                    c
+                }
+            })
+            .collect::<String>()),
     }
 }
 
@@ -572,6 +641,43 @@ mod tests {
         let fired = evaluator.evaluate(&up);
         assert_eq!(fired.len(), 1);
         assert_eq!(fired[0].condition, AlertCondition::PercentChangeAbove(5.0));
+    }
+
+    fn fires(rule: &str, tick_symbol: &str) -> bool {
+        let mut evaluator =
+            AlertEvaluator::new([AlertRule::new(rule, AlertCondition::PriceAbove(1.0))]);
+        !evaluator.evaluate(&tick(tick_symbol, 2.0)).is_empty()
+    }
+
+    #[test]
+    fn rules_fire_on_any_spelling_of_their_symbol() {
+        for (rule, tick) in [
+            ("EUR/USD", "EUR/USD"),
+            ("EUR-USD", "EUR/USD"),
+            ("EUR/USD", "EUR-USD"),
+            ("aapl", "AAPL"),
+            ("AAPL", "aapl"),
+            ("SPX", "I:SPX"),
+            ("I:SPX", "SPX"),
+            ("TpC", "TpC"),
+        ] {
+            assert!(fires(rule, tick), "{rule} on {tick}");
+        }
+    }
+
+    #[test]
+    fn a_preferred_share_stays_apart_from_its_uppercase_ticker() {
+        assert!(!fires("TpC", "TPC"));
+        assert!(!fires("TPC", "TpC"));
+        assert!(!fires("tpc", "TpC"));
+    }
+
+    #[test]
+    fn crossing_history_is_shared_across_spellings() {
+        let mut evaluator =
+            AlertEvaluator::new([AlertRule::new("eur/usd", AlertCondition::CrossesAbove(1.1))]);
+        assert!(evaluator.evaluate(&tick("EUR-USD", 1.0)).is_empty());
+        assert_eq!(evaluator.evaluate(&tick("EUR/USD", 1.2)).len(), 1);
     }
 
     #[test]

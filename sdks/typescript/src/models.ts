@@ -176,8 +176,15 @@ export interface GqlBollingerBandsData {
 
 /** Result of the batch `calendar` root field: events across every symbol plus any per-symbol fetch errors. */
 export interface GqlCalendarBatch {
+  /** Set when economic release dates failed with an error a retry may fix; the events then hold no economic releases. */
+  economicError?: GqlCalendarEconomicError;
   errors: GqlBatchError[];
   events: GqlCalendarEvent[];
+}
+
+/** The economic release-dates failure within a `calendar` result. */
+export interface GqlCalendarEconomicError {
+  message: string;
 }
 
 /** A single upcoming financial event. */

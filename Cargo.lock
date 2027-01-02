@@ -2038,6 +2038,7 @@ dependencies = [
  "chrono-tz",
  "const_format",
  "finance-query-base",
+ "finance-query-types",
  "futures",
  "mockito",
  "reqwest 0.13.5",

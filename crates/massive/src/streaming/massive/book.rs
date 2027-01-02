@@ -35,6 +35,10 @@ impl StreamSource<OrderBookUpdate> for MassiveBookSource {
         "massive-book"
     }
 
+    fn subscription_key(&self, symbol: &str) -> String {
+        super::subscription_key(AssetClass::Crypto, symbol)
+    }
+
     async fn run_session(
         &self,
         subscriptions: &Arc<RwLock<HashSet<String>>>,
@@ -50,7 +54,7 @@ impl StreamSource<OrderBookUpdate> for MassiveBookSource {
                 broadcast_tx,
                 command_rx,
                 ready,
-                Decode(|msg| to_book(msg).into_iter().collect()),
+                Decode::new(|msg| to_book(msg).into_iter().collect()),
             ))
             .await
     }
@@ -95,6 +99,20 @@ fn levels(side: Option<&[[f64; 2]]>) -> Vec<BookLevel> {
 mod tests {
     use super::*;
     use crate::adapters::massive::websocket::parse_messages;
+    use crate::streaming::massive::SessionHandler;
+
+    #[test]
+    fn books_for_unsubscribed_pairs_are_dropped() {
+        let mut decode = Decode::new(|msg| to_book(msg).into_iter().collect());
+        decode.on_subscriptions(&["ETH-USD".to_string()]);
+
+        let books: Vec<OrderBookUpdate> = parse_messages(FRAME)
+            .into_iter()
+            .flat_map(|msg| decode.on_event(msg))
+            .collect();
+
+        assert!(books.is_empty(), "{books:?}");
+    }
 
     const FRAME: &str = r#"[{"ev":"XL2","pair":"BTC-USD","x":1,"t":1705363200000,
         "b":[[99.0,3.0],[100.0,2.0]],

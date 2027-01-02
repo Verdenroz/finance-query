@@ -6918,6 +6918,9 @@ components:
       description: "Result of the batch `calendar` root field: events across every symbol\nplus any per-symbol fetch errors."
       type: object
       properties:
+        economicError:
+          description: "Set when economic release dates failed with an error a retry may fix;\nthe events then hold no economic releases."
+          $ref: "#/components/schemas/GqlCalendarEconomicError"
         errors:
           type: array
           items:
@@ -6929,6 +6932,14 @@ components:
       required:
         - events
         - errors
+    GqlCalendarEconomicError:
+      description: "The economic release-dates failure within a `calendar` result."
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
     GqlCalendarEvent:
       description: A single upcoming financial event.
       type: object

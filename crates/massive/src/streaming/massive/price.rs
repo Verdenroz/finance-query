@@ -15,9 +15,10 @@ use finance_query_base::init;
 use finance_query_base::support::streaming::source::{Ready, StreamCommand, StreamSource};
 use finance_query_base::support::streaming::update::{PriceUpdate, QuoteType};
 
+use super::options::{ExpiryCheck, drop_expired};
 use super::{
-    AssetClass, AssetClassExt, BuilderKey, SessionHandler, prune_symbols, quote_side,
-    run_massive_session, wire_price,
+    AssetClass, AssetClassExt, BuilderKey, Patterns, SessionHandler, prune_symbols, quote_side,
+    run_massive_session, subscribed_to, wire_price,
 };
 
 /// Real-time price source backed by one Massive cluster.
@@ -39,6 +40,10 @@ impl MassivePriceSource {
 impl StreamSource<PriceUpdate> for MassivePriceSource {
     fn id(&self) -> &'static str {
         self.class.label()
+    }
+
+    fn subscription_key(&self, symbol: &str) -> String {
+        super::subscription_key(self.class, symbol)
     }
 
     async fn run_session(
@@ -69,15 +74,29 @@ pub(crate) struct PriceMerger {
     snapshots: HashMap<String, PriceUpdate>,
     /// Symbols that have printed a trade; until then quotes set the price.
     traded: HashSet<String>,
+    /// Wire symbols the session subscribes; events for any other symbol are
+    /// late arrivals from an unsubscribe and must not recreate state.
+    subscribed: Patterns,
+    expiry: ExpiryCheck,
 }
 
 impl SessionHandler<PriceUpdate> for PriceMerger {
     fn on_event(&mut self, msg: MassiveMessage) -> Vec<PriceUpdate> {
+        if !subscribed_to(&self.subscribed, &msg) {
+            return Vec::new();
+        }
+        if self.class == AssetClass::Options {
+            self.drop_expired();
+        }
         self.apply(msg).into_iter().collect()
     }
 
-    fn on_unsubscribe(&mut self, removed: &[String]) {
-        prune_symbols(&mut self.snapshots, self.class, removed);
+    fn on_subscriptions(&mut self, subscribed: &[String]) {
+        self.subscribed = Patterns::new(subscribed);
+    }
+
+    fn on_unsubscribe(&mut self, removed: &[String], remaining: &HashSet<String>) {
+        prune_symbols(&mut self.snapshots, self.class, removed, remaining);
         let snapshots = &self.snapshots;
         self.traded.retain(|symbol| snapshots.contains_key(symbol));
     }
@@ -98,7 +117,20 @@ impl PriceMerger {
             },
             snapshots: HashMap::new(),
             traded: HashSet::new(),
+            subscribed: Patterns::default(),
+            expiry: ExpiryCheck::default(),
         }
+    }
+
+    /// Once per exchange date, forget contracts that have expired: a wildcard
+    /// chain otherwise keeps every contract it ever saw.
+    fn drop_expired(&mut self) {
+        let Some(today) = self.expiry.due() else {
+            return;
+        };
+        drop_expired(&mut self.snapshots, today);
+        let snapshots = &self.snapshots;
+        self.traded.retain(|symbol| snapshots.contains_key(symbol));
     }
 
     /// Snapshot for `symbol`, created on first sight.
@@ -137,7 +169,6 @@ impl PriceMerger {
                 if let Some(t) = trade.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             MassiveMessage::Quote(quote) => {
@@ -162,7 +193,6 @@ impl PriceMerger {
                     && wire_price(class, quote.ap).is_some()
                 {
                     snapshot.price = midpoint(snapshot);
-                    recompute_change(snapshot);
                 }
                 Some(snapshot.clone())
             }
@@ -174,7 +204,6 @@ impl PriceMerger {
                     snapshot.timestamp_ms = Some(t);
                 }
                 snapshot.price = midpoint(snapshot).or(snapshot.price);
-                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             MassiveMessage::Aggregate(agg) => {
@@ -189,7 +218,6 @@ impl PriceMerger {
                 if let Some(e) = agg.e {
                     snapshot.timestamp_ms = Some(e);
                 }
-                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             MassiveMessage::IndexValue(index) => {
@@ -198,25 +226,11 @@ impl PriceMerger {
                 if let Some(t) = index.t {
                     snapshot.timestamp_ms = Some(t);
                 }
-                recompute_change(snapshot);
                 Some(snapshot.clone())
             }
             _ => None,
         }
     }
-}
-
-/// Intraday change against the official open. Massive's real-time feed carries
-/// no previous close, so that field stays absent.
-fn recompute_change(snapshot: &mut PriceUpdate) {
-    let change = snapshot
-        .price
-        .zip(snapshot.open_price)
-        .map(|(price, open)| price - open);
-    snapshot.change = change;
-    snapshot.change_percent = change
-        .zip(snapshot.open_price.filter(|open| *open > 0.0))
-        .map(|(change, open)| change / open * 100.0);
 }
 
 fn midpoint(snapshot: &PriceUpdate) -> Option<f64> {
@@ -230,13 +244,12 @@ fn extreme(current: Option<f64>, next: Option<f64>, pick: fn(f64, f64) -> f64) -
     }
 }
 
-/// Quote currency for pair-shaped symbols (`BTC-USD`, `EUR/USD`).
+/// Quote currency for pair-shaped symbols (`BTC-USD`, `BTC-USDT`, `EUR/USD`);
+/// USD for a bare symbol.
 fn default_currency(symbol: &str) -> &str {
     symbol
-        .rsplit(['-', '/'])
-        .next()
-        .filter(|q| q.len() == 3 && *q != symbol)
-        .unwrap_or("USD")
+        .rsplit_once(['-', '/'])
+        .map_or("USD", |(_, quote)| quote)
 }
 
 #[cfg(test)]
@@ -281,6 +294,18 @@ mod tests {
     }
 
     #[test]
+    fn a_pair_reports_its_quote_currency_whatever_its_length() {
+        let mut merger = PriceMerger::new(AssetClass::Crypto);
+        let frame = r#"[{"ev":"XT","pair":"BTC-USDT","p":65000.5,"s":0.25,"t":1}]"#;
+        let snapshot = merger
+            .apply(events(frame).remove(0))
+            .expect("crypto trade dropped");
+        assert_eq!(snapshot.currency.as_deref(), Some("USDT"));
+        assert_eq!(default_currency("EUR/USD"), "USD");
+        assert_eq!(default_currency("AAPL"), "USD");
+    }
+
+    #[test]
     fn forex_quote_produces_a_midpoint_price() {
         let mut merger = PriceMerger::new(AssetClass::Forex);
         let frame = r#"[{"ev":"C","p":"EUR/USD","a":1.0902,"b":1.0898,"x":48,"t":1705363200000}]"#;
@@ -293,7 +318,7 @@ mod tests {
     }
 
     #[test]
-    fn aggregate_fills_ohlcv_and_intraday_change() {
+    fn aggregate_fills_ohlcv_but_no_change_from_the_open() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
         let frame = r#"[{"ev":"AM","sym":"AAPL","op":100.0,"o":104.0,"h":110.0,"l":95.0,"c":105.0,"v":1500,"av":90000,"s":1,"e":2}]"#;
         let snapshot = merger
@@ -303,8 +328,8 @@ mod tests {
         assert_eq!(snapshot.open_price, Some(100.0));
         assert_eq!(snapshot.day_high, Some(110.0));
         assert_eq!(snapshot.day_low, Some(95.0));
-        assert_eq!(snapshot.change, Some(5.0));
-        assert_eq!(snapshot.change_percent, Some(5.0));
+        assert_eq!(snapshot.change, None);
+        assert_eq!(snapshot.change_percent, None);
     }
 
     #[test]
@@ -456,7 +481,7 @@ mod tests {
     }
 
     #[test]
-    fn a_zero_official_open_clears_the_change() {
+    fn a_zero_official_open_is_absent() {
         let mut merger = PriceMerger::new(AssetClass::Stocks);
         let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":186.0,"av":100,"e":1},
                         {"ev":"AM","sym":"AAPL","op":0,"c":187.0,"av":200,"e":2}]"#;
@@ -587,22 +612,6 @@ mod tests {
             .last()
             .expect("aggregate dropped");
         assert_eq!(snapshot.price, Some(186.19));
-        assert!(snapshot.change.is_some_and(|c| (c - 6.19).abs() < 1e-9));
-    }
-
-    #[test]
-    fn a_trade_after_the_aggregate_moves_the_change() {
-        let mut merger = PriceMerger::new(AssetClass::Stocks);
-        let frame = r#"[{"ev":"AM","sym":"AAPL","op":180.0,"c":185.0,"e":1},
-                        {"ev":"T","sym":"AAPL","p":189.0,"t":2}]"#;
-        let snapshot = events(frame)
-            .into_iter()
-            .filter_map(|msg| merger.apply(msg))
-            .last()
-            .expect("trade dropped");
-        assert_eq!(snapshot.price, Some(189.0));
-        assert_eq!(snapshot.change, Some(9.0));
-        assert_eq!(snapshot.change_percent, Some(5.0));
     }
 
     #[test]
@@ -677,9 +686,190 @@ mod tests {
         }
         assert_eq!(merger.snapshots.len(), 2);
 
-        merger.on_unsubscribe(&["aapl".to_string()]);
+        merger.on_unsubscribe(&["aapl".to_string()], &HashSet::new());
         assert_eq!(merger.snapshots.keys().collect::<Vec<_>>(), vec!["NVDA"]);
         assert_eq!(merger.traded.iter().collect::<Vec<_>>(), vec!["NVDA"]);
+    }
+
+    #[test]
+    fn a_late_event_for_an_unsubscribed_symbol_is_dropped() {
+        let mut merger = PriceMerger::new(AssetClass::Stocks);
+        merger.on_subscriptions(&["AAPL".to_string(), "NVDA".to_string()]);
+        merger.on_event(events(r#"[{"ev":"T","sym":"NVDA","p":95.0,"t":1}]"#).remove(0));
+        assert!(merger.snapshots.contains_key("NVDA"));
+        merger.on_subscriptions(&["AAPL".to_string()]);
+        merger.on_unsubscribe(&["NVDA".to_string()], &HashSet::from(["AAPL".to_string()]));
+
+        let emitted = merger
+            .on_event(events(r#"[{"ev":"Q","sym":"NVDA","bp":94.9,"ap":95.1,"t":2}]"#).remove(0));
+
+        assert!(emitted.is_empty());
+        assert!(!merger.snapshots.contains_key("NVDA"));
+    }
+
+    /// One subscription and event per class, shaped as Massive's WebSocket
+    /// docs describe them.
+    fn documented() -> [(AssetClass, &'static str, &'static str); 7] {
+        [
+            (
+                AssetClass::Stocks,
+                "AAPL",
+                r#"[{"ev":"T","sym":"AAPL","p":186.19,"s":100,"t":1}]"#,
+            ),
+            (
+                AssetClass::Options,
+                "O:SPY251219C00650000",
+                r#"[{"ev":"T","sym":"O:SPY251219C00650000","p":2.5,"s":1,"t":1}]"#,
+            ),
+            (
+                AssetClass::Forex,
+                "USD-CNH",
+                r#"[{"ev":"C","p":"USD/CNH","a":7.25,"b":7.24,"x":48,"t":1}]"#,
+            ),
+            (
+                AssetClass::Forex,
+                "USD-EUR",
+                r#"[{"ev":"CA","pair":"USD/EUR","o":0.8687,"c":0.86889,"h":0.86889,"l":0.8686,"v":20,"s":1}]"#,
+            ),
+            (
+                AssetClass::Crypto,
+                "BTC-USD",
+                r#"[{"ev":"XT","pair":"BTC-USD","p":65000.5,"s":0.25,"t":1}]"#,
+            ),
+            (
+                AssetClass::Futures,
+                "ESZ5",
+                r#"[{"ev":"T","sym":"ESZ5","p":6000.25,"s":1,"t":1}]"#,
+            ),
+            (
+                AssetClass::Indices,
+                "I:SPX",
+                r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1}]"#,
+            ),
+        ]
+    }
+
+    fn passes(class: AssetClass, subscription: &str, frame: &str) -> bool {
+        let mut merger = PriceMerger::new(class);
+        merger.on_subscriptions(&[class.wire_symbol(subscription)]);
+        !merger.on_event(events(frame).remove(0)).is_empty()
+    }
+
+    #[test]
+    fn a_documented_subscription_lets_its_documented_event_through() {
+        for (class, subscription, frame) in documented() {
+            assert!(
+                passes(class, subscription, frame),
+                "{class:?} {subscription}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_slashed_crypto_subscription_lets_dashed_events_through() {
+        assert!(passes(
+            AssetClass::Crypto,
+            "BTC/USD",
+            r#"[{"ev":"XT","pair":"BTC-USD","p":65000.5,"s":0.25,"t":1}]"#
+        ));
+    }
+
+    #[test]
+    fn a_forex_quote_with_a_string_exchange_id_is_kept() {
+        assert!(passes(
+            AssetClass::Forex,
+            "USD-CNH",
+            r#"[{"ev":"C","p":"USD/CNH","x":"44","a":6.83366,"b":6.83363,"t":1536036818784}]"#
+        ));
+    }
+
+    #[test]
+    fn the_all_symbols_wildcard_covers_every_class() {
+        for (class, _, frame) in documented() {
+            assert!(passes(class, "*", frame), "{class:?}");
+        }
+    }
+
+    #[test]
+    fn unsubscribing_a_dashed_forex_pair_drops_its_slashed_state() {
+        let mut merger = PriceMerger::new(AssetClass::Forex);
+        let pair = AssetClass::Forex.wire_symbol("EUR-USD");
+        merger.on_subscriptions(&[pair]);
+        merger.on_event(events(r#"[{"ev":"C","p":"EUR/USD","a":1.09,"b":1.08,"t":1}]"#).remove(0));
+        assert!(merger.snapshots.contains_key("EUR/USD"));
+        merger.on_subscriptions(&[]);
+        merger.on_unsubscribe(&["EUR-USD".to_string()], &HashSet::new());
+
+        assert!(merger.snapshots.is_empty());
+    }
+
+    #[test]
+    fn contracts_that_expire_are_dropped_on_the_next_exchange_date() {
+        let mut merger = PriceMerger::new(AssetClass::Options);
+        merger.on_subscriptions(&["O:SPY*".to_string()]);
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+        let trade = |symbol: &str| {
+            events(&format!(r#"[{{"ev":"T","sym":"{symbol}","p":1.0,"t":1}}]"#)).remove(0)
+        };
+        merger.on_event(trade("O:SPY261224C00500000"));
+        merger.on_event(trade("O:SPY270115C00500000"));
+        assert_eq!(merger.snapshots.len(), 2);
+
+        merger.expiry.today = || chrono::NaiveDate::from_ymd_opt(2026, 12, 28).unwrap();
+        merger.on_event(trade("O:SPY270115C00500000"));
+
+        assert_eq!(
+            merger.snapshots.keys().collect::<Vec<_>>(),
+            ["O:SPY270115C00500000"]
+        );
+        assert_eq!(
+            merger.traded.iter().collect::<Vec<_>>(),
+            ["O:SPY270115C00500000"]
+        );
+    }
+
+    #[test]
+    fn alerts_fire_on_any_spelling_the_stream_accepts() {
+        use finance_query_base::streaming::{AlertCondition, AlertEvaluator, AlertRule};
+
+        for (class, subscription, rule, frame) in [
+            (
+                AssetClass::Indices,
+                "SPX",
+                "SPX",
+                r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1}]"#,
+            ),
+            (
+                AssetClass::Indices,
+                "SPX",
+                "I:SPX",
+                r#"[{"ev":"V","val":3988.5,"T":"I:SPX","t":1}]"#,
+            ),
+            (
+                AssetClass::Forex,
+                "EUR-USD",
+                "EUR-USD",
+                r#"[{"ev":"C","p":"EUR/USD","a":1.09,"b":1.08,"t":1}]"#,
+            ),
+            (
+                AssetClass::Forex,
+                "EUR/USD",
+                "EUR/USD",
+                r#"[{"ev":"C","p":"EUR/USD","a":1.09,"b":1.08,"t":1}]"#,
+            ),
+        ] {
+            let mut merger = PriceMerger::new(class);
+            merger.on_subscriptions(&[class.wire_symbol(subscription)]);
+            let mut evaluator =
+                AlertEvaluator::new([AlertRule::new(rule, AlertCondition::PriceAbove(1.0))]);
+            let fired: Vec<_> = merger
+                .on_event(events(frame).remove(0))
+                .iter()
+                .flat_map(|update| evaluator.evaluate(update))
+                .collect();
+
+            assert_eq!(fired.len(), 1, "{subscription} {rule}");
+        }
     }
 
     #[test]
