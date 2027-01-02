@@ -1,6 +1,7 @@
 //! Shared internal helpers for adapter modules.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use reqwest::StatusCode;
@@ -112,6 +113,21 @@ pub fn validate_symbol(symbol: &str) -> Result<&str> {
         ));
     }
     Ok(symbol)
+}
+
+/// [`validate_symbol`] on a stored symbol, returning `symbol` itself when
+/// nothing was trimmed.
+pub fn validated_symbol(symbol: &Arc<str>) -> Result<Arc<str>> {
+    validate_symbol(symbol).map(|trimmed| reuse_trimmed(symbol, trimmed))
+}
+
+/// `symbol` itself when `trimmed` is all of it, else a new `Arc` of `trimmed`.
+pub fn reuse_trimmed(symbol: &Arc<str>, trimmed: &str) -> Arc<str> {
+    if trimmed.len() == symbol.len() {
+        Arc::clone(symbol)
+    } else {
+        Arc::from(trimmed)
+    }
 }
 
 /// The `User-Agent` every adapter identifies itself with. Several keyless

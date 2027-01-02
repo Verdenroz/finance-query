@@ -182,12 +182,7 @@ impl TickerBuilder {
     /// set from `Providers::ticker` or a shared [`client`](Self::client), or
     /// when both of those are given.
     pub async fn build(self) -> Result<Ticker> {
-        let trimmed = finance_query_base::support::common::validate_symbol(&self.symbol)?;
-        let symbol: Arc<str> = if trimmed.len() == self.symbol.len() {
-            Arc::clone(&self.symbol)
-        } else {
-            trimmed.into()
-        };
+        let symbol = finance_query_base::support::common::validated_symbol(&self.symbol)?;
         check_connection_setters(
             self.config_setter,
             self.injected_providers.is_some(),

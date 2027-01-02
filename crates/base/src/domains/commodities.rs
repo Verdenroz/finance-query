@@ -15,7 +15,7 @@ domain_handle! {
 impl Commodity {
     /// Fetch the current quote for this commodity.
     pub async fn quote(&self) -> Result<crate::models::commodities::CommodityQuote> {
-        let symbol = crate::kit::common::validate_symbol(&self.symbol)?;
+        let symbol = crate::kit::common::validated_symbol(&self.symbol)?;
         fetch_via!(symbol: symbol, self, COMMODITIES, as_commodities, CommodityQuote, fetch_commodity_quote)
     }
 
@@ -26,7 +26,7 @@ impl Commodity {
     /// gold), which differs from the commodity *names* (`WHEAT`) some providers
     /// use for [`quote`](Self::quote).
     pub async fn chart(&self, interval: Interval, range: TimeRange) -> Result<Chart> {
-        let symbol = crate::kit::common::validate_symbol(&self.symbol)?.to_string();
+        let symbol = crate::kit::common::validated_symbol(&self.symbol)?.to_string();
         fetch_chart_via!(self, symbol, interval, range)
     }
 

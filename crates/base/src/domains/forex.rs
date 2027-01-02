@@ -44,7 +44,7 @@ impl ForexPair {
         let (from, to) = self.sides()?;
         fetch_chart_via!(
             self,
-            chart_symbol(from, to),
+            chart_symbol(&from, &to),
             interval,
             range,
             crate::models::quote::QuoteType::Currency
@@ -57,7 +57,7 @@ impl ForexPair {
         self.chart(range.default_interval(), range).await
     }
 
-    fn sides(&self) -> Result<(&str, &str)> {
+    fn sides(&self) -> Result<(std::sync::Arc<str>, std::sync::Arc<str>)> {
         Ok((side("from", &self.from)?, side("to", &self.to)?))
     }
 }
@@ -65,13 +65,13 @@ impl ForexPair {
 impl_chartable_analytics!(ForexPair, crate::risk::TradingCalendar::Forex);
 
 /// `code` trimmed, or an `InvalidParameter` on `param` when it is blank.
-fn side<'a>(param: &str, code: &'a str) -> Result<&'a str> {
+fn side(param: &str, code: &std::sync::Arc<str>) -> Result<std::sync::Arc<str>> {
     match code.trim() {
         "" => Err(crate::error::FinanceError::invalid_parameter(
             param,
             "must not be blank",
         )),
-        trimmed => Ok(trimmed),
+        trimmed => Ok(crate::kit::common::reuse_trimmed(code, trimmed)),
     }
 }
 

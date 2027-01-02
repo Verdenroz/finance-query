@@ -14,7 +14,7 @@ domain_handle! {
 impl Filings {
     /// Fetch SEC filings for this symbol.
     pub async fn get(&self) -> Result<crate::models::filings::ProviderFilings> {
-        let symbol = crate::kit::common::validate_symbol(&self.symbol)?;
+        let symbol = crate::kit::common::validated_symbol(&self.symbol)?;
         fetch_via!(symbol: symbol, self, FILINGS, as_filings, Filings, fetch_filings)
     }
 

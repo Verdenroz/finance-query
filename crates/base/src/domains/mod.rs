@@ -377,7 +377,7 @@ macro_rules! fetch_via {
         fetch_via!(@send $self.$field.clone(), $store, $self, $cap, $acc, $op, $fetch)
     };
     (symbol: $sym:expr, $self:expr, $cap:ident, $acc:ident, $op:ident, $fetch:ident) => {
-        fetch_via!(@send std::sync::Arc::<str>::from($sym), cache, $self, $cap, $acc, $op, $fetch)
+        fetch_via!(@send $sym, cache, $self, $cap, $acc, $op, $fetch)
     };
     (@send $sym:expr, $store:ident, $self:expr, $cap:ident, $acc:ident, $op:ident, $fetch:ident) => {{
         let __sym = $sym;
@@ -407,8 +407,8 @@ macro_rules! fetch_via {
 /// `from`/`to`), cached under the empty-string key. Use inside a method body.
 macro_rules! fetch_via_two {
     ($self:expr, $a:expr, $b:expr, $cap:ident, $acc:ident, $op:ident, $fetch:ident) => {{
-        let __a: std::sync::Arc<str> = $a.into();
-        let __b: std::sync::Arc<str> = $b.into();
+        let __a: std::sync::Arc<str> = $a;
+        let __b: std::sync::Arc<str> = $b;
         let __providers = std::sync::Arc::clone(&$self.providers);
         $self
             .cache
