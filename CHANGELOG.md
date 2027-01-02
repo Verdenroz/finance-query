@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 💥 Breaking changes
 
+- Empty inputs, zero limits and case-insensitive params (#1410)
 - Massive stream filters, ticker case, chart events and holidays (#1400)
 - Backtest walk-forward, optimizer ranges and portfolio engine (#1399)
 - Chart sessions, New York dates and market calendars (#1401)
@@ -60,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📦 Dependencies
 
+- Update crates with published advisories (#1415)
 - Bump rust from `e7e97f5` to `47145dc` in /mcp (#1368)
 - Bump debian from `e67eeea` to `8fc2319` in /server (#1369)
 - Bump rust from `e7e97f5` to `47145dc` in /server (#1367)
@@ -67,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🔧 Internal
 
+- Pin rust-toolchain to a commit on its master branch (#1416)
 - Bump step-security/harden-runner from 2.23.0 to 2.24.1 (#1397)
 - Bump taiki-e/install-action from 2.90.8 to 2.91.8 (#1395)
 - Bump sigstore/cosign-installer from 4.1.2 to 4.1.4 (#1394)
@@ -78,16 +81,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 🔍 API surface
 
 ```
+ADDED    finance_query::ForexPair::chart
 ADDED    finance_query::Market::sector_performance
+ADDED    finance_query::domains::forex::ForexPair::chart
 ADDED    finance_query::domains::market::Market::sector_performance
 ADDED    finance_query::streaming::alerts::AlertEvaluator::evaluate
 CHANGED  finance_query::BatchCalendarResponse (signature)
 CHANGED  finance_query::CandlePattern (body)
+CHANGED  finance_query::Commodity::quote (body)
 CHANGED  finance_query::CommodityQuote (body)
 CHANGED  finance_query::CryptoQuote (body)
+CHANGED  finance_query::Discovery::search (body)
 CHANGED  finance_query::DividendAnalytics (body)
 CHANGED  finance_query::ErrorCategory (body)
 CHANGED  finance_query::EtfProfile (body)
+CHANGED  finance_query::Filings::get (body)
 CHANGED  finance_query::FilingsProvider (body)
 CHANGED  finance_query::FinanceError (body)
 CHANGED  finance_query::FuturesQuote (body)
@@ -115,10 +123,19 @@ CHANGED  finance_query::backtesting::result::SignalRecord (body)
 CHANGED  finance_query::backtesting::walk_forward::WalkForwardConfig::run (body)
 CHANGED  finance_query::backtesting::walk_forward::WalkForwardReport (body)
 CHANGED  finance_query::cftc::commitments_of_traders (body)
+CHANGED  finance_query::coingecko::search (body)
+CHANGED  finance_query::domains::commodities::Commodity::quote (body)
+CHANGED  finance_query::domains::discovery::Discovery::search (body)
+CHANGED  finance_query::domains::filings::Filings::get (body)
 CHANGED  finance_query::error::ErrorCategory (body)
 CHANGED  finance_query::error::FinanceError (body)
 CHANGED  finance_query::feeds::fetch_all (body)
+CHANGED  finance_query::finance::lookup (body)
+CHANGED  finance_query::finance::search (body)
+CHANGED  finance_query::finance::yahoo_transcript (body)
+CHANGED  finance_query::finance::yahoo_transcripts (body)
 CHANGED  finance_query::fred::release_dates (body)
+CHANGED  finance_query::fred::series (body)
 CHANGED  finance_query::indicators::CandlePattern (body)
 CHANGED  finance_query::indicators::accumulation_distribution (body)
 CHANGED  finance_query::indicators::accumulation_distribution::accumulation_distribution (body)
@@ -182,6 +199,7 @@ CHANGED  finance_query::streaming::news::NewsStreamBuilder::build (body)
 CHANGED  finance_query::streaming::update::PriceUpdate (body)
 CHANGED  finance_query::ticker::core::Ticker::edgar_company_facts (body)
 CHANGED  finance_query::ticker::core::Ticker::edgar_submissions (body)
+CHANGED  finance_query::ticker::core::TickerBuilder::build (body)
 CHANGED  finance_query::tickers::core::Tickers::quotes (body)
 CHANGED  finance_query::tickers::core::corporate::BatchCalendarResponse (signature)
 CHANGED  finance_query::tickers::symbol_error::SymbolError (signature)
@@ -194,6 +212,7 @@ CHANGED  finance_query::tickers::symbol_error::SymbolError (signature)
 | `finance_query::alerts_evaluate` | instructions | 44553.0 | 39848.0 | -10.6% |
 | `finance_query::de_fmp_quote` | instructions | 19408.0 | 21466.0 | +10.6% |
 | `finance_query::de_fmp_quote` | allocs | 8.0 | 11.0 | +37.5% |
+| `finance_query::forex_pair_quote_then_cached` | instructions | 4598.0 | 4858.0 | +5.7% |
 | `finance_query::ind_macd` | instructions | 56180.0 | 51364.0 | -8.6% |
 
 
