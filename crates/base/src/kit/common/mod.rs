@@ -1,6 +1,7 @@
 //! Shared internal helpers for adapter modules.
 
 use std::borrow::Cow;
+use std::sync::Arc;
 
 use percent_encoding::{AsciiSet, CONTROLS, utf8_percent_encode};
 use reqwest::StatusCode;
@@ -92,6 +93,51 @@ pub fn encode_path_segment(segment: &str) -> Cow<'_, str> {
         "." => Cow::Borrowed("%252E"),
         ".." => Cow::Borrowed("%252E%252E"),
         _ => utf8_percent_encode(segment, PATH_SEGMENT_ENCODE_SET).into(),
+    }
+}
+
+/// Trim a symbol, rejecting one that is blank or a bare `.` or `..` with
+/// [`FinanceError::InvalidParameter`] on `symbol`.
+pub fn validate_symbol(symbol: &str) -> Result<&str> {
+    let symbol = symbol.trim();
+    if symbol.is_empty() {
+        return Err(FinanceError::invalid_parameter(
+            "symbol",
+            "Empty symbol provided",
+        ));
+    }
+    if matches!(symbol, "." | "..") {
+        return Err(FinanceError::invalid_parameter(
+            "symbol",
+            format!("`{symbol}` is not a symbol"),
+        ));
+    }
+    Ok(symbol)
+}
+
+/// [`validate_symbol`] on a stored symbol, returning `symbol` itself when
+/// nothing was trimmed.
+pub fn validated_symbol(symbol: &Arc<str>) -> Result<Arc<str>> {
+    let symbol = trimmed_arc(symbol);
+    validate_symbol(&symbol)?;
+    Ok(symbol)
+}
+
+/// `symbol` without surrounding whitespace: `symbol` itself when it has none,
+/// else a new `Arc`.
+pub fn trimmed_arc(symbol: &Arc<str>) -> Arc<str> {
+    let bytes = symbol.as_bytes();
+    if let (Some(first), Some(last)) = (bytes.first(), bytes.last())
+        && first.is_ascii_graphic()
+        && last.is_ascii_graphic()
+    {
+        return Arc::clone(symbol);
+    }
+    let trimmed = symbol.trim();
+    if trimmed.len() == symbol.len() {
+        Arc::clone(symbol)
+    } else {
+        Arc::from(trimmed)
     }
 }
 

@@ -2,7 +2,7 @@
 //! [`Capability::DISCOVERY`](finance_query_base::providers::Capability::DISCOVERY),
 //! alongside FMP/Massive/Alpha Vantage.
 
-use finance_query_base::error::Result;
+use finance_query_base::error::{FinanceError, Result};
 use finance_query_base::init;
 use finance_query_base::models::discovery::reference::SymbolMatch;
 
@@ -40,7 +40,24 @@ fn to_symbol_match(dto: SearchCoinDTO) -> SymbolMatch {
 /// Search CoinGecko's coin catalog by free-text query, as canonical
 /// [`SymbolMatch`]es. `limit` truncates the result. CoinGecko's `/search`
 /// takes no page size and returns every match in one response.
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] for a blank `query` or a zero
+/// `limit`, before any request.
 pub async fn fetch_symbol_search_response(query: &str, limit: u32) -> Result<Vec<SymbolMatch>> {
+    if query.trim().is_empty() {
+        return Err(FinanceError::invalid_parameter(
+            "query",
+            "must not be blank",
+        ));
+    }
+    if limit == 0 {
+        return Err(FinanceError::invalid_parameter(
+            "limit",
+            "must be at least 1",
+        ));
+    }
     super::attributed(async {
         let resp = super::client()?.search(query).await?;
         Ok(resp
@@ -56,6 +73,17 @@ pub async fn fetch_symbol_search_response(query: &str, limit: u32) -> Result<Vec
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn search_rejects_a_zero_limit_and_a_blank_query() {
+        for (query, limit, param) in [("btc", 0, "limit"), (" ", 5, "query")] {
+            let result = fetch_symbol_search_response(query, limit).await;
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param: p, .. }) if p == param),
+                "{query:?} {limit}: {result:?}"
+            );
+        }
+    }
 
     #[test]
     fn maps_a_search_hit_onto_the_neutral_model() {

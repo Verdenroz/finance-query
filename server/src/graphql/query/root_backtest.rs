@@ -42,6 +42,7 @@ impl RootBacktestQuery {
         #[graphql(default_with = "BACKTEST_DEFAULT_RANGE")] range: GqlTimeRange,
         #[graphql(default)] config: GqlBacktestConfig,
     ) -> Result<GqlBacktestResult> {
+        let symbol = super::require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::backtest::run_backtest(
             &state.cache,

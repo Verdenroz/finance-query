@@ -111,7 +111,8 @@ pub const DEFAULT_FEED_SOURCES: usize = 4;
 /// Parse feed-source slugs into `FeedSource`s, shared by the `feeds` GraphQL
 /// field (and thus REST and MCP, both of which bridge through it).
 ///
-/// `None`/empty → 4 built-in defaults (Fed, SEC, MarketWatch, Bloomberg).
+/// `None` gives the 4 built-in defaults (Fed, SEC, MarketWatch, Bloomberg); a
+/// list holding only blanks is refused with [`NO_SOURCES`].
 /// Returns `Err` listing every valid slug if any requested one is unrecognized.
 pub fn parse_sources(
     slugs: Option<&[String]>,
@@ -160,11 +161,13 @@ pub fn parse_sources(
     }
 
     if parsed.is_empty() {
-        Ok(default_sources())
-    } else {
-        Ok(parsed)
+        return Err(NO_SOURCES.to_string());
     }
+    Ok(parsed)
 }
+
+/// The error a source list that is present but holds only blanks gets.
+pub const NO_SOURCES: &str = "at least one source is required";
 
 fn feeds_key(sources: &[FeedSource]) -> String {
     let mut names: Vec<String> = sources.iter().map(FeedSource::name).collect();
@@ -256,7 +259,7 @@ mod tests {
     }
 
     #[test]
-    fn omitted_or_blank_slugs_use_the_default_sources() {
+    fn omitted_slugs_use_the_default_sources() {
         let is_default = |sources: &[FeedSource]| {
             matches!(
                 sources,
@@ -269,10 +272,14 @@ mod tests {
             )
         };
         assert!(is_default(&parse_sources(None, None).unwrap()));
-        assert!(is_default(&parse_sources(Some(&[]), None).unwrap()));
-        assert!(is_default(
-            &parse_sources(Some(&slugs(&["", "  "])), None).unwrap()
-        ));
+    }
+
+    #[test]
+    fn an_empty_or_blank_source_list_is_refused() {
+        for list in [slugs(&[]), slugs(&["", "  "])] {
+            let err = parse_sources(Some(&list), None).unwrap_err();
+            assert_eq!(err, NO_SOURCES, "{list:?}");
+        }
     }
 
     #[test]

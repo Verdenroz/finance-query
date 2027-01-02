@@ -183,6 +183,11 @@ impl Tickers {
     /// [`Ticker::chart_range`](crate::Ticker::chart_range)) records an
     /// `InvalidParameter` error under each symbol without sending a request.
     ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] naming `end` when `end` is
+    /// not after `start`, before any request is sent.
+    ///
     /// # Arguments
     ///
     /// * `interval` - Time interval between data points
@@ -194,6 +199,12 @@ impl Tickers {
         start: i64,
         end: i64,
     ) -> Result<BatchChartsResponse> {
+        if start >= end {
+            return Err(FinanceError::invalid_parameter(
+                "end",
+                format!("end ({end}) must be > start ({start})"),
+            ));
+        }
         let futures: Vec<_> = self
             .symbols
             .iter()
@@ -250,7 +261,8 @@ impl Tickers {
     ///
     /// Spark data is optimized for sparkline rendering, returning only close prices.
     /// Unlike `charts()`, this batches symbols instead of sending one request
-    /// each, so it suits price trends on dashboards or watchlists.
+    /// each, so it suits price trends on dashboards or watchlists. A symbol
+    /// holding a comma is not requested and gets a validation error in `errors`.
     ///
     /// # Arguments
     ///
@@ -321,10 +333,14 @@ impl Tickers {
             }
         }
 
+        let (batchable, rejected) = super::batchable(&self.symbols);
         let requested = spellings(&self.symbols);
         let mut response = BatchSparksResponse::with_capacity(self.symbols.len());
-        let mut valid = Vec::with_capacity(self.symbols.len());
-        for symbol in distinct(&self.symbols, &requested).iter() {
+        for (symbol, error) in rejected {
+            response.errors.insert(symbol, error);
+        }
+        let mut valid = Vec::with_capacity(batchable.len());
+        for symbol in distinct(&batchable, &requested).iter() {
             match validate_symbol(symbol) {
                 Ok(_) => valid.push(symbol.clone()),
                 Err(e) => {
@@ -467,6 +483,54 @@ async fn fetch_single_chart(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_spark_symbol_with_a_comma_is_a_per_symbol_error() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL,MSFT", "GOOG"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+
+        let response = tickers
+            .sparks(Interval::OneDay, TimeRange::FiveDays)
+            .await
+            .unwrap();
+
+        let error = &response.errors["AAPL,MSFT"];
+        assert_eq!(
+            error.category,
+            ErrorCategory::Validation,
+            "{}",
+            error.message
+        );
+        assert!(error.message.contains("comma"), "{}", error.message);
+    }
+
+    #[tokio::test]
+    async fn charts_range_rejects_an_end_not_after_start() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let provider = CountingProvider::new();
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(Arc::clone(&provider)))
+            .build()
+            .await
+            .unwrap();
+
+        for end in [1_700_000_000, 1_699_000_000] {
+            let result = tickers
+                .charts_range(Interval::OneDay, 1_700_000_000, end)
+                .await;
+            assert!(
+                matches!(&result, Err(FinanceError::InvalidParameter { param, .. }) if param == "end"),
+                "{result:?}"
+            );
+        }
+        assert_eq!(provider.charts(), 0);
+    }
 
     #[tokio::test]
     async fn case_variants_share_one_spark_request() {

@@ -3,7 +3,10 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{exec_labelled_gql, exec_symbol_gql, extract_batch_errors, relabel_items_by_input};
+use super::{
+    exec_labelled_gql, exec_symbol_gql, extract_batch_errors, relabel_items_by_input,
+    require_symbol, require_symbols,
+};
 use crate::AppState;
 use crate::graphql::error::{
     bad_request, exec_gql, from_gql_json, optional_date, optional_region, security_types,
@@ -121,6 +124,7 @@ impl RootMetadataQuery {
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
     ) -> Result<Page<GqlNews>> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::keyless::get_gdelt_news(&state.cache, &symbol)
             .await
@@ -145,6 +149,7 @@ impl RootMetadataQuery {
         )]
         to: Option<String>,
     ) -> Result<GqlCommitmentsOfTraders> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let range = match (
             optional_date("from", from.as_deref())?,
@@ -288,6 +293,7 @@ impl RootMetadataQuery {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<GqlEdgarCik> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         exec_symbol_gql(
             &symbol,
@@ -315,6 +321,7 @@ impl RootMetadataQuery {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<Option<GqlQuoteTypeData>> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         exec_gql(crate::services::metadata::get_quote_type(
             &state.cache,
@@ -347,6 +354,7 @@ impl RootMetadataQuery {
         #[graphql(validator(custom = "MaxBatch"))] symbols: Vec<String>,
         #[graphql(default_with = "GqlTimeRange::OneMonth")] range: GqlTimeRange,
     ) -> Result<GqlCalendarBatch> {
+        let symbols = require_symbols(symbols)?;
         let state = ctx.data::<AppState>()?;
         let refs: Vec<&str> = symbols.iter().map(|s| s.as_str()).collect();
         let mut json = crate::services::calendar::get_calendar(
@@ -468,11 +476,16 @@ impl RootMetadataQuery {
         after: Option<String>,
     ) -> Result<Page<GqlTreasuryAuction>> {
         let state = ctx.data::<AppState>()?;
+        let from = optional_date("from", from.as_deref())?;
+        let to = optional_date("to", to.as_deref())?;
+        if from.zip(to).is_some_and(|(from, to)| from > to) {
+            return Err(bad_request("`from` must not be after `to`"));
+        }
         let mut query = finance_query::TreasuryAuctionQuery::new();
-        if let Some(from) = optional_date("from", from.as_deref())? {
+        if let Some(from) = from {
             query = query.from(from);
         }
-        if let Some(to) = optional_date("to", to.as_deref())? {
+        if let Some(to) = to {
             query = query.to(to);
         }
         if let Some(security_type) = security_type {
@@ -527,6 +540,16 @@ impl RootMetadataQuery {
         let state = ctx.data::<AppState>()?;
         let start_date = optional_date("startDate", start_date.as_deref())?;
         let end_date = optional_date("endDate", end_date.as_deref())?;
+        if start_date
+            .zip(end_date)
+            .is_some_and(|(start, end)| start > end)
+        {
+            return Err(bad_request("`startDate` must not be after `endDate`"));
+        }
+        let from = from
+            .map(usize::try_from)
+            .transpose()
+            .map_err(|_| bad_request("`from` must not be negative"))?;
         let size = size.unwrap_or(100);
         if !(1..=100).contains(&size) {
             return Err(bad_request("`size` must be between 1 and 100"));
@@ -534,10 +557,10 @@ impl RootMetadataQuery {
         let json = crate::services::edgar::search_edgar(
             &state.cache,
             &query,
-            forms.as_deref(),
+            forms.as_deref().filter(|f| !f.trim().is_empty()),
             start_date,
             end_date,
-            from.map(|v| v.max(0) as usize),
+            from,
             Some(size as usize),
         )
         .await
@@ -555,7 +578,7 @@ impl RootMetadataQuery {
             })
             .collect();
         let total_hits = results.total.map(|v| v as i64);
-        let effective_from = from.map(|v| v.max(0) as usize).unwrap_or(0);
+        let effective_from = from.unwrap_or(0);
         let effective_size = hits.len();
         Ok(GqlEdgarSearchResults {
             total_hits,

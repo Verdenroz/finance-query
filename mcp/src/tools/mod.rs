@@ -288,6 +288,7 @@ pub struct NewsParams {
 pub struct MarketSummaryParams {
     /// Region code: US|GB|DE|CA|AU|FR|IN|CN|HK|BR|TW|SG (default: US)
     #[schemars(with = "String")]
+    #[serde(default, deserialize_with = "finance_query_server::params::region")]
     pub region: Option<Region>,
     /// Target language for translated text fields (BCP 47, e.g. "ja", "zh-Hant"); English or omitted = no translation
     pub lang: Option<String>,
@@ -642,6 +643,7 @@ pub struct SplitsParams {
 pub struct TrendingParams {
     /// Region code: US|GB|DE|CA|AU|FR|IN|CN|HK|BR|TW|SG (default: US)
     #[schemars(with = "String")]
+    #[serde(default, deserialize_with = "finance_query_server::params::region")]
     pub region: Option<Region>,
     /// Comma-separated list of GraphQL field names to include; omitted = curated default set
     pub fields: Option<String>,
@@ -660,6 +662,7 @@ pub struct IndicesParams {
 pub struct MarketHoursParams {
     /// Region code: US|GB|DE|CA|AU|FR|IN|CN|HK|BR|TW|SG (default: US)
     #[schemars(with = "String")]
+    #[serde(default, deserialize_with = "finance_query_server::params::region")]
     pub region: Option<Region>,
     /// Comma-separated list of GraphQL field names to include; omitted = all fields
     pub fields: Option<String>,
@@ -2285,5 +2288,24 @@ mod param_tests {
         assert_eq!(p.forms, Some("10-K,10-Q".to_string()));
         assert_eq!(p.from, Some(0));
         assert_eq!(p.size, Some(50));
+    }
+
+    #[test]
+    fn region_params_accept_any_case() {
+        for raw in ["us", "Us", "US"] {
+            let args = json!({"region": raw});
+            let summary: MarketSummaryParams = serde_json::from_value(args.clone()).unwrap();
+            let trending: TrendingParams = serde_json::from_value(args.clone()).unwrap();
+            let hours: MarketHoursParams = serde_json::from_value(args).unwrap();
+            assert_eq!(summary.region, Some(Region::UnitedStates), "{raw}");
+            assert_eq!(trending.region, Some(Region::UnitedStates), "{raw}");
+            assert_eq!(hours.region, Some(Region::UnitedStates), "{raw}");
+        }
+    }
+
+    #[test]
+    fn an_omitted_region_stays_none() {
+        let p: TrendingParams = serde_json::from_value(json!({})).unwrap();
+        assert_eq!(p.region, None);
     }
 }

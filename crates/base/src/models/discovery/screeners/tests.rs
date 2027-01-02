@@ -232,6 +232,19 @@ fn query_size_above_the_maximum_is_invalid() {
 }
 
 #[test]
+fn a_zero_page_size_is_invalid() {
+    assert!(matches!(
+        EquityScreenerQuery::new().count(0),
+        Err(FinanceError::InvalidParameter { .. })
+    ));
+    assert!(matches!(
+        ScreenerOptions::new().count(0),
+        Err(FinanceError::InvalidParameter { .. })
+    ));
+    assert!(serde_json::from_value::<EquityScreenerQuery>(json!({"size": 0})).is_err());
+}
+
+#[test]
 fn fund_query_filters_fund_categories() {
     let query = FundScreenerQuery::new()
         .filter(FundExchange.is(ExchangeCode::Nas))

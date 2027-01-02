@@ -5,7 +5,7 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::relabel_symbol;
+use super::{relabel_symbol, require_symbol};
 use crate::AppState;
 use crate::graphql::error::{from_gql_json, optional_date, to_gql_error};
 use crate::graphql::types::commodity_futures::GqlIndexConstituentChange;
@@ -58,6 +58,7 @@ impl RootCommodityQuery {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<GqlCommodityQuote> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_commodity_quote(
             &state.cache,
@@ -77,6 +78,7 @@ impl RootCommodityQuery {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<GqlFuturesQuote> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_futures_quote(
             &state.cache,
@@ -97,6 +99,7 @@ impl RootCommodityQuery {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<Vec<GqlIndexConstituent>> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::commodity_futures::get_index_constituents(
             &state.cache,
@@ -120,6 +123,7 @@ impl RootCommodityQuery {
         #[graphql(desc = "Opaque continuation cursor from a previous page's endCursor")]
         after: Option<String>,
     ) -> Result<crate::graphql::pagination::Page<GqlIndexConstituentChange>> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         let json = crate::services::market::get_index_constituent_changes(
             &state.cache,
