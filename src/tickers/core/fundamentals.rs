@@ -3,7 +3,7 @@ use super::{
     Tickers,
 };
 use crate::constants::{Frequency, StatementType};
-use crate::error::Result;
+use crate::error::{FinanceError, Result};
 use crate::models::corporate::news::scored;
 use crate::providers::Capability;
 use crate::providers::recommendation_from_similar;
@@ -121,6 +121,10 @@ impl Tickers {
     ///
     /// * `limit` - Maximum number of similar stocks to return per symbol
     ///
+    /// # Errors
+    ///
+    /// Returns [`FinanceError::InvalidParameter`] if `limit` is zero.
+    ///
     /// # Example
     ///
     /// ```no_run
@@ -140,6 +144,12 @@ impl Tickers {
     /// # }
     /// ```
     pub async fn similar_symbols(&self, limit: u32) -> Result<BatchRecommendationsResponse> {
+        if limit == 0 {
+            return Err(FinanceError::invalid_parameter(
+                "limit",
+                "limit must be > 0",
+            ));
+        }
         batch_fetch_cached!(self;
             cache: recommendations_cache,
             guard: map(recommendations_fetch, limit),
@@ -263,6 +273,23 @@ mod tests {
                 assert!(article.published_at.is_some());
             }
         }
+    }
+
+    #[tokio::test]
+    async fn a_zero_similar_symbols_limit_is_rejected() {
+        use finance_query_base::support::mock::{CountingProvider, provider_set};
+
+        let tickers = Tickers::builder(["AAPL", "MSFT"])
+            .with_provider_set(provider_set(CountingProvider::new()))
+            .build()
+            .await
+            .unwrap();
+        let result = tickers.similar_symbols(0).await;
+
+        assert!(
+            matches!(result, Err(FinanceError::InvalidParameter { .. })),
+            "{result:?}"
+        );
     }
 
     #[tokio::test]

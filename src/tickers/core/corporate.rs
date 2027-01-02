@@ -247,6 +247,9 @@ impl Tickers {
     /// ```
     pub async fn calendar(&self, until: NaiveDate) -> Result<BatchCalendarResponse> {
         let window = crate::ticker::calendar_window(until)?;
+        if self.symbols.is_empty() {
+            return Ok(BatchCalendarResponse::with_capacity(0));
+        }
 
         let symbol_strings: Vec<String> = self.symbols.iter().map(|s| s.to_string()).collect();
         let providers = Arc::clone(&self.providers);

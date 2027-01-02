@@ -102,7 +102,10 @@ impl TickerEventsQuery {
             interval.as_str(),
             range.into(),
             range.as_str(),
-            benchmark.as_deref(),
+            benchmark
+                .as_deref()
+                .map(str::trim)
+                .filter(|b| !b.is_empty()),
         ))
         .await
     }

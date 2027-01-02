@@ -2,9 +2,9 @@
 
 use async_graphql::{Context, Object, Result};
 
-use super::{exec_symbol_gql, resolve_gql_lang};
+use super::{exec_symbol_gql, require_symbol, resolve_gql_lang};
 use crate::AppState;
-use crate::graphql::error::{exec_gql, from_gql_json, optional_region, to_gql_error};
+use crate::graphql::error::{bad_request, exec_gql, from_gql_json, optional_region, to_gql_error};
 use crate::graphql::types::crypto::GqlSymbolMatch as GqlListedSymbol;
 use crate::graphql::types::search::GqlSymbolDetails;
 use crate::graphql::types::{
@@ -42,6 +42,11 @@ impl RootDiscoveryQuery {
         )]
         lang: Option<String>,
     ) -> Result<GqlSearchResults> {
+        if quotes == 0 && news == 0 && !research {
+            return Err(bad_request(
+                "`quotes` or `news` must be at least 1 unless `research` is true",
+            ));
+        }
         let state = ctx.data::<AppState>()?;
         let lang = resolve_gql_lang(lang.as_deref());
         let region = optional_region(region.as_deref())?;
@@ -103,6 +108,7 @@ impl RootDiscoveryQuery {
         ctx: &Context<'_>,
         #[graphql(validator(custom = "MaxLength"))] symbol: String,
     ) -> Result<GqlSymbolDetails> {
+        let symbol = require_symbol(symbol)?;
         let state = ctx.data::<AppState>()?;
         exec_symbol_gql(
             &symbol,

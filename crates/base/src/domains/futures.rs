@@ -20,15 +20,8 @@ domain_handle! {
 impl FuturesContract {
     /// Fetch the current quote for this futures contract.
     pub async fn quote(&self) -> Result<crate::models::futures::FuturesQuote> {
-        fetch_via!(
-            self,
-            symbol,
-            FUTURES,
-            as_futures,
-            FuturesQuote,
-            fetch_futures_quote,
-            crate::models::futures::FuturesQuote
-        )
+        let symbol = crate::kit::common::validated_symbol(&self.symbol)?;
+        fetch_via!(symbol: symbol, self, FUTURES, as_futures, FuturesQuote, fetch_futures_quote)
     }
 
     /// Fetch historical OHLCV candles for this futures contract.
@@ -36,7 +29,8 @@ impl FuturesContract {
     /// The symbol is passed to the `CHART` route as-is (e.g. Yahoo futures
     /// symbols like `NQ=F`).
     pub async fn chart(&self, interval: Interval, range: TimeRange) -> Result<Chart> {
-        fetch_chart_via!(self, self.symbol.to_string(), interval, range)
+        let symbol = crate::kit::common::validated_symbol(&self.symbol)?.to_string();
+        fetch_chart_via!(self, symbol, interval, range)
     }
 
     /// Fetch historical candles over `range` at a sensible default interval
@@ -65,7 +59,7 @@ impl FuturesContract {
         &self,
         range: Option<(NaiveDate, NaiveDate)>,
     ) -> Result<crate::models::futures::cot::CommitmentsOfTraders> {
-        let symbol = self.symbol.clone();
+        let symbol = crate::kit::common::validated_symbol(&self.symbol)?;
         let providers = std::sync::Arc::clone(&self.providers);
         let key = range.map_or_else(String::new, |(start, end)| format!("{start}\u{1f}{end}"));
         self.cot_cache

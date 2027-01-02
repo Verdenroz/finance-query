@@ -59,6 +59,17 @@ impl CikMap {
             .copied()
     }
 
+    /// An upper-cased `symbol` as SEC's separator-free data files write it:
+    /// compacted only when its dashed spelling is a dashed SEC ticker.
+    pub(super) fn sec_file_symbol(&self, upper: &str) -> String {
+        let dashed = upper.replace(['.', '/'], "-");
+        if dashed.contains('-') && self.exact.contains_key(&dashed) {
+            compact_ticker(&dashed)
+        } else {
+            upper.to_string()
+        }
+    }
+
     pub(super) fn is_stale(&self) -> bool {
         self.loaded_at.elapsed().is_ok_and(|age| age >= MAX_AGE)
     }
@@ -118,6 +129,16 @@ mod tests {
         for symbol in ["BRK.B", "BRK-B", "BRKB"] {
             assert_eq!(ciks.get(symbol), Some(1067983), "{symbol}");
         }
+    }
+
+    #[test]
+    fn only_a_dashed_sec_ticker_loses_its_separator_in_file_spelling() {
+        let ciks = map(&[("BRK-B", 1067983), ("NGL", 1504461), ("RELL", 355948)]);
+        assert_eq!(ciks.sec_file_symbol("BRK.B"), "BRKB");
+        assert_eq!(ciks.sec_file_symbol("BRK-B"), "BRKB");
+        assert_eq!(ciks.sec_file_symbol("BRKB"), "BRKB");
+        assert_eq!(ciks.sec_file_symbol("NG.L"), "NG.L");
+        assert_eq!(ciks.sec_file_symbol("REL.L"), "REL.L");
     }
 
     #[test]

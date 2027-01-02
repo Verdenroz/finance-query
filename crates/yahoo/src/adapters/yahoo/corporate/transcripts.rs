@@ -284,8 +284,10 @@ mod tests {
         }
     }
 
-    /// The error for a one-call list whose transcript request gets `status`.
-    async fn list_error(status: usize, limit: Option<usize>) -> FinanceError {
+    const ONE_CALL: &str = "/quote/AAPL/earnings/AAPL-Q4-2024-earnings_call-218053.html";
+
+    /// The error for a list scraped from `page` whose transcript requests get `status`.
+    async fn list_error(page: &str, status: usize) -> FinanceError {
         use finance_query_base::config::ClientConfig;
 
         let mut server = mockito::Server::new_async().await;
@@ -303,7 +305,7 @@ mod tests {
             .await;
         let _page = server
             .mock("GET", "/quote/AAPL")
-            .with_body("/quote/AAPL/earnings/AAPL-Q4-2024-earnings_call-218053.html")
+            .with_body(page)
             .create_async()
             .await;
         let _transcript = server
@@ -321,7 +323,7 @@ mod tests {
         .await
         .unwrap();
 
-        fetch_all_for_symbol(&client, "AAPL", limit)
+        fetch_all_for_symbol(&client, "AAPL", None)
             .await
             .unwrap_err()
     }
@@ -357,21 +359,21 @@ mod tests {
 
     #[tokio::test]
     async fn a_list_with_no_calls_to_read_is_not_found() {
-        let err = list_error(200, Some(0)).await;
+        let err = list_error("<html></html>", 200).await;
 
         assert!(err.is_not_found(), "{err:?}");
     }
 
     #[tokio::test]
     async fn a_list_of_missing_transcripts_is_not_found() {
-        let err = list_error(404, None).await;
+        let err = list_error(ONE_CALL, 404).await;
 
         assert!(err.is_not_found(), "{err:?}");
     }
 
     #[tokio::test]
     async fn a_list_of_unreadable_transcripts_is_a_parse_failure() {
-        let err = list_error(200, None).await;
+        let err = list_error(ONE_CALL, 200).await;
 
         assert_eq!(
             err.category(),

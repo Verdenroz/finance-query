@@ -42,7 +42,22 @@ use crate::models::discovery::search::SearchOptions;
 /// # Ok(())
 /// # }
 /// ```
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] when the quote and news counts
+/// are both zero and research reports are off, a search that can only
+/// return nothing.
 pub async fn search(query: &str, options: &SearchOptions) -> Result<SearchResults> {
+    if options.get_quotes_count() == 0
+        && options.get_news_count() == 0
+        && !options.get_enable_research_reports()
+    {
+        return Err(FinanceError::invalid_parameter(
+            "quotes_count",
+            "quotes_count and news_count are both 0 with research reports off",
+        ));
+    }
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let results = client.search(query, options).await;
     #[cfg(feature = "sentiment")]
@@ -89,10 +104,20 @@ pub async fn search(query: &str, options: &SearchOptions) -> Result<SearchResult
 /// # Ok(())
 /// # }
 /// ```
+///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] when the options' count is zero.
 pub async fn lookup(
     query: &str,
     options: &LookupOptions,
 ) -> Result<crate::models::discovery::lookup::LookupResults> {
+    if options.get_count() == 0 {
+        return Err(FinanceError::invalid_parameter(
+            "count",
+            "must be at least 1",
+        ));
+    }
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     client.lookup(query, options).await
 }
@@ -105,7 +130,7 @@ pub async fn lookup(
 /// # Arguments
 ///
 /// * `screener` - The predefined screener to use
-/// * `options` - Page size (max 250) and the index of the first result
+/// * `options` - Page size (1 to 250) and the index of the first result
 ///
 /// # Examples
 ///
@@ -269,6 +294,7 @@ pub async fn yahoo_transcript(
     quarter: Option<crate::FiscalQuarter>,
     year: Option<i32>,
 ) -> Result<EarningsTranscript> {
+    let symbol = finance_query_base::support::common::validate_symbol(symbol)?;
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let transcript =
         yahoo::corporate::transcripts::fetch_for_symbol(&client, symbol, quarter, year).await;
@@ -292,6 +318,10 @@ pub async fn yahoo_transcript(
 /// * `symbol` - Stock symbol (e.g., "AAPL", "MSFT")
 /// * `limit` - Optional maximum number of transcripts. If None, fetches all.
 ///
+/// # Errors
+///
+/// Returns [`FinanceError::InvalidParameter`] if `limit` is zero.
+///
 /// # Examples
 ///
 /// ```no_run
@@ -313,6 +343,13 @@ pub async fn yahoo_transcripts(
     symbol: &str,
     limit: Option<u32>,
 ) -> Result<Vec<EarningsTranscript>> {
+    let symbol = finance_query_base::support::common::validate_symbol(symbol)?;
+    if limit == Some(0) {
+        return Err(FinanceError::invalid_parameter(
+            "limit",
+            "must be at least 1",
+        ));
+    }
     let client = yahoo::session::get_or_auth(&yahoo::client::ambient_config()).await?;
     let transcripts = yahoo::corporate::transcripts::fetch_all_for_symbol(
         &client,
@@ -626,6 +663,22 @@ mod tests {
     use super::*;
     use finance_query_base::support::config::ClientConfig;
 
+    fn rejects(result: Result<impl std::fmt::Debug>, param: &str) -> bool {
+        matches!(result, Err(crate::FinanceError::InvalidParameter { param: p, .. }) if p == param)
+    }
+
+    #[tokio::test]
+    async fn a_search_asking_for_nothing_is_rejected() {
+        let nothing = SearchOptions::new().quotes_count(0).news_count(0);
+        assert!(rejects(search("apple", &nothing).await, "quotes_count"));
+    }
+
+    #[tokio::test]
+    async fn a_zero_count_lookup_is_rejected() {
+        let options = LookupOptions::new().count(0);
+        assert!(rejects(lookup("apple", &options).await, "count"));
+    }
+
     #[tokio::test]
     #[ignore = "requires network access"]
     async fn finance_calls_share_one_session() {
@@ -640,6 +693,16 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_zero_transcript_limit_is_rejected_before_any_request() {
+        let err = yahoo_transcripts("AAPL", Some(0)).await.unwrap_err();
+
+        assert!(
+            matches!(err, FinanceError::InvalidParameter { .. }),
+            "{err:?}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_zero_fear_and_greed_limit_is_rejected_before_any_request() {
         let err = fear_and_greed_crypto(0).await.unwrap_err();
 
@@ -647,5 +710,16 @@ mod tests {
             matches!(err, FinanceError::InvalidParameter { .. }),
             "{err:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_blank_transcript_symbol_is_rejected() {
+        for symbol in ["", "  ", ".", ".."] {
+            assert!(rejects(
+                yahoo_transcript(symbol, None, None).await,
+                "symbol"
+            ));
+            assert!(rejects(yahoo_transcripts(symbol, Some(1)).await, "symbol"));
+        }
     }
 }

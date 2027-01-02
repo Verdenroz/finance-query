@@ -87,6 +87,17 @@ impl<T: OutputType> OutputType for Page<T> {
     }
 }
 
+/// The error a page size of zero gets.
+pub const ZERO_PAGE_SIZE: &str = "Invalid parameter 'limit': limit must be > 0";
+
+/// An empty page would report a next page with no cursor to reach it.
+fn check_page_size(first: Option<i32>) -> Result<()> {
+    match first {
+        Some(0) => Err(bad_request(ZERO_PAGE_SIZE)),
+        _ => Ok(()),
+    }
+}
+
 /// The offset a page resumes from: the item after the `after` cursor.
 fn page_start(after: Option<OpaqueCursor<usize>>) -> Result<usize> {
     after.map_or(Ok(0), |OpaqueCursor(offset)| {
@@ -111,6 +122,7 @@ pub async fn paginate<T: OutputType + Clone>(
     first: Option<i32>,
     after: Option<String>,
 ) -> Result<Page<T>> {
+    check_page_size(first)?;
     let total = items.len();
     query(
         after,
@@ -149,6 +161,7 @@ where
     F: FnOnce(usize, usize) -> Fut,
     Fut: Future<Output = Result<Vec<T>>>,
 {
+    check_page_size(first)?;
     query(
         after,
         None,

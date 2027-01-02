@@ -43,23 +43,11 @@ pub fn label_for(requested: &str, echo: &str) -> String {
         .to_string()
 }
 
-/// Trim a single symbol, rejecting one that is empty or a bare dot segment,
+/// Trim a single symbol, rejecting one that is empty or a bare dot segment
+/// ([`validate_symbol`](finance_query_base::support::common::validate_symbol)),
 /// and spell it as Yahoo does ([`yahoo_symbol`])
 pub fn validate_symbol(symbol: &str) -> Result<Cow<'_, str>> {
-    let symbol = symbol.trim();
-    if symbol.is_empty() {
-        return Err(finance_query_base::error::FinanceError::invalid_parameter(
-            "symbol",
-            "Empty symbol provided",
-        ));
-    }
-    if matches!(symbol, "." | "..") {
-        return Err(finance_query_base::error::FinanceError::invalid_parameter(
-            "symbol",
-            format!("`{symbol}` is not a symbol"),
-        ));
-    }
-    Ok(yahoo_symbol(symbol))
+    finance_query_base::support::common::validate_symbol(symbol).map(yahoo_symbol)
 }
 
 #[cfg(test)]

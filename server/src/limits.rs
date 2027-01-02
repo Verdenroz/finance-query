@@ -135,7 +135,7 @@ pub fn batch_too_large() -> String {
     format!("a request may name at most {MAX_BATCH} entries")
 }
 
-/// The error a symbol list holding only blanks gets on every streaming surface.
+/// The error a symbol list holding only blanks gets on every surface.
 pub const NO_SYMBOLS: &str = "at least one symbol is required";
 
 /// GraphQL argument validator enforcing [`MAX_BATCH`].
