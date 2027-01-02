@@ -32,29 +32,6 @@ updates:
       - dependency-name: "polars"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
-  # The fuzz crate is its own workspace with its own lockfile.
-  - package-ecosystem: "cargo"
-    directory: "/fuzz"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "UTC"
-    target-branch: "master"
-    # Wait before adopting brand-new releases (dodges the compromised-republish window).
-    cooldown:
-      default-days: 7
-    assignees:
-      - "Verdenroz"
-    commit-message:
-      prefix: "deps"
-    labels:
-      - "dependencies"
-    groups:
-      fuzz-dependencies:
-        patterns:
-          - "*"
-
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
