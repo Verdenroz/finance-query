@@ -367,7 +367,7 @@ jobs:
           # default features, unlike the full-features test-suite key
           shared-key: test-network
           save-if: ${{ github.ref == 'refs/heads/master' }}
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: nextest
       - name: Run network integration tests
@@ -486,7 +486,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/master' }}
       # Embeds the dependency manifest so binaries can be scanned with
       # `cargo audit bin` later.
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-auditable
       # Root crate is a library; the shippable binaries are workspace members.
@@ -723,7 +723,7 @@ jobs:
         with:
           workspaces: fuzz -> target
           save-if: ${{ github.ref == 'refs/heads/master' }}
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e # v2.91.9
         with:
           tool: cargo-fuzz
       - name: Build fuzz targets
