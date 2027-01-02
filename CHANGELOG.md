@@ -7,7 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.0-rc.4] - 2027-01-02
 
-### Overview
+<!-- soothfast:notes -->
+### 📖 Overview
 
 The fourth release candidate is mostly about inputs and edges. A blank
 symbol, an empty list, a zero limit or a reversed date range now fails the
@@ -29,16 +30,16 @@ sessions, so `1d` on a weekend is Friday instead of nothing (#1401). The
 Massive stream stops sending ticks for symbols nobody holds anymore, and
 delivers the stock quotes it used to drop (#1400, #1376).
 
-Three regressions from rc.3 are fixed. The portfolio engine's signal log
-matches the single-symbol engine again for the same strategy and candles
-(#1371). `TpC` and `TPC` in one batch get their own sparks instead of
-sharing one (#1407). Risk benchmark metrics pair a bar stamped between
-23:00 and 24:00 UTC with the benchmark bar of its own day, not the next
-one (#1398). Backtest numbers move too: limit and stop entries test their
-exits on the bar they fill (#1377), and float optimizer grids stop at the
-last whole step (#1399).
+Three regressions that rc.3 introduced are fixed. The portfolio engine's
+signal log matches the single-symbol engine again for the same strategy
+and candles (#1371). `TpC` and `TPC` in one batch get their own sparks
+instead of sharing one (#1407). Risk benchmark metrics pair a bar stamped
+between 23:00 and 24:00 UTC with the benchmark bar of its own day, not the
+next one (#1398). Backtest numbers move too: limit and stop entries test
+their exits on the bar they fill (#1377), and float optimizer grids stop
+at the last whole step (#1399).
 
-### Upgrade notes
+### ⬆️ Upgrade notes
 
 Coming from 3.4, apply the rc.1, rc.2 and rc.3 Upgrade notes first, then
 these. No public Rust item is removed or renamed, so code that built
@@ -49,7 +50,7 @@ against rc.3 still builds. Three `#[non_exhaustive]` structs gain a field:
 errors in a different category, and results that change. Each PR lists
 its separate breaks.
 
-#### Protective exits on a pending entry's fill bar (#1377)
+**Protective exits on a pending entry's fill bar (#1377)**
 
 Backtests that use limit or stop entries give different numbers. Nothing
 in the API changed; re-run them.
@@ -72,7 +73,7 @@ in the API changed; re-run them.
   interest, so `Trade::financing_cost` and `total_financing_cost` rise by
   one bar's charge per such trade.
 
-#### A missing Massive stream key is unconfigured (#1386)
+**A missing Massive stream key is unconfigured (#1386)**
 
 - Starting a trade, depth, options chain or Massive price stream with no
   Massive key returns `FinanceError::ProviderNotConfigured`, where it
@@ -88,7 +89,7 @@ Err(FinanceError::Stream { kind: StreamErrorKind::Connect, .. }) => { /* missing
 Err(FinanceError::ProviderNotConfigured { .. }) => { /* missing key */ }
 ```
 
-#### Retry-After on upstream rate limits (#1390)
+**Retry-After on upstream rate limits (#1390)**
 
 - A REST 429 caused by an upstream rate limit, or any other error the
   GraphQL bridge maps to 429, answers in the `RateLimitError` shape the
@@ -109,7 +110,7 @@ Err(FinanceError::ProviderNotConfigured { .. }) => { /* missing key */ }
 { "error": "Rate limit exceeded", "status": 429, "message": "<upstream message>", "retryAfterSeconds": 86400 }
 ```
 
-#### Walk-forward, optimizer ranges and the portfolio engine (#1399)
+**Walk-forward, optimizer ranges and the portfolio engine (#1399)**
 
 - `ParamRange::float_range` includes `end` only when it lies a whole
   number of steps from `start`. Bayesian search samples the same grid.
@@ -143,7 +144,7 @@ ParamRange::float_range(0.1, 0.5, 0.15); // [0.1, 0.25, 0.4, 0.5]
 ParamRange::float_range(0.1, 0.5, 0.15); // [0.1, 0.25, 0.4]
 ```
 
-#### Chart events, Massive options symbols and holidays (#1400)
+**Chart events, Massive options symbols and holidays (#1400)**
 
 - `ChartEvents::from_parts` combines rows that share a timestamp.
   Dividends and capital gains are summed, differing split ratios multiply,
@@ -172,7 +173,7 @@ ChartEvents::from_parts(dividends, splits, gains).to_dividends(); // [(100, 1.5)
 assert_eq!(contract.contract_symbol, "AAPL250117C00150000");
 ```
 
-#### Chart sessions and New York dates (#1401)
+**Chart sessions and New York dates (#1401)**
 
 - Alpha Vantage daily, weekly and monthly candles are stamped at 00:00 New
   York (05:00 or 04:00 UTC), where they were stamped at 00:00 UTC. Match a
@@ -195,7 +196,7 @@ let ts = 1_704_412_800; // 2024-01-05T00:00:00Z
 let ts = 1_704_430_800; // 2024-01-05T00:00:00-05:00
 ```
 
-#### Empty inputs, zero limits and case-insensitive params (#1410)
+**Empty inputs, zero limits and case-insensitive params (#1410)**
 
 No signature changes, but inputs that returned an empty or wrong answer
 are refused with `InvalidParameter` in the library and 400 or
@@ -247,7 +248,7 @@ let sims = tickers.similar_symbols(5).await?; // 0 is InvalidParameter("limit")
 let t = Ticker::builder(" ").build().await;   // Err(InvalidParameter) before any request
 ```
 
-#### Other results that change
+**Other results that change**
 
 These come from PRs not marked breaking, but code that matches on an
 error variant or a value sees them:
@@ -294,266 +295,189 @@ error variant or a value sees them:
 REST, GraphQL and MCP clients should also read the server and MCP
 changelogs for the new 400s, the 429 body and the calendar's
 `economicError`.
+<!-- /soothfast:notes -->
 
-### Changes by area
+### 💥 Breaking changes
 
-#### Risk, dividends and indicators (#1398)
+- Empty inputs, zero limits and case-insensitive params (#1410)
+  - Every break and change is under Upgrade notes.
+- Massive stream filters, ticker case, chart events and holidays (#1400)
+  - Massive stream sessions drop trades, books, prices and options for
+    symbols no longer subscribed, keep a channel another alias (`SPX` and
+    `I:SPX`) still needs, and prune expired option contracts once per New
+    York date.
+  - Forex and crypto pairs match across `/` and `-` and go to Massive with
+    a dash (`C.EUR-USD`). A pair reports its full quote currency
+    (`BTC-USDT` gives `USDT`), and a forex event with a string exchange id
+    decodes instead of failing.
+  - The options `*` wildcard subscribes trades only and the index wildcard
+    `V.*`. A blank symbol subscribes nothing, where it subscribed `T.O:*`.
+  - `AlertEvaluator` matches rule and tick symbols across ASCII case, `/`
+    and `-`, and a leading `I:`, keeping a preferred share apart from its
+    uppercase ticker. Yahoo stream symbols share one subscription across
+    case.
+- Backtest walk-forward, optimizer ranges and portfolio engine (#1399)
+  - Integer ranges ending near `i64::MAX` stop without overflow, where
+    they panicked or looped.
+- Chart sessions, New York dates and market calendars (#1401)
+  - Massive charts end their request on the UTC date, so crypto and forex
+    bars after New York midnight are kept.
+  - FMP ranges query by New York day, Alpha Vantage `ytd` starts at New
+    York midnight on January 1, and keyed BLS requests take their years
+    from the New York date.
+  - The NYSE holiday calendar dates its rules (MLK Day from 1998, Monday
+    holidays from 1971) and lists unscheduled full-day closures since
+    1970, such as 2001-09-11 to 14 and 2025-01-09.
+  - FRED release dates drop phantom fill runs that cross a window edge, in
+    `release_dates()` and the market calendar.
+- Send Retry-After on upstream rate limits (#1390)
+- Report a missing Massive stream key as unconfigured (#1386)
+- Test protective exits on a pending entry's fill bar (#1377)
 
-- Fixed `RiskSummary::from_candles` to pair the asset and benchmark on the
-  exact UTC date. A bar stamped between 23:00 and 24:00 UTC was paired
-  with the next day's benchmark bar, a regression from rc.3. The one-hour
-  DST allowance now applies only on the exchange-offset path
-  `Ticker::risk` uses.
-- `DividendAnalytics::cagr` compares the totals of the first and last
-  12-month windows, so a semi-annual payer growing 5% a year reads 5%
-  instead of 14.3%. It returns `None` when the windows overlap.
-- `dema` and `tema` check their full need (`2p - 1` and `3p - 2`) up front
-  and report it in `InsufficientData`.
-- A huge period returns `InsufficientData` across ADX, Aroon, choppiness,
-  CMO, Coppock, DEMA, HMA, MACD, MFI, momentum, ROC, RSI, stochastic,
-  stochastic RSI, TEMA and Ichimoku, where it panicked or wrapped around.
-  `Indicator::warmup_bars` saturates.
-- ZigZag starts a trend on a series that swings around its first bar,
-  measuring from the running high and low.
+### 🐛 Fixes
 
-#### Backtest walk-forward, optimizer and portfolio engine (#1399)
+- Keep caller symbol spelling and Yahoo preferred shares apart (#1407)
+  - Server results carry the spelling the caller sent on a cache hit, for
+    single-symbol roots, batch quotes, sparks, calendar events and FRED
+    series ids.
+  - `Tickers::quotes` and `sparks` request each symbol once and copy the
+    answer to every casing on the handle, and `resolve_symbol` prefers an
+    exact spelling. A batch holding `TpC` and `TPC` no longer gives both
+    the same spark, a regression that rc.3 introduced.
+  - Server cache keys fold ASCII case only, so `mſft` no longer shares
+    `MSFT`'s entry, and keep a preferred share apart from its uppercase
+    ticker. Yahoo's `T-PC` echo maps back to the caller's spelling.
+  - The per-symbol quote fallback finds the logo for a lowercase symbol.
+- Provider error categories, rate limits and partial results (#1408)
+  - A `SymbolNotFound` raised without a symbol names the requested one.
+  - The server does not cache a calendar with an economic error, or batch
+    quotes whose logo fetch failed.
+- Fill FMP quote name, time and 52-week range (#1409)
+  - FMP equity quotes fill `short_name`, `long_name`,
+    `regular_market_time` and the 52-week high and low. Index and
+    commodity quotes carry their timestamp.
+- Fill dropped provider fields across FMP, Yahoo, crypto and macro (#1402)
+  - FMP: an addition-only index change has no removed symbol, and an ETF
+    holding's description is its name.
+  - Alpha Vantage WTI, Brent and natural gas quotes use daily points. The
+    other commodities are monthly and report no change.
+  - Binance takes the base ticker from the requested id and names the
+    chart currency for any quote asset. CoinGecko charts carry their
+    symbol and quote currency.
+  - FRED `asOf` series report their id, FiscalData refuses a passthrough
+    of a dataset that stacks several series per date and reads each day's
+    closing TGA balance, World Bank titles use a comma separator, and
+    GDELT returns the newest articles first.
+  - A Yahoo transcript with no fiscal year has `year: None`, StockAnalysis
+    news maps Yahoo suffixes to the right exchanges, and
+    `Ticker::edgar_submissions` and `edgar_company_facts` honour a
+    configured EDGAR endpoint.
+- MCP backtest cursor, batch fields and tool descriptions (#1406)
+  - `run_backtest` refuses a malformed `equity_cursor` or `trades_cursor`
+    with invalid params, where it returned page 1.
+  - Batch `get_chart`, `get_dividends` and `get_indicators` treat an empty
+    `fields` like an omitted one, and a `fields` list of only unknown
+    names falls back to the defaults instead of failing to parse.
+  - Tool descriptions match the server: `get_edgar_facts` returns headline
+    us-gaap concepts unless `concepts` is given, protocol TVL takes a
+    DefiLlama slug, and commodity and futures examples use Yahoo symbols
+    (`GC=F`, `ES=F`).
+- Server cache completeness and TTLs (#1404)
+  - Symbol details without a CIK are cached for 15 minutes, not 24 hours.
+    Trending, lookup and backtest results with a failed enrichment or
+    dividend fetch are not cached, and a sector list missing a sector is
+    cached for at most 120 seconds.
+  - A closed-market TTL ends at the next weekday 09:30 New York, and a
+    fetch that finishes inside the session gets the open TTL. Crypto
+    pairs, `=X` currencies and `=F` futures always take the open TTL.
+  - A Yahoo sector with no positive trailing P/E is listed with
+    `pe: null`.
+- Stream command errors and feed subscriptions (#1403)
+  - `/v2/stream` answers a command that names nothing to do, or only blank
+    symbols, with an error frame and keeps the socket open, where it idled
+    until the 90-second close.
+  - Symbols named only by an alert rule are released when the rules are
+    replaced or cleared, and the first-frame batch limit counts distinct
+    symbols.
+  - `/v2/feeds/stream` refuses a subscribe that names no source instead of
+    subscribing the four defaults, and an empty unsubscribe releases
+    nothing. Two feed clients whose sources list the same link both get
+    it.
+  - `/graphql/ws` refusals carry `RATE_LIMITED`/429 or `BAD_REQUEST`/400,
+    and `websocket_connections_active` counts a socket once its upgrade
+    completes.
+- Risk date pairing, dividend CAGR and indicator bounds (#1398)
+  - `RiskSummary::from_candles` pairs the asset and benchmark on the exact
+    UTC date. A bar stamped between 23:00 and 24:00 UTC was paired with
+    the next day's benchmark bar, a regression that rc.3 introduced. The
+    one-hour DST allowance applies only on the exchange-offset path
+    `Ticker::risk` uses.
+  - A semi-annual payer growing 5% a year reads a 5% dividend CAGR instead
+    of 14.3%.
+  - A huge period returns `InsufficientData` across ADX, Aroon,
+    choppiness, CMO, Coppock, DEMA, HMA, MACD, MFI, momentum, ROC, RSI,
+    stochastic, stochastic RSI, TEMA and Ichimoku, where it panicked or
+    wrapped around. `Indicator::warmup_bars` saturates.
+  - ZigZag starts a trend on a series that swings around its first bar,
+    measuring from the running high and low.
+- Translate lookup results after enrichment (#1392)
+- End cached market hours at the next open or close (#1391)
+- Time out stalled stream connections and hub upstream locks (#1389)
+- Name to and from in the CFTC range error (#1388)
+- Seed economic series baselines when they are added (#1387)
+- Keep valid symbols when a spark chunk has a bad one (#1384)
+- Cap GraphQL symbol arguments at the shared length (#1385)
+- Render batch symbol errors through client messages (#1383)
+- Read Massive index bars and snapshots (#1382)
+- Report an unknown FRED series as not found (#1381)
+- Size the risk Kelly criterion on decisive periods only (#1375)
+- Honour Binance Retry-After on 418 and 429 (#1379)
+- Match indicator length guards to warmup bars (#1378)
+- Let GDELT pass on symbols under 5 characters (#1380)
+- Parse Massive stock quotes with a single condition (#1376)
+- Report the final bar in the indicator summary (#1374)
+- Annualise walk-forward aggregates over the OOS spans only (#1373)
+- Fill a trailing stop before looser stop-loss and target levels (#1372)
+- Log portfolio signals like the single-symbol engine (#1371)
+  - Fixes a regression that rc.3 introduced: entries while holding and
+    exits while flat are logged unexecuted again, and a weak
+    re-evaluation after a full exit is not logged.
 
-- Walk-forward aggregates stitch every bar of every out-of-sample window.
-- Float grids count whole steps and stop at the last one. Reversed ranges
-  and non-positive steps expand to nothing. Integer ranges near
-  `i64::MAX` stop without overflow, where they panicked or looped.
-- GridSearch and BayesianSearch errors name an empty range or the counts
-  of data-starved and failed evaluations.
-- The portfolio margin call only liquidates symbols with a bar at the
-  current step, instead of filling at a stale close.
-- Unreinvested dividend cash is netted from the margin loan in both
-  engines.
-- A filled limit or stop entry logs one executed signal. Portfolio entries
-  log the signal price.
-- Portfolio bars that share a timestamp all run, and a scale-in is capped
-  at `max_symbol_fraction`, logged unexecuted when the cap is full.
+### 📝 Documentation
 
-#### Massive streams, ticker case, chart events and holidays (#1400)
+- Provider examples, reference wording and close adjustment (#1412)
+  - Alpha Vantage chart bars keep the as-traded close at every interval,
+    so a split reads as a price gap. Weekly and monthly bars carry
+    `adj_close`.
+  - `BollingerMeanReversion` and `DonchianBreakout` exit at the middle
+    band or channel by default. `PortfolioResult::symbols` describes the
+    trades made inside the portfolio, and the allocation modes state their
+    caps.
+  - Indicator warmup counts, Parabolic SAR, the error-handling tables,
+    `retry_after`, crypto quote windows, futures symbols (`ES=F`, `ESZ6`),
+    streaming reconnect backoff and the `/v2/stream` payload example match
+    the code.
 
-- Massive stream sessions drop trades, books, prices and options for
-  symbols no longer subscribed, keep a channel another alias (`SPX` and
-  `I:SPX`) still needs, and prune expired option contracts once per New
-  York date.
-- Forex and crypto pairs match across `/` and `-` and go to Massive with a
-  dash (`C.EUR-USD`). The quote currency of a pair is reported in full
-  (`BTC-USDT` gives `USDT`). A forex event with a string exchange id
-  decodes instead of failing.
-- The options `*` wildcard subscribes trades only and the index wildcard
-  `V.*`. A blank symbol subscribes nothing, where it subscribed `T.O:*`.
-- Massive stock tickers go out uppercase except for a preferred share's
-  `p`, so a lowercase chart or short interest request answers instead of
-  coming back empty.
-- `AlertEvaluator` matches rule and tick symbols across ASCII case, `/`
-  and `-`, and a leading `I:`, keeping a preferred share apart from its
-  uppercase ticker. Yahoo stream symbols share one subscription across
-  case.
-- Massive `contract_symbol` drops `O:`, capital gain distributions move
-  out of dividends, holidays are filtered to the range, and
-  `ChartEvents::from_parts` combines rows sharing a timestamp.
+### 📦 Dependencies
 
-#### Chart sessions, New York dates and market calendars (#1401)
+- Update crates with published advisories (#1415)
+- Bump rust from `e7e97f5` to `47145dc` in /mcp (#1368)
+- Bump debian from `e67eeea` to `8fc2319` in /server (#1369)
+- Bump rust from `e7e97f5` to `47145dc` in /server (#1367)
+- Bump debian from `e67eeea` to `8fc2319` in /mcp (#1366)
 
-- FMP, Massive and Alpha Vantage `1d` and `5d` charts keep the last New
-  York sessions for stocks and the trailing days for crypto and forex. A
-  Sunday `1d` EURUSD chart holds Friday's last trading day.
-- Massive charts end their request on the UTC date, so crypto and forex
-  bars after New York midnight are kept.
-- FMP ranges query by New York day, Alpha Vantage `ytd` starts at New York
-  midnight on January 1, and keyed BLS requests take their years from the
-  New York date.
-- The NYSE holiday calendar dates its rules (MLK Day from 1998, Monday
-  holidays from 1971) and lists unscheduled full-day closures since 1970,
-  such as 2001-09-11 to 14 and 2025-01-09.
-- FRED release dates drop phantom fill runs that cross a window edge, in
-  `release_dates()` and the market calendar.
+### 🔧 Internal
 
-#### Provider fields (#1402)
-
-- FMP earnings surprises skip quarters with no reported EPS, congressional
-  trades merge the House and Senate newest first, an addition-only index
-  change has no removed symbol, and an ETF holding's description is its
-  name.
-- Alpha Vantage WTI, Brent and natural gas quotes use daily points. The
-  other commodities are monthly and report no change.
-- Binance takes the base ticker from the requested id and names the chart
-  currency for any quote asset. CoinGecko charts carry their symbol and
-  quote currency.
-- FRED `asOf` series report their id, FiscalData refuses a passthrough of
-  a dataset that stacks several series per date and reads each day's
-  closing TGA balance, World Bank titles use a comma separator, and GDELT
-  returns the newest articles first.
-- A Yahoo transcript with no fiscal year has `year: None`, StockAnalysis
-  news maps Yahoo suffixes to the right exchanges, and
-  `Ticker::edgar_submissions` and `edgar_company_facts` honour a
-  configured EDGAR endpoint.
-
-#### Stream commands and feed subscriptions (#1403)
-
-- `/v2/stream` answers a command that names nothing to do, or only blank
-  symbols, with an error frame and keeps the socket open, where it idled
-  until the 90-second close.
-- Symbols named only by an alert rule are released when the rules are
-  replaced or cleared, and the first-frame batch limit counts distinct
-  symbols.
-- `/v2/feeds/stream` refuses a subscribe that names no source instead of
-  subscribing the four defaults, and an empty unsubscribe releases
-  nothing.
-- Two feed clients whose sources list the same link both get it. The
-  shared hub deduplicates per source, and each client is sent a URL once.
-- `/graphql/ws` refusals carry `RATE_LIMITED`/429 or `BAD_REQUEST`/400,
-  and `websocket_connections_active` counts a socket once its upgrade
-  completes.
-
-#### Server cache (#1404)
-
-- Symbol details without a CIK are cached for 15 minutes, not 24 hours.
-  Trending, lookup and backtest results with a failed enrichment or
-  dividend fetch are not cached, and a sector list missing a sector is
-  cached for at most 120 seconds.
-- A closed-market TTL ends at the next weekday 09:30 New York, and a fetch
-  that finishes inside the session gets the open TTL.
-- Crypto pairs, `=X` currencies and `=F` futures always take the open TTL.
-- A Yahoo sector with no positive trailing P/E is listed with `pe: null`.
-
-#### MCP tools (#1406)
-
-- `run_backtest` refuses a malformed `equity_cursor` or `trades_cursor`
-  with invalid params, where it returned page 1.
-- Batch `get_chart`, `get_dividends` and `get_indicators` treat an empty
-  `fields` like an omitted one, and a `fields` list of only unknown names
-  falls back to the defaults instead of failing to parse.
-- Tool descriptions match the server: `get_edgar_facts` returns headline
-  us-gaap concepts unless `concepts` is given, protocol TVL takes a
-  DefiLlama slug, and commodity and futures examples use Yahoo symbols
-  (`GC=F`, `ES=F`).
-
-#### Symbol spelling and preferred shares (#1407)
-
-- Server results carry the spelling the caller sent on a cache hit, for
-  single-symbol roots, batch quotes, sparks, calendar events and FRED
-  series ids.
-- `Tickers::quotes` and `sparks` request each symbol once and copy the
-  answer to every casing on the handle. `resolve_symbol` prefers an exact
-  spelling. A batch holding `TpC` and `TPC` no longer gives both the same
-  spark, a regression from rc.3.
-- Server cache keys fold ASCII case only, so `mſft` no longer shares
-  `MSFT`'s entry, and keep a preferred share apart from its uppercase
-  ticker.
-- Yahoo gets preferred shares as it spells them (`TpC` as `T-PC`, `ABRpD`
-  as `ABR-PD`) for quotes, sparks, the price stream, charts, options,
-  financials and transcripts, and its `T-PC` echo maps back to the
-  caller's spelling.
-- The logo lookup on the per-symbol quote fallback finds the logo for a
-  lowercase symbol.
-
-#### Provider errors and partial results (#1408)
-
-- Error categories are fixed per provider, as listed under Upgrade notes.
-- `Ticker::calendar` and `Tickers::calendar` report a retriable failure of
-  an extra options chain or the economic release dates, with
-  `BatchCalendarResponse::economic_error` for the latter.
-- Sector performance, sector P/E and Nasdaq calendar ranges fail on a
-  retriable failure instead of returning the pieces that loaded.
-- A `SymbolNotFound` raised without a symbol names the requested one.
-- The server does not cache a calendar with an economic error or batch
-  quotes whose logo fetch failed.
-
-#### FMP quotes (#1409)
-
-- FMP equity quotes fill `short_name`, `long_name`, `regular_market_time`
-  and the 52-week high and low. Index and commodity quotes carry their
-  timestamp.
-
-#### Empty inputs, zero limits and case-insensitive params (#1410)
-
-- The refusals, trimming and case handling are listed under Upgrade
-  notes.
-
-#### Documentation (#1412)
-
-- Alpha Vantage chart bars keep the as-traded close at every interval; a
-  split reads as a price gap. Weekly and monthly bars carry `adj_close`.
-- `BollingerMeanReversion` and `DonchianBreakout` exit at the middle band
-  or channel by default. `PortfolioResult::symbols` describes trades made
-  inside the portfolio, and the allocation modes state their caps.
-- Indicator warmup counts, Parabolic SAR, error-handling tables,
-  `retry_after`, crypto quote windows, futures symbols (`ES=F`, `ESZ6`),
-  streaming reconnect backoff and the `/v2/stream` payload example match
-  the code.
-
-### Other fixes
-
-#### Backtesting
-
-- The portfolio engine logs signals like the single-symbol engine: entries
-  while holding and exits while flat are logged unexecuted, and a weak
-  re-evaluation after a full exit is not logged. This fixes a regression
-  from rc.3 (#1371).
-- A trailing stop is treated as a stop: the tighter of it and the
-  stop-loss fills before the take-profit (#1372).
-- Walk-forward aggregates annualise over the out-of-sample spans only
-  when windows are spaced apart (#1373).
-
-#### Risk and indicators
-
-- The indicator summary reports the final bar (#1374).
-- The risk Kelly criterion is sized on decisive periods only, through
-  `WinLossStats::decisive_win_rate` (#1375).
-- Indicator length guards match `warmup_bars` for HMA, A/D, balance of
-  power, ZigZag, OBV and true range (#1378).
-
-#### Providers
-
-- Massive stock quotes with a single condition code parse instead of
-  being dropped (#1376).
-- Binance 418 and 429 carry `retry_after` (#1379).
-- GDELT passes on symbols under 5 characters (#1380).
-- An unknown FRED series is not found (#1381).
-- Massive index charts default volume to zero instead of failing, and
-  index snapshots report a price (#1382).
-- The CFTC range error names `to` and `from` (#1388).
-
-#### Batches and server
-
-- Batch symbol errors are rendered through client messages, so they no
-  longer leak setup advice or request URLs (#1383).
-- A spark chunk with one bad symbol keeps the valid ones (#1384).
-- GraphQL symbol arguments are capped at 128 characters (#1385).
-- Cached market hours end at the next open or close (#1391).
-- Lookup results are translated after enrichment (#1392).
-
-#### Streaming
-
-- `EconomicStream::add_series` polls a new series at once, so a release
-  right after it is added is emitted (#1387).
-- Stream handshakes time out at 10 seconds, Massive pings every 30 seconds
-  and reconnects after 90 seconds of silence, and the server's hubs no
-  longer await upstream commands under their lock (#1389).
-
-### Dependencies
-
-- Update crates with published advisories, in the workspace and
-  `fuzz/Cargo.lock` (#1415)
-- Bump rust from `e7e97f5` to `47145dc` in /mcp and /server (#1367, #1368)
-- Bump debian from `e67eeea` to `8fc2319` in /mcp and /server (#1366,
-  #1369)
-
-### Internal
-
-- Pin rust-toolchain to a commit on its master branch (#1416)
-- Bump step-security/harden-runner from 2.23.0 to 2.24.1 (#1397)
-- Bump taiki-e/install-action from 2.90.8 to 2.91.9 (#1395, #1418)
-- Bump sigstore/cosign-installer from 4.1.2 to 4.1.4 (#1394)
-- Bump rui314/setup-mold to `994fdad` (#1396)
-- Bump EmbarkStudios/cargo-deny-action from 2.1.1 to 2.1.5 (#1393)
 - Bump zizmorcore/zizmor-action from 0.8.0 to 0.9.2 (#1417)
+- Bump taiki-e/install-action from 2.91.8 to 2.91.9 (#1418)
 - Bump github/codeql-action/upload-sarif from 4.39.3 to 4.39.7 (#1419)
 - Bump astral-sh/setup-uv from 10.2.0 to 10.4.2 (#1420)
+- Pin rust-toolchain to a commit on its master branch (#1416)
+- Bump step-security/harden-runner from 2.23.0 to 2.24.1 (#1397)
+- Bump taiki-e/install-action from 2.90.8 to 2.91.8 (#1395)
+- Bump sigstore/cosign-installer from 4.1.2 to 4.1.4 (#1394)
+- Bump rui314/setup-mold from 339e96b4ff1f3bd865856ba4cbbe8818a7acb038 to 994fdadcbca47d3bda98b229de2e82f050bd4bdf (#1396)
+- Bump EmbarkStudios/cargo-deny-action from 2.1.1 to 2.1.5 (#1393)
 
 ## [4.0.0-rc.3] - 2026-12-28
 
